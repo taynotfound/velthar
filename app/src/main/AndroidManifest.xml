@@ -10,6 +10,11 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Velthar"
         android:theme="@style/Theme.Velthar">
+        <!-- On-device Stable Diffusion runs on the GPU via the phone's OpenCL driver; since Android 12 apps
+             may only load vendor libraries they declare here. Names differ by vendor, so list the common ones. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

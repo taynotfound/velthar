@@ -74,6 +74,8 @@ data class ChatMessage(
     val image: String? = null,             // generated scene image (role = "image")
     val gained: List<String> = emptyList(), // items the character got in this reply
     val lost: List<String> = emptyList(),   // items the character gave away / used up
+    val meGained: List<String> = emptyList(), // items the player got in this reply
+    val meLost: List<String> = emptyList(),   // items the player gave away
 )
 
 @Serializable
@@ -172,7 +174,11 @@ data class Profile(
     val skills: List<SkillProgress> = emptyList(),
     val unlocks: Set<String> = emptySet(),
     val onboarded: Boolean = false,
+    val inventory: List<String>? = null,     // the player's own bag in private chats; null = starter items
 ) {
+    val bag: List<String> get() = inventory ?: listOf(
+        tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
+    )
     val level: Int get() = 1 + xp / 100
     val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null }
 }

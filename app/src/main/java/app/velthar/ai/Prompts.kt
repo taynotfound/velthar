@@ -75,6 +75,7 @@ ${contentRules(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur, ehrlich und unzensiert im Rahmen der Regeln). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
 Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
+INVENTAR DES SPIELERS: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen.
 """.trim()
 
     fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?): String = """

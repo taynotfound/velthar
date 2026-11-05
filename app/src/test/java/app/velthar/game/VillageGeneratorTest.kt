@@ -73,5 +73,9 @@ OPTION: Zurücklächeln
         assertEquals(null, OutputParser.parse("Hallo!").inventory)
         val s = OutputParser.parse("Text <state>{\"companions\":{\"Pim\":[\"Knöpfe\"]}}</state>", app.velthar.data.GameState())
         assertEquals(mapOf("Pim" to listOf("Knöpfe")), s.companionItems)
+        val t = OutputParser.parse("Tausch!\n<inventory>[\"Knopf\"]</inventory>\n<player_inventory>[\"Löffel\"]</player_inventory>")
+        assertEquals(listOf("Knopf"), t.inventory)
+        assertEquals(listOf("Löffel"), t.playerInventory)
+        assertEquals("Tausch!", t.text)
     }
 }

@@ -41,7 +41,7 @@ private val ITEM_ICONS = listOf(
     listOf("liederbuch", "songbook", "buch", "book") to "📖", listOf("notiz", "notebook", "tagebuch", "journal") to "📓",
     listOf("feder", "quill", "tinte", "ink") to "🪶", listOf("kreide", "chalk", "rune") to "🔮", listOf("laute", "lute", "harfe") to "🪕",
     listOf("flöte", "flute") to "🪈", listOf("münz", "coin", "gold", "silber", "kupfer", "copper") to "🪙", listOf("würfel", "dice") to "🎲",
-    listOf("rum", "flask", "fläschchen", "wein", "wine", "met", "mead", "bier", "beer") to "🍶", listOf("trank", "potion", "elixier") to "🧪",
+    listOf("wasser", "water", "schlauch", "skin") to "💧", listOf("rum", "flask", "fläschchen", "wein", "wine", "met", "mead", "bier", "beer") to "🍶", listOf("trank", "potion", "elixier") to "🧪",
     listOf("kräuter", "herb", "blume", "flower", "pflanze") to "🌿", listOf("salbe", "salve", "creme") to "🧴", listOf("verband", "bandage") to "🩹",
     listOf("kuchen", "cake", "gebäck", "pastry") to "🍰", listOf("fleisch", "meat", "wurst") to "🍖", listOf("brot", "bread") to "🥖",
     listOf("apfel", "apple", "beere", "berry", "obst", "fruit") to "🍎", listOf("käse", "cheese") to "🧀", listOf("feuerstein", "flint", "zunder") to "🔥",
@@ -153,19 +153,19 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier) {
     @Suppress("UNUSED_VARIABLE") val unused = onContainer
 }
 
-/** The character's bag: header with count, then a 3-column grid of item tiles (or a friendly empty state). */
+/** A bag: header with owner and count, then a grid of item tiles (or a friendly empty state). */
 @Composable
-fun InventoryGrid(c: Character, modifier: Modifier = Modifier, columns: Int = 3) {
-    val items = c.items
+fun InventoryGrid(
+    title: String, items: List<String>, modifier: Modifier = Modifier, columns: Int = 3,
+    icon: @Composable () -> Unit = { Icon(Icons.Default.Backpack, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer) },
+) {
     val cs = MaterialTheme.colorScheme
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.tertiaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Backpack, null, Modifier.size(22.dp), tint = cs.onTertiaryContainer)
-            }
+            Box(Modifier.size(40.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.tertiaryContainer), contentAlignment = Alignment.Center) { icon() }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(tr("${c.name.substringBefore(' ')}s Tasche", "${c.name.substringBefore(' ')}'s bag"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     when (items.size) { 0 -> tr("leer", "empty"); 1 -> tr("1 Gegenstand", "1 item"); else -> tr("${items.size} Gegenstände", "${items.size} items") },
                     style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,
@@ -192,34 +192,63 @@ fun InventoryGrid(c: Character, modifier: Modifier = Modifier, columns: Int = 3)
     }
 }
 
-/** Bottom sheet with the character's bag. */
+/** Short owner label: "Pim", "Ysolde" … */
+fun shortName(c: Character) = c.name.substringBefore(' ')
+
+fun bagTitle(name: String) = tr("${name}s Tasche", "$name's bag")
+
 @Composable
-fun InventorySheet(c: Character, onDismiss: () -> Unit) {
+fun InventoryGrid(c: Character, modifier: Modifier = Modifier) =
+    InventoryGrid(bagTitle(shortName(c)), c.items, modifier, icon = { CharacterAvatar(c, 40.dp) })
+
+/** One bag in a sheet: who it belongs to and what is in it. */
+data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null)
+
+/** Bottom sheet with one or more bags; a segmented switch flips between them (e.g. Pim ⇄ you). */
+@Composable
+fun InventorySheet(pages: List<BagPage>, onDismiss: () -> Unit) {
+    var index by remember { mutableIntStateOf(0) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        InventoryGrid(c, Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp))
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+            if (pages.size > 1) {
+                ChoiceGroup(pages.indices.map { it to pages[it].tab }, index, { index = it }, Modifier.fillMaxWidth().padding(bottom = 16.dp))
+            }
+            val p = pages[index.coerceIn(0, pages.lastIndex)]
+            androidx.compose.animation.AnimatedContent(p, label = "bag") { page ->
+                if (page.character != null) InventoryGrid(page.title, page.items, icon = { CharacterAvatar(page.character, 40.dp) })
+                else InventoryGrid(page.title, page.items)
+            }
+        }
     }
 }
 
-/** Small pills under a chat bubble when the character gained or lost something. */
 @Composable
-fun ItemChanges(gained: List<String>, lost: List<String>) {
-    if (gained.isEmpty() && lost.isEmpty()) return
+fun InventorySheet(c: Character, onDismiss: () -> Unit) =
+    InventorySheet(listOf(BagPage(shortName(c), bagTitle(shortName(c)), c.items, c)), onDismiss)
+
+/** Small pills under a chat bubble when the character (or you) gained or lost something. */
+@Composable
+fun ItemChanges(m: app.velthar.data.ChatMessage, them: String?) {
+    if (m.gained.isEmpty() && m.lost.isEmpty() && m.meGained.isEmpty() && m.meLost.isEmpty()) return
     val cs = MaterialTheme.colorScheme
     val pop = remember { Animatable(0.6f) }
     val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(Unit) { pop.animateTo(1f, spring) }
+    val me = tr("Du", "You")
     @OptIn(ExperimentalLayoutApi::class)
     FlowRow(
         Modifier.padding(top = 6.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) },
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        gained.forEach { ChangePill("+", it, cs.tertiaryContainer, cs.onTertiaryContainer) }
-        lost.forEach { ChangePill("−", it, cs.surfaceContainerHighest, cs.onSurfaceVariant) }
+        m.meGained.forEach { ChangePill(me, "+", it, cs.primaryContainer, cs.onPrimaryContainer) }
+        m.meLost.forEach { ChangePill(me, "−", it, cs.surfaceContainerHighest, cs.onSurfaceVariant) }
+        m.gained.forEach { ChangePill(them, "+", it, cs.tertiaryContainer, cs.onTertiaryContainer) }
+        m.lost.forEach { ChangePill(them, "−", it, cs.surfaceContainerHighest, cs.onSurfaceVariant) }
     }
 }
 
 @Composable
-private fun ChangePill(sign: String, item: String, bg: Color, fg: Color) {
+private fun ChangePill(owner: String?, sign: String, item: String, bg: Color, fg: Color) {
     Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg,
         modifier = Modifier.border(1.dp, fg.copy(alpha = 0.18f), RoundedCornerShape(50))) {
         Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -227,6 +256,7 @@ private fun ChangePill(sign: String, item: String, bg: Color, fg: Color) {
                 Text(itemEmoji(item), fontSize = 12.sp)
             }
             Spacer(Modifier.width(6.dp))
+            if (owner != null) Text("$owner ", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Text("$sign $item", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

@@ -85,6 +85,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var showBag by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
     val visible = s.messages.filterNot { it.role == "user" && it.text.startsWith("(") }
@@ -93,7 +94,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
 
     Scaffolded(s.title, back, actions = {
         IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
-        IconButton({ showState = !showState }) { Icon(Icons.Default.Backpack, tr("Zustand", "Status")) }
+        IconButton({ showBag = true }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
+        IconButton({ showState = !showState }) { Icon(Icons.Default.Info, tr("Zustand", "Status")) }
         IconButton({ showImport = true }) { Icon(Icons.Default.ContentPaste, tr("Chat importieren", "Import chat")) }
         IconButton({ clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.") }) {
             Icon(Icons.Default.Share, tr("Spielstand exportieren", "Export save"))
@@ -126,6 +128,11 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 items(visible) { m -> MessageBubble(m, me = vm.playerCharacter, narrator = true) }
             }
         }
+    }
+    if (showBag) {
+        val comps = s.companionIds.mapNotNull { vm.character(it) }
+        InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Dein Gepäck in dieser Story", "Your pack in this story"), s.state.inventory)) +
+            comps.map { BagPage(shortName(it), bagTitle(shortName(it)), it.items, it) }) { showBag = false }
     }
     if (showImport) ImportDialog(onDismiss = { showImport = false }) { speaker, text ->
         showImport = false; vm.importChat(id, speaker, text)

@@ -147,7 +147,10 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             }
         }
     }
-    if (showBag) InventorySheet(c) { showBag = false }
+    if (showBag) InventorySheet(listOf(
+        BagPage(shortName(c), bagTitle(shortName(c)), c.items, c),
+        BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag),
+    )) { showBag = false }
 }
 
 @Composable
@@ -185,7 +188,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             ) {
                 Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
             }
-            ItemChanges(m.gained, m.lost)
+            ItemChanges(m, them?.let(::shortName))
         }
         if (mine && me != null) { Spacer(Modifier.width(8.dp)); CharacterAvatar(me, 34.dp) }
     }

@@ -135,12 +135,15 @@ class ScreenshotTest {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
                 InventoryGrid(pim)
                 MessageBubble(app.velthar.data.ChatMessage("assistant", "*Pim tauscht.* Knopf gegen Löffel! Pim nimmt nicht. Meistens.", speaker = "Pim",
-                    gained = listOf("Rostiger Schlüssel"), lost = listOf("Glänzender Messinglöffel")), them = pim)
+                    gained = listOf("Ein Messingknopf"), lost = listOf("Glänzender Messinglöffel"),
+                    meGained = listOf("Glänzender Messinglöffel"), meLost = listOf("Ein Messingknopf")), them = pim)
             }
         } } }
         compose.mainClock.advanceTimeBy(2_500)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/18_inventory.png")
     }
+
+    @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
 }
 
 /** Test helper: opens the companion wizard on a given page. */

@@ -38,6 +38,7 @@ sealed class Screen {
     data object World : Screen()
     data object Preferences : Screen()
     data object Gallery : Screen()
+    data object Bag : Screen()
     data class CompanionWizard(val templateId: String? = null) : Screen()
 }
 
@@ -157,6 +158,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Settings -> SettingsScreen(vm, back)
                     Screen.Preferences -> PreferencesScreen(vm, back)
                     Screen.Gallery -> GalleryScreen(vm, back)
+                    Screen.Bag -> BagScreen(vm, back)
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
                 }
             }

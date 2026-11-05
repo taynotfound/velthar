@@ -58,6 +58,7 @@ data class Parsed(
     val xp: Map<String, Int>,
     val inventory: List<String>? = null,                              // companion chat: new complete item list
     val companionItems: Map<String, List<String>> = emptyMap(),       // story: companion name -> complete item list
+    val playerInventory: List<String>? = null,                        // companion chat: player's new complete item list
 )
 
 object OutputParser {
@@ -71,15 +72,17 @@ object OutputParser {
         val aff = Regex("<affection>\\s*([+-]?\\d+)\\s*</affection>").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         s = s.replace(Regex("<affection>.*?</affection>", RegexOption.DOT_MATCHES_ALL), "")
 
-        var inventory: List<String>? = null
-        Regex("<inventory>(.*?)</inventory>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.let { body ->
-            inventory = try {
+        fun itemList(tag: String): List<String>? {
+            val body = Regex("<$tag>(.*?)</$tag>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim() ?: return null
+            s = s.replace(Regex("<$tag>.*?</$tag>", RegexOption.DOT_MATCHES_ALL), "")
+            return try {
                 json.parseToJsonElement(body).jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
             } catch (_: Exception) {
                 body.trim('[', ']').split(',', '\n').map { it.trim().trim('"', '-', ' ') }.filter { it.isNotEmpty() }
             }
         }
-        s = s.replace(Regex("<inventory>.*?</inventory>", RegexOption.DOT_MATCHES_ALL), "")
+        val playerInventory = itemList("player_inventory")
+        val inventory = itemList("inventory")
 
         var state: GameState? = null
         val xp = mutableMapOf<String, Int>()
@@ -115,6 +118,6 @@ object OutputParser {
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
             if (m != null) { options += m.groupValues[1].trim(); false } else true
         }
-        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems)
+        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory)
     }
 }

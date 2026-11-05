@@ -554,8 +554,11 @@ ${Prompts.contentRules(profile.filters)}
                 notifyReply(c.name, parsed.text, chatId = charId)
                 val before = character(charId)?.items.orEmpty()
                 val after = parsed.inventory
+                val myBefore = profile.bag
+                val myAfter = parsed.playerInventory
                 val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
-                    gained = after?.let { a -> a - before.toSet() }.orEmpty(), lost = after?.let { a -> before - a.toSet() }.orEmpty())
+                    gained = after?.let { a -> a - before.toSet() }.orEmpty(), lost = after?.let { a -> before - a.toSet() }.orEmpty(),
+                    meGained = myAfter?.let { a -> a - myBefore.toSet() }.orEmpty(), meLost = myAfter?.let { a -> myBefore - a.toSet() }.orEmpty())
                 saveChat(chatFor(charId).copy(messages = all))
                 val cur = chatFor(charId)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n ->
@@ -564,6 +567,7 @@ ${Prompts.contentRules(profile.filters)}
                 updateProfile { p ->
                     p.copy(
                         xp = p.xp + 2,
+                        inventory = parsed.playerInventory ?: p.inventory,
                         characters = p.characters.map {
                             if (it.id == charId) it.copy(
                                 affection = (it.affection + parsed.affectionDelta).coerceIn(-100, 100),

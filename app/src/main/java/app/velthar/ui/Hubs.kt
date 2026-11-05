@@ -76,6 +76,9 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
         Spacer(Modifier.height(12.dp))
         HubItem(MaterialShapes.Puffy, Icons.Default.Face, tr("Deine Spielfigur", "Your player character"), vm.playerCharacter?.name ?: tr("Noch nicht erstellt", "Not created yet"),
             cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.EditCharacter(vm.playerCharacter?.id, player = true)) }
+        HubItem(MaterialShapes.Cookie9Sided, Icons.Default.Backpack, tr("Deine Tasche", "Your bag"),
+            p.bag.take(3).joinToString("  ") { itemEmoji(it) + " " + it }.ifEmpty { tr("Leer", "Empty") } + if (p.bag.size > 3) "  +${p.bag.size - 3}" else "",
+            cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Bag) }
         HubItem(MaterialShapes.Heart, Icons.Default.Tune, tr("Vorlieben & Fragen", "Preferences & questions"), tr("Was du erleben willst, Stil, Fragen über dich", "What you want to experience, style, questions about you"),
             cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Preferences) }
         HubItem(MaterialShapes.Cookie6Sided, Icons.Default.SwapHoriz, tr("Spielstände", "Saves"), tr("${vm.data.profiles.size} vorhanden – wechseln oder neu anlegen", "${vm.data.profiles.size} saved – switch or create new"),
@@ -110,6 +113,32 @@ fun PreferencesScreen(vm: AppViewModel, back: () -> Unit) {
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             PreferencesEditor(vm)
             Spacer(Modifier.height(40.dp))
+        }
+    }
+}
+
+/** Your own bag: what you carry into private chats. Trades with companions change it; you can also edit it. */
+@Composable
+fun BagScreen(vm: AppViewModel, back: () -> Unit) {
+    val p = vm.profile
+    var editing by remember { mutableStateOf(false) }
+    var text by remember(editing) { mutableStateOf(p.bag.joinToString("\n")) }
+    Scaffolded(tr("Deine Tasche", "Your bag"), back, actions = {
+        IconButton({
+            if (editing) vm.updateProfile { it.copy(inventory = text.lines().map(String::trim).filter(String::isNotEmpty)) }
+            editing = !editing
+        }) { Icon(if (editing) Icons.Default.Check else Icons.Default.Edit, if (editing) tr("Speichern", "Save") else tr("Bearbeiten", "Edit")) }
+    }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Text(tr("Was du in deine Chats mitnimmst. Tauschst du mit einem Begleiter, wandert der Gegenstand wirklich zu dir – oder weg.",
+                "What you carry into your chats. Trade with a companion and the item really moves to you – or away."),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+            if (editing) {
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(tr("Ein Gegenstand pro Zeile", "One item per line")) }, minLines = 6)
+            } else {
+                InventoryGrid(p.name, p.bag, Modifier.padding(top = 8.dp))
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

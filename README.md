@@ -83,6 +83,19 @@ Eine Schritt-für-Schritt-Tour statt eines langen Formulars – ein Thema pro Se
 
 Alles lässt sich später im Profil bzw. unter System ändern.
 
+Die Tour lebt: Eule Pip kommentiert jede Seite (Text tippt sich Buchstabe für Buchstabe), im Hintergrund treiben weiche Material-Formen, das Symbol jeder Seite ploppt federnd auf, atmet und dreht sich langsam, Inhalte gleiten nacheinander herein, jede Seite hat ihre eigene Akzentfarbe, Tippen gibt haptisches Feedback, der Handy-Check zeigt eine kurze Prüf-Animation, und am Ende gibt es Konfetti.
+
+## Benachrichtigungen
+
+| Art | Wann |
+|---|---|
+| 🦉 Tagesfragen | einmal täglich zur gewählten Uhrzeit (9/13/19/21 Uhr), nur wenn noch nicht beantwortet |
+| 💌 Begleiter | ein Begleiter meldet sich nach 2 Tagen Funkstille – im Charakter (liebevoll, kühl, dominant …), Partnerperson zuerst; Tippen öffnet den Chat |
+| 💬 Antworten | wenn eine Antwort ankommt, während die App im Hintergrund ist (z. B. langsame Handy-KI); Tippen öffnet Chat/Story |
+| 📱 KI-Modell | wenn das Handy-Modell fertig geladen ist |
+
+Jede Art einzeln abschaltbar (System → Benachrichtigungen, auch als Seite in der Einrichtung). Die tägliche Prüfung läuft über WorkManager und übersteht Neustarts. Ab Android 13 wird die Erlaubnis abgefragt.
+
 ## Design
 
 Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expressive Feder-Animationen zwischen Screens, Startbildschirm-Kacheln in Material-Formen (Cookie, Klee, Sonne …), die beim Antippen federn, morphende Buttons, verbundene Button-Gruppen, `LoadingIndicator` beim Warten auf die KI, wellige Fortschrittsbalken, betonte Typografie. Farben wahlweise vom Hintergrundbild (Material You) oder im Velthar-Gold/Violett, hell/dunkel/System.
@@ -92,7 +105,7 @@ Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expre
 ```bash
 # Android SDK (platforms;android-37.0, build-tools;36.0.0) in local.properties: sdk.dir=...  · Gradle 9, AGP 9.5, Kotlin 2.4
 ./gradlew assembleRelease        # → app/build/outputs/apk/release/app-release.apk
-./gradlew testDebugUnitTest      # Dorf-Generator, Skills, Parser, Effizienz
+./gradlew testDebugUnitTest      # Dorf-Generator, Skills, Parser, Effizienz + Screenshots (app/build/outputs/roborazzi)
 ```
 
 ## Kosten mit Claude (falls genutzt)

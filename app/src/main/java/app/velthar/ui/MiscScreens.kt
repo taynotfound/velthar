@@ -250,6 +250,9 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SwitchRow("Crossover zwischen Welten", f.crossover) { v -> filt { it.copy(crossover = v) } }
             LabeledSlider("Zeitfenster der Weltgeschichte (Jahre)", f.timeWindowYears, 50, 150) { v -> filt { it.copy(timeWindowYears = v) } }
 
+            SectionTitle("Benachrichtigungen")
+            NotificationSettings(vm)
+
             SectionTitle("Privatsphäre")
             Text(if (s.pinHash != null) "Startbildschirm ist mit Code gesichert." else "Kein Code gesetzt.", style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -36,9 +36,17 @@ sealed class Screen {
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        vm.handleIntent(intent)
+    }
+    override fun onStart() { super.onStart(); app.velthar.notify.AppVisibility.foreground = true; vm.refreshNotificationPermission() }
+    override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; super.onStop() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) vm.handleIntent(intent)
         setContent {
             VelTheme(vm.data.settings) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -66,6 +74,8 @@ fun AppNav(vm: AppViewModel) {
     val go: (Screen) -> Unit = { stack.add(it) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     BackHandler(stack.size > 1) { back() }
+    // Opened from a notification → jump straight into that chat/story.
+    LaunchedEffect(vm.pendingNav) { vm.pendingNav?.let { stack.add(it); vm.pendingNav = null } }
     var lastDepth by remember { mutableIntStateOf(1) }
     val forward = stack.size >= lastDepth
     SideEffect { lastDepth = stack.size }

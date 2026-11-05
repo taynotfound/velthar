@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
@@ -56,7 +57,11 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
     var forward by remember { mutableStateOf(true) }
     val page = pages[index]
     val isLast = index == pages.lastIndex
-    fun go(to: Int) { forward = to > index; index = to.coerceIn(0, pages.lastIndex) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun go(to: Int) {
+        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+        forward = to > index; index = to.coerceIn(0, pages.lastIndex)
+    }
     val firstAfterQuestions = pages.indexOfLast { it.isQuestion } + 1
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -81,24 +86,32 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
             label = "walkthrough",
         ) { i ->
             val p = pages[i]
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(16.dp))
-                Box(
-                    Modifier.size(104.dp).clip(p.shape.toShape()).background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(p.icon, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-                Spacer(Modifier.height(20.dp))
-                Text(p.title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
-                if (p.subtitle.isNotBlank()) Text(
-                    p.subtitle, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
-                )
-                Spacer(Modifier.height(20.dp))
-                Column(Modifier.fillMaxWidth()) { p.content() }
-                Spacer(Modifier.height(24.dp))
+            val accents = listOf(
+                MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer,
+                MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer,
+                MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            val (container, onContainer) = accents[i % accents.size]
+            Box(Modifier.fillMaxSize()) {
+                LivingBackground(container)
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(16.dp))
+                    HeroShape(p.shape, p.icon, container, onContainer, key = p.key)
+                    Spacer(Modifier.height(20.dp))
+                    Text(p.title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
+                    if (p.subtitle.isNotBlank()) Text(
+                        p.subtitle, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+                    )
+                    pipLine(p.key, vm)?.let { PipBubble(it, Modifier.padding(top = 16.dp)) }
+                    Spacer(Modifier.height(20.dp))
+                    StaggeredReveal(p.key) { Column(Modifier.fillMaxWidth()) { p.content() } }
+                    Spacer(Modifier.height(24.dp))
+                }
+                if (p.key == "done") Confetti()
             }
         }
 
@@ -117,7 +130,12 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
                     Spacer(Modifier.width(12.dp))
                 }
                 Button(
-                    onClick = { if (isLast) vm.updateProfile { it.copy(onboarded = true) } else go(index + 1) },
+                    onClick = {
+                        if (isLast) {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+                            vm.updateProfile { it.copy(onboarded = true) }
+                        } else go(index + 1)
+                    },
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                 ) {
@@ -164,12 +182,25 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         OutlinedTextField(name, { name = it; vm.updateProfile { p -> p.copy(name = it.ifBlank { "Spieler" }) } },
             Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text("Name") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+        AnimatedContent(name.isNotBlank(), label = "greet") { has ->
+            if (has) Text("Schön, dich kennenzulernen, ${name.trim()} ✨", style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
+        }
     }
 
     pages += Page("device", Icons.Default.PhoneAndroid, MaterialShapes.Gem, "Dein Handy",
         "Wir prüfen, ob dein Handy selbst eine KI ausführen kann. Das ist kostenlos, offline und privat.") {
-        LaunchedEffect(Unit) { if (!vm.data.settings.deviceSetupDone) vm.runDeviceSetup() }
-        DeviceCheckCard(vm)
+        var checking by remember { mutableStateOf(!vm.data.settings.deviceSetupDone) }
+        LaunchedEffect(Unit) {
+            if (checking) { kotlinx.coroutines.delay(1600); vm.runDeviceSetup(); checking = false }
+        }
+        AnimatedContent(checking, label = "check") { busy ->
+            if (busy) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                ContainedLoadingIndicator(Modifier.size(56.dp))
+                Spacer(Modifier.width(14.dp))
+                Text("Prüfe Speicher, Arbeitsspeicher und Chip …", style = MaterialTheme.typography.titleMedium)
+            } else DeviceCheckCard(vm)
+        }
         val rec = DeviceCheck.recommended(vm.deviceInfo)
         val installed = rec != null && rec.file in vm.installedModels
         vm.downloads.forEach { d ->
@@ -220,8 +251,10 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Prompts.EXPERIENCES.forEach { e ->
                 val on = e in vm.profile.prefs.experiences
+                val scale by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chip")
                 FilterChip(on, { updPrefs { p -> p.copy(experiences = if (on) p.experiences - e else p.experiences + e) } },
-                    label = { Text(e) }, shape = MaterialTheme.shapes.medium,
+                    label = { Text("${EMOJI[e] ?: "✨"} $e", style = MaterialTheme.typography.labelLarge) }, shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.heightIn(min = 40.dp),
                     leadingIcon = if (on) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null)
             }
         }
@@ -260,11 +293,17 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         LabeledSlider("Gewalt (0 keine – 3 drastisch)", f.violence, 0, 3) { v -> filt { it.copy(violence = v) } }
     }
 
+    pages += Page("notify", Icons.Default.NotificationsActive, MaterialShapes.Bun, "Sollen wir uns melden?",
+        "Kurze Erinnerungen statt Spam – alles einzeln abschaltbar.") {
+        NotificationSettings(vm)
+    }
+
     pages += Page("done", Icons.Default.Celebration, MaterialShapes.Cookie12Sided, "Alles bereit!", "") {
         val ready = vm.anyProviderReady
         val local = vm.localReady || vm.downloads.isNotEmpty()
         DoneRow(ready, if (ready) "KI eingerichtet" else "Noch keine KI – später unter System")
         DoneRow(local, if (vm.localReady) "Modell auf dem Handy bereit" else if (vm.downloads.isNotEmpty()) "Modell lädt im Hintergrund" else "Kein Handy-Modell")
+        DoneRow(vm.notificationsAllowed, if (vm.notificationsAllowed) "Benachrichtigungen an (${vm.data.settings.notifyHour} Uhr)" else "Benachrichtigungen aus")
         DoneRow(vm.playerCharacter != null, vm.playerCharacter?.let { "Spielfigur: ${it.name}" } ?: "Keine Spielfigur – später unter Begleiter")
         Text("Tipp: Jeden Tag gibt es zwei kurze Fragen auf dem Startbildschirm – für Münzen und bessere Geschichten.",
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
@@ -305,5 +344,30 @@ private fun OpenRouterQuickSetup(vm: AppViewModel) {
                 label = { Text("Schlüssel einfügen (sk-or-…)") }, visualTransformation = PasswordVisualTransformation(),
             )
         }
+    }
+}
+
+private val EMOJI = mapOf(
+    "Romantik" to "🌹", "Machtspiel (Dom/Sub)" to "⛓️", "Freundschaft" to "🤝", "Abenteuer" to "🗺️", "Mentoring" to "📜",
+    "Flirt" to "😏", "Zuneigung" to "🫶", "Zuhören" to "👂", "Reden" to "💬", "Horror" to "🕯️", "Intrige" to "🗡️",
+)
+
+/** What Pip says on each page. */
+private fun pipLine(key: String, vm: AppViewModel): String? {
+    val name = vm.profile.name.takeIf { it.isNotBlank() && it != "Spieler" }
+    return when {
+        key == "welcome" -> "Ich bin Pip. Anstandsdame, Wegweiserin, gelegentlich Schnabelbeißerin. Ich begleite dich durch die Einrichtung."
+        key == "name" -> "Ein Name hat in Velthar Macht. Wähl ihn mit Bedacht – oder tipp einfach irgendwas, ich verrat's keinem."
+        key == "device" -> "Mal sehen, was dein Handy so draufhat …"
+        key == "ai" -> "Ohne Köpfchen keine Geschichten. Der Schlüssel ist kostenlos – ich hab nachgesehen."
+        key == "player" -> "${name?.let { "$it, " } ?: ""}wer bist du, wenn niemand hinsieht?"
+        key == "experiences" -> "Keine Scham. Ich bin eine Eule, ich hab schon alles gesehen."
+        key == "style" -> "Sanft oder mit der Tür ins Haus? Beides hat seinen Reiz."
+        key == "aboutyou" -> "Jetzt wird's persönlich. Du darfst jederzeit „Weiter“ sagen – ich bin nicht beleidigt. Meistens."
+        key.startsWith("q") -> null
+        key == "filters" -> "Grenzen sind keine Schwäche. Auch Drachen haben welche."
+        key == "notify" -> "Ich gurre höchstens einmal am Tag. Versprochen."
+        key == "done" -> "${name?.let { "Willkommen, $it! " } ?: "Willkommen! "}Die Schönheit hat Zähne – pass auf deine Finger auf."
+        else -> null
     }
 }

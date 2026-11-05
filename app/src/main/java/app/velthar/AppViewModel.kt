@@ -11,6 +11,8 @@ import app.velthar.data.*
 import app.velthar.game.Morality
 import app.velthar.game.Skills
 import app.velthar.game.VillageGenerator
+import app.velthar.notify.AppVisibility
+import app.velthar.notify.Notify
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
@@ -243,6 +245,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     updateSettings { it.copy(downloads = it.downloads - d.file) }
                     refreshModels()
                     if (d.done) {
+                        if (data.settings.notifyModel) Notify.show(getApplication(), Notify.CH_MODEL, 3001, "🦉 Dein Handy-Modell ist bereit",
+                            "${LocalModels.PRESETS.firstOrNull { it.file == d.file }?.label ?: d.file} läuft jetzt offline auf deinem Handy.")
                         val cur = LocalModels.PRESETS.firstOrNull { it.file == data.settings.localModel }
                         val new = LocalModels.PRESETS.firstOrNull { it.file == d.file }
                         if (data.settings.localModel == null || cur == null || (new != null && new.minRamGb > cur.minRamGb)) selectLocalModel(d.file)
@@ -293,6 +297,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val maxTokens: Long get() = if (data.settings.dataSaver) 450 else 800
     private val historyWindow: Int get() = if (data.settings.dataSaver) ContextWindow.KEEP else ContextWindow.TRIGGER
+
+    // ---------------------------------------------------------------- notifications
+    /** Screen to open after tapping a notification. */
+    var pendingNav by mutableStateOf<app.velthar.Screen?>(null)
+
+    fun handleIntent(intent: android.content.Intent?) {
+        intent ?: return
+        intent.getStringExtra(Notify.EXTRA_CHAT)?.let { id -> if (character(id) != null) pendingNav = app.velthar.Screen.Chat(id) }
+        intent.getStringExtra(Notify.EXTRA_STORY)?.let { id -> if (story(id) != null) pendingNav = app.velthar.Screen.Play(id) }
+        intent.removeExtra(Notify.EXTRA_CHAT); intent.removeExtra(Notify.EXTRA_STORY)
+    }
+
+    /** Long replies (especially on-device) may arrive while the app is in the background. */
+    private fun notifyReply(title: String, text: String, chatId: String? = null, storyId: String? = null) {
+        if (!data.settings.notifyReplies || AppVisibility.foreground) return
+        Notify.show(getApplication(), Notify.CH_REPLY, 4000 + ((chatId ?: storyId).hashCode() and 0xfff), title,
+            text.replace(Regex("\\*[^*]*\\*"), "").trim().take(160).ifBlank { "Neue Antwort" }, chatId, storyId)
+    }
+
+    fun rescheduleNotifications() = Notify.schedule(getApplication(), data.settings.notifyHour)
+    var notificationsAllowed by mutableStateOf(Notify.permitted(app))
+    fun refreshNotificationPermission() { notificationsAllowed = Notify.permitted(getApplication()) }
 
     // ---------------------------------------------------------------- characters
     fun saveCharacter(c: Character): Boolean {
@@ -362,6 +388,7 @@ ${Prompts.contentRules(profile.filters)}
                 val raw = pipeline().run(sys, dyn, ContextWindow.window(history, chat.summarizedCount, historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw)
                 noteProvider()
+                notifyReply(c.name, parsed.text, chatId = charId)
                 val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)
                 saveChat(chatFor(charId).copy(messages = all))
                 val cur = chatFor(charId)
@@ -421,6 +448,7 @@ ${Prompts.contentRules(profile.filters)}
                 val raw = pipeline().run(sys, dyn, ContextWindow.window(history, s.summarizedCount, historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw, s.state)
                 noteProvider()
+                notifyReply(s.title, parsed.text, storyId = storyId)
                 val cur = story(storyId) ?: return@launch
                 saveStory(cur.copy(
                     messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts),
@@ -506,6 +534,7 @@ ${Prompts.contentRules(profile.filters)}
             it.copy(model = ClaudeClient.CHEAP_MODEL, pipeline = false, effort = "low", dataSaver = true, costVersion = 1)
         }
         dailyLogin()
+        runCatching { Notify.createChannels(app); rescheduleNotifications() }
         runCatching { if (data.settings.downloads.isNotEmpty()) pollDownloads() }
         // Existing installs: check the phone once and queue the fitting model (waits for Wi-Fi).
         runCatching { if (!data.settings.deviceSetupDone && profile.onboarded) runDeviceSetup() }

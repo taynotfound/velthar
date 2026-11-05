@@ -179,7 +179,12 @@ data class AppSettings(
     val deviceSetupDone: Boolean = false,
     val localMain: Boolean = false,
     val dynamicColor: Boolean = true,                  // Material You colours from the wallpaper
-    val themeMode: String = "system",                  // system | dark | light                    // also let the phone write main replies
+    val themeMode: String = "system",                  // system | dark | light
+    val notifyDaily: Boolean = true,
+    val notifyCompanions: Boolean = true,
+    val notifyReplies: Boolean = true,
+    val notifyModel: Boolean = true,
+    val notifyHour: Int = 19,                    // also let the phone write main replies
     val pinHash: String? = null,
 )
 

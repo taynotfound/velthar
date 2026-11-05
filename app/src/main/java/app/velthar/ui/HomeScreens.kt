@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -86,6 +87,13 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             IconPill(Icons.Default.Toll, "${p.coins}", tr("Münzen", "Coins"))
             IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", tr("Freinachrichten heute", "Free messages today"))
             IconPill(Icons.Default.Star, "Lv ${p.level}", "Level")
+            if (p.streak >= 2) IconPill(Icons.Default.LocalFireDepartment, "${p.streak}", tr("Tage in Folge – ein verpasster Tag pro Woche zählt nicht", "Days in a row – one missed day a week doesn't count"))
+        }
+
+        // Today's gift from a companion: a small surprise that says "someone thought of you".
+        p.lastGift.takeIf { it.isNotBlank() }?.let { g ->
+            val (cid, text) = g.substringBefore('|') to g.substringAfter('|')
+            vm.character(cid)?.let { c -> GiftCard(c, text, onOpen = { vm.dismissGift(); go(Screen.Chat(c.id)) }, onDismiss = { vm.dismissGift() }) }
         }
 
         // Only what needs attention right now.
@@ -96,21 +104,24 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             DownloadCard(vm, d)
         }
 
-        // Continue where you left off
-        val lastChat = p.chats.filter { it.messages.isNotEmpty() }.maxByOrNull { it.messages.last().time }
-        val lastStory = p.stories.maxByOrNull { it.lastPlayed }
-        val chatTime = lastChat?.messages?.last()?.time ?: 0L
-        val storyTime = lastStory?.lastPlayed ?: 0L
+        // Continue where you left off: the last companion with what they want to tell you, the last story at its cliffhanger.
+        val lastChat = remember(p.chats) { p.chats.filter { it.messages.isNotEmpty() }.maxByOrNull { it.messages.last().time } }
+        val lastStory = remember(p.stories) { p.stories.filter { it.messages.isNotEmpty() }.maxByOrNull { it.lastPlayed } }
         SectionTitle(tr("Weitermachen", "Continue"))
-        when {
-            lastChat != null && chatTime >= storyTime -> vm.character(lastChat.characterId)?.let { c ->
-                ContinueCard(MaterialShapes.Cookie9Sided, c.name.take(1), c.name, lastChat.messages.last().text.replace("*", "").take(90), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Chat(c.id)) }
-            }
-            lastStory != null -> ContinueCard(MaterialShapes.Clover4Leaf, "📖", lastStory.title, lastStory.state.location.ifBlank { lastStory.genre }, cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Play(lastStory.id)) }
-            else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (lastChat == null && lastStory == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StartCard(Modifier.weight(1f), MaterialShapes.Cookie9Sided, Icons.Default.PersonAdd, tr("Begleiter erschaffen", "Create companion"), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.CompanionWizard()) }
                 StartCard(Modifier.weight(1f), MaterialShapes.Clover4Leaf, Icons.Default.AutoStories, tr("Story starten", "Start story"), cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.NewStory) }
             }
+        }
+        lastChat?.let { ch -> vm.character(ch.characterId) }?.let { c ->
+            val teaser = c.nextNudge.takeIf { it.isNotBlank() && System.currentTimeMillis() - (lastChat.messages.last().time) > 3_600_000L }
+                ?: lastChat.messages.last().text.replace("*", "")
+            ContinueCard(MaterialShapes.Cookie9Sided, c.emoji.ifBlank { c.name.take(1) }, c.name, teaser.take(110), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Chat(c.id)) }
+        }
+        lastStory?.let { st ->
+            val hook = remember(st.messages) { app.velthar.notify.Notify.cliffhanger(st.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()) }
+            ContinueCard(MaterialShapes.Clover4Leaf, "📖", st.title, hook.ifBlank { st.state.location.ifBlank { st.genre } }, cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Play(st.id)) }
         }
 
         if (vm.dailyQuestionsPending) {
@@ -263,5 +274,27 @@ fun PreferencesEditor(vm: AppViewModel) {
     Prompts.ONBOARDING_QUESTIONS.forEach { q ->
         var a by remember(q) { mutableStateOf(prefs.answers[q].orEmpty()) }
         OutlinedTextField(a, { a = it; upd { p -> p.copy(answers = p.answers + (q to it)) } }, Modifier.fillMaxWidth().padding(vertical = 2.dp), label = { Text(q) })
+    }
+}
+
+
+@Composable
+private fun GiftCard(c: app.velthar.data.Character, text: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "gift")
+    val wob by t.animateFloat(-6f, 6f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "wob")
+    Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(28.dp), color = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).graphicsLayer { rotationZ = wob }.clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.tertiary.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                Text("🎁", fontSize = 26.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Für dich", "For you"), style = MaterialTheme.typography.labelMedium)
+                Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(tr("Liegt in deiner Tasche · Bedank dich bei ${c.name.substringBefore(' ')}", "It's in your bag · Thank ${c.name.substringBefore(' ')}"), style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(onDismiss) { Icon(Icons.Default.Close, tr("Schließen", "Close")) }
+        }
     }
 }

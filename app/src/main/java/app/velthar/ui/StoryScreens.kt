@@ -94,6 +94,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val listState = rememberLazyListState()
     val visible = remember(s.messages) { s.messages.filterNot { it.role == "user" && it.text.startsWith("(") } }
     LaunchedEffect(Unit) { vm.warmUp() }
+    // Back after a break: a short "previously on …" so you're in the story again in seconds.
+    var recap by remember { mutableStateOf(System.currentTimeMillis() - s.lastPlayed > 12 * 3_600_000L && s.messages.size > 2) }
     LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
 
     Scaffolded(s.title, back, actions = {
@@ -118,6 +120,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) })
+            if (recap) RecapCard(s) { recap = false }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
                 items(visible) { m -> MessageBubble(m, me = vm.playerCharacter, narrator = true) }
             }
@@ -243,6 +246,23 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act
                     Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun RecapCard(s: Story, onClose: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val text = s.summary.ifBlank { s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString(" ") { it.text.replace("*", "") } }.take(420)
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(24.dp), color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("📜 Bisher in „${s.title}“", "📜 Previously in “${s.title}”"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                IconButton(onClose, Modifier.size(32.dp)) { Icon(Icons.Default.Close, tr("Schließen", "Close"), Modifier.size(18.dp)) }
+            }
+            if (s.state.conflict.isNotBlank()) Text("⚔️ ${s.state.conflict}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

@@ -88,4 +88,19 @@ OPTION: Zurücklächeln
         assertEquals(mapOf("Wirt" to "alt", "Mara" to "neu"), a.npcs)
         assertEquals("Kontrolle · Uhr 2/6", a.factions["Glockenwacht"])
     }
+
+    @Test fun truncatedOrBrokenTagsNeverLeakIntoTheChat() {
+        // Cut off by the token limit in the middle of the last tag.
+        val a = OutputParser.parse("<thoughts>Hm.</thoughts>*Pim nickt.* Ja!\n<affection>+1</affection>\n<later>Pim hat einen neuen Kn")
+        assertEquals("*Pim nickt.* Ja!", a.text)
+        // Thoughts never closed: keep the visible reply, drop the tag.
+        val b = OutputParser.parse("<thoughts>Er ist nett.\n\n*Pim winkt.* Hallo!")
+        assertFalse(b.text, b.text.contains("<thoughts>"))
+        assertTrue(b.text, b.text.contains("Hallo!"))
+        // Stray closing tag and an unknown tag from a small model.
+        val c = OutputParser.parse("Hallo!</later> <mood>froh</mood>")
+        assertEquals("Hallo!", c.text)
+        // Emotes in angle brackets are part of the reply and stay.
+        assertEquals("<seufzt> Na gut.", OutputParser.parse("<seufzt> Na gut.").text)
+    }
 }

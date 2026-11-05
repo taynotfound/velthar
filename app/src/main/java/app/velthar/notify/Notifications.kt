@@ -79,46 +79,69 @@ object Notify {
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("velthar-daily", ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 
-    /** In-character "I miss you" line, chosen by the character's traits. */
+    /**
+     * Fallback line when the character hasn't written their own [Character.nextNudge] yet.
+     * Curiosity and warmth only – never guilt ("you left me", "explain yourself").
+     */
     fun companionNudge(c: Character, player: String, day: Long): String {
         val warm = (c.traits["liebevoll"] ?: 0) + (c.traits["fuersorge"] ?: 0)
         val dom = c.traits["dominant"] ?: 0
-        val cold = warm < -5
         val who = player.ifBlank { tr("du", "you") }
         val pool = when {
-            cold -> listOf(tr("Ach, $who lebt noch? Erstaunlich.", "Oh, $who is still alive? Astonishing."), tr("Ich hab nicht auf dich gewartet. Nur damit das klar ist.", "I wasn't waiting for you. Just so we're clear."), tr("Du schuldest mir noch eine Antwort. Und eine Erklärung.", "You still owe me an answer. And an explanation."))
-            dom >= 6 -> listOf(tr("Ich habe dich nicht entlassen, $who. Komm zurück.", "I didn't dismiss you, $who. Come back."), tr("Zwei Tage. Erklär dich.", "Two days. Explain yourself."), tr("Du wirst erwartet.", "You are expected."))
-            warm >= 8 -> listOf(tr("Ich hab an dich gedacht, $who … erzählst du mir, wie dein Tag war?", "I was thinking of you, $who … will you tell me about your day?"), tr("Hey du. Mir ist ohne dich langweilig.", "Hey you. I'm bored without you."), tr("Ich hab dir was aufgehoben. Komm vorbei?", "I saved something for you. Come by?"))
-            else -> listOf(tr("Na, $who? Lange nichts gehört.", "Well, $who? Haven't heard from you in ages."), tr("Hier ist es ruhig ohne dich.", "It's quiet here without you."), tr("Ich hab da eine Geschichte für dich …", "I've got a story for you …"))
+            warm < -5 -> listOf(tr("Ich hab da was entdeckt. Nicht, dass es dich interessieren müsste.", "I found something. Not that you'd have to care."), tr("Rate mal, wer heute etwas Dummes gesagt hat. Nicht ich.", "Guess who said something stupid today. Not me."), tr("Eine Frage, nur eine. Wenn du Zeit hast.", "One question, just one. If you have time."))
+            dom >= 6 -> listOf(tr("Ich habe einen Plan, $who. Du spielst darin eine Rolle.", "I have a plan, $who. You play a part in it."), tr("Komm vorbei, wenn du kannst. Ich will deine Meinung hören.", "Come by when you can. I want your opinion."), tr("Es gibt Neuigkeiten.", "There's news."))
+            warm >= 8 -> listOf(tr("Ich hab an dich gedacht, $who … wie war dein Tag?", "I was thinking of you, $who … how was your day?"), tr("Mir ist was Lustiges passiert, das muss ich dir erzählen.", "Something funny happened, I have to tell you."), tr("Ich hab dir was aufgehoben.", "I saved something for you."))
+            else -> listOf(tr("Na, $who? Ich hab eine Geschichte für dich.", "Hey, $who? I've got a story for you."), tr("Du glaubst nicht, was ich heute gesehen hab.", "You won't believe what I saw today."), tr("Lust auf ein kleines Abenteuer?", "Fancy a little adventure?"))
         }
         return pool[(day % pool.size).toInt()]
     }
+
+    /** "…und dann summt es in der Tasche." – the last sentence of the narrator, as a cliffhanger. */
+    fun cliffhanger(text: String): String {
+        val clean = text.replace(Regex("\\*([^*]*)\\*"), "$1").replace(Regex("\\s+"), " ").trim()
+        val sentences = clean.split(Regex("(?<=[.!?…])\\s+")).filter { it.length > 8 }
+        return (sentences.lastOrNull() ?: clean).take(140)
+    }
 }
 
-/** Runs once a day: daily-questions reminder and companion nudges. */
+/**
+ * Runs once a day. At most two notifications: the daily questions, and ONE personal hook – a
+ * companion with something to say, or an adventure that stopped at a cliffhanger.
+ */
 class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    /** Days into a pause on which a gentle nudge is allowed; after two weeks Velthar stays quiet. */
+    private val NUDGE_DAYS = setOf(1L, 2L, 4L, 7L, 14L)
+
     override suspend fun doWork(): Result {
         val data = Store(applicationContext).load()
         val s = data.settings
         val profile = data.profiles.firstOrNull { it.id == data.activeProfileId } ?: data.profiles.firstOrNull() ?: return Result.success()
         if (!profile.onboarded) return Result.success()
-        val today = System.currentTimeMillis() / 86_400_000L
+        val today = app.velthar.data.localDay()
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
 
         if (s.notifyDaily && profile.dailyAnswered != today) {
             Notify.show(applicationContext, Notify.CH_DAILY, 1001, tr("🦉 Pip hat zwei neue Fragen", "🦉 Pip has two new questions"),
                 tr("Beantworte die Tagesfragen und hol dir +20 Münzen. Deine Freinachrichten sind auch wieder aufgefüllt.", "Answer the daily questions and get +20 coins. Your free messages are topped up again too."))
         }
-        if (s.notifyCompanions) {
-            val twoDays = 2 * 86_400_000L
-            val player = profile.characters.firstOrNull { it.isPlayer }?.name.orEmpty()
-            val candidate = profile.characters.filter { !it.isPlayer && !it.dead }
-                .mapNotNull { c -> profile.chats.firstOrNull { it.characterId == c.id }?.messages?.lastOrNull()?.let { c to it.time } }
-                .filter { (_, last) -> System.currentTimeMillis() - last > twoDays }
-                .maxByOrNull { (c, _) -> (if (c.isPartner) 1000 else 0) + c.affection }
-            candidate?.let { (c, _) ->
-                Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), c.name,
-                    Notify.companionNudge(c, player, today), chatId = c.id)
-            }
+        if (!s.notifyCompanions) return Result.success()
+        // Quiet for at least a day – someone who was just here doesn't need a nudge.
+        val player = profile.characters.firstOrNull { it.isPlayer }?.name.orEmpty()
+        val companion = profile.characters.filter { !it.isPlayer && !it.dead }
+            .mapNotNull { c -> profile.chats.firstOrNull { it.characterId == c.id }?.messages?.lastOrNull()?.let { c to it.time } }
+            .filter { (_, last) -> (now - last) / day in NUDGE_DAYS }
+            .maxByOrNull { (c, _) -> (if (c.isPartner) 1000 else 0) + c.affection + (if (c.nextNudge.isNotBlank()) 50 else 0) }
+        val story = profile.stories.filter { it.messages.isNotEmpty() && (now - it.lastPlayed) / day in NUDGE_DAYS }.maxByOrNull { it.lastPlayed }
+        // Alternate between the two kinds so neither gets stale.
+        val preferStory = story != null && (companion == null || today % 2 == 0L)
+        if (preferStory && story != null) {
+            val last = story.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
+            Notify.show(applicationContext, Notify.CH_COMPANION, 3000 + (story.id.hashCode() and 0xfff), "📖 ${story.title}",
+                Notify.cliffhanger(last).ifBlank { tr("Deine Geschichte wartet auf deinen nächsten Zug.", "Your story is waiting for your next move.") }, storyId = story.id)
+        } else companion?.let { (c, _) ->
+            Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), c.name,
+                c.nextNudge.ifBlank { Notify.companionNudge(c, player, today) }, chatId = c.id)
         }
         return Result.success()
     }

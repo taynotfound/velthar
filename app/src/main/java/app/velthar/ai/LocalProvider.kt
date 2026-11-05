@@ -44,7 +44,8 @@ class LocalProvider(private val context: Context, private val modelFile: String?
                 val engine = engineFor(file.absolutePath)
                 // Small on-device context: only the most recent turns and a bounded system prompt.
                 val turns = normalizeTurns(history.takeLast(6), dynamicContext)
-                val sys = (if (system.length > 6000) system.take(6000) + "\n…" else system) +
+                // Trim the middle, not the end: the format/tag rules live at the end of every system prompt.
+                val sys = (if (system.length > 6000) system.take(3600) + "\n…\n" + system.takeLast(2400) else system) +
                     if (file.name.startsWith("Qwen", true)) "\n/no_think" else ""   // Qwen's switch to skip its thinking phase
                 val initial = turns.dropLast(1).map { (role, text) -> if (role == "user") Message.user(text) else Message.model(text) }
                 val conv = engine.createConversation(

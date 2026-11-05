@@ -186,6 +186,17 @@ class ScreenshotTest {
         vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
     }
 
+    @Test fun homeHooks() = appShot("23_home_hooks", { vm ->
+        val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
+        vm.updateProfile { p -> p.copy(
+            streak = 6, lastGift = "${pim.id}|Pim hat dir etwas dagelassen: Glänzender Kiesel",
+            characters = p.characters.map { it.copy(affection = 25, nextNudge = "Pim hat den Löffel poliert. Willst du sehen, wie er jetzt glänzt?") },
+            chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("assistant", "*winkt*", time = System.currentTimeMillis() - 5 * 3_600_000L)))),
+            stories = listOf(app.velthar.data.Story(title = "Pims großer Tausch", messages = listOf(app.velthar.data.ChatMessage("assistant",
+                "Die Feen bleiben stehen. Eine zeigt auf Pims Tasche. Und dann beginnt es darin zu summen – lauter als je zuvor.")))),
+        ) }
+    })
+
     @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
 }
 

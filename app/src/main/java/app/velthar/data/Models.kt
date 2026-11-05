@@ -5,6 +5,9 @@ import java.util.UUID
 
 fun newId(): String = UUID.randomUUID().toString()
 
+/** Day number in the phone's own time zone (UTC days rolled over at 1–2 am in Germany). */
+fun localDay(t: Long = System.currentTimeMillis()): Long = (t + java.util.TimeZone.getDefault().getOffset(t)) / 86_400_000L
+
 /** A slider-based personality trait for character design (from the design notes). */
 data class TraitDef(val key: String, val de: String, val en: String, val min: Int, val max: Int) {
     val label: String get() = tr(de, en)
@@ -59,6 +62,7 @@ data class Character(
     val milestones: List<String> = emptyList(),        // relationship milestones reached with the player
     val playerFacts: List<String> = emptyList(),       // what this character knows about the player
     val imageSeed: Int? = null,                        // fixed seed so pictures of this character stay alike
+    val nextNudge: String = "",                        // what they'd text you if you were away a while (written with each reply)
 )
 
 /** What the character carries: own list, else the template's starting items. */
@@ -91,6 +95,7 @@ data class PrivateChat(
     val messages: List<ChatMessage> = emptyList(),
     val summary: String = "",
     val summarizedCount: Int = 0,
+    val greetedAt: Long = 0,                 // last time the character greeted you on return
 )
 
 @Serializable
@@ -188,6 +193,9 @@ data class Profile(
     val onboarded: Boolean = false,
     val inventory: List<String>? = null,     // the player's own bag in private chats; null = starter items
     val itemNotes: Map<String, String> = emptyMap(),  // item -> where it came from
+    val streak: Int = 0,                     // days in a row in Velthar (one forgiven gap per week)
+    val graceWeek: Long = -1,                // week in which the forgiven gap was used
+    val lastGift: String = "",               // today's companion gift, shown once on the home screen
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),

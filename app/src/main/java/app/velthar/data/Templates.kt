@@ -422,5 +422,21 @@ object Templates {
         ),
     )
 
+    /** Small daily gifts by companion: things that say something about who gives them. */
+    val GIFTS: Map<String?, List<String>> get() = mapOf(
+        "pim" to listOf(tr("Glänzender Kiesel", "Shiny pebble"), tr("Halber Messingschlüssel", "Half a brass key"), tr("Bunte Glasscherbe", "Coloured glass shard"), tr("Knopf mit Wappen", "Button with a crest")),
+        "ysolde" to listOf(tr("Runenstein (Schutz)", "Rune stone (protection)"), tr("Zettel mit deinem Namen in Runen", "Note with your name in runes")),
+        "brann" to listOf(tr("Geschnitzter Holzfuchs", "Carved wooden fox"), tr("Rabenfeder", "Raven feather")),
+        "mirelle" to listOf(tr("Fremde Goldmünze", "Foreign gold coin"), tr("Muschel aus dem Binnenmeer", "Shell from the Inland Sea")),
+        "kaelen" to listOf(tr("Versiegelter Zettel: »Nicht öffnen.«", "Sealed note: 'Do not open.'"), tr("Grauer Seidenhandschuh", "Grey silk glove")),
+        "dagny" to listOf(tr("Wetzstein", "Whetstone"), tr("Horn mit Met", "Horn of mead")),
+        "sorrel" to listOf(tr("Kräuterbonbons", "Herb drops"), tr("Säckchen Lavendel", "Little sack of lavender")),
+        "aurel" to listOf(tr("Gepresste Rose", "Pressed rose"), tr("Einladung zum Glockenball", "Invitation to the Bell Ball")),
+        "vex" to listOf(tr("Visitenkarte mit Kleingedrucktem", "Calling card with fine print"), tr("Schwarze Kerze", "Black candle")),
+        "juna" to listOf(tr("Liedzettel mit deinem Namen", "Song sheet with your name"), tr("Lautensaite", "Lute string")),
+        "harrik" to listOf(tr("Nagel aus Sternenstahl", "Starsteel nail"), tr("Kleiner Messinganhänger", "Little brass pendant")),
+    )
+    val GENERIC_GIFTS get() = listOf(tr("Getrocknete Blume", "Dried flower"), tr("Apfel", "Apple"), tr("Glatter Flussstein", "Smooth river stone"), tr("Honigkuchen", "Honey cake"), tr("Kleine Kerze", "Small candle"))
+
     fun companion(id: String?) = id?.let { i -> COMPANIONS.firstOrNull { it.id == i } }
 }

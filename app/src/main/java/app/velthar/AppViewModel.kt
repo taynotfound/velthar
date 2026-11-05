@@ -70,22 +70,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         commit(data.copy(profiles = rest, activeProfileId = rest.first().id))
     }
 
-    private fun today() = System.currentTimeMillis() / 86_400_000L
+    private fun today() = localDay()
 
-    /** Daily reset of the free-message quota; abandoned user stories (4 months) delete themselves. */
+    /**
+     * Once per day on first open: free messages refill, the streak grows (one missed day per week is
+     * forgiven, and a broken streak is never rubbed in), and a companion who likes you leaves a small gift.
+     */
+    /** Called when the app returns to the foreground: a process kept alive overnight still gets the new day. */
+    fun onResume() = dailyLogin()
+
     private fun dailyLogin() {
         val t = today()
-        if (profile.lastLoginDay == t) return
-        val cutoff = System.currentTimeMillis() - 120L * 86_400_000L
+        val p = profile
+        if (p.lastLoginDay == t) return
+        val gap = t - p.lastLoginDay
+        val week = t / 7
+        val (streak, graceWeek) = when {
+            gap == 1L -> p.streak + 1 to p.graceWeek
+            gap == 2L && p.graceWeek != week -> p.streak + 1 to week
+            else -> 1 to p.graceWeek
+        }
+        val bonus = when (streak) { 3 -> 15; 7 -> 40; 14 -> 60; 30 -> 150; else -> if (streak > 30 && streak % 30 == 0) 150 else 0 }
+        val gift = dailyGift(p, t)
         updateProfile {
             it.copy(
-                lastLoginDay = t,
+                lastLoginDay = t, streak = streak, graceWeek = graceWeek,
                 freeMessagesLeft = DAILY_FREE_MESSAGES,
-                coins = it.coins + 10,
-                stories = it.stories.filter { s -> !s.userCreated || s.lastPlayed > cutoff },
+                coins = it.coins + 10 + bonus,
+                inventory = gift?.let { g -> it.bag + g.second } ?: it.inventory,
+                itemNotes = gift?.let { g -> it.itemNotes + (g.second to tr("Geschenk von ${g.first.name.substringBefore(' ')} · ", "gift from ${g.first.name.substringBefore(' ')} · ") + dayLabel()) } ?: it.itemNotes,
+                lastGift = gift?.let { g -> "${g.first.id}|" + tr("${g.first.name.substringBefore(' ')} hat dir etwas dagelassen: ${g.second}", "${g.first.name.substringBefore(' ')} left you something: ${g.second}") } ?: "",
             )
         }
+        if (bonus > 0) error = tr("🔥 $streak Tage in Velthar! +$bonus Münzen.", "🔥 $streak days in Velthar! +$bonus coins.")
     }
+
+    private fun dayLabel() = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
+
+    /** A companion who is at least "familiar" leaves a little something; rotates daily, never the same item twice in the bag. */
+    private fun dailyGift(p: Profile, day: Long): Pair<Character, String>? {
+        val fond = p.characters.filter { !it.isPlayer && !it.dead && it.affection >= 10 }.sortedBy { it.id }
+        if (fond.isEmpty()) return null
+        val c = fond[(day % fond.size).toInt()]
+        val pool = (Templates.GIFTS[c.fromTemplate].orEmpty() + Templates.GENERIC_GIFTS).filter { it !in p.bag }
+        return pool.takeIf { it.isNotEmpty() }?.let { c to it[(day % it.size).toInt()] }
+    }
+    fun dismissGift() = updateProfile { it.copy(lastGift = "") }
 
     val dailyQuestionsPending: Boolean get() = profile.dailyAnswered != today()
     fun dailyQuestions(): Pair<String, String> {
@@ -652,13 +682,15 @@ ${Prompts.contentRules(profile.filters)}
                     p.copy(
                         xp = p.xp + 2,
                         inventory = parsed.playerInventory ?: p.inventory,
-                        itemNotes = p.itemNotes + myNotes,
+                        // Notes only for things still in the bag, so the save doesn't grow forever.
+                        itemNotes = (p.itemNotes + myNotes).filterKeys { k -> k in (parsed.playerInventory ?: p.bag) },
                         characters = p.characters.map {
                             if (it.id == charId) it.copy(
                                 affection = (it.affection + parsed.affectionDelta).coerceIn(-100, 100),
                                 inventory = parsed.inventory ?: it.inventory,
-                                itemNotes = it.itemNotes + theirNotes,
+                                itemNotes = (it.itemNotes + theirNotes).filterKeys { k -> k in (parsed.inventory ?: it.items) },
                                 milestones = it.milestones + listOfNotNull(milestone),
+                                nextNudge = parsed.later ?: it.nextNudge,
                                 playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
                             ) else it
                         },
@@ -670,6 +702,42 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     fun clearChat(charId: String) = saveChat(PrivateChat(charId))
+
+    /**
+     * Coming back after a while: the companion speaks first and picks up something concrete
+     * (an open thread, a fact about you, the time of day). Free – it doesn't use a message.
+     */
+    fun greetOnReturn(charId: String) {
+        val c = character(charId) ?: return
+        val chat = chatFor(charId)
+        val last = chat.messages.lastOrNull { it.role != "image" } ?: return
+        val away = System.currentTimeMillis() - last.time
+        val lastUser = chat.messages.lastOrNull { it.role == "user" }?.time ?: 0L
+        // One greeting per absence: never again until the player has written something since.
+        if (away < 6 * 3_600_000L || chat.greetedAt > lastUser || busy != null || !anyProviderReady) return
+        saveChat(chat.copy(greetedAt = System.currentTimeMillis()))
+        viewModelScope.launch {
+            busy = tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …")
+            try {
+                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                val daypart = when (hour) { in 5..10 -> "Morgen"; in 11..13 -> "Mittag"; in 14..17 -> "Nachmittag"; in 18..22 -> "Abend"; else -> "späte Nacht" }
+                val hours = away / 3_600_000L
+                val cue = "(SYSTEM: Der Spieler öffnet den Chat nach ${if (hours >= 48) "${hours / 24} Tagen" else "$hours Stunden"} wieder. Es ist $daypart. " +
+                    "Schreib DU zuerst, 1–3 Sätze: begrüße ihn passend zu Tageszeit und Beziehungsstufe und greif etwas Konkretes auf – einen offenen Faden, einen Fakt über ihn, etwas, das dir inzwischen passiert ist. " +
+                    "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause.)"
+                val sys = Prompts.companionSystem(c, profile, playerCharacter)
+                val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" } + ChatMessage("user", cue)
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)")
+                val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 300, dyn)))
+                if (parsed.text.isNotBlank()) {
+                    val cur = chatFor(charId)
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)))
+                    parsed.later?.let { l -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = l) else it }) } }
+                }
+            } catch (_: Exception) { }   // a missed greeting is not worth an error dialog
+            busy = null
+        }
+    }
 
     /** Store a chat summary as a memory on the character ("Erinnerungen"). */
     fun memorize(charId: String) = viewModelScope.launch {

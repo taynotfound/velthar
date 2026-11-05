@@ -63,6 +63,7 @@ data class Parsed(
     val facts: List<String> = emptyList(),                            // companion chat: new facts about the player
     val bond: Map<String, Int> = emptyMap(),                          // story: companion name -> affection change
     val storyMilestones: Map<String, String> = emptyMap(),            // story: companion name -> milestone
+    val later: String? = null,                                        // companion chat: line to send if the player is away
 )
 
 object OutputParser {
@@ -72,6 +73,11 @@ object OutputParser {
         var s = raw
         val thoughts = Regex("<thoughts>(.*?)</thoughts>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()
         s = s.replace(Regex("<thoughts>.*?</thoughts>", RegexOption.DOT_MATCHES_ALL), "")
+        // Opened but never closed: treat the first paragraph as the thought, the rest as the reply.
+        var openThoughts: String? = null
+        Regex("^\\s*<thoughts>(.*?)\\n\\s*\\n", RegexOption.DOT_MATCHES_ALL).find(s)?.let { m ->
+            if (thoughts == null) { openThoughts = m.groupValues[1].trim(); s = s.substring(m.range.last + 1) }
+        }
 
         val aff = Regex("<affection>\\s*([+-]?\\d+)\\s*</affection>").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         s = s.replace(Regex("<affection>.*?</affection>", RegexOption.DOT_MATCHES_ALL), "")
@@ -87,6 +93,8 @@ object OutputParser {
         }
         val playerInventory = itemList("player_inventory")
         val milestone = Regex("<milestone>(.*?)</milestone>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+        val later = Regex("<later>(.*?)</later>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+        s = s.replace(Regex("<later>.*?</later>", RegexOption.DOT_MATCHES_ALL), "")
         val facts = Regex("<fact>(.*?)</fact>", RegexOption.DOT_MATCHES_ALL).findAll(s).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.toList()
         s = s.replace(Regex("<(milestone|fact)>.*?</\\1>", RegexOption.DOT_MATCHES_ALL), "")
         val inventory = itemList("inventory")
@@ -130,11 +138,17 @@ object OutputParser {
         }
         s = s.replace(Regex("<state>.*?</state>", RegexOption.DOT_MATCHES_ALL), "")
 
+        // Cut off by the token limit or sloppy small models: never show raw tags.
+        s = s.replace(Regex("<thoughts>", RegexOption.IGNORE_CASE), "")                     // unclosed thoughts: keep the reply
+        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
+        s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
+        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
+
         val options = mutableListOf<String>()
         val lines = s.lines().filter { line ->
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
             if (m != null) { options += m.groupValues[1].trim(); false } else true
         }
-        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones)
+        return Parsed(lines.joinToString("\n").trim(), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later)
     }
 }

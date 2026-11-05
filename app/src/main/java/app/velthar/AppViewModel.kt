@@ -380,16 +380,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val openRouterKey: String get() = data.settings.providers["openrouter"]?.apiKey.orEmpty()
     /** Cloud pictures when chosen and a key exists; otherwise the phone model. */
     val cloudImages: Boolean get() = data.settings.imageEngine == "cloud" && openRouterKey.isNotBlank()
-    val canPaint: Boolean get() = cloudImages || imageReady
+    val freeImages: Boolean get() = data.settings.imageEngine == "free"
+    val canPaint: Boolean get() = freeImages || cloudImages || imageReady
 
     private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, seed: Int? = null, reference: String? = null, done: (String) -> Unit) {
         if (imageJob != null) return
-        if (!canPaint) { error = tr("Bilder brauchen das Bildmodell auf dem Handy oder Cloud-Bilder (System → KI-Anbieter → Bilder).", "Pictures need the phone image model or cloud pictures (System → AI providers → Images)."); return }
+        if (!canPaint) { error = tr("Bilder brauchen das Bildmodell auf dem Handy oder Cloud-Bilder – die Gratis-Cloud geht ohne Schlüssel (System → KI-Anbieter → Bilder).", "Pictures need the phone image model or cloud pictures – the free cloud needs no key (System → AI providers → Images)."); return }
         imageJob = ImageJob(title, tr("Bild wird beschrieben …", "Describing picture …"), 0f)
         viewModelScope.launch {
             try {
                 val prompt = describe()
-                val bmp = if (cloudImages) {
+                val bmp = if (freeImages) {
+                    imageJob = ImageJob(title, tr("Malt (Gratis-Cloud) …", "Painting (free cloud) …"), 0.5f)
+                    FreeImage.generate(prompt, seed ?: (System.nanoTime() and 0x7fffffff).toInt())
+                } else if (cloudImages) {
                     imageJob = ImageJob(title, tr("Malt in der Cloud …", "Painting in the cloud …"), 0.5f)
                     // The character's portrait goes along as a reference, so scenes keep their look.
                     val ref = reference?.let { ImageGen.file(getApplication(), it) }?.takeIf { it.exists() }

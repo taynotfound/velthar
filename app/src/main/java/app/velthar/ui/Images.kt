@@ -145,8 +145,18 @@ fun ImageModelSetup(vm: AppViewModel) {
     val s = vm.data.settings
     Text(tr("🎨 Bilder", "🎨 Pictures"), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(top = 12.dp))
     Text(tr("Porträts deiner Begleiter und Bilder von Szenen.", "Portraits of your companions and pictures of scenes."), style = MaterialTheme.typography.bodySmall)
-    ChoiceGroup(listOf("local" to tr("Auf dem Handy", "On the phone"), "cloud" to tr("Cloud (beste Qualität)", "Cloud (best quality)")), s.imageEngine,
+    ChoiceGroup(listOf("local" to tr("Handy", "Phone"), "free" to tr("Gratis-Cloud", "Free cloud"), "cloud" to tr("Premium", "Premium")), s.imageEngine,
         { e -> vm.updateSettings { it.copy(imageEngine = e) } }, Modifier.padding(top = 6.dp))
+    if (s.imageEngine == "free") {
+        Text(
+            tr("Malt kostenlos und ohne Konto über Pollinations (Modell: Sana). Deutlich besser als SD 1.5 und läuft auf jedem Handy. " +
+                "Ohne Gewähr: bei Andrang kurz warten, kein Referenzbild (Figuren sehen nicht immer gleich aus), ein kleines Wasserzeichen in der Ecke, und der Bildauftrag geht ins Internet.",
+                "Paints for free without an account via Pollinations (model: Sana). Much better than SD 1.5 and works on any phone. " +
+                "No guarantees: wait a moment when busy, no reference image (characters don't always look the same), a small watermark in the corner, and the picture request goes to the internet."),
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(tr("Auf dem Handy (offline, gratis):", "On the phone (offline, free):"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 10.dp))
+    }
     if (s.imageEngine == "cloud") {
         val hasKey = s.providers["openrouter"]?.apiKey.orEmpty().isNotBlank()
         Text(

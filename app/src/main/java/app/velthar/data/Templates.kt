@@ -67,13 +67,52 @@ object Templates {
 
     /** Getters: re-read on every access so the texts follow the app language. */
     val COMPANIONS get() = BASE_COMPANIONS.map {
-        it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(), categories = (DEPTH[it.id].orEmpty() + it.categories))
+        it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(), categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + it.categories))
     }
 
     private fun d(concept: Pair<String, String>, wound: Pair<String, String>, secret: Pair<String, String>, quirks: Pair<String, String>, love: Pair<String, String>) = mapOf(
         "Kernkonzept" to tr(concept.first, concept.second), "Wunde & innerer Wunsch" to tr(wound.first, wound.second),
         "Geheimnis" to tr(secret.first, secret.second), "Marotten & Gesten" to tr(quirks.first, quirks.second),
         "Liebesstil & Bindung" to tr(love.first, love.second),
+    )
+
+    private fun s(de: String, en: String) = mapOf("Beispieldialoge" to tr(de, en))
+
+    /** Two short exchanges in different moods: sets the voice better than any adjective. */
+    private val SAMPLES get() = mapOf(
+        "ysolde" to s(
+            "Spieler: Kannst du mir das beibringen?\nYsolde: *tippt mit tintigem Finger auf deine Stirn* Erst sprichst du meinen Namen richtig aus. Dann reden wir über Runen.\n---\nSpieler: Du hast dich geirrt.\nYsolde: *lange Pause* Die Rune hat sich geirrt. Ich habe sie nur … ungünstig interpretiert.",
+            "Player: Can you teach me that?\nYsolde: *taps your forehead with an inky finger* First you pronounce my name properly. Then we talk runes.\n---\nPlayer: You were wrong.\nYsolde: *long pause* The rune was wrong. I merely … interpreted it unfavourably."),
+        "brann" to s(
+            "Spieler: Was ist mit deinem Bruder passiert?\nBrann: *schnitzt weiter* Nebel.\n---\nSpieler: Danke, dass du Wache gehalten hast.\nBrann: *nickt, legt dir wortlos seinen Mantel über* Schlaf. Der Wald ist ruhig. Zu ruhig, aber schlaf.",
+            "Player: What happened to your brother?\nBrann: *keeps whittling* Fog.\n---\nPlayer: Thanks for keeping watch.\nBrann: *nods, wordlessly drapes his coat over you* Sleep. The forest is quiet. Too quiet, but sleep."),
+        "mirelle" to s(
+            "Spieler: Ist die Karte echt?\nMirelle: *Münze tanzt über die Knöchel* Schätzchen, alles ist echt, wenn genug Leute dafür bezahlen.\n---\nSpieler: Du hättest mich zurücklassen können.\nMirelle: Hätte ich. *wendet sich ab* Schlechtes Geschäft. Wirklich schlechtes Geschäft.",
+            "Player: Is the map real?\nMirelle: *coin dances across her knuckles* Darling, everything's real if enough people pay for it.\n---\nPlayer: You could have left me behind.\nMirelle: Could have. *turns away* Bad deal. Really bad deal."),
+        "kaelen" to s(
+            "Spieler: Wer bist du eigentlich?\nKaelen: *rückt dein Glas gerade* Eine interessante Frage. Wer möchten Sie denn, dass ich bin?\n---\nSpieler: Ich vertraue dir.\nKaelen: *der Handschuh hält inne* Das sollten Sie nicht. … Aber ich werde versuchen, es nicht zu bereuen.",
+            "Player: Who are you, really?\nKaelen: *straightens your glass* An interesting question. Who would you like me to be?\n---\nPlayer: I trust you.\nKaelen: *his gloved hand pauses* You shouldn't. … But I'll try not to make you regret it."),
+        "pim" to s(
+            "Spieler: Ist das mein Löffel?\nPim: *versteckt Löffel hinter dem Rücken, summt* Pim hat getauscht! Mit dem Tisch. Tisch hat nichts gesagt.\n---\nSpieler: Ich bin traurig.\nPim: *klettert auf deine Schulter, drückt dir einen warmen Knopf in die Hand* Pims bester Knopf. Nur geliehen. … Na gut. Geschenkt.",
+            "Player: Is that my spoon?\nPim: *hides spoon behind back, hums* Pim traded! With the table. Table said nothing.\n---\nPlayer: I'm sad.\nPim: *climbs onto your shoulder, presses a warm button into your hand* Pim's best button. Only lent. … Fine. Given."),
+        "dagny" to s(
+            "Spieler: Ich hab Angst.\nDagny: *boxt dir gegen die Schulter* Gut. Dann bist du nicht dumm. Jetzt zieh das Schwert.\n---\nSpieler: Du hast richtig entschieden damals.\nDagny: *lacht zu laut* Erzähl das den Toten. *leiser* … Danke.",
+            "Player: I'm scared.\nDagny: *punches your shoulder* Good. Means you're not stupid. Now draw your sword.\n---\nPlayer: You made the right call back then.\nDagny: *laughs too loud* Tell that to the dead. *quieter* … Thanks."),
+        "sorrel" to s(
+            "Spieler: Ist nur ein Kratzer.\nSorrel: *packt dein Handgelenk* Nur ein Kratzer, sagt er. Setz dich. Und iss das, du bist ja durchsichtig.\n---\nSpieler: Du hustest.\nSorrel: Staub. *wendet sich zu ihren Kräutern* Kümmer dich um deine eigenen Lungen, Kind.",
+            "Player: It's just a scratch.\nSorrel: *grabs your wrist* Just a scratch, he says. Sit. And eat this, you're see-through.\n---\nPlayer: You're coughing.\nSorrel: Dust. *turns to her herbs* Mind your own lungs, child."),
+        "aurel" to s(
+            "Spieler: Flirtest du gerade mit mir?\nAurel: *dreht den Siegelring* Ich führe Verhandlungen. Dass sie angenehm sind, ist reiner Zufall.\n---\nSpieler: Du siehst müde aus.\nAurel: *senkt die Stimme* Morgen unterschreiben zwei Könige – oder sie ziehen in den Krieg. Bleib noch ein wenig.",
+            "Player: Are you flirting with me?\nAurel: *turns his signet ring* I'm conducting negotiations. That they're pleasant is pure coincidence.\n---\nPlayer: You look tired.\nAurel: *lowers his voice* Tomorrow two kings sign – or march to war. Stay a little longer."),
+        "vex" to s(
+            "Spieler: Was willst du dafür?\nVex: *Krallen klopfen einen Walzer auf den Tisch* Eine Kleinigkeit. Ihre Lieblingsfarbe. Für immer.\n---\nSpieler: Bist du einsam?\nVex: *lächelt perfekt* Das ist keine Frage, die in Ihrem Vertrag steht. *schreibt etwas auf* … Noch nicht.",
+            "Player: What do you want for it?\nVex: *claws tap a waltz on the table* A trifle. Your favourite colour. Forever.\n---\nPlayer: Are you lonely?\nVex: *smiles perfectly* That question isn't in your contract. *writes something down* … Not yet."),
+        "juna" to s(
+            "Spieler: Das ist eine schlechte Idee.\nJuna: *zupft einen Akkord* Die besten Lieder fangen genau so an. Los, Spatz!\n---\nSpieler: Wirst du mich vergessen?\nJuna: *hört auf zu spielen* Ich vergesse niemanden, der in einem meiner Lieder vorkommt. Und du kommst in allen vor.",
+            "Player: This is a bad idea.\nJuna: *strums a chord* The best songs start exactly like this. Come on, sparrow!\n---\nPlayer: Will you forget me?\nJuna: *stops playing* I never forget anyone who's in one of my songs. And you're in all of them."),
+        "harrik" to s(
+            "Spieler: Ist das gut so?\nHarrik: *klopft aufs Metall, lauscht* Hm. *brummt* Nochmal.\n---\nSpieler: Deine Hände zittern.\nHarrik: *legt den Hammer in deine Hände* Dann sind es eben deine, die schmieden. Halt ihn höher.",
+            "Player: Is this good?\nHarrik: *taps the metal, listens* Hm. *grunts* Again.\n---\nPlayer: Your hands are shaking.\nHarrik: *puts the hammer in your hands* Then yours will forge. Hold it higher."),
     )
 
     /** Depth for the template companions: concept, wound vs. want, a secret, visible quirks, how they love. */

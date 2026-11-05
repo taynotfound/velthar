@@ -27,7 +27,7 @@ val TRAITS = listOf(
 
 /** Free-text categories that "breathe life" into a character. */
 val CHARACTER_CATEGORIES = listOf(
-    "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", "Liebesstil & Bindung",
+    "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", "Liebesstil & Bindung", "Beispieldialoge", "Interview",
     "Aussehen", "Sprechstil & Attitüde", "Vorbild-Charaktere (Buch/Film/Spiel)",
     "Freunde", "Andere Charaktere", "Job", "Hobbys", "Hasst", "Affären",
     "Persönliche Ziele", "Möchte gerne beibringen", "Wie steht ihr zueinander?",
@@ -55,6 +55,10 @@ data class Character(
     val look: String = "",                 // cached English Stable Diffusion tags for the body (same look in every picture)
     val lookSource: String = "",           // the appearance text `look` was made from; regenerated when it changes
     val inventory: List<String>? = null,   // what the character carries; null = never set (template start items apply)
+    val itemNotes: Map<String, String> = emptyMap(),   // item -> where it came from ("von dir · 5.11.")
+    val milestones: List<String> = emptyList(),        // relationship milestones reached with the player
+    val playerFacts: List<String> = emptyList(),       // what this character knows about the player
+    val imageSeed: Int? = null,                        // fixed seed so pictures of this character stay alike
 )
 
 /** What the character carries: own list, else the template's starting items. */
@@ -77,6 +81,7 @@ data class ChatMessage(
     val lost: List<String> = emptyList(),   // items the character gave away / used up
     val meGained: List<String> = emptyList(), // items the player got in this reply
     val meLost: List<String> = emptyList(),   // items the player gave away
+    val milestone: String? = null,             // relationship milestone reached with this reply
 )
 
 @Serializable
@@ -99,6 +104,11 @@ data class GameState(
     val quests: List<String> = emptyList(),
     val knowledge: List<String> = emptyList(),
     val obligations: List<String> = emptyList(),
+    val conflict: String = "",                         // central conflict of the story
+    val act: Int = 1,                                  // 1 setup · 2 confrontation · 3 resolution
+    val beat: String = "",                             // where in the arc we are right now
+    val npcs: Map<String, String> = emptyMap(),        // name -> first impression · want · tag
+    val factions: Map<String, String> = emptyMap(),    // name -> agenda · clock (e.g. 2/6)
 )
 
 @Serializable
@@ -176,6 +186,7 @@ data class Profile(
     val unlocks: Set<String> = emptySet(),
     val onboarded: Boolean = false,
     val inventory: List<String>? = null,     // the player's own bag in private chats; null = starter items
+    val itemNotes: Map<String, String> = emptyMap(),  // item -> where it came from
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),

@@ -58,8 +58,12 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
     /** Most important first: models weigh the top of a character sheet most. */
     private val SHEET_ORDER = listOf(
         "Kernkonzept", "Wunde & innerer Wunsch", "Persönliche Ziele", "Sprechstil & Attitüde", "Marotten & Gesten",
-        "Aussehen", "Liebesstil & Bindung", "Wie steht ihr zueinander?", "Geheimnis", "Backstory",
+        "Aussehen", "Liebesstil & Bindung", "Wie steht ihr zueinander?", "Geheimnis", "Backstory", "Interview", "Beispieldialoge",
     )
+
+    /** "Löffel (von Pim · 5.11.)" */
+    fun itemsWithNotes(items: List<String>, notes: Map<String, String>) =
+        items.ifEmpty { listOf("nichts") }.joinToString { i -> notes[i]?.let { "$i ($it)" } ?: i }
 
     fun characterSheet(c: Character, dynamic: Boolean = true): String = buildString {
         appendLine("CHARAKTER: ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
@@ -68,12 +72,18 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
         val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() }
         ordered.forEach { k ->
             val v = cats.getValue(k)
-            appendLine(if (k == "Geheimnis") "- $k (nur die Figur weiß es; nie direkt verraten, höchstens andeuten oder unter großem Vertrauen enthüllen): $v" else "- $k: $v")
+            appendLine(when (k) {
+                "Geheimnis" -> "- $k (nur die Figur weiß es; nie direkt verraten, höchstens andeuten oder unter großem Vertrauen enthüllen): $v"
+                "Beispieldialoge" -> "- Stimmproben (zeigen Ton und Rhythmus; NIE wörtlich wiederholen):\n$v"
+                "Interview" -> "- Interview in eigener Stimme:\n$v"
+                else -> "- $k: $v"
+            })
         }
         val traits = TRAITS.mapNotNull { t -> c.traits[t.key]?.let { "${t.de} $it (${t.min}..${t.max})" } }
         if (traits.isNotEmpty()) appendLine("- Wesenszüge: " + traits.joinToString("; "))
         if (c.outfit.isNotBlank()) appendLine("- Aktuelles Outfit: ${c.outfit}")
-        if (!c.isPlayer) appendLine("- Inventar (trägt bei sich): " + c.items.ifEmpty { listOf("nichts") }.joinToString())
+        if (!c.isPlayer) appendLine("- Inventar (trägt bei sich): " + itemsWithNotes(c.items, c.itemNotes))
+        if (c.milestones.isNotEmpty()) appendLine("- Gemeinsame Meilensteine mit dem Spieler: " + c.milestones.joinToString(" → "))
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
         if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
@@ -127,7 +137,10 @@ ${romanceCraft(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
 Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, Verletzlichkeit, die erwidert wird); Respektlosigkeit gegenüber Werten, Wunde oder Grenzen der Figur kostet.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
-INVENTAR DES SPIELERS: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen.
+${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natürlich aufgreifen, nicht aufzählen): " + c.playerFacts.takeLast(25).joinToString(" | ") else ""}
+FAKTEN: Erzählt der Spieler etwas Persönliches, das sich zu merken lohnt (Vorlieben, Menschen, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz über den Spieler</fact> an (höchstens zwei, nichts schon Bekanntes).
+MEILENSTEINE: Erreicht ihr in dieser Antwort einen echten Beziehungsmeilenstein (z. B. erster Insiderwitz, erstes Geschenk, erstes Geständnis, erster Streit, Versöhnung, Geheimnis enthüllt), hänge <milestone>kurzer Titel</milestone> an. Nur einmal je Meilenstein, selten, nie erzwungen. Enthüllt die Figur ihr Geheimnis, beginnt der Titel mit "Geheimnis enthüllt".
+INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen.
 """.trim()
 
     fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?): String = """
@@ -149,7 +162,10 @@ ERZÄHLHANDWERK:
 - Rhythmus: Auf Action folgt ein ruhiger Moment (Reaktion, Gespräch, Entscheidung); nach Höhepunkten Luft holen, dann wieder anziehen.
 - Zeigen statt erklären: konkrete Bilder und 1–3 Sinneseindrücke statt Zusammenfassungen. Keine Info-Dumps; Weltwissen kommt durch Dinge, Bräuche und Gespräche.
 - NPCs: Jeder hat einen prägenden ersten Eindruck, ein Erkennungsmerkmal (Geste, Sprechweise, Gegenstand) und einen eigenen Wunsch. Wenige, gut unterscheidbare Figuren statt vieler. Dialog kurz, mit Subtext; niemand sagt einfach, was er fühlt.
-- Begleiter sind eigenständig: Sie kommentieren, widersprechen, haben eigene Ziele aus ihrem Bogen, nutzen nur ihr Inventar und können den Spieler überraschen.
+- Begleiter sind eigenständig: Sie kommentieren Entscheidungen des Spielers, widersprechen, haben eigene Ziele aus ihrem Bogen, nutzen nur ihr Inventar und können überraschen. Mit mehreren Begleitern: Sie reden auch miteinander – kurze Wortwechsel, Sticheleien, Bündnisse, Reibung aus gegensätzlichen Werten.
+- Story-Bogen: Lege früh einen zentralen Konflikt fest (state "conflict", ein Satz). Akt 1 = Ausgangslage und Auslöser, Akt 2 = Konfrontation mit steigenden Hürden und einem Tiefpunkt, Akt 3 = Entscheidung und Auflösung. Halte "act" (1–3) und "beat" (wo wir gerade stehen, wenige Worte) aktuell; wechsle den Akt nur an echten Wendepunkten.
+- NPC-Register: Jede wichtige Nebenfigur kommt beim ersten Auftritt in "npcs" ({"Name":"erster Eindruck · Wunsch · Erkennungsmerkmal"}). Taucht sie wieder auf, bleibt sie genau so; ändert sie sich, aktualisiere den Eintrag.
+- Fraktionen: Mächtige Gruppen verfolgen im Hintergrund eine Agenda mit einer Uhr ({"Name":"Agenda · Uhr 2/6"} in "factions"). Rück die Uhr vor, wenn der Spieler sie ignoriert oder ihr in die Hände spielt; bei voller Uhr passiert ihr Plan spürbar in der Welt.
 - Intrigen und Geheimbünde wirken glaubwürdig, wenn sie methodisch sind: Spitzel, Akten, Gerüchte, langsames Zermürben von Ruf und Vertrauen – als Antagonisten in der Fiktion, die der Spieler aufdecken kann.
 - Klischee-Check: Erwartbares brechen oder überraschend wenden. Konsequenzen sind echt, Erfolg kostet etwas.
 ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllung, Gefühl vor Mechanik, immer im Rahmen der Inhaltsregeln.\n" else ""}HARTE SPIELREGELN (Overseer-Regeln):
@@ -163,7 +179,7 @@ ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllun
 FORMAT JEDER ANTWORT:
 1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
 2) Danach 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG) – kurze mögliche nächste Handlungen.
-3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
+3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: conflict, act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()
 
     // ---------------- Multi-agent pipeline prompts ----------------

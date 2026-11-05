@@ -143,6 +143,24 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/18_inventory.png")
     }
 
+    @Test fun relationship() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
+            .copy(affection = 52, milestones = listOf("Erstes Geschenk", "Erster Insiderwitz"), playerFacts = listOf("Hat eine Katze namens Bohne", "Mag keinen Regen"),
+                itemNotes = mapOf("Glänzender Messinglöffel" to "von dir · 5.11."))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                RelationshipCard(pim, 1)
+                MessageBubble(app.velthar.data.ChatMessage("assistant", "*Pim hält den Ring hoch, die Ohren flach.* Er gehört … Sorrel. Pim wollte ihn zurückgeben. Wirklich.",
+                    speaker = "Pim", milestone = "Geheimnis enthüllt: der Ring"), them = pim)
+            }
+        } } }
+        compose.mainClock.advanceTimeBy(2_500)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/20_relationship.png")
+    }
+
     @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
 }
 

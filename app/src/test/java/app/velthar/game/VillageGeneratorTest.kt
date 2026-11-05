@@ -77,5 +77,15 @@ OPTION: Zurücklächeln
         assertEquals(listOf("Knopf"), t.inventory)
         assertEquals(listOf("Löffel"), t.playerInventory)
         assertEquals("Tausch!", t.text)
+        val m = OutputParser.parse("Oh.\n<milestone>Geheimnis enthüllt: der Ring</milestone>\n<fact>Hat eine Katze namens Bohne</fact><fact>Prüfung am Freitag</fact>")
+        assertEquals("Geheimnis enthüllt: der Ring", m.milestone)
+        assertEquals(listOf("Hat eine Katze namens Bohne", "Prüfung am Freitag"), m.facts)
+        assertEquals("Oh.", m.text)
+        val prev = app.velthar.data.GameState(npcs = mapOf("Wirt" to "alt"))
+        val a = OutputParser.parse("x <state>{\"conflict\":\"Wer stahl die Glocke?\",\"act\":2,\"npcs\":{\"Mara\":\"neu\"},\"factions\":{\"Glockenwacht\":\"Kontrolle · Uhr 2/6\"}}</state>", prev).state!!
+        assertEquals("Wer stahl die Glocke?", a.conflict)
+        assertEquals(2, a.act)
+        assertEquals(mapOf("Wirt" to "alt", "Mara" to "neu"), a.npcs)
+        assertEquals("Kontrolle · Uhr 2/6", a.factions["Glockenwacht"])
     }
 }

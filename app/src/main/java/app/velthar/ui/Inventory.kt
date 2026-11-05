@@ -79,7 +79,8 @@ private val ITEM_SHAPES get() = listOf(
 
 /** One item: a Material shape with the item's emoji, a count badge, and a slow golden halo if it is precious. */
 @Composable
-private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier) {
+private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, note: String? = null) {
+    var showNote by remember { mutableStateOf(false) }
     val seed = visualSeed(name)
     val (container, onContainer) = accentPair(seed)
     val shiny = isShiny(name)
@@ -108,6 +109,7 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier) {
             Modifier
                 .clickable(remember { MutableInteractionSource() }, null) {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    if (note != null) showNote = !showNote
                     scope.launch {
                         wiggle.snapTo(0f)
                         wiggle.animateTo(0f, keyframes { durationMillis = 420; 14f at 70; -11f at 160; 7f at 250; -3f at 340 })
@@ -148,6 +150,13 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier) {
                 maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2,
                 color = if (shiny) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
             )
+            if (note != null) {
+                androidx.compose.animation.AnimatedVisibility(showNote) {
+                    Text("📜 $note", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+                }
+                if (!showNote) Box(Modifier.padding(top = 4.dp).size(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.secondary))
+            }
         }
     }
     @Suppress("UNUSED_VARIABLE") val unused = onContainer
@@ -156,7 +165,7 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier) {
 /** A bag: header with owner and count, then a grid of item tiles (or a friendly empty state). */
 @Composable
 fun InventoryGrid(
-    title: String, items: List<String>, modifier: Modifier = Modifier, columns: Int = 3,
+    title: String, items: List<String>, modifier: Modifier = Modifier, columns: Int = 3, notes: Map<String, String> = emptyMap(),
     icon: @Composable () -> Unit = { Icon(Icons.Default.Backpack, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer) },
 ) {
     val cs = MaterialTheme.colorScheme
@@ -184,7 +193,7 @@ fun InventoryGrid(
         } else {
             items.chunked(columns).forEachIndexed { row, chunk ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    chunk.forEachIndexed { col, item -> ItemTile(item, row * columns + col, Modifier.weight(1f)) }
+                    chunk.forEachIndexed { col, item -> ItemTile(item, row * columns + col, Modifier.weight(1f), notes[item]) }
                     repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -199,10 +208,10 @@ fun bagTitle(name: String) = tr("${name}s Tasche", "$name's bag")
 
 @Composable
 fun InventoryGrid(c: Character, modifier: Modifier = Modifier) =
-    InventoryGrid(bagTitle(shortName(c)), c.items, modifier, icon = { CharacterAvatar(c, 40.dp) })
+    InventoryGrid(bagTitle(shortName(c)), c.items, modifier, notes = c.itemNotes, icon = { CharacterAvatar(c, 40.dp) })
 
 /** One bag in a sheet: who it belongs to and what is in it. */
-data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null)
+data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null, val notes: Map<String, String> = emptyMap())
 
 /** Bottom sheet with one or more bags; a segmented switch flips between them (e.g. Pim ⇄ you). */
 @Composable
@@ -215,8 +224,8 @@ fun InventorySheet(pages: List<BagPage>, onDismiss: () -> Unit) {
             }
             val p = pages[index.coerceIn(0, pages.lastIndex)]
             androidx.compose.animation.AnimatedContent(p, label = "bag") { page ->
-                if (page.character != null) InventoryGrid(page.title, page.items, icon = { CharacterAvatar(page.character, 40.dp) })
-                else InventoryGrid(page.title, page.items)
+                if (page.character != null) InventoryGrid(page.title, page.items, notes = page.notes, icon = { CharacterAvatar(page.character, 40.dp) })
+                else InventoryGrid(page.title, page.items, notes = page.notes)
             }
         }
     }
@@ -224,7 +233,7 @@ fun InventorySheet(pages: List<BagPage>, onDismiss: () -> Unit) {
 
 @Composable
 fun InventorySheet(c: Character, onDismiss: () -> Unit) =
-    InventorySheet(listOf(BagPage(shortName(c), bagTitle(shortName(c)), c.items, c)), onDismiss)
+    InventorySheet(listOf(BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes)), onDismiss)
 
 /** Small pills under a chat bubble when the character (or you) gained or lost something. */
 @Composable

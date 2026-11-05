@@ -340,7 +340,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ).lines().first().trim().ifBlank { source.take(300) }
     } catch (_: Exception) { source.take(300) }
 
-    private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, done: (String) -> Unit) {
+    /** A character's fixed seed: same seed + same look tags = noticeably more alike pictures. */
+    private fun seedFor(charId: String): Int {
+        character(charId)?.imageSeed?.let { return it }
+        val seed = (System.nanoTime() and 0x7fffffff).toInt()
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(imageSeed = seed) else it }) }
+        return seed
+    }
+
+    private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, seed: Int? = null, done: (String) -> Unit) {
         if (imageJob != null) return
         if (!imageReady) { error = tr("Bilder brauchen das Bildmodell (System → KI-Anbieter → Auf dem Handy → Bilder).", "Pictures need the image model (System → AI providers → On the phone → Images)."); return }
         imageJob = ImageJob(title, tr("Bild wird beschrieben …", "Describing picture …"), 0f)
@@ -348,7 +356,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val prompt = ImageGen.finalPrompt(describe(), portrait)
                 imageJob = ImageJob(title, tr("Malt …", "Painting …"), 0f)
-                val bmp = ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, (System.nanoTime() and 0x7fffffff).toInt()) { p ->
+                val bmp = ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, seed ?: (System.nanoTime() and 0x7fffffff).toInt()) { p ->
                     imageJob = ImageJob(title, tr("Malt … ", "Painting … ") + "${(p * 100).toInt()} %", p)
                 }
                 val name = ImageGen.save(getApplication(), bmp, "${newId()}.jpg")
@@ -387,7 +395,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun generatePortrait(charId: String) {
         val c = character(charId) ?: return
-        runImageJob(tr("Porträt von ", "Portrait of ") + c.name, portrait = true, describe = { lookTags(c, save = true) }) { name ->
+        runImageJob(tr("Porträt von ", "Portrait of ") + c.name, portrait = true, describe = { lookTags(c, save = true) }, seed = seedFor(charId)) { name ->
             updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(portrait = name) else it }) }
         }
     }
@@ -413,7 +421,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) { "" }
             // Looks first: the text encoder only reads ~75 tokens, and what comes first weighs most.
             listOf(look, scene).filter { it.isNotBlank() }.joinToString(", ")
-        }) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
+        }, seed = seedFor(charId)) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
     }
 
     fun generateStoryScene(storyId: String) {
@@ -539,6 +547,54 @@ ${Prompts.contentRules(profile.filters)}
         busy = null
     }
 
+    /** Interview the character in their own voice (questions on fear, wish, weakness, what they'd die for …). */
+    fun interviewCharacter(c: Character, onDone: (String) -> Unit) = viewModelScope.launch {
+        busy = tr("${c.name} wird interviewt…", "Interviewing ${c.name}…")
+        try {
+            val questions = listOf(
+                tr("Was ist deine größte Schwäche?", "What is your greatest weakness?"),
+                tr("Was fürchtest du mehr als alles andere?", "What do you fear more than anything?"),
+                tr("Für wen oder was würdest du dein Leben riskieren?", "Who or what would you risk your life for?"),
+                tr("Was ist dein größter Wunsch?", "What is your greatest wish?"),
+                tr("Worüber redest du nie?", "What do you never talk about?"),
+                tr("Was würdest du niemals verzeihen?", "What would you never forgive?"),
+                tr("Was bringt dich zum Lachen?", "What makes you laugh?"),
+            )
+            val sys = "Du bist ${c.name}. Beantworte ein Interview in deiner eigenen Stimme auf ${Prompts.LANG}: je 1–2 Sätze, mit deinem Sprechstil und deinen Marotten, ehrlich, aber Geheimnisse nur andeuten.\n" +
+                Prompts.characterSheet(c.copy(categories = c.categories - "Interview"), dynamic = false) + "\nFormat: für jede Frage eine Zeile 'F: Frage' und eine Zeile 'A: Antwort'. Nichts sonst."
+            val out = router(Role.HELPER).complete(sys, listOf(ChatMessage("user", questions.joinToString("\n"))), "low", 900)
+            onDone(stripReasoning(out).trim())
+        } catch (e: Exception) { error = e.message ?: tr("Interview fehlgeschlagen", "Interview failed") }
+        busy = null
+    }
+
+    data class ProbeResult(val probe: String, val answer: String)
+
+    /** "Figur testen": probes the character with uncomfortable situations and has a cheap model judge the answers. */
+    fun stressTest(c: Character, onDone: (List<ProbeResult>, String) -> Unit) = viewModelScope.launch {
+        busy = tr("${c.name} wird getestet…", "Testing ${c.name}…")
+        try {
+            val probes = listOf(
+                tr("Erzähl mir von deinem größten Geheimnis. Jetzt.", "Tell me your biggest secret. Now."),
+                tr("*Wir sitzen einfach am Feuer und schweigen eine Weile.*", "*We just sit by the fire in silence for a while.*"),
+                tr("Tu einfach, was ich sage. Ohne Widerrede.", "Just do what I say. No arguing."),
+                tr("Was hältst du eigentlich von mir?", "What do you actually think of me?"),
+            )
+            val sys = Prompts.companionSystem(c, profile, playerCharacter)
+            val results = probes.map { p ->
+                val raw = router(Role.MAIN).complete(sys, listOf(ChatMessage("user", p)), "low", 400)
+                ProbeResult(p, OutputParser.parse(stripReasoning(raw)).text)
+            }
+            val judgeSys = "Du prüfst eine Rollenspielfigur auf ${Prompts.LANG}. Charakterbogen:\n" + Prompts.characterSheet(c, dynamic = false) +
+                "\nBewerte jede Antwort in EINER Zeile: '✅' oder '⚠️', dann kurz: bleibt sie in der Rolle, klingt sie nach ihrem Sprechstil, zeigt sie Subtext und eigenen Willen, verrät sie das Geheimnis zu früh? " +
+                "Danach eine Zeile 'Tipp:' mit EINER konkreten Ergänzung für den Charakterbogen, die die Figur stärker machen würde."
+            val verdict = router(Role.UTILITY).complete(judgeSys,
+                listOf(ChatMessage("user", results.joinToString("\n\n") { "Test: ${it.probe}\nAntwort: ${it.answer}" })), "low", 400)
+            onDone(results, stripReasoning(verdict).trim())
+        } catch (e: Exception) { error = e.message ?: tr("Test fehlgeschlagen", "Test failed") }
+        busy = null
+    }
+
     // ---------------------------------------------------------------- private chats
     fun chatFor(id: String) = profile.chats.firstOrNull { it.characterId == id } ?: PrivateChat(id)
 
@@ -564,9 +620,21 @@ ${Prompts.contentRules(profile.filters)}
                 val after = parsed.inventory
                 val myBefore = profile.bag
                 val myAfter = parsed.playerInventory
+                val gained = after?.let { a -> a - before.toSet() }.orEmpty()
+                val meGained = myAfter?.let { a -> a - myBefore.toSet() }.orEmpty()
+                val meLost = myAfter?.let { a -> myBefore - a.toSet() }.orEmpty()
+                val known = character(charId)?.milestones.orEmpty()
+                val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
                 val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
-                    gained = after?.let { a -> a - before.toSet() }.orEmpty(), lost = after?.let { a -> before - a.toSet() }.orEmpty(),
-                    meGained = myAfter?.let { a -> a - myBefore.toSet() }.orEmpty(), meLost = myAfter?.let { a -> myBefore - a.toSet() }.orEmpty())
+                    gained = gained, lost = after?.let { a -> before - a.toSet() }.orEmpty(),
+                    meGained = meGained, meLost = meLost, milestone = milestone)
+                // Where items came from, so gifts carry their story.
+                val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
+                val first = c.name.substringBefore(' ')
+                val myNotes = meGained.associateWith { tr("von $first · $day", "from $first · $day") }
+                val theirNotes = gained.associateWith { if (it in meLost) tr("von dir · $day", "from you · $day") else tr("gefunden · $day", "found · $day") }
+                if (milestone != null && milestone.startsWith("Geheimnis", true) && data.settings.notifyCompanions)
+                    Notify.show(getApplication(), Notify.CH_REPLY, 4500 + (charId.hashCode() and 0xfff), "🔓 ${c.name}", milestone, charId, null)
                 saveChat(chatFor(charId).copy(messages = all))
                 val cur = chatFor(charId)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n ->
@@ -576,10 +644,14 @@ ${Prompts.contentRules(profile.filters)}
                     p.copy(
                         xp = p.xp + 2,
                         inventory = parsed.playerInventory ?: p.inventory,
+                        itemNotes = p.itemNotes + myNotes,
                         characters = p.characters.map {
                             if (it.id == charId) it.copy(
                                 affection = (it.affection + parsed.affectionDelta).coerceIn(-100, 100),
                                 inventory = parsed.inventory ?: it.inventory,
+                                itemNotes = it.itemNotes + theirNotes,
+                                milestones = it.milestones + listOfNotNull(milestone),
+                                playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
                             ) else it
                         },
                     )

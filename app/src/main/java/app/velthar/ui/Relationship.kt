@@ -1,0 +1,119 @@
+package app.velthar.ui
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.velthar.data.Character
+import app.velthar.data.tr
+
+private data class Stage(val emoji: String, val de: String, val en: String, val from: Int)
+
+private val STAGES = listOf(
+    Stage("🧊", "Misstrauisch", "Wary", -100),
+    Stage("🌫️", "Fremd", "Strangers", -30),
+    Stage("🌱", "Vertraut", "Familiar", 10),
+    Stage("🔥", "Eng", "Close", 40),
+    Stage("💞", "Tief verbunden", "Deeply bonded", 70),
+)
+
+private fun stageIndex(affection: Int) = STAGES.indexOfLast { affection >= it.from }.coerceAtLeast(0)
+
+/** The relationship at a glance: stage, a five-step arc, milestones and what the character knows about you. */
+@Composable
+fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val idx = stageIndex(c.affection)
+    val stage = STAGES[idx]
+    val name = if (idx == 4 && romance == 0) tr("Unzertrennlich", "Inseparable") else tr(stage.de, stage.en)
+    val fill = remember { Animatable(0f) }
+    LaunchedEffect(c.affection) { fill.animateTo((c.affection + 100) / 200f, tween(900, easing = FastOutSlowInEasing)) }
+
+    Surface(modifier, shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHigh) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(MaterialShapes.Heart.toShape()).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
+                    Text(stage.emoji, fontSize = 20.sp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Zuneigung ${c.affection}", "Affection ${c.affection}"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // Five segments; the current one fills with a gradient.
+            Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                STAGES.forEachIndexed { i, s ->
+                    val start = (s.from + 100) / 200f
+                    val end = STAGES.getOrNull(i + 1)?.let { (it.from + 100) / 200f } ?: 1f
+                    val part = ((fill.value - start) / (end - start)).coerceIn(0f, 1f)
+                    Box(Modifier.weight(end - start).fillMaxHeight().clip(RoundedCornerShape(50)).background(cs.surfaceContainerHighest)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(RoundedCornerShape(50))
+                            .background(Brush.horizontalGradient(listOf(cs.tertiary, cs.primary))))
+                    }
+                }
+            }
+            if (c.milestones.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text(tr("Meilensteine", "Milestones"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    c.milestones.forEach { m ->
+                        val secret = m.startsWith("Geheimnis", true) || m.startsWith("Secret", true)
+                        Surface(shape = RoundedCornerShape(50), color = if (secret) cs.tertiaryContainer else cs.secondaryContainer) {
+                            Text((if (secret) "🔓 " else "✦ ") + m, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+            if (c.playerFacts.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text(tr("Weiß über dich", "Knows about you"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                c.playerFacts.takeLast(6).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}
+
+/** A small celebration under a reply that reached a milestone. */
+@Composable
+fun MilestoneBanner(text: String) {
+    val cs = MaterialTheme.colorScheme
+    val pop = remember { Animatable(0.5f) }
+    val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring) }
+    val t = rememberInfiniteTransition(label = "ms")
+    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(9_000, easing = LinearEasing)), label = "spin")
+    val secret = text.startsWith("Geheimnis", true) || text.startsWith("Secret", true)
+    Surface(
+        Modifier.padding(top = 8.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+        shape = RoundedCornerShape(22.dp),
+        color = if (secret) cs.tertiaryContainer else cs.primaryContainer,
+        contentColor = if (secret) cs.onTertiaryContainer else cs.onPrimaryContainer,
+    ) {
+        Row(Modifier.padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin }.clip(MaterialShapes.SoftBurst.toShape())
+                    .background(if (secret) cs.tertiary.copy(alpha = 0.25f) else cs.primary.copy(alpha = 0.25f)))
+                Text(if (secret) "🔓" else "✨", fontSize = 14.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(if (secret) tr("Geheimnis gelüftet", "Secret revealed") else tr("Meilenstein", "Milestone"), style = MaterialTheme.typography.labelSmall)
+                Text(if (secret) text.substringAfter(':', text).trim() else text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}

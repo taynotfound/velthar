@@ -28,6 +28,8 @@ import app.velthar.data.*
 fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> Unit) {
     var c by remember { mutableStateOf(id?.let { vm.character(it) } ?: Character(isPlayer = player)) }
     var idea by remember { mutableStateOf("") }
+    var test by remember { mutableStateOf<Pair<List<AppViewModel.ProbeResult>, String>?>(null) }
+    var catVersion by remember { mutableIntStateOf(0) }
     Scaffolded(if (player) tr("Spielfigur", "Player character") else if (id == null) tr("Neuer Begleiter", "New companion") else c.name, back, actions = {
         if (id != null) IconButton({ vm.deleteCharacter(id); back() }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
         IconButton({ if (c.name.isNotBlank() && vm.saveCharacter(c)) back() }) { Icon(Icons.Default.Check, tr("Speichern", "Save")) }
@@ -56,21 +58,44 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                 SwitchRow(tr("Partnerperson", "Partner"), c.isPartner) { c = c.copy(isPartner = it) }
                 SwitchRow(tr("Verstorben (für Wiederbelebungs-Szenarien)", "Deceased (for resurrection scenarios)"), c.dead) { c = c.copy(dead = it) }
             }
+            if (!player) Card(Modifier.fillMaxWidth().padding(top = 8.dp), shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(tr("Figur vertiefen", "Deepen the character"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Interview: die Figur beantwortet Fragen zu Angst, Wunsch und Schwäche in eigener Stimme. Test: vier unbequeme Situationen plus Bewertung, ob sie in der Rolle bleibt.",
+                        "Interview: the character answers questions about fear, wish and weakness in their own voice. Test: four awkward situations plus a verdict on whether they stay in character."),
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton({ vm.interviewCharacter(c) { out -> c = c.copy(categories = c.categories + ("Interview" to out)); catVersion++ } },
+                            enabled = vm.busy == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) { Text(tr("🎤 Interview", "🎤 Interview")) }
+                        FilledTonalButton({ vm.stressTest(c) { r, v -> test = r to v } },
+                            enabled = vm.busy == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) { Text(tr("🧪 Figur testen", "🧪 Test character")) }
+                    }
+                }
+            }
             SectionTitle(tr("Charakterdesign", "Character design"))
             TRAITS.forEach { t ->
                 LabeledSlider(t.label, c.traits[t.key] ?: 0, t.min, t.max) { v -> c = c.copy(traits = c.traits + (t.key to v)) }
             }
             SectionTitle(tr("Leben einhauchen", "Breathe life into them"))
-            CHARACTER_CATEGORIES.forEach { k ->
+            CHARACTER_CATEGORIES.forEach { k -> key(k, catVersion) {
                 OutlinedTextField(
                     c.categories[k].orEmpty(), { c = c.copy(categories = c.categories + (k to it)) },
                     Modifier.fillMaxWidth().padding(vertical = 2.dp), label = { Text(label(k)) },
-                    minLines = if (k == "Backstory" || k.startsWith("Lieblingsessen")) 3 else 1,
+                    minLines = if (k == "Backstory" || k.startsWith("Lieblingsessen") || k == "Beispieldialoge" || k == "Interview") 3 else 1,
                 )
-            }
+            } }
             if (!player) {
                 SectionTitle(tr("Inventar", "Inventory"))
                 InventoryGrid(c, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                SectionTitle(tr("Was ${c.name.ifBlank { "die Figur" }} über dich weiß", "What ${c.name.ifBlank { "they" }} know about you"))
+                var factsText by remember { mutableStateOf(c.playerFacts.joinToString("\n")) }
+                OutlinedTextField(factsText, { t -> factsText = t; c = c.copy(playerFacts = t.lines().map { it.trim() }.filter { it.isNotEmpty() }) },
+                    Modifier.fillMaxWidth(), label = { Text(tr("Ein Fakt pro Zeile – lösche, was sie vergessen soll", "One fact per line – delete what they should forget")) }, minLines = 2)
+                if (c.milestones.isNotEmpty()) {
+                    SectionTitle(tr("Meilensteine", "Milestones"))
+                    c.milestones.forEach { Text("✦ $it", style = MaterialTheme.typography.bodySmall) }
+                }
                 var itemsText by remember { mutableStateOf(c.items.joinToString("\n")) }
                 OutlinedTextField(
                     itemsText, { t -> itemsText = t; c = c.copy(inventory = t.lines().map { it.trim() }.filter { it.isNotEmpty() }) },
@@ -84,6 +109,20 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             }
             Spacer(Modifier.height(40.dp))
         }
+    }
+    test?.let { (results, verdict) ->
+        AlertDialog(onDismissRequest = { test = null }, confirmButton = { TextButton({ test = null }) { Text("OK") } },
+            title = { Text(tr("🧪 Test: ${c.name}", "🧪 Test: ${c.name}")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    results.forEach { r ->
+                        Text(r.probe, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                        Text(renderEmphasis(r.answer), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 10.dp))
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Text(verdict, style = MaterialTheme.typography.bodyMedium)
+                }
+            })
     }
 }
 
@@ -136,7 +175,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     Text(c.name, style = MaterialTheme.typography.headlineMedium)
                     Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
-                    Text(tr("Zuneigung: ${c.affection}", "Affection: ${c.affection}"), color = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.height(16.dp))
+                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(20.dp))
                     InventoryGrid(c, Modifier.fillMaxWidth())
                 }
@@ -148,8 +188,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }
     if (showBag) InventorySheet(listOf(
-        BagPage(shortName(c), bagTitle(shortName(c)), c.items, c),
-        BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag),
+        BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes),
+        BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes),
     )) { showBag = false }
 }
 
@@ -189,6 +229,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                 Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
             }
             ItemChanges(m, them?.let(::shortName))
+            m.milestone?.let { MilestoneBanner(it) }
         }
         if (mine && me != null) { Spacer(Modifier.width(8.dp)); CharacterAvatar(me, 34.dp) }
     }

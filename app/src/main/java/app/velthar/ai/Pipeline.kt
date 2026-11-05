@@ -59,6 +59,8 @@ data class Parsed(
     val inventory: List<String>? = null,                              // companion chat: new complete item list
     val companionItems: Map<String, List<String>> = emptyMap(),       // story: companion name -> complete item list
     val playerInventory: List<String>? = null,                        // companion chat: player's new complete item list
+    val milestone: String? = null,                                    // companion chat: relationship milestone reached
+    val facts: List<String> = emptyList(),                            // companion chat: new facts about the player
 )
 
 object OutputParser {
@@ -82,6 +84,9 @@ object OutputParser {
             }
         }
         val playerInventory = itemList("player_inventory")
+        val milestone = Regex("<milestone>(.*?)</milestone>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+        val facts = Regex("<fact>(.*?)</fact>", RegexOption.DOT_MATCHES_ALL).findAll(s).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.toList()
+        s = s.replace(Regex("<(milestone|fact)>.*?</\\1>", RegexOption.DOT_MATCHES_ALL), "")
         val inventory = itemList("inventory")
 
         var state: GameState? = null
@@ -104,6 +109,12 @@ object OutputParser {
                     quests = list("quests", base.quests),
                     knowledge = list("knowledge", base.knowledge),
                     obligations = list("obligations", base.obligations),
+                    conflict = str("conflict", base.conflict),
+                    act = o["act"]?.jsonPrimitive?.intOrNull?.coerceIn(1, 3) ?: base.act,
+                    beat = str("beat", base.beat),
+                    // NPCs and factions are merged: the model only sends new or changed entries.
+                    npcs = base.npcs + ((o["npcs"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
+                    factions = base.factions + ((o["factions"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
                 )
                 (o["companions"] as? JsonObject)?.forEach { (name, v) ->
                     (v as? JsonArray)?.let { arr -> companionItems[name] = arr.mapNotNull { it.jsonPrimitive.contentOrNull } }
@@ -118,6 +129,6 @@ object OutputParser {
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
             if (m != null) { options += m.groupValues[1].trim(); false } else true
         }
-        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory)
+        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts)
     }
 }

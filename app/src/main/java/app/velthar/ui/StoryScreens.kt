@@ -144,11 +144,37 @@ private fun StatePanel(s: Story, companions: List<Character>) {
     val st = s.state
     Card(Modifier.fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(12.dp)) {
+            if (st.conflict.isNotBlank()) {
+                Text("⚔️ ${st.conflict}", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(tr("Auftakt", "Setup"), tr("Konfrontation", "Confrontation"), tr("Auflösung", "Resolution")).forEachIndexed { i, n ->
+                        val on = i + 1 <= st.act
+                        Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.small,
+                            color = if (i + 1 == st.act) MaterialTheme.colorScheme.primary else if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = if (i + 1 == st.act) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
+                            Text("${i + 1} · $n", Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                }
+                if (st.beat.isNotBlank()) Text("➜ ${st.beat}", style = MaterialTheme.typography.bodySmall)
+            }
             Text("📍 ${st.location} · ${st.time} · ${st.weather}")
             Text("❤ ${st.health} · ${st.gold} Gold")
             if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString()}", "Inventory: ${st.inventory.joinToString()}"), style = MaterialTheme.typography.bodySmall)
             companions.filter { it.items.isNotEmpty() }.forEach { c ->
                 Text("🎒 ${c.name.substringBefore(' ')}  " + c.items.joinToString("  ") { itemEmoji(it) + " " + it }, style = MaterialTheme.typography.bodySmall)
+            }
+            if (st.npcs.isNotEmpty()) {
+                Text(tr("Figuren", "Characters"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                st.npcs.forEach { (n, d) -> Text("👤 $n – $d", style = MaterialTheme.typography.bodySmall) }
+            }
+            if (st.factions.isNotEmpty()) {
+                Text(tr("Fraktionen", "Factions"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                st.factions.forEach { (n, d) ->
+                    val clock = Regex("(\\d+)\\s*/\\s*(\\d+)").find(d)?.destructured?.let { (a, b) -> a.toFloat() / b.toFloat().coerceAtLeast(1f) }
+                    Text("🏴 $n – $d", style = MaterialTheme.typography.bodySmall)
+                    if (clock != null) LinearProgressIndicator({ clock.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(vertical = 2.dp))
+                }
             }
             if (st.quests.isNotEmpty()) Text("Quests: ${st.quests.joinToString(" | ")}", style = MaterialTheme.typography.bodySmall)
             if (st.relations.isNotEmpty()) Text(tr("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", "Relations: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}"), style = MaterialTheme.typography.bodySmall)

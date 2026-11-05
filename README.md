@@ -100,6 +100,13 @@ Jede Art einzeln abschaltbar (System → Benachrichtigungen, auch als Seite in d
 
 Fünf Tabs unten (Material-3-Expressive-Navigationsleiste): **Start** (nur was gerade zählt: Status, „Weitermachen“, Tagesfragen als Dialog mit einer Frage pro Seite), **Begleiter**, **Storys**, **Welt** (Dörfer, Welten, Skills, Lernen) und **Profil** (Spielfigur, Vorlieben, Spielstände, Einstellungen). In Unterseiten verschwindet die Leiste.
 
+## Begleiter & Storys
+
+- **Begleiter-Assistent** (7 Schritte, gleiche Animationen wie die Einrichtung): Start mit Vorlage, leerem Blatt oder einer Idee (KI schreibt den Rest) → Name, Symbol & Aussehen mit Live-Avatar → Persönlichkeit per Grundton (Zärtlich, Frech, Kühl, Dominant …) plus optionale Feinabstimmung → Alltag → Beziehung zu dir → Stimme & Backstory → Vorschaukarte mit Konfetti.
+- **11 Vorlagen** (eigene Velthar-Figuren, z. B. Runenmeisterin Ysolde, Jäger Brann, Schmugglerin Mirelle, Knabberwicht Pim, Vertragsdämonin Vex) im Karussell mit Vorschau: „Mitnehmen“ oder „Anpassen“. Vorlagen zählen nicht zum Limit von 4 eigenen Kreationen.
+- **10 Story-Szenarien** im Karussell (Gasthaus am Flüsterwald, Versunkene Krone, Belagerung der Glockenfestung, Maskenball im Salzpalast, Spur im Schnee, Jahrmarkt der Totenbeschwörer, Lehrjahre in der Aschemark, Piratenhafen Schwarzwasser, Ein ruhiger Abend, Pims großer Tausch). Vorschau mit Stimmung und Begleitern; auf Wunsch kommen die passenden Begleiter mit und ein passendes Dorf wird erzeugt.
+- Jede Figur und Story hat eine eigene Form, Farbe und ein Symbol – ohne Bilddateien.
+
 ## Design
 
 Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expressive Feder-Animationen zwischen Screens, Startbildschirm-Kacheln in Material-Formen (Cookie, Klee, Sonne …), die beim Antippen federn, morphende Buttons, verbundene Button-Gruppen, `LoadingIndicator` beim Warten auf die KI, wellige Fortschrittsbalken, betonte Typografie. Farben wahlweise vom Hintergrundbild (Material You) oder im Velthar-Gold/Violett, hell/dunkel/System.

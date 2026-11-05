@@ -105,7 +105,7 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
                 }
                 Button({ result = null; answers = List(5) { "" }; vm.startQuiz(topic, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text("Einheit starten", style = MaterialTheme.typography.titleMedium) }
-                result?.let { Text("Ergebnis: $it/5 richtig (+${it * 6} 🪙)", Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
+                result?.let { Text("Ergebnis: $it/5 richtig (+${it * 6} Münzen)", Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
             } else {
                 SectionTitle(q.topic)
                 if (answers.size != q.items.size) answers = List(q.items.size) { "" }

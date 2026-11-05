@@ -25,43 +25,6 @@ import app.velthar.Screen
 import app.velthar.data.*
 
 @Composable
-fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
-    val p = vm.profile
-    Scaffolded("Begleiter", back, actions = {
-        IconButton({ go(Screen.EditCharacter(null)) }) { Icon(Icons.Default.PersonAdd, "Neu") }
-    }) { pad ->
-        LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
-            item {
-                val pc = vm.playerCharacter
-                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.EditCharacter(pc?.id, player = true)) }) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Deine Spielfigur", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                        Text(pc?.name ?: "Noch keine – tippen zum Erstellen", fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                Text("Kreationen: ${p.createdCount}/$MAX_CHARACTER_CREATIONS", style = MaterialTheme.typography.labelSmall)
-            }
-            items(p.characters.filter { !it.isPlayer }, key = { it.id }) { c ->
-                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Chat(c.id)) }) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(52.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
-                            Text(c.name.take(1), color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.titleLargeEmphasized)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(c.name + if (c.isPartner) " ♥" else "" + if (c.dead) " ✝" else "", fontWeight = FontWeight.SemiBold)
-                            Text(c.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                            Text("Zuneigung ${c.affection} · Lv ${c.level}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                        }
-                        IconButton({ go(Screen.EditCharacter(c.id)) }) { Icon(Icons.Default.Edit, "Bearbeiten") }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> Unit) {
     var c by remember { mutableStateOf(id?.let { vm.character(it) } ?: Character(isPlayer = player)) }
     var idea by remember { mutableStateOf("") }

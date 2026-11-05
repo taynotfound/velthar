@@ -323,7 +323,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- characters
     fun saveCharacter(c: Character): Boolean {
         val exists = profile.characters.any { it.id == c.id }
-        if (!exists && !c.isPlayer && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
+        if (!exists && !c.isPlayer && c.fromTemplate == null && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
             error = "Maximal $MAX_CHARACTER_CREATIONS Charakter-Kreationen pro Spielstand."
             return false
         }
@@ -335,6 +335,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         return true
     }
+    /** Adds a template companion (or returns the one already adopted). */
+    fun adoptTemplate(t: CompanionTemplate): Character {
+        profile.characters.firstOrNull { it.fromTemplate == t.id }?.let { return it }
+        val c = t.toCharacter()
+        saveCharacter(c)
+        return c
+    }
+
+    /** Creates a story from a scenario template; optionally brings the recommended companions and a fitting village. */
+    fun startStoryFromTemplate(t: StoryTemplate, bringCompanions: Boolean, withVillage: Boolean): String {
+        val companions = if (bringCompanions) t.companions.mapNotNull { Templates.companion(it) }.map { adoptTemplate(it).id } else emptyList()
+        var villageId: String? = null
+        if (withVillage && t.village != null) {
+            val v = VillageGenerator.generate(System.nanoTime(), Morality.valueOf(t.village))
+            updateProfile { it.copy(villages = it.villages + v) }
+            villageId = v.id
+        }
+        val s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = companions, villageId = villageId)
+        createStory(s)
+        storyAction(s.id, "(Starte die erste Szene.)")
+        return s.id
+    }
+
     fun deleteCharacter(id: String) = updateProfile { p ->
         p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id })
     }

@@ -46,6 +46,8 @@ data class Character(
     val level: Int = 1,
     val outfit: String = "",
     val memories: List<String> = emptyList(),
+    val emoji: String = "",
+    val fromTemplate: String? = null,      // adopted from Templates.COMPANIONS (doesn't count as a creation)
 )
 
 @Serializable
@@ -155,7 +157,7 @@ data class Profile(
     val onboarded: Boolean = false,
 ) {
     val level: Int get() = 1 + xp / 100
-    val createdCount: Int get() = characters.count { !it.isPlayer }
+    val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null }
 }
 
 const val DAILY_FREE_MESSAGES = 40

@@ -35,6 +35,7 @@ sealed class Screen {
     data object Settings : Screen()
     data object World : Screen()
     data object Preferences : Screen()
+    data class CompanionWizard(val templateId: String? = null) : Screen()
 }
 
 /** Bottom-bar tabs; each is the root of its own back stack. */
@@ -151,6 +152,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Profile -> ProfileScreen(vm, null, go)
                     Screen.Settings -> SettingsScreen(vm, back)
                     Screen.Preferences -> PreferencesScreen(vm, back)
+                    is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
                 }
             }
         }

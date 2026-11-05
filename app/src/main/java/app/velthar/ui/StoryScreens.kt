@@ -22,31 +22,6 @@ import app.velthar.AppViewModel
 import app.velthar.Screen
 import app.velthar.data.Story
 
-@Composable
-fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
-    Scaffolded("Storys & Szenarien", back, actions = {
-        IconButton({ go(Screen.NewStory) }) { Icon(Icons.Default.Add, "Neu") }
-    }) { pad ->
-        LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
-            if (vm.profile.stories.isEmpty()) item {
-                Text("Noch keine Story. Wähle ein Szenario und starte eine Szene (+).", Modifier.padding(16.dp))
-            }
-            items(vm.profile.stories.sortedByDescending { it.lastPlayed }, key = { it.id }) { s ->
-                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Play(s.id)) }) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(s.title, fontWeight = FontWeight.SemiBold)
-                            Text("${s.genre} · ${s.state.location.ifBlank { "Anfang" }}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        IconButton({ vm.deleteStory(s.id) }) { Icon(Icons.Default.Delete, "Löschen") }
-                    }
-                }
-            }
-            item { Text("Nicht gespielte eigene Storys löschen sich nach 4 Monaten.", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(8.dp)) }
-        }
-    }
-}
-
 private val GENRES = listOf("Dark Fantasy", "Romantasy", "Horror", "Intrige & Hof", "Abenteuer", "Piraten", "Mystery", "Slice of Life")
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -157,7 +132,7 @@ private fun StatePanel(s: Story) {
     Card(Modifier.fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(12.dp)) {
             Text("📍 ${st.location} · ${st.time} · ${st.weather}")
-            Text("❤ ${st.health} · 🪙 ${st.gold}")
+            Text("❤ ${st.health} · ${st.gold} Gold")
             if (st.inventory.isNotEmpty()) Text("Inventar: ${st.inventory.joinToString()}", style = MaterialTheme.typography.bodySmall)
             if (st.quests.isNotEmpty()) Text("Quests: ${st.quests.joinToString(" | ")}", style = MaterialTheme.typography.bodySmall)
             if (st.relations.isNotEmpty()) Text("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", style = MaterialTheme.typography.bodySmall)

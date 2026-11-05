@@ -71,4 +71,25 @@ class ScreenshotTest {
     @Test fun home() = appShot("08_home")
     @Test fun world() = appShot("09_world", tabIndex = 3)
     @Test fun profile() = appShot("10_profile", tabIndex = 4)
+
+    @Test fun companions() = appShot("11_companions", { it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[4]) }, tabIndex = 1)
+    @Test fun stories() = appShot("12_stories", tabIndex = 2)
+
+    private fun wizardShot(name: String, page: Int, template: String? = null) {
+        val vm = vm()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+            if (page == 0) CompanionWizard(vm, template, {}, {}) else WizardJump(vm, template, page)
+        } } }
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+    @Test fun wizardStart() = wizardShot("13_wizard_start", 0)
+    @Test fun wizardLook() = wizardShot("14_wizard_look", 1, "ysolde")
+    @Test fun wizardPersonality() = wizardShot("15_wizard_personality", 2, "ysolde")
+    @Test fun wizardDone() = wizardShot("16_wizard_done", 6, "ysolde")
 }
+
+/** Test helper: opens the companion wizard on a given page. */
+@androidx.compose.runtime.Composable
+private fun WizardJump(vm: AppViewModel, template: String?, page: Int) = CompanionWizardAt(vm, template, page)

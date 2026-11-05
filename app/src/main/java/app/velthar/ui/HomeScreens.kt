@@ -105,7 +105,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             }
             lastStory != null -> ContinueCard(MaterialShapes.Clover4Leaf, "📖", lastStory.title, lastStory.state.location.ifBlank { lastStory.genre }, cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Play(lastStory.id)) }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StartCard(Modifier.weight(1f), MaterialShapes.Cookie9Sided, Icons.Default.PersonAdd, "Begleiter erschaffen", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.EditCharacter(null)) }
+                StartCard(Modifier.weight(1f), MaterialShapes.Cookie9Sided, Icons.Default.PersonAdd, "Begleiter erschaffen", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.CompanionWizard()) }
                 StartCard(Modifier.weight(1f), MaterialShapes.Clover4Leaf, Icons.Default.AutoStories, "Story starten", cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.NewStory) }
             }
         }

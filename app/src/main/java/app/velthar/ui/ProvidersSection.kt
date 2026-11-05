@@ -18,6 +18,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.ai.ClaudeClient
+import app.velthar.ai.DeviceCheck
+import app.velthar.ai.Role
+import app.velthar.ai.Tier
 import app.velthar.ai.LocalModels
 import app.velthar.ai.ProviderDef
 import app.velthar.ai.ProviderDefs
@@ -117,6 +120,41 @@ private fun ClaudeSetup(vm: AppViewModel, def: ProviderDef) {
     }
 }
 
+/** Result of the phone check: what it can run and which jobs it takes over. */
+@Composable
+fun DeviceCheckCard(vm: AppViewModel) {
+    val d = vm.deviceInfo
+    val tier = vm.deviceTier
+    val rec = DeviceCheck.recommended(d)
+    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (tier == Tier.NONE) "📵" else "📱", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Geräte-Check: ${tier.label}", fontWeight = FontWeight.SemiBold)
+                    Text(DeviceCheck.summary(d), style = MaterialTheme.typography.labelSmall)
+                }
+                IconButton({ vm.refreshDevice(); vm.refreshModels() }) { Icon(Icons.Default.Refresh, "Neu prüfen") }
+            }
+            if (tier == Tier.NONE) {
+                Text("Dieses Handy ist zu schwach für eine KI auf dem Gerät. Die App nutzt nur Cloud-Anbieter (OpenRouter, Gemini, Groq …).", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("Übernimmt auf dem Handy (kostenlos, offline):", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                Role.entries.forEach { r ->
+                    val on = r in vm.localRoles
+                    Text((if (on) "✓ " else "– ") + r.label, style = MaterialTheme.typography.labelSmall,
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                }
+                rec?.let { Text("Empfohlenes Modell: ${it.label} (${"%.1f".format(it.sizeGb)} GB)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                    ?: Text("Zu wenig freier Speicher für ein Modell. Mach Platz und prüfe erneut.", style = MaterialTheme.typography.bodySmall)
+                if (!d.unmetered && vm.downloads.isNotEmpty() && !vm.data.settings.allowMobileData)
+                    Text("Download wartet auf WLAN.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+    }
+}
+
 @Composable
 private fun LocalModelSetup(vm: AppViewModel) {
     val context = LocalContext.current
@@ -128,21 +166,32 @@ private fun LocalModelSetup(vm: AppViewModel) {
             vm.importModel(uri, name)
         }
     }
-    Text("Einmaliger Download per WLAN empfohlen. Danach komplett offline.", style = MaterialTheme.typography.labelSmall)
+    DeviceCheckCard(vm)
+    SwitchRow("Download auch über mobile Daten", vm.data.settings.allowMobileData) { v -> vm.updateSettings { it.copy(allowMobileData = v) } }
     LocalModels.PRESETS.forEach { p ->
         val installed = p.file in vm.installedModels
-        val dl = vm.downloadProgress?.takeIf { it.first == p.file }
+        val dl = vm.downloads.firstOrNull { it.file == p.file }
+        val fits = DeviceCheck.fits(p, vm.deviceInfo, installed)
         Column(Modifier.padding(vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (installed) RadioButton(vm.data.settings.localModel == p.file, { vm.selectLocalModel(p.file) })
                 Column(Modifier.weight(1f)) {
                     Text("${p.label} · ${"%.1f".format(p.sizeGb)} GB", style = MaterialTheme.typography.bodyMedium)
-                    Text(p.note, style = MaterialTheme.typography.labelSmall)
+                    Text(if (fits) p.note else "Passt nicht zu diesem Handy (braucht ~${"%.0f".format(p.minRamGb + 0.7)} GB RAM / ${"%.1f".format(p.sizeGb + 0.5)} GB frei)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (fits) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                 }
-                if (installed) IconButton({ vm.deleteModel(p.file) }) { Icon(Icons.Default.Delete, "Löschen") }
-                else TextButton({ vm.downloadModel(p) }, enabled = vm.downloadProgress == null) { Text("Laden") }
+                when {
+                    installed -> IconButton({ vm.deleteModel(p.file) }) { Icon(Icons.Default.Delete, "Löschen") }
+                    dl != null -> TextButton({ vm.cancelDownload(p.file) }) { Text("Abbrechen") }
+                    else -> TextButton({ vm.downloadModel(p) }, enabled = fits) { Text("Laden") }
+                }
             }
-            dl?.let { LinearProgressIndicator({ it.second }, Modifier.fillMaxWidth()); Text("${(it.second * 100).toInt()} %", style = MaterialTheme.typography.labelSmall) }
+            dl?.let {
+                LinearProgressIndicator({ it.progress }, Modifier.fillMaxWidth())
+                Text(if (it.waitingForWifi) "Wartet auf WLAN …" else "${(it.progress * 100).toInt()} % – läuft auch im Hintergrund weiter",
+                    style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
     vm.installedModels.filter { f -> LocalModels.PRESETS.none { it.file == f } }.forEach { f ->
@@ -154,4 +203,6 @@ private fun LocalModelSetup(vm: AppViewModel) {
     }
     TextButton({ picker.launch(arrayOf("*/*")) }) { Text("Eigene .litertlm-Datei importieren") }
     SwitchRow("Grafikchip (GPU) nutzen – schneller, nicht auf jedem Handy", vm.data.settings.localGpu) { vm.setLocalGpu(it) }
+    if (vm.deviceTier == Tier.LARGE || vm.data.settings.localMain)
+        SwitchRow("Auch Hauptantworten auf dem Handy (gratis, aber schwächer als Cloud)", vm.data.settings.localMain) { v -> vm.updateSettings { it.copy(localMain = v) } }
 }

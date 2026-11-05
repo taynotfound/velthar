@@ -68,12 +68,13 @@ class ClaudeClient(private val apiKey: String, private val model: String) : LlmP
             }
             text.trim()
         } catch (e: UnauthorizedException) {
-            throw LlmException("Claude: API-Schlüssel ungültig", retryable = true)
+            throw LlmException("Claude: API-Schlüssel ungültig", retryable = true, cooldownMs = cooldownFor(401))
         } catch (e: RateLimitException) {
-            throw LlmException("Claude: Rate-Limit erreicht", retryable = true)
+            throw LlmException("Claude: Rate-Limit erreicht", retryable = true, cooldownMs = cooldownFor(429))
         } catch (e: AnthropicServiceException) {
             // 400 "credit balance too low" etc. → let the next provider try
-            throw LlmException("Claude ${e.statusCode()}: ${e.message}", retryable = true)
+            throw LlmException("Claude ${e.statusCode()}: ${e.message}", retryable = true,
+                cooldownMs = if (e.statusCode() == 400) cooldownFor(402) else cooldownFor(e.statusCode()))
         } catch (e: AnthropicIoException) {
             throw LlmException("Claude: Netzwerkfehler (${e.message})", retryable = true)
         }

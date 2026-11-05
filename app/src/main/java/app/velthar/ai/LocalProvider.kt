@@ -1,5 +1,6 @@
 package app.velthar.ai
 
+import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import app.velthar.data.ChatMessage
@@ -17,10 +18,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
-data class LocalModelPreset(val label: String, val file: String, val url: String, val sizeGb: Double, val note: String)
+data class LocalModelPreset(
+    val label: String,
+    val file: String,
+    val url: String,
+    val sizeGb: Double,
+    val minRamGb: Double,
+    val note: String,
+)
 
 /** Runs a .litertlm model fully on the phone via Google's LiteRT-LM runtime. */
 class LocalProvider(private val context: Context, private val modelFile: String?, private val useGpu: Boolean) : LlmProvider {
@@ -29,11 +35,11 @@ class LocalProvider(private val context: Context, private val modelFile: String?
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String =
         withContext(Dispatchers.Default) {
-            val file = modelFile?.let { File(LocalModels.dir(context), it) }
-            if (file == null || !file.exists()) throw LlmException("Auf dem Handy: kein Modell geladen", retryable = true)
+            val file = modelFile?.let { LocalModels.fileFor(context, it) }
+                ?: throw LlmException("Auf dem Handy: kein Modell geladen", retryable = true)
             lock.withLock {
                 val engine = engineFor(file.absolutePath)
-                // Small on-device context: keep only the most recent turns and trim a huge system prompt.
+                // Small on-device context: only the most recent turns and a bounded system prompt.
                 val turns = normalizeTurns(history.takeLast(6), dynamicContext)
                 val sys = if (system.length > 6000) system.take(6000) + "\n…" else system
                 val initial = turns.dropLast(1).map { (role, text) -> if (role == "user") Message.user(text) else Message.model(text) }
@@ -56,6 +62,12 @@ class LocalProvider(private val context: Context, private val modelFile: String?
                 } finally { conv.close() }
             }
         }
+
+    /** Load the model into memory ahead of time so the first reply is not slow. */
+    suspend fun warmUp() = withContext(Dispatchers.Default) {
+        val file = modelFile?.let { LocalModels.fileFor(context, it) } ?: return@withContext
+        lock.withLock { runCatching { engineFor(file.absolutePath) } }
+    }
 
     private fun engineFor(path: String): Engine {
         val key = "$path|$useGpu"
@@ -84,61 +96,82 @@ class LocalProvider(private val context: Context, private val modelFile: String?
     }
 }
 
+data class DownloadStatus(val file: String, val progress: Float, val waitingForWifi: Boolean, val done: Boolean, val failed: Boolean)
+
 object LocalModels {
     val PRESETS = listOf(
         LocalModelPreset(
             "Qwen 3.5 – 0,8B (klein)", "Qwen3.5-0.8B_int8.litertlm",
-            "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_int8.litertlm", 0.96,
-            "Schnell, auch auf älteren Handys. Einfache Antworten.",
+            "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_int8.litertlm", 0.96, 3.3,
+            "Schnell, auch auf älteren Handys. Für Zusammenfassungen & Erinnerungen.",
         ),
         LocalModelPreset(
             "Qwen 3.5 – 2B (mittel)", "Qwen3.5-2B_int8.litertlm",
-            "https://huggingface.co/litert-community/Qwen3.5-2B/resolve/main/Qwen3.5-2B_int8.litertlm", 2.12,
-            "Guter Kompromiss, ab ca. 6 GB RAM.",
+            "https://huggingface.co/litert-community/Qwen3.5-2B/resolve/main/Qwen3.5-2B_int8.litertlm", 2.12, 5.3,
+            "Guter Kompromiss. Übernimmt auch Helfer-Aufgaben.",
         ),
         LocalModelPreset(
             "Gemma 4 E2B (beste Qualität)", "gemma-4-E2B-it.litertlm",
-            "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm", 2.59,
-            "Bestes Deutsch & Rollenspiel, ab ca. 8 GB RAM.",
+            "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm", 2.59, 7.0,
+            "Bestes Deutsch & Rollenspiel, kann auch Hauptantworten übernehmen.",
         ),
     )
 
-    fun dir(context: Context) = File(context.filesDir, "models").apply { mkdirs() }
-    fun installed(context: Context): List<String> = dir(context).listFiles()?.filter { it.name.endsWith(".litertlm") }?.map { it.name }.orEmpty()
-    fun delete(context: Context, name: String) { LocalProvider.release(); File(dir(context), name).delete() }
+    /** Downloads live in app-specific external storage (DownloadManager can write there, no permission needed). */
+    fun dir(context: Context): File =
+        (context.getExternalFilesDir("models") ?: File(context.filesDir, "models")).apply { mkdirs() }
+    private fun legacyDir(context: Context) = File(context.filesDir, "models")
 
-    /** Resumable download (Range header) to models/<file>; reports progress 0..1. */
-    suspend fun download(context: Context, preset: LocalModelPreset, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        val target = File(dir(context), preset.file)
-        val part = File(dir(context), preset.file + ".part")
-        val have = if (part.exists()) part.length() else 0L
-        val c = (URL(preset.url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000; readTimeout = 60_000; instanceFollowRedirects = true
-            if (have > 0) setRequestProperty("Range", "bytes=$have-")
-        }
-        try {
-            val code = c.responseCode
-            if (code !in 200..299) throw IOException("HTTP $code")
-            val append = code == 206
-            val total = (if (append) have else 0L) + c.contentLengthLong.coerceAtLeast(0)
-            var done = if (append) have else 0L
-            c.inputStream.use { input ->
-                java.io.FileOutputStream(part, append).use { out ->
-                    val buf = ByteArray(1 shl 16)
-                    var lastReport = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                        if (done - lastReport > 4_000_000 && total > 0) { onProgress(done.toFloat() / total); lastReport = done }
-                    }
-                }
-            }
-            part.renameTo(target)
-            onProgress(1f)
-        } finally { c.disconnect() }
+    fun fileFor(context: Context, name: String): File? =
+        listOf(dir(context), legacyDir(context)).map { File(it, name) }.firstOrNull { it.exists() && it.length() > 0 }
+
+    fun installed(context: Context, pending: Collection<String> = emptyList()): List<String> =
+        listOf(dir(context), legacyDir(context)).flatMap { d -> d.listFiles()?.toList().orEmpty() }
+            .filter { it.name.endsWith(".litertlm") && it.name !in pending && it.length() > 0 }
+            .map { it.name }.distinct()
+
+    fun delete(context: Context, name: String) {
+        LocalProvider.release()
+        listOf(dir(context), legacyDir(context)).forEach { File(it, name).delete() }
     }
+
+    /**
+     * Hands the download to Android's DownloadManager: it keeps running when the app is closed,
+     * resumes after interruptions, shows a notification and (by default) waits for Wi-Fi.
+     */
+    fun enqueue(context: Context, p: LocalModelPreset, allowMobileData: Boolean): Long {
+        File(dir(context), p.file).delete()
+        val req = DownloadManager.Request(Uri.parse(p.url))
+            .setTitle("Velthar: ${p.label}")
+            .setDescription("KI-Modell für die Offline-Nutzung")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalFilesDir(context, "models", p.file)
+            .setAllowedOverMetered(allowMobileData)
+            .setAllowedOverRoaming(false)
+        return dm(context).enqueue(req)
+    }
+
+    fun cancel(context: Context, id: Long) { dm(context).remove(id) }
+
+    fun status(context: Context, file: String, id: Long): DownloadStatus? {
+        dm(context).query(DownloadManager.Query().setFilterById(id)).use { c ->
+            if (!c.moveToFirst()) return null
+            val st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+            val done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+            val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+            return DownloadStatus(
+                file = file,
+                progress = if (total > 0) done.toFloat() / total else 0f,
+                waitingForWifi = st == DownloadManager.STATUS_PAUSED &&
+                    (reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI || reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK),
+                done = st == DownloadManager.STATUS_SUCCESSFUL,
+                failed = st == DownloadManager.STATUS_FAILED,
+            )
+        }
+    }
+
+    private fun dm(context: Context) = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
     /** Import a .litertlm file the user already has (file picker). */
     suspend fun import(context: Context, uri: Uri, name: String) = withContext(Dispatchers.IO) {

@@ -106,6 +106,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
     val visible = s.messages.filterNot { it.role == "user" && it.text.startsWith("(") }
+    LaunchedEffect(Unit) { vm.warmUp() }
     LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
 
     Scaffolded(s.title, back, actions = {

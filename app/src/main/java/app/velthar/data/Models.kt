@@ -61,6 +61,8 @@ data class ChatMessage(
 data class PrivateChat(
     val characterId: String,
     val messages: List<ChatMessage> = emptyList(),
+    val summary: String = "",
+    val summarizedCount: Int = 0,
 )
 
 @Serializable
@@ -89,6 +91,8 @@ data class Story(
     val messages: List<ChatMessage> = emptyList(),
     val options: List<String> = emptyList(),
     val state: GameState = GameState(),
+    val summary: String = "",
+    val summarizedCount: Int = 0,
     val lastPlayed: Long = System.currentTimeMillis(),
     val userCreated: Boolean = true,
 )
@@ -170,6 +174,10 @@ data class AppSettings(
     val fallback: Boolean = true,
     val localModel: String? = null,
     val localGpu: Boolean = false,
+    val downloads: Map<String, Long> = emptyMap(),     // model file -> DownloadManager id
+    val allowMobileData: Boolean = false,
+    val deviceSetupDone: Boolean = false,
+    val localMain: Boolean = false,                    // also let the phone write main replies
     val pinHash: String? = null,
 )
 

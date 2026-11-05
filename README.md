@@ -15,6 +15,28 @@ Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Kein eigener Serve
 
 Unter **System → KI-Anbieter** legst du die Reihenfolge fest. Ist ein Anbieter nicht erreichbar, hat keinen Schlüssel oder sein Gratis-Limit ist voll, springt automatisch der nächste ein (z. B. OpenRouter → Gemini → Handy). Auf dem Startbildschirm steht, wer zuletzt geantwortet hat.
 
+## Geräte-Check & automatischer Modell-Download
+
+Beim ersten Start (und einmalig nach dem Update) prüft die App das Handy: RAM, freier Speicher, 64-Bit-ARM, WLAN.
+
+| Handy (RAM) | Stufe | Modell (automatisch geladen) | Läuft auf dem Handy |
+|---|---|---|---|
+| < 4 GB / kein 64-Bit | keine | – | nichts, nur Cloud |
+| ~4 GB | klein | Qwen 3.5 0,8B (1 GB) | Zusammenfassungen & Erinnerungen |
+| ~6 GB | mittel | Qwen 3.5 2B (2,1 GB) | + Helfer (Drehbuch, Abgleich, Charakter-Generator, Lerneinheiten) |
+| ≥ 8 GB | groß | Gemma 4 E2B (2,6 GB) | wie mittel; Hauptantworten optional per Schalter |
+
+Der Download läuft über den Android-Download-Manager: im Hintergrund, mit Benachrichtigung, setzt nach Abbrüchen fort und wartet auf WLAN (mobile Daten per Schalter erlaubt). Reicht der Speicher nicht, wird automatisch ein kleineres Modell gewählt.
+
+## Effizienz
+
+- **Aufgaben-Routing:** Jeder KI-Aufruf hat eine Rolle (Hauptantwort, Helfer, Zusammenfassung). Was das Handy kann, macht das Handy – kostenlos und ohne Datenverbrauch. Nur die Hauptantworten gehen standardmäßig in die Cloud.
+- **Laufende Zusammenfassung:** Statt immer längerer Verläufe werden ältere Nachrichten im Hintergrund zu einer kurzen Zusammenfassung gefaltet. Gesendet werden nur Zusammenfassung + die letzten 10 Nachrichten – jede Anfrage bleibt klein, egal wie lang der Chat ist.
+- **Cooldown statt Wiederholen:** Hat ein Anbieter sein Limit erreicht (429), wird er 5 Min. übersprungen; falscher Schlüssel/kein Guthaben 1 Std. So kostet keine Nachricht einen sinnlosen Umweg.
+- **Vorladen:** Beim Öffnen eines Chats wird das Handy-Modell schon im Hintergrund geladen.
+- **JSON-Absicherung:** Liefert das kleine Handy-Modell unbrauchbares JSON (Charakter-Generator, Lerneinheiten), wird einmal in der Cloud wiederholt.
+- Kurze Antworten, Prompt-Caching bei Claude, Zustand nur als Änderungen.
+
 **APK:** `dist/velthar.apk` (bzw. aus dem CI-Artefakt) (mit Debug-Schlüssel signiert → zum Sideloaden; "Unbekannte Quellen" erlauben).
 
 ## Was drin ist

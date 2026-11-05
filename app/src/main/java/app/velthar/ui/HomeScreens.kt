@@ -87,6 +87,11 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
                 Text("⚠ Noch keine KI eingerichtet. Tippe hier – kostenlos per OpenRouter-Schlüssel oder mit einem Modell direkt auf dem Handy.", Modifier.padding(12.dp))
             }
         }
+        vm.downloads.firstOrNull()?.let { d ->
+            Text(if (d.waitingForWifi) "KI-Modell wartet auf WLAN" else "KI-Modell lädt: ${(d.progress * 100).toInt()} %",
+                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
+            LinearProgressIndicator({ d.progress }, Modifier.fillMaxWidth())
+        }
         vm.lastProvider?.let { Text("Letzte Antwort von: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
         if (vm.dailyQuestionsPending) DailyQuestionsCard(vm)
         Card(Modifier.fillMaxWidth().padding(top = 12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -140,7 +145,14 @@ fun OnboardingScreen(vm: AppViewModel) {
         if (step == 0) {
             var name by remember { mutableStateOf(vm.profile.name) }
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Spielstand-Name") }, singleLine = true)
-            SectionTitle("1 · KI einrichten (kostenlos möglich)")
+            SectionTitle("1 · Handy prüfen")
+            LaunchedEffect(Unit) { vm.runDeviceSetup() }
+            DeviceCheckCard(vm)
+            vm.downloads.forEach { d ->
+                Text(if (d.waitingForWifi) "${d.file}: wartet auf WLAN" else "${d.file}: ${(d.progress * 100).toInt()} % (läuft im Hintergrund)", style = MaterialTheme.typography.labelSmall)
+                LinearProgressIndicator({ d.progress }, Modifier.fillMaxWidth())
+            }
+            SectionTitle("2 · KI-Anbieter (kostenlos möglich)")
             Text("Richte mindestens eine KI ein. Fällt eine aus (z. B. Tageslimit erreicht), springt automatisch die nächste ein.", style = MaterialTheme.typography.bodySmall)
             ProvidersSection(vm)
             Button({ vm.updateProfile { it.copy(name = name.ifBlank { "Spieler" }) }; step = 1 }, Modifier.padding(top = 12.dp)) {

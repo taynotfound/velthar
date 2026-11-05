@@ -28,13 +28,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val worlds: List<World> get() = Prompts.BUILTIN_WORLDS + profile.worlds
 
-    init {
-        // One-time switch of existing installs to the cheapest configuration.
-        if (data.settings.costVersion < 1) updateSettings {
-            it.copy(model = ClaudeClient.CHEAP_MODEL, pipeline = false, effort = "low", dataSaver = true, costVersion = 1)
-        }
-        dailyLogin()
-    }
 
     // ---------------------------------------------------------------- persistence
     private fun commit(d: AppData) { data = d; store.save(d) }
@@ -135,42 +128,115 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             else -> OpenAiCompatProvider(ProviderDefs.byId(id), cfg)
         }
     }
-    private fun router(cheapClaude: Boolean = false) =
-        ProviderRouter(providerOrder.mapNotNull { buildProvider(it, cheapClaude) }, data.settings.fallback)
+    val localReady: Boolean get() =
+        providerConfig("local").enabled && data.settings.localModel?.let { LocalModels.fileFor(getApplication(), it) } != null
+
+    /** Jobs the phone takes over first (by device tier; main replies only if the user allows it). */
+    val localRoles: Set<Role> get() =
+        DeviceCheck.localRoles(DeviceCheck.tier(deviceInfo)) + (if (data.settings.localMain) setOf(Role.MAIN) else emptySet())
+
+    /**
+     * Provider order for a job: free on-device model first for the jobs it can handle, otherwise
+     * the user's order. Helper/utility jobs use the cheapest Claude model when Claude is involved.
+     */
+    private fun router(role: Role, skipLocal: Boolean = false): ProviderRouter {
+        var order = providerOrder
+        if (skipLocal) order = order - "local"
+        else if (localReady && role in localRoles) order = listOf("local") + (order - "local")
+        return ProviderRouter(order.mapNotNull { buildProvider(it, cheapClaude = role != Role.MAIN) }, data.settings.fallback)
+    }
     val anyProviderReady: Boolean get() = providerOrder.any { buildProvider(it, false) != null }
 
     var lastProvider by mutableStateOf<String?>(null)
-    private fun client(): LlmProvider = router()
-    /** Utility calls (auto-create, memories, quizzes) use the cheapest option. */
-    private fun cheap(): LlmProvider = router(cheapClaude = true)
     private fun pipeline(): Pipeline {
-        val main = router(); val helper = router(cheapClaude = true)
-        return Pipeline(main, helper, data.settings.pipeline, data.settings.effort).also {
-            it.onStage = { s -> busy = s }
-        }.also { lastRouter = main }
+        val main = router(Role.MAIN); val helper = router(Role.HELPER)
+        lastRouter = main
+        return Pipeline(main, helper, data.settings.pipeline, data.settings.effort).also { it.onStage = { s -> busy = s } }
     }
     private var lastRouter: ProviderRouter? = null
     private fun noteProvider() { lastProvider = lastRouter?.lastUsed }
 
+    /** Calls that must return JSON: if a small on-device model produced garbage, retry once in the cloud. */
+    private suspend fun <T> jsonTask(role: Role, system: String, user: String, maxTokens: Long, parse: (String) -> T): T {
+        val r = router(role)
+        val raw = r.complete(system, listOf(ChatMessage("user", user)), "low", maxTokens)
+        return try { parse(raw) } catch (e: Exception) {
+            if (r.lastUsed != "Auf dem Handy") throw e
+            parse(router(role, skipLocal = true).complete(system, listOf(ChatMessage("user", user)), "low", maxTokens))
+        }
+    }
+
     suspend fun fetchModels(id: String): List<String> =
         OpenAiCompatProvider(ProviderDefs.byId(id), providerConfig(id)).listModels()
 
-    // ---------------------------------------------------------------- on-device models
-    var downloadProgress by mutableStateOf<Pair<String, Float>?>(null)
-    var installedModels by mutableStateOf(LocalModels.installed(app))
+    // ---------------------------------------------------------------- device check & on-device models
+    var deviceInfo by mutableStateOf(DeviceCheck.read(app))
         private set
-    fun refreshModels() { installedModels = LocalModels.installed(getApplication()) }
+    val deviceTier: Tier get() = DeviceCheck.tier(deviceInfo)
+    var installedModels by mutableStateOf(LocalModels.installed(app, data.settings.downloads.keys))
+        private set
+    var downloads by mutableStateOf<List<DownloadStatus>>(emptyList())
+        private set
+
+    fun refreshDevice() { deviceInfo = DeviceCheck.read(getApplication()) }
+    fun refreshModels() { installedModels = LocalModels.installed(getApplication(), data.settings.downloads.keys) }
     fun selectLocalModel(name: String?) = updateSettings { it.copy(localModel = name, providers = it.providers + ("local" to ProviderConfig(enabled = name != null))) }
     fun setLocalGpu(v: Boolean) { LocalProvider.release(); updateSettings { it.copy(localGpu = v) } }
-    fun downloadModel(p: LocalModelPreset) = viewModelScope.launch {
-        if (downloadProgress != null) return@launch
-        downloadProgress = p.file to 0f
-        try {
-            LocalModels.download(getApplication(), p) { f -> downloadProgress = p.file to f }
-            refreshModels(); selectLocalModel(p.file)
-        } catch (e: Exception) { error = "Download unterbrochen (${e.message}). Erneut tippen setzt ihn fort." }
-        downloadProgress = null
+
+    /**
+     * Checks the phone and, if it can run an on-device model, queues the best fitting one.
+     * The download waits for Wi-Fi unless mobile data is allowed.
+     */
+    fun runDeviceSetup(download: Boolean = true) {
+        refreshDevice(); refreshModels()
+        val rec = DeviceCheck.recommended(deviceInfo)
+        if (download && rec != null && rec.file !in installedModels && rec.file !in data.settings.downloads) downloadModel(rec)
+        updateSettings { it.copy(deviceSetupDone = true) }
     }
+
+    fun downloadModel(p: LocalModelPreset) {
+        refreshDevice()
+        if (!DeviceCheck.fits(p, deviceInfo)) {
+            error = "${p.label} passt nicht: braucht ca. ${"%.1f".format(p.minRamGb)} GB RAM und ${"%.1f".format(p.sizeGb + 0.5)} GB freien Speicher."
+            return
+        }
+        try {
+            val id = LocalModels.enqueue(getApplication(), p, data.settings.allowMobileData)
+            updateSettings { it.copy(downloads = it.downloads + (p.file to id)) }
+            pollDownloads()
+        } catch (e: Exception) { error = "Download konnte nicht starten: ${e.message}" }
+    }
+
+    fun cancelDownload(file: String) {
+        data.settings.downloads[file]?.let { LocalModels.cancel(getApplication(), it) }
+        updateSettings { it.copy(downloads = it.downloads - file) }
+        refreshModels()
+    }
+
+    private var pollJob: kotlinx.coroutines.Job? = null
+    private fun pollDownloads() {
+        if (pollJob?.isActive == true) return
+        pollJob = viewModelScope.launch {
+            while (data.settings.downloads.isNotEmpty()) {
+                val st = data.settings.downloads.map { (f, id) ->
+                    LocalModels.status(getApplication(), f, id) ?: DownloadStatus(f, 0f, false, done = false, failed = true)
+                }
+                downloads = st
+                st.filter { it.done || it.failed }.forEach { d ->
+                    updateSettings { it.copy(downloads = it.downloads - d.file) }
+                    refreshModels()
+                    if (d.done) {
+                        val cur = LocalModels.PRESETS.firstOrNull { it.file == data.settings.localModel }
+                        val new = LocalModels.PRESETS.firstOrNull { it.file == d.file }
+                        if (data.settings.localModel == null || cur == null || (new != null && new.minRamGb > cur.minRamGb)) selectLocalModel(d.file)
+                    } else error = "Download von ${d.file} fehlgeschlagen. Bitte erneut versuchen."
+                }
+                kotlinx.coroutines.delay(1500)
+            }
+            downloads = emptyList()
+        }
+    }
+
     fun importModel(uri: android.net.Uri, name: String) = viewModelScope.launch {
         busy = "Modell wird importiert…"
         try { val f = LocalModels.import(getApplication(), uri, name); refreshModels(); selectLocalModel(f) }
@@ -181,8 +247,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         LocalModels.delete(getApplication(), name); refreshModels()
         if (data.settings.localModel == name) selectLocalModel(installedModels.firstOrNull())
     }
+
+    /** Load the on-device model in the background when a chat opens, so the reply comes faster. */
+    fun warmUp() {
+        if (!localReady || localRoles.isEmpty()) return
+        val p = LocalProvider(getApplication(), data.settings.localModel, data.settings.localGpu)
+        viewModelScope.launch { p.warmUp() }
+    }
+
+    /** Folds old messages into a short summary in the background (cheapest provider, ideally the phone). */
+    private fun summarizeIfNeeded(
+        messages: List<ChatMessage>, summary: String, summarized: Int,
+        save: (String, Int) -> Unit,
+    ) {
+        if (!ContextWindow.needsSummary(messages.size, summarized)) return
+        val (chunk, newCount) = ContextWindow.toSummarize(messages, summarized)
+        if (chunk.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val s = router(Role.UTILITY).complete(
+                    ContextWindow.SUMMARY_SYSTEM,
+                    listOf(ChatMessage("user", ContextWindow.summaryPrompt(summary, chunk))), "low", 300,
+                )
+                save(s.trim(), newCount)
+            } catch (_: Exception) { /* not critical: retried after the next message */ }
+        }
+    }
+
     private val maxTokens: Long get() = if (data.settings.dataSaver) 450 else 800
-    private val historyWindow: Int get() = if (data.settings.dataSaver) 12 else 20
+    private val historyWindow: Int get() = if (data.settings.dataSaver) ContextWindow.KEEP else ContextWindow.TRIGGER
 
     // ---------------------------------------------------------------- characters
     fun saveCharacter(c: Character): Boolean {
@@ -215,8 +308,9 @@ Erschaffe eine originelle, erwachsene Rollenspielfigur auf Deutsch aus der Idee 
 Wertebereiche: ${TRAITS.joinToString { "${it.key} ${it.min}..${it.max}" }}. Keine geschützten Figuren kopieren, nur inspirieren lassen.
 ${Prompts.contentRules(profile.filters)}
 """.trim()
-            val raw = cheap().complete(sys, listOf(ChatMessage("user", idea)), "low", 1500)
-            val o = Json.parseToJsonElement(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).jsonObject
+            val o = jsonTask(Role.HELPER, sys, idea, 1500) { raw ->
+                Json.parseToJsonElement(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).jsonObject
+            }
             val c = Character(
                 name = o["name"]?.jsonPrimitive?.content.orEmpty(),
                 tagline = o["tagline"]?.jsonPrimitive?.content.orEmpty(),
@@ -247,11 +341,16 @@ ${Prompts.contentRules(profile.filters)}
         viewModelScope.launch {
             try {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
-                val dyn = "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)"
-                val raw = pipeline().run(sys, dyn, history.takeLast(historyWindow), maxTokens)
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)")
+                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, chat.summarizedCount, historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw)
                 noteProvider()
-                saveChat(chatFor(charId).copy(messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)))
+                val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)
+                saveChat(chatFor(charId).copy(messages = all))
+                val cur = chatFor(charId)
+                summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n ->
+                    saveChat(chatFor(charId).copy(summary = sum, summarizedCount = n))
+                }
                 updateProfile { p ->
                     p.copy(
                         xp = p.xp + 2,
@@ -274,7 +373,7 @@ ${Prompts.contentRules(profile.filters)}
         busy = "Erinnerung wird gespeichert…"
         try {
             val t = chat.messages.takeLast(16).joinToString("\n") { "${it.role}: ${it.text}" }
-            val mem = cheap().complete(
+            val mem = router(Role.UTILITY).complete(
                 "Fasse den Chat aus Sicht der Figur in EINEM Satz als Erinnerung zusammen (Deutsch).",
                 listOf(ChatMessage("user", t)), "low", 120,
             )
@@ -299,10 +398,10 @@ ${Prompts.contentRules(profile.filters)}
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
-                val dyn = "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state) +
-                    " | FÄHIGKEITEN: " + Skills.summary(profile.skills)
+                val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state) +
+                    " | FÄHIGKEITEN: " + Skills.summary(profile.skills))
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
-                val raw = pipeline().run(sys, dyn, history.takeLast(historyWindow), maxTokens)
+                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, s.summarizedCount, historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw, s.state)
                 noteProvider()
                 val cur = story(storyId) ?: return@launch
@@ -311,6 +410,11 @@ ${Prompts.contentRules(profile.filters)}
                     options = parsed.options,
                     state = parsed.state ?: cur.state,
                 ))
+                story(storyId)?.let { st ->
+                    summarizeIfNeeded(st.messages, st.summary, st.summarizedCount) { sum, n ->
+                        story(storyId)?.let { saveStory(it.copy(summary = sum, summarizedCount = n)) }
+                    }
+                }
                 var skills = profile.skills
                 parsed.xp.forEach { (k, v) -> skills = Skills.addXp(skills, k, s.worldId, v) }
                 updateProfile { it.copy(skills = skills, xp = it.xp + 3) }
@@ -350,13 +454,16 @@ ${Prompts.contentRules(profile.filters)}
     fun startQuiz(topic: String, skill: String) = viewModelScope.launch {
         busy = "Lerneinheit wird vorbereitet…"
         try {
-            val raw = cheap().complete(
+            val items = jsonTask(
+                Role.HELPER,
                 "Erstelle eine Lerneinheit mit genau 5 kurzen Fragen zum Thema. Antworten sind ein Wort oder eine kurze Phrase. Antworte NUR mit JSON: [{\"q\":\"\",\"a\":\"\"}]",
-                listOf(ChatMessage("user", "Thema: $topic (Fähigkeit: $skill). Niveau passend zu Stufe ${profile.skills.firstOrNull { it.skill == skill }?.level ?: 0} von 30.")),
-                "low", 500,
-            )
-            val arr = Json.parseToJsonElement(raw.substring(raw.indexOf('['), raw.lastIndexOf(']') + 1)).jsonArray
-            quiz = Quiz("$skill: $topic", arr.map { it.jsonObject["q"]!!.jsonPrimitive.content to it.jsonObject["a"]!!.jsonPrimitive.content })
+                "Thema: $topic (Fähigkeit: $skill). Niveau passend zu Stufe ${profile.skills.firstOrNull { it.skill == skill }?.level ?: 0} von 30.",
+                500,
+            ) { raw ->
+                val arr = Json.parseToJsonElement(raw.substring(raw.indexOf('['), raw.lastIndexOf(']') + 1)).jsonArray
+                arr.map { it.jsonObject["q"]!!.jsonPrimitive.content to it.jsonObject["a"]!!.jsonPrimitive.content }.also { require(it.size >= 3) }
+            }
+            quiz = Quiz("$skill: $topic", items)
         } catch (e: Exception) { error = e.message ?: "Lerneinheit fehlgeschlagen" }
         busy = null
     }
@@ -373,5 +480,17 @@ ${Prompts.contentRules(profile.filters)}
             )
         }
         return correct
+    }
+
+    // Runs last so every property above is initialised.
+    init {
+        // One-time switch of existing installs to the cheapest configuration.
+        if (data.settings.costVersion < 1) updateSettings {
+            it.copy(model = ClaudeClient.CHEAP_MODEL, pipeline = false, effort = "low", dataSaver = true, costVersion = 1)
+        }
+        dailyLogin()
+        if (data.settings.downloads.isNotEmpty()) pollDownloads()
+        // Existing installs: check the phone once and queue the fitting model (waits for Wi-Fi).
+        if (!data.settings.deviceSetupDone && profile.onboarded) runDeviceSetup()
     }
 }

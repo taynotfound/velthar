@@ -112,6 +112,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var input by remember { mutableStateOf("") }
     var hideChat by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    LaunchedEffect(Unit) { vm.warmUp() }
     LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
 
     Scaffolded(c.name, back, actions = {

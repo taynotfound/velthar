@@ -22,8 +22,19 @@ interface LlmProvider {
     ): String
 }
 
-/** retryable = another provider may succeed (rate limit, outage, missing setup). */
-class LlmException(msg: String, val retryable: Boolean = false) : Exception(msg)
+/**
+ * retryable = another provider may succeed (rate limit, outage, missing setup).
+ * cooldownMs > 0 = skip this provider for a while instead of hitting it again on every message.
+ */
+class LlmException(msg: String, val retryable: Boolean = false, val cooldownMs: Long = 0) : Exception(msg)
+
+/** Cooldown for a failed HTTP status. */
+fun cooldownFor(code: Int): Long = when (code) {
+    429 -> 5 * 60_000L                 // rate / free-tier limit
+    401, 402, 403 -> 60 * 60_000L      // bad key, no credits, forbidden
+    in 500..599 -> 2 * 60_000L         // outage
+    else -> 0L
+}
 
 @Serializable
 data class ProviderConfig(
@@ -141,7 +152,7 @@ class OpenAiCompatProvider(
                     }
                 }.getOrNull() ?: text.take(200)
                 val retry = code == 429 || code >= 500 || code == 401 || code == 402 || code == 403 || code == 404
-                throw LlmException("${def.label} ($code): $msg", retryable = retry)
+                throw LlmException("${def.label} ($code): $msg", retryable = retry, cooldownMs = cooldownFor(code))
             }
             return text
         } catch (e: IOException) {
@@ -166,10 +177,15 @@ fun normalizeTurns(history: List<ChatMessage>, dynamicContext: String?): List<Pa
 }
 
 /**
- * Tries the enabled providers in the user's order. If one fails with a retryable error
- * (free-tier limit reached, offline, no key), the next one answers instead.
+ * Tries the providers in order. If one fails with a retryable error (free-tier limit,
+ * offline, no key), the next one answers instead. Providers that just hit a limit are
+ * put on a cooldown and skipped, so later messages don't waste a round-trip on them.
  */
-class ProviderRouter(private val providers: List<LlmProvider>, private val fallback: Boolean) : LlmProvider {
+class ProviderRouter(
+    private val providers: List<LlmProvider>,
+    private val fallback: Boolean,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : LlmProvider {
     override val id = "router"
     override val label = providers.joinToString(" → ") { it.label }
     var lastUsed: String? = null
@@ -177,17 +193,28 @@ class ProviderRouter(private val providers: List<LlmProvider>, private val fallb
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String {
         if (providers.isEmpty()) throw LlmException("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).")
+        val now = clock()
+        val ready = providers.filter { (cooldowns[it.id] ?: 0) <= now }
+        // If everything is cooling down, try anyway rather than failing outright.
+        val ordered = ready.ifEmpty { providers }
         val errors = mutableListOf<String>()
-        for (p in providers) {
+        for (p in ordered) {
             try {
                 val r = p.complete(system, history, effort, maxTokens, dynamicContext)
+                cooldowns.remove(p.id)
                 lastUsed = p.label
                 return r
             } catch (e: LlmException) {
                 errors += e.message.orEmpty()
+                if (e.cooldownMs > 0) cooldowns[p.id] = clock() + e.cooldownMs
                 if (!fallback || !e.retryable) throw LlmException(errors.joinToString("\n"))
             }
         }
         throw LlmException("Alle Anbieter fehlgeschlagen:\n" + errors.joinToString("\n"))
+    }
+
+    companion object {
+        /** Shared across routers: provider id → time until which it is skipped. */
+        val cooldowns = java.util.concurrent.ConcurrentHashMap<String, Long>()
     }
 }

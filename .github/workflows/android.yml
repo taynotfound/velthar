@@ -34,7 +34,18 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      # Same signing key for every build, so installed apps accept updates.
+      - name: Signing key
+        env:
+          KEY_B64: ${{ secrets.VELTHAR_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEY_B64" ]; then echo "::warning::Secret VELTHAR_KEYSTORE_B64 missing – APK gets a throwaway key and can't update an installed app."; exit 0; fi
+          printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/velthar-sideload.p12"
+          echo "VELTHAR_KEYSTORE=$RUNNER_TEMP/velthar-sideload.p12" >> "$GITHUB_ENV"
+
       - name: Build APK
+        env:
+          VELTHAR_KEYSTORE_PASSWORD: ${{ secrets.VELTHAR_KEYSTORE_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Upload APK

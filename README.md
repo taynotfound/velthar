@@ -37,7 +37,7 @@ Vor jedem Download fragt ein Popup: **nur über WLAN** (wartet, bis WLAN da ist)
 - **JSON-Absicherung:** Liefert das kleine Handy-Modell unbrauchbares JSON (Charakter-Generator, Lerneinheiten), wird einmal in der Cloud wiederholt.
 - Kurze Antworten, Prompt-Caching bei Claude, Zustand nur als Änderungen.
 
-**APK:** `dist/velthar.apk` bzw. auf GitHub unter Releases (`nightly` oder die neueste Version) (mit Debug-Schlüssel signiert → zum Sideloaden; "Unbekannte Quellen" erlauben).
+**APK:** `dist/velthar.apk` bzw. auf GitHub unter Releases (`nightly` oder die neueste Version) (zum Sideloaden; "Unbekannte Quellen" erlauben). CI signiert jede APK mit demselben Schlüssel aus den GitHub-Secrets `VELTHAR_KEYSTORE_B64` und `VELTHAR_KEYSTORE_PASSWORD`, damit Updates sich installieren lassen.
 
 ## Was drin ist
 

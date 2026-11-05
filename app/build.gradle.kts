@@ -18,14 +18,28 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    // One fixed key for every build: CI used a new random debug key per run, so Android refused each
+    // update ("conflicts with an already installed app"). The key and password come from GitHub secrets
+    // (VELTHAR_KEYSTORE_B64 / VELTHAR_KEYSTORE_PASSWORD), never from the repo.
+    val sideloadPassword = System.getenv("VELTHAR_KEYSTORE_PASSWORD")
+    signingConfigs {
+        create("sideload") {
+            storeFile = file(System.getenv("VELTHAR_KEYSTORE") ?: "${System.getProperty("user.home")}/.android/velthar-sideload.p12")
+            storeType = "pkcs12"
+            storePassword = sideloadPassword
+            keyAlias = "velthar"
+            keyPassword = sideloadPassword
+        }
+    }
+
     buildTypes {
         release {
             // R8 strips unused code (most of the icon set, unused library parts): smaller APK, faster install.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so the APK installs directly (sideload).
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the secret (e.g. a fork) fall back to the debug key so the build still works.
+            signingConfig = signingConfigs.getByName(if (sideloadPassword != null) "sideload" else "debug")
         }
     }
     compileOptions {

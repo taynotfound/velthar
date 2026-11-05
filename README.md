@@ -37,7 +37,7 @@ Vor jedem Download fragt ein Popup: **nur über WLAN** (wartet, bis WLAN da ist)
 - **JSON-Absicherung:** Liefert das kleine Handy-Modell unbrauchbares JSON (Charakter-Generator, Lerneinheiten), wird einmal in der Cloud wiederholt.
 - Kurze Antworten, Prompt-Caching bei Claude, Zustand nur als Änderungen.
 
-**APK:** `dist/velthar.apk` (bzw. aus dem CI-Artefakt) (mit Debug-Schlüssel signiert → zum Sideloaden; "Unbekannte Quellen" erlauben).
+**APK:** `dist/velthar.apk` bzw. auf GitHub unter Releases (`nightly` oder die neueste Version) (mit Debug-Schlüssel signiert → zum Sideloaden; "Unbekannte Quellen" erlauben).
 
 ## Was drin ist
 
@@ -141,4 +141,4 @@ Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expre
 
 ## CI
 
-`.github/workflows/android.yml` baut bei jedem Push/PR, führt die Unit-Tests aus und lädt die APK als Artefakt `velthar-apk` hoch (Actions → Lauf → Artifacts). Bei einem Tag `v*` wird die APK zusätzlich an ein GitHub-Release gehängt.
+`.github/workflows/android.yml` baut bei jedem Push/PR, führt die Unit-Tests aus und lädt die APK als Artefakt `velthar-apk` hoch (Actions → Lauf → Artifacts). Jeder Push auf `main` ersetzt das Pre-Release **nightly** mit der neuen APK. Beginnt die Commit-Nachricht mit `vX.X.X` (z. B. `v0.11.0 Englisch`), entsteht zusätzlich ein vollständiges Release mit diesem Tag.

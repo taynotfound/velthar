@@ -3,12 +3,11 @@ name: Android CI
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write   # needed to attach the APK to a GitHub release on tags
+  contents: write   # needed to publish the nightly and versioned releases
 
 jobs:
   build:
@@ -52,8 +51,28 @@ jobs:
           name: test-reports
           path: app/build/reports/tests/
 
-      - name: Attach APK to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: app/build/outputs/apk/release/app-release.apk
+      # Every push to main replaces the "nightly" pre-release with the fresh APK.
+      - name: Nightly release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk velthar-nightly.apk
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly velthar-nightly.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Nightly ($(date -u +%Y-%m-%d) · ${GITHUB_SHA::7})" \
+            --notes "Automatic build of the latest commit on main: ${GITHUB_SHA::7}"
+
+      # A commit whose message starts with vX.X.X (e.g. "v0.11.0 English language") becomes a full release.
+      - name: Versioned release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          VERSION=$(printf '%s' "$MSG" | head -n1 | grep -oE '^v[0-9]+\.[0-9]+\.[0-9]+' || true)
+          if [ -z "$VERSION" ]; then echo "Not a release commit."; exit 0; fi
+          if gh release view "$VERSION" > /dev/null 2>&1; then echo "$VERSION already released."; exit 0; fi
+          cp app/build/outputs/apk/release/app-release.apk "velthar-$VERSION.apk"
+          printf '%s\n' "$MSG" > notes.md
+          gh release create "$VERSION" "velthar-$VERSION.apk" --target "$GITHUB_SHA" --title "Velthar $VERSION" --notes-file notes.md --latest

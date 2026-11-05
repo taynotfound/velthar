@@ -128,7 +128,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var showBag by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
-    DisposableEffect(Unit) { onDispose { vm.stopSpeaking() } }
+    DisposableEffect(Unit) { onDispose { vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
+    LaunchedEffect(chat.messages.size, vm.data.settings.music) { vm.scoreScene("chat:$id", vm.moodForChat(id)) }
     LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
 
     Scaffolded(c.name, back, actions = {
@@ -146,6 +147,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 DropdownMenuItem({ Text(if (vm.data.settings.autoRead) tr("Vorlesen aus", "Stop reading aloud") else tr("Automatisch vorlesen", "Read replies aloud")) },
                     { menu = false; vm.updateSettings { s -> s.copy(autoRead = !s.autoRead) } },
                     leadingIcon = { Icon(if (vm.data.settings.autoRead) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) })
+                DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
+                    { menu = false; vm.toggleMusic("chat:$id", vm.moodForChat(id)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })

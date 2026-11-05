@@ -94,6 +94,9 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val listState = rememberLazyListState()
     val visible = remember(s.messages) { s.messages.filterNot { it.role == "user" && it.text.startsWith("(") } }
     LaunchedEffect(Unit) { vm.warmUp() }
+    // Music follows the scene: re-read the mood after every turn, fade out when leaving.
+    LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
+    DisposableEffect(Unit) { onDispose { vm.scoreScene("story:$id", null) } }
     // Back after a break: a short "previously on …" so you're in the story again in seconds.
     var recap by remember { mutableStateOf(System.currentTimeMillis() - s.lastPlayed > 12 * 3_600_000L && s.messages.size > 2) }
     LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
@@ -106,6 +109,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             var menu by remember { mutableStateOf(false) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
             DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})", "Music off (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})") else tr("Musik an", "Music on")) },
+                    { menu = false; vm.toggleMusic("story:$id", vm.moodForStory(s)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
                     menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")

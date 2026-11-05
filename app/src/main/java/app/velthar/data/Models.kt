@@ -238,7 +238,9 @@ data class AppSettings(
     val localMain: Boolean = false,
     val language: String = "de",                       // de | en (UI and AI replies)
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
-    val autoRead: Boolean = false,                     // companions read their replies aloud (phone TTS)
+    val autoRead: Boolean = false,
+    val music: Boolean = false,                        // generative background music that follows the scene
+    val musicVolume: Float = 0.6f,                     // companions read their replies aloud (phone TTS)
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)
     val cloudImageModel: String = "",                  // empty = CloudImage.DEFAULT_MODEL
     val dynamicColor: Boolean = true,                  // Material You colours from the wallpaper

@@ -778,6 +778,26 @@ ${Prompts.contentRules(profile.filters)}
     }
     fun stopSpeaking() = Voice.stop()
 
+    // ---------------------------------------------------------------- music
+    /** Set the scene's mood; plays only if music is switched on. null = fade out. */
+    fun scoreScene(scene: String, mood: Mood?) {
+        Music.setVolume(data.settings.musicVolume)
+        Music.play(scene, if (data.settings.music) mood else null)
+    }
+    fun moodForStory(s: Story): Mood {
+        val recent = s.messages.filter { it.role == "assistant" }.takeLast(1).joinToString { it.text }
+        // A story's climax raises the stakes even when the text is quiet.
+        return MusicSynth.moodOf(recent, s.state.location, s.state.weather).let { if (it == Mood.CALM && s.state.act == 3) Mood.DANGER else it }
+    }
+    fun moodForChat(charId: String): Mood {
+        val recent = chatFor(charId).messages.filter { it.role != "image" }.takeLast(2).joinToString("\n") { it.text }
+        return MusicSynth.moodOf(recent).let { if (it == Mood.BATTLE || it == Mood.DANGER) it else if (it == Mood.CALM && (character(charId)?.affection ?: 0) >= 40) Mood.ROMANCE.takeIf { profile.filters.romance > 0 } ?: Mood.CALM else it }
+    }
+    fun toggleMusic(scene: String, mood: Mood) {
+        updateSettings { it.copy(music = !it.music) }
+        scoreScene(scene, mood)
+    }
+
     /**
      * Coming back after a while: the companion speaks first and picks up something concrete
      * (an open thread, a fact about you, the time of day). Free – it doesn't use a message.

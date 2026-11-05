@@ -209,6 +209,15 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SectionTitle(tr("Aussehen", "Appearance"))
             ChoiceGroup(listOf("system" to "System", "light" to tr("Hell", "Light"), "dark" to tr("Dunkel", "Dark")), s.themeMode, { m -> vm.updateSettings { it.copy(themeMode = m) } })
             SwitchRow(tr("Farben vom Hintergrundbild (Material You)", "Colours from the wallpaper (Material You)"), s.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
+            SectionTitle(tr("Klang", "Sound"))
+            SwitchRow(tr("Hintergrundmusik, die zur Szene passt", "Background music that fits the scene"), s.music) { v ->
+                vm.updateSettings { it.copy(music = v) }; if (!v) app.velthar.ai.Music.stopAll()
+            }
+            if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), (s.musicVolume * 10).toInt(), 0, 10) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
+            SwitchRow(tr("Antworten automatisch vorlesen", "Read replies aloud automatically"), s.autoRead) { v -> vm.updateSettings { it.copy(autoRead = v) } }
+            Text(tr("Die Musik entsteht live auf dem Handy – offline, ohne Download. Sie wechselt mit der Stimmung: Taverne, Wald, Nacht, Gefahr, Kampf, Trauer, Romantik, Lagerfeuer …",
+                "The music is generated live on the phone – offline, no download. It follows the mood: tavern, forest, night, danger, battle, sorrow, romance, campfire …"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ProvidersSection(vm)
             SectionTitle(tr("Antworten", "Replies"))
             Text(tr("Antworttiefe (nur Claude)", "Reply depth (Claude only)"), style = MaterialTheme.typography.labelMedium)

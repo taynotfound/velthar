@@ -150,8 +150,12 @@ fun DeviceCheckCard(vm: AppViewModel) {
                 }
                 rec?.let { Text("Empfohlenes Modell: ${it.label} (${"%.1f".format(it.sizeGb)} GB)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
                     ?: Text("Zu wenig freier Speicher für ein Modell. Mach Platz und prüfe erneut.", style = MaterialTheme.typography.bodySmall)
-                if (!d.unmetered && vm.downloads.isNotEmpty() && !vm.data.settings.allowMobileData)
-                    Text("Download wartet auf WLAN.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                vm.downloads.firstOrNull { it.waitingForWifi }?.let { w ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Download wartet auf WLAN.", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        TextButton({ vm.downloadNowOverMobile(w.file) }) { Text("Jetzt mobil laden") }
+                    }
+                }
             }
         }
     }
@@ -169,7 +173,6 @@ private fun LocalModelSetup(vm: AppViewModel) {
         }
     }
     DeviceCheckCard(vm)
-    SwitchRow("Download auch über mobile Daten", vm.data.settings.allowMobileData) { v -> vm.updateSettings { it.copy(allowMobileData = v) } }
     LocalModels.PRESETS.forEach { p ->
         val installed = p.file in vm.installedModels
         val dl = vm.downloads.firstOrNull { it.file == p.file }
@@ -186,7 +189,7 @@ private fun LocalModelSetup(vm: AppViewModel) {
                 when {
                     installed -> IconButton({ vm.deleteModel(p.file) }) { Icon(Icons.Default.Delete, "Löschen") }
                     dl != null -> TextButton({ vm.cancelDownload(p.file) }) { Text("Abbrechen") }
-                    else -> TextButton({ vm.downloadModel(p) }, enabled = fits) { Text("Laden") }
+                    else -> TextButton({ vm.requestDownload(p) }, enabled = fits) { Text("Laden") }
                 }
             }
             dl?.let {

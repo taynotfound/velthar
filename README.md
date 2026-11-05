@@ -26,7 +26,7 @@ Beim ersten Start (und einmalig nach dem Update) prüft die App das Handy: RAM, 
 | ~6 GB | mittel | Qwen 3.5 2B (2,1 GB) | + Helfer (Drehbuch, Abgleich, Charakter-Generator, Lerneinheiten) |
 | ≥ 8 GB | groß | Gemma 4 E2B (2,6 GB) | wie mittel; Hauptantworten optional per Schalter |
 
-Der Download läuft über den Android-Download-Manager: im Hintergrund, mit Benachrichtigung, setzt nach Abbrüchen fort und wartet auf WLAN (mobile Daten per Schalter erlaubt). Reicht der Speicher nicht, wird automatisch ein kleineres Modell gewählt.
+Vor jedem Download fragt ein Popup: **nur über WLAN** (wartet, bis WLAN da ist), **auch über mobile Daten** oder **später** – mit Modellgröße und Hinweis, ob du gerade im WLAN bist. Ein wartender Download lässt sich jederzeit mit „Jetzt mobil laden“ starten. Der Download läuft über den Android-Download-Manager: im Hintergrund, mit Benachrichtigung, setzt nach Abbrüchen fort. Reicht der Speicher nicht, wird automatisch ein kleineres Modell gewählt.
 
 ## Effizienz
 
@@ -74,6 +74,14 @@ Der Download läuft über den Android-Download-Manager: im Hintergrund, mit Bena
 - **Explizite Sexszenen**: Die Anthropic-Nutzungsrichtlinien erlauben über die API keine sexuell expliziten Inhalte. Die App erlaubt Flirt, Romantik, Machtspiel-Dynamiken und Spannung, blendet bei Intimität aber ab (Fade-to-black).
 - **Politische Einstufung als Trigger für "alle Daten sammeln"**: nicht umgesetzt. Politik ist nur ein Merkmal der Rollenfigur; die App sammelt keine Nutzerdaten (alles bleibt lokal auf dem Gerät).
 - **Verführer-Maskottchen, das alte Chats ausnutzt**: weggelassen (manipulativ).
+
+## Einrichtung beim ersten Start
+
+Eine Schritt-für-Schritt-Tour statt eines langen Formulars – ein Thema pro Seite, mit Fortschrittsbalken, Zurück und Überspringen:
+
+1. Willkommen → 2. Name des Spielstands → 3. Handy-Check (+ Download-Popup) → 4. KI einrichten (OpenRouter in zwei Schritten, weitere Anbieter optional) → 5. Spielfigur → 6. Was möchtest du erleben? → 7. Erzählstil → 8. Fragen über dich, **eine pro Seite**, jede überspringbar, „Restliche Fragen überspringen“ jederzeit → 9. Grenzen (FSK, Romantik, Gewalt) → 10. Zusammenfassung.
+
+Alles lässt sich später im Profil bzw. unter System ändern.
 
 ## Design
 

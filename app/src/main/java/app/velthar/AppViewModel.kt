@@ -190,21 +190,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun runDeviceSetup(download: Boolean = true) {
         refreshDevice(); refreshModels()
         val rec = DeviceCheck.recommended(deviceInfo)
-        if (download && rec != null && rec.file !in installedModels && rec.file !in data.settings.downloads) downloadModel(rec)
+        if (download && rec != null && rec.file !in installedModels && rec.file !in data.settings.downloads) requestDownload(rec)
         updateSettings { it.copy(deviceSetupDone = true) }
     }
 
-    fun downloadModel(p: LocalModelPreset) {
+    /** Model waiting for the user's answer in the "Wi-Fi or mobile data?" popup. */
+    var askDownload by mutableStateOf<LocalModelPreset?>(null)
+
+    /** Every download goes through the popup first. */
+    fun requestDownload(p: LocalModelPreset) {
         refreshDevice()
         if (!DeviceCheck.fits(p, deviceInfo)) {
             error = "${p.label} passt nicht: braucht ca. ${"%.1f".format(p.minRamGb)} GB RAM und ${"%.1f".format(p.sizeGb + 0.5)} GB freien Speicher."
             return
         }
+        askDownload = p
+    }
+
+    /** Answer from the popup: mobileData = false → DownloadManager waits for Wi-Fi. */
+    fun confirmDownload(p: LocalModelPreset, mobileData: Boolean) {
+        askDownload = null
         try {
-            val id = LocalModels.enqueue(getApplication(), p, data.settings.allowMobileData)
-            updateSettings { it.copy(downloads = it.downloads + (p.file to id)) }
+            val id = LocalModels.enqueue(getApplication(), p, mobileData)
+            updateSettings { it.copy(downloads = it.downloads + (p.file to id), allowMobileData = mobileData) }
             pollDownloads()
         } catch (e: Exception) { error = "Download konnte nicht starten: ${e.message}" }
+    }
+
+    /** A download waiting for Wi-Fi can be restarted over mobile data (resumes from scratch). */
+    fun downloadNowOverMobile(file: String) {
+        val p = LocalModels.PRESETS.firstOrNull { it.file == file } ?: return
+        cancelDownload(file)
+        confirmDownload(p, mobileData = true)
     }
 
     fun cancelDownload(file: String) {

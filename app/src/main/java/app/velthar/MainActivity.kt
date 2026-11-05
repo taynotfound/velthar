@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
                     else if (!vm.profile.onboarded) OnboardingScreen(vm)
                     else AppNav(vm)
                 }
+                DownloadChoiceDialog(vm)
                 vm.error?.let { msg ->
                     AlertDialog(
                         onDismissRequest = { vm.error = null },

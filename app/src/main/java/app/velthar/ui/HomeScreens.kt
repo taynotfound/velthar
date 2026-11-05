@@ -177,38 +177,6 @@ private fun DailyQuestionsCard(vm: AppViewModel) {
     }
 }
 
-@Composable
-fun OnboardingScreen(vm: AppViewModel) {
-    var step by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(16.dp).verticalScroll(rememberScrollState())) {
-        Text("Willkommen in Velthar", style = MaterialTheme.typography.displaySmallEmphasized)
-        Text("Ein paar Fragen, damit wir dich dort abholen, wo du wirklich stehst. Alles optional, alles nur lokal gespeichert.", color = MaterialTheme.colorScheme.secondary)
-        Spacer(Modifier.height(12.dp))
-        if (step == 0) {
-            var name by remember { mutableStateOf(vm.profile.name) }
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Spielstand-Name") }, singleLine = true)
-            SectionTitle("1 · Handy prüfen")
-            LaunchedEffect(Unit) { vm.runDeviceSetup() }
-            DeviceCheckCard(vm)
-            vm.downloads.forEach { d ->
-                Text(if (d.waitingForWifi) "${d.file}: wartet auf WLAN" else "${d.file}: ${(d.progress * 100).toInt()} % (läuft im Hintergrund)", style = MaterialTheme.typography.labelSmall)
-                WavyProgress(d.progress)
-            }
-            SectionTitle("2 · KI-Anbieter (kostenlos möglich)")
-            Text("Richte mindestens eine KI ein. Fällt eine aus (z. B. Tageslimit erreicht), springt automatisch die nächste ein.", style = MaterialTheme.typography.bodySmall)
-            ProvidersSection(vm)
-            Button({ vm.updateProfile { it.copy(name = name.ifBlank { "Spieler" }) }; step = 1 }, modifier = Modifier.padding(top = 12.dp).heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) {
-                Text(if (vm.anyProviderReady) "Weiter" else "Später einrichten")
-            }
-        } else {
-            PreferencesEditor(vm)
-            Button({ vm.updateProfile { it.copy(onboarded = true) } }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) {
-                Text("Los geht's", style = MaterialTheme.typography.titleLargeEmphasized)
-            }
-        }
-    }
-}
-
 /** Questionnaire + preference settings; used in onboarding and profile screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

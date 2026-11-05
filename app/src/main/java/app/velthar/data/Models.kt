@@ -1,0 +1,175 @@
+package app.velthar.data
+
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+fun newId(): String = UUID.randomUUID().toString()
+
+/** A slider-based personality trait for character design (from the design notes). */
+data class TraitDef(val key: String, val label: String, val min: Int, val max: Int)
+
+val TRAITS = listOf(
+    TraitDef("liebevoll", "Abweisend ↔ Liebevoll", -10, 10),
+    TraitDef("fuersorge", "Ignorant ↔ Fürsorglich", -10, 10),
+    TraitDef("dominant", "Dominant", 0, 10),
+    TraitDef("unterwuerfig", "Unterwürfig", 0, 10),
+    TraitDef("initiative", "Passiv ↔ Macht den ersten Schritt", -20, 20),
+    TraitDef("aggression", "Friedliebend ↔ Aggressiv", -10, 10),
+    TraitDef("politik", "Politisch links ↔ rechts (nur Rollenfigur)", -10, 10),
+    TraitDef("abenteuer", "Sesselpupser ↔ Abenteuerlustig", -10, 10),
+    TraitDef("extro", "Introvertiert ↔ Extrovertiert", -25, 25),
+    TraitDef("stratege", "Stratege", 0, 10),
+    TraitDef("intuitiv", "Intuitiv", 0, 10),
+    TraitDef("impulsiv", "Impulsiv", 0, 10),
+)
+
+/** Free-text categories that "breathe life" into a character. */
+val CHARACTER_CATEGORIES = listOf(
+    "Aussehen", "Sprechstil & Attitüde", "Vorbild-Charaktere (Buch/Film/Spiel)",
+    "Freunde", "Andere Charaktere", "Job", "Hobbys", "Hasst", "Affären",
+    "Persönliche Ziele", "Möchte gerne beibringen", "Wie steht ihr zueinander?",
+    "Frühaufsteher?", "Lieblingsessen / Rezepte", "Lieblingsgetränk", "Hassessen",
+    "Lieblingsbücher", "Backstory",
+)
+
+@Serializable
+data class Character(
+    val id: String = newId(),
+    val name: String = "",
+    val tagline: String = "",
+    val traits: Map<String, Int> = emptyMap(),
+    val categories: Map<String, String> = emptyMap(),
+    val isPlayer: Boolean = false,
+    val isPartner: Boolean = false,
+    val dead: Boolean = false,
+    val affection: Int = 0,          // Beliebtheit beim Char (-100..100)
+    val level: Int = 1,
+    val outfit: String = "",
+    val memories: List<String> = emptyList(),
+)
+
+@Serializable
+data class ChatMessage(
+    val role: String,               // "user" | "assistant"
+    val text: String,
+    val thoughts: String? = null,   // inner thoughts of the character (shown collapsible)
+    val speaker: String? = null,
+    val time: Long = System.currentTimeMillis(),
+)
+
+@Serializable
+data class PrivateChat(
+    val characterId: String,
+    val messages: List<ChatMessage> = emptyList(),
+)
+
+@Serializable
+data class GameState(
+    val location: String = "",
+    val time: String = "",
+    val weather: String = "",
+    val health: String = "unverletzt",
+    val gold: Int = 20,
+    val inventory: List<String> = emptyList(),
+    val relations: Map<String, String> = emptyMap(),
+    val quests: List<String> = emptyList(),
+    val knowledge: List<String> = emptyList(),
+    val obligations: List<String> = emptyList(),
+)
+
+@Serializable
+data class Story(
+    val id: String = newId(),
+    val title: String = "",
+    val worldId: String = "velthar",
+    val genre: String = "Dark Fantasy",
+    val companionIds: List<String> = emptyList(),
+    val villageId: String? = null,
+    val hook: String = "",
+    val messages: List<ChatMessage> = emptyList(),
+    val options: List<String> = emptyList(),
+    val state: GameState = GameState(),
+    val lastPlayed: Long = System.currentTimeMillis(),
+    val userCreated: Boolean = true,
+)
+
+@Serializable
+data class World(
+    val id: String = newId(),
+    val name: String = "",
+    val genre: String = "",
+    val lore: String = "",          // world bible / sources pasted by the user
+    val builtIn: Boolean = false,
+)
+
+@Serializable
+data class SkillProgress(val skill: String, val world: String, val level: Int = 0, val xp: Int = 0)
+
+@Serializable
+data class Preferences(
+    val experiences: Set<String> = emptySet(),
+    val entrySoftness: Int = 5,              // 0 = sanft, 10 = ruckartig
+    val hardLanguage: Boolean = false,
+    val dialect: String = "",
+    val favCharacters: String = "",
+    val hotCharacters: String = "",
+    val friendCharacters: String = "",
+    val answers: Map<String, String> = emptyMap(),   // questionnaire answers
+)
+
+@Serializable
+data class Filters(
+    val fsk: Int = 16,
+    val romance: Int = 1,            // 0 = keine, 1 = Flirt, 2 = Romantik (Fade-to-black)
+    val violence: Int = 1,           // 0..3
+    val blood: Boolean = false,
+    val gore: Boolean = false,
+    val insults: Boolean = false,
+    val freeText: Boolean = true,
+    val crossover: Boolean = false,
+    val timeWindowYears: Int = 100,
+)
+
+@Serializable
+data class Profile(
+    val id: String = newId(),
+    val name: String = "Spieler",
+    val coins: Int = 100,
+    val xp: Int = 0,
+    val freeMessagesLeft: Int = DAILY_FREE_MESSAGES,
+    val lastLoginDay: Long = 0,
+    val dailyAnswered: Long = 0,
+    val prefs: Preferences = Preferences(),
+    val filters: Filters = Filters(),
+    val characters: List<Character> = emptyList(),
+    val chats: List<PrivateChat> = emptyList(),
+    val stories: List<Story> = emptyList(),
+    val worlds: List<World> = emptyList(),
+    val villages: List<app.velthar.game.Village> = emptyList(),
+    val skills: List<SkillProgress> = emptyList(),
+    val unlocks: Set<String> = emptySet(),
+    val onboarded: Boolean = false,
+) {
+    val level: Int get() = 1 + xp / 100
+    val createdCount: Int get() = characters.count { !it.isPlayer }
+}
+
+const val DAILY_FREE_MESSAGES = 40
+const val MAX_CHARACTER_CREATIONS = 4
+
+@Serializable
+data class AppSettings(
+    val apiKey: String = "",
+    val model: String = "claude-opus-5-5",
+    val pipeline: Boolean = true,
+    val effort: String = "medium",
+    val dataSaver: Boolean = false,
+    val pinHash: String? = null,
+)
+
+@Serializable
+data class AppData(
+    val settings: AppSettings = AppSettings(),
+    val profiles: List<Profile> = listOf(Profile()),
+    val activeProfileId: String? = null,
+)

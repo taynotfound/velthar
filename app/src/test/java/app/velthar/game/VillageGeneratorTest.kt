@@ -1,0 +1,59 @@
+package app.velthar.game
+
+import app.velthar.ai.OutputParser
+import org.junit.Assert.*
+import org.junit.Test
+
+class VillageGeneratorTest {
+    @Test fun ratiosFollowDesignNotes() {
+        val v = VillageGenerator.generate(42, Morality.NEUTRAL, populationOverride = 280)
+        assertEquals(280 / 7, v.counts["Händler"])
+        assertEquals((280 / 3.5).toInt(), v.counts["Wache"])
+        assertEquals((280 / 3.5).toInt() / 5, v.counts["Offizier"])
+        assertEquals(280 / 23, v.venues.count { it == "Kneipe" })
+        assertEquals(280 / 7 / 2, v.counts["Zauberhändler"])
+        assertEquals(280, v.population)
+        assertEquals(v.population + (v.counts["Gaukler"] ?: 0) - (v.counts["Gaukler"] ?: 0), v.population)
+    }
+
+    @Test fun deterministicAndConsistent() {
+        val a = VillageGenerator.generate(7, Morality.SKRUPELLOS)
+        val b = VillageGenerator.generate(7, Morality.SKRUPELLOS)
+        assertEquals(a, b)
+        val ids = a.npcs.map { it.id }.toSet()
+        a.npcs.forEach { n ->
+            n.partnerId?.let { p -> assertEquals(n.id, a.npcs.first { it.id == p }.partnerId) }
+            n.relations.forEach { assertTrue(it.targetId in ids && it.targetId != n.id) }
+            assertTrue(n.relations.size <= 20)
+        }
+        assertTrue(a.npcs.filter { it.role == "Händler" }.all { it.forSale.isNotEmpty() })
+        assertTrue(VillageGenerator.summarize(a).contains("DORF"))
+    }
+
+    @Test fun skillsCapAt30() {
+        var s = Skills.addXp(emptyList(), "Runenkunde", "velthar", 10_000)
+        assertEquals(30, s.single().level)
+        assertEquals(6, Skills.unlocked(s.single()).size)
+        s = Skills.addXp(emptyList(), "Runenkunde", "velthar", 55)
+        assertEquals(5, s.single().level)
+    }
+
+    @Test fun parserExtractsTags() {
+        val raw = """
+<thoughts>Er ist süß. Gefährlich süß.</thoughts>
+*lehnt sich vor* Na?
+OPTION: Zurücklächeln
+- OPTION: Den Ring ansprechen
+<affection>+3</affection>
+<state>{"location":"Gasthaus","gold":15,"inventory":["Seil"],"xp":{"Diplomatie":1}}</state>
+""".trimIndent()
+        val p = OutputParser.parse(raw)
+        assertEquals("Er ist süß. Gefährlich süß.", p.thoughts)
+        assertEquals("*lehnt sich vor* Na?", p.text)
+        assertEquals(listOf("Zurücklächeln", "Den Ring ansprechen"), p.options)
+        assertEquals(3, p.affectionDelta)
+        assertEquals("Gasthaus", p.state!!.location)
+        assertEquals(15, p.state!!.gold)
+        assertEquals(mapOf("Diplomatie" to 1), p.xp)
+    }
+}

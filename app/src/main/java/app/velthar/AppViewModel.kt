@@ -359,25 +359,60 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The character's fixed look as English Stable Diffusion tags. Templates have a hand-written one; other
+     * characters get one generated once from "Aussehen" + outfit and cached, so every picture shows the same
+     * colours and species instead of whatever the recent chat lines happen to mention.
+     */
+    private suspend fun lookTags(c: Character, save: Boolean): String {
+        val src = c.appearanceSource
+        if (c.look.isNotBlank() && c.lookSource == src) return c.look
+        c.fromTemplate?.let { Templates.companion(it) }?.takeIf { it.look.isNotBlank() && c.outfit == it.outfit }?.let { t ->
+            if (c.categories["Aussehen"] == t.categories["Aussehen"] || c.categories["Aussehen"] == null) return t.look
+        }
+        val look = try {
+            router(Role.UTILITY).complete(
+                "You turn a character description into Stable Diffusion 1.5 tags describing ONLY the body and clothing. " +
+                    "Reply with ONE line of comma-separated English tags, max 30 words. Start with age group (adult) or species and body size; " +
+                    "if it is not human, name the creature type and end with 'no humans'. Put every colour directly before its noun " +
+                    "(e.g. 'moss green fur', 'amber eyes') and repeat the most distinctive colour once. No pose, no background, no text.",
+                listOf(ChatMessage("user", listOf(c.name, c.tagline, src).filter { it.isNotBlank() }.joinToString(". "))), "low", 120,
+            ).lines().first().trim().trimEnd('.')
+        } catch (_: Exception) { "" }
+        if (look.isBlank()) return listOf(c.tagline, src).filter { it.isNotBlank() }.joinToString(", ").take(200)
+        if (save && character(c.id) != null)
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(look = look, lookSource = src) else it }) }
+        return look
+    }
+
     fun generatePortrait(charId: String) {
         val c = character(charId) ?: return
-        runImageJob(tr("Porträt von ", "Portrait of ") + c.name, portrait = true, describe = {
-            sdPrompt("Portrait of this character", listOfNotNull(c.name, c.tagline, c.categories["Aussehen"], c.outfit.takeIf { it.isNotBlank() }?.let { "Outfit: $it" }).joinToString(". "))
-        }) { name -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(portrait = name) else it }) } }
+        runImageJob(tr("Porträt von ", "Portrait of ") + c.name, portrait = true, describe = { lookTags(c, save = true) }) { name ->
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(portrait = name) else it }) }
+        }
     }
 
     /** Portrait for a character that isn't saved yet (wizard). */
     fun generatePortraitFor(c: Character, onDone: (String) -> Unit) =
-        runImageJob(tr("Porträt von ", "Portrait of ") + c.name.ifBlank { tr("deinem Begleiter", "your companion") }, portrait = true, describe = {
-            sdPrompt("Portrait of this character", listOf(c.name, c.tagline, c.categories["Aussehen"].orEmpty(), c.outfit).filter { it.isNotBlank() }.joinToString(". "))
-        }, done = onDone)
+        runImageJob(tr("Porträt von ", "Portrait of ") + c.name.ifBlank { tr("deinem Begleiter", "your companion") }, portrait = true,
+            describe = { lookTags(c, save = false) }, done = onDone)
 
     fun generateChatScene(charId: String) {
         val c = character(charId) ?: return
         val recent = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6).joinToString("\n") { it.text }
         runImageJob(tr("Szene mit ", "Scene with ") + c.name, portrait = false, describe = {
-            sdPrompt("Current scene of this roleplay. Main subject: ${c.name}, who looks like this: ${c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }}. " +
-                "Show only ${c.name}; the player is not visible. Recent messages", recent)
+            val look = lookTags(c, save = true)
+            val scene = try {
+                router(Role.UTILITY).complete(
+                    "You write the scene part of a Stable Diffusion 1.5 prompt. The character's looks are added separately, so do NOT " +
+                        "describe their body, species, fur, hair or colours. Reply with ONE line of comma-separated English tags, max 25 words: " +
+                        "pose, action, facial expression, objects held, setting, lighting. Only ${c.name} is visible; never add other people. " +
+                        "No nudity, no sexual content, no text.",
+                    listOf(ChatMessage("user", "Recent roleplay messages:\n$recent")), "low", 100,
+                ).lines().first().trim().trimEnd('.')
+            } catch (_: Exception) { "" }
+            // Looks first: the text encoder only reads ~75 tokens, and what comes first weighs most.
+            listOf(look, scene).filter { it.isNotBlank() }.joinToString(", ")
         }) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
     }
 
@@ -385,7 +420,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = story(storyId) ?: return
         val recent = s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString("\n") { it.text }
         runImageJob(s.title, portrait = false, describe = {
-            sdPrompt("The current scene of this fantasy story (location: ${s.state.location})", recent)
+            // Companions who appear in the scene keep their fixed looks (max two, the prompt is short).
+            val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.substringBefore(' '), true) }.take(2)
+            val looks = shown.map { lookTags(it, save = true) }
+            val scene = sdPrompt("The current scene of this fantasy story (location: ${s.state.location})" +
+                (if (shown.isNotEmpty()) ". Characters' looks are added separately, do not describe their bodies or colours" else ""), recent)
+            (looks + scene).joinToString(", ")
         }) { name -> story(storyId)?.let { cur -> saveStory(cur.copy(messages = cur.messages + ChatMessage("image", s.state.location.ifBlank { s.title }, image = name))) } }
     }
 
@@ -522,7 +562,10 @@ ${Prompts.contentRules(profile.filters)}
                     p.copy(
                         xp = p.xp + 2,
                         characters = p.characters.map {
-                            if (it.id == charId) it.copy(affection = (it.affection + parsed.affectionDelta).coerceIn(-100, 100)) else it
+                            if (it.id == charId) it.copy(
+                                affection = (it.affection + parsed.affectionDelta).coerceIn(-100, 100),
+                                inventory = parsed.inventory ?: it.inventory,
+                            ) else it
                         },
                     )
                 }
@@ -585,7 +628,13 @@ ${Prompts.contentRules(profile.filters)}
                 }
                 var skills = profile.skills
                 parsed.xp.forEach { (k, v) -> skills = Skills.addXp(skills, k, s.worldId, v) }
-                updateProfile { it.copy(skills = skills, xp = it.xp + 3) }
+                updateProfile { p ->
+                    p.copy(skills = skills, xp = p.xp + 3, characters = p.characters.map { ch ->
+                        val items = if (ch.id in s.companionIds) parsed.companionItems.entries
+                            .firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value else null
+                        if (items != null) ch.copy(inventory = items) else ch
+                    })
+                }
             } catch (e: Exception) { error = e.message }
             busy = null
         }

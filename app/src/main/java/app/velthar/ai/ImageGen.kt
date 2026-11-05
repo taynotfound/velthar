@@ -109,6 +109,7 @@ object ImageGen {
      * even for creature characters (the content rules live in the prompt-writing instructions instead).
      */
     fun finalPrompt(core: String, portrait: Boolean): String =
-        (if (portrait) "character portrait, upper body, centered, " else "") + core.trim().trimEnd(',', '.') +
-            ", fantasy art, digital painting, highly detailed, sharp focus, soft dramatic lighting, masterpiece, best quality"
+        // The core (fixed character look first) leads: SD 1.5 only reads ~75 tokens and weighs early words most.
+        core.trim().trimEnd(',', '.') + (if (portrait) ", portrait, centered, simple background" else "") +
+            ", fantasy art, digital painting, highly detailed, best quality"
 }

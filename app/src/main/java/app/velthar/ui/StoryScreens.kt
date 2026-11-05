@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.Screen
 import app.velthar.data.Story
+import app.velthar.data.Character
+import app.velthar.data.items
 
 private val GENRES = listOf("Dark Fantasy", "Romantasy", "Horror", "Intrige & Hof", "Abenteuer", "Piraten", "Mystery", "Slice of Life")
 
@@ -119,7 +121,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (showState) StatePanel(s)
+            if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) })
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
                 items(visible) { m -> MessageBubble(m, me = vm.playerCharacter, narrator = true) }
             }
@@ -131,13 +133,16 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
 }
 
 @Composable
-private fun StatePanel(s: Story) {
+private fun StatePanel(s: Story, companions: List<Character>) {
     val st = s.state
     Card(Modifier.fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(12.dp)) {
             Text("📍 ${st.location} · ${st.time} · ${st.weather}")
             Text("❤ ${st.health} · ${st.gold} Gold")
             if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString()}", "Inventory: ${st.inventory.joinToString()}"), style = MaterialTheme.typography.bodySmall)
+            companions.filter { it.items.isNotEmpty() }.forEach { c ->
+                Text("🎒 ${c.name}: ${c.items.joinToString()}", style = MaterialTheme.typography.bodySmall)
+            }
             if (st.quests.isNotEmpty()) Text("Quests: ${st.quests.joinToString(" | ")}", style = MaterialTheme.typography.bodySmall)
             if (st.relations.isNotEmpty()) Text(tr("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", "Relations: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}"), style = MaterialTheme.typography.bodySmall)
             if (st.obligations.isNotEmpty()) Text(tr("Verpflichtungen: ${st.obligations.joinToString()}", "Obligations: ${st.obligations.joinToString()}"), style = MaterialTheme.typography.bodySmall)

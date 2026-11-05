@@ -60,6 +60,7 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
         TRAITS.forEach { t -> c.traits[t.key]?.let { appendLine("- ${t.label}: $it (Skala ${t.min}..${t.max})") } }
         c.categories.filterValues { it.isNotBlank() }.forEach { (k, v) -> appendLine("- $k: $v") }
         if (c.outfit.isNotBlank()) appendLine("- Aktuelles Outfit: ${c.outfit}")
+        if (!c.isPlayer) appendLine("- Inventar (trägt bei sich): " + c.items.ifEmpty { listOf("nichts") }.joinToString())
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
         if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
@@ -73,6 +74,7 @@ ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur, ehrlich und unzensiert im Rahmen der Regeln). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
 Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert.
+INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
 """.trim()
 
     fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?): String = """
@@ -89,7 +91,7 @@ ${villageSummary ?: ""}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 HARTE SPIELREGELN (Overseer-Regeln):
-- Konsistenz: Inventar, Gold, Verletzungen, Beziehungen bleiben bestehen. Verlorenes bleibt verloren.
+- Konsistenz: Inventar (auch das der Begleiter), Gold, Verletzungen, Beziehungen bleiben bestehen. Verlorenes bleibt verloren. Begleiter können nur benutzen oder hergeben, was in ihrem Inventar steht.
 - Keine Allmacht: Der Spieler kann nur tun, was Fähigkeiten, Ausrüstung und Lage hergeben. Spontan erfundene Superkräfte, Panzer oder zufällig passende Helfer scheitern glaubwürdig oder kosten einen hohen Preis.
 - Händler haben nur begrenzte, zur Region passende Ware. Nicht alles ist verfügbar.
 - Kämpfe rundenbasiert: pro Zug Bewegung, Hauptaktion, ggf. Nebenaktion. Gelände, Deckung, Moral zählen.
@@ -99,7 +101,7 @@ HARTE SPIELREGELN (Overseer-Regeln):
 FORMAT JEDER ANTWORT:
 1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
 2) Danach 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG) – kurze mögliche nächste Handlungen.
-3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: location, time, weather, health, gold, inventory (komplette Liste), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
+3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()
 
     // ---------------- Multi-agent pipeline prompts ----------------

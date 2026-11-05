@@ -65,4 +65,13 @@ OPTION: Zurücklächeln
         assertEquals(listOf("Seil"), p.state!!.inventory)
         assertEquals(prev, OutputParser.parse("Text <state>{}</state>", prev).state)
     }
+
+    @Test fun companionInventoryIsParsedAndStripped() {
+        val p = OutputParser.parse("<thoughts>hm</thoughts>*Pim tauscht.* Knopf gegen Löffel!\n<inventory>[\"Löffel\", \"Ring\"]</inventory>")
+        assertEquals(listOf("Löffel", "Ring"), p.inventory)
+        assertEquals("*Pim tauscht.* Knopf gegen Löffel!", p.text)
+        assertEquals(null, OutputParser.parse("Hallo!").inventory)
+        val s = OutputParser.parse("Text <state>{\"companions\":{\"Pim\":[\"Knöpfe\"]}}</state>", app.velthar.data.GameState())
+        assertEquals(mapOf("Pim" to listOf("Knöpfe")), s.companionItems)
+    }
 }

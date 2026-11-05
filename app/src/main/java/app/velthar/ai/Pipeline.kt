@@ -56,6 +56,8 @@ data class Parsed(
     val affectionDelta: Int,
     val state: GameState?,
     val xp: Map<String, Int>,
+    val inventory: List<String>? = null,                              // companion chat: new complete item list
+    val companionItems: Map<String, List<String>> = emptyMap(),       // story: companion name -> complete item list
 )
 
 object OutputParser {
@@ -69,8 +71,19 @@ object OutputParser {
         val aff = Regex("<affection>\\s*([+-]?\\d+)\\s*</affection>").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         s = s.replace(Regex("<affection>.*?</affection>", RegexOption.DOT_MATCHES_ALL), "")
 
+        var inventory: List<String>? = null
+        Regex("<inventory>(.*?)</inventory>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.let { body ->
+            inventory = try {
+                json.parseToJsonElement(body).jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
+            } catch (_: Exception) {
+                body.trim('[', ']').split(',', '\n').map { it.trim().trim('"', '-', ' ') }.filter { it.isNotEmpty() }
+            }
+        }
+        s = s.replace(Regex("<inventory>.*?</inventory>", RegexOption.DOT_MATCHES_ALL), "")
+
         var state: GameState? = null
         val xp = mutableMapOf<String, Int>()
+        val companionItems = mutableMapOf<String, List<String>>()
         Regex("<state>(.*?)</state>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let { body ->
             try {
                 val o = json.parseToJsonElement(body.trim()).jsonObject
@@ -89,6 +102,9 @@ object OutputParser {
                     knowledge = list("knowledge", base.knowledge),
                     obligations = list("obligations", base.obligations),
                 )
+                (o["companions"] as? JsonObject)?.forEach { (name, v) ->
+                    (v as? JsonArray)?.let { arr -> companionItems[name] = arr.mapNotNull { it.jsonPrimitive.contentOrNull } }
+                }
                 (o["xp"] as? JsonObject)?.forEach { (k, v) -> v.jsonPrimitive.intOrNull?.let { xp[k] = it.coerceIn(0, 2) } }
             } catch (_: Exception) { }
         }
@@ -99,6 +115,6 @@ object OutputParser {
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
             if (m != null) { options += m.groupValues[1].trim(); false } else true
         }
-        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp)
+        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems)
     }
 }

@@ -51,7 +51,18 @@ data class Character(
     val emoji: String = "",
     val fromTemplate: String? = null,      // adopted from Templates.COMPANIONS (doesn't count as a creation)
     val portrait: String? = null,          // generated image file in filesDir/images
+    val look: String = "",                 // cached English Stable Diffusion tags for the body (same look in every picture)
+    val lookSource: String = "",           // the appearance text `look` was made from; regenerated when it changes
+    val inventory: List<String>? = null,   // what the character carries; null = never set (template start items apply)
 )
+
+/** What the character carries: own list, else the template's starting items. */
+val Character.items: List<String>
+    get() = inventory ?: fromTemplate?.let { Templates.companion(it)?.inventory }.orEmpty()
+
+/** The text a character's picture look is based on. */
+val Character.appearanceSource: String
+    get() = listOf(categories["Aussehen"].orEmpty(), outfit).joinToString(" | ").trim()
 
 @Serializable
 data class ChatMessage(

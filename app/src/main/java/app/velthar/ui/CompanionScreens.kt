@@ -68,6 +68,15 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                     minLines = if (k == "Backstory" || k.startsWith("Lieblingsessen")) 3 else 1,
                 )
             }
+            if (!player) {
+                SectionTitle(tr("Inventar", "Inventory"))
+                var itemsText by remember { mutableStateOf(c.items.joinToString("\n")) }
+                OutlinedTextField(
+                    itemsText, { t -> itemsText = t; c = c.copy(inventory = t.lines().map { it.trim() }.filter { it.isNotEmpty() }) },
+                    Modifier.fillMaxWidth(), label = { Text(tr("Was trägt die Figur bei sich? (eine Zeile pro Gegenstand)", "What does the character carry? (one item per line)")) },
+                    minLines = 3,
+                )
+            }
             if (c.memories.isNotEmpty()) {
                 SectionTitle(tr("Erinnerungen", "Memories"))
                 c.memories.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
@@ -110,13 +119,17 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     }) { pad ->
         if (hideChat) {
             Box(Modifier.padding(pad).fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     CharacterAvatar(c, 220.dp)
                     if (c.portrait == null) TextButton({ vm.generatePortrait(c.id) }, enabled = vm.imageJob == null) { Text(tr("🎨 Porträt malen", "🎨 Paint portrait")) }
                     Text(c.name, style = MaterialTheme.typography.headlineMedium)
                     Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
                     Text(tr("Zuneigung: ${c.affection}", "Affection: ${c.affection}"), color = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr("🎒 Inventar", "🎒 Inventory"), fontWeight = FontWeight.SemiBold)
+                    if (c.items.isEmpty()) Text(tr("Leere Taschen.", "Empty pockets."), style = MaterialTheme.typography.bodySmall)
+                    c.items.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
                 }
             }
         } else {

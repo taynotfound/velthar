@@ -10,10 +10,12 @@ data class CompanionTemplate(
     val traits: Map<String, Int>,
     val categories: Map<String, String>,
     val outfit: String = "",
+    val look: String = "",                       // hand-written Stable Diffusion tags (English)
+    val inventory: List<String> = emptyList(),   // starting items
 ) {
     fun toCharacter() = Character(
         name = name, tagline = tagline, traits = traits, categories = categories,
-        outfit = outfit, emoji = emoji, fromTemplate = id,
+        outfit = outfit, emoji = emoji, fromTemplate = id, inventory = inventory,
     )
 }
 
@@ -34,8 +36,39 @@ data class StoryTemplate(
 object Templates {
     private fun t(vararg p: Pair<String, Int>) = mapOf(*p)
 
+    /** Fixed picture looks: species and colours first, colours repeated, so every image matches the text. */
+    private val LOOKS = mapOf(
+        "ysolde" to "tall adult woman, raven black hair with silver streaks, rune tattoos on forearms, slate grey eyes, ink-stained fingers, dark blue travelling coat with brass clasps",
+        "brann" to "broad-shouldered adult man, rugged hunter, scar across his lip, short dark beard, weathered skin, patched leather jerkin, wolf fur collar, bow on his back",
+        "mirelle" to "adult woman, freckles, salt-bleached blonde curly hair, gold tooth, sly grin, worn sailor coat, smuggler",
+        "kaelen" to "slender adult man, impeccably dressed in dark grey, grey gloves, neat dark hair, subtle smile, elegant aristocrat",
+        "pim" to "tiny moss green furry fantasy critter, cat-sized, round body, moss green fur, huge round amber eyes, big pointed ears, small leather pouch full of buttons, cute creature, no humans",
+        "dagny" to "tall adult woman warrior, long braided platinum blonde hair, chainmail, broad shoulders, wolf fur cloak, rune bracelet, confident grin",
+        "sorrel" to "plump elderly woman herbalist, grey braids with herbs woven in, laugh lines, warm smile, apron, linen dress",
+        "aurel" to "adult nobleman, well-kept beard, wine red velvet jacket, signet ring, charming smile, elegant diplomat",
+        "vex" to "adult demon woman, glossy black obsidian horns, glowing golden eyes, lacquered claws, elegant dark dress, perfect manners",
+        "juna" to "adult woman bard, short copper red hair, lute on her back, colourful patched clothes, cheerful",
+        "harrik" to "short stout dwarf man, long braided grey beard, burn scars on forearms, leather smithing apron, muscular arms",
+    )
+
+    private val START_ITEMS get() = mapOf(
+        "ysolde" to listOf(tr("Runenkreide", "Rune chalk"), tr("Tintenfass mit Rabenfeder", "Inkwell with raven quill"), tr("Notizbuch voller halber Formeln", "Notebook full of half-finished formulas")),
+        "brann" to listOf(tr("Langbogen und 12 Pfeile", "Longbow and 12 arrows"), tr("Jagdmesser", "Hunting knife"), tr("Feuerstein", "Flint"), tr("Dörrfleisch", "Dried meat")),
+        "mirelle" to listOf(tr("Karte zur versunkenen Schatzkammer", "Map to the sunken treasury"), tr("Dietriche", "Lockpicks"), tr("Gezinkte Würfel", "Loaded dice"), tr("Fläschchen Rum", "Flask of rum")),
+        "kaelen" to listOf(tr("Versiegelter Brief", "Sealed letter"), tr("Chiffrierscheibe", "Cipher wheel"), tr("Feiner Degen", "Fine rapier")),
+        "pim" to listOf(tr("Tasche voller Knöpfe", "Pouch full of buttons"), tr("Glänzender Messinglöffel", "Shiny brass spoon"), tr("Drei kandierte Käfer", "Three candied beetles"), tr("Ein Ring, der niemandem gehört (sagt Pim)", "A ring that belongs to nobody (says Pim)")),
+        "dagny" to listOf(tr("Breitschwert", "Broadsword"), tr("Rundschild", "Round shield"), tr("Horn mit Met", "Horn of mead")),
+        "sorrel" to listOf(tr("Kräuterbeutel", "Herb pouch"), tr("Verbandszeug", "Bandages"), tr("Heilsalbe", "Healing salve"), tr("Honigkuchen", "Honey cake")),
+        "aurel" to listOf(tr("Siegelring", "Signet ring"), tr("Diplomatenpass", "Diplomatic pass"), tr("Kleine Glocke aus Silber", "Small silver bell")),
+        "vex" to listOf(tr("Vertrag mit sehr kleinem Kleingedruckten", "Contract with very small print"), tr("Schreibfeder aus Obsidian", "Obsidian quill")),
+        "juna" to listOf(tr("Laute", "Lute"), tr("Liederbuch", "Songbook"), tr("Ein paar Kupfermünzen", "A few copper coins")),
+        "harrik" to listOf(tr("Schmiedehammer", "Smithing hammer"), tr("Runenmeißel", "Rune chisel"), tr("Pfeife und Tabak", "Pipe and tobacco")),
+    )
+
     /** Getters: re-read on every access so the texts follow the app language. */
-    val COMPANIONS get() = listOf(
+    val COMPANIONS get() = BASE_COMPANIONS.map { it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty()) }
+
+    private val BASE_COMPANIONS get() = listOf(
         CompanionTemplate(
             "ysolde", "Ysolde Rabenhain", "🔮", tr("Runenmeisterin mit spitzer Zunge und zu viel Tinte an den Fingern", "Rune mistress with a sharp tongue and too much ink on her fingers"),
             listOf("Flirt", "Romantik", "Mentoring"),

@@ -112,7 +112,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         WizPage("look", Icons.Default.Face, MaterialShapes.Cookie9Sided, tr("Name & Aussehen", "Name & looks"), pip = tr("Ein Gesicht braucht einen Namen. Und einen Grund, warum man es nicht vergisst.", "A face needs a name. And a reason nobody forgets it.")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CharacterAvatar(c, 96.dp)
-                if (vm.imageReady) {
+                if (vm.canPaint) {
                     Spacer(Modifier.width(16.dp))
                     FilledTonalButton({ vm.generatePortraitFor(c) { name -> c = c.copy(portrait = name) } },
                         enabled = vm.imageJob == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) {

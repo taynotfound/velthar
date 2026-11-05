@@ -377,16 +377,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return seed
     }
 
-    private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, seed: Int? = null, done: (String) -> Unit) {
+    private val openRouterKey: String get() = data.settings.providers["openrouter"]?.apiKey.orEmpty()
+    /** Cloud pictures when chosen and a key exists; otherwise the phone model. */
+    val cloudImages: Boolean get() = data.settings.imageEngine == "cloud" && openRouterKey.isNotBlank()
+    val canPaint: Boolean get() = cloudImages || imageReady
+
+    private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, seed: Int? = null, reference: String? = null, done: (String) -> Unit) {
         if (imageJob != null) return
-        if (!imageReady) { error = tr("Bilder brauchen das Bildmodell (System → KI-Anbieter → Auf dem Handy → Bilder).", "Pictures need the image model (System → AI providers → On the phone → Images)."); return }
+        if (!canPaint) { error = tr("Bilder brauchen das Bildmodell auf dem Handy oder Cloud-Bilder (System → KI-Anbieter → Bilder).", "Pictures need the phone image model or cloud pictures (System → AI providers → Images)."); return }
         imageJob = ImageJob(title, tr("Bild wird beschrieben …", "Describing picture …"), 0f)
         viewModelScope.launch {
             try {
                 val prompt = describe()
-                imageJob = ImageJob(title, tr("Malt …", "Painting …"), 0f)
-                val bmp = ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, seed ?: (System.nanoTime() and 0x7fffffff).toInt()) { p ->
-                    imageJob = ImageJob(title, tr("Malt … ", "Painting … ") + "${(p * 100).toInt()} %", p)
+                val bmp = if (cloudImages) {
+                    imageJob = ImageJob(title, tr("Malt in der Cloud …", "Painting in the cloud …"), 0.5f)
+                    // The character's portrait goes along as a reference, so scenes keep their look.
+                    val ref = reference?.let { ImageGen.file(getApplication(), it) }?.takeIf { it.exists() }
+                        ?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(it.absolutePath) } }
+                    CloudImage.generate(openRouterKey, data.settings.cloudImageModel, CloudImage.brief(prompt, portrait, ref != null), ref)
+                } else {
+                    imageJob = ImageJob(title, tr("Malt …", "Painting …"), 0f)
+                    ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, seed ?: (System.nanoTime() and 0x7fffffff).toInt()) { p ->
+                        imageJob = ImageJob(title, tr("Malt … ", "Painting … ") + "${(p * 100).toInt()} %", p)
+                    }
                 }
                 val name = ImageGen.save(getApplication(), bmp, "${newId()}.jpg")
                 done(name)
@@ -455,15 +468,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
             // Latest lines first: what is happening now beats what happened five messages ago.
             ImagePrompt.compose(lookTags(c, save = true), ImagePrompt.cues(latest).ifEmpty { ImagePrompt.cues(recent) }, scene)
-        }, seed = seedFor(charId)) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
+        }, seed = seedFor(charId), reference = c.portrait) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
     }
 
     fun generateStoryScene(storyId: String) {
         val s = story(storyId) ?: return
         val recent = s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString("\n") { it.text }
-        runImageJob(s.title, portrait = false, describe = {
-            // Companions who appear in the scene keep their fixed looks (max two, the prompt is short).
-            val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.substringBefore(' '), true) }.take(2)
+        // Companions who appear in the scene keep their fixed looks (max two, the prompt is short).
+        val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.substringBefore(' '), true) }.take(2)
+        runImageJob(s.title, portrait = false, reference = shown.firstOrNull()?.portrait, describe = {
             val looks = shown.map { lookTags(it, save = true) }
             val scene = suggestTags(
                 "Describe the current scene of this fantasy story as Stable Diffusion tags, max 8 tags: place, action, mood, light" +

@@ -45,4 +45,13 @@ class ImagePromptTest {
         val h = ImagePrompt.fallbackLook("Juna", "Kurze kupferrote Haare, Laute auf dem Rücken")
         assertTrue(h.toString(), h.first() == "adult fantasy character" && h.any { "hair" in it })
     }
+
+    @Test fun cloudBriefKeepsLookAndAsksForReference() {
+        val tags = ImagePrompt.compose(listOf("tiny moss green forest gremlin", "amber eyes"), listOf("forest"))
+        val b = CloudImage.brief(tags, portrait = false, hasReference = true)
+        assertTrue(b.contains("tiny moss green forest gremlin"))
+        assertTrue(b.contains("keep exactly the same species"))
+        assertFalse("SD quality tags are dropped for the cloud model", b.contains("best quality"))
+        assertFalse(CloudImage.brief(tags, portrait = true, hasReference = false).contains("attached image"))
+    }
 }

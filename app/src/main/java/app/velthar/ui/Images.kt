@@ -142,8 +142,30 @@ fun GalleryScreen(vm: AppViewModel, back: () -> Unit) {
 @Composable
 fun ImageModelSetup(vm: AppViewModel) {
     val p = ImageGen.PRESET
-    Text(tr("🎨 Bilder auf dem Handy", "🎨 Pictures on the phone"), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(top = 12.dp))
-    Text(tr("Porträts deiner Begleiter und Bilder von Szenen – offline mit Stable Diffusion 1.5.", "Portraits of your companions and pictures of scenes – offline with Stable Diffusion 1.5."), style = MaterialTheme.typography.bodySmall)
+    val s = vm.data.settings
+    Text(tr("🎨 Bilder", "🎨 Pictures"), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(top = 12.dp))
+    Text(tr("Porträts deiner Begleiter und Bilder von Szenen.", "Portraits of your companions and pictures of scenes."), style = MaterialTheme.typography.bodySmall)
+    ChoiceGroup(listOf("local" to tr("Auf dem Handy", "On the phone"), "cloud" to tr("Cloud (beste Qualität)", "Cloud (best quality)")), s.imageEngine,
+        { e -> vm.updateSettings { it.copy(imageEngine = e) } }, Modifier.padding(top = 6.dp))
+    if (s.imageEngine == "cloud") {
+        val hasKey = s.providers["openrouter"]?.apiKey.orEmpty().isNotBlank()
+        Text(
+            tr("Malt mit einem Bildmodell über OpenRouter (Standard: Googles Gemini-Bildmodell). Viel besser als SD 1.5, und Szenen bekommen das Porträt der Figur als Vorlage mit – so sieht Pim auf jedem Bild gleich aus. " +
+                "Kostet pro Bild etwas OpenRouter-Guthaben (nicht kostenlos) und schickt den Bildauftrag samt Porträt ins Internet.",
+                "Paints with an image model via OpenRouter (default: Google's Gemini image model). Far better than SD 1.5, and scenes get the character's portrait as a reference – so Pim looks the same in every picture. " +
+                "Costs some OpenRouter credit per picture (not free) and sends the picture request and portrait to the internet."),
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
+        )
+        if (!hasKey) Text(tr("⚠️ Trag oben bei OpenRouter einen Schlüssel ein – bis dahin malt das Handy.", "⚠️ Add an OpenRouter key above – until then the phone paints."),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+        Text(tr("Qualität", "Quality"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+        ChoiceGroup(listOf(
+            app.velthar.ai.CloudImage.CHEAP_MODEL to tr("Günstig", "Cheap"),
+            "" to tr("Standard", "Standard"),
+            app.velthar.ai.CloudImage.BEST_MODEL to tr("Beste", "Best"),
+        ), s.cloudImageModel, { m -> vm.updateSettings { it.copy(cloudImageModel = m) } })
+        Text(tr("Auf dem Handy (offline, gratis):", "On the phone (offline, free):"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 10.dp))
+    }
     val dl = vm.downloads.firstOrNull { it.file == p.file }
     when {
         !vm.imageCapable -> Text(tr("Dein Handy ist dafür leider zu schwach (braucht ca. 8 GB RAM und einen 64-Bit-Chip).", "Sorry, your phone is too weak for this (needs about 8 GB RAM and a 64-bit chip)."),

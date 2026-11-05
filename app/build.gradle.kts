@@ -39,6 +39,7 @@ android {
             all {
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
                 it.maxHeapSize = "3g"
+                it.systemProperty("roborazzi.test.record", "true")   // write screenshots to app/build/outputs/roborazzi
             }
         }
     }

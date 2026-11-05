@@ -17,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Renders key screens to PNGs (build/outputs/roborazzi) so the UI can be reviewed without a phone. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi-night")
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-night-xxhdpi")
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 

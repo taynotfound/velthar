@@ -1,5 +1,7 @@
 package app.velthar.notify
 
+import app.velthar.data.tr
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -34,10 +36,10 @@ object Notify {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         listOf(
-            NotificationChannel(CH_DAILY, "Tagesfragen", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Tägliche Erinnerung an die zwei Fragen (+Münzen)" },
-            NotificationChannel(CH_COMPANION, "Begleiter", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Deine Begleiter melden sich, wenn du länger nicht da warst" },
-            NotificationChannel(CH_REPLY, "Antworten", NotificationManager.IMPORTANCE_HIGH).apply { description = "Neue Antwort, während die App im Hintergrund ist" },
-            NotificationChannel(CH_MODEL, "KI-Modell", NotificationManager.IMPORTANCE_LOW).apply { description = "Handy-Modell fertig geladen" },
+            NotificationChannel(CH_DAILY, tr("Tagesfragen", "Daily questions"), NotificationManager.IMPORTANCE_DEFAULT).apply { description = tr("Tägliche Erinnerung an die zwei Fragen (+Münzen)", "Daily reminder for the two questions (+coins)") },
+            NotificationChannel(CH_COMPANION, tr("Begleiter", "Companions"), NotificationManager.IMPORTANCE_DEFAULT).apply { description = tr("Deine Begleiter melden sich, wenn du länger nicht da warst", "Your companions reach out when you've been away a while") },
+            NotificationChannel(CH_REPLY, tr("Antworten", "Replies"), NotificationManager.IMPORTANCE_HIGH).apply { description = tr("Neue Antwort, während die App im Hintergrund ist", "New reply while the app is in the background") },
+            NotificationChannel(CH_MODEL, tr("KI-Modell", "AI model"), NotificationManager.IMPORTANCE_LOW).apply { description = tr("Handy-Modell fertig geladen", "Phone model finished downloading") },
         ).forEach { nm.createNotificationChannel(it) }
     }
 
@@ -82,12 +84,12 @@ object Notify {
         val warm = (c.traits["liebevoll"] ?: 0) + (c.traits["fuersorge"] ?: 0)
         val dom = c.traits["dominant"] ?: 0
         val cold = warm < -5
-        val who = player.ifBlank { "du" }
+        val who = player.ifBlank { tr("du", "you") }
         val pool = when {
-            cold -> listOf("Ach, $who lebt noch? Erstaunlich.", "Ich hab nicht auf dich gewartet. Nur damit das klar ist.", "Du schuldest mir noch eine Antwort. Und eine Erklärung.")
-            dom >= 6 -> listOf("Ich habe dich nicht entlassen, $who. Komm zurück.", "Zwei Tage. Erklär dich.", "Du wirst erwartet.")
-            warm >= 8 -> listOf("Ich hab an dich gedacht, $who … erzählst du mir, wie dein Tag war?", "Hey du. Mir ist ohne dich langweilig.", "Ich hab dir was aufgehoben. Komm vorbei?")
-            else -> listOf("Na, $who? Lange nichts gehört.", "Hier ist es ruhig ohne dich.", "Ich hab da eine Geschichte für dich …")
+            cold -> listOf(tr("Ach, $who lebt noch? Erstaunlich.", "Oh, $who is still alive? Astonishing."), tr("Ich hab nicht auf dich gewartet. Nur damit das klar ist.", "I wasn't waiting for you. Just so we're clear."), tr("Du schuldest mir noch eine Antwort. Und eine Erklärung.", "You still owe me an answer. And an explanation."))
+            dom >= 6 -> listOf(tr("Ich habe dich nicht entlassen, $who. Komm zurück.", "I didn't dismiss you, $who. Come back."), tr("Zwei Tage. Erklär dich.", "Two days. Explain yourself."), tr("Du wirst erwartet.", "You are expected."))
+            warm >= 8 -> listOf(tr("Ich hab an dich gedacht, $who … erzählst du mir, wie dein Tag war?", "I was thinking of you, $who … will you tell me about your day?"), tr("Hey du. Mir ist ohne dich langweilig.", "Hey you. I'm bored without you."), tr("Ich hab dir was aufgehoben. Komm vorbei?", "I saved something for you. Come by?"))
+            else -> listOf(tr("Na, $who? Lange nichts gehört.", "Well, $who? Haven't heard from you in ages."), tr("Hier ist es ruhig ohne dich.", "It's quiet here without you."), tr("Ich hab da eine Geschichte für dich …", "I've got a story for you …"))
         }
         return pool[(day % pool.size).toInt()]
     }
@@ -103,8 +105,8 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val today = System.currentTimeMillis() / 86_400_000L
 
         if (s.notifyDaily && profile.dailyAnswered != today) {
-            Notify.show(applicationContext, Notify.CH_DAILY, 1001, "🦉 Pip hat zwei neue Fragen",
-                "Beantworte die Tagesfragen und hol dir +20 Münzen. Deine Freinachrichten sind auch wieder aufgefüllt.")
+            Notify.show(applicationContext, Notify.CH_DAILY, 1001, tr("🦉 Pip hat zwei neue Fragen", "🦉 Pip has two new questions"),
+                tr("Beantworte die Tagesfragen und hol dir +20 Münzen. Deine Freinachrichten sind auch wieder aufgefüllt.", "Answer the daily questions and get +20 coins. Your free messages are topped up again too."))
         }
         if (s.notifyCompanions) {
             val twoDays = 2 * 86_400_000L

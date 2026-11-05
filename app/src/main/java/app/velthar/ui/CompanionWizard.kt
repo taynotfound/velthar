@@ -21,32 +21,32 @@ import app.velthar.data.*
 
 private val EMOJIS = listOf("🔮", "🏹", "🧭", "🎭", "🐾", "🛡️", "🌿", "🔔", "🔥", "🎻", "⚒️", "🌙", "🦊", "🐺", "🦉", "🐉", "🌹", "🗡️", "📜", "💀", "👑", "🍄", "⭐", "☕")
 
-private val PERSONALITY_PRESETS: List<Pair<String, Map<String, Int>>> = listOf(
-    "💗 Zärtlich" to mapOf("liebevoll" to 9, "fuersorge" to 8, "aggression" to -7, "initiative" to 4),
-    "😏 Frech" to mapOf("liebevoll" to 4, "impulsiv" to 7, "extro" to 15, "initiative" to 12),
-    "🧊 Kühl" to mapOf("liebevoll" to -6, "extro" to -12, "stratege" to 8, "initiative" to -6),
-    "👑 Dominant" to mapOf("dominant" to 9, "unterwuerfig" to 0, "initiative" to 16, "stratege" to 6),
-    "🕊️ Hingebungsvoll" to mapOf("unterwuerfig" to 8, "dominant" to 1, "fuersorge" to 7, "initiative" to -4),
-    "🗺️ Abenteuerlich" to mapOf("abenteuer" to 10, "impulsiv" to 8, "extro" to 10, "aggression" to 2),
-    "🦉 Weise" to mapOf("stratege" to 9, "intuitiv" to 8, "impulsiv" to 0, "extro" to -4),
-    "🌑 Geheimnisvoll" to mapOf("extro" to -8, "intuitiv" to 9, "stratege" to 7, "initiative" to 2),
+private val PERSONALITY_PRESETS: List<Pair<String, Map<String, Int>>> get() = listOf(
+    tr("💗 Zärtlich", "💗 Tender") to mapOf("liebevoll" to 9, "fuersorge" to 8, "aggression" to -7, "initiative" to 4),
+    tr("😏 Frech", "😏 Cheeky") to mapOf("liebevoll" to 4, "impulsiv" to 7, "extro" to 15, "initiative" to 12),
+    tr("🧊 Kühl", "🧊 Cool") to mapOf("liebevoll" to -6, "extro" to -12, "stratege" to 8, "initiative" to -6),
+    tr("👑 Dominant", "👑 Dominant") to mapOf("dominant" to 9, "unterwuerfig" to 0, "initiative" to 16, "stratege" to 6),
+    tr("🕊️ Hingebungsvoll", "🕊️ Devoted") to mapOf("unterwuerfig" to 8, "dominant" to 1, "fuersorge" to 7, "initiative" to -4),
+    tr("🗺️ Abenteuerlich", "🗺️ Adventurous") to mapOf("abenteuer" to 10, "impulsiv" to 8, "extro" to 10, "aggression" to 2),
+    tr("🦉 Weise", "🦉 Wise") to mapOf("stratege" to 9, "intuitiv" to 8, "impulsiv" to 0, "extro" to -4),
+    tr("🌑 Geheimnisvoll", "🌑 Mysterious") to mapOf("extro" to -8, "intuitiv" to 9, "stratege" to 7, "initiative" to 2),
 )
 
-private val BONDS = listOf("Freund*in", "Partner*in", "Rivale/Rivalin", "Mentor*in", "Schützling", "Verbündete*r", "Fremde*r")
+private val BONDS get() = listOf(tr("Freund*in", "Friend"), tr("Partner*in", "Partner"), tr("Rivale/Rivalin", "Rival"), tr("Mentor*in", "Mentor"), tr("Schützling", "Protégé"), tr("Verbündete*r", "Ally"), tr("Fremde*r", "Stranger"))
 
 /** Short human description of a character's strongest traits. */
 fun traitWords(t: Map<String, Int>): List<String> = buildList {
     val v = { k: String -> t[k] ?: 0 }
-    if (v("liebevoll") >= 5) add("liebevoll") else if (v("liebevoll") <= -5) add("abweisend")
-    if (v("fuersorge") >= 6) add("fürsorglich")
+    if (v("liebevoll") >= 5) add("liebevoll") else if (v("liebevoll") <= -5) add(tr("abweisend", "cold"))
+    if (v("fuersorge") >= 6) add(tr("fürsorglich", "caring"))
     if (v("dominant") >= 6) add("dominant")
-    if (v("unterwuerfig") >= 6) add("hingebungsvoll")
-    if (v("extro") >= 10) add("gesellig") else if (v("extro") <= -10) add("verschlossen")
-    if (v("abenteuer") >= 6) add("abenteuerlustig")
-    if (v("stratege") >= 7) add("strategisch")
+    if (v("unterwuerfig") >= 6) add(tr("hingebungsvoll", "devoted"))
+    if (v("extro") >= 10) add(tr("gesellig", "sociable")) else if (v("extro") <= -10) add(tr("verschlossen", "reserved"))
+    if (v("abenteuer") >= 6) add(tr("abenteuerlustig", "adventurous"))
+    if (v("stratege") >= 7) add(tr("strategisch", "strategic"))
     if (v("intuitiv") >= 8) add("intuitiv")
     if (v("impulsiv") >= 7) add("impulsiv")
-    if (v("aggression") >= 5) add("hitzig") else if (v("aggression") <= -6) add("friedlich")
+    if (v("aggression") >= 5) add(tr("hitzig", "hot-headed")) else if (v("aggression") <= -6) add(tr("friedlich", "peaceful"))
 }.take(4)
 
 @Composable
@@ -63,9 +63,9 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
     fun setCat(k: String, v: String) { c = c.copy(categories = c.categories + (k to v)) }
 
     val pages = listOf(
-        WizPage("start", Icons.Default.AutoAwesome, MaterialShapes.SoftBurst, "Neuer Begleiter",
-            "Wie möchtest du anfangen?", "Vorlage, leeres Blatt oder eine Idee, aus der die KI jemanden formt – alles lässt sich danach anpassen.") {
-            StartOption("📚", "Mit einer Vorlage", "Elf fertige Figuren aus Velthar", startChoice == "template") { startChoice = "template" }
+        WizPage("start", Icons.Default.AutoAwesome, MaterialShapes.SoftBurst, tr("Neuer Begleiter", "New companion"),
+            tr("Wie möchtest du anfangen?", "How would you like to start?"), tr("Vorlage, leeres Blatt oder eine Idee, aus der die KI jemanden formt – alles lässt sich danach anpassen.", "A template, a blank sheet or an idea the AI shapes into someone – you can adjust everything afterwards.")) {
+            StartOption("📚", tr("Mit einer Vorlage", "From a template"), tr("Elf fertige Figuren aus Velthar", "Eleven ready-made characters from Velthar"), startChoice == "template") { startChoice = "template" }
             AnimatedVisibility(startChoice == "template") {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Templates.COMPANIONS.chunked(3).forEach { row ->
@@ -88,18 +88,18 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
                     }
                 }
             }
-            StartOption("✍️", "Leeres Blatt", "Du gestaltest alles selbst", startChoice == "blank") {
+            StartOption("✍️", tr("Leeres Blatt", "Blank sheet"), tr("Du gestaltest alles selbst", "You design everything yourself"), startChoice == "blank") {
                 startChoice = "blank"; c = Character(id = c.id)
             }
-            StartOption("✨", "Aus einer Idee", "Ein Satz genügt – die KI schreibt den Rest", startChoice == "idea") { startChoice = "idea" }
+            StartOption("✨", tr("Aus einer Idee", "From an idea"), tr("Ein Satz genügt – die KI schreibt den Rest", "One sentence is enough – the AI writes the rest"), startChoice == "idea") { startChoice = "idea" }
             AnimatedVisibility(startChoice == "idea") {
                 var idea by remember { mutableStateOf("") }
                 Column(Modifier.padding(vertical = 8.dp)) {
                     OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                        placeholder = { Text("z. B. zynische Leuchtturmwärterin, die mit Geistern Karten spielt") })
+                        placeholder = { Text(tr("z. B. zynische Leuchtturmwärterin, die mit Geistern Karten spielt", "e.g. cynical lighthouse keeper who plays cards with ghosts")) })
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                         Button({ vm.autoCreateCharacter(idea) { gen -> c = gen.copy(id = c.id, emoji = c.emoji.ifBlank { "✨" }) } },
-                            enabled = idea.isNotBlank() && vm.busy == null, shapes = ButtonDefaults.shapes()) { Text("Erschaffen") }
+                            enabled = idea.isNotBlank() && vm.busy == null, shapes = ButtonDefaults.shapes()) { Text(tr("Erschaffen", "Create")) }
                         Spacer(Modifier.width(12.dp))
                         if (vm.busy != null) LoadingIndicator(Modifier.size(36.dp))
                         else if (c.name.isNotBlank() && startChoice == "idea") Text("✓ ${c.name}", color = MaterialTheme.colorScheme.primary,
@@ -109,20 +109,20 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
             }
         },
 
-        WizPage("look", Icons.Default.Face, MaterialShapes.Cookie9Sided, "Name & Aussehen", pip = "Ein Gesicht braucht einen Namen. Und einen Grund, warum man es nicht vergisst.") {
+        WizPage("look", Icons.Default.Face, MaterialShapes.Cookie9Sided, tr("Name & Aussehen", "Name & looks"), pip = tr("Ein Gesicht braucht einen Namen. Und einen Grund, warum man es nicht vergisst.", "A face needs a name. And a reason nobody forgets it.")) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CharacterAvatar(c, 96.dp)
                 if (vm.imageReady) {
                     Spacer(Modifier.width(16.dp))
                     FilledTonalButton({ vm.generatePortraitFor(c) { name -> c = c.copy(portrait = name) } },
                         enabled = vm.imageJob == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) {
-                        Icon(Icons.Default.Brush, null); Spacer(Modifier.width(6.dp)); Text(if (c.portrait == null) "Porträt malen" else "Neu malen")
+                        Icon(Icons.Default.Brush, null); Spacer(Modifier.width(6.dp)); Text(if (c.portrait == null) tr("Porträt malen", "Paint portrait") else tr("Neu malen", "Repaint"))
                     }
                 }
             }
             OutlinedTextField(c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true,
                 shape = MaterialTheme.shapes.large, label = { Text("Name *") })
-            Text("Symbol", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Text(tr("Symbol", "Icon"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 EMOJIS.forEach { e ->
                     val sel = c.emoji == e
@@ -132,12 +132,12 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
                 }
             }
             OutlinedTextField(cat("Aussehen"), { setCat("Aussehen", it) }, Modifier.fillMaxWidth().padding(top = 12.dp),
-                shape = MaterialTheme.shapes.large, label = { Text("Aussehen") }, minLines = 2)
+                shape = MaterialTheme.shapes.large, label = { Text(label("Aussehen")) }, minLines = 2)
             OutlinedTextField(c.outfit, { c = c.copy(outfit = it) }, Modifier.fillMaxWidth().padding(top = 8.dp),
                 shape = MaterialTheme.shapes.large, label = { Text("Outfit") })
         },
 
-        WizPage("personality", Icons.Default.Psychology, MaterialShapes.Clover4Leaf, "Persönlichkeit", "Wähl einen Grundton – fein justieren kannst du darunter.") {
+        WizPage("personality", Icons.Default.Psychology, MaterialShapes.Clover4Leaf, tr("Persönlichkeit", "Personality"), tr("Wähl einen Grundton – fein justieren kannst du darunter.", "Pick a base tone – you can fine-tune below.")) {
             var preset by remember { mutableStateOf<String?>(null) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 PERSONALITY_PRESETS.forEach { (label, values) ->
@@ -146,68 +146,68 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
                 }
             }
             val words = traitWords(c.traits)
-            if (words.isNotEmpty()) Text("Wirkt: ${words.joinToString(" · ")}", style = MaterialTheme.typography.titleMedium,
+            if (words.isNotEmpty()) Text(tr("Wirkt: ${words.joinToString(" · ")}", "Comes across as: ${words.joinToString(" · ")}"), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
             var fine by remember { mutableStateOf(false) }
-            TextButton({ fine = !fine }) { Text(if (fine) "Feinabstimmung ausblenden" else "Feinabstimmung (alle Regler)") }
+            TextButton({ fine = !fine }) { Text(if (fine) tr("Feinabstimmung ausblenden", "Hide fine-tuning") else tr("Feinabstimmung (alle Regler)", "Fine-tuning (all sliders)")) }
             AnimatedVisibility(fine) {
                 Column { TRAITS.forEach { t -> LabeledSlider(t.label, c.traits[t.key] ?: 0, t.min, t.max) { v -> c = c.copy(traits = c.traits + (t.key to v)) } } }
             }
         },
 
-        WizPage("life", Icons.Default.Work, MaterialShapes.Sunny, "Ein eigenes Leben", pip = "Wer nur auf dich wartet, ist langweilig. Gib ihr oder ihm einen Alltag.") {
-            listOf("Job" to "Was macht sie/er den ganzen Tag?", "Hobbys" to "", "Hasst" to "", "Lieblingsessen / Rezepte" to "").forEach { (k, hint) ->
+        WizPage("life", Icons.Default.Work, MaterialShapes.Sunny, tr("Ein eigenes Leben", "A life of their own"), pip = tr("Wer nur auf dich wartet, ist langweilig. Gib ihr oder ihm einen Alltag.", "Someone who only waits for you is boring. Give them a daily life.")) {
+            listOf("Job" to tr("Was macht sie/er den ganzen Tag?", "What do they do all day?"), "Hobbys" to "", "Hasst" to "", "Lieblingsessen / Rezepte" to "").forEach { (k, hint) ->
                 OutlinedTextField(cat(k), { setCat(k, it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large,
-                    label = { Text(k) }, placeholder = if (hint.isNotBlank()) { { Text(hint) } } else null)
+                    label = { Text(label(k)) }, placeholder = if (hint.isNotBlank()) { { Text(hint) } } else null)
             }
         },
 
-        WizPage("bond", Icons.Default.Favorite, MaterialShapes.Heart, "Ihr beiden", "Wie steht ihr zueinander?") {
+        WizPage("bond", Icons.Default.Favorite, MaterialShapes.Heart, tr("Ihr beiden", "You two"), label("Wie steht ihr zueinander?")) {
             val bond = cat("Wie steht ihr zueinander?")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                BONDS.forEach { b -> FilterChip(bond == b, { setCat("Wie steht ihr zueinander?", b); if (b == "Partner*in") c = c.copy(isPartner = true) },
+                BONDS.forEach { b -> FilterChip(bond == b, { setCat("Wie steht ihr zueinander?", b); if (b == tr("Partner*in", "Partner")) c = c.copy(isPartner = true) },
                     label = { Text(b) }, shape = MaterialTheme.shapes.medium) }
             }
-            SwitchRow("Partnerperson (meldet sich zuerst, wenn du lange weg warst)", c.isPartner) { c = c.copy(isPartner = it) }
+            SwitchRow(tr("Partnerperson (meldet sich zuerst, wenn du lange weg warst)", "Partner (reaches out first when you've been away long)"), c.isPartner) { c = c.copy(isPartner = it) }
             OutlinedTextField(cat("Möchte gerne beibringen"), { setCat("Möchte gerne beibringen", it) }, Modifier.fillMaxWidth().padding(top = 8.dp),
-                shape = MaterialTheme.shapes.large, label = { Text("Möchte dir beibringen …") })
+                shape = MaterialTheme.shapes.large, label = { Text(tr("Möchte dir beibringen …", "Wants to teach you …")) })
             OutlinedTextField(cat("Persönliche Ziele"), { setCat("Persönliche Ziele", it) }, Modifier.fillMaxWidth().padding(top = 8.dp),
-                shape = MaterialTheme.shapes.large, label = { Text("Eigene Ziele") })
+                shape = MaterialTheme.shapes.large, label = { Text(tr("Eigene Ziele", "Own goals")) })
         },
 
-        WizPage("voice", Icons.Default.RecordVoiceOver, MaterialShapes.Flower, "Stimme & Vergangenheit", pip = "Wie jemand redet, verrät mehr als was er sagt.") {
+        WizPage("voice", Icons.Default.RecordVoiceOver, MaterialShapes.Flower, tr("Stimme & Vergangenheit", "Voice & past"), pip = tr("Wie jemand redet, verrät mehr als was er sagt.", "How someone talks reveals more than what they say.")) {
             OutlinedTextField(cat("Sprechstil & Attitüde"), { setCat("Sprechstil & Attitüde", it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                shape = MaterialTheme.shapes.large, label = { Text("Sprechstil & Attitüde") }, minLines = 2)
+                shape = MaterialTheme.shapes.large, label = { Text(label("Sprechstil & Attitüde")) }, minLines = 2)
             OutlinedTextField(cat("Vorbild-Charaktere (Buch/Film/Spiel)"), { setCat("Vorbild-Charaktere (Buch/Film/Spiel)", it) },
-                Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large, label = { Text("Inspiriert von … (optional)") })
+                Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large, label = { Text(tr("Inspiriert von … (optional)", "Inspired by … (optional)")) })
             OutlinedTextField(cat("Backstory"), { setCat("Backstory", it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 shape = MaterialTheme.shapes.large, label = { Text("Backstory") }, minLines = 3)
         },
 
-        WizPage("done", Icons.Default.Celebration, MaterialShapes.Cookie12Sided, if (c.name.isBlank()) "Fast fertig" else "${c.name} ist bereit",
-            pip = if (c.name.isBlank()) "Ohne Namen kann ich niemanden vorstellen. Geh noch mal zurück." else "Sei nett. Oder zumindest interessant.") {
+        WizPage("done", Icons.Default.Celebration, MaterialShapes.Cookie12Sided, if (c.name.isBlank()) tr("Fast fertig", "Almost done") else tr("${c.name} ist bereit", "${c.name} is ready"),
+            pip = if (c.name.isBlank()) tr("Ohne Namen kann ich niemanden vorstellen. Geh noch mal zurück.", "I can't introduce someone without a name. Go back once more.") else tr("Sei nett. Oder zumindest interessant.", "Be nice. Or at least interesting.")) {
             ElevatedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.fillMaxWidth().background(artBrush(visualSeed(c.fromTemplate ?: c.id))).padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     CharacterAvatar(c, 96.dp)
-                    Text(c.name.ifBlank { "Namenlos" }, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 10.dp))
+                    Text(c.name.ifBlank { tr("Namenlos", "Nameless") }, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 10.dp))
                     OutlinedTextField(c.tagline, { c = c.copy(tagline = it) }, Modifier.fillMaxWidth().padding(top = 8.dp), shape = MaterialTheme.shapes.large,
-                        label = { Text("In einem Satz") })
+                        label = { Text(tr("In einem Satz", "In one sentence")) })
                     val words = traitWords(c.traits)
                     if (words.isNotEmpty()) Text(words.joinToString(" · "), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                     cat("Wie steht ihr zueinander?").takeIf { it.isNotBlank() }?.let {
-                        Text("Für dich: $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                        Text(tr("Für dich: $it", "To you: $it"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
-            if (c.fromTemplate == null) Text("Eigene Kreationen: ${vm.profile.createdCount}/$MAX_CHARACTER_CREATIONS · Vorlagen zählen nicht mit.",
+            if (c.fromTemplate == null) Text(tr("Eigene Kreationen: ${vm.profile.createdCount}/$MAX_CHARACTER_CREATIONS · Vorlagen zählen nicht mit.", "Own creations: ${vm.profile.createdCount}/$MAX_CHARACTER_CREATIONS · templates don't count."),
                 style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
         },
     )
 
     WizardFrame(
         pages = pages,
-        finishLabel = "Begleiter erschaffen",
+        finishLabel = tr("Begleiter erschaffen", "Create companion"),
         canFinish = c.name.isNotBlank(),
         onClose = onClose,
         onFinish = { if (vm.saveCharacter(c)) onCreated(c.id) },

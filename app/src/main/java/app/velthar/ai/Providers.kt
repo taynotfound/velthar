@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.tr
+
 import app.velthar.data.ChatMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,26 +57,26 @@ data class ProviderDef(
 )
 
 object ProviderDefs {
-    val OPENROUTER = ProviderDef(
-        "openrouter", "OpenRouter", "Kostenlose Modelle (Endung :free) mit Tageslimit. \"openrouter/free\" wählt automatisch ein freies Modell.",
+    val OPENROUTER get() = ProviderDef(
+        "openrouter", "OpenRouter", tr("Kostenlose Modelle (Endung :free) mit Tageslimit. \"openrouter/free\" wählt automatisch ein freies Modell.", "Free models (ending in :free) with a daily limit. \"openrouter/free\" picks a free model automatically."),
         "https://openrouter.ai/api/v1", "openrouter/free", "https://openrouter.ai/keys",
     )
-    val GEMINI = ProviderDef(
-        "gemini", "Google Gemini", "Kostenloser Tarif mit Tageslimit. Achtung: Im Gratis-Tarif darf Google Eingaben zur Verbesserung nutzen.",
+    val GEMINI get() = ProviderDef(
+        "gemini", "Google Gemini", tr("Kostenloser Tarif mit Tageslimit. Achtung: Im Gratis-Tarif darf Google Eingaben zur Verbesserung nutzen.", "Free tier with a daily limit. Note: on the free tier Google may use your inputs to improve its models."),
         "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-lite-latest", "https://aistudio.google.com/apikey",
     )
-    val GROQ = ProviderDef(
-        "groq", "Groq", "Sehr schnell, kostenloser Tarif mit Limits.",
+    val GROQ get() = ProviderDef(
+        "groq", "Groq", tr("Sehr schnell, kostenloser Tarif mit Limits.", "Very fast, free tier with limits."),
         "https://api.groq.com/openai/v1", "llama-3.1-8b-instant", "https://console.groq.com/keys",
     )
-    val CUSTOM = ProviderDef(
-        "custom", "Eigener Server", "Jeder OpenAI-kompatible Server, z. B. Ollama oder LM Studio auf deinem PC (http://192.168.x.x:11434/v1).",
+    val CUSTOM get() = ProviderDef(
+        "custom", tr("Eigener Server", "Own server"), tr("Jeder OpenAI-kompatible Server, z. B. Ollama oder LM Studio auf deinem PC (http://192.168.x.x:11434/v1).", "Any OpenAI-compatible server, e.g. Ollama or LM Studio on your PC (http://192.168.x.x:11434/v1)."),
         "http://192.168.0.10:11434/v1", "llama3.2", needsKey = false,
     )
-    val LOCAL = ProviderDef("local", "Auf dem Handy", "Läuft komplett offline auf dem Gerät. Kostenlos, privat, kein Datenverbrauch. Schwächer als Cloud-Modelle.", needsKey = false)
-    val ANTHROPIC = ProviderDef("anthropic", "Claude (Anthropic)", "Beste Qualität, kostet API-Guthaben (Haiku 5.5 ≈ 0,05 ct pro Nachricht).", keyUrl = "https://console.anthropic.com")
+    val LOCAL get() = ProviderDef("local", tr("Auf dem Handy", "On the phone"), tr("Läuft komplett offline auf dem Gerät. Kostenlos, privat, kein Datenverbrauch. Schwächer als Cloud-Modelle.", "Runs fully offline on the device. Free, private, no data usage. Weaker than cloud models."), needsKey = false)
+    val ANTHROPIC get() = ProviderDef("anthropic", "Claude (Anthropic)", tr("Beste Qualität, kostet API-Guthaben (Haiku 5.5 ≈ 0,05 ct pro Nachricht).", "Best quality, costs API credit (Haiku 5.5 ≈ 0.05 ct per message)."), keyUrl = "https://console.anthropic.com")
 
-    val ALL = listOf(OPENROUTER, GEMINI, GROQ, LOCAL, CUSTOM, ANTHROPIC)
+    val ALL get() = listOf(OPENROUTER, GEMINI, GROQ, LOCAL, CUSTOM, ANTHROPIC)
     fun byId(id: String) = ALL.first { it.id == id }
     val DEFAULT_ORDER = ALL.map { it.id }
 }
@@ -91,7 +93,7 @@ class OpenAiCompatProvider(
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String =
         withContext(Dispatchers.IO) {
-            if (def.needsKey && cfg.apiKey.isBlank()) throw LlmException("${def.label}: kein API-Schlüssel", retryable = true)
+            if (def.needsKey && cfg.apiKey.isBlank()) throw LlmException("${def.label}: " + tr("kein API-Schlüssel", "no API key"), retryable = true)
             val msgs = buildJsonArray {
                 add(buildJsonObject { put("role", "system"); put("content", system) })
                 normalizeTurns(history, dynamicContext).forEach { (role, text) ->
@@ -107,11 +109,11 @@ class OpenAiCompatProvider(
             val resp = http("POST", "$base/chat/completions", body.toString())
             val o = Json.parseToJsonElement(resp).jsonObject
             val choice = o["choices"]?.jsonArray?.firstOrNull()?.jsonObject
-                ?: throw LlmException("${def.label}: leere Antwort", retryable = true)
+                ?: throw LlmException("${def.label}: " + tr("leere Antwort", "empty reply"), retryable = true)
             val content = choice["message"]?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
             // Some reasoning models wrap thoughts in <think>…</think>; strip them.
             content.replace(Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL), "").trim()
-                .ifBlank { throw LlmException("${def.label}: leere Antwort", retryable = true) }
+                .ifBlank { throw LlmException("${def.label}: " + tr("leere Antwort", "empty reply"), retryable = true) }
         }
 
     /** Lists model ids; for OpenRouter only the free ones. */
@@ -156,7 +158,7 @@ class OpenAiCompatProvider(
             }
             return text
         } catch (e: IOException) {
-            throw LlmException("${def.label}: Netzwerkfehler (${e.message})", retryable = true)
+            throw LlmException("${def.label}: " + tr("Netzwerkfehler", "network error") + " (${e.message})", retryable = true)
         } finally { c.disconnect() }
     }
 }
@@ -192,7 +194,7 @@ class ProviderRouter(
         private set
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String {
-        if (providers.isEmpty()) throw LlmException("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).")
+        if (providers.isEmpty()) throw LlmException(tr("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).", "No AI provider set up. Open System → AI providers (free: OpenRouter or download a model to the phone)."))
         val now = clock()
         val ready = providers.filter { (cooldowns[it.id] ?: 0) <= now }
         // If everything is cooling down, try anyway rather than failing outright.
@@ -210,7 +212,7 @@ class ProviderRouter(
                 if (!fallback || !e.retryable) throw LlmException(errors.joinToString("\n"))
             }
         }
-        throw LlmException("Alle Anbieter fehlgeschlagen:\n" + errors.joinToString("\n"))
+        throw LlmException(tr("Alle Anbieter fehlgeschlagen:\n", "All providers failed:\n") + errors.joinToString("\n"))
     }
 
     companion object {

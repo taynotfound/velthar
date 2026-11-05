@@ -1,5 +1,7 @@
 package app.velthar.game
 
+import app.velthar.data.tr
+
 import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -11,7 +13,10 @@ import kotlin.random.Random
  * "every merchant automatically has what I want" weakness from the design notes.
  */
 
-enum class Morality(val label: String) { SKRUPEL("Mit Skrupeln"), NEUTRAL("Neutral"), SKRUPELLOS("Skrupellos") }
+enum class Morality(private val de: String, private val en: String) {
+    SKRUPEL("Mit Skrupeln", "Principled"), NEUTRAL("Neutral", "Neutral"), SKRUPELLOS("Skrupellos", "Unscrupulous");
+    val label: String get() = tr(de, en)
+}
 
 @Serializable
 data class Relation(val targetId: String, val kind: String)

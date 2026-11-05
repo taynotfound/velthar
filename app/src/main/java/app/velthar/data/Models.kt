@@ -6,21 +6,23 @@ import java.util.UUID
 fun newId(): String = UUID.randomUUID().toString()
 
 /** A slider-based personality trait for character design (from the design notes). */
-data class TraitDef(val key: String, val label: String, val min: Int, val max: Int)
+data class TraitDef(val key: String, val de: String, val en: String, val min: Int, val max: Int) {
+    val label: String get() = tr(de, en)
+}
 
 val TRAITS = listOf(
-    TraitDef("liebevoll", "Abweisend ↔ Liebevoll", -10, 10),
-    TraitDef("fuersorge", "Ignorant ↔ Fürsorglich", -10, 10),
-    TraitDef("dominant", "Dominant", 0, 10),
-    TraitDef("unterwuerfig", "Unterwürfig", 0, 10),
-    TraitDef("initiative", "Passiv ↔ Macht den ersten Schritt", -20, 20),
-    TraitDef("aggression", "Friedliebend ↔ Aggressiv", -10, 10),
-    TraitDef("politik", "Politisch links ↔ rechts (nur Rollenfigur)", -10, 10),
-    TraitDef("abenteuer", "Sesselpupser ↔ Abenteuerlustig", -10, 10),
-    TraitDef("extro", "Introvertiert ↔ Extrovertiert", -25, 25),
-    TraitDef("stratege", "Stratege", 0, 10),
-    TraitDef("intuitiv", "Intuitiv", 0, 10),
-    TraitDef("impulsiv", "Impulsiv", 0, 10),
+    TraitDef("liebevoll", "Abweisend ↔ Liebevoll", "Cold ↔ Loving", -10, 10),
+    TraitDef("fuersorge", "Ignorant ↔ Fürsorglich", "Careless ↔ Caring", -10, 10),
+    TraitDef("dominant", "Dominant", "Dominant", 0, 10),
+    TraitDef("unterwuerfig", "Unterwürfig", "Submissive", 0, 10),
+    TraitDef("initiative", "Passiv ↔ Macht den ersten Schritt", "Passive ↔ Makes the first move", -20, 20),
+    TraitDef("aggression", "Friedliebend ↔ Aggressiv", "Peaceful ↔ Aggressive", -10, 10),
+    TraitDef("politik", "Politisch links ↔ rechts (nur Rollenfigur)", "Politically left ↔ right (character only)", -10, 10),
+    TraitDef("abenteuer", "Sesselpupser ↔ Abenteuerlustig", "Couch potato ↔ Adventurous", -10, 10),
+    TraitDef("extro", "Introvertiert ↔ Extrovertiert", "Introverted ↔ Extroverted", -25, 25),
+    TraitDef("stratege", "Stratege", "Strategist", 0, 10),
+    TraitDef("intuitiv", "Intuitiv", "Intuitive", 0, 10),
+    TraitDef("impulsiv", "Impulsiv", "Impulsive", 0, 10),
 )
 
 /** Free-text categories that "breathe life" into a character. */
@@ -182,6 +184,7 @@ data class AppSettings(
     val allowMobileData: Boolean = false,
     val deviceSetupDone: Boolean = false,
     val localMain: Boolean = false,
+    val language: String = "de",                       // de | en (UI and AI replies)
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
     val dynamicColor: Boolean = true,                  // Material You colours from the wallpaper
     val themeMode: String = "system",                  // system | dark | light

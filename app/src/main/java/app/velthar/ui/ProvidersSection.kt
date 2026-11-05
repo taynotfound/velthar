@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
+
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,9 +31,9 @@ import kotlinx.coroutines.launch
 /** Setup for all AI providers: enable, order (= fallback priority), keys, models, on-device models. */
 @Composable
 fun ProvidersSection(vm: AppViewModel) {
-    SectionTitle("KI-Anbieter")
-    Text("Reihenfolge = Priorität. Ist ein Anbieter nicht erreichbar oder sein Gratis-Limit voll, antwortet automatisch der nächste.", style = MaterialTheme.typography.bodySmall)
-    SwitchRow("Automatisch auf nächsten Anbieter ausweichen", vm.data.settings.fallback) { v -> vm.updateSettings { it.copy(fallback = v) } }
+    SectionTitle(tr("KI-Anbieter", "AI providers"))
+    Text(tr("Reihenfolge = Priorität. Ist ein Anbieter nicht erreichbar oder sein Gratis-Limit voll, antwortet automatisch der nächste.", "Order = priority. If a provider is unreachable or its free limit is used up, the next one answers automatically."), style = MaterialTheme.typography.bodySmall)
+    SwitchRow(tr("Automatisch auf nächsten Anbieter ausweichen", "Automatically fall back to the next provider"), vm.data.settings.fallback) { v -> vm.updateSettings { it.copy(fallback = v) } }
     val order = vm.providerOrder
     order.forEachIndexed { i, id ->
         ProviderCard(vm, ProviderDefs.byId(id), i, order.size)
@@ -49,8 +51,8 @@ private fun ProviderCard(vm: AppViewModel, def: ProviderDef, index: Int, count: 
                 Text("${index + 1}.", color = MaterialTheme.colorScheme.secondary)
                 Spacer(Modifier.width(6.dp))
                 Text(def.label, Modifier.weight(1f).clickable { expanded = !expanded }, fontWeight = FontWeight.SemiBold)
-                IconButton({ vm.moveProvider(def.id, -1) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Hoch") }
-                IconButton({ vm.moveProvider(def.id, 1) }, enabled = index < count - 1) { Icon(Icons.Default.KeyboardArrowDown, "Runter") }
+                IconButton({ vm.moveProvider(def.id, -1) }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, tr("Hoch", "Up")) }
+                IconButton({ vm.moveProvider(def.id, 1) }, enabled = index < count - 1) { Icon(Icons.Default.KeyboardArrowDown, tr("Runter", "Down")) }
                 Switch(cfg.enabled, { v -> vm.setProviderConfig(def.id, cfg.copy(enabled = v)); if (v) expanded = true })
             }
             if (expanded || (cfg.enabled && def.needsKey && cfg.apiKey.isBlank())) {
@@ -71,10 +73,10 @@ private fun KeyField(vm: AppViewModel, def: ProviderDef) {
     var key by remember(def.id) { mutableStateOf(cfg.apiKey) }
     val uri = LocalUriHandler.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(key, { key = it }, Modifier.weight(1f), label = { Text("API-Schlüssel") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(key, { key = it }, Modifier.weight(1f), label = { Text(tr("API-Schlüssel", "API key")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
         TextButton({ vm.setProviderConfig(def.id, vm.providerConfig(def.id).copy(apiKey = key.trim(), enabled = key.isNotBlank())) }) { Text("OK") }
     }
-    if (def.keyUrl.isNotBlank()) TextButton({ uri.openUri(def.keyUrl) }) { Text("Kostenlosen Schlüssel holen ↗") }
+    if (def.keyUrl.isNotBlank()) TextButton({ uri.openUri(def.keyUrl) }) { Text(tr("Kostenlosen Schlüssel holen ↗", "Get a free key ↗")) }
 }
 
 @Composable
@@ -87,11 +89,11 @@ private fun ApiSetup(vm: AppViewModel, def: ProviderDef) {
     var base by remember(def.id) { mutableStateOf(cfg.baseUrl.ifBlank { def.baseUrl }) }
 
     if (def.id == "custom") {
-        OutlinedTextField(base, { base = it }, Modifier.fillMaxWidth(), label = { Text("Server-Adresse (…/v1)") }, singleLine = true)
+        OutlinedTextField(base, { base = it }, Modifier.fillMaxWidth(), label = { Text(tr("Server-Adresse (…/v1)", "Server address (…/v1)")) }, singleLine = true)
     }
     if (def.needsKey) KeyField(vm, def)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(model, { model = it }, Modifier.weight(1f), label = { Text("Modell") }, singleLine = true)
+        OutlinedTextField(model, { model = it }, Modifier.weight(1f), label = { Text(tr("Modell", "Model")) }, singleLine = true)
         TextButton({ vm.setProviderConfig(def.id, vm.providerConfig(def.id).copy(model = model.trim(), baseUrl = if (def.id == "custom") base.trim() else "")) }) { Text("OK") }
     }
     TextButton({
@@ -101,7 +103,7 @@ private fun ApiSetup(vm: AppViewModel, def: ProviderDef) {
             models = try { vm.fetchModels(def.id) } catch (e: Exception) { vm.error = e.message; emptyList() }
             loading = false
         }
-    }, enabled = !loading) { Text(if (def.id == "openrouter") "Kostenlose Modelle laden" else "Verfügbare Modelle laden") }
+    }, enabled = !loading) { Text(if (def.id == "openrouter") tr("Kostenlose Modelle laden", "Load free models") else tr("Verfügbare Modelle laden", "Load available models")) }
     if (loading) LoadingIndicator(Modifier.size(40.dp))
     models.take(40).forEach { m ->
         Row(Modifier.fillMaxWidth().clickable { model = m; vm.setProviderConfig(def.id, vm.providerConfig(def.id).copy(model = m)) }, verticalAlignment = Alignment.CenterVertically) {
@@ -134,28 +136,28 @@ fun DeviceCheckCard(vm: AppViewModel) {
                 Text(if (tier == Tier.NONE) "📵" else "📱", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Geräte-Check: ${tier.label}", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(tr("Geräte-Check: ${tier.label}", "Device check: ${tier.label}"), style = MaterialTheme.typography.titleMediumEmphasized)
                     Text(DeviceCheck.summary(d), style = MaterialTheme.typography.labelSmall)
                 }
-                IconButton({ vm.refreshDevice(); vm.refreshModels() }) { Icon(Icons.Default.Refresh, "Neu prüfen") }
+                IconButton({ vm.refreshDevice(); vm.refreshModels() }) { Icon(Icons.Default.Refresh, tr("Neu prüfen", "Check again")) }
             }
             if (tier == Tier.NONE) {
-                Text("Dieses Handy ist zu schwach für eine KI auf dem Gerät. Die App nutzt nur Cloud-Anbieter (OpenRouter, Gemini, Groq …).", style = MaterialTheme.typography.bodySmall)
+                Text(tr("Dieses Handy ist zu schwach für eine KI auf dem Gerät. Die App nutzt nur Cloud-Anbieter (OpenRouter, Gemini, Groq …).", "This phone is too weak for on-device AI. The app only uses cloud providers (OpenRouter, Gemini, Groq …)."), style = MaterialTheme.typography.bodySmall)
             } else {
-                Text("Übernimmt auf dem Handy (kostenlos, offline):", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                Text(tr("Übernimmt auf dem Handy (kostenlos, offline):", "Handled on the phone (free, offline):"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                 Role.entries.forEach { r ->
                     val on = r in vm.localRoles
                     Text((if (on) "✓ " else "– ") + r.label, style = MaterialTheme.typography.labelSmall,
                         color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
-                Text((if (vm.imageCapable) "✓ " else "– ") + "Bilder malen (Porträts & Szenen)", style = MaterialTheme.typography.labelSmall,
+                Text((if (vm.imageCapable) "✓ " else "– ") + tr("Bilder malen (Porträts & Szenen)", "Painting pictures (portraits & scenes)"), style = MaterialTheme.typography.labelSmall,
                     color = if (vm.imageCapable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                rec?.let { Text("Empfohlenes Modell: ${it.label} (${"%.1f".format(it.sizeGb)} GB)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
-                    ?: Text("Zu wenig freier Speicher für ein Modell. Mach Platz und prüfe erneut.", style = MaterialTheme.typography.bodySmall)
+                rec?.let { Text(tr("Empfohlenes Modell: ${it.label} (${"%.1f".format(it.sizeGb)} GB)", "Recommended model: ${it.label} (${"%.1f".format(it.sizeGb)} GB)"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                    ?: Text(tr("Zu wenig freier Speicher für ein Modell. Mach Platz und prüfe erneut.", "Not enough free storage for a model. Free up space and check again."), style = MaterialTheme.typography.bodySmall)
                 vm.downloads.firstOrNull { it.waitingForWifi }?.let { w ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Download wartet auf WLAN.", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                        TextButton({ vm.downloadNowOverMobile(w.file) }) { Text("Jetzt mobil laden") }
+                        Text(tr("Download wartet auf WLAN.", "Download is waiting for Wi-Fi."), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        TextButton({ vm.downloadNowOverMobile(w.file) }) { Text(tr("Jetzt mobil laden", "Download on mobile now")) }
                     }
                 }
             }
@@ -184,19 +186,19 @@ private fun LocalModelSetup(vm: AppViewModel) {
                 if (installed) RadioButton(vm.data.settings.localModel == p.file, { vm.selectLocalModel(p.file) })
                 Column(Modifier.weight(1f)) {
                     Text("${p.label} · ${"%.1f".format(p.sizeGb)} GB", style = MaterialTheme.typography.bodyMedium)
-                    Text(if (fits) p.note else "Passt nicht zu diesem Handy (braucht ~${"%.0f".format(p.minRamGb + 0.7)} GB RAM / ${"%.1f".format(p.sizeGb + 0.5)} GB frei)",
+                    Text(if (fits) p.note else tr("Passt nicht zu diesem Handy (braucht ~${"%.0f".format(p.minRamGb + 0.7)} GB RAM / ${"%.1f".format(p.sizeGb + 0.5)} GB frei)", "Doesn't fit this phone (needs ~${"%.0f".format(p.minRamGb + 0.7)} GB RAM / ${"%.1f".format(p.sizeGb + 0.5)} GB free)"),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (fits) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                 }
                 when {
-                    installed -> IconButton({ vm.deleteModel(p.file) }) { Icon(Icons.Default.Delete, "Löschen") }
-                    dl != null -> TextButton({ vm.cancelDownload(p.file) }) { Text("Abbrechen") }
-                    else -> TextButton({ vm.requestDownload(p) }, enabled = fits) { Text("Laden") }
+                    installed -> IconButton({ vm.deleteModel(p.file) }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
+                    dl != null -> TextButton({ vm.cancelDownload(p.file) }) { Text(tr("Abbrechen", "Cancel")) }
+                    else -> TextButton({ vm.requestDownload(p) }, enabled = fits) { Text(tr("Laden", "Download")) }
                 }
             }
             dl?.let {
                 WavyProgress(it.progress)
-                Text(if (it.waitingForWifi) "Wartet auf WLAN …" else "${(it.progress * 100).toInt()} % – läuft auch im Hintergrund weiter",
+                Text(if (it.waitingForWifi) tr("Wartet auf WLAN …", "Waiting for Wi-Fi …") else tr("${(it.progress * 100).toInt()} % – läuft auch im Hintergrund weiter", "${(it.progress * 100).toInt()} % – keeps running in the background"),
                     style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -205,12 +207,12 @@ private fun LocalModelSetup(vm: AppViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(vm.data.settings.localModel == f, { vm.selectLocalModel(f) })
             Text(f, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            IconButton({ vm.deleteModel(f) }) { Icon(Icons.Default.Delete, "Löschen") }
+            IconButton({ vm.deleteModel(f) }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
         }
     }
-    TextButton({ picker.launch(arrayOf("*/*")) }) { Text("Eigene .litertlm-Datei importieren") }
-    SwitchRow("Grafikchip (GPU) nutzen – schneller, nicht auf jedem Handy", vm.data.settings.localGpu) { vm.setLocalGpu(it) }
+    TextButton({ picker.launch(arrayOf("*/*")) }) { Text(tr("Eigene .litertlm-Datei importieren", "Import your own .litertlm file")) }
+    SwitchRow(tr("Grafikchip (GPU) nutzen – schneller, nicht auf jedem Handy", "Use graphics chip (GPU) – faster, not on every phone"), vm.data.settings.localGpu) { vm.setLocalGpu(it) }
     ImageModelSetup(vm)
     if (vm.deviceTier == Tier.LARGE || vm.data.settings.localMain)
-        SwitchRow("Auch Hauptantworten auf dem Handy (gratis, aber schwächer als Cloud)", vm.data.settings.localMain) { v -> vm.updateSettings { it.copy(localMain = v) } }
+        SwitchRow(tr("Auch Hauptantworten auf dem Handy (gratis, aber schwächer als Cloud)", "Main replies on the phone too (free, but weaker than cloud)"), vm.data.settings.localMain) { v -> vm.updateSettings { it.copy(localMain = v) } }
 }

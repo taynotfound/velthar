@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,14 +43,14 @@ fun WorldHubScreen(go: (Screen) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
-        Text("Welt", style = MaterialTheme.typography.displaySmallEmphasized)
-        Text("Alles rund um Velthar und deine Fortschritte.", style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant,
+        Text(tr("Welt", "World"), style = MaterialTheme.typography.displaySmallEmphasized)
+        Text(tr("Alles rund um Velthar und deine Fortschritte.", "Everything about Velthar and your progress."), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 12.dp))
-        HubItem(MaterialShapes.Arch, Icons.Default.Castle, "Dörfer", "Einwohner, Händler, Geheimnisse, Quests", cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Villages) }
-        HubItem(MaterialShapes.SoftBurst, Icons.Default.Public, "Welten & Quellen", "Velthar und eigene Welten mit Weltbibel", cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Worlds) }
-        HubItem(MaterialShapes.Gem, Icons.Default.AccountTree, "Skills", "Skilltrees bis Stufe 30", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.SkillsScreen) }
-        HubItem(MaterialShapes.Flower, Icons.Default.Brush, "Bilder & Erinnerungen", "Porträts und gemalte Szenen", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Gallery) }
-        HubItem(MaterialShapes.Sunny, Icons.Default.School, "Lernen", "Lerneinheiten für Skills und Münzen", cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Learn) }
+        HubItem(MaterialShapes.Arch, Icons.Default.Castle, tr("Dörfer", "Villages"), tr("Einwohner, Händler, Geheimnisse, Quests", "Residents, merchants, secrets, quests"), cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Villages) }
+        HubItem(MaterialShapes.SoftBurst, Icons.Default.Public, tr("Welten & Quellen", "Worlds & sources"), tr("Velthar und eigene Welten mit Weltbibel", "Velthar and your own worlds with a world bible"), cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Worlds) }
+        HubItem(MaterialShapes.Gem, Icons.Default.AccountTree, "Skills", tr("Skilltrees bis Stufe 30", "Skill trees up to level 30"), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.SkillsScreen) }
+        HubItem(MaterialShapes.Flower, Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories"), tr("Porträts und gemalte Szenen", "Portraits and painted scenes"), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Gallery) }
+        HubItem(MaterialShapes.Sunny, Icons.Default.School, tr("Lernen", "Learn"), tr("Lerneinheiten für Skills und Münzen", "Lessons for skills and coins"), cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Learn) }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -68,15 +70,15 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.name, style = MaterialTheme.typography.headlineMediumEmphasized)
-                Text("Level ${p.level} · ${p.coins} Münzen", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                Text(tr("Level ${p.level} · ${p.coins} Münzen", "Level ${p.level} · ${p.coins} coins"), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(12.dp))
-        HubItem(MaterialShapes.Puffy, Icons.Default.Face, "Deine Spielfigur", vm.playerCharacter?.name ?: "Noch nicht erstellt",
+        HubItem(MaterialShapes.Puffy, Icons.Default.Face, tr("Deine Spielfigur", "Your player character"), vm.playerCharacter?.name ?: tr("Noch nicht erstellt", "Not created yet"),
             cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.EditCharacter(vm.playerCharacter?.id, player = true)) }
-        HubItem(MaterialShapes.Heart, Icons.Default.Tune, "Vorlieben & Fragen", "Was du erleben willst, Stil, Fragen über dich",
+        HubItem(MaterialShapes.Heart, Icons.Default.Tune, tr("Vorlieben & Fragen", "Preferences & questions"), tr("Was du erleben willst, Stil, Fragen über dich", "What you want to experience, style, questions about you"),
             cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Preferences) }
-        HubItem(MaterialShapes.Cookie6Sided, Icons.Default.SwapHoriz, "Spielstände", "${vm.data.profiles.size} vorhanden – wechseln oder neu anlegen",
+        HubItem(MaterialShapes.Cookie6Sided, Icons.Default.SwapHoriz, tr("Spielstände", "Saves"), tr("${vm.data.profiles.size} vorhanden – wechseln oder neu anlegen", "${vm.data.profiles.size} saved – switch or create new"),
             cs.primaryContainer, cs.onPrimaryContainer) { showSaves = !showSaves }
         if (showSaves) {
             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large) {
@@ -85,18 +87,18 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(pr.id == p.id, { vm.switchProfile(pr.id) })
                             Text("${pr.name} · Lv ${pr.level}", Modifier.weight(1f))
-                            if (vm.data.profiles.size > 1) IconButton({ vm.deleteProfile(pr.id) }) { Icon(Icons.Default.Delete, "Löschen") }
+                            if (vm.data.profiles.size > 1) IconButton({ vm.deleteProfile(pr.id) }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(newName, { newName = it }, Modifier.weight(1f), placeholder = { Text("Neuer Spielstand") },
+                        OutlinedTextField(newName, { newName = it }, Modifier.weight(1f), placeholder = { Text(tr("Neuer Spielstand", "New save")) },
                             singleLine = true, shape = MaterialTheme.shapes.large)
-                        TextButton({ vm.addProfile(newName); newName = "" }) { Text("Anlegen") }
+                        TextButton({ vm.addProfile(newName); newName = "" }) { Text(tr("Anlegen", "Create")) }
                     }
                 }
             }
         }
-        HubItem(MaterialShapes.Flower, Icons.Default.Settings, "Einstellungen", "KI-Anbieter, Handy-Modell, Filter, Benachrichtigungen, Design",
+        HubItem(MaterialShapes.Flower, Icons.Default.Settings, tr("Einstellungen", "Settings"), tr("KI-Anbieter, Handy-Modell, Filter, Benachrichtigungen, Design", "AI providers, phone model, filters, notifications, design"),
             cs.surfaceContainerHighest, cs.onSurface) { go(Screen.Settings) }
         Spacer(Modifier.height(24.dp))
     }
@@ -104,7 +106,7 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
 
 @Composable
 fun PreferencesScreen(vm: AppViewModel, back: () -> Unit) {
-    Scaffolded("Vorlieben & Fragen", back) { pad ->
+    Scaffolded(tr("Vorlieben & Fragen", "Preferences & questions"), back) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             PreferencesEditor(vm)
             Spacer(Modifier.height(40.dp))

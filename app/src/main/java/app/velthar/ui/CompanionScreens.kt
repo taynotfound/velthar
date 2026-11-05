@@ -28,17 +28,17 @@ import app.velthar.data.*
 fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> Unit) {
     var c by remember { mutableStateOf(id?.let { vm.character(it) } ?: Character(isPlayer = player)) }
     var idea by remember { mutableStateOf("") }
-    Scaffolded(if (player) "Spielfigur" else if (id == null) "Neuer Begleiter" else c.name, back, actions = {
-        if (id != null) IconButton({ vm.deleteCharacter(id); back() }) { Icon(Icons.Default.Delete, "Löschen") }
-        IconButton({ if (c.name.isNotBlank() && vm.saveCharacter(c)) back() }) { Icon(Icons.Default.Check, "Speichern") }
+    Scaffolded(if (player) tr("Spielfigur", "Player character") else if (id == null) tr("Neuer Begleiter", "New companion") else c.name, back, actions = {
+        if (id != null) IconButton({ vm.deleteCharacter(id); back() }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
+        IconButton({ if (c.name.isNotBlank() && vm.saveCharacter(c)) back() }) { Icon(Icons.Default.Check, tr("Speichern", "Save")) }
     }) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             BusyBar(vm)
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Automatisch erstellen", fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), placeholder = { Text("z. B. zynische Runenmeisterin mit Schwäche für Gebäck") })
-                    TextButton({ vm.autoCreateCharacter(idea) { gen -> c = gen.copy(id = c.id, isPlayer = c.isPlayer) } }, enabled = idea.isNotBlank() && vm.busy == null) { Text("Mit Claude generieren") }
+                    Text(tr("Automatisch erstellen", "Create automatically"), fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("z. B. zynische Runenmeisterin mit Schwäche für Gebäck", "e.g. cynical rune mistress with a weakness for pastries")) })
+                    TextButton({ vm.autoCreateCharacter(idea) { gen -> c = gen.copy(id = c.id, isPlayer = c.isPlayer) } }, enabled = idea.isNotBlank() && vm.busy == null) { Text(tr("Mit Claude generieren", "Generate with AI")) }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -46,30 +46,30 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                 Spacer(Modifier.width(16.dp))
                 FilledTonalButton({ vm.generatePortraitFor(c) { name -> c = c.copy(portrait = name) } },
                     enabled = vm.imageJob == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) {
-                    Icon(Icons.Default.Brush, null); Spacer(Modifier.width(8.dp)); Text(if (c.portrait == null) "Porträt malen" else "Neu malen")
+                    Icon(Icons.Default.Brush, null); Spacer(Modifier.width(8.dp)); Text(if (c.portrait == null) tr("Porträt malen", "Paint portrait") else tr("Neu malen", "Repaint"))
                 }
             }
             OutlinedTextField(c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Name") })
-            OutlinedTextField(c.tagline, { c = c.copy(tagline = it) }, Modifier.fillMaxWidth(), label = { Text("Kurzbeschreibung") })
+            OutlinedTextField(c.tagline, { c = c.copy(tagline = it) }, Modifier.fillMaxWidth(), label = { Text(tr("Kurzbeschreibung", "Short description")) })
             OutlinedTextField(c.outfit, { c = c.copy(outfit = it) }, Modifier.fillMaxWidth(), label = { Text("Outfit") })
             if (!player) {
-                SwitchRow("Partnerperson", c.isPartner) { c = c.copy(isPartner = it) }
-                SwitchRow("Verstorben (für Wiederbelebungs-Szenarien)", c.dead) { c = c.copy(dead = it) }
+                SwitchRow(tr("Partnerperson", "Partner"), c.isPartner) { c = c.copy(isPartner = it) }
+                SwitchRow(tr("Verstorben (für Wiederbelebungs-Szenarien)", "Deceased (for resurrection scenarios)"), c.dead) { c = c.copy(dead = it) }
             }
-            SectionTitle("Charakterdesign")
+            SectionTitle(tr("Charakterdesign", "Character design"))
             TRAITS.forEach { t ->
                 LabeledSlider(t.label, c.traits[t.key] ?: 0, t.min, t.max) { v -> c = c.copy(traits = c.traits + (t.key to v)) }
             }
-            SectionTitle("Leben einhauchen")
+            SectionTitle(tr("Leben einhauchen", "Breathe life into them"))
             CHARACTER_CATEGORIES.forEach { k ->
                 OutlinedTextField(
                     c.categories[k].orEmpty(), { c = c.copy(categories = c.categories + (k to it)) },
-                    Modifier.fillMaxWidth().padding(vertical = 2.dp), label = { Text(k) },
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp), label = { Text(label(k)) },
                     minLines = if (k == "Backstory" || k.startsWith("Lieblingsessen")) 3 else 1,
                 )
             }
             if (c.memories.isNotEmpty()) {
-                SectionTitle("Erinnerungen")
+                SectionTitle(tr("Erinnerungen", "Memories"))
                 c.memories.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             }
             Spacer(Modifier.height(40.dp))
@@ -88,19 +88,19 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
 
     Scaffolded(c.name, back, actions = {
-        IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, "Szene malen") }
-        IconButton({ hideChat = !hideChat }) { Icon(if (hideChat) Icons.Default.Visibility else Icons.Default.VisibilityOff, "Chat wegwischen") }
-        IconButton({ vm.memorize(id) }) { Icon(Icons.Default.Bookmark, "Als Erinnerung speichern") }
-        IconButton({ vm.clearChat(id) }) { Icon(Icons.Default.DeleteSweep, "Chat leeren") }
+        IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
+        IconButton({ hideChat = !hideChat }) { Icon(if (hideChat) Icons.Default.Visibility else Icons.Default.VisibilityOff, tr("Chat wegwischen", "Hide chat")) }
+        IconButton({ vm.memorize(id) }) { Icon(Icons.Default.Bookmark, tr("Als Erinnerung speichern", "Save as memory")) }
+        IconButton({ vm.clearChat(id) }) { Icon(Icons.Default.DeleteSweep, tr("Chat leeren", "Clear chat")) }
     }, bottom = {
         Column {
             BusyBar(vm)
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Schreib etwas… *Handlung*") }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge)
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge)
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ vm.sendToCompanion(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
-                    Icon(Icons.AutoMirrored.Filled.Send, "Senden")
+                    Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
             }
         }
@@ -109,11 +109,11 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             Box(Modifier.padding(pad).fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CharacterAvatar(c, 220.dp)
-                    if (c.portrait == null) TextButton({ vm.generatePortrait(c.id) }, enabled = vm.imageJob == null) { Text("🎨 Porträt malen") }
+                    if (c.portrait == null) TextButton({ vm.generatePortrait(c.id) }, enabled = vm.imageJob == null) { Text(tr("🎨 Porträt malen", "🎨 Paint portrait")) }
                     Text(c.name, style = MaterialTheme.typography.headlineMedium)
                     Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
-                    Text("Zuneigung: ${c.affection}", color = MaterialTheme.colorScheme.secondary)
+                    Text(tr("Zuneigung: ${c.affection}", "Affection: ${c.affection}"), color = MaterialTheme.colorScheme.secondary)
                 }
             }
         } else {
@@ -132,7 +132,7 @@ fun MessageBubble(m: ChatMessage) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         if (!mine && m.thoughts != null) {
             Text(
-                if (showThoughts) "💭 ${m.thoughts}" else "💭 Gedanken anzeigen",
+                if (showThoughts) "💭 ${m.thoughts}" else tr("💭 Gedanken anzeigen", "💭 Show thoughts"),
                 Modifier.clickable { showThoughts = !showThoughts }.padding(bottom = 2.dp),
                 style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.secondary,

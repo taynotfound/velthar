@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -28,7 +30,7 @@ fun DownloadChoiceDialog(vm: AppViewModel) {
                 Icon(Icons.Default.CloudDownload, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         },
-        title = { Text("KI-Modell herunterladen?", style = MaterialTheme.typography.headlineSmallEmphasized) },
+        title = { Text(tr("KI-Modell herunterladen?", "Download AI model?"), style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${p.label}\n$size GB · ${p.note}")
@@ -37,26 +39,26 @@ fun DownloadChoiceDialog(vm: AppViewModel) {
                         Icon(if (onWifi) Icons.Default.Wifi else Icons.Default.SignalCellularAlt, null)
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            if (onWifi) "Du bist gerade im WLAN – der Download kostet kein Datenvolumen."
-                            else "Du bist gerade mit mobilen Daten verbunden. $size GB können dein Datenvolumen stark belasten.",
+                            if (onWifi) tr("Du bist gerade im WLAN – der Download kostet kein Datenvolumen.", "You're on Wi-Fi right now – the download won't use mobile data.")
+                            else tr("Du bist gerade mit mobilen Daten verbunden. $size GB können dein Datenvolumen stark belasten.", "You're on mobile data right now. $size GB can eat a lot of your data plan."),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
-                Text("Der Download läuft im Hintergrund weiter, auch wenn du die App schließt.", style = MaterialTheme.typography.labelMedium)
+                Text(tr("Der Download läuft im Hintergrund weiter, auch wenn du die App schließt.", "The download keeps running in the background, even if you close the app."), style = MaterialTheme.typography.labelMedium)
             }
         },
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ vm.confirmDownload(p, mobileData = false) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Icon(Icons.Default.Wifi, null); Spacer(Modifier.width(8.dp))
-                    Text(if (onWifi) "Jetzt über WLAN laden" else "Nur über WLAN (wartet)")
+                    Text(if (onWifi) tr("Jetzt über WLAN laden", "Download over Wi-Fi now") else tr("Nur über WLAN (wartet)", "Wi-Fi only (waits)"))
                 }
                 FilledTonalButton({ vm.confirmDownload(p, mobileData = true) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Icon(Icons.Default.SignalCellularAlt, null); Spacer(Modifier.width(8.dp))
-                    Text("Auch über mobile Daten")
+                    Text(tr("Auch über mobile Daten", "Mobile data is fine too"))
                 }
-                TextButton({ vm.askDownload = null }, modifier = Modifier.fillMaxWidth()) { Text("Später") }
+                TextButton({ vm.askDownload = null }, modifier = Modifier.fillMaxWidth()) { Text(tr("Später", "Later")) }
             }
         },
     )

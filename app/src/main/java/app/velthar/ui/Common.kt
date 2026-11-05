@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,7 +30,7 @@ fun Scaffolded(
                 title = { Text(title, maxLines = 1, style = MaterialTheme.typography.titleLargeEmphasized) },
                 navigationIcon = {
                     if (onBack != null) FilledTonalIconButton(onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(start = 4.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back"))
                     }
                 },
                 actions = actions,

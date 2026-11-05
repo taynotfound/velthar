@@ -1,5 +1,8 @@
 package app.velthar.ui
 
+import app.velthar.data.label
+import app.velthar.data.tr
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,48 +30,48 @@ private val GENRES = listOf("Dark Fantasy", "Romantasy", "Horror", "Intrige & Ho
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewStoryScreen(vm: AppViewModel, back: () -> Unit, onCreated: (String) -> Unit) {
-    var title by remember { mutableStateOf("Die Schönheit hat Zähne") }
+    var title by remember { mutableStateOf(tr("Die Schönheit hat Zähne", "Beauty Has Teeth")) }
     var worldId by remember { mutableStateOf("velthar") }
     var genre by remember { mutableStateOf(GENRES.first()) }
     var hook by remember {
-        mutableStateOf("Ein altes Gasthaus am Rand des Flüsterwaldes. Leuchtende Tierchen auf der Fensterbank, eines trägt einen menschlichen Ring im Maul. Eine Lieferung ist verschwunden, niemand ist sich einig, was eigentlich fehlt. Eine Runenmeisterin flirtet offen, ein verletzter Jäger schweigt, eine Händlerin hat seltsame Ausrüstung, ein höflicher Fremder fragt zu viel.")
+        mutableStateOf(tr("Ein altes Gasthaus am Rand des Flüsterwaldes. Leuchtende Tierchen auf der Fensterbank, eines trägt einen menschlichen Ring im Maul. Eine Lieferung ist verschwunden, niemand ist sich einig, was eigentlich fehlt. Eine Runenmeisterin flirtet offen, ein verletzter Jäger schweigt, eine Händlerin hat seltsame Ausrüstung, ein höflicher Fremder fragt zu viel.", "An old inn on the edge of the Whisperwood. Glowing little creatures on the windowsill, one with a human ring in its mouth. A delivery has vanished and nobody agrees on what's actually missing. A rune mistress flirts openly, a wounded hunter stays silent, a merchant carries strange gear, a polite stranger asks too much."))
     }
     var companions by remember { mutableStateOf(setOf<String>()) }
     var villageId by remember { mutableStateOf<String?>(null) }
     val p = vm.profile
-    Scaffolded("Neues Szenario", back) { pad ->
+    Scaffolded(tr("Neues Szenario", "New scenario"), back) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Titel") })
-            SectionTitle("Welt")
+            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(tr("Titel", "Title")) })
+            SectionTitle(tr("Welt", "World"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 vm.worlds.forEach { w -> FilterChip(shape = MaterialTheme.shapes.medium, selected = worldId == w.id, onClick = { worldId = w.id }, label = { Text(w.name) }) }
             }
             SectionTitle("Genre")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GENRES.forEach { g -> FilterChip(shape = MaterialTheme.shapes.medium, selected = genre == g, onClick = { genre = g }, label = { Text(g) }) }
+                GENRES.forEach { g -> FilterChip(shape = MaterialTheme.shapes.medium, selected = genre == g, onClick = { genre = g }, label = { Text(label(g)) }) }
             }
-            OutlinedTextField(hook, { hook = it }, Modifier.fillMaxWidth(), label = { Text("Einstiegsszene") }, minLines = 4)
-            SectionTitle("Begleiter")
-            if (p.characters.none { !it.isPlayer }) Text("Keine Begleiter angelegt.", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(hook, { hook = it }, Modifier.fillMaxWidth(), label = { Text(tr("Einstiegsszene", "Opening scene")) }, minLines = 4)
+            SectionTitle(tr("Begleiter", "Companions"))
+            if (p.characters.none { !it.isPlayer }) Text(tr("Keine Begleiter angelegt.", "No companions created."), style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 p.characters.filter { !it.isPlayer }.forEach { c ->
                     FilterChip(shape = MaterialTheme.shapes.medium, selected = c.id in companions, onClick = { companions = if (c.id in companions) companions - c.id else companions + c.id },
                         label = { Text(c.name + if (c.dead) " ✝" else "") })
                 }
             }
-            SectionTitle("Vorgeneriertes Dorf (optional)")
+            SectionTitle(tr("Vorgeneriertes Dorf (optional)", "Pre-generated village (optional)"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(shape = MaterialTheme.shapes.medium, selected = villageId == null, onClick = { villageId = null }, label = { Text("Keins") })
+                FilterChip(shape = MaterialTheme.shapes.medium, selected = villageId == null, onClick = { villageId = null }, label = { Text(tr("Keins", "None")) })
                 p.villages.forEach { v -> FilterChip(shape = MaterialTheme.shapes.medium, selected = villageId == v.id, onClick = { villageId = v.id }, label = { Text(v.name) }) }
             }
-            Text("Filter (FSK, Gewalt, Romantik …) kommen aus System → Filter.", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+            Text(tr("Filter (FSK, Gewalt, Romantik …) kommen aus System → Filter.", "Filters (age rating, violence, romance …) come from System → Filters."), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
             Button(shapes = ButtonDefaults.shapes(), onClick = {
                 val s = Story(title = title, worldId = worldId, genre = genre, hook = hook, companionIds = companions.toList(), villageId = villageId)
                 vm.createStory(s)
-                vm.storyAction(s.id, "(Starte die erste Szene.)")
+                vm.storyAction(s.id, tr("(Starte die erste Szene.)", "(Start the first scene.)"))
                 onCreated(s.id)
             }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).heightIn(min = 64.dp), enabled = title.isNotBlank()) {
-                Text("Szene starten", style = MaterialTheme.typography.titleLargeEmphasized)
+                Text(tr("Szene starten", "Start scene"), style = MaterialTheme.typography.titleLargeEmphasized)
             }
         }
     }
@@ -87,11 +90,11 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
 
     Scaffolded(s.title, back, actions = {
-        IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, "Szene malen") }
-        IconButton({ showState = !showState }) { Icon(Icons.Default.Backpack, "Zustand") }
-        IconButton({ showImport = true }) { Icon(Icons.Default.ContentPaste, "Chat importieren") }
-        IconButton({ clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = "Spielstand in die Zwischenablage kopiert." }) {
-            Icon(Icons.Default.Share, "Spielstand exportieren")
+        IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
+        IconButton({ showState = !showState }) { Icon(Icons.Default.Backpack, tr("Zustand", "Status")) }
+        IconButton({ showImport = true }) { Icon(Icons.Default.ContentPaste, tr("Chat importieren", "Import chat")) }
+        IconButton({ clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.") }) {
+            Icon(Icons.Default.Share, tr("Spielstand exportieren", "Export save"))
         }
     }, bottom = {
         Column {
@@ -103,15 +106,15 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 }
             }
             if (vm.profile.filters.freeText) Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Eigene Handlung…") }, maxLines = 3, shape = MaterialTheme.shapes.extraLarge)
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Eigene Handlung…", "Your own action…")) }, maxLines = 3, shape = MaterialTheme.shapes.extraLarge)
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ vm.storyAction(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
-                    Icon(Icons.AutoMirrored.Filled.Send, "Senden")
+                    Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
             }
             if (s.options.isEmpty() && vm.busy == null && !vm.profile.filters.freeText) {
-                TextButton({ vm.storyAction(id, "(Fahre fort.)") }, Modifier.fillMaxWidth()) { Text("Weiter") }
+                TextButton({ vm.storyAction(id, tr("(Fahre fort.)", "(Continue.)")) }, Modifier.fillMaxWidth()) { Text(tr("Weiter", "Continue")) }
             }
         }
     }) { pad ->
@@ -134,11 +137,11 @@ private fun StatePanel(s: Story) {
         Column(Modifier.padding(12.dp)) {
             Text("📍 ${st.location} · ${st.time} · ${st.weather}")
             Text("❤ ${st.health} · ${st.gold} Gold")
-            if (st.inventory.isNotEmpty()) Text("Inventar: ${st.inventory.joinToString()}", style = MaterialTheme.typography.bodySmall)
+            if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString()}", "Inventory: ${st.inventory.joinToString()}"), style = MaterialTheme.typography.bodySmall)
             if (st.quests.isNotEmpty()) Text("Quests: ${st.quests.joinToString(" | ")}", style = MaterialTheme.typography.bodySmall)
-            if (st.relations.isNotEmpty()) Text("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", style = MaterialTheme.typography.bodySmall)
-            if (st.obligations.isNotEmpty()) Text("Verpflichtungen: ${st.obligations.joinToString()}", style = MaterialTheme.typography.bodySmall)
-            if (st.knowledge.isNotEmpty()) Text("Wissen: ${st.knowledge.joinToString()}", style = MaterialTheme.typography.bodySmall)
+            if (st.relations.isNotEmpty()) Text(tr("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", "Relations: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}"), style = MaterialTheme.typography.bodySmall)
+            if (st.obligations.isNotEmpty()) Text(tr("Verpflichtungen: ${st.obligations.joinToString()}", "Obligations: ${st.obligations.joinToString()}"), style = MaterialTheme.typography.bodySmall)
+            if (st.knowledge.isNotEmpty()) Text(tr("Wissen: ${st.knowledge.joinToString()}", "Knowledge: ${st.knowledge.joinToString()}"), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -149,15 +152,15 @@ private fun ImportDialog(onDismiss: () -> Unit, onImport: (String, String) -> Un
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chat importieren") },
+        title = { Text(tr("Chat importieren", "Import chat")) },
         text = {
             Column {
-                Text("Füge ein, wer was gesagt hat. Die Person taucht dann in deiner Story auf.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(speaker, { speaker = it }, label = { Text("Name der Figur") }, singleLine = true)
-                OutlinedTextField(text, { text = it }, label = { Text("Verlauf") }, minLines = 5, maxLines = 10)
+                Text(tr("Füge ein, wer was gesagt hat. Die Person taucht dann in deiner Story auf.", "Paste who said what. That person then shows up in your story."), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(speaker, { speaker = it }, label = { Text(tr("Name der Figur", "Character name")) }, singleLine = true)
+                OutlinedTextField(text, { text = it }, label = { Text(tr("Verlauf", "Transcript")) }, minLines = 5, maxLines = 10)
             }
         },
-        confirmButton = { TextButton({ onImport(speaker.trim(), text.trim()) }, enabled = speaker.isNotBlank() && text.isNotBlank()) { Text("Einbetten") } },
-        dismissButton = { TextButton(onDismiss) { Text("Abbrechen") } },
+        confirmButton = { TextButton({ onImport(speaker.trim(), text.trim()) }, enabled = speaker.isNotBlank() && text.isNotBlank()) { Text(tr("Einbetten", "Embed")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Abbrechen", "Cancel")) } },
     )
 }

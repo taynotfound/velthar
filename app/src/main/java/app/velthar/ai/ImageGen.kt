@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.tr
+
 import android.content.Context
 import android.graphics.Bitmap
 import com.google.mediapipe.framework.image.BitmapExtractor
@@ -16,11 +18,11 @@ import java.util.zip.ZipInputStream
  * (runs on the phone's GPU, no internet needed once the model is downloaded).
  */
 object ImageGen {
-    val PRESET = LocalModelPreset(
-        "Stable Diffusion 1.5 (Bilder)", "sd15-mediapipe.zip",
+    val PRESET get() = LocalModelPreset(
+        tr("Stable Diffusion 1.5 (Bilder)", "Stable Diffusion 1.5 (images)"), "sd15-mediapipe.zip",
         "https://huggingface.co/cuesetac/sd15-mediapipe/resolve/main/sd15-mediapipe.zip",
         sizeGb = 2.07, minRamGb = 7.0,
-        note = "Porträts & Szenenbilder direkt auf dem Handy. Braucht beim Entpacken kurz ~4,5 GB Platz.",
+        note = tr("Porträts & Szenenbilder direkt auf dem Handy. Braucht beim Entpacken kurz ~4,5 GB Platz.", "Portraits & scene pictures right on the phone. Briefly needs ~4.5 GB while unpacking."),
         kind = "image",
     )
 
@@ -37,7 +39,7 @@ object ImageGen {
     /** Unzips the downloaded archive into models/sd15_bins and removes the zip. */
     suspend fun install(ctx: Context, onProgress: (Float) -> Unit = {}) = withContext(Dispatchers.IO) {
         val zip = File(LocalModels.dir(ctx), PRESET.file)
-        require(zip.exists()) { "Download nicht gefunden" }
+        require(zip.exists()) { tr("Download nicht gefunden", "Download not found") }
         val out = modelDir(ctx).apply { deleteRecursively(); mkdirs() }
         val total = zip.length().toFloat()
         var read = 0L
@@ -74,7 +76,7 @@ object ImageGen {
     suspend fun generate(ctx: Context, prompt: String, steps: Int, seed: Int, onProgress: (Float) -> Unit): Bitmap =
         withContext(Dispatchers.Default) {
             lock.withLock {
-                if (!ready(ctx)) throw IllegalStateException("Bildmodell ist noch nicht installiert.")
+                if (!ready(ctx)) throw IllegalStateException(tr("Bildmodell ist noch nicht installiert.", "Image model isn't installed yet."))
                 LocalProvider.release()
                 val g = generator ?: ImageGenerator.createFromOptions(
                     ctx,
@@ -88,7 +90,7 @@ object ImageGen {
                     onProgress((i + 1f) / steps)
                     if (last) result = r?.generatedImage()?.let { BitmapExtractor.extract(it) }
                 }
-                result ?: throw IllegalStateException("Kein Bild erzeugt")
+                result ?: throw IllegalStateException(tr("Kein Bild erzeugt", "No picture created"))
             }
         }
 

@@ -15,7 +15,7 @@ class Store(context: Context) {
     } catch (e: Exception) {
         file.copyTo(File(file.parentFile, "velthar.corrupt.json"), overwrite = true)
         AppData()
-    }
+    }.also { Lang.en = it.settings.language == "en" }   // also covers the background worker
 
     fun save(data: AppData) {
         val tmp = File(file.parentFile, "velthar.json.tmp")

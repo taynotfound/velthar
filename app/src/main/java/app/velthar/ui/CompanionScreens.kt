@@ -25,7 +25,7 @@ import app.velthar.Screen
 import app.velthar.data.*
 
 @Composable
-fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
+fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     val p = vm.profile
     Scaffolded("Begleiter", back, actions = {
         IconButton({ go(Screen.EditCharacter(null)) }) { Icon(Icons.Default.PersonAdd, "Neu") }

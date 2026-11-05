@@ -189,32 +189,6 @@ fun WorldsScreen(vm: AppViewModel, back: () -> Unit) {
     }
 }
 
-// ------------------------------------------------------------------ profile
-
-@Composable
-fun ProfileScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit) {
-    var newName by remember { mutableStateOf("") }
-    Scaffolded("Profil & Spielstände", back) { pad ->
-        Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            SectionTitle("Spielstände")
-            vm.data.profiles.forEach { p ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(p.id == vm.profile.id, { vm.switchProfile(p.id) })
-                    Text("${p.name} · Lv ${p.level} · 🪙 ${p.coins}", Modifier.weight(1f))
-                    if (vm.data.profiles.size > 1) IconButton({ vm.deleteProfile(p.id) }) { Icon(Icons.Default.Delete, "Löschen") }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(newName, { newName = it }, Modifier.weight(1f), placeholder = { Text("Neuer Spielstand") }, singleLine = true)
-                TextButton({ vm.addProfile(newName); newName = "" }) { Text("Anlegen") }
-            }
-            FilledTonalButton({ go(Screen.EditCharacter(vm.playerCharacter?.id, player = true)) }, modifier = Modifier.padding(top = 8.dp), shapes = ButtonDefaults.shapes()) { Text("Eigene Spielfigur bearbeiten") }
-            PreferencesEditor(vm)
-            Spacer(Modifier.height(40.dp))
-        }
-    }
-}
-
 // ------------------------------------------------------------------ settings
 
 @OptIn(ExperimentalLayoutApi::class)

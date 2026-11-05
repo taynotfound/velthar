@@ -214,7 +214,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         askDownload = null
         try {
             val id = LocalModels.enqueue(getApplication(), p, mobileData)
-            updateSettings { it.copy(downloads = it.downloads + (p.file to id), allowMobileData = mobileData) }
+            updateSettings { it.copy(downloads = it.downloads + (p.file to id), allowMobileData = mobileData, downloadConsentAsked = true) }
             pollDownloads()
         } catch (e: Exception) { error = "Download konnte nicht starten: ${e.message}" }
     }
@@ -535,6 +535,15 @@ ${Prompts.contentRules(profile.filters)}
         }
         dailyLogin()
         runCatching { Notify.createChannels(app); rescheduleNotifications() }
+        // Versions before 0.6 queued the model without asking: cancel those and ask properly.
+        runCatching {
+            if (!data.settings.downloadConsentAsked && data.settings.downloads.isNotEmpty()) {
+                val files = data.settings.downloads.keys.toList()
+                files.forEach { cancelDownload(it) }
+                LocalModels.PRESETS.firstOrNull { it.file in files }?.let { askDownload = it }
+                updateSettings { it.copy(downloadConsentAsked = true) }
+            }
+        }
         runCatching { if (data.settings.downloads.isNotEmpty()) pollDownloads() }
         // Existing installs: check the phone once and queue the fitting model (waits for Wi-Fi).
         runCatching { if (!data.settings.deviceSetupDone && profile.onboarded) runDeviceSetup() }

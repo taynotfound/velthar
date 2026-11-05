@@ -96,6 +96,10 @@ Die Tour lebt: Eule Pip kommentiert jede Seite (Text tippt sich Buchstabe für B
 
 Jede Art einzeln abschaltbar (System → Benachrichtigungen, auch als Seite in der Einrichtung). Die tägliche Prüfung läuft über WorkManager und übersteht Neustarts. Ab Android 13 wird die Erlaubnis abgefragt.
 
+## Navigation
+
+Fünf Tabs unten (Material-3-Expressive-Navigationsleiste): **Start** (nur was gerade zählt: Status, „Weitermachen“, Tagesfragen als Dialog mit einer Frage pro Seite), **Begleiter**, **Storys**, **Welt** (Dörfer, Welten, Skills, Lernen) und **Profil** (Spielfigur, Vorlieben, Spielstände, Einstellungen). In Unterseiten verschwindet die Leiste.
+
 ## Design
 
 Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expressive Feder-Animationen zwischen Screens, Startbildschirm-Kacheln in Material-Formen (Cookie, Klee, Sonne …), die beim Antippen federn, morphende Buttons, verbundene Button-Gruppen, `LoadingIndicator` beim Warten auf die KI, wellige Fortschrittsbalken, betonte Typografie. Farben wahlweise vom Hintergrundbild (Material You) oder im Velthar-Gold/Violett, hell/dunkel/System.

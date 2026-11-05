@@ -184,7 +184,8 @@ data class AppSettings(
     val notifyCompanions: Boolean = true,
     val notifyReplies: Boolean = true,
     val notifyModel: Boolean = true,
-    val notifyHour: Int = 19,                    // also let the phone write main replies
+    val notifyHour: Int = 19,
+    val downloadConsentAsked: Boolean = false,      // popup shown at least once (older versions queued silently)                    // also let the phone write main replies
     val pinHash: String? = null,
 )
 

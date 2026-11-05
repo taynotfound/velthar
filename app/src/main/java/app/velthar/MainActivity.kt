@@ -7,7 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.IntOffset
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
@@ -31,6 +33,17 @@ sealed class Screen {
     data object Worlds : Screen()
     data object Profile : Screen()
     data object Settings : Screen()
+    data object World : Screen()
+    data object Preferences : Screen()
+}
+
+/** Bottom-bar tabs; each is the root of its own back stack. */
+enum class Tab(val label: String, val root: Screen) {
+    START("Start", Screen.Home),
+    COMPANIONS("Begleiter", Screen.Companions),
+    STORIES("Storys", Screen.Stories),
+    WORLD("Welt", Screen.World),
+    PROFILE("Profil", Screen.Profile),
 }
 
 class MainActivity : ComponentActivity() {
@@ -70,10 +83,15 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppNav(vm: AppViewModel) {
+    var tab by rememberSaveable { mutableStateOf(Tab.START) }
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     val go: (Screen) -> Unit = { stack.add(it) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    BackHandler(stack.size > 1) { back() }
+    fun switchTab(t: Tab) {
+        tab = t
+        stack.clear(); stack.add(t.root)
+    }
+    BackHandler(stack.size > 1 || tab != Tab.START) { if (stack.size > 1) back() else switchTab(Tab.START) }
     // Opened from a notification → jump straight into that chat/story.
     LaunchedEffect(vm.pendingNav) { vm.pendingNav?.let { stack.add(it); vm.pendingNav = null } }
     var lastDepth by remember { mutableIntStateOf(1) }
@@ -81,33 +99,68 @@ fun AppNav(vm: AppViewModel) {
     SideEffect { lastDepth = stack.size }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-        // Expressive motion: springy slide + fade between screens.
-        AnimatedContent(
-            targetState = stack.last(),
-            transitionSpec = {
-                val dir = if (forward) 1 else -1
-                (slideInHorizontally(spatial) { it / 4 * dir } + fadeIn(effects)) togetherWith
-                    (slideOutHorizontally(spatial) { -it / 4 * dir } + fadeOut(effects))
-            },
-            label = "nav",
-        ) { s ->
-            when (s) {
-                Screen.Home -> HomeScreen(vm, go)
-                Screen.Companions -> CompanionsScreen(vm, go, back)
-                is Screen.EditCharacter -> CharacterEditor(vm, s.id, s.player, back)
-                is Screen.Chat -> ChatScreen(vm, s.id, back, go)
-                Screen.Stories -> StoriesScreen(vm, go, back)
-                Screen.NewStory -> NewStoryScreen(vm, back) { id -> back(); go(Screen.Play(id)) }
-                is Screen.Play -> PlayScreen(vm, s.id, back)
-                Screen.Villages -> VillagesScreen(vm, go, back)
-                is Screen.VillageDetail -> VillageDetailScreen(vm, s.id, back)
-                Screen.Learn -> LearnScreen(vm, back)
-                Screen.SkillsScreen -> SkillsScreen(vm, back)
-                Screen.Worlds -> WorldsScreen(vm, back)
-                Screen.Profile -> ProfileScreen(vm, back, go)
-                Screen.Settings -> SettingsScreen(vm, back)
+    val atRoot = stack.size == 1
+
+    Scaffold(
+        bottomBar = {
+            AnimatedVisibility(atRoot, enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(effects),
+                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(effects)) {
+                ShortNavigationBar {
+                    Tab.entries.forEach { t ->
+                        ShortNavigationBarItem(
+                            selected = tab == t,
+                            onClick = { switchTab(t) },
+                            icon = { Icon(tabIcon(t, tab == t), null) },
+                            label = { Text(t.label) },
+                        )
+                    }
+                }
+            }
+        },
+        contentWindowInsets = WindowInsets.systemBars,
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
+            // Expressive motion: springy slide + fade between screens.
+            AnimatedContent(
+                targetState = stack.last(),
+                transitionSpec = {
+                    val tabSwitch = initialState in Tab.entries.map { it.root } && targetState in Tab.entries.map { it.root }
+                    if (tabSwitch) fadeIn(effects) togetherWith fadeOut(effects)
+                    else {
+                        val dir = if (forward) 1 else -1
+                        (slideInHorizontally(spatial) { it / 4 * dir } + fadeIn(effects)) togetherWith
+                            (slideOutHorizontally(spatial) { -it / 4 * dir } + fadeOut(effects))
+                    }
+                },
+                label = "nav",
+            ) { s ->
+                when (s) {
+                    Screen.Home -> HomeScreen(vm, go) { switchTab(it) }
+                    Screen.Companions -> CompanionsScreen(vm, go, null)
+                    is Screen.EditCharacter -> CharacterEditor(vm, s.id, s.player, back)
+                    is Screen.Chat -> ChatScreen(vm, s.id, back, go)
+                    Screen.Stories -> StoriesScreen(vm, go, null)
+                    Screen.NewStory -> NewStoryScreen(vm, back) { id -> back(); go(Screen.Play(id)) }
+                    is Screen.Play -> PlayScreen(vm, s.id, back)
+                    Screen.World -> WorldHubScreen(go)
+                    Screen.Villages -> VillagesScreen(vm, go, back)
+                    is Screen.VillageDetail -> VillageDetailScreen(vm, s.id, back)
+                    Screen.Learn -> LearnScreen(vm, back)
+                    Screen.SkillsScreen -> SkillsScreen(vm, back)
+                    Screen.Worlds -> WorldsScreen(vm, back)
+                    Screen.Profile -> ProfileScreen(vm, null, go)
+                    Screen.Settings -> SettingsScreen(vm, back)
+                    Screen.Preferences -> PreferencesScreen(vm, back)
+                }
             }
         }
     }
+}
+
+private fun tabIcon(t: Tab, selected: Boolean) = when (t) {
+    Tab.START -> if (selected) androidx.compose.material.icons.Icons.Filled.Home else androidx.compose.material.icons.Icons.Outlined.Home
+    Tab.COMPANIONS -> if (selected) androidx.compose.material.icons.Icons.Filled.Favorite else androidx.compose.material.icons.Icons.Outlined.FavoriteBorder
+    Tab.STORIES -> if (selected) androidx.compose.material.icons.Icons.Filled.AutoStories else androidx.compose.material.icons.Icons.Outlined.AutoStories
+    Tab.WORLD -> if (selected) androidx.compose.material.icons.Icons.Filled.Public else androidx.compose.material.icons.Icons.Outlined.Public
+    Tab.PROFILE -> if (selected) androidx.compose.material.icons.Icons.Filled.Person else androidx.compose.material.icons.Icons.Outlined.Person
 }

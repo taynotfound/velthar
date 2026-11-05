@@ -22,6 +22,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,8 +62,6 @@ fun LockScreen(vm: AppViewModel) {
     }
 }
 
-private data class AppTile(val label: String, val icon: ImageVector, val screen: Screen, val shape: RoundedPolygon)
-
 private val MASCOT_TIPS = listOf(
     "Pip räuspert sich: »Ein Geschenk in Velthar ist selten nur ein Geschenk. Lies erst das Kleingedruckte.«",
     "Pip zupft an deinem Ärmel: »Der Händler hat nicht alles. Wirklich nicht. Hör auf zu fragen.«",
@@ -70,111 +70,165 @@ private val MASCOT_TIPS = listOf(
     "Pip: »Ein niedliches Tier ist keine Sicherheitsgarantie. Ich zum Beispiel beiße.«",
 )
 
+/** Calm start page: what matters now, one tap to continue. Navigation lives in the bottom tabs. */
 @Composable
-fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
+fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -> Unit) {
     val p = vm.profile
-    val tiles = listOf(
-        AppTile("Begleiter", Icons.Default.Favorite, Screen.Companions, MaterialShapes.Cookie9Sided),
-        AppTile("Storys", Icons.Default.AutoStories, Screen.Stories, MaterialShapes.Clover4Leaf),
-        AppTile("Dörfer", Icons.Default.Castle, Screen.Villages, MaterialShapes.Arch),
-        AppTile("Lernen", Icons.Default.School, Screen.Learn, MaterialShapes.Sunny),
-        AppTile("Skills", Icons.Default.AccountTree, Screen.SkillsScreen, MaterialShapes.Gem),
-        AppTile("Welten", Icons.Default.Public, Screen.Worlds, MaterialShapes.SoftBurst),
-        AppTile("Profil", Icons.Default.Person, Screen.Profile, MaterialShapes.Puffy),
-        AppTile("System", Icons.Default.Settings, Screen.Settings, MaterialShapes.Flower),
-    )
     val cs = MaterialTheme.colorScheme
-    val containers = listOf(cs.primaryContainer to cs.onPrimaryContainer, cs.secondaryContainer to cs.onSecondaryContainer, cs.tertiaryContainer to cs.onTertiaryContainer)
-    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name, style = MaterialTheme.typography.displaySmallEmphasized)
-                        Text("Level ${p.level}", style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
-                    }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatPill("🪙 ${p.coins}")
-                        StatPill("✉ ${p.freeMessagesLeft}")
-                    }
-                }
-                LinearWavyProgressIndicator(progress = { (p.xp % 100) / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                Text("${p.xp % 100}/100 XP bis Level ${p.level + 1}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                if (!vm.anyProviderReady) {
-                    Card(
-                        Modifier.fillMaxWidth().padding(top = 12.dp).clickable { go(Screen.Settings) },
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = cs.errorContainer, contentColor = cs.onErrorContainer),
-                    ) {
-                        Text("Noch keine KI eingerichtet. Tippe hier – kostenlos per OpenRouter-Schlüssel oder mit einem Modell direkt auf dem Handy.", Modifier.padding(16.dp))
-                    }
-                }
-                vm.downloads.firstOrNull()?.let { d ->
-                    Text(if (d.waitingForWifi) "KI-Modell wartet auf WLAN" else "KI-Modell lädt: ${(d.progress * 100).toInt()} %",
-                        style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 10.dp))
-                    WavyProgress(d.progress)
-                }
-                vm.lastProvider?.let { Text("Letzte Antwort von: $it", style = MaterialTheme.typography.labelSmall, color = cs.secondary, modifier = Modifier.padding(top = 4.dp)) }
-                if (vm.dailyQuestionsPending) DailyQuestionsCard(vm)
-                Card(
-                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerHigh),
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(MaterialShapes.Ghostish.toShape()).background(cs.tertiaryContainer), contentAlignment = Alignment.Center) {
-                            Text("🦉", fontSize = 24.sp)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text(remember { MASCOT_TIPS.random() }, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+    var showDaily by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(20.dp))
+        Text("Hallo, ${p.name}", style = MaterialTheme.typography.displaySmallEmphasized)
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconPill(Icons.Default.Toll, "${p.coins}", "Münzen")
+            IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", "Freinachrichten heute")
+            IconPill(Icons.Default.Star, "Lv ${p.level}", "Level")
+        }
+
+        // Only what needs attention right now.
+        if (!vm.anyProviderReady) {
+            AttentionCard(Icons.Default.Bolt, "KI einrichten", "Kostenlos mit OpenRouter oder direkt auf dem Handy.", cs.errorContainer, cs.onErrorContainer) { go(Screen.Settings) }
+        }
+        vm.downloads.firstOrNull()?.let { d ->
+            DownloadCard(vm, d)
+        }
+
+        // Continue where you left off
+        val lastChat = p.chats.filter { it.messages.isNotEmpty() }.maxByOrNull { it.messages.last().time }
+        val lastStory = p.stories.maxByOrNull { it.lastPlayed }
+        val chatTime = lastChat?.messages?.last()?.time ?: 0L
+        val storyTime = lastStory?.lastPlayed ?: 0L
+        SectionTitle("Weitermachen")
+        when {
+            lastChat != null && chatTime >= storyTime -> vm.character(lastChat.characterId)?.let { c ->
+                ContinueCard(MaterialShapes.Cookie9Sided, c.name.take(1), c.name, lastChat.messages.last().text.replace("*", "").take(90), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Chat(c.id)) }
+            }
+            lastStory != null -> ContinueCard(MaterialShapes.Clover4Leaf, "📖", lastStory.title, lastStory.state.location.ifBlank { lastStory.genre }, cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Play(lastStory.id)) }
+            else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StartCard(Modifier.weight(1f), MaterialShapes.Cookie9Sided, Icons.Default.PersonAdd, "Begleiter erschaffen", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.EditCharacter(null)) }
+                StartCard(Modifier.weight(1f), MaterialShapes.Clover4Leaf, Icons.Default.AutoStories, "Story starten", cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.NewStory) }
             }
         }
-        itemsIndexed(tiles) { i, t -> ShapeTile(t, containers[i % containers.size]) { go(t.screen) } }
-        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
-    }
-}
 
-/** Launcher tile in a Material shape that squishes on press with the expressive spring. */
-@Composable
-private fun ShapeTile(t: AppTile, colors: Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.86f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tile")
-    val rotation by animateFloatAsState(if (pressed) 18f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "spin")
-    Column(
-        Modifier.clickable(interaction, indication = null, onClick = onClick).padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier.size(68.dp).graphicsLayer { scaleX = scale; scaleY = scale; rotationZ = rotation }
-                .clip(t.shape.toShape()).background(colors.first),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(t.icon, t.label, tint = colors.second, modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = -rotation })
+        if (vm.dailyQuestionsPending) {
+            AttentionCard(Icons.Default.QuestionAnswer, "2 Tagesfragen warten", "Eine Minute, +20 Münzen.", cs.primaryContainer, cs.onPrimaryContainer) { showDaily = true }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(t.label, style = MaterialTheme.typography.labelLargeEmphasized, textAlign = TextAlign.Center)
+
+        Row(Modifier.padding(top = 20.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(MaterialShapes.Ghostish.toShape()).background(cs.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                Text("🦉", fontSize = 20.sp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(remember { MASCOT_TIPS.random() }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+        }
+    }
+    if (showDaily) DailyQuestionsDialog(vm) { showDaily = false }
+}
+
+@Composable
+fun IconPill(icon: ImageVector, text: String, description: String) =
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, description, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Spacer(Modifier.width(6.dp))
+            Text(text, style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+
+@Composable
+private fun AttentionCard(icon: ImageVector, title: String, text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = bg, contentColor = fg)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        }
     }
 }
 
 @Composable
-private fun DailyQuestionsCard(vm: AppViewModel) {
+private fun DownloadCard(vm: AppViewModel, d: app.velthar.ai.DownloadStatus) {
+    Card(Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Download, null)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("KI-Modell fürs Handy", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(d.label.ifBlank { "Wird vorbereitet …" }, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            WavyProgress(d.progress)
+            Row {
+                if (d.waitingForWifi || d.bytes == 0L) TextButton({ vm.downloadNowOverMobile(d.file) }) { Text("Über mobile Daten") }
+                Spacer(Modifier.weight(1f))
+                TextButton({ vm.cancelDownload(d.file) }) { Text("Abbrechen") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContinueCard(shape: RoundedPolygon, initial: String, title: String, text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(56.dp).clip(shape.toShape()).background(bg), contentAlignment = Alignment.Center) {
+                Text(initial, style = MaterialTheme.typography.titleLargeEmphasized, color = fg)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            FilledIconButton(onClick, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Default.PlayArrow, "Weiter") }
+        }
+    }
+}
+
+@Composable
+private fun StartCard(modifier: Modifier, shape: RoundedPolygon, icon: ImageVector, label: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    ElevatedCard(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.extraLarge) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(56.dp).clip(shape.toShape()).background(bg), contentAlignment = Alignment.Center) { Icon(icon, null, tint = fg) }
+            Spacer(Modifier.height(8.dp))
+            Text(label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Daily questions, one at a time. */
+@Composable
+private fun DailyQuestionsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     val (q1, q2) = vm.dailyQuestions()
+    var step by remember { mutableIntStateOf(0) }
     var a1 by remember { mutableStateOf("") }
     var a2 by remember { mutableStateOf("") }
-    ElevatedCard(Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.extraLarge) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Tagesfragen · +20 🪙", style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.primary)
-            Text(q1, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
-            OutlinedTextField(a1, { a1 = it }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.medium)
-            Text(q2, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp))
-            OutlinedTextField(a2, { a2 = it }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.medium)
-            Button({ vm.answerDaily(a1, a2) }, modifier = Modifier.padding(top = 12.dp).align(Alignment.End),
-                enabled = a1.isNotBlank() || a2.isNotBlank(), shapes = ButtonDefaults.shapes()) { Text("Antworten") }
-        }
-    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Text("🦉", fontSize = 28.sp) },
+        title = { Text("Frage ${step + 1} von 2", style = MaterialTheme.typography.titleLargeEmphasized) },
+        text = {
+            Column {
+                Text(if (step == 0) q1 else q2, style = MaterialTheme.typography.bodyLarge)
+                OutlinedTextField(if (step == 0) a1 else a2, { if (step == 0) a1 = it else a2 = it },
+                    Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.large, placeholder = { Text("Deine Antwort …") })
+            }
+        },
+        confirmButton = {
+            Button({
+                if (step == 0) step = 1 else { vm.answerDaily(a1, a2); onDismiss() }
+            }, shapes = ButtonDefaults.shapes(), enabled = (if (step == 0) a1 else a2).isNotBlank() || step == 1 && a1.isNotBlank()) {
+                Text(if (step == 0) "Weiter" else "Fertig · +20")
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Später") } },
+    )
 }
 
 /** Questionnaire + preference settings; used in onboarding and profile screen. */

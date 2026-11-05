@@ -23,7 +23,7 @@ import app.velthar.Screen
 import app.velthar.data.Story
 
 @Composable
-fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
+fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     Scaffolded("Storys & Szenarien", back, actions = {
         IconButton({ go(Screen.NewStory) }) { Icon(Icons.Default.Add, "Neu") }
     }) { pad ->

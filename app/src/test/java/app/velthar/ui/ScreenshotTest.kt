@@ -3,6 +3,8 @@ package app.velthar.ui
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.velthar.AppViewModel
 import app.velthar.ai.LocalModels
@@ -49,11 +51,24 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/07_download_dialog.png")
     }
 
-    @Test fun home() {
+    private fun appShot(name: String, setup: (AppViewModel) -> Unit = {}, tabIndex: Int = 0) {
         val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        setup(vm)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface { HomeScreen(vm) {} } } }
-        compose.mainClock.advanceTimeBy(2_000)
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/08_home.png")
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface { app.velthar.AppNav(vm) } } }
+        compose.mainClock.advanceTimeBy(1_500)
+        if (tabIndex > 0) {
+            compose.mainClock.autoAdvance = true
+            compose.onNodeWithText(app.velthar.Tab.entries[tabIndex].label, useUnmergedTree = true).performClick()
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            compose.mainClock.advanceTimeBy(1_500)
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
+
+    @Test fun home() = appShot("08_home")
+    @Test fun world() = appShot("09_world", tabIndex = 3)
+    @Test fun profile() = appShot("10_profile", tabIndex = 4)
 }

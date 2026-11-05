@@ -96,7 +96,15 @@ class LocalProvider(private val context: Context, private val modelFile: String?
     }
 }
 
-data class DownloadStatus(val file: String, val progress: Float, val waitingForWifi: Boolean, val done: Boolean, val failed: Boolean)
+data class DownloadStatus(
+    val file: String,
+    val progress: Float,
+    val waitingForWifi: Boolean,
+    val done: Boolean,
+    val failed: Boolean,
+    val label: String = "",          // human-readable state
+    val bytes: Long = 0,
+)
 
 object LocalModels {
     val PRESETS = listOf(
@@ -160,14 +168,23 @@ object LocalModels {
             val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
             val done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
             val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-            return DownloadStatus(
-                file = file,
-                progress = if (total > 0) done.toFloat() / total else 0f,
-                waitingForWifi = st == DownloadManager.STATUS_PAUSED &&
-                    (reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI || reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK),
-                done = st == DownloadManager.STATUS_SUCCESSFUL,
-                failed = st == DownloadManager.STATUS_FAILED,
-            )
+            val pct = if (total > 0) done.toFloat() / total else 0f
+            val wifi = st == DownloadManager.STATUS_PAUSED &&
+                (reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI || reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK)
+            val mb = "%.0f".format(done / 1e6) + (if (total > 0) " / %.0f MB".format(total / 1e6) else " MB")
+            val label = when (st) {
+                DownloadManager.STATUS_PENDING -> "In der Warteschlange …"
+                DownloadManager.STATUS_RUNNING -> "Lädt ${(pct * 100).toInt()} % · $mb"
+                DownloadManager.STATUS_PAUSED -> when (reason) {
+                    DownloadManager.PAUSED_QUEUED_FOR_WIFI, DownloadManager.PAUSED_WAITING_FOR_NETWORK -> "Wartet auf WLAN · $mb"
+                    DownloadManager.PAUSED_WAITING_TO_RETRY -> "Verbindung unterbrochen, versucht es gleich erneut · $mb"
+                    else -> "Pausiert · $mb"
+                }
+                DownloadManager.STATUS_SUCCESSFUL -> "Fertig"
+                DownloadManager.STATUS_FAILED -> "Fehlgeschlagen (Code $reason)"
+                else -> ""
+            }
+            return DownloadStatus(file, pct, wifi, st == DownloadManager.STATUS_SUCCESSFUL, st == DownloadManager.STATUS_FAILED, label, done)
         }
     }
 

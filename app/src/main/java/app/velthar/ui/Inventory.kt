@@ -1,0 +1,233 @@
+package app.velthar.ui
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.velthar.data.Character
+import app.velthar.data.items
+import app.velthar.data.tr
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Keyword → emoji, German and English. First match wins, so specific words come first. */
+private val ITEM_ICONS = listOf(
+    listOf("ring") to "💍", listOf("knopf", "knöpf", "button") to "🔘", listOf("löffel", "spoon") to "🥄",
+    listOf("käfer", "beetle", "insekt") to "🐞", listOf("karte", "map") to "🗺️", listOf("kompass", "compass") to "🧭",
+    listOf("bogen", "bow") to "🏹", listOf("pfeil", "arrow") to "🏹", listOf("schwert", "sword", "klinge", "blade") to "⚔️",
+    listOf("dolch", "dagger", "degen", "rapier") to "🗡️", listOf("messer", "knife") to "🔪", listOf("axt", "axe") to "🪓",
+    listOf("schild", "shield") to "🛡️", listOf("hammer") to "🔨", listOf("meißel", "chisel", "werkzeug", "tool") to "🛠️",
+    listOf("pfeife", "pipe", "tabak", "tobacco") to "🚬", listOf("brief", "letter") to "✉️", listOf("vertrag", "contract", "pass", "urkunde", "schriftrolle", "scroll") to "📜",
+    listOf("liederbuch", "songbook", "buch", "book") to "📖", listOf("notiz", "notebook", "tagebuch", "journal") to "📓",
+    listOf("feder", "quill", "tinte", "ink") to "🪶", listOf("kreide", "chalk", "rune") to "🔮", listOf("laute", "lute", "harfe") to "🪕",
+    listOf("flöte", "flute") to "🪈", listOf("münz", "coin", "gold", "silber", "kupfer", "copper") to "🪙", listOf("würfel", "dice") to "🎲",
+    listOf("rum", "flask", "fläschchen", "wein", "wine", "met", "mead", "bier", "beer") to "🍶", listOf("trank", "potion", "elixier") to "🧪",
+    listOf("kräuter", "herb", "blume", "flower", "pflanze") to "🌿", listOf("salbe", "salve", "creme") to "🧴", listOf("verband", "bandage") to "🩹",
+    listOf("kuchen", "cake", "gebäck", "pastry") to "🍰", listOf("fleisch", "meat", "wurst") to "🍖", listOf("brot", "bread") to "🥖",
+    listOf("apfel", "apple", "beere", "berry", "obst", "fruit") to "🍎", listOf("käse", "cheese") to "🧀", listOf("feuerstein", "flint", "zunder") to "🔥",
+    listOf("dietrich", "lockpick") to "🪝", listOf("schlüssel", "key") to "🔑", listOf("glocke", "bell") to "🔔", listOf("chiffr", "cipher", "schloss", "lock") to "🔐",
+    listOf("siegel", "seal") to "🏵️", listOf("kristall", "crystal", "edelstein", "gem", "juwel", "jewel") to "💎", listOf("seil", "rope") to "🪢",
+    listOf("laterne", "lantern", "lampe") to "🏮", listOf("kerze", "candle") to "🕯️", listOf("decke", "blanket", "umhang", "cloak", "mantel") to "🧣",
+    listOf("tasche", "pouch", "beutel", "sack", "bag") to "👝", listOf("knochen", "bone", "schädel", "skull") to "🦴", listOf("muschel", "shell") to "🐚",
+    listOf("stein", "stone", "kiesel", "pebble") to "🪨", listOf("spiegel", "mirror") to "🪞", listOf("uhr", "clock", "zahnrad", "gear") to "⚙️",
+)
+
+private val SHINY_WORDS = listOf("glänz", "shiny", "gold", "ring", "edelstein", "gem", "juwel", "jewel", "kristall", "crystal", "magisch", "magic", "silber", "silver", "rune")
+
+private val NUMBER_WORDS = mapOf(
+    "zwei" to 2, "drei" to 3, "vier" to 4, "fünf" to 5, "sechs" to 6, "sieben" to 7, "acht" to 8, "neun" to 9, "zehn" to 10, "zwölf" to 12,
+    "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "twelve" to 12,
+)
+
+fun itemEmoji(name: String): String {
+    val n = name.lowercase()
+    return ITEM_ICONS.firstOrNull { (keys, _) -> keys.any { it in n } }?.second ?: "✨"
+}
+
+private fun isShiny(name: String) = name.lowercase().let { n -> SHINY_WORDS.any { it in n } }
+
+/** "Langbogen und 12 Pfeile" → 12, "Drei kandierte Käfer" → 3. */
+private fun itemCount(name: String): Int? {
+    Regex("\\b(\\d{1,3})\\b").find(name)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 1 }?.let { return it }
+    return name.lowercase().split(' ', ',', '(').firstNotNullOfOrNull { NUMBER_WORDS[it] }
+}
+
+private val ITEM_SHAPES get() = listOf(
+    MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Puffy, MaterialShapes.Gem,
+    MaterialShapes.Flower, MaterialShapes.SoftBurst, MaterialShapes.Cookie6Sided, MaterialShapes.Sunny, MaterialShapes.Ghostish,
+)
+
+/** One item: a Material shape with the item's emoji, a count badge, and a slow golden halo if it is precious. */
+@Composable
+private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier) {
+    val seed = visualSeed(name)
+    val (container, onContainer) = accentPair(seed)
+    val shiny = isShiny(name)
+    val count = itemCount(name)
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    // Staggered pop-in.
+    val pop = remember(name) { Animatable(0f) }
+    val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(name) { delay(70L * index); pop.animateTo(1f, spring) }
+    // Wiggle on tap.
+    val wiggle = remember { Animatable(0f) }
+
+    val t = rememberInfiniteTransition(label = "item")
+    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(14_000 + (seed % 7) * 1_000, easing = LinearEasing)), label = "spin")
+    val glow by t.animateFloat(0.35f, 0.9f, infiniteRepeatable(tween(1_600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
+    val bob by t.animateFloat(-1.5f, 1.5f, infiniteRepeatable(tween(2_000 + (seed % 5) * 200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
+
+    Surface(
+        modifier = modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) },
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(
+            Modifier
+                .clickable(remember { MutableInteractionSource() }, null) {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    scope.launch {
+                        wiggle.snapTo(0f)
+                        wiggle.animateTo(0f, keyframes { durationMillis = 420; 14f at 70; -11f at 160; 7f at 250; -3f at 340 })
+                    }
+                }
+                .padding(top = 14.dp, bottom = 10.dp, start = 6.dp, end = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
+                if (shiny) {
+                    val gold = Color(0xFFFFD36E)
+                    Box(
+                        Modifier.matchParentSize().graphicsLayer { rotationZ = -spin * 1.6f; alpha = glow }
+                            .clip(MaterialShapes.SoftBurst.toShape())
+                            .background(Brush.radialGradient(listOf(gold.copy(alpha = 0.85f), gold.copy(alpha = 0f)))),
+                    )
+                }
+                Box(
+                    Modifier.size(58.dp).graphicsLayer { rotationZ = spin }
+                        .clip(ITEM_SHAPES[seed % ITEM_SHAPES.size].toShape())
+                        .background(Brush.linearGradient(listOf(container, container.copy(alpha = 0.7f)))),
+                )
+                Text(
+                    itemEmoji(name), fontSize = 28.sp,
+                    modifier = Modifier.graphicsLayer { rotationZ = wiggle.value; translationY = bob * density },
+                )
+                if (count != null) {
+                    Surface(
+                        Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp),
+                        shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) { Text("×$count", Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                name, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2,
+                color = if (shiny) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+    @Suppress("UNUSED_VARIABLE") val unused = onContainer
+}
+
+/** The character's bag: header with count, then a 3-column grid of item tiles (or a friendly empty state). */
+@Composable
+fun InventoryGrid(c: Character, modifier: Modifier = Modifier, columns: Int = 3) {
+    val items = c.items
+    val cs = MaterialTheme.colorScheme
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.tertiaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Backpack, null, Modifier.size(22.dp), tint = cs.onTertiaryContainer)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("${c.name.substringBefore(' ')}s Tasche", "${c.name.substringBefore(' ')}'s bag"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when (items.size) { 0 -> tr("leer", "empty"); 1 -> tr("1 Gegenstand", "1 item"); else -> tr("${items.size} Gegenstände", "${items.size} items") },
+                    style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (items.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(76.dp).clip(MaterialShapes.Puffy.toShape()).background(cs.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+                    Text("🕸️", fontSize = 32.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(tr("Leere Taschen. Nur Staub und Hoffnung.", "Empty pockets. Just dust and hope."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+        } else {
+            items.chunked(columns).forEachIndexed { row, chunk ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    chunk.forEachIndexed { col, item -> ItemTile(item, row * columns + col, Modifier.weight(1f)) }
+                    repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/** Bottom sheet with the character's bag. */
+@Composable
+fun InventorySheet(c: Character, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        InventoryGrid(c, Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp))
+    }
+}
+
+/** Small pills under a chat bubble when the character gained or lost something. */
+@Composable
+fun ItemChanges(gained: List<String>, lost: List<String>) {
+    if (gained.isEmpty() && lost.isEmpty()) return
+    val cs = MaterialTheme.colorScheme
+    val pop = remember { Animatable(0.6f) }
+    val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring) }
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(
+        Modifier.padding(top = 6.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) },
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        gained.forEach { ChangePill("+", it, cs.tertiaryContainer, cs.onTertiaryContainer) }
+        lost.forEach { ChangePill("−", it, cs.surfaceContainerHighest, cs.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun ChangePill(sign: String, item: String, bg: Color, fg: Color) {
+    Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg,
+        modifier = Modifier.border(1.dp, fg.copy(alpha = 0.18f), RoundedCornerShape(50))) {
+        Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(22.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(fg.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                Text(itemEmoji(item), fontSize = 12.sp)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text("$sign $item", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

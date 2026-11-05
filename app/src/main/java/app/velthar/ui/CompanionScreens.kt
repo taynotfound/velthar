@@ -70,6 +70,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             }
             if (!player) {
                 SectionTitle(tr("Inventar", "Inventory"))
+                InventoryGrid(c, Modifier.fillMaxWidth().padding(bottom = 8.dp))
                 var itemsText by remember { mutableStateOf(c.items.joinToString("\n")) }
                 OutlinedTextField(
                     itemsText, { t -> itemsText = t; c = c.copy(inventory = t.lines().map { it.trim() }.filter { it.isNotEmpty() }) },
@@ -92,15 +93,25 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     val chat = vm.chatFor(id)
     var input by remember { mutableStateOf("") }
     var hideChat by remember { mutableStateOf(false) }
+    var showBag by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp() }
     LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
 
     Scaffolded(c.name, back, actions = {
         IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
+        IconButton({ showBag = true }) {
+            BadgedBox(badge = { if (c.items.isNotEmpty()) Badge { Text("${c.items.size}") } }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
+        }
         IconButton({ hideChat = !hideChat }) { Icon(if (hideChat) Icons.Default.Visibility else Icons.Default.VisibilityOff, tr("Chat wegwischen", "Hide chat")) }
-        IconButton({ vm.memorize(id) }) { Icon(Icons.Default.Bookmark, tr("Als Erinnerung speichern", "Save as memory")) }
-        IconButton({ vm.clearChat(id) }) { Icon(Icons.Default.DeleteSweep, tr("Chat leeren", "Clear chat")) }
+        Box {
+            var menu by remember { mutableStateOf(false) }
+            IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
+                DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
+            }
+        }
     }, titleIcon = {
         // Profile picture: tap to flip between the chat and the character card.
         Box(Modifier.clickable { hideChat = !hideChat }) { CharacterAvatar(c, 38.dp) }
@@ -126,10 +137,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
                     Text(tr("Zuneigung: ${c.affection}", "Affection: ${c.affection}"), color = MaterialTheme.colorScheme.secondary)
-                    Spacer(Modifier.height(12.dp))
-                    Text(tr("🎒 Inventar", "🎒 Inventory"), fontWeight = FontWeight.SemiBold)
-                    if (c.items.isEmpty()) Text(tr("Leere Taschen.", "Empty pockets."), style = MaterialTheme.typography.bodySmall)
-                    c.items.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                    Spacer(Modifier.height(20.dp))
+                    InventoryGrid(c, Modifier.fillMaxWidth())
                 }
             }
         } else {
@@ -138,6 +147,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             }
         }
     }
+    if (showBag) InventorySheet(c) { showBag = false }
 }
 
 @Composable
@@ -175,6 +185,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             ) {
                 Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
             }
+            ItemChanges(m.gained, m.lost)
         }
         if (mine && me != null) { Spacer(Modifier.width(8.dp)); CharacterAvatar(me, 34.dp) }
     }

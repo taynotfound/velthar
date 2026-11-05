@@ -141,7 +141,7 @@ private fun StatePanel(s: Story, companions: List<Character>) {
             Text("❤ ${st.health} · ${st.gold} Gold")
             if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString()}", "Inventory: ${st.inventory.joinToString()}"), style = MaterialTheme.typography.bodySmall)
             companions.filter { it.items.isNotEmpty() }.forEach { c ->
-                Text("🎒 ${c.name}: ${c.items.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                Text("🎒 ${c.name.substringBefore(' ')}  " + c.items.joinToString("  ") { itemEmoji(it) + " " + it }, style = MaterialTheme.typography.bodySmall)
             }
             if (st.quests.isNotEmpty()) Text("Quests: ${st.quests.joinToString(" | ")}", style = MaterialTheme.typography.bodySmall)
             if (st.relations.isNotEmpty()) Text(tr("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", "Relations: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}"), style = MaterialTheme.typography.bodySmall)

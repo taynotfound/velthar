@@ -72,6 +72,8 @@ data class ChatMessage(
     val speaker: String? = null,
     val time: Long = System.currentTimeMillis(),
     val image: String? = null,             // generated scene image (role = "image")
+    val gained: List<String> = emptyList(), // items the character got in this reply
+    val lost: List<String> = emptyList(),   // items the character gave away / used up
 )
 
 @Serializable

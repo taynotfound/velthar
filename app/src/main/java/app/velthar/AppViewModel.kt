@@ -552,7 +552,10 @@ ${Prompts.contentRules(profile.filters)}
                 val parsed = OutputParser.parse(raw)
                 noteProvider()
                 notifyReply(c.name, parsed.text, chatId = charId)
-                val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)
+                val before = character(charId)?.items.orEmpty()
+                val after = parsed.inventory
+                val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
+                    gained = after?.let { a -> a - before.toSet() }.orEmpty(), lost = after?.let { a -> before - a.toSet() }.orEmpty())
                 saveChat(chatFor(charId).copy(messages = all))
                 val cur = chatFor(charId)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n ->

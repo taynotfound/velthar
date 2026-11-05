@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.velthar.AppViewModel
 import app.velthar.ai.LocalModels
@@ -122,6 +124,22 @@ class ScreenshotTest {
         } } }
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/17_chat_images.png")
+    }
+
+    @Test fun inventory() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                InventoryGrid(pim)
+                MessageBubble(app.velthar.data.ChatMessage("assistant", "*Pim tauscht.* Knopf gegen Löffel! Pim nimmt nicht. Meistens.", speaker = "Pim",
+                    gained = listOf("Rostiger Schlüssel"), lost = listOf("Glänzender Messinglöffel")), them = pim)
+            }
+        } } }
+        compose.mainClock.advanceTimeBy(2_500)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/18_inventory.png")
     }
 }
 

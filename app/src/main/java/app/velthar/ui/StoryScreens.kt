@@ -32,7 +32,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                 Text("Noch keine Story. Wähle ein Szenario und starte eine Szene (+).", Modifier.padding(16.dp))
             }
             items(vm.profile.stories.sortedByDescending { it.lastPlayed }, key = { it.id }) { s ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Play(s.id)) }) {
+                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Play(s.id)) }) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(s.title, fontWeight = FontWeight.SemiBold)
@@ -66,33 +66,35 @@ fun NewStoryScreen(vm: AppViewModel, back: () -> Unit, onCreated: (String) -> Un
             OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Titel") })
             SectionTitle("Welt")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                vm.worlds.forEach { w -> FilterChip(worldId == w.id, { worldId = w.id }, label = { Text(w.name) }) }
+                vm.worlds.forEach { w -> FilterChip(shape = MaterialTheme.shapes.medium, selected = worldId == w.id, onClick = { worldId = w.id }, label = { Text(w.name) }) }
             }
             SectionTitle("Genre")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GENRES.forEach { g -> FilterChip(genre == g, { genre = g }, label = { Text(g) }) }
+                GENRES.forEach { g -> FilterChip(shape = MaterialTheme.shapes.medium, selected = genre == g, onClick = { genre = g }, label = { Text(g) }) }
             }
             OutlinedTextField(hook, { hook = it }, Modifier.fillMaxWidth(), label = { Text("Einstiegsszene") }, minLines = 4)
             SectionTitle("Begleiter")
             if (p.characters.none { !it.isPlayer }) Text("Keine Begleiter angelegt.", style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 p.characters.filter { !it.isPlayer }.forEach { c ->
-                    FilterChip(c.id in companions, { companions = if (c.id in companions) companions - c.id else companions + c.id },
+                    FilterChip(shape = MaterialTheme.shapes.medium, selected = c.id in companions, onClick = { companions = if (c.id in companions) companions - c.id else companions + c.id },
                         label = { Text(c.name + if (c.dead) " ✝" else "") })
                 }
             }
             SectionTitle("Vorgeneriertes Dorf (optional)")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(villageId == null, { villageId = null }, label = { Text("Keins") })
-                p.villages.forEach { v -> FilterChip(villageId == v.id, { villageId = v.id }, label = { Text(v.name) }) }
+                FilterChip(shape = MaterialTheme.shapes.medium, selected = villageId == null, onClick = { villageId = null }, label = { Text("Keins") })
+                p.villages.forEach { v -> FilterChip(shape = MaterialTheme.shapes.medium, selected = villageId == v.id, onClick = { villageId = v.id }, label = { Text(v.name) }) }
             }
             Text("Filter (FSK, Gewalt, Romantik …) kommen aus System → Filter.", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
-            Button({
+            Button(shapes = ButtonDefaults.shapes(), onClick = {
                 val s = Story(title = title, worldId = worldId, genre = genre, hook = hook, companionIds = companions.toList(), villageId = villageId)
                 vm.createStory(s)
                 vm.storyAction(s.id, "(Starte die erste Szene.)")
                 onCreated(s.id)
-            }, Modifier.fillMaxWidth().padding(vertical = 16.dp), enabled = title.isNotBlank()) { Text("Szene starten") }
+            }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).heightIn(min = 64.dp), enabled = title.isNotBlank()) {
+                Text("Szene starten", style = MaterialTheme.typography.titleLargeEmphasized)
+            }
         }
     }
 }
@@ -119,13 +121,16 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
         Column {
             BusyBar(vm)
             s.options.forEach { o ->
-                OutlinedButton({ vm.storyAction(id, o) }, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), enabled = vm.busy == null) {
-                    Text(o, style = MaterialTheme.typography.bodySmall)
+                FilledTonalButton({ vm.storyAction(id, o) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).heightIn(min = 48.dp),
+                    enabled = vm.busy == null, shapes = ButtonDefaults.shapes()) {
+                    Text(o, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             if (vm.profile.filters.freeText) Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Eigene Handlung…") }, maxLines = 3)
-                IconButton({ vm.storyAction(id, input.trim()); input = "" }, enabled = input.isNotBlank() && vm.busy == null) {
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Eigene Handlung…") }, maxLines = 3, shape = MaterialTheme.shapes.extraLarge)
+                Spacer(Modifier.width(8.dp))
+                FilledIconButton({ vm.storyAction(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
                     Icon(Icons.AutoMirrored.Filled.Send, "Senden")
                 }
             }
@@ -149,7 +154,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
 @Composable
 private fun StatePanel(s: Story) {
     val st = s.state
-    Card(Modifier.fillMaxWidth().padding(8.dp)) {
+    Card(Modifier.fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(12.dp)) {
             Text("📍 ${st.location} · ${st.time} · ${st.weather}")
             Text("❤ ${st.health} · 🪙 ${st.gold}")

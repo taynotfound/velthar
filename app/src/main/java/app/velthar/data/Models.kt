@@ -177,7 +177,9 @@ data class AppSettings(
     val downloads: Map<String, Long> = emptyMap(),     // model file -> DownloadManager id
     val allowMobileData: Boolean = false,
     val deviceSetupDone: Boolean = false,
-    val localMain: Boolean = false,                    // also let the phone write main replies
+    val localMain: Boolean = false,
+    val dynamicColor: Boolean = true,                  // Material You colours from the wallpaper
+    val themeMode: String = "system",                  // system | dark | light                    // also let the phone write main replies
     val pinHash: String? = null,
 )
 

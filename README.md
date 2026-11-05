@@ -75,12 +75,16 @@ Der Download läuft über den Android-Download-Manager: im Hintergrund, mit Bena
 - **Politische Einstufung als Trigger für "alle Daten sammeln"**: nicht umgesetzt. Politik ist nur ein Merkmal der Rollenfigur; die App sammelt keine Nutzerdaten (alles bleibt lokal auf dem Gerät).
 - **Verführer-Maskottchen, das alte Chats ausnutzt**: weggelassen (manipulativ).
 
+## Design
+
+Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expressive Feder-Animationen zwischen Screens, Startbildschirm-Kacheln in Material-Formen (Cookie, Klee, Sonne …), die beim Antippen federn, morphende Buttons, verbundene Button-Gruppen, `LoadingIndicator` beim Warten auf die KI, wellige Fortschrittsbalken, betonte Typografie. Farben wahlweise vom Hintergrundbild (Material You) oder im Velthar-Gold/Violett, hell/dunkel/System.
+
 ## Bauen
 
 ```bash
-# Android SDK (platforms;android-35, build-tools;35.0.0) in local.properties: sdk.dir=...
+# Android SDK (platforms;android-37.0, build-tools;36.0.0) in local.properties: sdk.dir=...  · Gradle 9, AGP 9.5, Kotlin 2.4
 ./gradlew assembleRelease        # → app/build/outputs/apk/release/app-release.apk
-./gradlew testReleaseUnitTest    # Dorf-Generator, Skills, Parser
+./gradlew testDebugUnitTest      # Dorf-Generator, Skills, Parser, Effizienz
 ```
 
 ## Kosten mit Claude (falls genutzt)

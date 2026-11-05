@@ -3,15 +3,17 @@ package app.velthar.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Scaffolded(
     title: String,
@@ -23,37 +25,53 @@ fun Scaffolded(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1) },
-                navigationIcon = { if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+                title = { Text(title, maxLines = 1, style = MaterialTheme.typography.titleLargeEmphasized) },
+                navigationIcon = {
+                    if (onBack != null) FilledTonalIconButton(onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(start = 4.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück")
+                    }
+                },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
         bottomBar = bottom,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0),
         content = content,
     )
 }
 
+/** Expressive morphing loading indicator plus the current pipeline stage. */
 @Composable
 fun BusyBar(vm: AppViewModel) {
     vm.busy?.let {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LoadingIndicator(Modifier.size(40.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(it, style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.secondary)
         }
     }
 }
 
 @Composable
-fun SectionTitle(t: String) = Text(t, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+fun SectionTitle(t: String) = Text(
+    t, style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
+)
 
 @Composable
 fun LabeledSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text(value.toString(), color = MaterialTheme.colorScheme.primary)
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
+                Text(value.toString(), Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
         }
         Slider(
             value = value.toFloat(), onValueChange = { onChange(it.toInt()) },
@@ -64,11 +82,44 @@ fun LabeledSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int)
 
 @Composable
 fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(checked, onChange)
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(
+            checked, onChange,
+            thumbContent = if (checked) { { Icon(Icons.Default.Check, null, Modifier.size(SwitchDefaults.IconSize)) } } else null,
+        )
+    }
+}
+
+/** Expressive connected button group for single choice (replaces rows of chips). */
+@Composable
+fun <T> ChoiceGroup(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { i, (value, label) ->
+            ToggleButton(
+                checked = value == selected,
+                onCheckedChange = { onSelect(value) },
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) {
+                if (value == selected) { Icon(Icons.Default.Check, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)) }
+                Text(label, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
 @Composable
-fun StatPill(text: String) = AssistChip(onClick = {}, label = { Text(text) })
+fun StatPill(text: String) = Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
+    Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSecondaryContainer)
+}
+
+/** Expressive wavy progress bar for downloads etc. */
+@Composable
+fun WavyProgress(progress: Float, modifier: Modifier = Modifier) =
+    LinearWavyProgressIndicator(progress = { progress }, modifier = modifier.fillMaxWidth().padding(vertical = 4.dp))

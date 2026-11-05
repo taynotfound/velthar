@@ -31,11 +31,11 @@ fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
             item {
                 Text("Erzeugt ein festes Dorf mit Einwohnern, Familien, Händlerinventar, Kriminellen, Geheimnissen und Quests. Der Erzähler muss sich daran halten.", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Morality.entries.forEach { m -> OutlinedButton({ vm.generateVillage(m) }) { Text(m.label, style = MaterialTheme.typography.labelSmall) } }
+                    Morality.entries.forEach { m -> FilledTonalButton({ vm.generateVillage(m) }, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) { Text(m.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) } }
                 }
             }
             items(vm.profile.villages, key = { it.id }) { v ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.VillageDetail(v.id)) }) {
+                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.VillageDetail(v.id)) }) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(v.name, fontWeight = FontWeight.SemiBold)
@@ -101,9 +101,10 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
             if (q == null) {
                 OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth(), label = { Text("Thema") })
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Skills.trees.getValue("lernen").forEach { s -> FilterChip(skill == s.name, { skill = s.name }, label = { Text(s.name) }) }
+                    ChoiceGroup(Skills.trees.getValue("lernen").map { it.name to it.name }, skill, { skill = it })
                 }
-                Button({ result = null; answers = List(5) { "" }; vm.startQuiz(topic, skill) }, enabled = vm.busy == null) { Text("Einheit starten") }
+                Button({ result = null; answers = List(5) { "" }; vm.startQuiz(topic, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text("Einheit starten", style = MaterialTheme.typography.titleMedium) }
                 result?.let { Text("Ergebnis: $it/5 richtig (+${it * 6} 🪙)", Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
             } else {
                 SectionTitle(q.topic)
@@ -113,7 +114,7 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
                     OutlinedTextField(answers[i], { v -> answers = answers.toMutableList().also { it[i] = v } }, Modifier.fillMaxWidth(), singleLine = true)
                     if (result != null) Text("Lösung: ${item.second}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
-                if (result == null) Button({ result = vm.finishQuiz(skill, answers) }, Modifier.padding(top = 12.dp)) { Text("Abgeben") }
+                if (result == null) Button({ result = vm.finishQuiz(skill, answers) }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) { Text("Abgeben") }
                 else {
                     Text("Ergebnis: $result/${q.items.size}", fontWeight = FontWeight.SemiBold)
                     TextButton({ vm.quiz = null }) { Text("Neue Einheit") }
@@ -138,7 +139,7 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
                     val lvl = p?.level ?: 0
                     Column(Modifier.padding(vertical = 6.dp)) {
                         Row { Text(d.name, Modifier.weight(1f), fontWeight = FontWeight.Medium); Text("Lv $lvl/${Skills.MAX_LEVEL}") }
-                        LinearProgressIndicator({ lvl / Skills.MAX_LEVEL.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 2.dp))
+                        WavyProgress(lvl / Skills.MAX_LEVEL.toFloat())
                         Text(d.milestones.mapIndexed { i, m -> if (lvl >= (i + 1) * 5) "✓ $m" else "· $m" }.joinToString("   "), style = MaterialTheme.typography.labelSmall)
                         Text("Lernen bei: ${d.teachers}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                     }
@@ -176,7 +177,7 @@ fun WorldsScreen(vm: AppViewModel, back: () -> Unit) {
             }
         } else LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             items(vm.worlds) { w ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable(enabled = !w.builtIn) { editing = w }) {
+                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable(enabled = !w.builtIn) { editing = w }) {
                     Column(Modifier.padding(12.dp)) {
                         Text(w.name + if (w.builtIn) " (eingebaut)" else "", fontWeight = FontWeight.SemiBold)
                         Text(w.genre, style = MaterialTheme.typography.bodySmall)
@@ -207,7 +208,7 @@ fun ProfileScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit) {
                 OutlinedTextField(newName, { newName = it }, Modifier.weight(1f), placeholder = { Text("Neuer Spielstand") }, singleLine = true)
                 TextButton({ vm.addProfile(newName); newName = "" }) { Text("Anlegen") }
             }
-            OutlinedButton({ go(Screen.EditCharacter(vm.playerCharacter?.id, player = true)) }, Modifier.padding(top = 8.dp)) { Text("Eigene Spielfigur bearbeiten") }
+            FilledTonalButton({ go(Screen.EditCharacter(vm.playerCharacter?.id, player = true)) }, modifier = Modifier.padding(top = 8.dp), shapes = ButtonDefaults.shapes()) { Text("Eigene Spielfigur bearbeiten") }
             PreferencesEditor(vm)
             Spacer(Modifier.height(40.dp))
         }
@@ -225,18 +226,22 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     Scaffolded("System", back) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+            SectionTitle("Aussehen")
+            ChoiceGroup(listOf("system" to "System", "light" to "Hell", "dark" to "Dunkel"), s.themeMode, { m -> vm.updateSettings { it.copy(themeMode = m) } })
+            SwitchRow("Farben vom Hintergrundbild (Material You)", s.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
             ProvidersSection(vm)
             SectionTitle("Antworten")
             Text("Antworttiefe (nur Claude)", style = MaterialTheme.typography.labelMedium)
-            Row { listOf("low" to "Schnell", "medium" to "Normal", "high" to "Gründlich").forEach { (k, l) -> FilterChip(s.effort == k, { vm.updateSettings { it.copy(effort = k) } }, label = { Text(l) }, modifier = Modifier.padding(end = 6.dp)) } }
+            ChoiceGroup(listOf("low" to "Schnell", "medium" to "Normal", "high" to "Gründlich"), s.effort, { k -> vm.updateSettings { it.copy(effort = k) } })
             SwitchRow("Multi-KI-Pipeline (Drehbuch → Autor → Stil/Abgleich, 3 Aufrufe)", s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
             SwitchRow("Datensparmodus (kürzere Antworten)", s.dataSaver) { v -> vm.updateSettings { it.copy(dataSaver = v) } }
 
             SectionTitle("Filter")
             Text("Altersfreigabe", style = MaterialTheme.typography.labelMedium)
-            Row { listOf(12, 16, 18).forEach { a -> FilterChip(f.fsk == a, { filt { it.copy(fsk = a) } }, label = { Text("FSK $a") }, modifier = Modifier.padding(end = 6.dp)) } }
+            ChoiceGroup(listOf(12, 16, 18).map { it to "FSK $it" }, f.fsk, { a -> filt { it.copy(fsk = a) } })
             Text("Romantik", style = MaterialTheme.typography.labelMedium)
-            FlowRow { listOf("Keine", "Flirt", "Romantik (Fade-to-black)").forEachIndexed { i, l -> FilterChip(f.romance == i, { filt { it.copy(romance = i) } }, label = { Text(l) }, modifier = Modifier.padding(end = 6.dp)) } }
+            ChoiceGroup(listOf(0 to "Keine", 1 to "Flirt", 2 to "Romantik"), f.romance, { i -> filt { it.copy(romance = i) } })
+            Text("Romantik blendet bei Intimität ab (Fade-to-black).", style = MaterialTheme.typography.labelSmall)
             LabeledSlider("Gewalt (0 keine – 3 drastisch)", f.violence, 0, 3) { v -> filt { it.copy(violence = v) } }
             SwitchRow("Blut", f.blood) { v -> filt { it.copy(blood = v) } }
             SwitchRow("Organe / Gore", f.gore) { v -> filt { it.copy(gore = v) } }

@@ -42,7 +42,8 @@ fun ProvidersSection(vm: AppViewModel) {
 private fun ProviderCard(vm: AppViewModel, def: ProviderDef, index: Int, count: Int) {
     val cfg = vm.providerConfig(def.id)
     var expanded by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = if (cfg.enabled) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${index + 1}.", color = MaterialTheme.colorScheme.secondary)
@@ -101,7 +102,7 @@ private fun ApiSetup(vm: AppViewModel, def: ProviderDef) {
             loading = false
         }
     }, enabled = !loading) { Text(if (def.id == "openrouter") "Kostenlose Modelle laden" else "Verfügbare Modelle laden") }
-    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (loading) LoadingIndicator(Modifier.size(40.dp))
     models.take(40).forEach { m ->
         Row(Modifier.fillMaxWidth().clickable { model = m; vm.setProviderConfig(def.id, vm.providerConfig(def.id).copy(model = m)) }, verticalAlignment = Alignment.CenterVertically) {
             RadioButton(cfg.model == m, null); Text(m, style = MaterialTheme.typography.bodySmall)
@@ -126,13 +127,14 @@ fun DeviceCheckCard(vm: AppViewModel) {
     val d = vm.deviceInfo
     val tier = vm.deviceTier
     val rec = DeviceCheck.recommended(d)
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (tier == Tier.NONE) "📵" else "📱", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Geräte-Check: ${tier.label}", fontWeight = FontWeight.SemiBold)
+                    Text("Geräte-Check: ${tier.label}", style = MaterialTheme.typography.titleMediumEmphasized)
                     Text(DeviceCheck.summary(d), style = MaterialTheme.typography.labelSmall)
                 }
                 IconButton({ vm.refreshDevice(); vm.refreshModels() }) { Icon(Icons.Default.Refresh, "Neu prüfen") }
@@ -188,7 +190,7 @@ private fun LocalModelSetup(vm: AppViewModel) {
                 }
             }
             dl?.let {
-                LinearProgressIndicator({ it.progress }, Modifier.fillMaxWidth())
+                WavyProgress(it.progress)
                 Text(if (it.waitingForWifi) "Wartet auf WLAN …" else "${(it.progress * 100).toInt()} % – läuft auch im Hintergrund weiter",
                     style = MaterialTheme.typography.labelSmall)
             }

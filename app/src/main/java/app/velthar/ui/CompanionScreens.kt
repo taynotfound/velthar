@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
 import app.velthar.AppViewModel
 import app.velthar.Screen
 import app.velthar.data.*
@@ -32,7 +33,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             item {
                 val pc = vm.playerCharacter
-                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.EditCharacter(pc?.id, player = true)) }) {
+                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.EditCharacter(pc?.id, player = true)) }) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Deine Spielfigur", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                         Text(pc?.name ?: "Noch keine – tippen zum Erstellen", fontWeight = FontWeight.SemiBold)
@@ -41,10 +42,10 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                 Text("Kreationen: ${p.createdCount}/$MAX_CHARACTER_CREATIONS", style = MaterialTheme.typography.labelSmall)
             }
             items(p.characters.filter { !it.isPlayer }, key = { it.id }) { c ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Chat(c.id)) }) {
+                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Chat(c.id)) }) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
-                            Text(c.name.take(1), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(52.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
+                            Text(c.name.take(1), color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.titleLargeEmphasized)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -123,8 +124,10 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         Column {
             BusyBar(vm)
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Schreib etwas… *Handlung*") }, maxLines = 4)
-                IconButton({ vm.sendToCompanion(id, input.trim()); input = "" }, enabled = input.isNotBlank() && vm.busy == null) {
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text("Schreib etwas… *Handlung*") }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge)
+                Spacer(Modifier.width(8.dp))
+                FilledIconButton({ vm.sendToCompanion(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
                     Icon(Icons.AutoMirrored.Filled.Send, "Senden")
                 }
             }
@@ -160,12 +163,14 @@ fun MessageBubble(m: ChatMessage) {
                 color = MaterialTheme.colorScheme.secondary,
             )
         }
+        // Expressive bubbles: large radius, small "tail" corner on the speaker's side.
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+            shape = if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp),
+            color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.widthIn(max = 340.dp),
         ) {
-            Text(renderEmphasis(m.text), Modifier.padding(10.dp), style = MaterialTheme.typography.bodyMedium)
+            Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

@@ -1,8 +1,11 @@
 package app.velthar.ai
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice as TtsVoice
+import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import app.velthar.data.Character
 import app.velthar.data.Lang
 import app.velthar.data.tr
@@ -12,23 +15,46 @@ import kotlin.math.abs
 /**
  * Companions speak with the phone's text-to-speech engine.
  *
- * Lessons from the first version: big pitch shifts (+45 %) sound like a chipmunk, and picking any
- * listed voice can pick one that isn't downloaded – which stays silent. Now: only installed voices of
- * the best available quality, small per-character pitch/tempo nudges, and clear errors when the
- * phone has no voice for the language.
+ * Tested on an emulator with Google TTS (2026-11-05): overriding the voice with one picked from the
+ * engine's list chose a server voice that couldn't be reached and the engine failed silently.
+ * So: always the engine's default voice for the language (the one the user set up in Android, usually
+ * the best they have), characters differ only by a small pitch/tempo nudge, and every failure is
+ * reported through an utterance listener instead of disappearing.
  */
 object Voice {
+    private const val TAG = "VeltharVoice"
     private var tts: TextToSpeech? = null
     @Volatile private var ready = false
     @Volatile private var initFailed = false
     private var pending: (() -> Unit)? = null
+    private var onErrorCb: (String) -> Unit = {}
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
     fun init(ctx: Context) {
         if (tts != null) return
         tts = TextToSpeech(ctx.applicationContext) { status ->
             ready = status == TextToSpeech.SUCCESS
             initFailed = !ready
-            if (ready) { pending?.invoke() }
+            Log.i(TAG, "init status=$status")
+            if (ready) {
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) { Log.i(TAG, "speaking $id") }
+                    override fun onDone(id: String?) { Log.i(TAG, "done $id") }
+                    @Deprecated("Deprecated in Java") override fun onError(id: String?) = onError(id, TextToSpeech.ERROR)
+                    override fun onError(id: String?, errorCode: Int) {
+                        Log.w(TAG, "error $id code=$errorCode")
+                        val msg = when (errorCode) {
+                            TextToSpeech.ERROR_NETWORK, TextToSpeech.ERROR_NETWORK_TIMEOUT ->
+                                tr("Die Stimme braucht Internet. Lade in den Stimmen-Einstellungen eine Offline-Stimme herunter.", "This voice needs the internet. Download an offline voice in the voice settings.")
+                            TextToSpeech.ERROR_NOT_INSTALLED_YET ->
+                                tr("Die Stimme wird noch heruntergeladen. Gleich nochmal versuchen.", "The voice is still downloading. Try again in a moment.")
+                            else -> tr("Vorlesen fehlgeschlagen (Fehler $errorCode).", "Couldn't read aloud (error $errorCode).")
+                        }
+                        main.post { onErrorCb(msg) }
+                    }
+                })
+                pending?.invoke()
+            } else main.post { onErrorCb(tr("Dein Handy hat keine Sprachausgabe. Installiere z. B. „Sprachausgabe von Google“.", "Your phone has no text-to-speech engine. Install e.g. \"Speech Services by Google\".")) }
             pending = null
         }
     }
@@ -39,7 +65,7 @@ object Voice {
 
     data class Style(val pitch: Float, val rate: Float, val voiceSeed: Int)
 
-    /** Gentle nudges only: ±12 % pitch, ±10 % tempo. Anything more sounds artificial. */
+    /** Gentle nudges only: at most ±10 % pitch, ±8 % tempo. More sounds artificial. */
     fun styleFor(c: Character?): Style {
         if (c == null) return Style(1.0f, 0.95f, 0)   // narrator: calm, a little slower
         val seed = abs((c.fromTemplate ?: c.id).hashCode())
@@ -48,38 +74,30 @@ object Voice {
         val dominant = (c.traits["dominant"] ?: 0) / 10f            // 0..1
         val extro = (c.traits["extro"] ?: 0) / 25f                  // -1..1
         val impulsive = (c.traits["impulsiv"] ?: 0) / 10f           // 0..1
-        val pitch = (1.0f + (if (small) 0.1f else 0f) - dominant * 0.08f + ((seed % 5) - 2) * 0.015f).coerceIn(0.88f, 1.12f)
-        val rate = (1.0f + extro * 0.05f + impulsive * 0.05f - dominant * 0.04f).coerceIn(0.9f, 1.1f)
+        val pitch = (1.0f + (if (small) 0.08f else 0f) - dominant * 0.07f + ((seed % 5) - 2) * 0.012f).coerceIn(0.9f, 1.1f)
+        val rate = (1.0f + extro * 0.04f + impulsive * 0.04f - dominant * 0.03f).coerceIn(0.92f, 1.08f)
         return Style(pitch, rate, seed)
     }
 
-    /** Installed voices for the language, best quality first; only the top quality tier is used. */
-    private fun usableVoices(t: TextToSpeech, loc: Locale): List<TtsVoice> {
-        val all = runCatching { t.voices.orEmpty() }.getOrDefault(emptySet())
-            .filter { it.locale.language == loc.language && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
-        val offline = all.filter { !it.isNetworkConnectionRequired }.ifEmpty { all }
-        val best = offline.maxOfOrNull { it.quality } ?: return emptyList()
-        return offline.filter { it.quality >= best - 100 }.sortedBy { it.name }
-    }
-
-    /** Speaks [text]; calls [onError] with a message the user can act on if the phone can't. */
+    /** Speaks [text]; [onError] gets a message the user can act on if the phone can't. */
     fun speak(c: Character?, text: String, onError: (String) -> Unit = {}) {
         val words = spokenPart(text).ifBlank { return }
+        onErrorCb = onError
         val t = tts ?: return onError(tr("Sprachausgabe nicht bereit.", "Text-to-speech isn't ready."))
         if (initFailed) return onError(tr("Dein Handy hat keine Sprachausgabe. Installiere z. B. „Sprachausgabe von Google“.", "Your phone has no text-to-speech engine. Install e.g. \"Speech Services by Google\"."))
         val run: () -> Unit = run@{
             val loc = if (Lang.en) Locale.US else Locale.GERMANY
-            val res = t.setLanguage(loc)
+            val res = t.setLanguage(loc)       // also selects the engine's default voice for that language
+            Log.i(TAG, "setLanguage $loc -> $res, voice=${runCatching { t.voice?.name }.getOrNull()}")
             if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                onError(tr("Keine deutsche Stimme installiert – Einstellungen → Klang → „Stimmen verwalten“.", "No English voice installed – Settings → Sound → \"Manage voices\"."))
+                onError(tr("Keine deutsche Stimme installiert – System → Klang → „Stimmen verwalten“.", "No English voice installed – Settings → Sound → \"Manage voices\"."))
                 return@run
             }
             val style = styleFor(c)
-            val voices = usableVoices(t, loc)
-            if (voices.isNotEmpty()) t.voice = voices[style.voiceSeed % voices.size]
             t.setPitch(style.pitch)
             t.setSpeechRate(style.rate)
             val r = t.speak(words.take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, null, "velthar-${System.nanoTime()}")
+            Log.i(TAG, "speak -> $r (${words.length} chars, pitch=${style.pitch}, rate=${style.rate})")
             if (r != TextToSpeech.SUCCESS) onError(tr("Vorlesen fehlgeschlagen.", "Couldn't read aloud."))
         }
         if (ready) run() else pending = run

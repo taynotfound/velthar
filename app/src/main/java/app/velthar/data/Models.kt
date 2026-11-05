@@ -48,6 +48,7 @@ data class Character(
     val memories: List<String> = emptyList(),
     val emoji: String = "",
     val fromTemplate: String? = null,      // adopted from Templates.COMPANIONS (doesn't count as a creation)
+    val portrait: String? = null,          // generated image file in filesDir/images
 )
 
 @Serializable
@@ -57,6 +58,7 @@ data class ChatMessage(
     val thoughts: String? = null,   // inner thoughts of the character (shown collapsible)
     val speaker: String? = null,
     val time: Long = System.currentTimeMillis(),
+    val image: String? = null,             // generated scene image (role = "image")
 )
 
 @Serializable
@@ -180,6 +182,7 @@ data class AppSettings(
     val allowMobileData: Boolean = false,
     val deviceSetupDone: Boolean = false,
     val localMain: Boolean = false,
+    val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
     val dynamicColor: Boolean = true,                  // Material You colours from the wallpaper
     val themeMode: String = "system",                  // system | dark | light
     val notifyDaily: Boolean = true,

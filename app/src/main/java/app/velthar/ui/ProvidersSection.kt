@@ -148,6 +148,8 @@ fun DeviceCheckCard(vm: AppViewModel) {
                     Text((if (on) "✓ " else "– ") + r.label, style = MaterialTheme.typography.labelSmall,
                         color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
+                Text((if (vm.imageCapable) "✓ " else "– ") + "Bilder malen (Porträts & Szenen)", style = MaterialTheme.typography.labelSmall,
+                    color = if (vm.imageCapable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 rec?.let { Text("Empfohlenes Modell: ${it.label} (${"%.1f".format(it.sizeGb)} GB)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
                     ?: Text("Zu wenig freier Speicher für ein Modell. Mach Platz und prüfe erneut.", style = MaterialTheme.typography.bodySmall)
                 vm.downloads.firstOrNull { it.waitingForWifi }?.let { w ->
@@ -208,6 +210,7 @@ private fun LocalModelSetup(vm: AppViewModel) {
     }
     TextButton({ picker.launch(arrayOf("*/*")) }) { Text("Eigene .litertlm-Datei importieren") }
     SwitchRow("Grafikchip (GPU) nutzen – schneller, nicht auf jedem Handy", vm.data.settings.localGpu) { vm.setLocalGpu(it) }
+    ImageModelSetup(vm)
     if (vm.deviceTier == Tier.LARGE || vm.data.settings.localMain)
         SwitchRow("Auch Hauptantworten auf dem Handy (gratis, aber schwächer als Cloud)", vm.data.settings.localMain) { v -> vm.updateSettings { it.copy(localMain = v) } }
 }

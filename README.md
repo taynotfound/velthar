@@ -107,6 +107,16 @@ Fünf Tabs unten (Material-3-Expressive-Navigationsleiste): **Start** (nur was g
 - **10 Story-Szenarien** im Karussell (Gasthaus am Flüsterwald, Versunkene Krone, Belagerung der Glockenfestung, Maskenball im Salzpalast, Spur im Schnee, Jahrmarkt der Totenbeschwörer, Lehrjahre in der Aschemark, Piratenhafen Schwarzwasser, Ein ruhiger Abend, Pims großer Tausch). Vorschau mit Stimmung und Begleitern; auf Wunsch kommen die passenden Begleiter mit und ein passendes Dorf wird erzeugt.
 - Jede Figur und Story hat eine eigene Form, Farbe und ein Symbol – ohne Bilddateien.
 
+## Bilder auf dem Handy
+
+Porträts von Begleitern und Bilder der aktuellen Szene werden **offline auf dem Handy** gemalt – mit Stable Diffusion 1.5 über Googles MediaPipe Image Generator (GPU).
+
+- Einmaliger Download des Bildmodells (2,1 GB, über das WLAN/Mobilfunk-Popup), wird danach automatisch entpackt. Braucht ca. 8 GB RAM.
+- **Porträt malen** im Begleiter-Assistenten, im Charakter-Editor und in der Profilansicht des Chats; das Porträt erscheint danach überall in der Avatar-Form.
+- **Szene malen** (Pinsel oben rechts) im Chat und in Storys: Die KI beschreibt die aktuelle Szene als englischen Bild-Prompt, das Handy malt sie, das Bild erscheint im Verlauf.
+- Qualität wählbar (10/20/30 Schritte), Fortschritt als schwebende Karte, Vollbildansicht, Galerie unter Welt → Bilder & Erinnerungen.
+- Prompts enthalten immer „erwachsen“ und „bekleidet“; das Text-Modell wird vor dem Malen entladen, damit der Speicher reicht.
+
 ## Design
 
 Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expressive Feder-Animationen zwischen Screens, Startbildschirm-Kacheln in Material-Formen (Cookie, Klee, Sonne …), die beim Antippen federn, morphende Buttons, verbundene Button-Gruppen, `LoadingIndicator` beim Warten auf die KI, wellige Fortschrittsbalken, betonte Typografie. Farben wahlweise vom Hintergrundbild (Material You) oder im Velthar-Gold/Violett, hell/dunkel/System.

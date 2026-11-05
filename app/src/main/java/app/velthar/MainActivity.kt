@@ -35,6 +35,7 @@ sealed class Screen {
     data object Settings : Screen()
     data object World : Screen()
     data object Preferences : Screen()
+    data object Gallery : Screen()
     data class CompanionWizard(val templateId: String? = null) : Screen()
 }
 
@@ -152,9 +153,11 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Profile -> ProfileScreen(vm, null, go)
                     Screen.Settings -> SettingsScreen(vm, back)
                     Screen.Preferences -> PreferencesScreen(vm, back)
+                    Screen.Gallery -> GalleryScreen(vm, back)
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
                 }
             }
+            ImageJobBar(vm, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
         }
     }
 }

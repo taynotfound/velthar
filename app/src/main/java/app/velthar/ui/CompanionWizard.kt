@@ -110,7 +110,16 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         },
 
         WizPage("look", Icons.Default.Face, MaterialShapes.Cookie9Sided, "Name & Aussehen", pip = "Ein Gesicht braucht einen Namen. Und einen Grund, warum man es nicht vergisst.") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CharacterAvatar(c, 88.dp) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CharacterAvatar(c, 96.dp)
+                if (vm.imageReady) {
+                    Spacer(Modifier.width(16.dp))
+                    FilledTonalButton({ vm.generatePortraitFor(c) { name -> c = c.copy(portrait = name) } },
+                        enabled = vm.imageJob == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) {
+                        Icon(Icons.Default.Brush, null); Spacer(Modifier.width(6.dp)); Text(if (c.portrait == null) "Porträt malen" else "Neu malen")
+                    }
+                }
+            }
             OutlinedTextField(c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true,
                 shape = MaterialTheme.shapes.large, label = { Text("Name *") })
             Text("Symbol", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))

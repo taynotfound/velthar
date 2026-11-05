@@ -160,7 +160,7 @@ private fun DownloadCard(vm: AppViewModel, d: app.velthar.ai.DownloadStatus) {
                 Icon(Icons.Default.Download, null)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("KI-Modell fürs Handy", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(if (d.file == app.velthar.ai.ImageGen.PRESET.file) "Bildmodell fürs Handy" else "KI-Modell fürs Handy", style = MaterialTheme.typography.titleMediumEmphasized)
                     Text(d.label.ifBlank { "Wird vorbereitet …" }, style = MaterialTheme.typography.bodyMedium)
                 }
             }

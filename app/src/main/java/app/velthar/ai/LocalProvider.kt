@@ -26,6 +26,7 @@ data class LocalModelPreset(
     val sizeGb: Double,
     val minRamGb: Double,
     val note: String,
+    val kind: String = "llm",           // "llm" (.litertlm) or "image" (zip with Stable Diffusion weights)
 )
 
 /** Runs a .litertlm model fully on the phone via Google's LiteRT-LM runtime. */

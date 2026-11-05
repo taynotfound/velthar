@@ -17,3 +17,12 @@
 
 # The on-device runtime depends on kotlin-reflect, which needs Kotlin metadata.
 -keep class kotlin.Metadata { *; }
+
+# MediaPipe image generator: JNI + protobuf-lite reflection
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.protobuf.**
+-dontwarn com.google.auto.value.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**

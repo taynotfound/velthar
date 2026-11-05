@@ -41,6 +41,14 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                     TextButton({ vm.autoCreateCharacter(idea) { gen -> c = gen.copy(id = c.id, isPlayer = c.isPlayer) } }, enabled = idea.isNotBlank() && vm.busy == null) { Text("Mit Claude generieren") }
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CharacterAvatar(c, 88.dp)
+                Spacer(Modifier.width(16.dp))
+                FilledTonalButton({ vm.generatePortraitFor(c) { name -> c = c.copy(portrait = name) } },
+                    enabled = vm.imageJob == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Default.Brush, null); Spacer(Modifier.width(8.dp)); Text(if (c.portrait == null) "Porträt malen" else "Neu malen")
+                }
+            }
             OutlinedTextField(c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Name") })
             OutlinedTextField(c.tagline, { c = c.copy(tagline = it) }, Modifier.fillMaxWidth(), label = { Text("Kurzbeschreibung") })
             OutlinedTextField(c.outfit, { c = c.copy(outfit = it) }, Modifier.fillMaxWidth(), label = { Text("Outfit") })
@@ -80,6 +88,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
 
     Scaffolded(c.name, back, actions = {
+        IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, "Szene malen") }
         IconButton({ hideChat = !hideChat }) { Icon(if (hideChat) Icons.Default.Visibility else Icons.Default.VisibilityOff, "Chat wegwischen") }
         IconButton({ vm.memorize(id) }) { Icon(Icons.Default.Bookmark, "Als Erinnerung speichern") }
         IconButton({ vm.clearChat(id) }) { Icon(Icons.Default.DeleteSweep, "Chat leeren") }
@@ -99,6 +108,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         if (hideChat) {
             Box(Modifier.padding(pad).fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CharacterAvatar(c, 220.dp)
+                    if (c.portrait == null) TextButton({ vm.generatePortrait(c.id) }, enabled = vm.imageJob == null) { Text("🎨 Porträt malen") }
                     Text(c.name, style = MaterialTheme.typography.headlineMedium)
                     Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
@@ -115,6 +126,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 
 @Composable
 fun MessageBubble(m: ChatMessage) {
+    if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {

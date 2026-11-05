@@ -47,6 +47,7 @@ fun WorldHubScreen(go: (Screen) -> Unit) {
         HubItem(MaterialShapes.Arch, Icons.Default.Castle, "Dörfer", "Einwohner, Händler, Geheimnisse, Quests", cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Villages) }
         HubItem(MaterialShapes.SoftBurst, Icons.Default.Public, "Welten & Quellen", "Velthar und eigene Welten mit Weltbibel", cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Worlds) }
         HubItem(MaterialShapes.Gem, Icons.Default.AccountTree, "Skills", "Skilltrees bis Stufe 30", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.SkillsScreen) }
+        HubItem(MaterialShapes.Flower, Icons.Default.Brush, "Bilder & Erinnerungen", "Porträts und gemalte Szenen", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Gallery) }
         HubItem(MaterialShapes.Sunny, Icons.Default.School, "Lernen", "Lerneinheiten für Skills und Münzen", cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Learn) }
         Spacer(Modifier.height(24.dp))
     }

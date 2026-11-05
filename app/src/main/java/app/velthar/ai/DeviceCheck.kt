@@ -75,11 +75,11 @@ object DeviceCheck {
 
     fun fits(p: LocalModelPreset, d: DeviceInfo, alreadyInstalled: Boolean = false): Boolean =
         d.arm64 && !d.lowRamDevice && d.totalRamGb >= p.minRamGb &&
-            (alreadyInstalled || d.freeStorageGb >= p.sizeGb + 0.5)
+            (alreadyInstalled || d.freeStorageGb >= (if (p.kind == "image") p.sizeGb * 2.2 else p.sizeGb + 0.5))
 
     /** Largest preset that fits, or null. */
     fun recommended(d: DeviceInfo): LocalModelPreset? =
-        LocalModels.PRESETS.filter { fits(it, d) }.maxByOrNull { it.minRamGb }
+        LocalModels.PRESETS.filter { it.kind == "llm" && fits(it, d) }.maxByOrNull { it.minRamGb }
 
     fun summary(d: DeviceInfo): String =
         "${d.model} · RAM ${"%.1f".format(d.totalRamGb)} GB · frei ${"%.1f".format(d.freeStorageGb)} GB · " +

@@ -12,8 +12,8 @@ android {
         applicationId = "app.velthar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.10.0"
         // On-device AI runtime: 64-bit ARM phones only (keeps the APK small).
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -44,6 +44,8 @@ android {
         }
     }
     packaging {
+        // Store native libraries compressed: much smaller APK (Android unpacks them once at install).
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += setOf(
                 "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*",
@@ -66,6 +68,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")   // daily notifications
+    implementation("com.google.mediapipe:tasks-vision-image-generator:0.10.26.1")   // on-device Stable Diffusion
 
     testImplementation("junit:junit:4.13.2")
     // Screenshot tests on the JVM (renders real Compose UI via Robolectric)

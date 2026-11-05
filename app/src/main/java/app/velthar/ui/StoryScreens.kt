@@ -87,6 +87,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
 
     Scaffolded(s.title, back, actions = {
+        IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, "Szene malen") }
         IconButton({ showState = !showState }) { Icon(Icons.Default.Backpack, "Zustand") }
         IconButton({ showImport = true }) { Icon(Icons.Default.ContentPaste, "Chat importieren") }
         IconButton({ clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = "Spielstand in die Zwischenablage kopiert." }) {

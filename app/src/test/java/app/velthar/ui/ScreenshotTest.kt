@@ -88,6 +88,41 @@ class ScreenshotTest {
     @Test fun wizardLook() = wizardShot("14_wizard_look", 1, "ysolde")
     @Test fun wizardPersonality() = wizardShot("15_wizard_personality", 2, "ysolde")
     @Test fun wizardDone() = wizardShot("16_wizard_done", 6, "ysolde")
+
+    /** A gradient test bitmap standing in for a generated image. */
+    private fun fakeImage(vm: AppViewModel, hue: Float): String {
+        val bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 256f, 256f,
+                android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.6f, 0.8f)), android.graphics.Color.HSVToColor(floatArrayOf(hue + 60, 0.7f, 0.4f)),
+                android.graphics.Shader.TileMode.CLAMP)
+        }
+        c.drawRect(0f, 0f, 256f, 256f, paint)
+        return app.velthar.ai.ImageGen.save(ApplicationProvider.getApplicationContext<Application>(), bmp, "test_$hue.jpg")
+    }
+
+    @Test fun chatWithImages() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0])
+        val portrait = fakeImage(vm, 260f)
+        val scene = fakeImage(vm, 20f)
+        vm.updateProfile { p -> p.copy(
+            characters = p.characters.map { if (it.id == c.id) it.copy(portrait = portrait) else it },
+            chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+                app.velthar.data.ChatMessage("user", "Zeig mir die Rune unter dem Wald."),
+                app.velthar.data.ChatMessage("assistant", "*zieht eine Braue hoch* Nur wenn du sie richtig aussprichst, Schätzchen.", "Er ist süß, wenn er sich bemüht.", c.name),
+                app.velthar.data.ChatMessage("image", "Szene mit ${c.name}", image = scene),
+            ))),
+        ) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+            ChatScreen(vm, c.id, {}, {})
+        } } }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/17_chat_images.png")
+    }
 }
 
 /** Test helper: opens the companion wizard on a given page. */

@@ -13,6 +13,7 @@ import app.velthar.game.Skills
 import app.velthar.game.VillageGenerator
 import app.velthar.notify.AppVisibility
 import app.velthar.notify.Notify
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
@@ -221,7 +222,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A download waiting for Wi-Fi can be restarted over mobile data (resumes from scratch). */
     fun downloadNowOverMobile(file: String) {
-        val p = LocalModels.PRESETS.firstOrNull { it.file == file } ?: return
+        val p = (LocalModels.PRESETS + ImageGen.PRESET).firstOrNull { it.file == file } ?: return
         cancelDownload(file)
         confirmDownload(p, mobileData = true)
     }
@@ -244,7 +245,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 st.filter { it.done || it.failed }.forEach { d ->
                     updateSettings { it.copy(downloads = it.downloads - d.file) }
                     refreshModels()
-                    if (d.done) {
+                    if (d.done && d.file == ImageGen.PRESET.file) {
+                        installImageModel()
+                    } else if (d.done) {
                         if (data.settings.notifyModel) Notify.show(getApplication(), Notify.CH_MODEL, 3001, "🦉 Dein Handy-Modell ist bereit",
                             "${LocalModels.PRESETS.firstOrNull { it.file == d.file }?.label ?: d.file} läuft jetzt offline auf deinem Handy.")
                         val cur = LocalModels.PRESETS.firstOrNull { it.file == data.settings.localModel }
@@ -297,6 +300,99 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val maxTokens: Long get() = if (data.settings.dataSaver) 450 else 800
     private val historyWindow: Int get() = if (data.settings.dataSaver) ContextWindow.KEEP else ContextWindow.TRIGGER
+
+    // ---------------------------------------------------------------- on-device images
+    var imageReady by mutableStateOf(ImageGen.ready(app))
+        private set
+    var imageInstall by mutableStateOf<Float?>(null)
+        private set
+    val imageCapable: Boolean get() = ImageGen.capable(deviceInfo)
+
+    data class ImageJob(val title: String, val phase: String, val progress: Float)
+    var imageJob by mutableStateOf<ImageJob?>(null)
+        private set
+    /** Bumps whenever a new image is stored, so image lists refresh. */
+    var imageVersion by mutableIntStateOf(0)
+        private set
+
+    private fun installImageModel() = viewModelScope.launch {
+        imageInstall = 0f
+        try {
+            ImageGen.install(getApplication()) { imageInstall = it }
+            imageReady = true
+            if (data.settings.notifyModel) Notify.show(getApplication(), Notify.CH_MODEL, 3002, "🎨 Bilder auf dem Handy sind bereit",
+                "Du kannst jetzt Porträts und Szenenbilder offline erzeugen.")
+        } catch (e: Exception) { error = "Bildmodell konnte nicht entpackt werden: ${e.message}" }
+        imageInstall = null
+    }
+
+    fun deleteImageModel() { ImageGen.delete(getApplication()); imageReady = false }
+
+    /** Turns German character/scene text into a short English Stable Diffusion prompt (cheap model); falls back to the raw text. */
+    private suspend fun sdPrompt(what: String, source: String): String = try {
+        router(Role.UTILITY).complete(
+            "You write prompts for Stable Diffusion 1.5. Reply with ONE line of concise English, comma-separated visual tags " +
+                "(subject, appearance, clothing, setting, mood, lighting), max 60 words. Only adults, no nudity, no sexual content, no text in the image.",
+            listOf(ChatMessage("user", "$what:\n$source")), "low", 160,
+        ).lines().first().trim().ifBlank { source.take(300) }
+    } catch (_: Exception) { source.take(300) }
+
+    private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, done: (String) -> Unit) {
+        if (imageJob != null) return
+        if (!imageReady) { error = "Bilder brauchen das Bildmodell (System → KI-Anbieter → Auf dem Handy → Bilder)."; return }
+        imageJob = ImageJob(title, "Bild wird beschrieben …", 0f)
+        viewModelScope.launch {
+            try {
+                val prompt = ImageGen.finalPrompt(describe(), portrait)
+                imageJob = ImageJob(title, "Malt …", 0f)
+                val bmp = ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, (System.nanoTime() and 0x7fffffff).toInt()) { p ->
+                    imageJob = ImageJob(title, "Malt … ${(p * 100).toInt()} %", p)
+                }
+                val name = ImageGen.save(getApplication(), bmp, "${newId()}.jpg")
+                done(name)
+                imageVersion++
+            } catch (e: Throwable) { error = "Bild konnte nicht erzeugt werden: ${e.message}" }
+            imageJob = null
+        }
+    }
+
+    fun generatePortrait(charId: String) {
+        val c = character(charId) ?: return
+        runImageJob("Porträt von ${c.name}", portrait = true, describe = {
+            sdPrompt("Portrait of this character", listOfNotNull(c.name, c.tagline, c.categories["Aussehen"], c.outfit.takeIf { it.isNotBlank() }?.let { "Outfit: $it" }).joinToString(". "))
+        }) { name -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(portrait = name) else it }) } }
+    }
+
+    /** Portrait for a character that isn't saved yet (wizard). */
+    fun generatePortraitFor(c: Character, onDone: (String) -> Unit) =
+        runImageJob("Porträt von ${c.name.ifBlank { "deinem Begleiter" }}", portrait = true, describe = {
+            sdPrompt("Portrait of this character", listOf(c.name, c.tagline, c.categories["Aussehen"].orEmpty(), c.outfit).filter { it.isNotBlank() }.joinToString(". "))
+        }, done = onDone)
+
+    fun generateChatScene(charId: String) {
+        val c = character(charId) ?: return
+        val recent = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6).joinToString("\n") { it.text }
+        runImageJob("Szene mit ${c.name}", portrait = false, describe = {
+            sdPrompt("The current scene of this roleplay (show ${c.name}: ${c.categories["Aussehen"].orEmpty()})", recent)
+        }) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", "Szene mit ${c.name}", image = name))) }
+    }
+
+    fun generateStoryScene(storyId: String) {
+        val s = story(storyId) ?: return
+        val recent = s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString("\n") { it.text }
+        runImageJob(s.title, portrait = false, describe = {
+            sdPrompt("The current scene of this fantasy story (location: ${s.state.location})", recent)
+        }) { name -> story(storyId)?.let { cur -> saveStory(cur.copy(messages = cur.messages + ChatMessage("image", s.state.location.ifBlank { s.title }, image = name))) } }
+    }
+
+    /** All generated pictures (portraits + scenes), newest first. */
+    fun gallery(): List<Pair<String, String>> {
+        val p = profile
+        val portraits = p.characters.mapNotNull { c -> c.portrait?.let { it to "Porträt · ${c.name}" } }
+        val chats = p.chats.flatMap { ch -> ch.messages.filter { it.image != null }.map { it.image!! to it.text } }
+        val stories = p.stories.flatMap { st -> st.messages.filter { it.image != null }.map { it.image!! to "${st.title} · ${it.text}" } }
+        return (chats + stories).reversed() + portraits
+    }
 
     // ---------------------------------------------------------------- notifications
     /** Screen to open after tapping a notification. */
@@ -408,7 +504,7 @@ ${Prompts.contentRules(profile.filters)}
             try {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)")
-                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, chat.summarizedCount, historyWindow), maxTokens)
+                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }, maxTokens)
                 val parsed = OutputParser.parse(raw)
                 noteProvider()
                 notifyReply(c.name, parsed.text, chatId = charId)
@@ -439,7 +535,7 @@ ${Prompts.contentRules(profile.filters)}
         if (chat.messages.isEmpty()) return@launch
         busy = "Erinnerung wird gespeichert…"
         try {
-            val t = chat.messages.takeLast(16).joinToString("\n") { "${it.role}: ${it.text}" }
+            val t = chat.messages.filter { it.role != "image" }.takeLast(16).joinToString("\n") { "${it.role}: ${it.text}" }
             val mem = router(Role.UTILITY).complete(
                 "Fasse den Chat aus Sicht der Figur in EINEM Satz als Erinnerung zusammen (Deutsch).",
                 listOf(ChatMessage("user", t)), "low", 120,
@@ -468,7 +564,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state) +
                     " | FÄHIGKEITEN: " + Skills.summary(profile.skills))
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
-                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, s.summarizedCount, historyWindow), maxTokens)
+                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, maxTokens)
                 val parsed = OutputParser.parse(raw, s.state)
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)

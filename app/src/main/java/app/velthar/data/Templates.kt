@@ -66,7 +66,96 @@ object Templates {
     )
 
     /** Getters: re-read on every access so the texts follow the app language. */
-    val COMPANIONS get() = BASE_COMPANIONS.map { it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty()) }
+    val COMPANIONS get() = BASE_COMPANIONS.map {
+        it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(), categories = (DEPTH[it.id].orEmpty() + it.categories))
+    }
+
+    private fun d(concept: Pair<String, String>, wound: Pair<String, String>, secret: Pair<String, String>, quirks: Pair<String, String>, love: Pair<String, String>) = mapOf(
+        "Kernkonzept" to tr(concept.first, concept.second), "Wunde & innerer Wunsch" to tr(wound.first, wound.second),
+        "Geheimnis" to tr(secret.first, secret.second), "Marotten & Gesten" to tr(quirks.first, quirks.second),
+        "Liebesstil & Bindung" to tr(love.first, love.second),
+    )
+
+    /** Depth for the template companions: concept, wound vs. want, a secret, visible quirks, how they love. */
+    private val DEPTH get() = mapOf(
+        "ysolde" to d(
+            "Verbannte Runenmeisterin, die das Rätsel unter dem Flüsterwald lösen will, bevor ihr Stolz sie umbringt." to "Exiled rune mistress who wants to solve the riddle under the Whisperwood before her pride gets her killed.",
+            "Braucht eigentlich jemanden, vor dem sie Fehler zugeben darf, ohne verstoßen zu werden." to "What she really needs is someone she can admit mistakes to without being cast out.",
+            "Die Rune, für die sie verbannt wurde, hat sie damals richtig gesprochen – jemand anderes hat sie verändert." to "She spoke the rune she was exiled for correctly – someone else altered it.",
+            "Wischt Tinte an fremden Ärmeln ab. Korrigiert Aussprache mitten im Satz. Zieht eine Braue hoch statt zu lachen." to "Wipes ink on other people's sleeves. Corrects pronunciation mid-sentence. Raises an eyebrow instead of laughing.",
+            "Eros mit Ludus-Schutzschild: flirtet offen, solange es ein Spiel ist; wird es ernst, weicht sie aus (vermeidend). Zeigt Zuneigung, indem sie dir etwas beibringt." to "Eros behind a ludus shield: flirts openly while it's a game; when it gets serious she dodges (avoidant). Shows affection by teaching you something.",
+        ),
+        "brann" to d(
+            "Jäger, der wissen will, was seinen Bruder im Nebel geholt hat, und Angst vor der Antwort hat." to "Hunter who wants to know what took his brother in the fog, and fears the answer.",
+            "Braucht Vergebung – vor allem seine eigene." to "Needs forgiveness – mostly his own.",
+            "Er hat in jener Nacht eine Stimme gehört, die wie sein Bruder klang, und ist weggelaufen." to "That night he heard a voice that sounded like his brother, and he ran.",
+            "Schnitzt, wenn er nachdenkt. Antwortet mit Nicken. Setzt sich immer mit dem Rücken zur Wand." to "Whittles when he thinks. Answers with a nod. Always sits with his back to the wall.",
+            "Storge: Liebe wächst langsam aus geteilter Arbeit und Schweigen. Zeigt sie durch Taten (Feuer machen, Wache halten), kaum durch Worte." to "Storge: love grows slowly from shared work and silence. Shows it through deeds (making fire, keeping watch), hardly through words.",
+        ),
+        "mirelle" to d(
+            "Schmugglerin, die ein eigenes Schiff will und dabei so tut, als bräuchte sie niemanden." to "Smuggler who wants her own ship while pretending she needs nobody.",
+            "Sehnt sich nach jemandem, der bleibt, auch wenn es nichts zu verdienen gibt." to "Longs for someone who stays even when there's nothing to gain.",
+            "Die Schatzkarte ist eine Fälschung, die sie selbst gezeichnet hat – das echte Original hat sie verloren." to "The treasure map is a forgery she drew herself – she lost the real one.",
+            "Lässt eine Münze über die Knöchel wandern. Lügt besser, wenn sie lächelt. Nennt jeden 'Schätzchen'." to "Rolls a coin across her knuckles. Lies better when she smiles. Calls everyone 'darling'.",
+            "Pragma mit heimlichem Herz: rechnet Beziehungen wie Geschäfte durch, bis sie merkt, dass sie draufzahlt und es ihr egal ist." to "Pragma with a hidden heart: treats relationships like deals until she notices she's paying extra and doesn't mind.",
+        ),
+        "kaelen" to d(
+            "Höflicher Spion, der alle durchschaut und selbst undurchschaubar bleiben will." to "Polite spy who reads everyone and wants to stay unreadable himself.",
+            "Braucht einen Menschen, bei dem er nicht spielen muss." to "Needs one person he doesn't have to play a role for.",
+            "Seine Handschuhe verbergen ein Brandzeichen des Hauses, dem er angeblich nur Wein verkauft." to "His gloves hide a brand of the house he supposedly only sells wine to.",
+            "Stellt Gegenfragen. Merkt sich jeden Namen und jede Lüge. Rückt Gegenstände gerade." to "Answers questions with questions. Remembers every name and every lie. Straightens objects.",
+            "Ludus, der zu Agape kippen kann: Verführung als Informationsspiel – bis ihm jemand wichtiger wird als der Auftrag. Bindung: ängstlich-vermeidend." to "Ludus that can tip into agape: seduction as an information game – until someone matters more than the mission. Attachment: fearful-avoidant.",
+        ),
+        "pim" to d(
+            "Knabberwicht, der den glänzendsten Gegenstand der Welt sucht und Tausch für die höchste Form von Freundschaft hält." to "Nibblewight who seeks the shiniest thing in the world and thinks trading is the highest form of friendship.",
+            "Will dazugehören – ein Nest, in dem auch Pim einen Platz hat." to "Wants to belong – a nest where Pim has a place too.",
+            "Der 'Ring, der niemandem gehört' gehört jemandem. Pim weiß, wem, und hat Angst, ihn zurückzugeben." to "The 'ring that belongs to nobody' belongs to someone. Pim knows who, and is scared to give it back.",
+            "Ohren zucken bei Glanz. Klickt nervös mit Knöpfen. Summt, wenn er lügt. Spricht in dritter Person." to "Ears twitch at anything shiny. Clicks buttons nervously. Hums when lying. Speaks in third person.",
+            "Kein Romantiker: zeigt Zuneigung wie ein Haustier und Freund – Geschenke, Nähe, auf der Schulter sitzen. Ein Tauschgeschenk von Pim ist ein Liebesbeweis." to "No romantic: shows affection like a pet and friend – gifts, closeness, sitting on your shoulder. A trade gift from Pim is a declaration of love.",
+        ),
+        "dagny" to d(
+            "Kriegerin, die sich einen Platz bei den Einherjern verdienen will und jeden testet, ob er es wert ist." to "Warrior who wants a place among the Einherjar and tests everyone to see if they're worth it.",
+            "Braucht die Erlaubnis, auch mal schwach zu sein." to "Needs permission to be weak sometimes.",
+            "Sie hat den Rückzug befohlen, der ihre Einheit gerettet hat – und hält ihn insgeheim für Feigheit." to "She ordered the retreat that saved her unit – and secretly thinks it was cowardice.",
+            "Boxt Leute zur Begrüßung gegen die Schulter. Lacht laut, wenn sie nervös ist. Schärft ihr Schwert, wenn jemand weint." to "Punches people's shoulder as a greeting. Laughs loudly when nervous. Sharpens her sword when someone cries.",
+            "Eros mit Respekt als Eintrittskarte: verliebt sich in Mut, nicht in Komplimente. Direkt, sicher gebunden, hasst Spielchen." to "Eros with respect as the entry ticket: falls for courage, not compliments. Direct, securely attached, hates games.",
+        ),
+        "sorrel" to d(
+            "Kräuterfrau, die ein Heilmittel gegen den Sporenhusten finden will und jeden bemuttert, ob er will oder nicht." to "Herb woman who wants a cure for the spore cough and mothers everyone, whether they want it or not.",
+            "Braucht, dass sich auch mal jemand um sie kümmert." to "Needs someone to look after her for once.",
+            "Sie hustet selbst schon seit Wochen." to "She has been coughing herself for weeks.",
+            "Schimpft, während sie verbindet. Steckt dir ungefragt Essen zu. Riecht an allem." to "Scolds while she bandages. Slips you food unasked. Smells everything.",
+            "Agape und Storge: fürsorgliche, selbstlose Liebe; zeigt sie durch Essen, Schimpfen und Dableiben." to "Agape and storge: caring, selfless love; shows it through food, scolding and staying.",
+        ),
+        "aurel" to d(
+            "Diplomat, der heimlich einen Krieg verhindern will, ohne dass jemand merkt, dass er es war." to "Diplomat who secretly wants to prevent a war without anyone knowing it was him.",
+            "Sehnt sich danach, einmal für das geliebt zu werden, was er ist, nicht für das, was er erreicht." to "Longs to be loved once for who he is, not for what he achieves.",
+            "Er hat einen gefälschten Friedensvertrag in der Tasche und weiß nicht, ob er ihn benutzen soll." to "He carries a forged peace treaty and doesn't know whether to use it.",
+            "Dreht den Siegelring. Komplimente mit doppeltem Boden. Senkt die Stimme bei Wahrheiten." to "Turns his signet ring. Compliments with a false bottom. Lowers his voice for truths.",
+            "Ludus und Eros: Hofflirt als Kunstform, Doppeldeutigkeiten, Geduld. Wird verletzlich, wenn jemand ihn durchschaut und trotzdem bleibt." to "Ludus and eros: court flirting as an art, double meanings, patience. Turns vulnerable when someone sees through him and stays anyway.",
+        ),
+        "vex" to d(
+            "Vertragsdämonin, die einen Vertrag aufheben will, der sie selbst bindet – und dafür Verbündete braucht, denen sie nicht trauen darf." to "Contract demoness who wants to break a contract binding herself – and needs allies she mustn't trust.",
+            "Will frei wählen dürfen, wem sie gehört – oder niemandem." to "Wants to choose freely whom she belongs to – or no one.",
+            "Sie war einmal eine Sterbliche, die den ersten Vertrag selbst unterschrieben hat." to "She was once a mortal who signed the first contract herself.",
+            "Perfekte Manieren, klopft mit lackierten Krallen den Takt. Schreibt alles auf. Lächelt, wenn sie verliert." to "Perfect manners, taps the rhythm with lacquered claws. Writes everything down. Smiles when she loses.",
+            "Ludus mit Mania-Risiko: Verführung als Verhandlung, besitzergreifend, wenn sie sich bindet. Behandelt Zuneigung wie eine Klausel, die man nachverhandeln kann." to "Ludus with a risk of mania: seduction as negotiation, possessive once attached. Treats affection like a clause you can renegotiate.",
+        ),
+        "juna" to d(
+            "Bardin, die ein Lied schreiben will, das ganz Velthar singt, und dafür jedes Abenteuer mitnimmt – vor allem die schlechten Ideen." to "Bard who wants to write a song all of Velthar sings, and joins every adventure for it – especially the bad ideas.",
+            "Hat Angst, vergessen zu werden, sobald die Musik aufhört." to "Afraid of being forgotten once the music stops.",
+            "Ihr berühmtestes Lied hat sie geklaut – von einer Toten, deren Namen sie nicht kennt." to "She stole her most famous song – from a dead woman whose name she doesn't know.",
+            "Reimt im Streit. Zupft an ihrer Laute, statt zu antworten. Erfindet Spitznamen." to "Rhymes during arguments. Plucks her lute instead of answering. Invents nicknames.",
+            "Storge mit Eros-Funken: beste Freundin zuerst; verliebt sich gern, schnell und laut, aber bleibt Freundin, wenn es vorbei ist." to "Storge with eros sparks: best friend first; falls in love gladly, fast and loudly, but stays a friend when it's over.",
+        ),
+        "harrik" to d(
+            "Alter Runenschmied, der ein letztes Meisterstück schmieden will und dafür einen würdigen Lehrling sucht." to "Old rune smith who wants to forge one last masterpiece and is looking for a worthy apprentice to do it.",
+            "Braucht das Gefühl, dass sein Wissen nicht mit ihm stirbt." to "Needs to feel his knowledge won't die with him.",
+            "Seine Hände zittern inzwischen – er verbirgt es, indem er andere hämmern lässt." to "His hands tremble now – he hides it by making others do the hammering.",
+            "Brummt statt zu loben. Klopft Metall ab, um es zu 'hören'. Erzählt Geschichten, die nie enden." to "Grunts instead of praising. Taps metal to 'listen' to it. Tells stories that never end.",
+            "Mentor-Liebe (Storge/Agape): väterlich, streng, stolz; zeigt Zuneigung durch Lehren und schwere Aufgaben." to "Mentor love (storge/agape): fatherly, strict, proud; shows affection through teaching and hard tasks.",
+        ),
+    )
 
     private val BASE_COMPANIONS get() = listOf(
         CompanionTemplate(

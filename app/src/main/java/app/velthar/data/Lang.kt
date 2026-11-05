@@ -17,6 +17,8 @@ fun label(key: String): String = if (Lang.en) KEY_EN[key] ?: key else key
 
 private val KEY_EN = mapOf(
     // character categories
+    "Kernkonzept" to "Core concept", "Wunde & innerer Wunsch" to "Wound & inner need", "Geheimnis" to "Secret",
+    "Marotten & Gesten" to "Quirks & gestures", "Liebesstil & Bindung" to "Love style & attachment",
     "Aussehen" to "Appearance", "Sprechstil & Attitüde" to "Speech & attitude",
     "Vorbild-Charaktere (Buch/Film/Spiel)" to "Role-model characters (book/film/game)",
     "Freunde" to "Friends", "Andere Charaktere" to "Other characters", "Job" to "Job", "Hobbys" to "Hobbies",

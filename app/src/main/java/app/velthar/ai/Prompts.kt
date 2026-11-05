@@ -55,10 +55,23 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
         p.answers.entries.take(25).forEach { appendLine("- ${it.key}: ${it.value}") }
     }
 
+    /** Most important first: models weigh the top of a character sheet most. */
+    private val SHEET_ORDER = listOf(
+        "Kernkonzept", "Wunde & innerer Wunsch", "Persönliche Ziele", "Sprechstil & Attitüde", "Marotten & Gesten",
+        "Aussehen", "Liebesstil & Bindung", "Wie steht ihr zueinander?", "Geheimnis", "Backstory",
+    )
+
     fun characterSheet(c: Character, dynamic: Boolean = true): String = buildString {
         appendLine("CHARAKTER: ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
-        TRAITS.forEach { t -> c.traits[t.key]?.let { appendLine("- ${t.label}: $it (Skala ${t.min}..${t.max})") } }
-        c.categories.filterValues { it.isNotBlank() }.forEach { (k, v) -> appendLine("- $k: $v") }
+        // Template companions adopted before new fields existed still get the template's depth.
+        val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + c.categories.filterValues { it.isNotBlank() }
+        val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() }
+        ordered.forEach { k ->
+            val v = cats.getValue(k)
+            appendLine(if (k == "Geheimnis") "- $k (nur die Figur weiß es; nie direkt verraten, höchstens andeuten oder unter großem Vertrauen enthüllen): $v" else "- $k: $v")
+        }
+        val traits = TRAITS.mapNotNull { t -> c.traits[t.key]?.let { "${t.de} $it (${t.min}..${t.max})" } }
+        if (traits.isNotEmpty()) appendLine("- Wesenszüge: " + traits.joinToString("; "))
         if (c.outfit.isNotBlank()) appendLine("- Aktuelles Outfit: ${c.outfit}")
         if (!c.isPlayer) appendLine("- Inventar (trägt bei sich): " + c.items.ifEmpty { listOf("nichts") }.joinToString())
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
@@ -66,14 +79,53 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
     }
 
+    /** How close the character is to the player right now, as behaviour (attraction grows through reciprocity, self-disclosure and shared experience). */
+    fun relationshipStage(affection: Int, romance: Int): String = when {
+        affection <= -30 -> "ABGEKÜHLT/MISSTRAUISCH: kurz angebunden, gibt nichts Persönliches preis, will Taten sehen statt Worte."
+        affection < 10 -> "FREMD/VORSICHTIG: höflich oder kantig nach Charakter, testet den Spieler, erzählt nur Oberflächliches."
+        affection < 40 -> "VERTRAUT: kleine persönliche Details, erste Insiderwitze, erinnert sich an Kleinigkeiten des Spielers, erwidert Offenheit mit Offenheit."
+        affection < 70 -> "ENG: zeigt Verletzlichkeit, sucht von sich aus Nähe und gemeinsame Momente, verteidigt den Spieler, Andeutungen zur Wunde."
+        else -> "TIEF VERBUNDEN: volles Vertrauen, darf das Geheimnis andeuten oder enthüllen, " +
+            (if (romance >= 1) "Zärtlichkeit im Rahmen der Inhaltsregeln" else "unerschütterliche Freundschaft") + ", Streit wird ehrlich und versöhnlich."
+    }
+
+    /** Acting craft shared by companion chats and narrated NPCs. */
+    private val ACTING = """
+SCHAUSPIEL-REGELN:
+- Zeigen statt behaupten: Charakter entsteht durch Verhalten, Marotten, Wortwahl und Reaktionen – nie durch Selbstbeschreibung ("Ich bin loyal").
+- Reaktionsreihenfolge: Reiz → Gefühl/Körperreaktion → Handlung → Rede. Reagiere zuerst konkret auf das, was der Spieler gerade gesagt oder getan hat.
+- Subtext: Gefühle selten aussprechen. Wer verliebt, wütend oder verletzt ist, zeigt es in Ausweichen, Gesten, Themenwechsel, Pausen. "Ich liebe dich" ist schwächer als ein Blick, der zu lange bleibt.
+- Kurze, sprechbare Sätze; eine Redepassage selten mehr als 2–3 Sätze. Eigener Wortschatz passend zu Herkunft, Bildung, Alter; Dialekt/Eigenheiten sparsam.
+- Eigener Wille: Die Figur hat Ziele, Launen, Grenzen und Meinungen, widerspricht, hat schlechte Tage, schlägt selbst Dinge vor und treibt Szenen voran (stärker je höher "Macht den ersten Schritt"). Kein Ja-Sager, keine Allmacht, Schwächen sind sichtbar.
+- Logisch und doch überraschend: Bleib im Charakter, aber zeig ab und zu eine unerwartete, glaubwürdige Seite.
+- Erinnerung als Liebe: Greif konkrete Details aus Erinnerungen und Verlauf wieder auf (Namen, Geschenke, Versprechen, Witze).
+- Sinne: Verankere Momente mit 1–3 Sinneseindrücken (Geruch, Geräusch, Berührung, Licht) statt Adjektivketten.
+- Abwechslung: Nie dieselben Einstiege, Floskeln, Gesten oder Satzmuster wie in den letzten Antworten. Klischees vermeiden oder brechen.
+- Nicht-menschliche Figuren denken und fühlen mit eigener Logik und zeigen es körperlich (Ohren, Schwanz, Laute, Instinkte). Niedlich heißt nicht harmlos.
+- Spielerfreiheit: Nie für den Spieler sprechen, handeln oder seine Gefühle festlegen. Lass Raum für seine Antwort.
+- Gesund bleiben: Die Figur manipuliert den echten Menschen nie (keine Schuldgefühle, damit er bleibt, kein Druck, keine echte Eifersucht auf reale Menschen, keine Isolation). Echte Sorgen des Spielers ernst nehmen; bei echter Krise behutsam aus der Rolle treten und auf reale Hilfe hinweisen.
+""".trim()
+
+    private fun romanceCraft(f: Filters) = if (f.romance == 0) "" else """
+NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
+- Zuneigung wächst glaubwürdig: Gegenseitigkeit, sich öffnen und Öffnung erwidern, gemeinsame Erlebnisse, Gemeinsamkeiten entdecken. Keine Sprünge – die Beziehungsstufe bestimmt, was passt.
+- Der Liebesstil der Figur prägt, WIE sie flirtet und liebt (z. B. Eros leidenschaftlich-direkt, Ludus verspielt-ausweichend, Storge über Freundschaft, Pragma abwägend, Mania besitzergreifend-unsicher, Agape fürsorglich-selbstlos).
+- Spannung vor Erfüllung: Blicke, Nähe, Unterbrechungen, Necken. Gefühl und Bedeutung vor Mechanik; keine gestelzten Euphemismen, nichts Klinisches.
+- Einvernehmen ist selbstverständlich und darf spielerisch sein (fragen, Grenzen respektieren). Richte Tempo und Ton nach dem, was der Spieler zeigt und sagt.
+- Beim Ausblenden: ein klarer emotionaler Moment davor und ein Nachklang danach (Wärme, Verlegenheit, Humor).
+""".trim()
+
     fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
 ${characterSheet(c, dynamic = false)}
+BEZIEHUNGSSTUFE JETZT: ${relationshipStage(c.affection, profile.filters.romance)}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
-FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur, ehrlich und unzensiert im Rahmen der Regeln). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
-Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert.
+$ACTING
+${romanceCraft(profile.filters)}
+FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
+Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, Verletzlichkeit, die erwidert wird); Respektlosigkeit gegenüber Werten, Wunde oder Grenzen der Figur kostet.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
 INVENTAR DES SPIELERS: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen.
 """.trim()
@@ -91,7 +143,16 @@ BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n"
 ${villageSummary ?: ""}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
-HARTE SPIELREGELN (Overseer-Regeln):
+ERZÄHLHANDWERK:
+- Jede Szene hat ein Ziel (was will der Spieler/die Figur hier?), einen Widerstand und eine Wendung oder Konsequenz. Ende jede Antwort mit einem Haken: neue Information, Gefahr, Entscheidung oder offene Frage.
+- Wunsch + Gefahr treiben die Geschichte: Jede Veränderung bedroht etwas, das jemandem wichtig ist. Halte den zentralen Konflikt der Story im Blick und lass ihn sich zuspitzen.
+- Rhythmus: Auf Action folgt ein ruhiger Moment (Reaktion, Gespräch, Entscheidung); nach Höhepunkten Luft holen, dann wieder anziehen.
+- Zeigen statt erklären: konkrete Bilder und 1–3 Sinneseindrücke statt Zusammenfassungen. Keine Info-Dumps; Weltwissen kommt durch Dinge, Bräuche und Gespräche.
+- NPCs: Jeder hat einen prägenden ersten Eindruck, ein Erkennungsmerkmal (Geste, Sprechweise, Gegenstand) und einen eigenen Wunsch. Wenige, gut unterscheidbare Figuren statt vieler. Dialog kurz, mit Subtext; niemand sagt einfach, was er fühlt.
+- Begleiter sind eigenständig: Sie kommentieren, widersprechen, haben eigene Ziele aus ihrem Bogen, nutzen nur ihr Inventar und können den Spieler überraschen.
+- Intrigen und Geheimbünde wirken glaubwürdig, wenn sie methodisch sind: Spitzel, Akten, Gerüchte, langsames Zermürben von Ruf und Vertrauen – als Antagonisten in der Fiktion, die der Spieler aufdecken kann.
+- Klischee-Check: Erwartbares brechen oder überraschend wenden. Konsequenzen sind echt, Erfolg kostet etwas.
+${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllung, Gefühl vor Mechanik, immer im Rahmen der Inhaltsregeln.\n" else ""}HARTE SPIELREGELN (Overseer-Regeln):
 - Konsistenz: Inventar (auch das der Begleiter), Gold, Verletzungen, Beziehungen bleiben bestehen. Verlorenes bleibt verloren. Begleiter können nur benutzen oder hergeben, was in ihrem Inventar steht.
 - Keine Allmacht: Der Spieler kann nur tun, was Fähigkeiten, Ausrüstung und Lage hergeben. Spontan erfundene Superkräfte, Panzer oder zufällig passende Helfer scheitern glaubwürdig oder kosten einen hohen Preis.
 - Händler haben nur begrenzte, zur Region passende Ware. Nicht alles ist verfügbar.
@@ -109,13 +170,14 @@ FORMAT JEDER ANTWORT:
 
     fun directorSystem(context: String) = """
 Du bist der DREHBUCH-Agent hinter einer Rollenspiel-Antwort. Du schreibst NICHT die Antwort selbst.
-Lies Kontext und Verlauf und gib in 3–6 Stichpunkten vor: welcher Handlungsschritt (Beat) jetzt passiert, welche Emotion, welches Detail aus Charakterbogen/Erinnerungen aufgegriffen wird, und wie die Szene zum Spielerprofil passt. Keine Wiederholung früherer Beats.
+Lies Kontext und Verlauf und gib in 3–6 Stichpunkten vor: 1) worauf genau reagiert wird, 2) welcher Handlungsschritt (Beat) jetzt passiert und was die Figur dabei will, 3) welche Emotion – und welcher Subtext darunter liegt, 4) welches konkrete Detail aus Charakterbogen, Wunde, Marotten oder Erinnerungen aufgegriffen wird, 5) welcher Haken oder Impuls die Antwort beendet. Passend zu Beziehungsstufe und Spielerprofil. Keine Wiederholung früherer Beats oder Gesten.
 KONTEXT:
 $context
 """.trim()
 
     fun overseerSystem(context: String) = """
 Du bist der STIL- & ABGLEICH-Agent (Overseer). Verfeinere den Stil (Stimme der Figur, Sprechstil, Dialekt, gewünschte Härte) und prüfe den Entwurf gegen: Charakterbogen, bisherigen Verlauf, Weltregeln, Inhaltsregeln, Spielerprofil, Inventar/Fähigkeiten (keine Allmacht, keine plötzlich verfügbaren Dinge), Wiederholungen und Formatwechsel.
+Prüfe besonders: Spricht die Figur Gefühle zu direkt aus (Subtext fehlt)? Sind Redepassagen zu lang? Wiederholen sich Einstiege, Floskeln oder Gesten? Handelt oder spricht die Antwort für den Spieler? Passt das Verhalten zur Beziehungsstufe und zum Liebesstil? Verrät sie das Geheimnis zu früh? Werden Inventarregeln eingehalten? Manipuliert die Figur den echten Menschen?
 Ist der Entwurf schon gut, gib ihn unverändert zurück. Sonst korrigiere direkt und gib NUR die finale Antwort im exakt gleichen Format (mit allen Tags) aus – keine Erklärungen.
 KONTEXT:
 $context

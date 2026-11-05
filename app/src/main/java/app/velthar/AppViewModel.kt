@@ -509,7 +509,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busy = tr("Charakter wird erschaffen…", "Creating character…")
         try {
             val sys = """
-Erschaffe eine originelle, erwachsene Rollenspielfigur auf ${Prompts.LANG} aus der Idee des Spielers. Antworte NUR mit JSON:
+Erschaffe eine originelle, erwachsene Rollenspielfigur auf ${Prompts.LANG} aus der Idee des Spielers. Handwerk:
+- "Kernkonzept": EIN Satz – wer sie ist, was sie will, was im Weg steht.
+- "Wunde & innerer Wunsch": was ihr fehlt (oft unbewusst, aus der Vergangenheit) – im Kontrast zu dem, was sie bewusst will ("Persönliche Ziele").
+- Stärken UND Schwächen, keine perfekte Figur; ein Widerspruch macht sie lebendig.
+- "Marotten & Gesten" und "Sprechstil & Attitüde": beobachtbares Verhalten statt Adjektive (nicht "schüchtern", sondern "antwortet auf Komplimente mit einer Frage").
+- "Aussehen": 3–4 markante, feste Merkmale (Farben, Narbe, Kleidungsstück).
+- "Geheimnis": etwas, das die Beziehung später verändern kann.
+- "Liebesstil & Bindung": wie sie Zuneigung zeigt (Eros, Ludus, Storge, Pragma, Mania, Agape; sicher/ängstlich/vermeidend).
+Felder ohne sinnvollen Inhalt bleiben leer. Antworte NUR mit JSON:
 {"name":"","tagline":"","traits":{${TRAITS.joinToString(",") { "\"${it.key}\":0" }}},"categories":{${CHARACTER_CATEGORIES.joinToString(",") { "\"$it\":\"\"" }}}}
 Wertebereiche: ${TRAITS.joinToString { "${it.key} ${it.min}..${it.max}" }}. Keine geschützten Figuren kopieren, nur inspirieren lassen.
 ${Prompts.contentRules(profile.filters)}

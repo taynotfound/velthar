@@ -73,4 +73,18 @@ class EfficiencyTest {
         assertThrows(LlmException::class.java) { runBlocking { r.complete("s", emptyList()) } }
         Unit
     }
+
+    @Test fun companionPromptHasDepthAndStaysCompact() {
+        val pim = app.velthar.data.Templates.companion("pim")!!.toCharacter()
+        val sys = Prompts.companionSystem(pim, app.velthar.data.Profile(), null)
+        assertTrue(sys.contains("Kernkonzept"))
+        assertTrue(sys.contains("Geheimnis (nur die Figur"))
+        assertTrue(sys.contains("BEZIEHUNGSSTUFE JETZT: FREMD"))
+        assertTrue(sys.contains("Subtext"))
+        assertTrue(sys.contains("Wasserschlauch"))
+        // Concept comes before appearance and backstory (models weigh the top most).
+        assertTrue(sys.indexOf("Kernkonzept") < sys.indexOf("Aussehen") && sys.indexOf("Aussehen") < sys.indexOf("Backstory"))
+        println("companion system prompt: ${sys.length} chars")
+        assertTrue("prompt too long: ${sys.length}", sys.length < 12_000)
+    }
 }

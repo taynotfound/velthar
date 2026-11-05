@@ -27,6 +27,7 @@ val TRAITS = listOf(
 
 /** Free-text categories that "breathe life" into a character. */
 val CHARACTER_CATEGORIES = listOf(
+    "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", "Liebesstil & Bindung",
     "Aussehen", "Sprechstil & Attitüde", "Vorbild-Charaktere (Buch/Film/Spiel)",
     "Freunde", "Andere Charaktere", "Job", "Hobbys", "Hasst", "Affären",
     "Persönliche Ziele", "Möchte gerne beibringen", "Wie steht ihr zueinander?",

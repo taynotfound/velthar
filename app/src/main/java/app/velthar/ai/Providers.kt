@@ -81,6 +81,17 @@ object ProviderDefs {
     val DEFAULT_ORDER = ALL.map { it.id }
 }
 
+/**
+ * Removes a reasoning model's thinking from a reply: <think>…</think>, a lone </think> whose opening tag
+ * was in the prompt template, and an unclosed <think> when the token budget ran out mid-thought.
+ */
+fun stripReasoning(text: String): String {
+    var s = text.replace(Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL), "")
+    s.lastIndexOf("</think>").takeIf { it >= 0 }?.let { s = s.substring(it + "</think>".length) }
+    s.indexOf("<think>").takeIf { it >= 0 }?.let { s = s.substring(0, it) }
+    return s.trim()
+}
+
 /** OpenRouter, Gemini, Groq, Ollama, LM Studio … all speak the OpenAI chat-completions format. */
 class OpenAiCompatProvider(
     private val def: ProviderDef,
@@ -105,14 +116,15 @@ class OpenAiCompatProvider(
                 put("messages", msgs)
                 put("max_tokens", maxTokens)
                 put("temperature", 0.85)
+                // Free "auto" picks are often reasoning models that would spend the whole token budget thinking.
+                if (def.id == "openrouter") putJsonObject("reasoning") { put("enabled", false); put("exclude", true) }
             }
             val resp = http("POST", "$base/chat/completions", body.toString())
             val o = Json.parseToJsonElement(resp).jsonObject
             val choice = o["choices"]?.jsonArray?.firstOrNull()?.jsonObject
                 ?: throw LlmException("${def.label}: " + tr("leere Antwort", "empty reply"), retryable = true)
             val content = choice["message"]?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
-            // Some reasoning models wrap thoughts in <think>…</think>; strip them.
-            content.replace(Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL), "").trim()
+            stripReasoning(content)
                 .ifBlank { throw LlmException("${def.label}: " + tr("leere Antwort", "empty reply"), retryable = true) }
         }
 

@@ -69,6 +69,9 @@ dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")   // daily notifications
     implementation("com.google.mediapipe:tasks-vision-image-generator:0.10.26.1")   // on-device Stable Diffusion
+    // MediaPipe's classes call Any.Builder.build() as in full protobuf, but its POM pulls protobuf-javalite,
+    // which lacks that method (google-ai-edge/mediapipe#6348). Full protobuf-java also contains the lite runtime.
+    implementation("com.google.protobuf:protobuf-java:4.26.1")   // same version MediaPipe declares
 
     testImplementation("junit:junit:4.13.2")
     // Screenshot tests on the JVM (renders real Compose UI via Robolectric)
@@ -78,6 +81,8 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+configurations.configureEach { exclude(group = "com.google.protobuf", module = "protobuf-javalite") }
 
 kotlin {
     compilerOptions {

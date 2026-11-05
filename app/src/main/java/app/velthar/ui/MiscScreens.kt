@@ -1,5 +1,9 @@
 package app.velthar.ui
 
+import app.velthar.data.Lang
+import app.velthar.data.label
+import app.velthar.data.tr
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,10 +30,10 @@ import app.velthar.game.Skills
 
 @Composable
 fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
-    Scaffolded("Dorf-Generator", back) { pad ->
+    Scaffolded(tr("Dorf-Generator", "Village generator"), back) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             item {
-                Text("Erzeugt ein festes Dorf mit Einwohnern, Familien, Händlerinventar, Kriminellen, Geheimnissen und Quests. Der Erzähler muss sich daran halten.", style = MaterialTheme.typography.bodySmall)
+                Text(tr("Erzeugt ein festes Dorf mit Einwohnern, Familien, Händlerinventar, Kriminellen, Geheimnissen und Quests. Der Erzähler muss sich daran halten.", "Creates a fixed village with residents, families, merchant stock, criminals, secrets and quests. The narrator has to stick to it."), style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Morality.entries.forEach { m -> FilledTonalButton({ vm.generateVillage(m) }, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) { Text(m.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) } }
                 }
@@ -39,9 +43,9 @@ fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(v.name, fontWeight = FontWeight.SemiBold)
-                            Text("${v.population} Einwohner · ${Morality.valueOf(v.morality).label} · ${v.quests.size} Quests", style = MaterialTheme.typography.bodySmall)
+                            Text(tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label} · ${v.quests.size} Quests", "${v.population} residents · ${Morality.valueOf(v.morality).label} · ${v.quests.size} quests"), style = MaterialTheme.typography.bodySmall)
                         }
-                        IconButton({ vm.deleteVillage(v.id) }) { Icon(Icons.Default.Delete, "Löschen") }
+                        IconButton({ vm.deleteVillage(v.id) }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
                     }
                 }
             }
@@ -58,25 +62,25 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     Scaffolded(v.name, back) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             item {
-                Text("Orte: " + v.venues.groupingBy { it }.eachCount().entries.joinToString { "${it.value}× ${it.key}" }, style = MaterialTheme.typography.bodySmall)
-                Text("Rollen: " + v.counts.entries.joinToString { "${it.key} ${it.value}" }, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Orte: ", "Places: ") + v.venues.groupingBy { it }.eachCount().entries.joinToString { "${it.value}× ${it.key}" }, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Rollen: ", "Roles: ") + v.counts.entries.joinToString { "${it.key} ${it.value}" }, style = MaterialTheme.typography.bodySmall)
                 SectionTitle("Quests")
-                v.quests.forEach { q -> Text("• ${q.title}${if (q.secret) " (geheim)" else ""}: ${q.description}", style = MaterialTheme.typography.bodySmall) }
-                SectionTitle("Einwohner (${v.npcs.size})")
-                OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth(), placeholder = { Text("Suche nach Name oder Rolle") }, singleLine = true)
+                v.quests.forEach { q -> Text("• ${q.title}${if (q.secret) tr(" (geheim)", " (secret)") else ""}: ${q.description}", style = MaterialTheme.typography.bodySmall) }
+                SectionTitle(tr("Einwohner (${v.npcs.size})", "Residents (${v.npcs.size})"))
+                OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Suche nach Name oder Rolle", "Search by name or role")) }, singleLine = true)
             }
             items(v.npcs.filter { filter.isBlank() || it.name.contains(filter, true) || it.role.contains(filter, true) }.take(300), key = { it.id }) { n ->
                 Column(Modifier.fillMaxWidth().clickable { open = if (open == n.id) null else n.id }.padding(vertical = 6.dp)) {
                     Text("${n.name} · ${n.role} · ${n.age}", fontWeight = FontWeight.Medium)
                     if (open == n.id) {
-                        Text("${n.gender}, ${n.sexuality}. ${n.background}. Ziel: ${n.goal}${if (n.needsHelp) " (braucht Hilfe)" else ""}", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("${n.gender}, ${n.sexuality}. ${n.background}. Ziel: ${n.goal}${if (n.needsHelp) " (braucht Hilfe)" else ""}", "${n.gender}, ${n.sexuality}. ${n.background}. Goal: ${n.goal}${if (n.needsHelp) " (needs help)" else ""}"), style = MaterialTheme.typography.bodySmall)
                         n.partnerId?.let { Text("Partner: ${byId[it]?.name}", style = MaterialTheme.typography.bodySmall) }
-                        if (n.childrenIds.isNotEmpty()) Text("Kinder: ${n.childrenIds.mapNotNull { byId[it]?.name }.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                        n.pet?.let { Text("Haustier: $it", style = MaterialTheme.typography.bodySmall) }
+                        if (n.childrenIds.isNotEmpty()) Text(tr("Kinder: ${n.childrenIds.mapNotNull { byId[it]?.name }.joinToString()}", "Children: ${n.childrenIds.mapNotNull { byId[it]?.name }.joinToString()}"), style = MaterialTheme.typography.bodySmall)
+                        n.pet?.let { Text(tr("Haustier: $it", "Pet: $it"), style = MaterialTheme.typography.bodySmall) }
                         Text("Skills: ${n.skills.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                        if (n.forSale.isNotEmpty()) Text("Verkauft: ${n.forSale.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                        n.secret?.let { Text("Geheimnis: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
-                        Text("Beziehungen: " + n.relations.take(8).joinToString { "${byId[it.targetId]?.name} (${it.kind})" }, style = MaterialTheme.typography.labelSmall)
+                        if (n.forSale.isNotEmpty()) Text(tr("Verkauft: ${n.forSale.joinToString()}", "Sells: ${n.forSale.joinToString()}"), style = MaterialTheme.typography.bodySmall)
+                        n.secret?.let { Text(tr("Geheimnis: $it", "Secret: $it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
+                        Text(tr("Beziehungen: ", "Relations: ") + n.relations.take(8).joinToString { "${byId[it.targetId]?.name} (${it.kind})" }, style = MaterialTheme.typography.labelSmall)
                     }
                     HorizontalDivider(Modifier.padding(top = 6.dp))
                 }
@@ -89,35 +93,35 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
 
 @Composable
 fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
-    var topic by remember { mutableStateOf("Italienisch – Vokabeln") }
+    var topic by remember { mutableStateOf(tr("Italienisch – Vokabeln", "Italian – vocabulary")) }
     var skill by remember { mutableStateOf("Sprachkenntnisse") }
     var answers by remember { mutableStateOf(listOf<String>()) }
     var result by remember { mutableStateOf<Int?>(null) }
     val q = vm.quiz
-    Scaffolded("Lerneinheiten", back) { pad ->
+    Scaffolded(tr("Lerneinheiten", "Lessons"), back) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             BusyBar(vm)
-            Text("Lerneinheiten erhöhen deinen Skill und bringen Münzen und XP. 4/5 richtig = +1 Skillstufe.", style = MaterialTheme.typography.bodySmall)
+            Text(tr("Lerneinheiten erhöhen deinen Skill und bringen Münzen und XP. 4/5 richtig = +1 Skillstufe.", "Lessons raise your skill and earn coins and XP. 4/5 correct = +1 skill level."), style = MaterialTheme.typography.bodySmall)
             if (q == null) {
-                OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth(), label = { Text("Thema") })
+                OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth(), label = { Text(tr("Thema", "Topic")) })
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ChoiceGroup(Skills.trees.getValue("lernen").map { it.name to it.name }, skill, { skill = it })
+                    ChoiceGroup(Skills.trees.getValue("lernen").map { it.name to label(it.name) }, skill, { skill = it })
                 }
                 Button({ result = null; answers = List(5) { "" }; vm.startQuiz(topic, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text("Einheit starten", style = MaterialTheme.typography.titleMedium) }
-                result?.let { Text("Ergebnis: $it/5 richtig (+${it * 6} Münzen)", Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
+                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text(tr("Einheit starten", "Start lesson"), style = MaterialTheme.typography.titleMedium) }
+                result?.let { Text(tr("Ergebnis: $it/5 richtig (+${it * 6} Münzen)", "Result: $it/5 correct (+${it * 6} coins)"), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
             } else {
                 SectionTitle(q.topic)
                 if (answers.size != q.items.size) answers = List(q.items.size) { "" }
                 q.items.forEachIndexed { i, item ->
                     Text("${i + 1}. ${item.first}", Modifier.padding(top = 8.dp))
                     OutlinedTextField(answers[i], { v -> answers = answers.toMutableList().also { it[i] = v } }, Modifier.fillMaxWidth(), singleLine = true)
-                    if (result != null) Text("Lösung: ${item.second}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    if (result != null) Text(tr("Lösung: ${item.second}", "Answer: ${item.second}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
-                if (result == null) Button({ result = vm.finishQuiz(skill, answers) }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) { Text("Abgeben") }
+                if (result == null) Button({ result = vm.finishQuiz(skill, answers) }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) { Text(tr("Abgeben", "Submit")) }
                 else {
-                    Text("Ergebnis: $result/${q.items.size}", fontWeight = FontWeight.SemiBold)
-                    TextButton({ vm.quiz = null }) { Text("Neue Einheit") }
+                    Text(tr("Ergebnis: $result/${q.items.size}", "Result: $result/${q.items.size}"), fontWeight = FontWeight.SemiBold)
+                    TextButton({ vm.quiz = null }) { Text(tr("Neue Einheit", "New lesson")) }
                 }
             }
         }
@@ -131,24 +135,24 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
     val mine = vm.profile.skills
     Scaffolded("Skilltrees", back) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
-            item { Text("Jeder Skill max. Stufe ${Skills.MAX_LEVEL}. Alle 5 Stufen eine neue Fähigkeit. Für Crossover brauchst du die Skilltrees beider Welten.", style = MaterialTheme.typography.bodySmall) }
+            item { Text(tr("Jeder Skill max. Stufe ${Skills.MAX_LEVEL}. Alle 5 Stufen eine neue Fähigkeit. Für Crossover brauchst du die Skilltrees beider Welten.", "Each skill goes up to level ${Skills.MAX_LEVEL}. A new ability every 5 levels. Crossovers need the skill trees of both worlds."), style = MaterialTheme.typography.bodySmall) }
             Skills.trees.forEach { (world, defs) ->
-                item { SectionTitle(if (world == "lernen") "Lernen" else world.replaceFirstChar { it.uppercase() }) }
+                item { SectionTitle(if (world == "lernen") tr("Lernen", "Learning") else world.replaceFirstChar { it.uppercase() }) }
                 items(defs) { d ->
                     val p = mine.firstOrNull { it.skill == d.name }
                     val lvl = p?.level ?: 0
                     Column(Modifier.padding(vertical = 6.dp)) {
-                        Row { Text(d.name, Modifier.weight(1f), fontWeight = FontWeight.Medium); Text("Lv $lvl/${Skills.MAX_LEVEL}") }
+                        Row { Text(label(d.name), Modifier.weight(1f), fontWeight = FontWeight.Medium); Text("Lv $lvl/${Skills.MAX_LEVEL}") }
                         WavyProgress(lvl / Skills.MAX_LEVEL.toFloat())
-                        Text(d.milestones.mapIndexed { i, m -> if (lvl >= (i + 1) * 5) "✓ $m" else "· $m" }.joinToString("   "), style = MaterialTheme.typography.labelSmall)
-                        Text("Lernen bei: ${d.teachers}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        Text(d.milestones.mapIndexed { i, m -> if (lvl >= (i + 1) * 5) "✓ ${label(m)}" else "· ${label(m)}" }.joinToString("   "), style = MaterialTheme.typography.labelSmall)
+                        Text(tr("Lernen bei: ", "Learn from: ") + label(d.teachers), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
             val extra = mine.filter { Skills.def(it.skill) == null }
             if (extra.isNotEmpty()) {
-                item { SectionTitle("Im Spiel erlernt") }
-                items(extra) { Text("${it.skill}: Lv ${it.level}") }
+                item { SectionTitle(tr("Im Spiel erlernt", "Learned in play")) }
+                items(extra) { Text("${label(it.skill)}: Lv ${it.level}") }
             }
         }
     }
@@ -159,27 +163,27 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
 @Composable
 fun WorldsScreen(vm: AppViewModel, back: () -> Unit) {
     var editing by remember { mutableStateOf<World?>(null) }
-    Scaffolded("Welten & Quellen", back, actions = {
-        IconButton({ editing = World() }) { Icon(Icons.Default.Add, "Neue Welt") }
+    Scaffolded(tr("Welten & Quellen", "Worlds & sources"), back, actions = {
+        IconButton({ editing = World() }) { Icon(Icons.Default.Add, tr("Neue Welt", "New world")) }
     }) { pad ->
         val e = editing
         if (e != null) {
             Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
                 var w by remember(e.id) { mutableStateOf(e) }
                 OutlinedTextField(w.name, { w = w.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Name") })
-                OutlinedTextField(w.genre, { w = w.copy(genre = it) }, Modifier.fillMaxWidth(), label = { Text("Genre/Ton") })
-                OutlinedTextField(w.lore, { w = w.copy(lore = it) }, Modifier.fillMaxWidth(), label = { Text("Weltbibel / Quellen-Auszüge / Backgroundstory") }, minLines = 10)
-                Text("Der Erzähler nutzt NUR diesen Text als Quelle – keine spontane Internet-Recherche.", style = MaterialTheme.typography.labelSmall)
+                OutlinedTextField(w.genre, { w = w.copy(genre = it) }, Modifier.fillMaxWidth(), label = { Text(tr("Genre/Ton", "Genre/tone")) })
+                OutlinedTextField(w.lore, { w = w.copy(lore = it) }, Modifier.fillMaxWidth(), label = { Text(tr("Weltbibel / Quellen-Auszüge / Backgroundstory", "World bible / source excerpts / background story")) }, minLines = 10)
+                Text(tr("Der Erzähler nutzt NUR diesen Text als Quelle – keine spontane Internet-Recherche.", "The narrator uses ONLY this text as a source – no spontaneous web research."), style = MaterialTheme.typography.labelSmall)
                 Row {
-                    TextButton({ editing = null }) { Text("Abbrechen") }
-                    Button({ if (w.name.isNotBlank()) { vm.saveWorld(w); editing = null } }) { Text("Speichern") }
+                    TextButton({ editing = null }) { Text(tr("Abbrechen", "Cancel")) }
+                    Button({ if (w.name.isNotBlank()) { vm.saveWorld(w); editing = null } }) { Text(tr("Speichern", "Save")) }
                 }
             }
         } else LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             items(vm.worlds) { w ->
                 Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable(enabled = !w.builtIn) { editing = w }) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(w.name + if (w.builtIn) " (eingebaut)" else "", fontWeight = FontWeight.SemiBold)
+                        Text(w.name + if (w.builtIn) tr(" (eingebaut)", " (built-in)") else "", fontWeight = FontWeight.SemiBold)
                         Text(w.genre, style = MaterialTheme.typography.bodySmall)
                         Text(w.lore.take(160) + "…", style = MaterialTheme.typography.labelSmall)
                     }
@@ -200,39 +204,41 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     Scaffolded("System", back) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            SectionTitle("Aussehen")
-            ChoiceGroup(listOf("system" to "System", "light" to "Hell", "dark" to "Dunkel"), s.themeMode, { m -> vm.updateSettings { it.copy(themeMode = m) } })
-            SwitchRow("Farben vom Hintergrundbild (Material You)", s.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
+            SectionTitle(tr("Sprache", "Language"))
+            ChoiceGroup(listOf(false to "Deutsch", true to "English"), Lang.en, { vm.setLanguage(it) })
+            SectionTitle(tr("Aussehen", "Appearance"))
+            ChoiceGroup(listOf("system" to "System", "light" to tr("Hell", "Light"), "dark" to tr("Dunkel", "Dark")), s.themeMode, { m -> vm.updateSettings { it.copy(themeMode = m) } })
+            SwitchRow(tr("Farben vom Hintergrundbild (Material You)", "Colours from the wallpaper (Material You)"), s.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
             ProvidersSection(vm)
-            SectionTitle("Antworten")
-            Text("Antworttiefe (nur Claude)", style = MaterialTheme.typography.labelMedium)
-            ChoiceGroup(listOf("low" to "Schnell", "medium" to "Normal", "high" to "Gründlich"), s.effort, { k -> vm.updateSettings { it.copy(effort = k) } })
-            SwitchRow("Multi-KI-Pipeline (Drehbuch → Autor → Stil/Abgleich, 3 Aufrufe)", s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
-            SwitchRow("Datensparmodus (kürzere Antworten)", s.dataSaver) { v -> vm.updateSettings { it.copy(dataSaver = v) } }
+            SectionTitle(tr("Antworten", "Replies"))
+            Text(tr("Antworttiefe (nur Claude)", "Reply depth (Claude only)"), style = MaterialTheme.typography.labelMedium)
+            ChoiceGroup(listOf("low" to tr("Schnell", "Fast"), "medium" to "Normal", "high" to tr("Gründlich", "Thorough")), s.effort, { k -> vm.updateSettings { it.copy(effort = k) } })
+            SwitchRow(tr("Multi-KI-Pipeline (Drehbuch → Autor → Stil/Abgleich, 3 Aufrufe)", "Multi-AI pipeline (script → author → style/review, 3 calls)"), s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
+            SwitchRow(tr("Datensparmodus (kürzere Antworten)", "Data saver (shorter replies)"), s.dataSaver) { v -> vm.updateSettings { it.copy(dataSaver = v) } }
 
             SectionTitle("Filter")
-            Text("Altersfreigabe", style = MaterialTheme.typography.labelMedium)
+            Text(tr("Altersfreigabe", "Age rating"), style = MaterialTheme.typography.labelMedium)
             ChoiceGroup(listOf(12, 16, 18).map { it to "FSK $it" }, f.fsk, { a -> filt { it.copy(fsk = a) } })
-            Text("Romantik", style = MaterialTheme.typography.labelMedium)
-            ChoiceGroup(listOf(0 to "Keine", 1 to "Flirt", 2 to "Romantik"), f.romance, { i -> filt { it.copy(romance = i) } })
-            Text("Romantik blendet bei Intimität ab (Fade-to-black).", style = MaterialTheme.typography.labelSmall)
-            LabeledSlider("Gewalt (0 keine – 3 drastisch)", f.violence, 0, 3) { v -> filt { it.copy(violence = v) } }
-            SwitchRow("Blut", f.blood) { v -> filt { it.copy(blood = v) } }
-            SwitchRow("Organe / Gore", f.gore) { v -> filt { it.copy(gore = v) } }
-            SwitchRow("Beleidigungen", f.insults) { v -> filt { it.copy(insults = v) } }
-            SwitchRow("Selbstgeschriebene Antworten", f.freeText) { v -> filt { it.copy(freeText = v) } }
-            SwitchRow("Crossover zwischen Welten", f.crossover) { v -> filt { it.copy(crossover = v) } }
-            LabeledSlider("Zeitfenster der Weltgeschichte (Jahre)", f.timeWindowYears, 50, 150) { v -> filt { it.copy(timeWindowYears = v) } }
+            Text(tr("Romantik", "Romance"), style = MaterialTheme.typography.labelMedium)
+            ChoiceGroup(listOf(0 to tr("Keine", "None"), 1 to "Flirt", 2 to tr("Romantik", "Romance")), f.romance, { i -> filt { it.copy(romance = i) } })
+            Text(tr("Romantik blendet bei Intimität ab (Fade-to-black).", "Romance fades to black at intimate moments."), style = MaterialTheme.typography.labelSmall)
+            LabeledSlider(tr("Gewalt (0 keine – 3 drastisch)", "Violence (0 none – 3 graphic)"), f.violence, 0, 3) { v -> filt { it.copy(violence = v) } }
+            SwitchRow(tr("Blut", "Blood"), f.blood) { v -> filt { it.copy(blood = v) } }
+            SwitchRow(tr("Organe / Gore", "Organs / gore"), f.gore) { v -> filt { it.copy(gore = v) } }
+            SwitchRow(tr("Beleidigungen", "Insults"), f.insults) { v -> filt { it.copy(insults = v) } }
+            SwitchRow(tr("Selbstgeschriebene Antworten", "Write your own replies"), f.freeText) { v -> filt { it.copy(freeText = v) } }
+            SwitchRow(tr("Crossover zwischen Welten", "Crossover between worlds"), f.crossover) { v -> filt { it.copy(crossover = v) } }
+            LabeledSlider(tr("Zeitfenster der Weltgeschichte (Jahre)", "World history time window (years)"), f.timeWindowYears, 50, 150) { v -> filt { it.copy(timeWindowYears = v) } }
 
-            SectionTitle("Benachrichtigungen")
+            SectionTitle(tr("Benachrichtigungen", "Notifications"))
             NotificationSettings(vm)
 
-            SectionTitle("Privatsphäre")
-            Text(if (s.pinHash != null) "Startbildschirm ist mit Code gesichert." else "Kein Code gesetzt.", style = MaterialTheme.typography.bodySmall)
+            SectionTitle(tr("Privatsphäre", "Privacy"))
+            Text(if (s.pinHash != null) tr("Startbildschirm ist mit Code gesichert.", "Start screen is protected with a code.") else tr("Kein Code gesetzt.", "No code set."), style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(pin, { pin = it.filter(Char::isDigit) }, Modifier.weight(1f), placeholder = { Text("Neuer Code (min. 4)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                TextButton({ vm.setPin(pin); pin = "" }, enabled = pin.length >= 4) { Text("Setzen") }
-                TextButton({ vm.setPin(null) }) { Text("Entfernen") }
+                OutlinedTextField(pin, { pin = it.filter(Char::isDigit) }, Modifier.weight(1f), placeholder = { Text(tr("Neuer Code (min. 4)", "New code (min. 4)")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                TextButton({ vm.setPin(pin); pin = "" }, enabled = pin.length >= 4) { Text(tr("Setzen", "Set")) }
+                TextButton({ vm.setPin(null) }) { Text(tr("Entfernen", "Remove")) }
             }
             Spacer(Modifier.height(40.dp))
         }

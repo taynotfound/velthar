@@ -26,3 +26,6 @@
 -dontwarn com.google.auto.value.**
 -dontwarn javax.annotation.**
 -dontwarn com.google.errorprone.annotations.**
+# MediaPipe logs through Flogger, which loads its backend by class name; renaming it breaks ImageGenerator's static init.
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**

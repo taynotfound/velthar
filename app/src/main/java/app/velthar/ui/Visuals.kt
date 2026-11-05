@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
+
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -110,7 +112,7 @@ fun WizardFrame(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClose) { Icon(Icons.Default.Close, "Schließen") }
+            IconButton(onClose) { Icon(Icons.Default.Close, tr("Schließen", "Close")) }
             LinearWavyProgressIndicator(progress = { (index + 1f) / pages.size }, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
             Text("${index + 1}/${pages.size}", style = MaterialTheme.typography.labelLargeEmphasized)
@@ -147,7 +149,7 @@ fun WizardFrame(
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (index > 0) {
                 FilledTonalIconButton({ go(index - 1) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back"))
                 }
                 Spacer(Modifier.width(12.dp))
             }
@@ -156,7 +158,7 @@ fun WizardFrame(
                 enabled = !isLast || canFinish,
                 shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 56.dp),
             ) {
-                Text(if (isLast) finishLabel else "Weiter", style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(if (isLast) finishLabel else tr("Weiter", "Next"), style = MaterialTheme.typography.titleMediumEmphasized)
                 if (!isLast) { Spacer(Modifier.width(8.dp)); Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }
             }
         }

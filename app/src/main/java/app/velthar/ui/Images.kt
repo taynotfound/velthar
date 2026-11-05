@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
+
 import android.graphics.BitmapFactory
 import androidx.compose.animation.*
 import androidx.compose.foundation.Image
@@ -110,14 +112,14 @@ fun FullscreenImage(name: String, caption: String, onDismiss: () -> Unit) {
 fun GalleryScreen(vm: AppViewModel, back: () -> Unit) {
     val items = remember(vm.imageVersion, vm.profile) { vm.gallery() }
     var open by remember { mutableStateOf<Pair<String, String>?>(null) }
-    Scaffolded("Bilder & Erinnerungen", back) { pad ->
+    Scaffolded(tr("Bilder & Erinnerungen", "Pictures & memories"), back) { pad ->
         if (items.isEmpty()) Column(Modifier.padding(pad).fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
             Box(Modifier.size(96.dp).clip(MaterialShapes.Flower.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Brush, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
             }
-            Text("Noch keine Bilder", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(top = 16.dp))
-            Text("Male im Chat oder in einer Story eine Szene (Pinsel oben rechts) oder ein Porträt beim Begleiter.",
+            Text(tr("Noch keine Bilder", "No pictures yet"), style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(top = 16.dp))
+            Text(tr("Male im Chat oder in einer Story eine Szene (Pinsel oben rechts) oder ein Porträt beim Begleiter.", "Paint a scene in a chat or story (brush at the top right) or a portrait on a companion."),
                 style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         } else LazyVerticalGrid(GridCells.Fixed(2), Modifier.padding(pad).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -140,37 +142,37 @@ fun GalleryScreen(vm: AppViewModel, back: () -> Unit) {
 @Composable
 fun ImageModelSetup(vm: AppViewModel) {
     val p = ImageGen.PRESET
-    Text("🎨 Bilder auf dem Handy", style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(top = 12.dp))
-    Text("Porträts deiner Begleiter und Bilder von Szenen – offline mit Stable Diffusion 1.5.", style = MaterialTheme.typography.bodySmall)
+    Text(tr("🎨 Bilder auf dem Handy", "🎨 Pictures on the phone"), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(top = 12.dp))
+    Text(tr("Porträts deiner Begleiter und Bilder von Szenen – offline mit Stable Diffusion 1.5.", "Portraits of your companions and pictures of scenes – offline with Stable Diffusion 1.5."), style = MaterialTheme.typography.bodySmall)
     val dl = vm.downloads.firstOrNull { it.file == p.file }
     when {
-        !vm.imageCapable -> Text("Dein Handy ist dafür leider zu schwach (braucht ca. 8 GB RAM und einen 64-Bit-Chip).",
+        !vm.imageCapable -> Text(tr("Dein Handy ist dafür leider zu schwach (braucht ca. 8 GB RAM und einen 64-Bit-Chip).", "Sorry, your phone is too weak for this (needs about 8 GB RAM and a 64-bit chip)."),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
         vm.imageInstall != null -> {
-            Text("Entpacke Bildmodell … ${((vm.imageInstall ?: 0f) * 100).toInt()} %", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Entpacke Bildmodell … ${((vm.imageInstall ?: 0f) * 100).toInt()} %", "Unpacking image model … ${((vm.imageInstall ?: 0f) * 100).toInt()} %"), style = MaterialTheme.typography.labelLarge)
             WavyProgress(vm.imageInstall ?: 0f)
         }
         vm.imageReady -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Installiert", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                TextButton({ vm.deleteImageModel() }) { Text("Löschen") }
+                Text(tr("Installiert", "Installed"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                TextButton({ vm.deleteImageModel() }) { Text(tr("Löschen", "Delete")) }
             }
-            Text("Qualität", style = MaterialTheme.typography.labelLarge)
-            ChoiceGroup(listOf(10 to "Schnell", 20 to "Gut", 30 to "Beste"), vm.data.settings.imageSteps, { s -> vm.updateSettings { it.copy(imageSteps = s) } })
+            Text(tr("Qualität", "Quality"), style = MaterialTheme.typography.labelLarge)
+            ChoiceGroup(listOf(10 to tr("Schnell", "Fast"), 20 to tr("Gut", "Good"), 30 to tr("Beste", "Best")), vm.data.settings.imageSteps, { s -> vm.updateSettings { it.copy(imageSteps = s) } })
         }
         dl != null -> {
             Text(dl.label, style = MaterialTheme.typography.labelLarge)
             WavyProgress(dl.progress)
             Row {
-                if (dl.waitingForWifi) TextButton({ vm.downloadNowOverMobile(dl.file) }) { Text("Über mobile Daten") }
+                if (dl.waitingForWifi) TextButton({ vm.downloadNowOverMobile(dl.file) }) { Text(tr("Über mobile Daten", "Over mobile data")) }
                 Spacer(Modifier.weight(1f))
-                TextButton({ vm.cancelDownload(dl.file) }) { Text("Abbrechen") }
+                TextButton({ vm.cancelDownload(dl.file) }) { Text(tr("Abbrechen", "Cancel")) }
             }
         }
         else -> Button({ vm.requestDownload(p) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 6.dp)) {
-            Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp)); Text("Bildmodell laden (${"%.1f".format(p.sizeGb)} GB)")
+            Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp)); Text(tr("Bildmodell laden (${"%.1f".format(p.sizeGb)} GB)", "Download image model (${"%.1f".format(p.sizeGb)} GB)"))
         }
     }
 }

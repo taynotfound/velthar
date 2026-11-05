@@ -4,6 +4,8 @@ import app.velthar.data.*
 import app.velthar.game.Skills
 
 object Prompts {
+    /** Reply language named inside the (German) system prompts. */
+    val LANG: String get() = if (Lang.en) "Englisch" else "Deutsch"
 
     val VELTHAR_LORE = """
 VELTHAR – DIE SCHÖNHEIT HAT ZÄHNE. Ein alter Kontinent, durchzogen von einer rätselhaften kosmischen Struktur, die viele Kulturen "Weltenbaum" nennen. Ruinen sind älter als ihre Erbauer, Wälder verschieben ihre Grenzen, Flüsse verschwinden und tauchen anderswo wieder auf. Steampunk-Ästhetik (Zahnräder, Messing, Glockenwerke, Wasserkraft, seltene teure Dampfmaschinen) OHNE moderne Technik: keine Computer, Fahrzeuge, Feuerwaffen moderner Art, keine Elektrizität als Massenware.
@@ -15,9 +17,9 @@ ARCHITEKTUR: Wurzelhallen, Glockenfestungen (Klang-Nachrichten), Salzpaläste, S
 GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsche Anrede kann Streit auslösen. Flirt vermittelt Kultur und Sprache.
 """.trimIndent()
 
-    val BUILTIN_WORLDS = listOf(
-        World(id = "velthar", name = "Velthar", genre = "Dark Fantasy / Steampunk ohne Moderne", lore = VELTHAR_LORE, builtIn = true),
-        World(id = "frei", name = "Freie Welt", genre = "Vom Spieler bestimmt", lore = "Die Welt entsteht aus dem Szenario des Spielers. Halte sie dennoch konsistent.", builtIn = true),
+    val BUILTIN_WORLDS get() = listOf(
+        World(id = "velthar", name = "Velthar", genre = tr("Dark Fantasy / Steampunk ohne Moderne", "Dark fantasy / steampunk without modern tech"), lore = VELTHAR_LORE, builtIn = true),
+        World(id = "frei", name = tr("Freie Welt", "Free world"), genre = tr("Vom Spieler bestimmt", "Defined by the player"), lore = "Die Welt entsteht aus dem Szenario des Spielers. Halte sie dennoch konsistent.", builtIn = true),
     )
 
     /** Content rules derived from the player's filter settings. */
@@ -64,7 +66,7 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
     }
 
     fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
-Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf Deutsch.
+Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
 ${characterSheet(c, dynamic = false)}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 ${preferenceBlock(profile.prefs)}
@@ -74,7 +76,7 @@ Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affect
 """.trim()
 
     fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?): String = """
-Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf Deutsch. Fasse dich kurz.
+Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf $LANG. Fasse dich kurz.
 ERZÄHLSTIMME: direkt, zynisch, frech, schwarzhumorig, verspielt, bildhaft, gelegentlich latent erotisch (im Rahmen der Inhaltsregeln), fähig zu echter Zärtlichkeit und abruptem Horror. Humor aus Situation, nicht in jedem Satz.
 WELT: ${world.name} – ${world.genre}
 ${world.lore}
@@ -96,7 +98,7 @@ HARTE SPIELREGELN (Overseer-Regeln):
 - Stirbt ein Begleiter, bleiben seine Erinnerungen, die Story geht weiter.
 FORMAT JEDER ANTWORT:
 1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
-2) Danach 3 Zeilen, jede beginnend mit "OPTION: " – kurze mögliche nächste Handlungen.
+2) Danach 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG) – kurze mögliche nächste Handlungen.
 3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: location, time, weather, health, gold, inventory (komplette Liste), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()
 
@@ -118,36 +120,36 @@ $context
 
     // ---------------- Questions ----------------
 
-    val ONBOARDING_QUESTIONS = listOf(
-        "Wie würdest du dich in drei Worten beschreiben?",
-        "Bist du eher introvertiert oder extrovertiert – und wann ändert sich das?",
-        "Was bedeutet Liebe für dich?",
-        "Was hast du aus vergangenen Beziehungen mitgenommen?",
-        "Gibt es Erlebnisse aus früheren Beziehungen, die du gern wieder erleben würdest?",
-        "Welche Charaktere aus Büchern, Filmen oder Spielen findest du am coolsten – und warum?",
-        "Welche fiktiven Charaktere findest du am anziehendsten?",
-        "Welche Figur hättest du gern als besten Freund?",
-        "Suchst du hier eher Abenteuer, Nähe, Zuhören, Lernen oder Nervenkitzel?",
-        "Wie direkt darf eine Figur mit dir umgehen?",
+    val ONBOARDING_QUESTIONS get() = listOf(
+        tr("Wie würdest du dich in drei Worten beschreiben?", "How would you describe yourself in three words?"),
+        tr("Bist du eher introvertiert oder extrovertiert – und wann ändert sich das?", "Are you more introverted or extroverted – and when does that change?"),
+        tr("Was bedeutet Liebe für dich?", "What does love mean to you?"),
+        tr("Was hast du aus vergangenen Beziehungen mitgenommen?", "What did you take away from past relationships?"),
+        tr("Gibt es Erlebnisse aus früheren Beziehungen, die du gern wieder erleben würdest?", "Are there moments from past relationships you'd love to experience again?"),
+        tr("Welche Charaktere aus Büchern, Filmen oder Spielen findest du am coolsten – und warum?", "Which characters from books, films or games do you find coolest – and why?"),
+        tr("Welche fiktiven Charaktere findest du am anziehendsten?", "Which fictional characters do you find most attractive?"),
+        tr("Welche Figur hättest du gern als besten Freund?", "Which character would you like as your best friend?"),
+        tr("Suchst du hier eher Abenteuer, Nähe, Zuhören, Lernen oder Nervenkitzel?", "Are you here more for adventure, closeness, being listened to, learning or thrills?"),
+        tr("Wie direkt darf eine Figur mit dir umgehen?", "How direct may a character be with you?"),
     )
 
-    val DAILY_PREF_QUESTIONS = listOf(
-        "Sanfte Annäherung oder direkter Überfall – was reizt dich heute mehr?",
-        "Welche Eigenschaft macht eine Figur für dich unwiderstehlich?",
-        "Lieber necken oder geneckt werden?",
-        "Welche Stimmung soll dein nächster Chat haben?",
-        "Was ist ein No-Go bei einer Figur?",
-        "Welcher Duft erinnert dich an etwas Schönes?",
-        "Wer soll den ersten Schritt machen – du oder die Figur?",
+    val DAILY_PREF_QUESTIONS get() = listOf(
+        tr("Sanfte Annäherung oder direkter Überfall – was reizt dich heute mehr?", "Gentle approach or sudden ambush – what tempts you more today?"),
+        tr("Welche Eigenschaft macht eine Figur für dich unwiderstehlich?", "Which trait makes a character irresistible to you?"),
+        tr("Lieber necken oder geneckt werden?", "Rather tease or be teased?"),
+        tr("Welche Stimmung soll dein nächster Chat haben?", "What mood should your next chat have?"),
+        tr("Was ist ein No-Go bei einer Figur?", "What's a no-go in a character?"),
+        tr("Welcher Duft erinnert dich an etwas Schönes?", "Which scent reminds you of something lovely?"),
+        tr("Wer soll den ersten Schritt machen – du oder die Figur?", "Who should make the first move – you or the character?"),
     )
-    val DAILY_RPG_QUESTIONS = listOf(
-        "Welche Region Velthars würdest du als nächstes erkunden?",
-        "Lieber Schwert, Rune oder Silberzunge?",
-        "Würdest du einen Pakt eingehen, wenn der Preis eine Erinnerung ist?",
-        "Welches niedliche Monster würdest du als Begleiter wählen?",
-        "Rettest du lieber ein Dorf oder einen einzelnen Freund?",
-        "Was soll ein Händler unbedingt nicht haben?",
-        "Lieber Taktik oder Chaos?",
+    val DAILY_RPG_QUESTIONS get() = listOf(
+        tr("Welche Region Velthars würdest du als nächstes erkunden?", "Which region of Velthar would you explore next?"),
+        tr("Lieber Schwert, Rune oder Silberzunge?", "Sword, rune or silver tongue?"),
+        tr("Würdest du einen Pakt eingehen, wenn der Preis eine Erinnerung ist?", "Would you make a pact if the price were a memory?"),
+        tr("Welches niedliche Monster würdest du als Begleiter wählen?", "Which cute monster would you pick as a companion?"),
+        tr("Rettest du lieber ein Dorf oder einen einzelnen Freund?", "Would you rather save a village or a single friend?"),
+        tr("Was soll ein Händler unbedingt nicht haben?", "What should a merchant absolutely not have?"),
+        tr("Lieber Taktik oder Chaos?", "Tactics or chaos?"),
     )
 
     val EXPERIENCES = listOf("Romantik", "Machtspiel (Dom/Sub)", "Freundschaft", "Abenteuer", "Mentoring", "Flirt", "Zuneigung", "Zuhören", "Reden", "Horror", "Intrige")

@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.tr
+
 import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
@@ -8,10 +10,11 @@ import android.os.Build
 import android.os.StatFs
 
 /** What an AI call is for. Decides which provider is tried first. */
-enum class Role(val label: String) {
-    MAIN("Hauptantworten (Chat & Erzähler)"),
-    HELPER("Helfer (Drehbuch, Abgleich, Charakter-Generator, Lerneinheiten)"),
-    UTILITY("Zusammenfassungen & Erinnerungen"),
+enum class Role(private val de: String, private val en: String) {
+    MAIN("Hauptantworten (Chat & Erzähler)", "Main replies (chat & narrator)"),
+    HELPER("Helfer (Drehbuch, Abgleich, Charakter-Generator, Lerneinheiten)", "Helpers (script, review, character generator, lessons)"),
+    UTILITY("Zusammenfassungen & Erinnerungen", "Summaries & memories");
+    val label: String get() = tr(de, en)
 }
 
 data class DeviceInfo(
@@ -26,11 +29,12 @@ data class DeviceInfo(
     val unmetered: Boolean,
 )
 
-enum class Tier(val label: String) {
-    NONE("Kein On-Device-KI möglich"),
-    SMALL("Kleine KI möglich"),
-    MEDIUM("Mittlere KI möglich"),
-    LARGE("Große KI möglich"),
+enum class Tier(private val de: String, private val en: String) {
+    NONE("Kein On-Device-KI möglich", "No on-device AI possible"),
+    SMALL("Kleine KI möglich", "Small AI possible"),
+    MEDIUM("Mittlere KI möglich", "Medium AI possible"),
+    LARGE("Große KI möglich", "Large AI possible");
+    val label: String get() = tr(de, en)
 }
 
 object DeviceCheck {
@@ -82,6 +86,6 @@ object DeviceCheck {
         LocalModels.PRESETS.filter { it.kind == "llm" && fits(it, d) }.maxByOrNull { it.minRamGb }
 
     fun summary(d: DeviceInfo): String =
-        "${d.model} · RAM ${"%.1f".format(d.totalRamGb)} GB · frei ${"%.1f".format(d.freeStorageGb)} GB · " +
-            (if (d.arm64) "64-Bit-ARM" else "kein 64-Bit-ARM") + " · ${d.cores} Kerne · Android-API ${d.sdk}"
+        "${d.model} · RAM ${"%.1f".format(d.totalRamGb)} GB · " + tr("frei", "free") + " ${"%.1f".format(d.freeStorageGb)} GB · " +
+            (if (d.arm64) "64-bit ARM" else tr("kein 64-Bit-ARM", "no 64-bit ARM")) + " · ${d.cores} " + tr("Kerne", "cores") + " · Android API ${d.sdk}"
 }

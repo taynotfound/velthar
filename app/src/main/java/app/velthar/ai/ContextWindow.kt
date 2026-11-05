@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.tr
+
 import app.velthar.data.ChatMessage
 
 /**
@@ -26,7 +28,7 @@ object ContextWindow {
     fun dynamic(summary: String, extra: String?): String? =
         listOfNotNull(summary.takeIf { it.isNotBlank() }?.let { "BISHER GESCHEHEN: $it" }, extra).joinToString(" | ").ifBlank { null }
 
-    const val SUMMARY_SYSTEM = "Du fasst Rollenspiel-Verläufe zusammen. Schreibe auf Deutsch maximal 120 Wörter. " +
+    val SUMMARY_SYSTEM get() = "Du fasst Rollenspiel-Verläufe zusammen. Schreibe auf ${Prompts.LANG} maximal 120 Wörter. " +
         "Behalte nur Fakten, die später wichtig sind: Namen, Orte, Versprechen, Geheimnisse, Gegenstände, Beziehungsstand, offene Fragen. Keine Wertung, kein Stil."
 
     fun summaryPrompt(oldSummary: String, msgs: List<ChatMessage>): String =

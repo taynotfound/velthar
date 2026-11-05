@@ -1,5 +1,8 @@
 package app.velthar.ui
 
+import app.velthar.data.label
+import app.velthar.data.tr
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,7 +53,7 @@ fun LockScreen(vm: AppViewModel) {
         }
         Spacer(Modifier.height(20.dp))
         Text("Velthar", style = MaterialTheme.typography.displayMediumEmphasized)
-        Text("Die Schönheit hat Zähne.", color = MaterialTheme.colorScheme.secondary)
+        Text(tr("Die Schönheit hat Zähne.", "Beauty has teeth."), color = MaterialTheme.colorScheme.secondary)
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
             pin, { pin = it; wrong = false }, label = { Text("Code") }, singleLine = true,
@@ -58,16 +61,16 @@ fun LockScreen(vm: AppViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), isError = wrong,
         )
         Spacer(Modifier.height(12.dp))
-        Button({ wrong = !vm.tryUnlock(pin) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) { Text("Entsperren", style = MaterialTheme.typography.titleMedium) }
+        Button({ wrong = !vm.tryUnlock(pin) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) { Text(tr("Entsperren", "Unlock"), style = MaterialTheme.typography.titleMedium) }
     }
 }
 
-private val MASCOT_TIPS = listOf(
-    "Pip räuspert sich: »Ein Geschenk in Velthar ist selten nur ein Geschenk. Lies erst das Kleingedruckte.«",
-    "Pip zupft an deinem Ärmel: »Der Händler hat nicht alles. Wirklich nicht. Hör auf zu fragen.«",
-    "Pip: »Lerneinheiten bringen Münzen. Und Bildung. Hauptsächlich Münzen.«",
-    "Pip, streng: »Benimm dich bei der Runenmeisterin. Oder zumindest… stilvoll.«",
-    "Pip: »Ein niedliches Tier ist keine Sicherheitsgarantie. Ich zum Beispiel beiße.«",
+private val MASCOT_TIPS get() = listOf(
+    tr("Pip räuspert sich: »Ein Geschenk in Velthar ist selten nur ein Geschenk. Lies erst das Kleingedruckte.«", "Pip clears his throat: “A gift in Velthar is rarely just a gift. Read the fine print first.”"),
+    tr("Pip zupft an deinem Ärmel: »Der Händler hat nicht alles. Wirklich nicht. Hör auf zu fragen.«", "Pip tugs at your sleeve: “The merchant doesn't have everything. Really not. Stop asking.”"),
+    tr("Pip: »Lerneinheiten bringen Münzen. Und Bildung. Hauptsächlich Münzen.«", "Pip: “Lessons bring coins. And education. Mostly coins.”"),
+    tr("Pip, streng: »Benimm dich bei der Runenmeisterin. Oder zumindest… stilvoll.«", "Pip, sternly: “Behave around the rune mistress. Or at least… with style.”"),
+    tr("Pip: »Ein niedliches Tier ist keine Sicherheitsgarantie. Ich zum Beispiel beiße.«", "Pip: “A cute animal is no guarantee of safety. I, for one, bite.”"),
 )
 
 /** Calm start page: what matters now, one tap to continue. Navigation lives in the bottom tabs. */
@@ -78,16 +81,16 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
     var showDaily by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
-        Text("Hallo, ${p.name}", style = MaterialTheme.typography.displaySmallEmphasized)
+        Text(tr("Hallo, ${p.name}", "Hello, ${p.name}"), style = MaterialTheme.typography.displaySmallEmphasized)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconPill(Icons.Default.Toll, "${p.coins}", "Münzen")
-            IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", "Freinachrichten heute")
+            IconPill(Icons.Default.Toll, "${p.coins}", tr("Münzen", "Coins"))
+            IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", tr("Freinachrichten heute", "Free messages today"))
             IconPill(Icons.Default.Star, "Lv ${p.level}", "Level")
         }
 
         // Only what needs attention right now.
         if (!vm.anyProviderReady) {
-            AttentionCard(Icons.Default.Bolt, "KI einrichten", "Kostenlos mit OpenRouter oder direkt auf dem Handy.", cs.errorContainer, cs.onErrorContainer) { go(Screen.Settings) }
+            AttentionCard(Icons.Default.Bolt, tr("KI einrichten", "Set up AI"), tr("Kostenlos mit OpenRouter oder direkt auf dem Handy.", "Free with OpenRouter or right on the phone."), cs.errorContainer, cs.onErrorContainer) { go(Screen.Settings) }
         }
         vm.downloads.firstOrNull()?.let { d ->
             DownloadCard(vm, d)
@@ -98,20 +101,20 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
         val lastStory = p.stories.maxByOrNull { it.lastPlayed }
         val chatTime = lastChat?.messages?.last()?.time ?: 0L
         val storyTime = lastStory?.lastPlayed ?: 0L
-        SectionTitle("Weitermachen")
+        SectionTitle(tr("Weitermachen", "Continue"))
         when {
             lastChat != null && chatTime >= storyTime -> vm.character(lastChat.characterId)?.let { c ->
                 ContinueCard(MaterialShapes.Cookie9Sided, c.name.take(1), c.name, lastChat.messages.last().text.replace("*", "").take(90), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Chat(c.id)) }
             }
             lastStory != null -> ContinueCard(MaterialShapes.Clover4Leaf, "📖", lastStory.title, lastStory.state.location.ifBlank { lastStory.genre }, cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Play(lastStory.id)) }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StartCard(Modifier.weight(1f), MaterialShapes.Cookie9Sided, Icons.Default.PersonAdd, "Begleiter erschaffen", cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.CompanionWizard()) }
-                StartCard(Modifier.weight(1f), MaterialShapes.Clover4Leaf, Icons.Default.AutoStories, "Story starten", cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.NewStory) }
+                StartCard(Modifier.weight(1f), MaterialShapes.Cookie9Sided, Icons.Default.PersonAdd, tr("Begleiter erschaffen", "Create companion"), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.CompanionWizard()) }
+                StartCard(Modifier.weight(1f), MaterialShapes.Clover4Leaf, Icons.Default.AutoStories, tr("Story starten", "Start story"), cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.NewStory) }
             }
         }
 
         if (vm.dailyQuestionsPending) {
-            AttentionCard(Icons.Default.QuestionAnswer, "2 Tagesfragen warten", "Eine Minute, +20 Münzen.", cs.primaryContainer, cs.onPrimaryContainer) { showDaily = true }
+            AttentionCard(Icons.Default.QuestionAnswer, tr("2 Tagesfragen warten", "2 daily questions waiting"), tr("Eine Minute, +20 Münzen.", "One minute, +20 coins."), cs.primaryContainer, cs.onPrimaryContainer) { showDaily = true }
         }
 
         Row(Modifier.padding(top = 20.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -160,15 +163,15 @@ private fun DownloadCard(vm: AppViewModel, d: app.velthar.ai.DownloadStatus) {
                 Icon(Icons.Default.Download, null)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (d.file == app.velthar.ai.ImageGen.PRESET.file) "Bildmodell fürs Handy" else "KI-Modell fürs Handy", style = MaterialTheme.typography.titleMediumEmphasized)
-                    Text(d.label.ifBlank { "Wird vorbereitet …" }, style = MaterialTheme.typography.bodyMedium)
+                    Text(if (d.file == app.velthar.ai.ImageGen.PRESET.file) tr("Bildmodell fürs Handy", "Image model for the phone") else tr("KI-Modell fürs Handy", "AI model for the phone"), style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(d.label.ifBlank { tr("Wird vorbereitet …", "Preparing …") }, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             WavyProgress(d.progress)
             Row {
-                if (d.waitingForWifi || d.bytes == 0L) TextButton({ vm.downloadNowOverMobile(d.file) }) { Text("Über mobile Daten") }
+                if (d.waitingForWifi || d.bytes == 0L) TextButton({ vm.downloadNowOverMobile(d.file) }) { Text(tr("Über mobile Daten", "Over mobile data")) }
                 Spacer(Modifier.weight(1f))
-                TextButton({ vm.cancelDownload(d.file) }) { Text("Abbrechen") }
+                TextButton({ vm.cancelDownload(d.file) }) { Text(tr("Abbrechen", "Cancel")) }
             }
         }
     }
@@ -186,7 +189,7 @@ private fun ContinueCard(shape: RoundedPolygon, initial: String, title: String, 
                 Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
                 Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FilledIconButton(onClick, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Default.PlayArrow, "Weiter") }
+            FilledIconButton(onClick, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Default.PlayArrow, tr("Weiter", "Next")) }
         }
     }
 }
@@ -212,22 +215,22 @@ private fun DailyQuestionsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Text("🦉", fontSize = 28.sp) },
-        title = { Text("Frage ${step + 1} von 2", style = MaterialTheme.typography.titleLargeEmphasized) },
+        title = { Text(tr("Frage ${step + 1} von 2", "Question ${step + 1} of 2"), style = MaterialTheme.typography.titleLargeEmphasized) },
         text = {
             Column {
                 Text(if (step == 0) q1 else q2, style = MaterialTheme.typography.bodyLarge)
                 OutlinedTextField(if (step == 0) a1 else a2, { if (step == 0) a1 = it else a2 = it },
-                    Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.large, placeholder = { Text("Deine Antwort …") })
+                    Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.large, placeholder = { Text(tr("Deine Antwort …", "Your answer …")) })
             }
         },
         confirmButton = {
             Button({
                 if (step == 0) step = 1 else { vm.answerDaily(a1, a2); onDismiss() }
             }, shapes = ButtonDefaults.shapes(), enabled = (if (step == 0) a1 else a2).isNotBlank() || step == 1 && a1.isNotBlank()) {
-                Text(if (step == 0) "Weiter" else "Fertig · +20")
+                Text(if (step == 0) tr("Weiter", "Next") else tr("Fertig · +20", "Done · +20"))
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Später") } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Später", "Later")) } },
     )
 }
 
@@ -238,25 +241,25 @@ fun PreferencesEditor(vm: AppViewModel) {
     val prefs = vm.profile.prefs
     fun upd(f: (app.velthar.data.Preferences) -> app.velthar.data.Preferences) = vm.updateProfile { it.copy(prefs = f(it.prefs)) }
 
-    SectionTitle("Was möchtest du mit Charakteren erleben?")
+    SectionTitle(tr("Was möchtest du mit Charakteren erleben?", "What do you want to experience with characters?"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Prompts.EXPERIENCES.forEach { e ->
-            FilterChip(e in prefs.experiences, shape = MaterialTheme.shapes.medium, onClick = { upd { p -> p.copy(experiences = if (e in p.experiences) p.experiences - e else p.experiences + e) } }, label = { Text(e) })
+            FilterChip(e in prefs.experiences, shape = MaterialTheme.shapes.medium, onClick = { upd { p -> p.copy(experiences = if (e in p.experiences) p.experiences - e else p.experiences + e) } }, label = { Text(label(e)) })
         }
     }
-    SectionTitle("Stil")
-    LabeledSlider("Einstieg: sanft (0) ↔ ruckartig (10)", prefs.entrySoftness, 0, 10) { v -> upd { it.copy(entrySoftness = v) } }
-    SwitchRow("Harte, direkte Sprache", prefs.hardLanguage) { v -> upd { it.copy(hardLanguage = v) } }
+    SectionTitle(tr("Stil", "Style"))
+    LabeledSlider(tr("Einstieg: sanft (0) ↔ ruckartig (10)", "Scene entry: gentle (0) ↔ abrupt (10)"), prefs.entrySoftness, 0, 10) { v -> upd { it.copy(entrySoftness = v) } }
+    SwitchRow(tr("Harte, direkte Sprache", "Harsh, direct language"), prefs.hardLanguage) { v -> upd { it.copy(hardLanguage = v) } }
     var dialect by remember { mutableStateOf(prefs.dialect) }
-    OutlinedTextField(dialect, { dialect = it; upd { p -> p.copy(dialect = it) } }, Modifier.fillMaxWidth(), label = { Text("Dialekt (optional)") })
+    OutlinedTextField(dialect, { dialect = it; upd { p -> p.copy(dialect = it) } }, Modifier.fillMaxWidth(), label = { Text(tr("Dialekt (optional)", "Dialect (optional)")) })
     var fav by remember { mutableStateOf(prefs.favCharacters) }
-    OutlinedTextField(fav, { fav = it; upd { p -> p.copy(favCharacters = it) } }, Modifier.fillMaxWidth(), label = { Text("Coolste Charaktere aus Buch/Film/Spiel") })
+    OutlinedTextField(fav, { fav = it; upd { p -> p.copy(favCharacters = it) } }, Modifier.fillMaxWidth(), label = { Text(tr("Coolste Charaktere aus Buch/Film/Spiel", "Coolest characters from books/films/games")) })
     var hot by remember { mutableStateOf(prefs.hotCharacters) }
-    OutlinedTextField(hot, { hot = it; upd { p -> p.copy(hotCharacters = it) } }, Modifier.fillMaxWidth(), label = { Text("Heißeste Charaktere") })
+    OutlinedTextField(hot, { hot = it; upd { p -> p.copy(hotCharacters = it) } }, Modifier.fillMaxWidth(), label = { Text(tr("Heißeste Charaktere", "Hottest characters")) })
     var fr by remember { mutableStateOf(prefs.friendCharacters) }
-    OutlinedTextField(fr, { fr = it; upd { p -> p.copy(friendCharacters = it) } }, Modifier.fillMaxWidth(), label = { Text("Charaktere, die du gern als Freunde hättest") })
+    OutlinedTextField(fr, { fr = it; upd { p -> p.copy(friendCharacters = it) } }, Modifier.fillMaxWidth(), label = { Text(tr("Charaktere, die du gern als Freunde hättest", "Characters you'd like as friends")) })
 
-    SectionTitle("Persönlichkeit, Liebe & Beziehungen")
+    SectionTitle(tr("Persönlichkeit, Liebe & Beziehungen", "Personality, love & relationships"))
     Prompts.ONBOARDING_QUESTIONS.forEach { q ->
         var a by remember(q) { mutableStateOf(prefs.answers[q].orEmpty()) }
         OutlinedTextField(a, { a = it; upd { p -> p.copy(answers = p.answers + (q to it)) } }, Modifier.fillMaxWidth().padding(vertical = 2.dp), label = { Text(q) })

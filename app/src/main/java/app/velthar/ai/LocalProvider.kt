@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.tr
+
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
@@ -32,12 +34,12 @@ data class LocalModelPreset(
 /** Runs a .litertlm model fully on the phone via Google's LiteRT-LM runtime. */
 class LocalProvider(private val context: Context, private val modelFile: String?, private val useGpu: Boolean) : LlmProvider {
     override val id = "local"
-    override val label = "Auf dem Handy"
+    override val label = ProviderDefs.LOCAL.label
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String =
         withContext(Dispatchers.Default) {
             val file = modelFile?.let { LocalModels.fileFor(context, it) }
-                ?: throw LlmException("Auf dem Handy: kein Modell geladen", retryable = true)
+                ?: throw LlmException("$label: " + tr("kein Modell geladen", "no model loaded"), retryable = true)
             lock.withLock {
                 val engine = engineFor(file.absolutePath)
                 // Small on-device context: only the most recent turns and a bounded system prompt.
@@ -56,10 +58,10 @@ class LocalProvider(private val context: Context, private val modelFile: String?
                     val reply = conv.sendMessage(turns.last().second)
                     reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
                         .replace(Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL), "").trim()
-                        .ifBlank { throw LlmException("Auf dem Handy: leere Antwort", retryable = true) }
+                        .ifBlank { throw LlmException("$label: " + tr("leere Antwort", "empty reply"), retryable = true) }
                 } catch (e: LlmException) { throw e
                 } catch (e: Exception) {
-                    throw LlmException("Auf dem Handy: ${e.message}", retryable = true)
+                    throw LlmException("$label: ${e.message}", retryable = true)
                 } finally { conv.close() }
             }
         }
@@ -84,7 +86,7 @@ class LocalProvider(private val context: Context, private val modelFile: String?
                 )
             ).also { it.initialize() }
         } catch (t: Throwable) {
-            throw LlmException("Auf dem Handy: Modell konnte nicht geladen werden (${t.message}). Versuche CPU statt GPU oder ein kleineres Modell.", retryable = true)
+            throw LlmException("$label: " + tr("Modell konnte nicht geladen werden (${t.message}). Versuche CPU statt GPU oder ein kleineres Modell.", "model couldn't be loaded (${t.message}). Try CPU instead of GPU or a smaller model."), retryable = true)
         }
         cached = key to e
         return e
@@ -108,21 +110,21 @@ data class DownloadStatus(
 )
 
 object LocalModels {
-    val PRESETS = listOf(
+    val PRESETS get() = listOf(
         LocalModelPreset(
-            "Qwen 3.5 – 0,8B (klein)", "Qwen3.5-0.8B_int8.litertlm",
+            tr("Qwen 3.5 – 0,8B (klein)", "Qwen 3.5 – 0.8B (small)"), "Qwen3.5-0.8B_int8.litertlm",
             "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_int8.litertlm", 0.96, 3.3,
-            "Schnell, auch auf älteren Handys. Für Zusammenfassungen & Erinnerungen.",
+            tr("Schnell, auch auf älteren Handys. Für Zusammenfassungen & Erinnerungen.", "Fast, even on older phones. For summaries & memories."),
         ),
         LocalModelPreset(
-            "Qwen 3.5 – 2B (mittel)", "Qwen3.5-2B_int8.litertlm",
+            tr("Qwen 3.5 – 2B (mittel)", "Qwen 3.5 – 2B (medium)"), "Qwen3.5-2B_int8.litertlm",
             "https://huggingface.co/litert-community/Qwen3.5-2B/resolve/main/Qwen3.5-2B_int8.litertlm", 2.12, 5.3,
-            "Guter Kompromiss. Übernimmt auch Helfer-Aufgaben.",
+            tr("Guter Kompromiss. Übernimmt auch Helfer-Aufgaben.", "Good compromise. Also handles helper tasks."),
         ),
         LocalModelPreset(
-            "Gemma 4 E2B (beste Qualität)", "gemma-4-E2B-it.litertlm",
+            tr("Gemma 4 E2B (beste Qualität)", "Gemma 4 E2B (best quality)"), "gemma-4-E2B-it.litertlm",
             "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm", 2.59, 7.0,
-            "Bestes Deutsch & Rollenspiel, kann auch Hauptantworten übernehmen.",
+            tr("Bestes Deutsch & Rollenspiel, kann auch Hauptantworten übernehmen.", "Best language & roleplay quality, can also write main replies."),
         ),
     )
 
@@ -152,7 +154,7 @@ object LocalModels {
         File(dir(context), p.file).delete()
         val req = DownloadManager.Request(Uri.parse(p.url))
             .setTitle("Velthar: ${p.label}")
-            .setDescription("KI-Modell für die Offline-Nutzung")
+            .setDescription(tr("KI-Modell für die Offline-Nutzung", "AI model for offline use"))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, "models", p.file)
             .setAllowedOverMetered(allowMobileData)
@@ -174,15 +176,15 @@ object LocalModels {
                 (reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI || reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK)
             val mb = "%.0f".format(done / 1e6) + (if (total > 0) " / %.0f MB".format(total / 1e6) else " MB")
             val label = when (st) {
-                DownloadManager.STATUS_PENDING -> "In der Warteschlange …"
-                DownloadManager.STATUS_RUNNING -> "Lädt ${(pct * 100).toInt()} % · $mb"
+                DownloadManager.STATUS_PENDING -> tr("In der Warteschlange …", "Queued …")
+                DownloadManager.STATUS_RUNNING -> tr("Lädt", "Downloading") + " ${(pct * 100).toInt()} % · $mb"
                 DownloadManager.STATUS_PAUSED -> when (reason) {
-                    DownloadManager.PAUSED_QUEUED_FOR_WIFI, DownloadManager.PAUSED_WAITING_FOR_NETWORK -> "Wartet auf WLAN · $mb"
-                    DownloadManager.PAUSED_WAITING_TO_RETRY -> "Verbindung unterbrochen, versucht es gleich erneut · $mb"
-                    else -> "Pausiert · $mb"
+                    DownloadManager.PAUSED_QUEUED_FOR_WIFI, DownloadManager.PAUSED_WAITING_FOR_NETWORK -> tr("Wartet auf WLAN", "Waiting for Wi-Fi") + " · $mb"
+                    DownloadManager.PAUSED_WAITING_TO_RETRY -> tr("Verbindung unterbrochen, versucht es gleich erneut", "Connection lost, retrying shortly") + " · $mb"
+                    else -> tr("Pausiert", "Paused") + " · $mb"
                 }
-                DownloadManager.STATUS_SUCCESSFUL -> "Fertig"
-                DownloadManager.STATUS_FAILED -> "Fehlgeschlagen (Code $reason)"
+                DownloadManager.STATUS_SUCCESSFUL -> tr("Fertig", "Done")
+                DownloadManager.STATUS_FAILED -> tr("Fehlgeschlagen", "Failed") + " (Code $reason)"
                 else -> ""
             }
             return DownloadStatus(file, pct, wifi, st == DownloadManager.STATUS_SUCCESSFUL, st == DownloadManager.STATUS_FAILED, label, done)
@@ -196,7 +198,7 @@ object LocalModels {
         val safe = name.substringAfterLast('/').ifBlank { "model.litertlm" }.let { if (it.endsWith(".litertlm")) it else "$it.litertlm" }
         context.contentResolver.openInputStream(uri)?.use { input ->
             File(dir(context), safe).outputStream().use { input.copyTo(it, 1 shl 16) }
-        } ?: throw IOException("Datei nicht lesbar")
+        } ?: throw IOException(tr("Datei nicht lesbar", "File not readable"))
         safe
     }
 }

@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.tr
+
 import app.velthar.data.ChatMessage
 import app.velthar.data.GameState
 import kotlinx.serialization.json.*
@@ -21,23 +23,23 @@ class Pipeline(
 
     suspend fun run(system: String, dynamic: String?, history: List<ChatMessage>, maxTokens: Long): String {
         if (!usePipeline) {
-            onStage("Antwort wird geschrieben…")
+            onStage(tr("Antwort wird geschrieben…", "Writing reply…"))
             return claude.complete(system, history, effort, maxTokens, dynamic)
         }
         val transcript = history.takeLast(6).joinToString("\n") { "${if (it.role == "user") "SPIELER" else "FIGUR/ERZÄHLER"}: ${it.text.take(600)}" }
         val dyn = dynamic?.let { "\n[$it]" }.orEmpty()
 
-        onStage("Drehbuch-KI plant die Szene…")
+        onStage(tr("Drehbuch-KI plant die Szene…", "Script AI plans the scene…"))
         val plan = helper.complete(
             Prompts.directorSystem(system),
             listOf(ChatMessage("user", "Verlauf:\n$transcript$dyn\n\nPlane die nächste Antwort in max. 5 kurzen Stichpunkten.")),
             "low", 250,
         )
 
-        onStage("Autoren-KI schreibt…")
+        onStage(tr("Autoren-KI schreibt…", "Author AI writes…"))
         val draft = claude.complete(system, history, effort, maxTokens, listOfNotNull(dynamic, "DREHBUCH: $plan").joinToString("\n"))
 
-        onStage("Stil- & Abgleich-KI prüft…")
+        onStage(tr("Stil- & Abgleich-KI prüft…", "Style & review AI checks…"))
         return helper.complete(
             Prompts.overseerSystem(system),
             listOf(ChatMessage("user", "Verlauf:\n$transcript$dyn\n\nEntwurf:\n$draft")),

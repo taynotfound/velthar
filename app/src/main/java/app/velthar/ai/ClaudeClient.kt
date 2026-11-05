@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.tr
+
 import app.velthar.data.ChatMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,7 +25,7 @@ class ClaudeClient(private val apiKey: String, private val model: String) : LlmP
         maxTokens: Long,
         dynamicContext: String?,
     ): String = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) throw LlmException("Claude: kein API-Schlüssel", retryable = true)
+        if (apiKey.isBlank()) throw LlmException("Claude: " + tr("kein API-Schlüssel", "no API key"), retryable = true)
         val withFallback = model.startsWith("claude-opus") || model.startsWith("claude-sonnet")
         val body = buildJsonObject {
             put("model", model)
@@ -72,19 +74,19 @@ class ClaudeClient(private val apiKey: String, private val model: String) : LlmP
                 .filter { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }
                 .joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content.orEmpty() }.trim()
             val stop = o["stop_reason"]?.jsonPrimitive?.contentOrNull
-            if (stop == "refusal" && out.isBlank()) throw LlmException("Claude hat diese Szene abgelehnt.", retryable = true)
-            out.ifBlank { throw LlmException("Claude: leere Antwort", retryable = true) }
+            if (stop == "refusal" && out.isBlank()) throw LlmException(tr("Claude hat diese Szene abgelehnt.", "Claude declined this scene."), retryable = true)
+            out.ifBlank { throw LlmException("Claude: " + tr("leere Antwort", "empty reply"), retryable = true) }
         } catch (e: IOException) {
-            throw LlmException("Claude: Netzwerkfehler (${e.message})", retryable = true)
+            throw LlmException("Claude: " + tr("Netzwerkfehler", "network error") + " (${e.message})", retryable = true)
         } finally { c.disconnect() }
     }
 
     companion object {
         const val CHEAP_MODEL = "claude-haiku-5-5"
-        val MODELS = listOf(
-            "claude-haiku-5-5" to "Claude Haiku 5.5 – am günstigsten (Standard)",
-            "claude-sonnet-5-5" to "Claude Sonnet 5.5 – ca. 20× teurer",
-            "claude-opus-5-5" to "Claude Opus 5.5 – ca. 40× teurer",
+        val MODELS get() = listOf(
+            "claude-haiku-5-5" to tr("Claude Haiku 5.5 – am günstigsten (Standard)", "Claude Haiku 5.5 – cheapest (default)"),
+            "claude-sonnet-5-5" to tr("Claude Sonnet 5.5 – ca. 20× teurer", "Claude Sonnet 5.5 – about 20× pricier"),
+            "claude-opus-5-5" to tr("Claude Opus 5.5 – ca. 40× teurer", "Claude Opus 5.5 – about 40× pricier"),
         )
     }
 }

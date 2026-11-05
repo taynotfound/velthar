@@ -1,5 +1,7 @@
 package app.velthar
 
+import app.velthar.data.tr
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -40,12 +42,13 @@ sealed class Screen {
 }
 
 /** Bottom-bar tabs; each is the root of its own back stack. */
-enum class Tab(val label: String, val root: Screen) {
-    START("Start", Screen.Home),
-    COMPANIONS("Begleiter", Screen.Companions),
-    STORIES("Storys", Screen.Stories),
-    WORLD("Welt", Screen.World),
-    PROFILE("Profil", Screen.Profile),
+enum class Tab(private val de: String, private val en: String, val root: Screen) {
+    START("Start", "Home", Screen.Home),
+    COMPANIONS("Begleiter", "Companions", Screen.Companions),
+    STORIES("Storys", "Stories", Screen.Stories),
+    WORLD("Welt", "World", Screen.World),
+    PROFILE("Profil", "Profile", Screen.Profile);
+    val label: String get() = tr(de, en)
 }
 
 class MainActivity : ComponentActivity() {
@@ -75,7 +78,7 @@ class MainActivity : ComponentActivity() {
                         onDismissRequest = { vm.error = null },
                         confirmButton = { Button({ vm.error = null }, shapes = ButtonDefaults.shapes()) { Text("OK") } },
                         icon = { Icon(Icons.Default.Info, null) },
-                        title = { Text("Hinweis") }, text = { Text(msg) },
+                        title = { Text(tr("Hinweis", "Notice")) }, text = { Text(msg) },
                     )
                 }
             }

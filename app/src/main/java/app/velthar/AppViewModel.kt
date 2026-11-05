@@ -35,6 +35,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- persistence
     private fun commit(d: AppData) { data = d; store.save(d) }
     fun updateSettings(f: (AppSettings) -> AppSettings) = commit(data.copy(settings = f(data.settings)))
+    fun setLanguage(en: Boolean) { Lang.en = en; updateSettings { it.copy(language = if (en) "en" else "de") } }
     fun updateProfile(f: (Profile) -> Profile) {
         val p = f(profile)
         commit(data.copy(profiles = data.profiles.map { if (it.id == p.id) p else it }, activeProfileId = p.id))
@@ -50,7 +51,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun switchProfile(id: String) { commit(data.copy(activeProfileId = id)); dailyLogin() }
     fun addProfile(name: String) {
-        val p = Profile(name = name.ifBlank { "Spielstand ${data.profiles.size + 1}" })
+        val p = Profile(name = name.ifBlank { tr("Spielstand", "Save") + " ${data.profiles.size + 1}" })
         commit(data.copy(profiles = data.profiles + p, activeProfileId = p.id))
     }
     fun deleteProfile(id: String) {
@@ -98,7 +99,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return when {
             p.freeMessagesLeft > 0 -> { updateProfile { it.copy(freeMessagesLeft = it.freeMessagesLeft - 1) }; true }
             p.coins >= 2 -> { updateProfile { it.copy(coins = it.coins - 2) }; true }
-            else -> { error = "Chat-Stop: Keine Freinachrichten und Münzen mehr. Beantworte die Tagesfragen oder mach eine Lerneinheit."; false }
+            else -> { error = tr("Chat-Stop: Keine Freinachrichten und Münzen mehr. Beantworte die Tagesfragen oder mach eine Lerneinheit.", "Chat stop: no free messages or coins left. Answer the daily questions or do a lesson."); false }
         }
     }
 
@@ -164,7 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val r = router(role)
         val raw = r.complete(system, listOf(ChatMessage("user", user)), "low", maxTokens)
         return try { parse(raw) } catch (e: Exception) {
-            if (r.lastUsed != "Auf dem Handy") throw e
+            if (r.lastUsed != ProviderDefs.LOCAL.label) throw e
             parse(router(role, skipLocal = true).complete(system, listOf(ChatMessage("user", user)), "low", maxTokens))
         }
     }
@@ -204,7 +205,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun requestDownload(p: LocalModelPreset) {
         refreshDevice()
         if (!DeviceCheck.fits(p, deviceInfo)) {
-            error = "${p.label} passt nicht: braucht ca. ${"%.1f".format(p.minRamGb)} GB RAM und ${"%.1f".format(p.sizeGb + 0.5)} GB freien Speicher."
+            error = tr("${p.label} passt nicht: braucht ca. ${"%.1f".format(p.minRamGb)} GB RAM und ${"%.1f".format(p.sizeGb + 0.5)} GB freien Speicher.", "${p.label} doesn't fit: needs about ${"%.1f".format(p.minRamGb)} GB RAM and ${"%.1f".format(p.sizeGb + 0.5)} GB free storage.")
             return
         }
         askDownload = p
@@ -217,7 +218,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val id = LocalModels.enqueue(getApplication(), p, mobileData)
             updateSettings { it.copy(downloads = it.downloads + (p.file to id), allowMobileData = mobileData, downloadConsentAsked = true) }
             pollDownloads()
-        } catch (e: Exception) { error = "Download konnte nicht starten: ${e.message}" }
+        } catch (e: Exception) { error = tr("Download konnte nicht starten: ", "Download couldn't start: ") + e.message }
     }
 
     /** A download waiting for Wi-Fi can be restarted over mobile data (resumes from scratch). */
@@ -248,12 +249,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (d.done && d.file == ImageGen.PRESET.file) {
                         installImageModel()
                     } else if (d.done) {
-                        if (data.settings.notifyModel) Notify.show(getApplication(), Notify.CH_MODEL, 3001, "🦉 Dein Handy-Modell ist bereit",
-                            "${LocalModels.PRESETS.firstOrNull { it.file == d.file }?.label ?: d.file} läuft jetzt offline auf deinem Handy.")
+                        if (data.settings.notifyModel) Notify.show(getApplication(), Notify.CH_MODEL, 3001, tr("🦉 Dein Handy-Modell ist bereit", "🦉 Your on-phone model is ready"),
+                            (LocalModels.PRESETS.firstOrNull { it.file == d.file }?.label ?: d.file) + tr(" läuft jetzt offline auf deinem Handy.", " now runs offline on your phone."))
                         val cur = LocalModels.PRESETS.firstOrNull { it.file == data.settings.localModel }
                         val new = LocalModels.PRESETS.firstOrNull { it.file == d.file }
                         if (data.settings.localModel == null || cur == null || (new != null && new.minRamGb > cur.minRamGb)) selectLocalModel(d.file)
-                    } else error = "Download von ${d.file} fehlgeschlagen. Bitte erneut versuchen."
+                    } else error = tr("Download von ${d.file} fehlgeschlagen. Bitte erneut versuchen.", "Download of ${d.file} failed. Please try again.")
                 }
                 kotlinx.coroutines.delay(1500)
             }
@@ -262,7 +263,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importModel(uri: android.net.Uri, name: String) = viewModelScope.launch {
-        busy = "Modell wird importiert…"
+        busy = tr("Modell wird importiert…", "Importing model…")
         try { val f = LocalModels.import(getApplication(), uri, name); refreshModels(); selectLocalModel(f) }
         catch (e: Exception) { error = e.message }
         busy = null
@@ -320,9 +321,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             ImageGen.install(getApplication()) { imageInstall = it }
             imageReady = true
-            if (data.settings.notifyModel) Notify.show(getApplication(), Notify.CH_MODEL, 3002, "🎨 Bilder auf dem Handy sind bereit",
-                "Du kannst jetzt Porträts und Szenenbilder offline erzeugen.")
-        } catch (e: Exception) { error = "Bildmodell konnte nicht entpackt werden: ${e.message}" }
+            if (data.settings.notifyModel) Notify.show(getApplication(), Notify.CH_MODEL, 3002, tr("🎨 Bilder auf dem Handy sind bereit", "🎨 On-phone images are ready"),
+                tr("Du kannst jetzt Porträts und Szenenbilder offline erzeugen.", "You can now create portraits and scene pictures offline."))
+        } catch (e: Exception) { error = tr("Bildmodell konnte nicht entpackt werden: ", "Image model couldn't be unpacked: ") + e.message }
         imageInstall = null
     }
 
@@ -339,42 +340,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, done: (String) -> Unit) {
         if (imageJob != null) return
-        if (!imageReady) { error = "Bilder brauchen das Bildmodell (System → KI-Anbieter → Auf dem Handy → Bilder)."; return }
-        imageJob = ImageJob(title, "Bild wird beschrieben …", 0f)
+        if (!imageReady) { error = tr("Bilder brauchen das Bildmodell (System → KI-Anbieter → Auf dem Handy → Bilder).", "Pictures need the image model (System → AI providers → On the phone → Images)."); return }
+        imageJob = ImageJob(title, tr("Bild wird beschrieben …", "Describing picture …"), 0f)
         viewModelScope.launch {
             try {
                 val prompt = ImageGen.finalPrompt(describe(), portrait)
-                imageJob = ImageJob(title, "Malt …", 0f)
+                imageJob = ImageJob(title, tr("Malt …", "Painting …"), 0f)
                 val bmp = ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, (System.nanoTime() and 0x7fffffff).toInt()) { p ->
-                    imageJob = ImageJob(title, "Malt … ${(p * 100).toInt()} %", p)
+                    imageJob = ImageJob(title, tr("Malt … ", "Painting … ") + "${(p * 100).toInt()} %", p)
                 }
                 val name = ImageGen.save(getApplication(), bmp, "${newId()}.jpg")
                 done(name)
                 imageVersion++
-            } catch (e: Throwable) { error = "Bild konnte nicht erzeugt werden: ${e.message}" }
+            } catch (e: Throwable) { val c = e.cause ?: e; error = tr("Bild konnte nicht erzeugt werden: ", "Couldn't create picture: ") + (c.message ?: c.javaClass.simpleName) }
             imageJob = null
         }
     }
 
     fun generatePortrait(charId: String) {
         val c = character(charId) ?: return
-        runImageJob("Porträt von ${c.name}", portrait = true, describe = {
+        runImageJob(tr("Porträt von ", "Portrait of ") + c.name, portrait = true, describe = {
             sdPrompt("Portrait of this character", listOfNotNull(c.name, c.tagline, c.categories["Aussehen"], c.outfit.takeIf { it.isNotBlank() }?.let { "Outfit: $it" }).joinToString(". "))
         }) { name -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(portrait = name) else it }) } }
     }
 
     /** Portrait for a character that isn't saved yet (wizard). */
     fun generatePortraitFor(c: Character, onDone: (String) -> Unit) =
-        runImageJob("Porträt von ${c.name.ifBlank { "deinem Begleiter" }}", portrait = true, describe = {
+        runImageJob(tr("Porträt von ", "Portrait of ") + c.name.ifBlank { tr("deinem Begleiter", "your companion") }, portrait = true, describe = {
             sdPrompt("Portrait of this character", listOf(c.name, c.tagline, c.categories["Aussehen"].orEmpty(), c.outfit).filter { it.isNotBlank() }.joinToString(". "))
         }, done = onDone)
 
     fun generateChatScene(charId: String) {
         val c = character(charId) ?: return
         val recent = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6).joinToString("\n") { it.text }
-        runImageJob("Szene mit ${c.name}", portrait = false, describe = {
+        runImageJob(tr("Szene mit ", "Scene with ") + c.name, portrait = false, describe = {
             sdPrompt("The current scene of this roleplay (show ${c.name}: ${c.categories["Aussehen"].orEmpty()})", recent)
-        }) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", "Szene mit ${c.name}", image = name))) }
+        }) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
     }
 
     fun generateStoryScene(storyId: String) {
@@ -388,7 +389,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** All generated pictures (portraits + scenes), newest first. */
     fun gallery(): List<Pair<String, String>> {
         val p = profile
-        val portraits = p.characters.mapNotNull { c -> c.portrait?.let { it to "Porträt · ${c.name}" } }
+        val portraits = p.characters.mapNotNull { c -> c.portrait?.let { it to tr("Porträt · ", "Portrait · ") + c.name } }
         val chats = p.chats.flatMap { ch -> ch.messages.filter { it.image != null }.map { it.image!! to it.text } }
         val stories = p.stories.flatMap { st -> st.messages.filter { it.image != null }.map { it.image!! to "${st.title} · ${it.text}" } }
         return (chats + stories).reversed() + portraits
@@ -409,7 +410,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun notifyReply(title: String, text: String, chatId: String? = null, storyId: String? = null) {
         if (!data.settings.notifyReplies || AppVisibility.foreground) return
         Notify.show(getApplication(), Notify.CH_REPLY, 4000 + ((chatId ?: storyId).hashCode() and 0xfff), title,
-            text.replace(Regex("\\*[^*]*\\*"), "").trim().take(160).ifBlank { "Neue Antwort" }, chatId, storyId)
+            text.replace(Regex("\\*[^*]*\\*"), "").trim().take(160).ifBlank { tr("Neue Antwort", "New reply") }, chatId, storyId)
     }
 
     fun rescheduleNotifications() = Notify.schedule(getApplication(), data.settings.notifyHour)
@@ -420,7 +421,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveCharacter(c: Character): Boolean {
         val exists = profile.characters.any { it.id == c.id }
         if (!exists && !c.isPlayer && c.fromTemplate == null && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
-            error = "Maximal $MAX_CHARACTER_CREATIONS Charakter-Kreationen pro Spielstand."
+            error = tr("Maximal $MAX_CHARACTER_CREATIONS Charakter-Kreationen pro Spielstand.", "At most $MAX_CHARACTER_CREATIONS character creations per save.")
             return false
         }
         updateProfile { p ->
@@ -450,7 +451,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = companions, villageId = villageId)
         createStory(s)
-        storyAction(s.id, "(Starte die erste Szene.)")
+        storyAction(s.id, tr("(Starte die erste Szene.)", "(Start the first scene.)"))
         return s.id
     }
 
@@ -462,10 +463,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Automatisch erstellen": Claude fills the character sheet from a short idea. */
     fun autoCreateCharacter(idea: String, onDone: (Character) -> Unit) = viewModelScope.launch {
-        busy = "Charakter wird erschaffen…"
+        busy = tr("Charakter wird erschaffen…", "Creating character…")
         try {
             val sys = """
-Erschaffe eine originelle, erwachsene Rollenspielfigur auf Deutsch aus der Idee des Spielers. Antworte NUR mit JSON:
+Erschaffe eine originelle, erwachsene Rollenspielfigur auf ${Prompts.LANG} aus der Idee des Spielers. Antworte NUR mit JSON:
 {"name":"","tagline":"","traits":{${TRAITS.joinToString(",") { "\"${it.key}\":0" }}},"categories":{${CHARACTER_CATEGORIES.joinToString(",") { "\"$it\":\"\"" }}}}
 Wertebereiche: ${TRAITS.joinToString { "${it.key} ${it.min}..${it.max}" }}. Keine geschützten Figuren kopieren, nur inspirieren lassen.
 ${Prompts.contentRules(profile.filters)}
@@ -483,7 +484,7 @@ ${Prompts.contentRules(profile.filters)}
                 categories = (o["categories"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
             )
             onDone(c)
-        } catch (e: Exception) { error = e.message ?: "Fehler beim Erstellen" }
+        } catch (e: Exception) { error = e.message ?: tr("Fehler beim Erstellen", "Creation failed") }
         busy = null
     }
 
@@ -533,11 +534,11 @@ ${Prompts.contentRules(profile.filters)}
     fun memorize(charId: String) = viewModelScope.launch {
         val chat = chatFor(charId)
         if (chat.messages.isEmpty()) return@launch
-        busy = "Erinnerung wird gespeichert…"
+        busy = tr("Erinnerung wird gespeichert…", "Saving memory…")
         try {
             val t = chat.messages.filter { it.role != "image" }.takeLast(16).joinToString("\n") { "${it.role}: ${it.text}" }
             val mem = router(Role.UTILITY).complete(
-                "Fasse den Chat aus Sicht der Figur in EINEM Satz als Erinnerung zusammen (Deutsch).",
+                "Fasse den Chat aus Sicht der Figur in EINEM Satz als Erinnerung zusammen (${Prompts.LANG}).",
                 listOf(ChatMessage("user", t)), "low", 120,
             )
             updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(memories = it.memories + mem) else it }) }
@@ -595,7 +596,7 @@ ${Prompts.contentRules(profile.filters)}
             "(IMPORT: Folgende Unterhaltung stammt aus einer anderen App/Story. Bette sie und die Figur \"$speaker\" glaubwürdig in die laufende Handlung ein – $speaker taucht jetzt auf und erinnert sich daran.)\n$transcript",
         )
         saveStory(s.copy(messages = s.messages + note))
-        storyAction(storyId, "$speaker taucht auf.")
+        storyAction(storyId, tr("$speaker taucht auf.", "$speaker appears."))
     }
 
     fun exportStory(s: Story): String = buildString {
@@ -616,11 +617,11 @@ ${Prompts.contentRules(profile.filters)}
     var quiz by mutableStateOf<Quiz?>(null)
 
     fun startQuiz(topic: String, skill: String) = viewModelScope.launch {
-        busy = "Lerneinheit wird vorbereitet…"
+        busy = tr("Lerneinheit wird vorbereitet…", "Preparing lesson…")
         try {
             val items = jsonTask(
                 Role.HELPER,
-                "Erstelle eine Lerneinheit mit genau 5 kurzen Fragen zum Thema. Antworten sind ein Wort oder eine kurze Phrase. Antworte NUR mit JSON: [{\"q\":\"\",\"a\":\"\"}]",
+                "Erstelle eine Lerneinheit mit genau 5 kurzen Fragen zum Thema. Fragen und Antworten auf ${Prompts.LANG}. Antworten sind ein Wort oder eine kurze Phrase. Antworte NUR mit JSON: [{\"q\":\"\",\"a\":\"\"}]",
                 "Thema: $topic (Fähigkeit: $skill). Niveau passend zu Stufe ${profile.skills.firstOrNull { it.skill == skill }?.level ?: 0} von 30.",
                 500,
             ) { raw ->
@@ -628,7 +629,7 @@ ${Prompts.contentRules(profile.filters)}
                 arr.map { it.jsonObject["q"]!!.jsonPrimitive.content to it.jsonObject["a"]!!.jsonPrimitive.content }.also { require(it.size >= 3) }
             }
             quiz = Quiz("$skill: $topic", items)
-        } catch (e: Exception) { error = e.message ?: "Lerneinheit fehlgeschlagen" }
+        } catch (e: Exception) { error = e.message ?: tr("Lerneinheit fehlgeschlagen", "Lesson failed") }
         busy = null
     }
 

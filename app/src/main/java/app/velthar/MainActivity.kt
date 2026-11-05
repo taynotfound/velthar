@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
         vm.handleIntent(intent)
     }
     override fun onStart() { super.onStart(); app.velthar.notify.AppVisibility.foreground = true; vm.refreshNotificationPermission() }
-    override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; super.onStop() }
+    override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; vm.flush(); super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

@@ -61,6 +61,8 @@ data class Parsed(
     val playerInventory: List<String>? = null,                        // companion chat: player's new complete item list
     val milestone: String? = null,                                    // companion chat: relationship milestone reached
     val facts: List<String> = emptyList(),                            // companion chat: new facts about the player
+    val bond: Map<String, Int> = emptyMap(),                          // story: companion name -> affection change
+    val storyMilestones: Map<String, String> = emptyMap(),            // story: companion name -> milestone
 )
 
 object OutputParser {
@@ -92,6 +94,8 @@ object OutputParser {
         var state: GameState? = null
         val xp = mutableMapOf<String, Int>()
         val companionItems = mutableMapOf<String, List<String>>()
+        val bond = mutableMapOf<String, Int>()
+        val storyMilestones = mutableMapOf<String, String>()
         Regex("<state>(.*?)</state>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let { body ->
             try {
                 val o = json.parseToJsonElement(body.trim()).jsonObject
@@ -116,6 +120,8 @@ object OutputParser {
                     npcs = base.npcs + ((o["npcs"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
                     factions = base.factions + ((o["factions"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
                 )
+                (o["bond"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.intOrNull?.let { bond[n] = it.coerceIn(-3, 3) } }
+                (o["milestones"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let { storyMilestones[n] = it } }
                 (o["companions"] as? JsonObject)?.forEach { (name, v) ->
                     (v as? JsonArray)?.let { arr -> companionItems[name] = arr.mapNotNull { it.jsonPrimitive.contentOrNull } }
                 }
@@ -129,6 +135,6 @@ object OutputParser {
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
             if (m != null) { options += m.groupValues[1].trim(); false } else true
         }
-        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts)
+        return Parsed(lines.joinToString("\n").trim(), thoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones)
     }
 }

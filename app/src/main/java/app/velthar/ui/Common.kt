@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -131,3 +136,23 @@ fun StatPill(text: String) = Surface(shape = MaterialTheme.shapes.extraLarge, co
 @Composable
 fun WavyProgress(progress: Float, modifier: Modifier = Modifier) =
     LinearWavyProgressIndicator(progress = { progress }, modifier = modifier.fillMaxWidth().padding(vertical = 4.dp))
+
+/** A titled block that folds away, so long forms show their structure instead of a wall of fields. */
+@Composable
+fun ExpandableSection(title: String, subtitle: String? = null, initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
+    val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "chev")
+    Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+            Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Default.ExpandMore, null, Modifier.graphicsLayer { rotationZ = rot })
+            }
+            if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), content = content)
+        }
+    }
+}

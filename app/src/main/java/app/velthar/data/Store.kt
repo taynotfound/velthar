@@ -17,6 +17,7 @@ class Store(context: Context) {
         AppData()
     }.also { Lang.en = it.settings.language == "en" }   // also covers the background worker
 
+    @Synchronized
     fun save(data: AppData) {
         val tmp = File(file.parentFile, "velthar.json.tmp")
         tmp.writeText(json.encodeToString(AppData.serializer(), data))

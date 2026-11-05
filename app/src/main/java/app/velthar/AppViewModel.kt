@@ -33,7 +33,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
 
     // ---------------------------------------------------------------- persistence
-    private fun commit(d: AppData) { data = d; store.save(d) }
+    // Writes are debounced and run off the main thread: one reply changes the save 3–4 times,
+    // and the file holds every chat, so writing synchronously each time made the UI stutter.
+    private var saveJob: kotlinx.coroutines.Job? = null
+    private fun commit(d: AppData) {
+        data = d
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(350); store.save(d) }
+    }
+    /** Write now (app goes to background / VM dies). */
+    fun flush() { saveJob?.cancel(); store.save(data) }
+    override fun onCleared() { flush(); super.onCleared() }
     fun updateSettings(f: (AppSettings) -> AppSettings) = commit(data.copy(settings = f(data.settings)))
     fun setLanguage(en: Boolean) { Lang.en = en; updateSettings { it.copy(language = if (en) "en" else "de") } }
     fun updateProfile(f: (Profile) -> Profile) {
@@ -329,17 +339,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteImageModel() { ImageGen.delete(getApplication()); imageReady = false }
 
-    /** Turns German character/scene text into a short English Stable Diffusion prompt (cheap model); falls back to the raw text. */
-    private suspend fun sdPrompt(what: String, source: String): String = try {
-        router(Role.UTILITY).complete(
-            "You write prompts for Stable Diffusion 1.5. Reply with ONE line of comma-separated English visual tags, max 50 words. " +
-                "Start with the main subject and its exact species and body (if it is not human, name the creature, e.g. " +
-                "'small round green furry creature, big amber eyes, no humans'). Then appearance, clothing, pose, setting, lighting. " +
-                "Show only the characters you are asked to show, never add other people. Adults only, no nudity, no sexual content, no text.",
-            listOf(ChatMessage("user", "$what:\n$source")), "low", 160,
-        ).lines().first().trim().ifBlank { source.take(300) }
-    } catch (_: Exception) { source.take(300) }
-
     /** A character's fixed seed: same seed + same look tags = noticeably more alike pictures. */
     private fun seedFor(charId: String): Int {
         character(charId)?.imageSeed?.let { return it }
@@ -354,7 +353,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         imageJob = ImageJob(title, tr("Bild wird beschrieben …", "Describing picture …"), 0f)
         viewModelScope.launch {
             try {
-                val prompt = ImageGen.finalPrompt(describe(), portrait)
+                val prompt = describe()
                 imageJob = ImageJob(title, tr("Malt …", "Painting …"), 0f)
                 val bmp = ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, seed ?: (System.nanoTime() and 0x7fffffff).toInt()) { p ->
                     imageJob = ImageJob(title, tr("Malt … ", "Painting … ") + "${(p * 100).toInt()} %", p)
@@ -367,35 +366,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * The character's fixed look as English Stable Diffusion tags. Templates have a hand-written one; other
-     * characters get one generated once from "Aussehen" + outfit and cached, so every picture shows the same
-     * colours and species instead of whatever the recent chat lines happen to mention.
-     */
-    private suspend fun lookTags(c: Character, save: Boolean): String {
-        val src = c.appearanceSource
-        if (c.look.isNotBlank() && c.lookSource == src) return c.look
-        c.fromTemplate?.let { Templates.companion(it) }?.takeIf { it.look.isNotBlank() && c.outfit == it.outfit }?.let { t ->
-            if (c.categories["Aussehen"] == t.categories["Aussehen"] || c.categories["Aussehen"] == null) return t.look
-        }
-        val look = try {
+    /** Asks the cheap model for tags; any failure or garbage just yields an empty list (the dictionary covers it). */
+    private suspend fun suggestTags(instruction: String, source: String, scene: Boolean, maxTags: Int): List<String> = try {
+        ImagePrompt.sanitize(
             router(Role.UTILITY).complete(
-                "You turn a character description into Stable Diffusion 1.5 tags describing ONLY the body and clothing. " +
-                    "Reply with ONE line of comma-separated English tags, max 30 words. Start with age group (adult) or species and body size; " +
-                    "if it is not human, name the creature type and end with 'no humans'. Put every colour directly before its noun " +
-                    "(e.g. 'moss green fur', 'amber eyes') and repeat the most distinctive colour once. No pose, no background, no text.",
-                listOf(ChatMessage("user", listOf(c.name, c.tagline, src).filter { it.isNotBlank() }.joinToString(". "))), "low", 120,
-            ).lines().first().trim().trimEnd('.')
-        } catch (_: Exception) { "" }
-        if (look.isBlank()) return listOf(c.tagline, src).filter { it.isNotBlank() }.joinToString(", ").take(200)
-        if (save && character(c.id) != null)
-            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(look = look, lookSource = src) else it }) }
+                "$instruction Reply with ONE line of short comma-separated English tags only. No sentences, no explanations, no quotes. " +
+                    "Never: people who are not asked for, nudity, text.",
+                listOf(ChatMessage("user", source)), "low", 120,
+            ), maxTags, scene,
+        )
+    } catch (_: Exception) { emptyList() }
+
+    /**
+     * The character's fixed look as SD tags. Templates have a hand-written one; other characters get one
+     * from the model once (cleaned, cached), or from the German→English dictionary if the model fails.
+     */
+    private suspend fun lookTags(c: Character, save: Boolean): List<String> {
+        val src = c.appearanceSource
+        if (c.look.isNotBlank() && c.lookSource == src) return c.look.split(", ")
+        Templates.companion(c.fromTemplate)?.takeIf { it.look.isNotBlank() && c.outfit == it.outfit }?.let { t ->
+            if (c.categories["Aussehen"] == t.categories["Aussehen"] || c.categories["Aussehen"] == null) return t.look.split(", ")
+        }
+        val suggested = suggestTags(
+            "Describe ONLY this character's body and clothing as Stable Diffusion 1.5 tags, max 14 tags. First tag: age group (adult) or species and size; " +
+                "if not human, name the creature type and add 'no humans'. Put every colour directly before its noun ('moss green fur', 'amber eyes').",
+            listOf(c.name, c.tagline, src).filter { it.isNotBlank() }.joinToString(". "), scene = false, maxTags = 14,
+        )
+        // A usable look names at least a few concrete features; otherwise fall back to the dictionary.
+        val look = suggested.takeIf { it.size >= 3 } ?: ImagePrompt.fallbackLook(c.name, listOf(c.categories["Aussehen"].orEmpty(), c.tagline).joinToString(" "))
+        if (save && suggested.size >= 3 && character(c.id) != null)
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(look = look.joinToString(", "), lookSource = src) else it }) }
         return look
     }
 
     fun generatePortrait(charId: String) {
         val c = character(charId) ?: return
-        runImageJob(tr("Porträt von ", "Portrait of ") + c.name, portrait = true, describe = { lookTags(c, save = true) }, seed = seedFor(charId)) { name ->
+        runImageJob(tr("Porträt von ", "Portrait of ") + c.name, portrait = true, describe = { ImagePrompt.compose(lookTags(c, save = true), portrait = true) }, seed = seedFor(charId)) { name ->
             updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(portrait = name) else it }) }
         }
     }
@@ -403,24 +409,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Portrait for a character that isn't saved yet (wizard). */
     fun generatePortraitFor(c: Character, onDone: (String) -> Unit) =
         runImageJob(tr("Porträt von ", "Portrait of ") + c.name.ifBlank { tr("deinem Begleiter", "your companion") }, portrait = true,
-            describe = { lookTags(c, save = false) }, done = onDone)
+            describe = { ImagePrompt.compose(lookTags(c, save = false), portrait = true) }, done = onDone)
 
     fun generateChatScene(charId: String) {
         val c = character(charId) ?: return
-        val recent = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6).joinToString("\n") { it.text }
+        val msgs = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6)
+        val recent = msgs.joinToString("\n") { it.text }
+        val latest = msgs.takeLast(2).joinToString("\n") { it.text }
         runImageJob(tr("Szene mit ", "Scene with ") + c.name, portrait = false, describe = {
-            val look = lookTags(c, save = true)
-            val scene = try {
-                router(Role.UTILITY).complete(
-                    "You write the scene part of a Stable Diffusion 1.5 prompt. The character's looks are added separately, so do NOT " +
-                        "describe their body, species, fur, hair or colours. Reply with ONE line of comma-separated English tags, max 25 words: " +
-                        "pose, action, facial expression, objects held, setting, lighting. Only ${c.name} is visible; never add other people. " +
-                        "No nudity, no sexual content, no text.",
-                    listOf(ChatMessage("user", "Recent roleplay messages:\n$recent")), "low", 100,
-                ).lines().first().trim().trimEnd('.')
-            } catch (_: Exception) { "" }
-            // Looks first: the text encoder only reads ~75 tokens, and what comes first weighs most.
-            listOf(look, scene).filter { it.isNotBlank() }.joinToString(", ")
+            val scene = suggestTags(
+                "Describe ONLY what is happening in this roleplay scene as Stable Diffusion tags, max 8 tags: pose, action, expression, held object, place, light. " +
+                    "Do NOT describe ${c.name}'s body, fur, hair or colours – that is added separately. Only ${c.name} is visible.",
+                recent, scene = true, maxTags = 8,
+            )
+            // Latest lines first: what is happening now beats what happened five messages ago.
+            ImagePrompt.compose(lookTags(c, save = true), ImagePrompt.cues(latest).ifEmpty { ImagePrompt.cues(recent) }, scene)
         }, seed = seedFor(charId)) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
     }
 
@@ -431,9 +434,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Companions who appear in the scene keep their fixed looks (max two, the prompt is short).
             val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.substringBefore(' '), true) }.take(2)
             val looks = shown.map { lookTags(it, save = true) }
-            val scene = sdPrompt("The current scene of this fantasy story (location: ${s.state.location})" +
-                (if (shown.isNotEmpty()) ". Characters' looks are added separately, do not describe their bodies or colours" else ""), recent)
-            (looks + scene).joinToString(", ")
+            val scene = suggestTags(
+                "Describe the current scene of this fantasy story as Stable Diffusion tags, max 8 tags: place, action, mood, light" +
+                    (if (shown.isNotEmpty()) "; do NOT describe the characters' bodies or colours" else "; name the main subject and its species first") + ".",
+                "Location: ${s.state.location}\n$recent", scene = shown.isNotEmpty(), maxTags = 8,
+            )
+            val cues = ImagePrompt.cues(s.state.location + "\n" + recent)
+            if (looks.isEmpty()) ImagePrompt.compose(scene.take(3), cues, scene.drop(3))
+            else ImagePrompt.compose(looks.first(), cues, scene, others = looks.drop(1))
         }) { name -> story(storyId)?.let { cur -> saveStory(cur.copy(messages = cur.messages + ChatMessage("image", s.state.location.ifBlank { s.title }, image = name))) } }
     }
 
@@ -695,7 +703,11 @@ ${Prompts.contentRules(profile.filters)}
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
-                val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state) +
+                val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state.copy(
+                    // Registers grow every session; the model only needs the recent ones each turn.
+                    npcs = s.state.npcs.entries.toList().takeLast(12).associate { it.toPair() },
+                    factions = s.state.factions.entries.toList().takeLast(6).associate { it.toPair() },
+                )) +
                     " | FÄHIGKEITEN: " + Skills.summary(profile.skills))
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
                 val raw = pipeline().run(sys, dyn, ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, maxTokens)
@@ -704,8 +716,10 @@ ${Prompts.contentRules(profile.filters)}
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 val cur = story(storyId) ?: return@launch
                 saveStory(cur.copy(
-                    messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts),
-                    options = parsed.options,
+                    messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts,
+                        bond = parsed.bond.filterValues { it != 0 },
+                        milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }),
+                    options = parsed.options.take(3),
                     state = parsed.state ?: cur.state,
                 ))
                 story(storyId)?.let { st ->
@@ -717,9 +731,15 @@ ${Prompts.contentRules(profile.filters)}
                 parsed.xp.forEach { (k, v) -> skills = Skills.addXp(skills, k, s.worldId, v) }
                 updateProfile { p ->
                     p.copy(skills = skills, xp = p.xp + 3, characters = p.characters.map { ch ->
-                        val items = if (ch.id in s.companionIds) parsed.companionItems.entries
-                            .firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value else null
-                        if (items != null) ch.copy(inventory = items) else ch
+                        if (ch.id !in s.companionIds) return@map ch
+                        // Model keys are names; accept "Pim" for "Pim" and "Ysolde" for "Ysolde Rabenhain".
+                        fun <T> Map<String, T>.forChar() = entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
+                        val ms = parsed.storyMilestones.forChar()?.takeIf { m -> ch.milestones.none { it.equals(m, true) } }
+                        ch.copy(
+                            inventory = parsed.companionItems.forChar() ?: ch.inventory,
+                            affection = (ch.affection + (parsed.bond.forChar() ?: 0)).coerceIn(-100, 100),
+                            milestones = ch.milestones + listOfNotNull(ms?.let { "$it (${s.title})" }),
+                        )
                     })
                 }
             } catch (e: Exception) { error = e.message }

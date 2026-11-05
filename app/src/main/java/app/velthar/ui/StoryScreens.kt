@@ -4,6 +4,11 @@ import app.velthar.data.label
 import app.velthar.data.tr
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -82,44 +87,33 @@ fun NewStoryScreen(vm: AppViewModel, back: () -> Unit, onCreated: (String) -> Un
 @Composable
 fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val s = vm.story(id) ?: run { back(); return }
-    var input by remember { mutableStateOf("") }
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
-    val visible = s.messages.filterNot { it.role == "user" && it.text.startsWith("(") }
+    val visible = remember(s.messages) { s.messages.filterNot { it.role == "user" && it.text.startsWith("(") } }
     LaunchedEffect(Unit) { vm.warmUp() }
     LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
 
     Scaffolded(s.title, back, actions = {
         IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
         IconButton({ showBag = true }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
-        IconButton({ showState = !showState }) { Icon(Icons.Default.Info, tr("Zustand", "Status")) }
-        IconButton({ showImport = true }) { Icon(Icons.Default.ContentPaste, tr("Chat importieren", "Import chat")) }
-        IconButton({ clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.") }) {
-            Icon(Icons.Default.Share, tr("Spielstand exportieren", "Export save"))
+        IconButton({ showState = !showState }) { Icon(if (showState) Icons.Default.Info else Icons.Outlined.Info, tr("Zustand", "Status")) }
+        Box {
+            var menu by remember { mutableStateOf(false) }
+            IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
+                DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
+                    menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")
+                }, leadingIcon = { Icon(Icons.Default.Share, null) })
+            }
         }
     }, bottom = {
         Column {
             BusyBar(vm)
-            s.options.forEach { o ->
-                FilledTonalButton({ vm.storyAction(id, o) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).heightIn(min = 48.dp),
-                    enabled = vm.busy == null, shapes = ButtonDefaults.shapes()) {
-                    Text(o, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            if (vm.profile.filters.freeText) Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Eigene Handlung…", "Your own action…")) }, maxLines = 3, shape = MaterialTheme.shapes.extraLarge)
-                Spacer(Modifier.width(8.dp))
-                FilledIconButton({ vm.storyAction(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
-                    Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
-                }
-            }
-            if (s.options.isEmpty() && vm.busy == null && !vm.profile.filters.freeText) {
-                TextButton({ vm.storyAction(id, tr("(Fahre fort.)", "(Continue.)")) }, Modifier.fillMaxWidth()) { Text(tr("Weiter", "Continue")) }
-            }
+            StoryChoices(s.options, freeText = vm.profile.filters.freeText, enabled = vm.busy == null) { vm.storyAction(id, it) }
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -201,4 +195,54 @@ private fun ImportDialog(onDismiss: () -> Unit, onImport: (String, String) -> Un
         confirmButton = { TextButton({ onImport(speaker.trim(), text.trim()) }, enabled = speaker.isNotBlank() && text.isNotBlank()) { Text(tr("Einbetten", "Embed")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("Abbrechen", "Cancel")) } },
     )
+}
+
+
+/**
+ * What can I do now? Three prewritten moves as numbered cards plus "write it yourself".
+ * While writing, the cards fold away so the keyboard has room.
+ */
+@Composable
+fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act: (String) -> Unit) {
+    var writing by remember { mutableStateOf(false) }
+    var input by remember { mutableStateOf("") }
+    val cs = MaterialTheme.colorScheme
+    val shapes = listOf(MaterialShapes.Cookie6Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+        if (!writing) {
+            options.take(3).forEachIndexed { i, o ->
+                Surface(
+                    onClick = { act(o) }, enabled = enabled,
+                    shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(30.dp).clip(shapes[i].toShape()).background(listOf(cs.primaryContainer, cs.secondaryContainer, cs.tertiaryContainer)[i]),
+                            contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                        Spacer(Modifier.width(12.dp))
+                        Text(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (options.isEmpty()) FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)")) }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
+                    Text(tr("Weiter", "Continue"))
+                }
+                if (freeText) OutlinedButton({ writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Selbst schreiben", "Write it yourself"))
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
+                    maxLines = 4, shape = MaterialTheme.shapes.extraLarge)
+                Spacer(Modifier.width(8.dp))
+                FilledIconButton({ act(input.trim()); input = ""; writing = false }, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && enabled) {
+                    Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
+                }
+            }
+        }
+    }
 }

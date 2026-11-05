@@ -66,9 +66,14 @@ object Templates {
     )
 
     /** Getters: re-read on every access so the texts follow the app language. */
-    val COMPANIONS get() = BASE_COMPANIONS.map {
-        it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(), categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + it.categories))
-    }
+    // Built once per language: templates are read on every recomposition (bag badge, character sheet …).
+    private var companionCache: Pair<Boolean, List<CompanionTemplate>>? = null
+    private var storyCache: Pair<Boolean, List<StoryTemplate>>? = null
+
+    val COMPANIONS: List<CompanionTemplate>
+        get() = companionCache?.takeIf { it.first == Lang.en }?.second ?: BASE_COMPANIONS.map {
+            it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(), categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + it.categories))
+        }.also { companionCache = Lang.en to it }
 
     private fun d(concept: Pair<String, String>, wound: Pair<String, String>, secret: Pair<String, String>, quirks: Pair<String, String>, love: Pair<String, String>) = mapOf(
         "Kernkonzept" to tr(concept.first, concept.second), "Wunde & innerer Wunsch" to tr(wound.first, wound.second),
@@ -361,7 +366,10 @@ object Templates {
         ),
     )
 
-    val STORIES get() = listOf(
+    val STORIES: List<StoryTemplate>
+        get() = storyCache?.takeIf { it.first == Lang.en }?.second ?: BASE_STORIES.also { storyCache = Lang.en to it }
+
+    private val BASE_STORIES get() = listOf(
         StoryTemplate(
             "gasthaus", tr("Die Schönheit hat Zähne", "Beauty Has Teeth"), "🕯️", "Dark Fantasy", tr("Geheimnisvoll · frech", "Mysterious · cheeky"), listOf("Mystery", "Flirt"),
             tr("Ein altes Gasthaus am Rand des Flüsterwaldes. Leuchtende Tierchen auf der Fensterbank, eines trägt einen menschlichen Ring im Maul. Eine Lieferung ist verschwunden, niemand ist sich einig, was eigentlich fehlt. Eine Runenmeisterin flirtet offen, ein verletzter Jäger schweigt, eine Händlerin hat seltsame Ausrüstung, ein höflicher Fremder fragt zu viel.", "An old inn on the edge of the Whisperwood. Glowing little creatures on the windowsill, one with a human ring in its mouth. A delivery has vanished and nobody agrees on what's actually missing. A rune mistress flirts openly, a wounded hunter stays silent, a merchant carries strange gear, a polite stranger asks too much."),
@@ -414,5 +422,5 @@ object Templates {
         ),
     )
 
-    fun companion(id: String) = COMPANIONS.firstOrNull { it.id == id }
+    fun companion(id: String?) = id?.let { i -> COMPANIONS.firstOrNull { it.id == i } }
 }

@@ -161,6 +161,31 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/20_relationship.png")
     }
 
+    private fun screen(name: String, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit, setup: (AppViewModel) -> Unit = {}) {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        setup(vm)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface { content(vm) } } }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun storyChoices() = screen("21_story_choices", { vm ->
+        val s = vm.profile.stories.first()
+        PlayScreen(vm, s.id) {}
+    }) { vm ->
+        vm.createStory(app.velthar.data.Story(id = "s1", title = "Pims großer Tausch", companionIds = emptyList(),
+            messages = listOf(app.velthar.data.ChatMessage("assistant", "Die Feenprozession bleibt am Waldrand stehen. Eine von ihnen zeigt mit einem Dornenzweig auf Pims Tasche. *Es summt darin.*",
+                bond = mapOf("Pim" to 2))),
+            options = listOf("Ich öffne Pims Tasche und zeige den Feen, was summt.", "Ich ziehe mich vorsichtig hinter die Wurzeln zurück.", "Ich biete den Feen einen Tausch an – meinen Messingknopf."),
+            state = app.velthar.data.GameState(conflict = "Was hat Pim getauscht – und wem gehört es?", act = 1, beat = "Die Feen holen auf")))
+    }
+
+    @Test fun editor() = screen("22_editor", { vm -> CharacterEditor(vm, vm.profile.characters.first().id, false) {} }) { vm ->
+        vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
+    }
+
     @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
 }
 

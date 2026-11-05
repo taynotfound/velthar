@@ -103,13 +103,4 @@ object ImageGen {
         file(ctx, name).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         return name
     }
-
-    /**
-     * Subject first, then a style suffix. No "adult"/"clothed" words here: they make SD 1.5 paint a human
-     * even for creature characters (the content rules live in the prompt-writing instructions instead).
-     */
-    fun finalPrompt(core: String, portrait: Boolean): String =
-        // The core (fixed character look first) leads: SD 1.5 only reads ~75 tokens and weighs early words most.
-        core.trim().trimEnd(',', '.') + (if (portrait) ", portrait, centered, simple background" else "") +
-            ", fantasy art, digital painting, highly detailed, best quality"
 }

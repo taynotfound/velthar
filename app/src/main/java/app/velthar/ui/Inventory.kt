@@ -256,6 +256,23 @@ fun ItemChanges(m: app.velthar.data.ChatMessage, them: String?) {
     }
 }
 
+/** "💗 Pim +2" under a narrator turn when a companion's bond changed. */
+@Composable
+fun BondChanges(bond: Map<String, Int>) {
+    if (bond.isEmpty()) return
+    val cs = MaterialTheme.colorScheme
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        bond.forEach { (n, d) ->
+            Surface(shape = RoundedCornerShape(50), color = if (d > 0) cs.primaryContainer else cs.surfaceContainerHighest,
+                contentColor = if (d > 0) cs.onPrimaryContainer else cs.onSurfaceVariant) {
+                Text("${if (d > 0) "💗" else "💔"} $n ${if (d > 0) "+$d" else "$d"}", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChangePill(owner: String?, sign: String, item: String, bg: Color, fg: Color) {
     Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg,

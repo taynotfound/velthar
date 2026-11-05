@@ -99,6 +99,21 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
             (if (romance >= 1) "Zärtlichkeit im Rahmen der Inhaltsregeln" else "unerschütterliche Freundschaft") + ", Streit wird ehrlich und versöhnlich."
     }
 
+    /** A companion as the narrator sees them: sheet + where the bond with the player stands + what they share from private chats. */
+    fun companionInStory(c: Character, profile: Profile): String = buildString {
+        append(characterSheet(c, dynamic = false))
+        appendLine("- BINDUNG ZUM SPIELER (aus privaten Chats): ${relationshipStage(c.affection, profile.filters.romance)} (Zuneigung ${c.affection})")
+        if (c.playerFacts.isNotEmpty()) appendLine("- Weiß über den Spieler: " + c.playerFacts.takeLast(8).joinToString(" | "))
+        profile.chats.firstOrNull { it.characterId == c.id }?.summary?.takeIf { it.isNotBlank() }?.let { appendLine("- Zuletzt privat besprochen: " + it.take(300)) }
+    }
+
+    private val BOND_RULES = """
+BINDUNG WIRKT IN DER STORY:
+- Wie ein Begleiter handelt, hängt von seiner Bindung zum Spieler ab. Misstrauisch: folgt widerwillig, stellt Bedingungen, geht eigene Wege – oder verrät, wenn es zu ihm passt. Fremd: hilft, wenn es sich lohnt. Vertraut: hilft gern, kleine Gefälligkeiten. Eng: riskiert etwas, deckt den Spieler, tröstet. Tief verbunden: opfert, folgt überallhin, kann sein Geheimnis enthüllen.
+- Private Chats leben in der Story weiter: Insiderwitze, Meilensteine, Geschenke aus dem Inventar und Fakten über den Spieler tauchen natürlich auf.
+- Taten in der Story verändern die Bindung: Setze im state "bond" ({"Name": -3..+3}) für Begleiter, deren Bindung sich durch diese Szene spürbar ändert (Schutz, Verrat, Lob, Ignorieren ihrer Werte), und "milestones" ({"Name":"kurzer Titel"}) für echte Meilensteine. Selten und begründet.
+""".trim()
+
     /** Acting craft shared by companion chats and narrated NPCs. */
     private val ACTING = """
 SCHAUSPIEL-REGELN:
@@ -137,6 +152,9 @@ ${romanceCraft(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
 Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, Verletzlichkeit, die erwidert wird); Respektlosigkeit gegenüber Werten, Wunde oder Grenzen der Figur kostet.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
+${profile.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->
+    "GEMEINSAME ABENTEUER (darauf darf sich ${c.name} beziehen): " + st.joinToString(" | ") { "${it.title}" + (it.state.location.takeIf { l -> l.isNotBlank() }?.let { l -> " – zuletzt in $l" } ?: "") + (it.summary.takeIf { s -> s.isNotBlank() }?.let { s -> ": " + s.take(200) } ?: "") }
+} ?: ""}
 ${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natürlich aufgreifen, nicht aufzählen): " + c.playerFacts.takeLast(25).joinToString(" | ") else ""}
 FAKTEN: Erzählt der Spieler etwas Persönliches, das sich zu merken lohnt (Vorlieben, Menschen, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz über den Spieler</fact> an (höchstens zwei, nichts schon Bekanntes).
 MEILENSTEINE: Erreicht ihr in dieser Antwort einen echten Beziehungsmeilenstein (z. B. erster Insiderwitz, erstes Geschenk, erstes Geständnis, erster Streit, Versöhnung, Geheimnis enthüllt), hänge <milestone>kurzer Titel</milestone> an. Nur einmal je Meilenstein, selten, nie erzwungen. Enthüllt die Figur ihr Geheimnis, beginnt der Titel mit "Geheimnis enthüllt".
@@ -152,7 +170,8 @@ ${if (profile.filters.crossover) "Crossover mit anderen Welten ist erlaubt, wenn
 Zeitfenster der Handlung: ${profile.filters.timeWindowYears} Jahre Weltgeschichte.
 SZENARIO: ${story.title}. ${story.hook}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
-BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { characterSheet(it, dynamic = false) }}
+BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile) }}
+${if (companions.isEmpty()) "" else BOND_RULES}
 ${villageSummary ?: ""}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
@@ -178,8 +197,8 @@ ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllun
 - Stirbt ein Begleiter, bleiben seine Erinnerungen, die Story geht weiter.
 FORMAT JEDER ANTWORT:
 1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
-2) Danach 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG) – kurze mögliche nächste Handlungen.
-3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: conflict, act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
+2) Danach GENAU 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG): drei klar verschiedene nächste Handlungen in Ich-Form, je max. 12 Wörter – z. B. eine mutige, eine vorsichtige/kluge und eine soziale oder überraschende (gern mit einem Begleiter). Keine Option wiederholt eine der letzten Runden.
+3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: bond, milestones, conflict, act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()
 
     // ---------------- Multi-agent pipeline prompts ----------------

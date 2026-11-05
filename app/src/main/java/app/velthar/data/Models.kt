@@ -82,6 +82,7 @@ data class ChatMessage(
     val meGained: List<String> = emptyList(), // items the player got in this reply
     val meLost: List<String> = emptyList(),   // items the player gave away
     val milestone: String? = null,             // relationship milestone reached with this reply
+    val bond: Map<String, Int> = emptyMap(),   // story: companion name -> affection change in this turn
 )
 
 @Serializable

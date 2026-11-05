@@ -774,7 +774,7 @@ ${Prompts.contentRules(profile.filters)}
     /** Speak a reply in the character's voice (narrator: whole text, characters: only spoken words). */
     fun speak(c: Character?, text: String, narrator: Boolean = false) {
         Voice.init(getApplication())
-        Voice.speak(c, if (narrator) text.replace("*", "") else text)
+        Voice.speak(c, if (narrator) text.replace("*", "") else text) { msg -> error = msg }
     }
     fun stopSpeaking() = Voice.stop()
 

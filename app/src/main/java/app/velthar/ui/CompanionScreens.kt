@@ -235,6 +235,12 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             ) {
                 Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
             }
+            if (!mine && onSpeak != null && m.text.isNotBlank()) {
+                // Visible read-aloud button (tapping the bubble works too).
+                IconButton({ onSpeak(m) }, Modifier.size(36.dp)) {
+                    Icon(Icons.Default.VolumeUp, tr("Vorlesen", "Read aloud"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             ItemChanges(m, them?.let(::shortName))
             BondChanges(m.bond)
             m.milestone?.let { MilestoneBanner(it) }

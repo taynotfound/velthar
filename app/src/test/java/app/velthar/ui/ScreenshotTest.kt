@@ -218,6 +218,8 @@ class ScreenshotTest {
         ) }
     }
 
+    @Test fun settingsSound() = screen("26_settings_sound", { vm -> SettingsScreen(vm) {} }) { vm -> vm.updateSettings { it.copy(music = true) } }
+
     @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
 }
 

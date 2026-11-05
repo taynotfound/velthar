@@ -31,7 +31,7 @@ private fun stageIndex(affection: Int) = STAGES.indexOfLast { affection >= it.fr
 
 /** The relationship at a glance: stage, a five-step arc, milestones and what the character knows about you. */
 @Composable
-fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier) {
+fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true) {
     val cs = MaterialTheme.colorScheme
     val idx = stageIndex(c.affection)
     val stage = STAGES[idx]
@@ -64,7 +64,7 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier) 
                     }
                 }
             }
-            if (c.milestones.isNotEmpty()) {
+            if (details && c.milestones.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Text(tr("Meilensteine", "Milestones"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
@@ -78,7 +78,7 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier) 
                     }
                 }
             }
-            if (c.playerFacts.isNotEmpty()) {
+            if (details && c.playerFacts.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Text(tr("Weiß über dich", "Knows about you"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
                 c.playerFacts.takeLast(6).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }

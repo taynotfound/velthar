@@ -98,6 +98,17 @@ data class PrivateChat(
     val greetedAt: Long = 0,                 // last time the character greeted you on return
 )
 
+/** "Lagerfeuer": several companions in one chat who also talk to each other. */
+@Serializable
+data class GroupChat(
+    val id: String = newId(),
+    val title: String = "",
+    val memberIds: List<String> = emptyList(),
+    val messages: List<ChatMessage> = emptyList(),   // assistant messages carry the speaking companion in `speaker`
+    val summary: String = "",
+    val summarizedCount: Int = 0,
+)
+
 @Serializable
 data class GameState(
     val location: String = "",
@@ -196,6 +207,7 @@ data class Profile(
     val streak: Int = 0,                     // days in a row in Velthar (one forgiven gap per week)
     val graceWeek: Long = -1,                // week in which the forgiven gap was used
     val lastGift: String = "",               // today's companion gift, shown once on the home screen
+    val groups: List<GroupChat> = emptyList(),
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
@@ -226,6 +238,7 @@ data class AppSettings(
     val localMain: Boolean = false,
     val language: String = "de",                       // de | en (UI and AI replies)
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
+    val autoRead: Boolean = false,                     // companions read their replies aloud (phone TTS)
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)
     val cloudImageModel: String = "",                  // empty = CloudImage.DEFAULT_MODEL
     val dynamicColor: Boolean = true,                  // Material You colours from the wallpaper

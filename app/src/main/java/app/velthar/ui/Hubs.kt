@@ -79,6 +79,8 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
         HubItem(MaterialShapes.Cookie9Sided, Icons.Default.Backpack, tr("Deine Tasche", "Your bag"),
             p.bag.take(3).joinToString("  ") { itemEmoji(it) + " " + it }.ifEmpty { tr("Leer", "Empty") } + if (p.bag.size > 3) "  +${p.bag.size - 3}" else "",
             cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Bag) }
+        HubItem(MaterialShapes.Flower, Icons.Default.Timeline, tr("Chronik", "Chronicle"), tr("Eure gemeinsame Geschichte: Meilensteine, Geschenke, Abenteuer", "Your story together: milestones, gifts, adventures"),
+            cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Chronicle(null)) }
         HubItem(MaterialShapes.Heart, Icons.Default.Tune, tr("Vorlieben & Fragen", "Preferences & questions"), tr("Was du erleben willst, Stil, Fragen über dich", "What you want to experience, style, questions about you"),
             cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Preferences) }
         HubItem(MaterialShapes.Cookie6Sided, Icons.Default.SwapHoriz, tr("Spielstände", "Saves"), tr("${vm.data.profiles.size} vorhanden – wechseln oder neu anlegen", "${vm.data.profiles.size} saved – switch or create new"),

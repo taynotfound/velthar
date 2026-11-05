@@ -197,6 +197,27 @@ class ScreenshotTest {
         ) }
     })
 
+    @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { vm ->
+        val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
+        val ys = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
+        val id = vm.createGroup(listOf(pim.id, ys.id))
+        vm.updateProfile { p -> p.copy(groups = p.groups.map { g -> if (g.id != id) g else g.copy(messages = listOf(
+            app.velthar.data.ChatMessage("user", "Wer hat meinen Löffel?"),
+            app.velthar.data.ChatMessage("assistant", "*versteckt etwas hinter dem Rücken* Pim war's nicht!", speaker = pim.name),
+            app.velthar.data.ChatMessage("assistant", "*zieht eine Braue hoch* Natürlich nicht. Und das Summen in deiner Tasche ist auch nicht der Löffel.", speaker = ys.name),
+        )) }) }
+    }
+
+    @Test fun chronicle() = screen("25_chronicle", { vm -> ChronicleScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
+        val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
+        vm.updateProfile { p -> p.copy(
+            itemNotes = mapOf("Glänzender Kiesel" to "Geschenk von Pim · 5.11."), inventory = p.bag + "Glänzender Kiesel",
+            characters = p.characters.map { it.copy(affection = 45, milestones = listOf("Erstes Geschenk", "Erster Insiderwitz", "Geheimnis enthüllt: der Ring"),
+                memories = listOf("Bug hat Pim einen Knopf geschenkt und Pim hat nicht getauscht."), playerFacts = listOf("Hat eine Katze namens Bohne")) },
+            chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", "Hallo Pim!", time = 1_793_000_000_000L)))),
+        ) }
+    }
+
     @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
 }
 

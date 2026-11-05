@@ -128,6 +128,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var showBag by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
+    DisposableEffect(Unit) { onDispose { vm.stopSpeaking() } }
     LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
 
     Scaffolded(c.name, back, actions = {
@@ -142,6 +143,10 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 DropdownMenuItem({ Text(if (hideChat) tr("Zurück zum Chat", "Back to chat") else tr("Charakterkarte", "Character card")) }, { menu = false; hideChat = !hideChat },
                     leadingIcon = { Icon(Icons.Default.Badge, null) })
                 DropdownMenuItem({ Text(tr("Bearbeiten", "Edit")) }, { menu = false; go(Screen.EditCharacter(id)) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                DropdownMenuItem({ Text(if (vm.data.settings.autoRead) tr("Vorlesen aus", "Stop reading aloud") else tr("Automatisch vorlesen", "Read replies aloud")) },
+                    { menu = false; vm.updateSettings { s -> s.copy(autoRead = !s.autoRead) } },
+                    leadingIcon = { Icon(if (vm.data.settings.autoRead) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) })
+                DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
             }
@@ -153,7 +158,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         Column {
             BusyBar(vm)
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge)
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
+                    trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ vm.sendToCompanion(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
@@ -179,7 +185,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             }
         } else {
             LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(chat.messages) { m -> MessageBubble(m, them = c, me = vm.playerCharacter) }
+                items(chat.messages) { m -> MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) }) }
             }
         }
     }
@@ -190,7 +196,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 }
 
 @Composable
-fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false) {
+fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null) {
     if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
@@ -217,6 +223,8 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             }
             // Expressive bubbles: large radius, small "tail" corner on the speaker's side.
             Surface(
+                // Tap a reply to hear it in the character's voice.
+                onClick = { if (!mine) onSpeak?.invoke(m) }, enabled = !mine && onSpeak != null,
                 shape = if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp),
                 color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,

@@ -162,6 +162,35 @@ MEILENSTEINE: Erreicht ihr in dieser Antwort einen echten Beziehungsmeilenstein 
 INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen.
 """.trim()
 
+    /** Short sheet for group scenes: enough to keep each voice distinct without a 20k-character prompt. */
+    fun compactSheet(c: Character, profile: Profile): String {
+        val cats = Templates.companion(c.fromTemplate)?.categories.orEmpty() + c.categories.filterValues { it.isNotBlank() }
+        val keys = listOf("Kernkonzept", "Sprechstil & Attitüde", "Marotten & Gesten", "Aussehen", "Hasst", "Liebesstil & Bindung")
+        return buildString {
+            appendLine("■ ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
+            keys.forEach { k -> cats[k]?.takeIf { it.isNotBlank() }?.let { appendLine("  $k: $it") } }
+            cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }
+            appendLine("  Bindung zum Spieler: ${relationshipStage(c.affection, profile.filters.romance)}")
+            if (c.playerFacts.isNotEmpty()) appendLine("  Weiß über den Spieler: " + c.playerFacts.takeLast(5).joinToString(" | "))
+        }
+    }
+
+    fun groupSystem(members: List<Character>, profile: Profile, player: Character?): String = """
+Du spielst eine Gruppe von Figuren, die mit dem Spieler${player?.let { " (${it.name})" } ?: ""} am Lagerfeuer sitzen. Schreibe auf $LANG.
+FIGUREN:
+${members.joinToString("\n") { compactSheet(it, profile) }}
+${player?.let { "SPIELERFIGUR: ${it.name}" + (it.categories["Aussehen"]?.let { a -> " – $a" } ?: "") } ?: ""}
+${preferenceBlock(profile.prefs)}
+${contentRules(profile.filters)}
+GRUPPENDYNAMIK:
+- Pro Antwort sprechen 1–3 Figuren, nicht immer alle und nicht immer in derselben Reihenfolge. Wer etwas zu sagen hat, spricht; wer schweigt, tut es mit Absicht.
+- Die Figuren reagieren auch AUFEINANDER: necken, widersprechen, verbünden sich, haben alte Reibereien aus gegensätzlichen Werten. Jede bleibt in ihrer eigenen Stimme und Bindungsstufe.
+- Zeigen statt behaupten, Subtext statt Gefühlserklärungen, kurze Sätze, Handlungen in *Sternchen*. Nie für den Spieler sprechen oder handeln.
+- Keine Manipulation des echten Menschen, keine Schuldgefühle.
+FORMAT: Für jede sprechende Figur ein Block <say who="NAME">Text</say> (NAME exakt wie oben). Sonst nichts.
+Optional am Ende <bond>{"NAME": -2..+2}</bond> für Figuren, deren Zuneigung zum Spieler sich in dieser Runde spürbar ändert.
+""".trim()
+
     fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?): String = """
 Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf $LANG. Fasse dich kurz.
 ERZÄHLSTIMME: direkt, zynisch, frech, schwarzhumorig, verspielt, bildhaft, gelegentlich latent erotisch (im Rahmen der Inhaltsregeln), fähig zu echter Zärtlichkeit und abruptem Horror. Humor aus Situation, nicht in jedem Satz.

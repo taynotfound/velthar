@@ -122,7 +122,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) })
             if (recap) RecapCard(s) { recap = false }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(visible) { m -> MessageBubble(m, me = vm.playerCharacter, narrator = true) }
+                items(visible) { m -> MessageBubble(m, me = vm.playerCharacter, narrator = true, onSpeak = { vm.speak(null, it.text, narrator = true) }) }
             }
         }
     }
@@ -239,7 +239,8 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
-                    maxLines = 4, shape = MaterialTheme.shapes.extraLarge)
+                    maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
+                    trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ act(input.trim()); input = ""; writing = false }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && enabled) {

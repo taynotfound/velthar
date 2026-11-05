@@ -162,3 +162,35 @@ object OutputParser {
         return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later)
     }
 }
+
+/** Group replies: <say who="Pim">…</say> blocks → (speaker, text); a reply without tags is spoken by [fallback]. */
+object GroupParser {
+    data class Line(val speaker: String, val text: String)
+    data class Result(val lines: List<Line>, val bond: Map<String, Int>)
+
+    fun parse(raw: String, names: List<String>, fallback: String): Result {
+        val bond = mutableMapOf<String, Int>()
+        Regex("<bond>(.*?)</bond>", RegexOption.DOT_MATCHES_ALL).find(raw)?.groupValues?.get(1)?.let { body ->
+            runCatching { Json.parseToJsonElement(body.trim()).jsonObject }.getOrNull()
+                ?.forEach { (n, v) -> v.jsonPrimitive.intOrNull?.let { bond[n] = it.coerceIn(-2, 2) } }
+        }
+        val text = raw.replace(Regex("<bond>.*?</bond>", RegexOption.DOT_MATCHES_ALL), "")
+        // Accept who="…", who='…' and who=… ; map the name to the closest member (first name is enough).
+        val lines = Regex("<say\\s+who\\s*=\\s*[\"']?([^\"'>]+)[\"']?\\s*>(.*?)(?:</say>|$)", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+            .findAll(text).mapNotNull { m ->
+                val who = m.groupValues[1].trim()
+                val name = names.firstOrNull { it.equals(who, true) } ?: names.firstOrNull { it.substringBefore(' ').equals(who.substringBefore(' '), true) } ?: who
+                val said = OutputParser.tidy(m.groupValues[2].replace(Regex("<[^>]+>"), "").trim())
+                if (said.isBlank()) null else Line(name, said)
+            }.toList()
+        if (lines.isNotEmpty()) return Result(lines, bond)
+        // Model ignored the format: "Pim: …" lines, or one block for the first member.
+        val colon = text.lines().mapNotNull { l ->
+            val m = Regex("^\\s*\\**([^:*]{2,30})\\**\\s*:\\s*(.+)$").find(l) ?: return@mapNotNull null
+            val n = names.firstOrNull { it.substringBefore(' ').equals(m.groupValues[1].trim().substringBefore(' '), true) } ?: return@mapNotNull null
+            Line(n, m.groupValues[2].trim())
+        }
+        if (colon.isNotEmpty()) return Result(colon, bond)
+        return Result(listOfNotNull(OutputParser.tidy(text.replace(Regex("</?[a-z_]+[^>]*>"), "")).takeIf { it.isNotBlank() }?.let { Line(fallback, it) }), bond)
+    }
+}

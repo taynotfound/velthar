@@ -672,6 +672,7 @@ ${Prompts.contentRules(profile.filters)}
                 val parsed = OutputParser.parse(raw)
                 noteProvider()
                 notifyReply(c.name, parsed.text, chatId = charId)
+                if (data.settings.autoRead) speak(c, parsed.text)
                 val before = character(charId)?.items.orEmpty()
                 val after = parsed.inventory
                 val myBefore = profile.bag
@@ -720,6 +721,62 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     fun clearChat(charId: String) = saveChat(PrivateChat(charId))
+
+    // ---------------------------------------------------------------- campfire (group chat)
+    fun group(id: String) = profile.groups.firstOrNull { it.id == id }
+    private fun saveGroup(g: GroupChat) = updateProfile { p -> p.copy(groups = p.groups.filterNot { it.id == g.id } + g) }
+    fun deleteGroup(id: String) = updateProfile { p -> p.copy(groups = p.groups.filterNot { it.id == id }) }
+    fun clearGroup(id: String) = group(id)?.let { saveGroup(it.copy(messages = emptyList(), summary = "", summarizedCount = 0)) }
+
+    fun createGroup(memberIds: List<String>): String {
+        val names = memberIds.mapNotNull { character(it)?.name?.substringBefore(' ') }
+        val g = GroupChat(title = names.joinToString(", "), memberIds = memberIds)
+        saveGroup(g)
+        return g.id
+    }
+
+    fun sendToGroup(groupId: String, text: String) {
+        val g = group(groupId) ?: return
+        val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
+        if (members.isEmpty() || busy != null || !spendMessage()) return
+        val history = g.messages + ChatMessage("user", text)
+        saveGroup(g.copy(messages = history))
+        viewModelScope.launch {
+            busy = tr("Am Feuer wird geredet …", "Talk around the fire …")
+            try {
+                val sys = Prompts.groupSystem(members, profile, playerCharacter)
+                // The model needs to know who said what: speaker names go into the transcript.
+                val transcript = ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }
+                    .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
+                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, null), transcript, maxTokens)
+                val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name)
+                noteProvider()
+                val now = System.currentTimeMillis()
+                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", l.text, speaker = l.speaker, time = now + i) }
+                val cur = group(groupId) ?: return@launch
+                val all = cur.messages + replies
+                saveGroup(cur.copy(messages = all))
+                replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.substringBefore(' ')}: ${it.text}") }
+                if (data.settings.autoRead) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text) }
+                summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
+                updateProfile { p ->
+                    p.copy(xp = p.xp + 2, characters = p.characters.map { ch ->
+                        val d = r.bond.entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
+                        if (d != null && ch.id in g.memberIds) ch.copy(affection = (ch.affection + d).coerceIn(-100, 100)) else ch
+                    })
+                }
+            } catch (e: Exception) { error = e.message }
+            busy = null
+        }
+    }
+
+    // ---------------------------------------------------------------- voice
+    /** Speak a reply in the character's voice (narrator: whole text, characters: only spoken words). */
+    fun speak(c: Character?, text: String, narrator: Boolean = false) {
+        Voice.init(getApplication())
+        Voice.speak(c, if (narrator) text.replace("*", "") else text)
+    }
+    fun stopSpeaking() = Voice.stop()
 
     /**
      * Coming back after a while: the companion speaks first and picks up something concrete
@@ -800,6 +857,7 @@ ${Prompts.contentRules(profile.filters)}
                 val parsed = OutputParser.parse(raw, s.state)
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
+                if (data.settings.autoRead) speak(null, parsed.text, narrator = true)
                 val cur = story(storyId) ?: return@launch
                 saveStory(cur.copy(
                     messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts,

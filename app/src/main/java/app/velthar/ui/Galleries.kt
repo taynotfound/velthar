@@ -50,6 +50,7 @@ private fun TabHeader(title: String, subtitle: String, action: @Composable () ->
 fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     val mine = vm.profile.characters.filter { !it.isPlayer }
     var preview by remember { mutableStateOf<CompanionTemplate?>(null) }
+    var newFire by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Begleiter", "Companions"), if (mine.isEmpty()) tr("Noch niemand an deiner Seite.", "No one at your side yet.") else tr("${mine.size} an deiner Seite", "${mine.size} at your side")) {
@@ -66,6 +67,16 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
                     Text(tr("Erschaffe deinen ersten Begleiter", "Create your first companion"), style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(top = 12.dp))
                     Text(tr("Schritt für Schritt – oder nimm unten eine Vorlage.", "Step by step – or pick a template below."), style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+        }
+        if (mine.count { !it.dead } >= 2) item {
+            // Campfires: the group chats, plus a button to light a new one.
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                vm.profile.groups.forEach { g ->
+                    AssistChip({ go(Screen.Group(g.id)) }, label = { Text("🔥 " + g.title, maxLines = 1) })
+                }
+                FilledTonalButton({ newFire = true }, shapes = ButtonDefaults.shapes()) { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) }
             }
         }
         items(mine, key = { it.id }) { c ->
@@ -117,6 +128,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
     preview?.let { t -> CompanionTemplateSheet(vm, t, onDismiss = { preview = null },
         onAdopt = { preview = null; val c = vm.adoptTemplate(t); go(Screen.Chat(c.id)) },
         onCustomize = { preview = null; go(Screen.CompanionWizard(t.id)) }) }
+    if (newFire) NewCampfireDialog(vm, { newFire = false }) { id -> newFire = false; go(Screen.Group(id)) }
 }
 
 @Composable

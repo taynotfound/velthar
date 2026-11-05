@@ -243,3 +243,27 @@ data class AppData(
     val profiles: List<Profile> = listOf(Profile()),
     val activeProfileId: String? = null,
 )
+
+/**
+ * Compares inventories the way a person would: models rephrase item names between turns
+ * ("Ein Ring, der niemandem gehört (sagt Pim)" → "Ein Ring, der niemandem gehört"), which is not a trade.
+ */
+object Items {
+    private fun norm(s: String) = s.lowercase().replace(Regex("\\(.*?\\)"), " ").replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        .split(' ').filter { it.length > 2 && it !in STOP }.toSet()
+    private val STOP = setOf("ein", "eine", "einen", "der", "die", "das", "den", "dem", "und", "mit", "von", "the", "and", "with", "from")
+
+    /** Same thing if one name's words are (almost) all in the other's. */
+    fun same(a: String, b: String): Boolean {
+        if (a.equals(b, true)) return true
+        val x = norm(a); val y = norm(b)
+        if (x.isEmpty() || y.isEmpty()) return false
+        val shared = x.intersect(y).size
+        return shared >= minOf(x.size, y.size) * 0.8
+    }
+    fun added(before: List<String>, after: List<String>) = after.filter { a -> before.none { same(it, a) } }
+    fun removed(before: List<String>, after: List<String>) = before.filter { b -> after.none { same(it, b) } }
+    /** Keeps an item's origin note when the model renamed it. */
+    fun carryNotes(notes: Map<String, String>, after: List<String>): Map<String, String> =
+        after.mapNotNull { a -> (notes[a] ?: notes.entries.firstOrNull { same(it.key, a) }?.value)?.let { a to it } }.toMap()
+}

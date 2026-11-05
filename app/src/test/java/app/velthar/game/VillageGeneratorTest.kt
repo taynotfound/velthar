@@ -103,4 +103,19 @@ OPTION: Zurücklächeln
         // Emotes in angle brackets are part of the reply and stay.
         assertEquals("<seufzt> Na gut.", OutputParser.parse("<seufzt> Na gut.").text)
     }
+
+    @Test fun tagInsideAnActionLeavesNoGapOrStrayStar() {
+        val p = OutputParser.parse("<thoughts>Hm.</thoughts>*Pim klettert auf Bugs Schulter. Er summt laut, ein Lied ohne Worte.\n<later>Pim hat was gefunden.</later>\n<affection>+1</affection>\n*")
+        assertEquals("*Pim klettert auf Bugs Schulter. Er summt laut, ein Lied ohne Worte.*", p.text)
+        assertEquals("A\n\nB", OutputParser.parse("A\n\n\n\n<fact>x</fact>\n\nB").text)
+    }
+
+    @Test fun renamedItemIsNotATrade() {
+        val before = listOf("Tasche voller Knöpfe", "Ein Ring, der niemandem gehört (sagt Pim)")
+        val after = listOf("Tasche voller Knöpfe", "Ein Ring, der niemandem gehört")
+        assertEquals(emptyList<String>(), app.velthar.data.Items.added(before, after))
+        assertEquals(emptyList<String>(), app.velthar.data.Items.removed(before, after))
+        assertEquals(listOf("Messinglöffel"), app.velthar.data.Items.added(before, after + "Messinglöffel"))
+        assertEquals(listOf("Tasche voller Knöpfe"), app.velthar.data.Items.removed(before, after.drop(1)))
+    }
 }

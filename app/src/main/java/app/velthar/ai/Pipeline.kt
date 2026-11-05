@@ -67,6 +67,16 @@ data class Parsed(
 )
 
 object OutputParser {
+    /** After tags are cut out: no lone "*" lines, no gaps of blank lines, balanced *actions*. */
+    fun tidy(text: String): String {
+        var t = text.lines().map { it.trimEnd() }.filterNot { it.trim() in setOf("*", "**", "_") }.joinToString("\n")
+            .replace(Regex("\n{3,}"), "\n\n").trim()
+        // An action that lost its closing star (it sat on a removed tag line) gets it back.
+        if (t.count { it == '*' } % 2 == 1) t = if (t.endsWith("*")) t.dropLast(1).trimEnd() else "$t*"
+        // "…Worte.\n*" → the star belongs to the sentence above.
+        return t.replace(Regex("\n+\\*$"), "*")
+    }
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun parse(raw: String, previous: GameState? = null): Parsed {
@@ -149,6 +159,6 @@ object OutputParser {
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
             if (m != null) { options += m.groupValues[1].trim(); false } else true
         }
-        return Parsed(lines.joinToString("\n").trim(), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later)
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later)
     }
 }

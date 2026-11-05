@@ -93,7 +93,6 @@ object ImagePrompt {
         Kind.ACTION to "tauscht|tausch|trade|geschenk|gift|überreicht" to "holding out a trinket",
         Kind.ACTION to "runen|rune" to "glowing runes",
         Kind.ACTION to "\\bkarte|\\bmap\\b" to "old map",
-        Kind.ACTION to "schulter|shoulder" to "sitting on a shoulder",
     ).map { (kr, v) -> Triple(kr.first, Regex(kr.second, RegexOption.IGNORE_CASE), v) }
 
     /** Setting/light/action tags read straight from the text, no model needed: at most two of each kind. */
@@ -144,7 +143,7 @@ object ImagePrompt {
             if (col != null && noun != null && col != noun) "$col $noun" else null
         }.toList()
         val singles = LOOK_DICT.filter { (de, _) -> de in a }.map { it.second }.filter { s -> pairs.none { s in it } }
-        val base = if (CREATURE.containsMatchIn(a)) listOf("small fantasy creature", "furry") else listOf("adult fantasy character")
+        val base = if (CREATURE.containsMatchIn(a)) listOf("small furry forest gremlin", "creature concept art") else listOf("adult fantasy character")
         return (base + pairs + singles + if (CREATURE.containsMatchIn(a)) listOf("no humans") else emptyList()).distinct().take(12)
             .ifEmpty { listOf("fantasy character named ${name.lowercase()}") }
     }

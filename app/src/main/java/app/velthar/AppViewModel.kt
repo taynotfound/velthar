@@ -419,7 +419,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val suggested = suggestTags(
             "Describe ONLY this character's body and clothing as Stable Diffusion 1.5 tags, max 14 tags. First tag: age group (adult) or species and size; " +
-                "if not human, name the creature type and add 'no humans'. Put every colour directly before its noun ('moss green fur', 'amber eyes').",
+                "if not human, name a fantasy creature type (goblin, gremlin, sprite, kobold, dragonling, imp …) and add 'no humans'; " +
+                "never name a real animal (cat, dog, fox …) unless it IS that animal, and avoid 'paws', 'whiskers', 'kitten'. Put every colour directly before its noun ('moss green fur', 'amber eyes').",
             listOf(c.name, c.tagline, src).filter { it.isNotBlank() }.joinToString(". "), scene = false, maxTags = 14,
         )
         // A usable look names at least a few concrete features; otherwise fall back to the dictionary.
@@ -658,19 +659,19 @@ ${Prompts.contentRules(profile.filters)}
                 val after = parsed.inventory
                 val myBefore = profile.bag
                 val myAfter = parsed.playerInventory
-                val gained = after?.let { a -> a - before.toSet() }.orEmpty()
-                val meGained = myAfter?.let { a -> a - myBefore.toSet() }.orEmpty()
-                val meLost = myAfter?.let { a -> myBefore - a.toSet() }.orEmpty()
+                val gained = after?.let { Items.added(before, it) }.orEmpty()
+                val meGained = myAfter?.let { Items.added(myBefore, it) }.orEmpty()
+                val meLost = myAfter?.let { Items.removed(myBefore, it) }.orEmpty()
                 val known = character(charId)?.milestones.orEmpty()
                 val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
                 val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
-                    gained = gained, lost = after?.let { a -> before - a.toSet() }.orEmpty(),
+                    gained = gained, lost = after?.let { Items.removed(before, it) }.orEmpty(),
                     meGained = meGained, meLost = meLost, milestone = milestone)
                 // Where items came from, so gifts carry their story.
                 val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
                 val first = c.name.substringBefore(' ')
                 val myNotes = meGained.associateWith { tr("von $first · $day", "from $first · $day") }
-                val theirNotes = gained.associateWith { if (it in meLost) tr("von dir · $day", "from you · $day") else tr("gefunden · $day", "found · $day") }
+                val theirNotes = gained.associateWith { g -> if (meLost.any { Items.same(it, g) }) tr("von dir · $day", "from you · $day") else tr("gefunden · $day", "found · $day") }
                 if (milestone != null && milestone.startsWith("Geheimnis", true) && data.settings.notifyCompanions)
                     Notify.show(getApplication(), Notify.CH_REPLY, 4500 + (charId.hashCode() and 0xfff), "🔓 ${c.name}", milestone, charId, null)
                 saveChat(chatFor(charId).copy(messages = all))
@@ -683,12 +684,12 @@ ${Prompts.contentRules(profile.filters)}
                         xp = p.xp + 2,
                         inventory = parsed.playerInventory ?: p.inventory,
                         // Notes only for things still in the bag, so the save doesn't grow forever.
-                        itemNotes = (p.itemNotes + myNotes).filterKeys { k -> k in (parsed.playerInventory ?: p.bag) },
+                        itemNotes = Items.carryNotes(p.itemNotes, parsed.playerInventory ?: p.bag) + myNotes,
                         characters = p.characters.map {
                             if (it.id == charId) it.copy(
                                 affection = (it.affection + parsed.affectionDelta).coerceIn(-100, 100),
                                 inventory = parsed.inventory ?: it.inventory,
-                                itemNotes = (it.itemNotes + theirNotes).filterKeys { k -> k in (parsed.inventory ?: it.items) },
+                                itemNotes = Items.carryNotes(it.itemNotes, parsed.inventory ?: it.items) + theirNotes,
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),

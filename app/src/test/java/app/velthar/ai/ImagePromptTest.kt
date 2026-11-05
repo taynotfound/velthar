@@ -27,10 +27,12 @@ class ImagePromptTest {
     }
 
     @Test fun lookAlwaysLeadsAndPromptStaysShort() {
-        val look = "tiny round moss green fluffball creature, chubby, moss green fur, huge round amber eyes, long floppy ears, little paws, tiny leather pouch of buttons, whimsical storybook creature, no humans".split(", ")
+        val look = app.velthar.data.Templates.companion("pim")!!.look.split(", ")
         val scene = List(20) { "extra scene tag $it" }
         val p = ImagePrompt.compose(look, listOf("forest", "night"), scene)
-        assertTrue(p.startsWith("tiny round moss green fluffball creature, chubby, moss green fur"))
+        assertTrue(p.startsWith("tiny moss green forest gremlin, round fluffy body covered in moss green fur"))
+        // Words that pull SD 1.5 towards a cat never appear for Pim.
+        assertFalse(p, Regex("\\b(cat|kitten|paws?|whiskers?)\\b").containsMatchIn(p))
         assertTrue(p.contains("forest"))
         assertTrue("prompt too long: $p", p.split(Regex("[ ,]+")).size <= 62)
     }

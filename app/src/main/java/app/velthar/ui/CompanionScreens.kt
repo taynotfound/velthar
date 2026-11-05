@@ -166,7 +166,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             Box(Modifier.padding(pad).fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     CharacterAvatar(c, 220.dp)
-                    if (c.portrait == null) TextButton({ vm.generatePortrait(c.id) }, enabled = vm.imageJob == null) { Text(tr("🎨 Porträt malen", "🎨 Paint portrait")) }
+                    TextButton({ vm.generatePortrait(c.id) }, enabled = vm.imageJob == null) {
+                        Text(if (c.portrait == null) tr("🎨 Porträt malen", "🎨 Paint portrait") else tr("🎨 Neu malen", "🎨 Repaint"))
+                    }
                     Text(c.name, style = MaterialTheme.typography.headlineMedium)
                     Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)

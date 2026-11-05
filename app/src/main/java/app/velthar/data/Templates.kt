@@ -42,7 +42,7 @@ object Templates {
         "brann" to "broad-shouldered adult man, rugged hunter, scar across his lip, short dark beard, weathered skin, patched leather jerkin, wolf fur collar, bow on his back",
         "mirelle" to "adult woman, freckles, salt-bleached blonde curly hair, gold tooth, sly grin, worn sailor coat, smuggler",
         "kaelen" to "slender adult man, impeccably dressed in dark grey, grey gloves, neat dark hair, subtle smile, elegant aristocrat",
-        "pim" to "tiny round moss green fluffball creature, chubby, moss green fur, huge round amber eyes, long floppy ears, little paws, tiny leather pouch of buttons, whimsical storybook creature, no humans",
+        "pim" to "tiny moss green forest gremlin, round fluffy body covered in moss green fur, huge round amber eyes, long pointed bat ears, small clawed hands, leather pouch of buttons, creature concept art, no humans",
         "dagny" to "tall adult woman warrior, long braided platinum blonde hair, chainmail, broad shoulders, wolf fur cloak, rune bracelet, confident grin",
         "sorrel" to "plump elderly woman herbalist, grey braids with herbs woven in, laugh lines, warm smile, apron, linen dress",
         "aurel" to "adult nobleman, well-kept beard, wine red velvet jacket, signet ring, charming smile, elegant diplomat",

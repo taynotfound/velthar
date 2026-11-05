@@ -11,7 +11,7 @@ Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Kein eigener Serve
 | **Groq** | Gratis-Tarif mit Limit | Schlüssel auf console.groq.com/keys |
 | **Auf dem Handy** | komplett gratis, offline, privat | Modell einmalig laden (Qwen 3.5 0,8B ≈ 1 GB, Qwen 3.5 2B ≈ 2,1 GB, Gemma 4 E2B ≈ 2,6 GB) oder eigene `.litertlm`-Datei importieren; läuft über Google LiteRT-LM |
 | **Eigener Server** | gratis | Ollama / LM Studio auf dem PC im WLAN (`http://<PC-IP>:11434/v1`) |
-| **Claude** | kostenpflichtig (API-Guthaben) | Schlüssel auf console.anthropic.com |
+| **Claude** | kostenpflichtig (API-Guthaben) | Schlüssel auf console.anthropic.com (direkter HTTP-Aufruf, kein SDK – hält die APK klein) |
 
 Unter **System → KI-Anbieter** legst du die Reihenfolge fest. Ist ein Anbieter nicht erreichbar, hat keinen Schlüssel oder sein Gratis-Limit ist voll, springt automatisch der nächste ein (z. B. OpenRouter → Gemini → Handy). Auf dem Startbildschirm steht, wer zuletzt geantwortet hat.
 

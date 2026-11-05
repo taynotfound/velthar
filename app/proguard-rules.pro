@@ -1,0 +1,19 @@
+# On-device AI runtime: called from native code via JNI and uses Gson reflection internally.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keepclassmembers class com.google.ai.edge.litertlm.** { native <methods>; }
+-keep class com.google.gson.** { *; }
+-keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod
+-dontwarn com.google.ai.edge.litertlm.**
+
+# kotlinx.serialization ships its own rules; keep our @Serializable models' companions just in case.
+-keepclassmembers @kotlinx.serialization.Serializable class app.velthar.** {
+    *** Companion;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Readable crash reports
+-keepattributes SourceFile, LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# The on-device runtime depends on kotlin-reflect, which needs Kotlin metadata.
+-keep class kotlin.Metadata { *; }

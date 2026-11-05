@@ -489,8 +489,8 @@ ${Prompts.contentRules(profile.filters)}
             it.copy(model = ClaudeClient.CHEAP_MODEL, pipeline = false, effort = "low", dataSaver = true, costVersion = 1)
         }
         dailyLogin()
-        if (data.settings.downloads.isNotEmpty()) pollDownloads()
+        runCatching { if (data.settings.downloads.isNotEmpty()) pollDownloads() }
         // Existing installs: check the phone once and queue the fitting model (waits for Wi-Fi).
-        if (!data.settings.deviceSetupDone && profile.onboarded) runDeviceSetup()
+        runCatching { if (!data.settings.deviceSetupDone && profile.onboarded) runDeviceSetup() }
     }
 }

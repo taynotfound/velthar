@@ -35,23 +35,25 @@ enum class Tier(val label: String) {
 
 object DeviceCheck {
 
+    /** Every probe is guarded: a failing check must never crash the app. */
     fun read(context: Context): DeviceInfo {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-        val dir = LocalModels.dir(context)
-        val stat = StatFs(dir.absolutePath)
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        val am = runCatching { context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager }.getOrNull()
+        val mi = runCatching { ActivityManager.MemoryInfo().also { am!!.getMemoryInfo(it) } }.getOrNull()
+        val free = runCatching { StatFs(LocalModels.dir(context).absolutePath).availableBytes / 1e9 }.getOrDefault(0.0)
+        val unmetered = runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+        }.getOrDefault(false)
         return DeviceInfo(
-            totalRamGb = mi.totalMem / 1e9,
-            availRamGb = mi.availMem / 1e9,
-            freeStorageGb = stat.availableBytes / 1e9,
+            totalRamGb = (mi?.totalMem ?: 0L) / 1e9,
+            availRamGb = (mi?.availMem ?: 0L) / 1e9,
+            freeStorageGb = free,
             arm64 = Build.SUPPORTED_ABIS.contains("arm64-v8a"),
             sdk = Build.VERSION.SDK_INT,
             cores = Runtime.getRuntime().availableProcessors(),
-            lowRamDevice = am.isLowRamDevice,
+            lowRamDevice = am?.isLowRamDevice ?: false,
             model = "${Build.MANUFACTURER} ${Build.MODEL}",
-            unmetered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true,
+            unmetered = unmetered,
         )
     }
 

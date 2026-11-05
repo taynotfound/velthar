@@ -13,15 +13,18 @@ android {
         applicationId = "app.velthar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
         // On-device AI runtime: 64-bit ARM phones only (keeps the APK small).
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 strips unused code (most of the icon set, unused library parts): smaller APK, faster install.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with the debug key so the APK installs directly (sideload).
             signingConfig = signingConfigs.getByName("debug")
         }
@@ -51,7 +54,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("com.anthropic:anthropic-java:3.2.0")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
 
     testImplementation("junit:junit:4.13.2")

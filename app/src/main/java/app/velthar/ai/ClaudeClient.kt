@@ -1,33 +1,20 @@
 package app.velthar.ai
 
 import app.velthar.data.ChatMessage
-import com.anthropic.client.AnthropicClient
-import com.anthropic.client.okhttp.AnthropicOkHttpClient
-import com.anthropic.core.JsonValue
-import com.anthropic.errors.AnthropicServiceException
-import com.anthropic.errors.UnauthorizedException
-import com.anthropic.errors.RateLimitException
-import com.anthropic.errors.AnthropicIoException
-import com.anthropic.models.messages.MessageCreateParams
-import com.anthropic.models.messages.CacheControlEphemeral
-import com.anthropic.models.messages.OutputConfig
-import com.anthropic.models.messages.TextBlockParam
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.Duration
+import kotlinx.serialization.json.*
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** Thin wrapper around the official Anthropic Java SDK. The user's own API key binds the app to their Claude account. */
+/**
+ * Claude via the Messages API over plain HTTP. (The official Java SDK pulled in ~40 MB of
+ * dependencies and made the APK slow to install; this app only needs one endpoint.)
+ */
 class ClaudeClient(private val apiKey: String, private val model: String) : LlmProvider {
     override val id = "anthropic"
     override val label = "Claude"
-
-
-    private val client: AnthropicClient by lazy {
-        AnthropicOkHttpClient.builder()
-            .apiKey(apiKey)
-            .timeout(Duration.ofMinutes(5))
-            .build()
-    }
 
     override suspend fun complete(
         system: String,
@@ -37,53 +24,59 @@ class ClaudeClient(private val apiKey: String, private val model: String) : LlmP
         dynamicContext: String?,
     ): String = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) throw LlmException("Claude: kein API-Schlüssel", retryable = true)
-        val builder = MessageCreateParams.builder()
-            .model(model)
-            .maxTokens(maxTokens)
-            // The system prompt is kept byte-stable so it can be served from the prompt cache
-            // (cache reads cost a fraction of normal input). Changing data goes into dynamicContext.
-            .systemOfTextBlockParams(listOf(
-                TextBlockParam.builder().text(system)
-                    .cacheControl(CacheControlEphemeral.builder().build())
-                    .build()
-            ))
-            .outputConfig(OutputConfig.builder().effort(effortOf(effort)).build())
-        if (model.startsWith("claude-opus") || model.startsWith("claude-sonnet")) {
-            // Server-side refusal fallback (not available for Haiku).
-            builder.putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
-                .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
-        }
-
-        val merged = normalizeTurns(history, dynamicContext)
-        for ((role, text) in merged) {
-            if (role == "user") builder.addUserMessage(text) else builder.addAssistantMessage(text)
-        }
-
-        try {
-            val resp = client.messages().create(builder.build())
-            val stop = resp.stopReason().map { it.asString() }.orElse("")
-            val text = resp.content().mapNotNull { b -> b.text().map { it.text() }.orElse(null) }.joinToString("")
-            if (stop == "refusal" && text.isBlank()) {
-                throw LlmException("Claude hat diese Szene abgelehnt.", retryable = true)
+        val withFallback = model.startsWith("claude-opus") || model.startsWith("claude-sonnet")
+        val body = buildJsonObject {
+            put("model", model)
+            put("max_tokens", maxTokens)
+            // Stable system prompt marked for prompt caching; changing data goes into the last user turn.
+            putJsonArray("system") {
+                addJsonObject {
+                    put("type", "text"); put("text", system)
+                    putJsonObject("cache_control") { put("type", "ephemeral") }
+                }
             }
-            text.trim()
-        } catch (e: UnauthorizedException) {
-            throw LlmException("Claude: API-Schlüssel ungültig", retryable = true, cooldownMs = cooldownFor(401))
-        } catch (e: RateLimitException) {
-            throw LlmException("Claude: Rate-Limit erreicht", retryable = true, cooldownMs = cooldownFor(429))
-        } catch (e: AnthropicServiceException) {
-            // 400 "credit balance too low" etc. → let the next provider try
-            throw LlmException("Claude ${e.statusCode()}: ${e.message}", retryable = true,
-                cooldownMs = if (e.statusCode() == 400) cooldownFor(402) else cooldownFor(e.statusCode()))
-        } catch (e: AnthropicIoException) {
-            throw LlmException("Claude: Netzwerkfehler (${e.message})", retryable = true)
+            putJsonObject("output_config") { put("effort", if (effort in setOf("low", "medium", "high")) effort else "low") }
+            // Server-side refusal fallback (not offered for Haiku).
+            if (withFallback) put("fallbacks", "default")
+            putJsonArray("messages") {
+                normalizeTurns(history, dynamicContext).forEach { (role, text) ->
+                    addJsonObject { put("role", role); put("content", text) }
+                }
+            }
         }
-    }
 
-    private fun effortOf(e: String) = when (e) {
-        "low" -> OutputConfig.Effort.LOW
-        "high" -> OutputConfig.Effort.HIGH
-        else -> OutputConfig.Effort.MEDIUM
+        val c = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20_000
+            readTimeout = 300_000
+            doOutput = true
+            setRequestProperty("content-type", "application/json")
+            setRequestProperty("x-api-key", apiKey)
+            setRequestProperty("anthropic-version", "2026-10-21")
+            if (withFallback) setRequestProperty("anthropic-beta", "server-side-fallback-2026-07-01")
+        }
+        try {
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val msg = runCatching {
+                    Json.parseToJsonElement(text).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content
+                }.getOrNull() ?: text.take(200)
+                // 400 is also returned for "credit balance too low": let the next provider answer.
+                val cd = if (code == 400 && msg.contains("credit", true)) cooldownFor(402) else cooldownFor(code)
+                throw LlmException("Claude ($code): $msg", retryable = code != 400 || cd > 0, cooldownMs = cd)
+            }
+            val o = Json.parseToJsonElement(text).jsonObject
+            val out = o["content"]?.jsonArray.orEmpty()
+                .filter { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }
+                .joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content.orEmpty() }.trim()
+            val stop = o["stop_reason"]?.jsonPrimitive?.contentOrNull
+            if (stop == "refusal" && out.isBlank()) throw LlmException("Claude hat diese Szene abgelehnt.", retryable = true)
+            out.ifBlank { throw LlmException("Claude: leere Antwort", retryable = true) }
+        } catch (e: IOException) {
+            throw LlmException("Claude: Netzwerkfehler (${e.message})", retryable = true)
+        } finally { c.disconnect() }
     }
 
     companion object {

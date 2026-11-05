@@ -121,7 +121,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (showState) StatePanel(s)
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(visible) { m -> MessageBubble(m) }
+                items(visible) { m -> MessageBubble(m, me = vm.playerCharacter, narrator = true) }
             }
         }
     }

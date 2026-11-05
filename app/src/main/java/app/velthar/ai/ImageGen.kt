@@ -104,8 +104,11 @@ object ImageGen {
         return name
     }
 
-    /** Style suffix + guard rails appended to every prompt. */
+    /**
+     * Subject first, then a style suffix. No "adult"/"clothed" words here: they make SD 1.5 paint a human
+     * even for creature characters (the content rules live in the prompt-writing instructions instead).
+     */
     fun finalPrompt(core: String, portrait: Boolean): String =
-        (if (portrait) "portrait of an adult, " else "") + core.trim().trimEnd(',') +
-            ", fantasy illustration, painterly, detailed, dramatic lighting, high quality, fully clothed"
+        (if (portrait) "character portrait, upper body, centered, " else "") + core.trim().trimEnd(',', '.') +
+            ", fantasy art, digital painting, highly detailed, sharp focus, soft dramatic lighting, masterpiece, best quality"
 }

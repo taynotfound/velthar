@@ -332,8 +332,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Turns German character/scene text into a short English Stable Diffusion prompt (cheap model); falls back to the raw text. */
     private suspend fun sdPrompt(what: String, source: String): String = try {
         router(Role.UTILITY).complete(
-            "You write prompts for Stable Diffusion 1.5. Reply with ONE line of concise English, comma-separated visual tags " +
-                "(subject, appearance, clothing, setting, mood, lighting), max 60 words. Only adults, no nudity, no sexual content, no text in the image.",
+            "You write prompts for Stable Diffusion 1.5. Reply with ONE line of comma-separated English visual tags, max 50 words. " +
+                "Start with the main subject and its exact species and body (if it is not human, name the creature, e.g. " +
+                "'small round green furry creature, big amber eyes, no humans'). Then appearance, clothing, pose, setting, lighting. " +
+                "Show only the characters you are asked to show, never add other people. Adults only, no nudity, no sexual content, no text.",
             listOf(ChatMessage("user", "$what:\n$source")), "low", 160,
         ).lines().first().trim().ifBlank { source.take(300) }
     } catch (_: Exception) { source.take(300) }
@@ -374,7 +376,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val c = character(charId) ?: return
         val recent = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6).joinToString("\n") { it.text }
         runImageJob(tr("Szene mit ", "Scene with ") + c.name, portrait = false, describe = {
-            sdPrompt("The current scene of this roleplay (show ${c.name}: ${c.categories["Aussehen"].orEmpty()})", recent)
+            sdPrompt("Current scene of this roleplay. Main subject: ${c.name}, who looks like this: ${c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }}. " +
+                "Show only ${c.name}; the player is not visible. Recent messages", recent)
         }) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
     }
 

@@ -22,12 +22,18 @@ fun Scaffolded(
     onBack: (() -> Unit)?,
     actions: @Composable RowScope.() -> Unit = {},
     bottom: @Composable () -> Unit = {},
+    titleIcon: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, style = MaterialTheme.typography.titleLargeEmphasized) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        titleIcon?.let { it(); Spacer(Modifier.width(10.dp)) }
+                        Text(title, maxLines = 1, style = MaterialTheme.typography.titleLargeEmphasized)
+                    }
+                },
                 navigationIcon = {
                     if (onBack != null) FilledTonalIconButton(onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(start = 4.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back"))

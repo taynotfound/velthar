@@ -92,6 +92,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         IconButton({ hideChat = !hideChat }) { Icon(if (hideChat) Icons.Default.Visibility else Icons.Default.VisibilityOff, tr("Chat wegwischen", "Hide chat")) }
         IconButton({ vm.memorize(id) }) { Icon(Icons.Default.Bookmark, tr("Als Erinnerung speichern", "Save as memory")) }
         IconButton({ vm.clearChat(id) }) { Icon(Icons.Default.DeleteSweep, tr("Chat leeren", "Clear chat")) }
+    }, titleIcon = {
+        // Profile picture: tap to flip between the chat and the character card.
+        Box(Modifier.clickable { hideChat = !hideChat }) { CharacterAvatar(c, 38.dp) }
     }, bottom = {
         Column {
             BusyBar(vm)
@@ -118,35 +121,49 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             }
         } else {
             LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(chat.messages) { m -> MessageBubble(m) }
+                items(chat.messages) { m -> MessageBubble(m, them = c, me = vm.playerCharacter) }
             }
         }
     }
 }
 
 @Composable
-fun MessageBubble(m: ChatMessage) {
+fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false) {
     if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-        if (!mine && m.thoughts != null) {
-            Text(
-                if (showThoughts) "💭 ${m.thoughts}" else tr("💭 Gedanken anzeigen", "💭 Show thoughts"),
-                Modifier.clickable { showThoughts = !showThoughts }.padding(bottom = 2.dp),
-                style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.secondary,
-            )
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        if (!mine) {
+            when {
+                them != null -> CharacterAvatar(them, 34.dp)
+                narrator -> Avatar("narrator", "📜", "N", 34.dp)
+            }
+            if (them != null || narrator) Spacer(Modifier.width(8.dp))
         }
-        // Expressive bubbles: large radius, small "tail" corner on the speaker's side.
-        Surface(
-            shape = if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp),
-            color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.widthIn(max = 340.dp),
-        ) {
-            Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f, fill = false), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            if (!mine && m.thoughts != null) {
+                Text(
+                    if (showThoughts) "💭 ${m.thoughts}" else tr("💭 Gedanken anzeigen", "💭 Show thoughts"),
+                    Modifier.clickable { showThoughts = !showThoughts }.padding(bottom = 2.dp),
+                    style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+            // Expressive bubbles: large radius, small "tail" corner on the speaker's side.
+            Surface(
+                shape = if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp),
+                color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(max = 300.dp),
+            ) {
+                Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            }
         }
+        if (mine && me != null) { Spacer(Modifier.width(8.dp)); CharacterAvatar(me, 34.dp) }
     }
 }
 

@@ -82,11 +82,12 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
             Spacer(Modifier.width(6.dp))
             StatPill("✉ ${p.freeMessagesLeft}")
         }
-        if (vm.data.settings.apiKey.isBlank()) {
+        if (!vm.anyProviderReady) {
             Card(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { go(Screen.Settings) }) {
-                Text("⚠ Noch kein Claude-API-Schlüssel hinterlegt. Tippe hier, um deinen Claude-Zugang zu verbinden.", Modifier.padding(12.dp))
+                Text("⚠ Noch keine KI eingerichtet. Tippe hier – kostenlos per OpenRouter-Schlüssel oder mit einem Modell direkt auf dem Handy.", Modifier.padding(12.dp))
             }
         }
+        vm.lastProvider?.let { Text("Letzte Antwort von: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
         if (vm.dailyQuestionsPending) DailyQuestionsCard(vm)
         Card(Modifier.fillMaxWidth().padding(top = 12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -137,13 +138,14 @@ fun OnboardingScreen(vm: AppViewModel) {
         Text("Ein paar Fragen, damit wir dich dort abholen, wo du wirklich stehst. Alles optional, alles nur lokal gespeichert.", color = MaterialTheme.colorScheme.secondary)
         Spacer(Modifier.height(12.dp))
         if (step == 0) {
-            var key by remember { mutableStateOf(vm.data.settings.apiKey) }
             var name by remember { mutableStateOf(vm.profile.name) }
-            SectionTitle("1 · Dein Claude verbinden")
-            Text("Die App nutzt deinen eigenen Anthropic-API-Schlüssel (console.anthropic.com). Er bleibt auf dem Gerät.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("API-Schlüssel (sk-ant-…)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Spielstand-Name") }, singleLine = true)
-            Button({ vm.updateSettings { it.copy(apiKey = key.trim()) }; vm.updateProfile { it.copy(name = name.ifBlank { "Spieler" }) }; step = 1 }, Modifier.padding(top = 12.dp)) { Text("Weiter") }
+            SectionTitle("1 · KI einrichten (kostenlos möglich)")
+            Text("Richte mindestens eine KI ein. Fällt eine aus (z. B. Tageslimit erreicht), springt automatisch die nächste ein.", style = MaterialTheme.typography.bodySmall)
+            ProvidersSection(vm)
+            Button({ vm.updateProfile { it.copy(name = name.ifBlank { "Spieler" }) }; step = 1 }, Modifier.padding(top = 12.dp)) {
+                Text(if (vm.anyProviderReady) "Weiter" else "Später einrichten")
+            }
         } else {
             PreferencesEditor(vm)
             Button({ vm.updateProfile { it.copy(onboarded = true) } }, Modifier.fillMaxWidth().padding(top = 16.dp)) { Text("Los geht's") }

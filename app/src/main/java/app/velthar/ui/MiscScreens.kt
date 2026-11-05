@@ -222,23 +222,14 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
     val s = vm.data.settings
     val f = vm.profile.filters
     fun filt(t: (app.velthar.data.Filters) -> app.velthar.data.Filters) = vm.updateProfile { it.copy(filters = t(it.filters)) }
-    var key by remember { mutableStateOf(s.apiKey) }
     var pin by remember { mutableStateOf("") }
     Scaffolded("System", back) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            SectionTitle("Claude verbinden")
-            OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("Anthropic API-Schlüssel") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-            TextButton({ vm.updateSettings { it.copy(apiKey = key.trim()) }; vm.error = "Schlüssel gespeichert." }) { Text("Schlüssel speichern") }
-            Text("Modell", style = MaterialTheme.typography.labelMedium)
-            ClaudeClient.MODELS.forEach { (id, label) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(s.model == id, { vm.updateSettings { it.copy(model = id) } }); Text(label)
-                }
-            }
-            Text("Antworttiefe (Effort)", style = MaterialTheme.typography.labelMedium)
+            ProvidersSection(vm)
+            SectionTitle("Antworten")
+            Text("Antworttiefe (nur Claude)", style = MaterialTheme.typography.labelMedium)
             Row { listOf("low" to "Schnell", "medium" to "Normal", "high" to "Gründlich").forEach { (k, l) -> FilterChip(s.effort == k, { vm.updateSettings { it.copy(effort = k) } }, label = { Text(l) }, modifier = Modifier.padding(end = 6.dp)) } }
-            Text("Tipp: Haiku + Schnell + Pipeline aus + Datensparmodus = günstigste Einstellung.", style = MaterialTheme.typography.labelSmall)
-            SwitchRow("Multi-KI-Pipeline (Drehbuch → Autor → Stil/Abgleich, ~3× Kosten, Helfer laufen auf Haiku)", s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
+            SwitchRow("Multi-KI-Pipeline (Drehbuch → Autor → Stil/Abgleich, 3 Aufrufe)", s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
             SwitchRow("Datensparmodus (kürzere Antworten)", s.dataSaver) { v -> vm.updateSettings { it.copy(dataSaver = v) } }
 
             SectionTitle("Filter")

@@ -165,6 +165,11 @@ data class AppSettings(
     val effort: String = "low",
     val dataSaver: Boolean = true,
     val costVersion: Int = 0,
+    val providers: Map<String, app.velthar.ai.ProviderConfig> = emptyMap(),
+    val providerOrder: List<String> = app.velthar.ai.ProviderDefs.DEFAULT_ORDER,
+    val fallback: Boolean = true,
+    val localModel: String? = null,
+    val localGpu: Boolean = false,
     val pinHash: String? = null,
 )
 

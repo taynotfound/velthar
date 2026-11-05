@@ -13,8 +13,10 @@ android {
         applicationId = "app.velthar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+        // On-device AI runtime: 64-bit ARM phones only (keeps the APK small).
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {
@@ -28,7 +30,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     packaging {
         resources {
@@ -51,6 +52,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.anthropic:anthropic-java:3.2.0")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }

@@ -6,14 +6,18 @@ import kotlinx.serialization.json.*
 
 /**
  * "KI schreibt andere KI an": Drehbuch → Autor → Stil & Abgleich.
- * Cost-optimised: helper stages always run on the cheapest model (Haiku) at low effort with
+ * Cost-optimised: helper stages run on the cheapest configured model at low effort with
  * small output limits and only a short transcript. With the pipeline off (default) only
  * the author call runs.
  */
-class Pipeline(private val claude: ClaudeClient, private val usePipeline: Boolean, private val effort: String) {
+class Pipeline(
+    private val claude: LlmProvider,
+    private val helper: LlmProvider,
+    private val usePipeline: Boolean,
+    private val effort: String,
+) {
 
     var onStage: (String) -> Unit = {}
-    private val helper = claude.withModel(ClaudeClient.CHEAP_MODEL)
 
     suspend fun run(system: String, dynamic: String?, history: List<ChatMessage>, maxTokens: Long): String {
         if (!usePipeline) {

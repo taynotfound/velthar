@@ -106,10 +106,81 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun client() = ClaudeClient(data.settings.apiKey, data.settings.model)
-    /** Utility calls (auto-create, memories, quizzes) always use the cheapest model. */
-    private fun cheap() = ClaudeClient(data.settings.apiKey, ClaudeClient.CHEAP_MODEL)
-    private fun pipeline() = Pipeline(client(), data.settings.pipeline, data.settings.effort).also { it.onStage = { s -> busy = s } }
+    // ---------------------------------------------------------------- AI providers
+    fun providerConfig(id: String): ProviderConfig = when (id) {
+        "anthropic" -> ProviderConfig(enabled = data.settings.providers["anthropic"]?.enabled ?: data.settings.apiKey.isNotBlank(),
+            apiKey = data.settings.apiKey, model = data.settings.model)
+        "local" -> ProviderConfig(enabled = data.settings.providers["local"]?.enabled ?: (data.settings.localModel != null))
+        else -> data.settings.providers[id] ?: ProviderConfig()
+    }
+    fun setProviderConfig(id: String, cfg: ProviderConfig) = updateSettings { st ->
+        var n = st.copy(providers = st.providers + (id to cfg))
+        if (id == "anthropic") n = n.copy(apiKey = cfg.apiKey.trim(), model = cfg.model.ifBlank { ClaudeClient.CHEAP_MODEL })
+        n
+    }
+    fun moveProvider(id: String, delta: Int) = updateSettings { st ->
+        val order = (st.providerOrder + ProviderDefs.DEFAULT_ORDER).distinct().toMutableList()
+        val i = order.indexOf(id); val j = (i + delta).coerceIn(0, order.lastIndex)
+        order.removeAt(i); order.add(j, id)
+        st.copy(providerOrder = order)
+    }
+    val providerOrder: List<String> get() = (data.settings.providerOrder + ProviderDefs.DEFAULT_ORDER).distinct()
+
+    private fun buildProvider(id: String, cheapClaude: Boolean): LlmProvider? {
+        val cfg = providerConfig(id)
+        if (!cfg.enabled) return null
+        return when (id) {
+            "anthropic" -> if (cfg.apiKey.isBlank()) null else ClaudeClient(cfg.apiKey, if (cheapClaude) ClaudeClient.CHEAP_MODEL else cfg.model)
+            "local" -> LocalProvider(getApplication(), data.settings.localModel, data.settings.localGpu)
+            else -> OpenAiCompatProvider(ProviderDefs.byId(id), cfg)
+        }
+    }
+    private fun router(cheapClaude: Boolean = false) =
+        ProviderRouter(providerOrder.mapNotNull { buildProvider(it, cheapClaude) }, data.settings.fallback)
+    val anyProviderReady: Boolean get() = providerOrder.any { buildProvider(it, false) != null }
+
+    var lastProvider by mutableStateOf<String?>(null)
+    private fun client(): LlmProvider = router()
+    /** Utility calls (auto-create, memories, quizzes) use the cheapest option. */
+    private fun cheap(): LlmProvider = router(cheapClaude = true)
+    private fun pipeline(): Pipeline {
+        val main = router(); val helper = router(cheapClaude = true)
+        return Pipeline(main, helper, data.settings.pipeline, data.settings.effort).also {
+            it.onStage = { s -> busy = s }
+        }.also { lastRouter = main }
+    }
+    private var lastRouter: ProviderRouter? = null
+    private fun noteProvider() { lastProvider = lastRouter?.lastUsed }
+
+    suspend fun fetchModels(id: String): List<String> =
+        OpenAiCompatProvider(ProviderDefs.byId(id), providerConfig(id)).listModels()
+
+    // ---------------------------------------------------------------- on-device models
+    var downloadProgress by mutableStateOf<Pair<String, Float>?>(null)
+    var installedModels by mutableStateOf(LocalModels.installed(app))
+        private set
+    fun refreshModels() { installedModels = LocalModels.installed(getApplication()) }
+    fun selectLocalModel(name: String?) = updateSettings { it.copy(localModel = name, providers = it.providers + ("local" to ProviderConfig(enabled = name != null))) }
+    fun setLocalGpu(v: Boolean) { LocalProvider.release(); updateSettings { it.copy(localGpu = v) } }
+    fun downloadModel(p: LocalModelPreset) = viewModelScope.launch {
+        if (downloadProgress != null) return@launch
+        downloadProgress = p.file to 0f
+        try {
+            LocalModels.download(getApplication(), p) { f -> downloadProgress = p.file to f }
+            refreshModels(); selectLocalModel(p.file)
+        } catch (e: Exception) { error = "Download unterbrochen (${e.message}). Erneut tippen setzt ihn fort." }
+        downloadProgress = null
+    }
+    fun importModel(uri: android.net.Uri, name: String) = viewModelScope.launch {
+        busy = "Modell wird importiert…"
+        try { val f = LocalModels.import(getApplication(), uri, name); refreshModels(); selectLocalModel(f) }
+        catch (e: Exception) { error = e.message }
+        busy = null
+    }
+    fun deleteModel(name: String) {
+        LocalModels.delete(getApplication(), name); refreshModels()
+        if (data.settings.localModel == name) selectLocalModel(installedModels.firstOrNull())
+    }
     private val maxTokens: Long get() = if (data.settings.dataSaver) 450 else 800
     private val historyWindow: Int get() = if (data.settings.dataSaver) 12 else 20
 
@@ -179,6 +250,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)"
                 val raw = pipeline().run(sys, dyn, history.takeLast(historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw)
+                noteProvider()
                 saveChat(chatFor(charId).copy(messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)))
                 updateProfile { p ->
                     p.copy(
@@ -232,6 +304,7 @@ ${Prompts.contentRules(profile.filters)}
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
                 val raw = pipeline().run(sys, dyn, history.takeLast(historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw, s.state)
+                noteProvider()
                 val cur = story(storyId) ?: return@launch
                 saveStory(cur.copy(
                     messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts),

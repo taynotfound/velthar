@@ -1,6 +1,19 @@
 # Velthar – KI-Companion & Text-RPG (Android)
 
-Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Die KI dahinter ist **dein eigenes Claude**: Du trägst beim ersten Start deinen Anthropic-API-Schlüssel ein (console.anthropic.com), alle Anfragen laufen direkt vom Handy über das offizielle Anthropic-Java-SDK an Claude. Kein eigener Server.
+Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Kein eigener Server: Die App spricht direkt mit dem KI-Anbieter deiner Wahl – oder mit einem Modell, das komplett auf dem Handy läuft.
+
+## KI-Anbieter (kostenlos möglich)
+
+| Anbieter | Kosten | Einrichtung |
+|---|---|---|
+| **OpenRouter** | gratis mit `:free`-Modellen (Tageslimit) | Schlüssel auf openrouter.ai/keys; Modell `openrouter/free` wählt automatisch ein freies Modell, "Kostenlose Modelle laden" zeigt alle |
+| **Google Gemini** | Gratis-Tarif mit Limit (Google darf Gratis-Eingaben nutzen) | Schlüssel auf aistudio.google.com/apikey |
+| **Groq** | Gratis-Tarif mit Limit | Schlüssel auf console.groq.com/keys |
+| **Auf dem Handy** | komplett gratis, offline, privat | Modell einmalig laden (Qwen 3.5 0,8B ≈ 1 GB, Qwen 3.5 2B ≈ 2,1 GB, Gemma 4 E2B ≈ 2,6 GB) oder eigene `.litertlm`-Datei importieren; läuft über Google LiteRT-LM |
+| **Eigener Server** | gratis | Ollama / LM Studio auf dem PC im WLAN (`http://<PC-IP>:11434/v1`) |
+| **Claude** | kostenpflichtig (API-Guthaben) | Schlüssel auf console.anthropic.com |
+
+Unter **System → KI-Anbieter** legst du die Reihenfolge fest. Ist ein Anbieter nicht erreichbar, hat keinen Schlüssel oder sein Gratis-Limit ist voll, springt automatisch der nächste ein (z. B. OpenRouter → Gemini → Handy). Auf dem Startbildschirm steht, wer zuletzt geantwortet hat.
 
 **APK:** `dist/velthar.apk` (bzw. aus dem CI-Artefakt) (mit Debug-Schlüssel signiert → zum Sideloaden; "Unbekannte Quellen" erlauben).
 
@@ -48,9 +61,9 @@ Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Die KI dahinter is
 ./gradlew testReleaseUnitTest    # Dorf-Generator, Skills, Parser
 ```
 
-## Kosten (auf "so günstig wie möglich" optimiert)
+## Kosten mit Claude (falls genutzt)
 
-- **Standardmodell: Claude Haiku 5.5** ($0.10 / $0.50 pro Mio. Token, ca. 40× günstiger als Opus). Sonnet/Opus lassen sich unter System wählen.
+- **Claude-Standardmodell: Haiku 5.5** ($0.10 / $0.50 pro Mio. Token, ca. 40× günstiger als Opus). Sonnet/Opus lassen sich unter System wählen.
 - **Effort "low"**, **Datensparmodus an**: kurze Antworten (max. 450 Token), nur die letzten 12 Nachrichten als Verlauf.
 - **Prompt-Caching**: Der große, unveränderliche Teil (Weltbibel, Charakterbogen, Regeln) wird gecacht; Zuneigung, Spielzustand und Skills gehen als kleiner Zusatz in die letzte Nachricht, damit der Cache gültig bleibt.
 - **Zustand nur als Änderung**: Der Erzähler schickt nur geänderte Felder im `<state>`-Block statt jedes Mal alles.

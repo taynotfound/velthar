@@ -16,13 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Duration
 
-class ClaudeException(msg: String) : Exception(msg)
-
 /** Thin wrapper around the official Anthropic Java SDK. The user's own API key binds the app to their Claude account. */
-class ClaudeClient(private val apiKey: String, private val model: String) {
+class ClaudeClient(private val apiKey: String, private val model: String) : LlmProvider {
+    override val id = "anthropic"
+    override val label = "Claude"
 
-    /** Same key, different model – used to run cheap helper stages on Haiku. */
-    fun withModel(m: String) = if (m == model) this else ClaudeClient(apiKey, m)
 
     private val client: AnthropicClient by lazy {
         AnthropicOkHttpClient.builder()
@@ -31,14 +29,14 @@ class ClaudeClient(private val apiKey: String, private val model: String) {
             .build()
     }
 
-    suspend fun complete(
+    override suspend fun complete(
         system: String,
         history: List<ChatMessage>,
-        effort: String = "low",
-        maxTokens: Long = 1000,
-        dynamicContext: String? = null,
+        effort: String,
+        maxTokens: Long,
+        dynamicContext: String?,
     ): String = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) throw ClaudeException("Kein API-Schlüssel hinterlegt. Bitte in den Einstellungen eintragen.")
+        if (apiKey.isBlank()) throw LlmException("Claude: kein API-Schlüssel", retryable = true)
         val builder = MessageCreateParams.builder()
             .model(model)
             .maxTokens(maxTokens)
@@ -56,19 +54,7 @@ class ClaudeClient(private val apiKey: String, private val model: String) {
                 .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
         }
 
-        // The API needs alternating turns that start with "user": merge neighbours with the same role.
-        val merged = mutableListOf<Pair<String, String>>()
-        for (m in history) {
-            val text = m.speaker?.let { s -> if (m.role == "user") "[$s]: ${m.text}" else m.text } ?: m.text
-            if (merged.isNotEmpty() && merged.last().first == m.role) {
-                merged[merged.lastIndex] = m.role to (merged.last().second + "\n\n" + text)
-            } else merged += m.role to text
-        }
-        if (merged.isEmpty() || merged.first().first != "user") merged.add(0, "user" to "(Beginne.)")
-        if (merged.last().first != "user") merged += "user" to "(Fahre fort.)"
-        if (dynamicContext != null) {
-            merged[merged.lastIndex] = "user" to "[$dynamicContext]\n\n${merged.last().second}"
-        }
+        val merged = normalizeTurns(history, dynamicContext)
         for ((role, text) in merged) {
             if (role == "user") builder.addUserMessage(text) else builder.addAssistantMessage(text)
         }
@@ -78,17 +64,18 @@ class ClaudeClient(private val apiKey: String, private val model: String) {
             val stop = resp.stopReason().map { it.asString() }.orElse("")
             val text = resp.content().mapNotNull { b -> b.text().map { it.text() }.orElse(null) }.joinToString("")
             if (stop == "refusal" && text.isBlank()) {
-                throw ClaudeException("Claude hat diese Szene abgelehnt. Formuliere sie anders oder passe die Filter an.")
+                throw LlmException("Claude hat diese Szene abgelehnt.", retryable = true)
             }
             text.trim()
         } catch (e: UnauthorizedException) {
-            throw ClaudeException("API-Schlüssel ungültig.")
+            throw LlmException("Claude: API-Schlüssel ungültig", retryable = true)
         } catch (e: RateLimitException) {
-            throw ClaudeException("Rate-Limit erreicht – kurz warten und erneut versuchen.")
+            throw LlmException("Claude: Rate-Limit erreicht", retryable = true)
         } catch (e: AnthropicServiceException) {
-            throw ClaudeException("API-Fehler ${e.statusCode()}: ${e.message}")
+            // 400 "credit balance too low" etc. → let the next provider try
+            throw LlmException("Claude ${e.statusCode()}: ${e.message}", retryable = true)
         } catch (e: AnthropicIoException) {
-            throw ClaudeException("Netzwerkfehler: ${e.message}")
+            throw LlmException("Claude: Netzwerkfehler (${e.message})", retryable = true)
         }
     }
 

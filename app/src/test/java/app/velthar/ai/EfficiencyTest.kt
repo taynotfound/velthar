@@ -9,6 +9,13 @@ class EfficiencyTest {
     private fun dev(ram: Double, free: Double = 20.0, arm64: Boolean = true, lowRam: Boolean = false) =
         DeviceInfo(ram, ram / 2, free, arm64, 34, 8, lowRam, "Test", unmetered = true)
 
+    @Test fun reasoningIsStripped() {
+        assertEquals("Hi!", stripReasoning("<think>plan</think>Hi!"))
+        assertEquals("Hi!", stripReasoning("plan from the template\n</think>\nHi!"))
+        assertEquals("Hi!", stripReasoning("Hi! <think>ran out of tokens"))
+        assertEquals("", stripReasoning("<think>only thinking"))
+    }
+
     @Test fun tiersAndRecommendations() {
         assertEquals(Tier.NONE, DeviceCheck.tier(dev(2.8)))
         assertEquals(Tier.NONE, DeviceCheck.tier(dev(12.0, arm64 = false)))

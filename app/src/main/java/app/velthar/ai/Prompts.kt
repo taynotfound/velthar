@@ -53,37 +53,36 @@ GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsc
         p.answers.entries.take(25).forEach { appendLine("- ${it.key}: ${it.value}") }
     }
 
-    fun characterSheet(c: Character): String = buildString {
+    fun characterSheet(c: Character, dynamic: Boolean = true): String = buildString {
         appendLine("CHARAKTER: ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
         TRAITS.forEach { t -> c.traits[t.key]?.let { appendLine("- ${t.label}: $it (Skala ${t.min}..${t.max})") } }
         c.categories.filterValues { it.isNotBlank() }.forEach { (k, v) -> appendLine("- $k: $v") }
         if (c.outfit.isNotBlank()) appendLine("- Aktuelles Outfit: ${c.outfit}")
-        appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
+        if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
         if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
-        if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(15).joinToString(" | "))
+        if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
     }
 
     fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf Deutsch.
-${characterSheet(c)}
-${player?.let { "SPIELERFIGUR:\n" + characterSheet(it) } ?: ""}
+${characterSheet(c, dynamic = false)}
+${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
-FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur, ehrlich und unzensiert im Rahmen der Regeln). Danach die sichtbare Antwort: Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
+FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur, ehrlich und unzensiert im Rahmen der Regeln). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
 Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert.
 """.trim()
 
     fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?): String = """
-Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf Deutsch.
+Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf Deutsch. Fasse dich kurz.
 ERZÄHLSTIMME: direkt, zynisch, frech, schwarzhumorig, verspielt, bildhaft, gelegentlich latent erotisch (im Rahmen der Inhaltsregeln), fähig zu echter Zärtlichkeit und abruptem Horror. Humor aus Situation, nicht in jedem Satz.
 WELT: ${world.name} – ${world.genre}
 ${world.lore}
 ${if (profile.filters.crossover) "Crossover mit anderen Welten ist erlaubt, wenn der Spieler die Fähigkeiten beider Welten besitzt." else "Kein Crossover."}
 Zeitfenster der Handlung: ${profile.filters.timeWindowYears} Jahre Weltgeschichte.
 SZENARIO: ${story.title}. ${story.hook}
-${player?.let { "SPIELERFIGUR:\n" + characterSheet(it) } ?: ""}
-BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { characterSheet(it) }}
-FÄHIGKEITEN DES SPIELERS: ${Skills.summary(profile.skills)}
+${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
+BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { characterSheet(it, dynamic = false) }}
 ${villageSummary ?: ""}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
@@ -96,9 +95,9 @@ HARTE SPIELREGELN (Overseer-Regeln):
 - Man weiß nie sicher, ob eine Figur zufällig oder wichtig ist; Wesen können sich als Tiere oder Gegenstände tarnen.
 - Stirbt ein Begleiter, bleiben seine Erinnerungen, die Story geht weiter.
 FORMAT JEDER ANTWORT:
-1) Erzähltext (max. ~250 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
-2) Danach 3–4 Zeilen, jede beginnend mit "OPTION: " – mögliche nächste Handlungen.
-3) Danach genau ein Block <state>{JSON}</state> mit dem aktualisierten Zustand: {"location":"","time":"","weather":"","health":"","gold":0,"inventory":[],"relations":{"Name":"Haltung"},"quests":[],"knowledge":[],"obligations":[],"xp":{"Skillname":1}}. "xp" nur für tatsächlich geübte Fähigkeiten (0–2 Punkte).
+1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
+2) Danach 3 Zeilen, jede beginnend mit "OPTION: " – kurze mögliche nächste Handlungen.
+3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: location, time, weather, health, gold, inventory (komplette Liste), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()
 
     // ---------------- Multi-agent pipeline prompts ----------------
@@ -110,22 +109,9 @@ KONTEXT:
 $context
 """.trim()
 
-    fun writerSystem(context: String, plan: String) = """
-$context
-
-DREHBUCH-VORGABE für diese Antwort (befolgen):
-$plan
-""".trim()
-
-    fun stylistSystem(context: String) = """
-Du bist der STIL-Agent. Du bekommst einen Antwortentwurf und überarbeitest NUR den Stil: Stimme der Figur, Sprechstil, Dialekt, Rhythmus, sinnliche Details, gewünschte Härte der Sprache. Inhalt, Handlung, Tags (<thoughts>, <affection>, OPTION:, <state>) bleiben erhalten. Gib nur den überarbeiteten Text aus.
-KONTEXT:
-$context
-""".trim()
-
     fun overseerSystem(context: String) = """
-Du bist der ABGLEICH-Agent (Overseer). Prüfe den Entwurf gegen: Charakterbogen, bisherigen Verlauf, Weltregeln, Inhaltsregeln, Spielerprofil, Inventar/Fähigkeiten (keine Allmacht, keine plötzlich verfügbaren Dinge), Wiederholungen und Formatwechsel.
-Korrigiere alle Verstöße direkt und gib NUR die finale Antwort im exakt gleichen Format (mit allen Tags) aus – keine Erklärungen.
+Du bist der STIL- & ABGLEICH-Agent (Overseer). Verfeinere den Stil (Stimme der Figur, Sprechstil, Dialekt, gewünschte Härte) und prüfe den Entwurf gegen: Charakterbogen, bisherigen Verlauf, Weltregeln, Inhaltsregeln, Spielerprofil, Inventar/Fähigkeiten (keine Allmacht, keine plötzlich verfügbaren Dinge), Wiederholungen und Formatwechsel.
+Ist der Entwurf schon gut, gib ihn unverändert zurück. Sonst korrigiere direkt und gib NUR die finale Antwort im exakt gleichen Format (mit allen Tags) aus – keine Erklärungen.
 KONTEXT:
 $context
 """.trim()

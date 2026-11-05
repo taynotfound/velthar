@@ -237,7 +237,8 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             }
             Text("Antworttiefe (Effort)", style = MaterialTheme.typography.labelMedium)
             Row { listOf("low" to "Schnell", "medium" to "Normal", "high" to "Gründlich").forEach { (k, l) -> FilterChip(s.effort == k, { vm.updateSettings { it.copy(effort = k) } }, label = { Text(l) }, modifier = Modifier.padding(end = 6.dp)) } }
-            SwitchRow("Multi-KI-Pipeline (Drehbuch → Autor → Stil → Abgleich, 4× Kosten)", s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
+            Text("Tipp: Haiku + Schnell + Pipeline aus + Datensparmodus = günstigste Einstellung.", style = MaterialTheme.typography.labelSmall)
+            SwitchRow("Multi-KI-Pipeline (Drehbuch → Autor → Stil/Abgleich, ~3× Kosten, Helfer laufen auf Haiku)", s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
             SwitchRow("Datensparmodus (kürzere Antworten)", s.dataSaver) { v -> vm.updateSettings { it.copy(dataSaver = v) } }
 
             SectionTitle("Filter")

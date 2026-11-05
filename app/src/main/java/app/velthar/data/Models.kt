@@ -160,10 +160,11 @@ const val MAX_CHARACTER_CREATIONS = 4
 @Serializable
 data class AppSettings(
     val apiKey: String = "",
-    val model: String = "claude-opus-5-5",
-    val pipeline: Boolean = true,
-    val effort: String = "medium",
-    val dataSaver: Boolean = false,
+    val model: String = "claude-haiku-5-5",
+    val pipeline: Boolean = false,
+    val effort: String = "low",
+    val dataSaver: Boolean = true,
+    val costVersion: Int = 0,
     val pinHash: String? = null,
 )
 

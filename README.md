@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Die KI dahinter ist **dein eigenes Claude**: Du trägst beim ersten Start deinen Anthropic-API-Schlüssel ein (console.anthropic.com), alle Anfragen laufen direkt vom Handy über das offizielle Anthropic-Java-SDK an Claude. Kein eigener Server.
 
-**APK:** `dist/velthar-0.1.0.apk` (mit Debug-Schlüssel signiert → zum Sideloaden; "Unbekannte Quellen" erlauben).
+**APK:** `dist/velthar.apk` (bzw. aus dem CI-Artefakt) (mit Debug-Schlüssel signiert → zum Sideloaden; "Unbekannte Quellen" erlauben).
 
 ## Was drin ist
 
@@ -48,6 +48,16 @@ Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Die KI dahinter is
 ./gradlew testReleaseUnitTest    # Dorf-Generator, Skills, Parser
 ```
 
-## Kosten
+## Kosten (auf "so günstig wie möglich" optimiert)
 
-Jede Nachricht kostet API-Guthaben auf deinem Anthropic-Konto. Mit eingeschalteter Pipeline sind es 4 Claude-Aufrufe pro Nachricht. Günstiger wird es mit Sonnet 5.5 / Haiku 5.5 (System → Modell) oder ohne Pipeline.
+- **Standardmodell: Claude Haiku 5.5** ($0.10 / $0.50 pro Mio. Token, ca. 40× günstiger als Opus). Sonnet/Opus lassen sich unter System wählen.
+- **Effort "low"**, **Datensparmodus an**: kurze Antworten (max. 450 Token), nur die letzten 12 Nachrichten als Verlauf.
+- **Prompt-Caching**: Der große, unveränderliche Teil (Weltbibel, Charakterbogen, Regeln) wird gecacht; Zuneigung, Spielzustand und Skills gehen als kleiner Zusatz in die letzte Nachricht, damit der Cache gültig bleibt.
+- **Zustand nur als Änderung**: Der Erzähler schickt nur geänderte Felder im `<state>`-Block statt jedes Mal alles.
+- **Pipeline standardmäßig aus.** Eingeschaltet sind es 3 Aufrufe (Drehbuch → Autor → Stil/Abgleich), die Helfer laufen immer auf Haiku.
+- Charakter-Generator, Erinnerungen und Lerneinheiten laufen immer auf Haiku.
+- Bestehende Installationen werden beim Update einmalig auf diese günstigen Einstellungen umgestellt.
+
+## CI
+
+`.github/workflows/android.yml` baut bei jedem Push/PR, führt die Unit-Tests aus und lädt die APK als Artefakt `velthar-apk` hoch (Actions → Lauf → Artifacts). Bei einem Tag `v*` wird die APK zusätzlich an ein GitHub-Release gehängt.

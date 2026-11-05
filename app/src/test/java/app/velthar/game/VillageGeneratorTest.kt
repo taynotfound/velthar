@@ -56,4 +56,13 @@ OPTION: Zurücklächeln
         assertEquals(15, p.state!!.gold)
         assertEquals(mapOf("Diplomatie" to 1), p.xp)
     }
+
+    @Test fun partialStateKeepsUnchangedFields() {
+        val prev = app.velthar.data.GameState(location = "Gasthaus", gold = 20, inventory = listOf("Seil"))
+        val p = OutputParser.parse("Text\n<state>{\"gold\":12}</state>", prev)
+        assertEquals("Gasthaus", p.state!!.location)
+        assertEquals(12, p.state!!.gold)
+        assertEquals(listOf("Seil"), p.state!!.inventory)
+        assertEquals(prev, OutputParser.parse("Text <state>{}</state>", prev).state)
+    }
 }

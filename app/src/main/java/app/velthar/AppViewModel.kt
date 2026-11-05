@@ -28,7 +28,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val worlds: List<World> get() = Prompts.BUILTIN_WORLDS + profile.worlds
 
-    init { dailyLogin() }
+    init {
+        // One-time switch of existing installs to the cheapest configuration.
+        if (data.settings.costVersion < 1) updateSettings {
+            it.copy(model = ClaudeClient.CHEAP_MODEL, pipeline = false, effort = "low", dataSaver = true, costVersion = 1)
+        }
+        dailyLogin()
+    }
 
     // ---------------------------------------------------------------- persistence
     private fun commit(d: AppData) { data = d; store.save(d) }
@@ -101,8 +107,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun client() = ClaudeClient(data.settings.apiKey, data.settings.model)
+    /** Utility calls (auto-create, memories, quizzes) always use the cheapest model. */
+    private fun cheap() = ClaudeClient(data.settings.apiKey, ClaudeClient.CHEAP_MODEL)
     private fun pipeline() = Pipeline(client(), data.settings.pipeline, data.settings.effort).also { it.onStage = { s -> busy = s } }
-    private val maxTokens: Long get() = if (data.settings.dataSaver) 900 else 2500
+    private val maxTokens: Long get() = if (data.settings.dataSaver) 450 else 800
+    private val historyWindow: Int get() = if (data.settings.dataSaver) 12 else 20
 
     // ---------------------------------------------------------------- characters
     fun saveCharacter(c: Character): Boolean {
@@ -135,7 +144,7 @@ Erschaffe eine originelle, erwachsene Rollenspielfigur auf Deutsch aus der Idee 
 Wertebereiche: ${TRAITS.joinToString { "${it.key} ${it.min}..${it.max}" }}. Keine geschützten Figuren kopieren, nur inspirieren lassen.
 ${Prompts.contentRules(profile.filters)}
 """.trim()
-            val raw = client().complete(sys, listOf(ChatMessage("user", idea)), "low", 3000)
+            val raw = cheap().complete(sys, listOf(ChatMessage("user", idea)), "low", 1500)
             val o = Json.parseToJsonElement(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).jsonObject
             val c = Character(
                 name = o["name"]?.jsonPrimitive?.content.orEmpty(),
@@ -167,7 +176,8 @@ ${Prompts.contentRules(profile.filters)}
         viewModelScope.launch {
             try {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
-                val raw = pipeline().run(sys, history.takeLast(40), maxTokens)
+                val dyn = "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)"
+                val raw = pipeline().run(sys, dyn, history.takeLast(historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw)
                 saveChat(chatFor(charId).copy(messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)))
                 updateProfile { p ->
@@ -191,10 +201,10 @@ ${Prompts.contentRules(profile.filters)}
         if (chat.messages.isEmpty()) return@launch
         busy = "Erinnerung wird gespeichert…"
         try {
-            val t = chat.messages.takeLast(30).joinToString("\n") { "${it.role}: ${it.text}" }
-            val mem = client().complete(
+            val t = chat.messages.takeLast(16).joinToString("\n") { "${it.role}: ${it.text}" }
+            val mem = cheap().complete(
                 "Fasse den Chat aus Sicht der Figur in EINEM Satz als Erinnerung zusammen (Deutsch).",
-                listOf(ChatMessage("user", t)), "low", 300,
+                listOf(ChatMessage("user", t)), "low", 120,
             )
             updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(memories = it.memories + mem) else it }) }
         } catch (e: Exception) { error = e.message }
@@ -217,9 +227,10 @@ ${Prompts.contentRules(profile.filters)}
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
-                val stateLine = "AKTUELLER ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state)
-                val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village) + "\n" + stateLine
-                val raw = pipeline().run(sys, history.takeLast(40), maxTokens)
+                val dyn = "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state) +
+                    " | FÄHIGKEITEN: " + Skills.summary(profile.skills)
+                val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
+                val raw = pipeline().run(sys, dyn, history.takeLast(historyWindow), maxTokens)
                 val parsed = OutputParser.parse(raw, s.state)
                 val cur = story(storyId) ?: return@launch
                 saveStory(cur.copy(
@@ -266,10 +277,10 @@ ${Prompts.contentRules(profile.filters)}
     fun startQuiz(topic: String, skill: String) = viewModelScope.launch {
         busy = "Lerneinheit wird vorbereitet…"
         try {
-            val raw = client().complete(
+            val raw = cheap().complete(
                 "Erstelle eine Lerneinheit mit genau 5 kurzen Fragen zum Thema. Antworten sind ein Wort oder eine kurze Phrase. Antworte NUR mit JSON: [{\"q\":\"\",\"a\":\"\"}]",
                 listOf(ChatMessage("user", "Thema: $topic (Fähigkeit: $skill). Niveau passend zu Stufe ${profile.skills.firstOrNull { it.skill == skill }?.level ?: 0} von 30.")),
-                "low", 1500,
+                "low", 500,
             )
             val arr = Json.parseToJsonElement(raw.substring(raw.indexOf('['), raw.lastIndexOf(']') + 1)).jsonArray
             quiz = Quiz("$skill: $topic", arr.map { it.jsonObject["q"]!!.jsonPrimitive.content to it.jsonObject["a"]!!.jsonPrimitive.content })

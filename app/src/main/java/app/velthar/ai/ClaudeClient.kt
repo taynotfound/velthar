@@ -9,7 +9,9 @@ import com.anthropic.errors.UnauthorizedException
 import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.models.messages.MessageCreateParams
+import com.anthropic.models.messages.CacheControlEphemeral
 import com.anthropic.models.messages.OutputConfig
+import com.anthropic.models.messages.TextBlockParam
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Duration
@@ -18,6 +20,9 @@ class ClaudeException(msg: String) : Exception(msg)
 
 /** Thin wrapper around the official Anthropic Java SDK. The user's own API key binds the app to their Claude account. */
 class ClaudeClient(private val apiKey: String, private val model: String) {
+
+    /** Same key, different model – used to run cheap helper stages on Haiku. */
+    fun withModel(m: String) = if (m == model) this else ClaudeClient(apiKey, m)
 
     private val client: AnthropicClient by lazy {
         AnthropicOkHttpClient.builder()
@@ -29,18 +34,27 @@ class ClaudeClient(private val apiKey: String, private val model: String) {
     suspend fun complete(
         system: String,
         history: List<ChatMessage>,
-        effort: String = "medium",
-        maxTokens: Long = 4000,
+        effort: String = "low",
+        maxTokens: Long = 1000,
+        dynamicContext: String? = null,
     ): String = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) throw ClaudeException("Kein API-Schlüssel hinterlegt. Bitte in den Einstellungen eintragen.")
         val builder = MessageCreateParams.builder()
             .model(model)
             .maxTokens(maxTokens)
-            .system(system)
+            // The system prompt is kept byte-stable so it can be served from the prompt cache
+            // (cache reads cost a fraction of normal input). Changing data goes into dynamicContext.
+            .systemOfTextBlockParams(listOf(
+                TextBlockParam.builder().text(system)
+                    .cacheControl(CacheControlEphemeral.builder().build())
+                    .build()
+            ))
             .outputConfig(OutputConfig.builder().effort(effortOf(effort)).build())
-            // Server-side refusal fallback: routes a declined request to a suitable model.
-            .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
-            .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
+        if (model.startsWith("claude-opus") || model.startsWith("claude-sonnet")) {
+            // Server-side refusal fallback (not available for Haiku).
+            builder.putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
+                .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
+        }
 
         // The API needs alternating turns that start with "user": merge neighbours with the same role.
         val merged = mutableListOf<Pair<String, String>>()
@@ -52,6 +66,9 @@ class ClaudeClient(private val apiKey: String, private val model: String) {
         }
         if (merged.isEmpty() || merged.first().first != "user") merged.add(0, "user" to "(Beginne.)")
         if (merged.last().first != "user") merged += "user" to "(Fahre fort.)"
+        if (dynamicContext != null) {
+            merged[merged.lastIndex] = "user" to "[$dynamicContext]\n\n${merged.last().second}"
+        }
         for ((role, text) in merged) {
             if (role == "user") builder.addUserMessage(text) else builder.addAssistantMessage(text)
         }
@@ -82,10 +99,11 @@ class ClaudeClient(private val apiKey: String, private val model: String) {
     }
 
     companion object {
+        const val CHEAP_MODEL = "claude-haiku-5-5"
         val MODELS = listOf(
-            "claude-opus-5-5" to "Claude Opus 5.5 (Standard)",
-            "claude-sonnet-5-5" to "Claude Sonnet 5.5 (günstiger)",
-            "claude-haiku-5-5" to "Claude Haiku 5.5 (am günstigsten)",
+            "claude-haiku-5-5" to "Claude Haiku 5.5 – am günstigsten (Standard)",
+            "claude-sonnet-5-5" to "Claude Sonnet 5.5 – ca. 20× teurer",
+            "claude-opus-5-5" to "Claude Opus 5.5 – ca. 40× teurer",
         )
     }
 }

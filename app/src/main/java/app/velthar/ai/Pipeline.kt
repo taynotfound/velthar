@@ -5,41 +5,38 @@ import app.velthar.data.GameState
 import kotlinx.serialization.json.*
 
 /**
- * "KI schreibt andere KI an": Drehbuch → Autor → Stil → Abgleich.
- * With pipeline disabled, only the author call runs (faster, cheaper).
+ * "KI schreibt andere KI an": Drehbuch → Autor → Stil & Abgleich.
+ * Cost-optimised: helper stages always run on the cheapest model (Haiku) at low effort with
+ * small output limits and only a short transcript. With the pipeline off (default) only
+ * the author call runs.
  */
 class Pipeline(private val claude: ClaudeClient, private val usePipeline: Boolean, private val effort: String) {
 
     var onStage: (String) -> Unit = {}
+    private val helper = claude.withModel(ClaudeClient.CHEAP_MODEL)
 
-    suspend fun run(system: String, history: List<ChatMessage>, maxTokens: Long): String {
+    suspend fun run(system: String, dynamic: String?, history: List<ChatMessage>, maxTokens: Long): String {
         if (!usePipeline) {
             onStage("Antwort wird geschrieben…")
-            return claude.complete(system, history, effort, maxTokens)
+            return claude.complete(system, history, effort, maxTokens, dynamic)
         }
-        val transcript = history.takeLast(12).joinToString("\n") { "${if (it.role == "user") "SPIELER" else "FIGUR/ERZÄHLER"}: ${it.text}" }
+        val transcript = history.takeLast(6).joinToString("\n") { "${if (it.role == "user") "SPIELER" else "FIGUR/ERZÄHLER"}: ${it.text.take(600)}" }
+        val dyn = dynamic?.let { "\n[$it]" }.orEmpty()
 
         onStage("Drehbuch-KI plant die Szene…")
-        val plan = claude.complete(
+        val plan = helper.complete(
             Prompts.directorSystem(system),
-            listOf(ChatMessage("user", "Verlauf:\n$transcript\n\nPlane die nächste Antwort.")),
-            "low", 800,
+            listOf(ChatMessage("user", "Verlauf:\n$transcript$dyn\n\nPlane die nächste Antwort in max. 5 kurzen Stichpunkten.")),
+            "low", 250,
         )
 
         onStage("Autoren-KI schreibt…")
-        val draft = claude.complete(Prompts.writerSystem(system, plan), history, effort, maxTokens)
+        val draft = claude.complete(system, history, effort, maxTokens, listOfNotNull(dynamic, "DREHBUCH: $plan").joinToString("\n"))
 
-        onStage("Stil-KI verfeinert…")
-        val styled = claude.complete(
-            Prompts.stylistSystem(system),
-            listOf(ChatMessage("user", "Entwurf:\n$draft")),
-            "low", maxTokens,
-        )
-
-        onStage("Abgleich-KI prüft Charakter & Welt…")
-        return claude.complete(
+        onStage("Stil- & Abgleich-KI prüft…")
+        return helper.complete(
             Prompts.overseerSystem(system),
-            listOf(ChatMessage("user", "Verlauf:\n$transcript\n\nEntwurf:\n$styled")),
+            listOf(ChatMessage("user", "Verlauf:\n$transcript$dyn\n\nEntwurf:\n$draft")),
             "low", maxTokens,
         )
     }

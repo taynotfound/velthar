@@ -773,10 +773,37 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- voice
     /** Speak a reply in the character's voice (narrator: whole text, characters: only spoken words). */
     fun speak(c: Character?, text: String, narrator: Boolean = false) {
-        Voice.init(getApplication())
-        Voice.speak(c, if (narrator) text.replace("*", "") else text) { msg -> error = msg }
+        val app = getApplication<Application>()
+        val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }
+        // Natural offline voice when one is installed (and not switched off); the phone's own TTS otherwise.
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(app, c, text, narrator, onError)) return
+        if (data.settings.voiceEngine == "natural") { error = tr("Lade zuerst eine natürliche Stimme (System → Klang).", "Download a natural voice first (Settings → Sound)."); return }
+        Voice.init(app)
+        Voice.speak(c, if (narrator) text.replace("*", "") else text, onError)
     }
-    fun stopSpeaking() = Voice.stop()
+    fun stopSpeaking() { Voice.stop(); NaturalVoice.stop() }
+
+    var voiceInstall by mutableStateOf<Pair<String, Float>?>(null)
+        private set
+    var voicesVersion by mutableIntStateOf(0)
+        private set
+    fun installVoice(p: NaturalVoice.Pack) {
+        if (voiceInstall != null) return
+        voiceInstall = p.id to 0f
+        viewModelScope.launch {
+            try {
+                NaturalVoice.install(getApplication(), p) { f -> viewModelScope.launch { voiceInstall = p.id to f } }
+                speak(null, tr("Hallo. Ich bin ${p.label.substringBefore(' ')}. Willkommen in Velthar.", "Hello. Welcome to Velthar."))
+            } catch (e: Exception) { error = tr("Stimme konnte nicht geladen werden: ", "Couldn't download the voice: ") + e.message }
+            voiceInstall = null
+            voicesVersion++
+        }
+    }
+    /** Preview one specific pack, whatever character would normally use it. */
+    fun speakWith(p: NaturalVoice.Pack, text: String) {
+        NaturalVoice.speak(getApplication(), Character(id = "preview", voice = p.id), text, narrator = false) { msg -> viewModelScope.launch { error = msg } }
+    }
+    fun deleteVoice(p: NaturalVoice.Pack) { NaturalVoice.delete(getApplication(), p); voicesVersion++ }
 
     // ---------------------------------------------------------------- music
     /** Set the scene's mood; plays only if music is switched on. null = fade out. */

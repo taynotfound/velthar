@@ -11,6 +11,9 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# sherpa-onnx (offline voices): native code reads the config classes' fields by name via JNI.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+
 # Readable crash reports
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile

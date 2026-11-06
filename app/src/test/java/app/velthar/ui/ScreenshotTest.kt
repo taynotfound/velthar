@@ -218,7 +218,12 @@ class ScreenshotTest {
         ) }
     }
 
-    @Test fun settingsSound() = screen("26_settings_sound", { vm -> SettingsScreen(vm) {} }) { vm -> vm.updateSettings { it.copy(music = true) } }
+    @Test fun settingsSound() = screen("26_settings_sound", { vm ->
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { VoiceSetup(vm) }
+    }) { _ ->
+        val root = java.io.File(ApplicationProvider.getApplicationContext<Application>().filesDir, "voices")
+        listOf("espeak-ng-data", "thorsten").forEach { java.io.File(root, it).mkdirs(); java.io.File(root, "$it/.complete").writeText("ok") }
+    }
 
     @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
 }

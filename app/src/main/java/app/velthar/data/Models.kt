@@ -62,7 +62,8 @@ data class Character(
     val milestones: List<String> = emptyList(),        // relationship milestones reached with the player
     val playerFacts: List<String> = emptyList(),       // what this character knows about the player
     val imageSeed: Int? = null,                        // fixed seed so pictures of this character stay alike
-    val nextNudge: String = "",                        // what they'd text you if you were away a while (written with each reply)
+    val nextNudge: String = "",
+    val voice: String? = null,                         // natural voice pack id (null = automatic)                        // what they'd text you if you were away a while (written with each reply)
 )
 
 /** What the character carries: own list, else the template's starting items. */
@@ -239,6 +240,7 @@ data class AppSettings(
     val language: String = "de",                       // de | en (UI and AI replies)
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
     val autoRead: Boolean = false,
+    val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | natural | phone
     val music: Boolean = false,                        // generative background music that follows the scene
     val musicVolume: Float = 0.6f,                     // companions read their replies aloud (phone TTS)
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)

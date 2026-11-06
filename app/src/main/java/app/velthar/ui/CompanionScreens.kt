@@ -76,7 +76,8 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                 core.forEach { field(it, if (it == "Kernkonzept" || it == "Aussehen") 2 else 1) }
                 OutlinedTextField(c.outfit, { c = c.copy(outfit = it) }, Modifier.fillMaxWidth(), label = { Text("Outfit") })
             }
-            ExpandableSection(tr("Stimme", "Voice"), tr("Dialogproben und Interview", "Sample dialogue and interview")) {
+            ExpandableSection(tr("Stimme", "Voice"), tr("Wie sie klingt, Dialogproben, Interview", "How they sound, sample dialogue, interview")) {
+                if (!player) CharacterVoicePicker(vm, c) { v -> c = c.copy(voice = v) }
                 voice.forEach { field(it, 4) }
             }
             ExpandableSection(tr("Persönlichkeit", "Personality"), tr("${TRAITS.size} Regler", "${TRAITS.size} sliders")) {

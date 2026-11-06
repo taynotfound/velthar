@@ -215,18 +215,19 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             }
             if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), (s.musicVolume * 10).toInt(), 0, 10) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
             SwitchRow(tr("Antworten automatisch vorlesen", "Read replies aloud automatically"), s.autoRead) { v -> vm.updateSettings { it.copy(autoRead = v) } }
+            VoiceSetup(vm)
             val ctx = androidx.compose.ui.platform.LocalContext.current
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton({ vm.speak(null, tr("Willkommen in Velthar. Die Schönheit hat Zähne.", "Welcome to Velthar. Beauty has teeth.")) }, shapes = ButtonDefaults.shapes()) {
-                    Text(tr("🔊 Stimme testen", "🔊 Test voice"))
+                    Text(tr("🔊 Erzähler testen", "🔊 Test narrator"))
                 }
                 OutlinedButton({
                     runCatching { ctx.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         .onFailure { vm.error = tr("Öffne Android-Einstellungen → System → Sprache → Sprachausgabe.", "Open Android Settings → System → Language → Text-to-speech.") }
-                }, shapes = ButtonDefaults.shapes()) { Text(tr("Stimmen verwalten", "Manage voices")) }
+                }, shapes = ButtonDefaults.shapes()) { Text(tr("Handy-Stimmen", "Phone voices")) }
             }
-            Text(tr("Wie gut die Stimmen klingen, hängt von der Sprachausgabe deines Handys ab. Tipp: „Sprachausgabe von Google“ mit heruntergeladener deutscher Stimme in hoher Qualität.",
-                "How good voices sound depends on your phone's text-to-speech. Tip: \"Speech Services by Google\" with a downloaded high-quality voice."),
+            Text(tr("„Handy-Stimmen“ öffnet die Android-Sprachausgabe (nur für die Einstellung „Handy“).",
+                "\"Phone voices\" opens Android's text-to-speech settings (only for the \"Phone\" setting)."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("Die Musik entsteht live auf dem Handy – offline, ohne Download. Sie wechselt mit der Stimmung: Taverne, Wald, Nacht, Gefahr, Kampf, Trauer, Romantik, Lagerfeuer …",
                 "The music is generated live on the phone – offline, no download. It follows the mood: tavern, forest, night, danger, battle, sorrow, romance, campfire …"),

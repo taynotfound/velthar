@@ -558,7 +558,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = companions, villageId = villageId)
         createStory(s)
-        storyAction(s.id, tr("(Starte die erste Szene.)", "(Start the first scene.)"))
+        storyAction(s.id, tr("(Starte die erste Szene. Bietet das Szenario Rollen an, lass mich zuerst meine Rolle wählen.)", "(Start the first scene. If the scenario offers roles, let me choose my role first.)"))
         return s.id
     }
 

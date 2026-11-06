@@ -62,4 +62,14 @@ class LoreTest {
         assertEquals(listOf("Klingenkampf"), stale)
         assertEquals(1, g3["Diplomatie"])                       // doing something different still pays
     }
+
+    @Test fun carmesinIsAnAdultWorldTheNarratorCanCite() {
+        val w = Prompts.BUILTIN_WORLDS.first { it.id == "carmesin" }
+        val titles = Lore.split(w.lore).map { it.title }
+        assertTrue(titles.toString(), listOf("Grundsatz", "Das Gesetz der Maske", "Die Rote Schuld", "Der Regent").all { it in titles })
+        assertTrue(w.lore.contains("Erwachsene"))
+        assertTrue(Prompts.loreForSystem(w).contains("[Das Gesetz der Maske]"))    // small enough for the cached system prompt
+        val t = app.velthar.data.Templates.STORIES.first { it.id == "carmesin" }
+        assertEquals("carmesin", t.worldId)
+    }
 }

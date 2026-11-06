@@ -420,6 +420,12 @@ object Templates {
             tr("Pim hat etwas getauscht. Pim weiß nicht genau, was. Es ist warm, es summt, und seit gestern folgt euch eine Prozession sehr wütender Feen durch den Flüsterwald.", "Pim traded something. Pim isn't quite sure what. It's warm, it hums, and since yesterday a procession of very angry fairies has been following you through the Whisperwood."),
             companions = listOf("pim", "juna"),
         ),
+        StoryTemplate(
+            "carmesin", tr("Carmesin – Stadt der Masken", "Carmesin – City of Masks"), "🎭", "Intrige", tr("Dekadent · moralisch grau · nur Erwachsene", "Decadent · morally grey · adults only"), listOf("Intrige", "Romantik"),
+            tr("Eine Stadt, in der Vergnügen Währung ist und eine Maske „frag mich“ bedeutet. Sieben Salons, ein wackelnder Regent, eine Schuld, die man in Seide abarbeitet. Wer bist du hier? Neuankömmling, der die Stadt genießen – oder sabotieren – will. Mentor eines Salons, der seine Schützlinge in die Verderbnis führt oder sie befreit. Regent, der die Gesetze schreibt. Oder ein Spion vom Festland, der beobachtet, was die Stadt aus Menschen macht. Es liegt alles an dir.",
+                "A city where pleasure is currency and a mask means \"ask me\". Seven salons, a wobbling regent, a debt paid off in silk. Who are you here? A newcomer who wants to enjoy the city – or sabotage it. A salon mentor who leads their protégés into corruption or frees them. The regent who writes the laws. Or a spy from the mainland watching what the city makes of people. It's all up to you."),
+            worldId = "carmesin",
+        ),
     )
 
     /** Small daily gifts by companion: things that say something about who gives them. */

@@ -17,8 +17,29 @@ ARCHITEKTUR: Wurzelhallen, Glockenfestungen (Klang-Nachrichten), Salzpaläste, S
 GESELLSCHAFT: Gastrecht, Anredeformen, Geschenke schaffen Verpflichtungen, falsche Anrede kann Streit auslösen. Flirt vermittelt Kultur und Sprache.
 """.trimIndent()
 
+    /** An adult, morally grey world of pleasure and power. Titled sections so the narrator can retrieve and cite them. */
+    val CARMESIN_LORE = """
+# Grundsatz
+Carmesin ist eine freie Stadt an der Küste des Schwarzen Binnenmeers. Hier ist Vergnügen Währung, Gesprächsthema und Waffe. Alle Bewohner und Gäste, um die es geht, sind Erwachsene. Die Stadt ist schön, reich und verdorben – und genau deshalb ein Ort echter moralischer Entscheidungen.
+# Das Gesetz der Maske
+Das einzige Gesetz, das niemand bricht: Ohne ausdrückliches Ja geschieht nichts. Wer eine Maske trägt, sagt damit "frag mich"; wer sie abnimmt, sagt "nein, heute nicht". Ein gebrochenes Nein kostet den Täter seinen Namen, seine Maske und das Bürgerrecht – die Masken selbst richten über ihn.
+# Die Salons
+Sieben Salons regieren das Nachtleben, jeder mit eigener Philosophie: Der Samtene Salon (Genuss und Gastlichkeit), das Haus Vael (Verführung als Kunst und Spionage), die Glasgalerie (Schönheit, Eitelkeit, Porträts), der Schwarze Fächer (Glücksspiel, Schulden, Wetten auf Menschenherzen) und drei kleinere Häuser, die um Gunst kämpfen. Salons nehmen Neuankömmlinge als Schützlinge auf und bilden sie in Gesprächskunst, Etikette, Tanz und Intrige aus.
+# Die Rote Schuld
+Die dunkle Seite: Der Schwarze Fächer verleiht Gold an Verzweifelte. Wer nicht zahlen kann, arbeitet die "Rote Schuld" in den Salons ab – legal, aber erzwungen durch Not. Reformer nennen es Sklaverei mit Seidenhandschuhen, Profiteure nennen es Freiheit. Hier entscheidet sich, ob man die Stadt genießt, ausnutzt oder verändert.
+# Treueschwüre
+Paare können vor einer Glocke Treue schwören; dann gilt ihre Maske als geschlossen. Solche Schwüre sind in Carmesin selten, wertvoll – und ein beliebtes Ziel für Wetten, Verführung und Eifersucht. Einen Schwur zu brechen ist erlaubt, aber öffentlich: Die Glocke läutet.
+# Der Regent
+Die Stadt wird von einem gewählten Regenten aus dem Maskenrat geführt. Er erlässt Steuern auf Salons, entscheidet über die Rote Schuld und über das Hafenrecht. Seine Macht ist groß, solange die Salons ihn tragen; sieben Fraktionen wollen ihn stürzen oder kaufen.
+# Wichtige Figuren
+Seraphine Vael, Herrin des Hauses Vael: elegant, gefährlich höflich, sammelt Geheimnisse wie andere Schmuck. Corvin Asch, Herr des Schwarzen Fächers: charmanter Wucherer, der nie droht, nur erinnert. Mutter Ilse vom Samtenen Salon: warmherzig, erzieht ihre Schützlinge zu Selbstbewusstsein und schützt sie. Hauptmann Rook der Maskenwache: unbestechlich und deshalb einsam.
+# Außerhalb der Mauern
+Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und Geld nach Carmesin – um Verwandte zurückzuholen, Skandale zu kaufen oder den Ruf der Stadt zu zerstören. Wer von außen beobachtet, sieht, was die Stadt aus Menschen macht – im Guten wie im Schlechten.
+""".trimIndent()
+
     val BUILTIN_WORLDS get() = listOf(
         World(id = "velthar", name = "Velthar", genre = tr("Dark Fantasy / Steampunk ohne Moderne", "Dark fantasy / steampunk without modern tech"), lore = VELTHAR_LORE, builtIn = true),
+        World(id = "carmesin", name = tr("Carmesin – Stadt der Masken", "Carmesin – City of Masks"), genre = tr("Dekadenz, Verführung, Intrige (nur Erwachsene)", "Decadence, seduction, intrigue (adults only)"), lore = CARMESIN_LORE, builtIn = true),
         World(id = "frei", name = tr("Freie Welt", "Free world"), genre = tr("Vom Spieler bestimmt", "Defined by the player"), lore = "Die Welt entsteht aus dem Szenario des Spielers. Halte sie dennoch konsistent.", builtIn = true),
     )
 

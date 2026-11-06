@@ -36,13 +36,18 @@ object Lore {
      * sections around [target] characters, so each one is a coherent piece the model can quote from.
      */
     fun split(lore: String, target: Int = 900): List<Section> {
-        val heading = Regex("^\\s*(#{1,4}\\s+.+|[A-ZÄÖÜ][A-ZÄÖÜ0-9 &/–-]{2,40}:.*|[A-ZÄÖÜ][\\p{L} &/–-]{2,40}:\\s.*)$")
+        // Markdown headings win when the text has them; otherwise "TITLE:" / "Title: text" lines start sections.
+        // (Mixing both made prose like "Die dunkle Seite: …" swallow the real "# Die Rote Schuld" section.)
+        val markdown = lore.lines().any { it.trimStart().startsWith("#") }
+        val heading = if (markdown) Regex("^\\s*#{1,4}\\s+.+$")
+            else Regex("^\\s*([A-ZÄÖÜ][A-ZÄÖÜ0-9 &/–-]{2,40}:.*|[A-ZÄÖÜ][\\p{L} &/–-]{2,40}:\\s.*)$")
         val raw = mutableListOf<Pair<String, StringBuilder>>()
         lore.lines().forEach { line ->
             val m = heading.matchEntire(line)
             if (m != null) {
-                val title = line.trim().trimStart('#').trim().substringBefore(':').trim().take(40)
-                raw += title to StringBuilder(line.trim().trimStart('#').trim().substringAfter(':', "").trim())
+                val h = line.trim().trimStart('#').trim()
+                val title = (if (markdown) h else h.substringBefore(':')).trim().take(40)
+                raw += title to StringBuilder(if (markdown) "" else h.substringAfter(':', "").trim())
             } else {
                 if (raw.isEmpty()) raw += "" to StringBuilder()
                 raw.last().second.append('\n').append(line)

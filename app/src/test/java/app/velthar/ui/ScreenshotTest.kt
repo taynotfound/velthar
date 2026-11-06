@@ -177,7 +177,8 @@ class ScreenshotTest {
     }) { vm ->
         vm.createStory(app.velthar.data.Story(id = "s1", title = "Pims großer Tausch", companionIds = emptyList(),
             messages = listOf(app.velthar.data.ChatMessage("assistant", "Die Feenprozession bleibt am Waldrand stehen. Eine von ihnen zeigt mit einem Dornenzweig auf Pims Tasche. *Es summt darin.*",
-                bond = mapOf("Pim" to 2))),
+                bond = mapOf("Pim" to 2), sources = listOf("Flüsterwald", "Feen"), xpGained = mapOf("Diplomatie" to 1),
+                xpStale = listOf("Klingenkampf"), rep = mapOf("Feenhof" to -10))),
             options = listOf("Ich öffne Pims Tasche und zeige den Feen, was summt.", "Ich ziehe mich vorsichtig hinter die Wurzeln zurück.", "Ich biete den Feen einen Tausch an – meinen Messingknopf."),
             state = app.velthar.data.GameState(conflict = "Was hat Pim getauscht – und wem gehört es?", act = 1, beat = "Die Feen holen auf")))
     }

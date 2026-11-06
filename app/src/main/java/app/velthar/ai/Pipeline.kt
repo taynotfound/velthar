@@ -64,6 +64,8 @@ data class Parsed(
     val bond: Map<String, Int> = emptyMap(),                          // story: companion name -> affection change
     val storyMilestones: Map<String, String> = emptyMap(),            // story: companion name -> milestone
     val later: String? = null,                                        // companion chat: line to send if the player is away
+    val sources: List<String> = emptyList(),                          // story: section titles the narrator claims to have used
+    val rep: Map<String, Int> = emptyMap(),                           // story: reputation changes
 )
 
 object OutputParser {
@@ -103,6 +105,9 @@ object OutputParser {
         }
         val playerInventory = itemList("player_inventory")
         val milestone = Regex("<milestone>(.*?)</milestone>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+        val sources = Regex("<src>(.*?)</src>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)
+            ?.split(',', ';', '|', '\n')?.map { it.trim().trim('[', ']', '"') }?.filter { it.isNotEmpty() }.orEmpty()
+        s = s.replace(Regex("<src>.*?</src>", RegexOption.DOT_MATCHES_ALL), "")
         val later = Regex("<later>(.*?)</later>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
         s = s.replace(Regex("<later>.*?</later>", RegexOption.DOT_MATCHES_ALL), "")
         val facts = Regex("<fact>(.*?)</fact>", RegexOption.DOT_MATCHES_ALL).findAll(s).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.toList()
@@ -113,6 +118,7 @@ object OutputParser {
         val xp = mutableMapOf<String, Int>()
         val companionItems = mutableMapOf<String, List<String>>()
         val bond = mutableMapOf<String, Int>()
+        val rep = mutableMapOf<String, Int>()
         val storyMilestones = mutableMapOf<String, String>()
         Regex("<state>(.*?)</state>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let { body ->
             try {
@@ -137,7 +143,11 @@ object OutputParser {
                     // NPCs and factions are merged: the model only sends new or changed entries.
                     npcs = base.npcs + ((o["npcs"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
                     factions = base.factions + ((o["factions"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
+                    reputation = base.reputation + ((o["rep"] as? JsonObject)?.mapNotNull { (n, v) ->
+                        v.jsonPrimitive.intOrNull?.let { d -> n to ((base.reputation[n] ?: 0) + d.coerceIn(-25, 25)).coerceIn(-100, 100) }
+                    }?.toMap().orEmpty()),
                 )
+                (o["rep"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.intOrNull?.let { rep[n] = it.coerceIn(-25, 25) } }
                 (o["bond"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.intOrNull?.let { bond[n] = it.coerceIn(-3, 3) } }
                 (o["milestones"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let { storyMilestones[n] = it } }
                 (o["companions"] as? JsonObject)?.forEach { (name, v) ->
@@ -150,16 +160,16 @@ object OutputParser {
 
         // Cut off by the token limit or sloppy small models: never show raw tags.
         s = s.replace(Regex("<thoughts>", RegexOption.IGNORE_CASE), "")                     // unclosed thoughts: keep the reply
-        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
+        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
         s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
-        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
+        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
         val options = mutableListOf<String>()
         val lines = s.lines().filter { line ->
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
             if (m != null) { options += m.groupValues[1].trim(); false } else true
         }
-        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later)
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep)
     }
 }
 

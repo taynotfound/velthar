@@ -893,25 +893,33 @@ ${Prompts.contentRules(profile.filters)}
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
+                val (loreBlock, given) = loreExcerpts(world, s, action)
                 val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state.copy(
                     // Registers grow every session; the model only needs the recent ones each turn.
                     npcs = s.state.npcs.entries.toList().takeLast(12).associate { it.toPair() },
                     factions = s.state.factions.entries.toList().takeLast(6).associate { it.toPair() },
                 )) +
-                    " | FÄHIGKEITEN: " + Skills.summary(profile.skills))
+                    " | FÄHIGKEITEN: " + Skills.summary(profile.skills) +
+                    (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
+                    (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
                 val raw = pipeline().run(sys, dyn, ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, maxTokens)
                 val parsed = OutputParser.parse(raw, s.state)
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
+                // XP with diminishing returns: practising the same skill turn after turn teaches less and less.
+                val recent = s.state.recentXp.takeLast(6)
+                val (granted, stale) = Skills.damp(parsed.xp, recent)
+                val sources = Lore.validSources(parsed.sources, given)
                 if (data.settings.autoRead) speak(null, parsed.text, narrator = true)
                 val cur = story(storyId) ?: return@launch
                 saveStory(cur.copy(
                     messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts,
                         bond = parsed.bond.filterValues { it != 0 },
+                        sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }),
                     options = parsed.options.take(3),
-                    state = parsed.state ?: cur.state,
+                    state = (parsed.state ?: cur.state).copy(recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
                 ))
                 story(storyId)?.let { st ->
                     summarizeIfNeeded(st.messages, st.summary, st.summarizedCount) { sum, n ->
@@ -919,7 +927,7 @@ ${Prompts.contentRules(profile.filters)}
                     }
                 }
                 var skills = profile.skills
-                parsed.xp.forEach { (k, v) -> skills = Skills.addXp(skills, k, s.worldId, v) }
+                granted.forEach { (k, v) -> skills = Skills.addXp(skills, k, s.worldId, v) }
                 updateProfile { p ->
                     p.copy(skills = skills, xp = p.xp + 3, characters = p.characters.map { ch ->
                         if (ch.id !in s.companionIds) return@map ch
@@ -936,6 +944,17 @@ ${Prompts.contentRules(profile.filters)}
             } catch (e: Exception) { error = e.message }
             busy = null
         }
+    }
+
+    /** World-bible sections that fit this turn (empty block when the whole bible is small enough for the system prompt). */
+    private fun loreExcerpts(world: World, s: Story, action: String): Pair<String, List<Lore.Section>> {
+        val sections = Lore.split(world.lore)
+        if (sections.sumOf { it.text.length } <= Prompts.LORE_BUDGET) return "" to sections
+        val lastNarration = s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
+        val query = listOf(action, action, lastNarration, s.state.location, s.state.weather, s.state.quests.joinToString(" "),
+            s.state.npcs.keys.joinToString(" "), s.state.factions.keys.joinToString(" "), s.state.conflict).joinToString(" ")
+        val chosen = Lore.select(sections, query, Prompts.LORE_BUDGET)
+        return Prompts.formatLore(chosen) to chosen
     }
 
     /** "Chat importieren und in die Story einbetten". */

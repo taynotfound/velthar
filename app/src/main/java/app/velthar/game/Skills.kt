@@ -37,6 +37,21 @@ object Skills {
         return list.filterNot { it.skill.equals(skill, true) } + updated
     }
 
+    /**
+     * Diminishing returns: a skill that already earned XP twice in the last turns gives one point less,
+     * three times gives nothing – beating up the same guards again teaches nothing new.
+     * Returns (granted XP, skills that earned nothing).
+     */
+    fun damp(xp: Map<String, Int>, recent: List<String>): Pair<Map<String, Int>, List<String>> {
+        val granted = mutableMapOf<String, Int>(); val stale = mutableListOf<String>()
+        xp.filterValues { it > 0 }.forEach { (k, v) ->
+            val times = recent.takeLast(6).count { it.equals(k, true) }
+            val eff = when { times >= 3 -> 0; times >= 2 -> (v - 1).coerceAtLeast(0); else -> v }
+            if (eff > 0) granted[k] = eff else stale += k
+        }
+        return granted to stale
+    }
+
     fun unlocked(p: SkillProgress): List<String> {
         val d = def(p.skill) ?: return emptyList()
         return d.milestones.take(p.level / 5)

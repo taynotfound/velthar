@@ -166,6 +166,16 @@ private fun StatePanel(s: Story, companions: List<Character>) {
             companions.filter { it.items.isNotEmpty() }.forEach { c ->
                 Text("🎒 ${c.name.substringBefore(' ')}  " + c.items.joinToString("  ") { itemEmoji(it) + " " + it }, style = MaterialTheme.typography.bodySmall)
             }
+            if (st.reputation.isNotEmpty()) {
+                Text(tr("Ruf", "Reputation"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                st.reputation.forEach { (n, v) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("$n", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text(when { v <= -50 -> tr("verhasst", "hated"); v < -10 -> tr("misstrauisch", "wary"); v < 10 -> tr("neutral", "neutral"); v < 50 -> tr("geschätzt", "liked"); else -> tr("verehrt", "revered") } + " ($v)",
+                            style = MaterialTheme.typography.labelMedium, color = if (v < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
             if (st.npcs.isNotEmpty()) {
                 Text(tr("Figuren", "Characters"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                 st.npcs.forEach { (n, d) -> Text("👤 $n – $d", style = MaterialTheme.typography.bodySmall) }

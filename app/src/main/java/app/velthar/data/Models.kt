@@ -88,6 +88,10 @@ data class ChatMessage(
     val meLost: List<String> = emptyList(),   // items the player gave away
     val milestone: String? = null,             // relationship milestone reached with this reply
     val bond: Map<String, Int> = emptyMap(),   // story: companion name -> affection change in this turn
+    val sources: List<String> = emptyList(),   // story: world-bible sections the narrator used (verified)
+    val xpGained: Map<String, Int> = emptyMap(),   // story: skill XP actually granted this turn
+    val xpStale: List<String> = emptyList(),   // story: skills practised again without learning anything new
+    val rep: Map<String, Int> = emptyMap(),    // story: reputation changes this turn
 )
 
 @Serializable
@@ -127,6 +131,8 @@ data class GameState(
     val beat: String = "",                             // where in the arc we are right now
     val npcs: Map<String, String> = emptyMap(),        // name -> first impression · want · tag
     val factions: Map<String, String> = emptyMap(),    // name -> agenda · clock (e.g. 2/6)
+    val reputation: Map<String, Int> = emptyMap(),     // place/faction -> standing -100..100
+    val recentXp: List<String> = emptyList(),          // skills that earned XP in the last turns (diminishing returns)
 )
 
 @Serializable

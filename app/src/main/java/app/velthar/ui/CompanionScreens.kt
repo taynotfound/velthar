@@ -244,6 +244,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             }
             ItemChanges(m, them?.let(::shortName))
             BondChanges(m.bond)
+            TurnChips(m)
             m.milestone?.let { MilestoneBanner(it) }
         }
         if (mine && me != null) { Spacer(Modifier.width(8.dp)); CharacterAvatar(me, 34.dp) }

@@ -256,6 +256,23 @@ fun ItemChanges(m: app.velthar.data.ChatMessage, them: String?) {
     }
 }
 
+/** What the narrator turn did: sources it used, XP earned (or not), reputation changes. */
+@Composable
+fun TurnChips(m: app.velthar.data.ChatMessage) {
+    if (m.sources.isEmpty() && m.xpGained.isEmpty() && m.xpStale.isEmpty() && m.rep.isEmpty()) return
+    val cs = MaterialTheme.colorScheme
+    @Composable fun chip(text: String, bg: Color, fg: Color) = Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+    }
+    @OptIn(ExperimentalLayoutApi::class)
+    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (m.sources.isNotEmpty()) chip("📚 " + m.sources.joinToString(" · "), cs.surfaceContainerHighest, cs.onSurfaceVariant)
+        m.xpGained.forEach { (k, v) -> chip("⭐ $k +$v", cs.secondaryContainer, cs.onSecondaryContainer) }
+        m.xpStale.forEach { k -> chip(tr("$k: nichts Neues gelernt", "$k: nothing new learned"), cs.surfaceContainerHighest, cs.onSurfaceVariant) }
+        m.rep.forEach { (k, v) -> chip((if (v > 0) "👍 " else "👎 ") + "$k ${if (v > 0) "+$v" else "$v"}", if (v > 0) cs.tertiaryContainer else cs.errorContainer, if (v > 0) cs.onTertiaryContainer else cs.onErrorContainer) }
+    }
+}
+
 /** "💗 Pim +2" under a narrator turn when a companion's bond changed. */
 @Composable
 fun BondChanges(bond: Map<String, Int>) {

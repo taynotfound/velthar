@@ -2,6 +2,8 @@
 
 Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Kein eigener Server: Die App spricht direkt mit dem KI-Anbieter deiner Wahl – oder mit einem Modell, das komplett auf dem Handy läuft.
 
+Gesamtkonzept, Grundsätze und Ideen-Backlog: siehe [CONCEPT.md](CONCEPT.md).
+
 ## KI-Anbieter (kostenlos möglich)
 
 | Anbieter | Kosten | Einrichtung |

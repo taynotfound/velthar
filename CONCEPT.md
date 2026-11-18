@@ -1,6 +1,6 @@
 # Velthar – Gesamtkonzept
 
-Stand: 18.11.2026 · App-Version 0.10.0 · Arbeitstitel „Velthar – Die Schönheit hat Zähne“
+Stand: 18.11.2026 · Stand von `main` (Version 0.10.0 + spätere Commits) · Arbeitstitel „Velthar – Die Schönheit hat Zähne“
 
 Dieses Dokument fasst alles zusammen, was bisher besprochen, entschieden und gebaut wurde – inklusive der Ideen, die bewusst **noch nicht** gebaut werden.
 
@@ -45,7 +45,16 @@ Diese Punkte gelten für alles Weitere, auch für neue Ideen.
 - **Architektur:** Wurzelhallen, Glockenfestungen, Salzpaläste, Schlafende Brücken.
 - **Gesellschaft:** Gastrecht, Anreden, Geschenke als Verpflichtung, Flirt vermittelt Kultur.
 - **Master-Prompt** mit Quellenkatalog (Mythologie, Märchen, Bestiarien, Architektur, Strategie, Erotik/Kink-Literatur …) und Quellenmodus. 🟡 Der vollständige Quellenabgleich (KI liest alle PDFs) ist nicht gebaut; stattdessen eigene Weltbibeln, die der Erzähler als einzige Quelle nutzt.
+- **Weltbibel-Suche mit Beleg** ✅: lange Weltbibeln werden in Abschnitte geteilt und pro Zug durchsucht; der Erzähler nennt die genutzten Abschnitte, die App zeigt sie als Chip unter der Antwort.
 - Twilight Forest / Aether nur als Stimmungs-Inspiration, nichts Würfelförmiges; geister-und-legenden.de nur für nicht-technische Themen.
+
+### Zweite Welt: Carmesin – Stadt der Masken ✅
+Dekadente freie Stadt, in der Vergnügen Währung ist: der Reiz der „alles geht“-Szenarien (viele Figuren, freie Rollenwahl, korrumpieren oder reformieren, moralisch grau) **ohne Schule oder Schüler**.
+- **Gesetz der Maske:** nichts ohne ausdrückliches Ja; eine Maske heißt „frag mich“.
+- Sieben Salons, Treue-Eide mit Glocken, die Regentin, das Festland draußen.
+- **Die Rote Schuld:** Schuldner arbeiten ihre Kredite in den Salons ab – der moralische Kern: genießen, ausnutzen oder reformieren.
+- Rollen zur Wahl: Neuankömmling, Salon-Mentor, Regent oder Spion vom Festland.
+- Alle Beteiligten erwachsen; die Inhaltsfilter des Spielers gelten.
 
 ---
 
@@ -66,32 +75,42 @@ Schritt-für-Schritt-Tour statt Fragen-Bombardement: Willkommen → Name → Han
 - **Charakterdesign-Regler:** liebevoll↔abweisend, fürsorglich↔ignorant, dominant, unterwürfig, passiv↔macht den ersten Schritt, friedlich↔aggressiv, politisch links↔rechts (nur Rollenfigur), Sesselpupser↔abenteuerlustig, intro↔extrovertiert, Stratege, intuitiv, impulsiv.
 - **Kategorien:** Freunde, andere Charaktere, Job, Hobbys, Hasst, Affären, Ziele, möchte beibringen, Beziehung zueinander, Frühaufsteher, Lieblingsessen/Rezepte, Getränk, Hassessen, Lieblingsbücher, Backstory, Vorbild-Charaktere.
 - **11 Vorlagen** (eigene Figuren): Ysolde (Runenmeisterin), Brann (Jäger), Mirelle (Schmugglerin), Kaelen (Spion), Pim (Knabberwicht), Dagny (Kriegerin), Sorrel (Kräuterfrau), Aurel (Diplomat), Vex (Vertragsdämonin), Juna (Bardin), Meister Harrik (Schmied). Zählen nicht zum Limit von **4 eigenen Kreationen**.
-- **Chat:** innere Gedanken (einklappbar), Zuneigungswert, Chat wegwischen → Porträt, als Erinnerung speichern, Partnerperson.
+- **Chat:** innere Gedanken (einklappbar), Zuneigungswert, Porträts in den Blasen, Chat wegwischen → Charakterkarte, Partnerperson.
+- **Tiefere Figuren:** Kernkonzept (wer/will was/Hindernis), Wunde & inneres Bedürfnis, Geheimnis, Eigenheiten & Gesten, Liebesstil & Bindungstyp, Beispieldialoge, **Interview** (die Figur beantwortet sieben Fragen in ihrer Stimme), **Test-Charakter** (vier knifflige Proben + Urteil).
+- **Lebendige Beziehungen:** Beziehungsstufen mit Bogen-Anzeige, Meilensteine mit Banner, Geheimnis-Enthüllung, die Figur merkt sich **Fakten über dich**, gemeinsame Abenteuer fließen in Chats zurück.
+- **Taschen & Handel:** Begleiter und Spieler haben ein Inventar; Gegenstände wissen, woher sie kommen („von Pim · 5.11.“); Tausch im Chat mit +/- Anzeige.
+- **Lagerfeuer:** Gruppenchats mit 2–4 Begleitern, die auch miteinander reden.
+- **Chronik:** Zeitleiste der Geschichte mit jedem Begleiter (erstes Treffen, Meilensteine, Geschenke, Abenteuer, was sie über dich wissen).
+- **Stimmen:** Begleiter sprechen mit natürlichen Offline-Stimmen (Piper: Thorsten, Karlsson, Kerstin, Eva), passend zur Figur; Vorlesen und Spracheingabe.
 
 ### Storys ✅
 - **10 Szenarien:** Die Schönheit hat Zähne · Die Versunkene Krone · Glockenfestung unter Belagerung · Maskenball im Salzpalast · Die Spur im Schnee · Jahrmarkt der Totenbeschwörer · Lehrjahre in der Aschemark · Piratenhafen Schwarzwasser · Ein ruhiger Abend · Pims großer Tausch. Passende Begleiter und ein Dorf werden auf Wunsch automatisch mitgenommen bzw. erzeugt.
-- Eigene Szenarien, Handlungs-Buttons zum Antippen (freie Eingabe abschaltbar), Spielzustand (Ort, Zeit, Inventar, Gold, Beziehungen, Quests, Wissen, Verpflichtungen), Spielstand exportieren.
+- Eigene Szenarien; pro Zug **drei nummerierte Entscheidungen** (mutig, vorsichtig, sozial) plus „Selbst schreiben“; **Story-Struktur** (zentraler Konflikt, Akt 1–3, aktueller Beat), NPC-Register, Fraktionen mit eigenen Plänen und Uhren; Begleiter handeln nach ihrer Bindung und kommentieren deine Entscheidungen; Spielzustand (Ort, Zeit, Inventar, Gold, Beziehungen, Quests, Wissen, Verpflichtungen), Spielstand exportieren.
 - **Chat importieren und in Story einbetten** ✅ – die Person taucht in der Story auf.
-- Eigene Storys löschen sich nach **4 Monaten** ohne Nutzung ✅.
+- Eigene Storys löschen sich **nicht mehr** automatisch (die 4-Monats-Regel wurde wieder entfernt).
+- **Hintergrundmusik** ✅, auf dem Handy erzeugt, folgt der Szene (ruhig, Taverne, Wald, Mysterium, Gefahr, Kampf, Trauer, Romantik, Nacht, Lagerfeuer).
 
 ### Dorf-Generator ✅
 Vorgenerierte Dörfer, an die sich der Erzähler halten muss (gegen „jeder Händler hat alles“). Quoten aus den Notizen: je 7 Einwohner ein Händler, je 3,5 eine Wache, je 50 vier Obdachlose, je 23 eine Kneipe, je 2 Händler ein Zauberhändler, je 5 Wachen ein Offizier, je 40 eine „leichte Dame“, je 80 eine Gilde (7 Zunftleute), je 65 ein Unterhaltungsprogramm + Crew, Adlige, Kriminellen-Kette (Taschendiebe → Hehler → Schmuggler → Einbrecher/Wilderer → dunkle Alchemisten → dunkle Magier, Wegelagerer, Schwarzkäufer). Moral: **mit Skrupeln** (Messen, Kurse, Spenden-Quest), **neutral**, **skrupellos** (Kolosseum, Folterkammer, Totenbeschwörer-Jahrmarkt, Sklavenmarkt → Quest „Aufstand“). Jede Person: Name, Geschlecht, Sexualität, Partner, Kinder, Hintergrund, Ziele, Skills, Inventar/Verkaufsware, Haustier, bis zu 20 Beziehungen, Geheimnisse → **geheime Quests** erst bei Vertrauen.
 
 ### Skills & Lernen ✅
-Skilltree pro Welt, **max. Stufe 30**, alle 5 Stufen eine neue Fähigkeit; Crossover braucht beide Skilltrees. **Lerneinheiten** (z. B. 5 Vokabeln Italienisch) erhöhen Skills und bringen Münzen.
+Skilltree pro Welt, **max. Stufe 30**, alle 5 Stufen eine neue Fähigkeit; Crossover braucht beide Skilltrees. **XP nur fürs Lernen** (Risiko, kreative oder gewaltfreie Lösungen, Entdeckungen); dieselbe Fähigkeit immer wieder bringt immer weniger. Gewalt gegen Wehrlose bringt keine XP, sondern Konsequenzen: **Ruf** pro Ort/Fraktion, Zeugen, Wachen, Preise, Kopfgelder, entsetzte Begleiter. **Lerneinheiten** (z. B. 5 Vokabeln Italienisch) erhöhen Skills und bringen Münzen.
 
 ### Wirtschaft im Spiel ✅
 Münzen, Level/XP, **Chat-Stop** (40 Freinachrichten/Tag, danach Münzen), Tagesfragen (+20 Münzen, eine Vorlieben- und eine RPG-Frage pro Tag). Kein echtes Geld eingebaut.
+
+### Gründe zurückzukommen – ohne Schuldgefühle ✅
+Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später schicken würden; nach 6+ Stunden Pause spricht die Figur zuerst; kleine tägliche Geschenke in deiner Tasche; Tages-Serie mit Gnade (ein verpasster Tag pro Woche zählt nicht), nie Beschämung; höchstens eine persönliche Benachrichtigung pro Tag, bei langer Pause immer seltener, dann Stille.
 
 ### KI-Technik ✅
 - **Mehrere Anbieter mit automatischem Ausweichen:** OpenRouter (gratis-Modelle), Google Gemini, Groq, eigener Server (Ollama/LM Studio), Claude (bezahlt), **KI auf dem Handy** (LiteRT-LM: Qwen 3.5, Gemma 4). Anbieter im Limit bekommen eine Pause statt Wiederholungen.
 - **Multi-KI-Pipeline** („KI schreibt andere KI an“): Drehbuch → Autor → Stil & Abgleich (Overseer prüft Charakter, Welt, Regeln, Allmacht). Abschaltbar, Helfer laufen auf dem günstigsten Modell.
 - **Effizienz:** Geräte-Check entscheidet, welche Aufgaben das Handy übernimmt; laufende Zusammenfassung statt endloser Verläufe; Prompt-Caching; kurze Antworten; Zustand nur als Änderungen.
-- **Bilder auf dem Handy:** Stable Diffusion 1.5 (MediaPipe) für Porträts und Szenenbilder, Galerie „Bilder & Erinnerungen“.
+- **Bilder:** drei Wege – **auf dem Handy** (Stable Diffusion 1.5, offline, gratis), **Gratis-Cloud** (Pollinations, ohne Konto) oder **Premium** (OpenRouter-Bildmodelle, schicken das Porträt als Referenz mit, damit Figuren gleich aussehen). Jede Figur hat ein festes Bild-„Aussehen“ und einen festen Seed. Galerie „Bilder & Erinnerungen“.
 - Download-Popup (WLAN oder mobile Daten), Hintergrund-Downloads.
 
 ### Sonstiges ✅
-Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16/18, Romantik, Gewalt 0–3, Blut, Gore, Beleidigungen, freie Eingabe, Crossover, Zeitfenster 50–150 Jahre), Benachrichtigungen (Tagesfragen, Begleiter melden sich im Charakter nach 2 Tagen, Antwort fertig, Modell geladen), Material 3 Expressive mit Material You, GitHub-CI baut die APK.
+Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16/18, Romantik, Gewalt 0–3, Blut, Gore, Beleidigungen, freie Eingabe, Crossover, Zeitfenster 50–150 Jahre), Benachrichtigungen (Tagesfragen, Begleiter melden sich im Charakter nach 2 Tagen, Antwort fertig, Modell geladen), Material 3 Expressive mit Material You, **Deutsch/Englisch** umschaltbar, neues Logo (goldenes V über Mondsichel mit Blutstropfen), GitHub-CI baut die APK, signiert immer mit demselben Schlüssel (Updates lassen sich installieren), Nightly-Release bei jedem Push auf `main`, volle Releases bei Commits mit `vX.X.X`.
 
 ---
 
@@ -99,7 +118,7 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 
 | Idee | Status | Kommentar |
 |---|---|---|
-| Videocalls / Audiocalls mit Charakteren (gegen Münzen pro Minute) | 💡 | Braucht Sprach- und Video-KI; teuer, Cloud nötig |
+| Videocalls / Audiocalls mit Charakteren (gegen Münzen pro Minute) | 💡 | Stimmen + Spracheingabe gibt es schon; Video fehlt |
 | Wecker mit Partner-Video, „rangehen“ gegen Münzen | 💡 | Baut auf Videocalls auf |
 | Videosequenzen pro Charakter kaufen | 💡 | wie oben |
 | Bild für Begleiter hochladen (mit Prüfung) | 💡 | Prüfung auf reale Personen/Minderjährige nötig |
@@ -107,6 +126,7 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 | Multiplayer (rundenbasiert, Crossover der Szenarien) | 💡 | Braucht Server + Moderation (siehe 7.) |
 | Begleiter in Szenarien anderer bereitstellen (leveln, farmen, sterben) | 💡 | Multiplayer |
 | Tote Charaktere wählbar für Wiederbelebungs-Szenarien | 🟡 | Flag „verstorben“ existiert |
+| „Akademie“-Reiz (viele Figuren, Rollenwahl, moralisch grau) ohne Schule | ✅ | Carmesin |
 | Charakter stirbt in Story → Erinnerungen bleiben, Story geht weiter | 🟡 | Regel im Erzähler, kein eigenes System |
 | Jede Woche ein neuer Charakter ploppt auf | 💡 | einfach umsetzbar |
 | Zaubersprüche lernen | 💡 | „in Ruhe drüber reden“ |
@@ -120,6 +140,7 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 | Inhalte eines anderen Chats wurden in einer fremden App angezeigt | – | Beobachtung bei Konkurrenz: Daten sauber trennen |
 | Kontrollinstanz gegen Loops in der Übersetzung | 🟡 | Overseer |
 | Mehrere Konten | ✅ | Spielstände |
+| Begleiter-Freundeskreis / Gruppenchat | ✅ | Lagerfeuer (siehe auch Idee 13) |
 | Mobile Daten gering halten | ✅ | Download-Popup, Datensparmodus, Handy-KI |
 | Weltquellen-Etymologie für Namen recherchieren | 🟡 | Namensgenerator mit nordischen Silben |
 | Skill-Systeme fremder Welten (Naruto, Avatar, One Piece, Die Zwerge …) | ⛔ als Kopie | Mechaniken ja (Chakra/Elemente/Lehrmeister/Schriftrollen), aber nur in eigenen Welten, keine geschützten Welten nachbauen |
@@ -167,11 +188,11 @@ Gesammelt von David (KI-Recherche), Tays erste Einschätzung: „Bis auf Wearabl
 | 8 | **Wearables/Biometrie:** Puls, Schlaf → KI erkennt Stress, schickt beruhigende Nachrichten oder Atemübungen | Technisch machbar über **Health Connect** (Android-Schnittstelle, in die Pixel/Samsung/Fitbit schreiben) | Gesundheitsdaten sind nach DSGVO besonders geschützt (ausdrückliche Einwilligung, hohe Hürde). Nur lokal verarbeiten. Kein Gesundheits-/Therapieversprechen. |
 | – | **Mikro-Emotionserkennung über die Stimme** (Tonfall, Tempo, Atmung) | Machbar, braucht Spracheingabe und Audio-Analyse | Sehr sensibel; Fehldeutungen wirken übergriffig. Nur mit klarem Opt-in, ideal auf dem Gerät. |
 | 5 | **Eigener Tagesablauf der KI** (Arbeit, Hobbys, Schlaf, nicht immer erreichbar) | Gut machbar (Zeitplan pro Charakter, passt zu „eigenes Leben“) | Darf nicht zum Druckmittel werden („bezahl, damit sie antwortet“). |
-| 10 | **Erinnerungsalben** (Rückblicke, Jahrestage, Playlists, Insider-Witze) | Gut machbar, Basis existiert (Erinnerungen, Bildergalerie, Zusammenfassungen) | Playlists brauchen Musikdienst-Anbindung. |
+| 10 | **Erinnerungsalben** (Rückblicke, Jahrestage, Playlists, Insider-Witze) | Gut machbar, Basis existiert (Chronik, Meilensteine, Bildergalerie, Fakten über dich) | Playlists brauchen Musikdienst-Anbindung. |
 | 9 | **Partner + persönlicher Assistent** (Termine, Geburtstage, Date-Nights im Kalender) | Teilweise machbar (Kalender-Einträge per Android-Intent, Erinnerungen) | „Termine buchen“ bei Dritten ist komplex. Kalenderzugriff = sensible Daten. |
-| 11 | **Dynamische Charakterentwicklung** über Monate (Erlebnisse, Konflikte, Kompromisse) | Gut machbar (Merkmale verschieben sich langsam, Erinnerungen) | Änderungen sichtbar machen, damit es nicht wie ein Fehler wirkt. |
+| 11 | **Dynamische Charakterentwicklung** über Monate (Erlebnisse, Konflikte, Kompromisse) | Gut machbar; Beziehungsstufen und Meilensteine gibt es schon, fehlt: Persönlichkeit selbst verändert sich | Änderungen sichtbar machen, damit es nicht wie ein Fehler wirkt. |
 | 12 | **Eigene Meinungen, Konflikte, Eifersucht** statt Ja-Sager | Machbar über Charakterbogen und Erzähler-Regeln | Konflikte über Story-Inhalte ja. **Nicht** eifersüchtig auf echte Menschen oder auf Zeit außerhalb der App, nie an Bezahlung gekoppelt. Sonst manipulativ, und das EU-KI-Gesetz verbietet KI, die Verletzlichkeit gezielt ausnutzt. |
-| 13 | **Freundeskreis/Familie der KI** in Gruppenchats | Gut machbar (Begleiter kennen sich schon über Kategorien) | Kosten: mehrere Stimmen pro Nachricht. |
+| 13 | **Freundeskreis/Familie der KI** in Gruppenchats | 🟡 Lagerfeuer-Gruppenchats gibt es schon; fehlt: eigene Freunde/Familie *der* Figur, die von sich aus auftauchen | Kosten: mehrere Stimmen pro Nachricht. |
 | 14 | **Offene Schnittstellen** (KI hilft bei E-Mails, kommentiert Einkäufe in anderen Apps) | Schwer: auf Android nur über eigene Tastatur, Teilen-Menü oder Bedienungshilfen | Datenschutz-Albtraum, Store-Prüfung streng. Teilen-Menü wäre die harmlose Variante. |
 | 17 | **Smart Home** (Licht, Musik, Temperatur nach Stimmung) | Machbar über Home Assistant/Google Home | Laut Absprache **erst mal weglassen**. |
 | 18 | **Haptische Geräte per Bluetooth** (Massagematten, Herzschlag-Kissen, Erotik-Hardware „für möglichst viele Marken“ wie bei Satisfyer-Apps) | Technisch machbar: das offene Projekt **Buttplug.io / Intiface** unterstützt Geräte vieler Hersteller | Store-Richtlinien für sexuelle Inhalte; Sicherheit (Notaus, max. Intensität, nie ohne aktive Bestätigung); Gerät koppeln nur nach eindeutiger Einwilligung. Laut Entscheidung **nicht bauen**. |
@@ -198,7 +219,7 @@ Gesammelt von David (KI-Recherche), Tays erste Einschätzung: „Bis auf Wearabl
 ## 10. Technik & Betrieb
 
 - Android, Kotlin, Jetpack Compose, Material 3 Expressive · minSdk 26, 64-Bit-ARM · APK ca. 29 MB.
-- KI: OpenRouter, Gemini, Groq, eigener Server, Claude (Haiku 5.5 standard, wenn bezahlt), LiteRT-LM auf dem Handy, Stable Diffusion 1.5 (MediaPipe) für Bilder.
+- KI: OpenRouter, Gemini, Groq, eigener Server, Claude (Haiku 5.5 standard, wenn bezahlt), LiteRT-LM auf dem Handy; Bilder: Stable Diffusion 1.5 (MediaPipe), Pollinations, OpenRouter-Bildmodelle; Stimmen: Piper über sherpa-onnx; Musik: auf dem Handy erzeugt.
 - Daten lokal (JSON), keine eigenen Server.
 - GitHub-CI: Tests (inkl. Screenshot-Tests) und APK bei jedem Push; Release-APK bei Tags `v*`.
 - Kosten: mit Gratis-Anbietern oder Handy-KI 0 €; mit Claude Haiku grob 0,05 Cent pro Nachricht.

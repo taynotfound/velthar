@@ -223,7 +223,9 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionTitle(tr("Klang", "Sound"))
             SwitchRow(tr("Hintergrundmusik, die zur Szene passt", "Background music that fits the scene"), s.music) { v ->
-                vm.updateSettings { it.copy(music = v) }; if (!v) app.velthar.ai.Music.stopAll()
+                vm.updateSettings { it.copy(music = v) }
+                // Switching it on plays right away, so you hear that it works.
+                if (v) vm.scoreScene("menu", vm.menuMood()) else app.velthar.ai.Music.stopAll()
             }
             if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), (s.musicVolume * 10).toInt(), 0, 10) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
             SwitchRow(tr("Soundeffekte (Senden, Antworten, Herzen, Münzen, Meilensteine)", "Sound effects (send, replies, hearts, coins, milestones)"), s.sfx) { v ->

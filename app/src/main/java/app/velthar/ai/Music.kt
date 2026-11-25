@@ -19,6 +19,15 @@ object Music {
 
     fun setVolume(v: Float) { volume = v.coerceIn(0f, 1f) }
 
+    /** True while the audio thread is running (for tests and the settings preview). */
+    val playing: Boolean get() = thread?.isAlive == true
+    /** Last reason the audio stream could not start or died; null when fine. */
+    @Volatile var lastError: String? = null
+        private set
+    /** Samples written since start (tests: proves audio actually flows). */
+    @Volatile var written = 0L
+        private set
+
     private var owner: String? = null
 
     /**
@@ -47,10 +56,12 @@ object Music {
             AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(maxOf(minBuf, RATE))              // ~0.25 s buffer
+                // ~0.25 s, rounded up to whole 4-byte float frames: Android rejects any other size
+                // ("Invalid audio buffer size") – 22050 bytes was exactly that, so music never started.
+                .setBufferSizeInBytes((maxOf(minBuf, RATE) + 3) / 4 * 4)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
-        }.getOrNull() ?: return
+        }.onFailure { lastError = "AudioTrack: ${it.message}" }.getOrNull() ?: return
         thread = Thread({
             val buf = FloatArray(RATE / 10)
             try {
@@ -59,10 +70,13 @@ object Music {
                     synth.render(buf)
                     val v = volume
                     for (i in buf.indices) buf[i] *= v
-                    track.write(buf, 0, buf.size, AudioTrack.WRITE_BLOCKING)
+                    val n = track.write(buf, 0, buf.size, AudioTrack.WRITE_BLOCKING)
+                    if (n < 0) { lastError = "write failed ($n)"; break }
+                    written += buf.size
                     if (synth.silent) break                                // faded out: free the audio device
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                lastError = e.javaClass.simpleName + ": " + e.message      // was swallowed silently before
             } finally {
                 runCatching { track.stop() }; track.release()
                 synchronized(this) {

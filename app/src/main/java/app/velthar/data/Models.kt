@@ -253,7 +253,7 @@ data class AppSettings(
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
     val autoRead: Boolean = false,
     val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | natural | phone
-    val music: Boolean = false,                        // generative background music that follows the scene
+    val music: Boolean = true,                         // generative background music that follows the scene (menus too)
     val sfx: Boolean = true,                           // little sounds for sending, replies, hearts, coins, milestones
     val haptics: Boolean = true,                       // a light tap with those moments
     val musicVolume: Float = 0.6f,                     // companions read their replies aloud (phone TTS)
@@ -273,6 +273,7 @@ data class AppSettings(
     val textScale: Float = 1f,                         // 0.9 small · 1 normal · 1.15 large · 1.3 huge
     val showMature: Boolean = false,                   // community: also show characters marked 18+
     val communityName: String = "",                    // name shown when sharing characters
+    val designVersion: Int = 0,                        // 1 = music fixed & on, Velthar colours instead of wallpaper colours
 )
 
 @Serializable

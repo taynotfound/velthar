@@ -104,6 +104,11 @@ fun AppNav(vm: AppViewModel) {
     BackHandler(stack.size > 1 || tab != Tab.START) { if (stack.size > 1) back() else switchTab(Tab.START) }
     // Opened from a notification → jump straight into that chat/story.
     LaunchedEffect(vm.pendingNav) { vm.pendingNav?.let { stack.add(it); vm.pendingNav = null } }
+    // Menus have music too; chats, stories and campfires score their own scenes.
+    LaunchedEffect(stack.last(), vm.data.settings.music) {
+        val top = stack.last()
+        if (top !is Screen.Chat && top !is Screen.Play && top !is Screen.Group) vm.scoreScene("menu", vm.menuMood())
+    }
     var lastDepth by remember { mutableIntStateOf(1) }
     val forward = stack.size >= lastDepth
     SideEffect { lastDepth = stack.size }

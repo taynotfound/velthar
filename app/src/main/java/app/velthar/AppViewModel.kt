@@ -1028,6 +1028,9 @@ ${Prompts.contentRules(profile.filters)}
         val recent = chatFor(charId).messages.filter { it.role != "image" }.takeLast(2).joinToString("\n") { it.text }
         return MusicSynth.moodOf(recent).let { if (it == Mood.BATTLE || it == Mood.DANGER) it else if (it == Mood.CALM && (character(charId)?.affection ?: 0) >= 40) Mood.ROMANCE.takeIf { profile.filters.romance > 0 } ?: Mood.CALM else it }
     }
+    /** Menus, home and settings: calm by day, night music in the evening. */
+    fun menuMood(): Mood = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) { in 7..18 -> Mood.CALM; else -> Mood.NIGHT }
+
     fun toggleMusic(scene: String, mood: Mood) {
         updateSettings { it.copy(music = !it.music) }
         scoreScene(scene, mood)
@@ -1254,6 +1257,8 @@ ${Prompts.contentRules(profile.filters)}
         if (data.settings.serverVersion < 1) updateSettings { st ->
             st.copy(providerOrder = listOf("velthar") + (st.providerOrder + ProviderDefs.DEFAULT_ORDER).distinct().filter { it != "velthar" }, serverVersion = 1)
         }
+        // Music never actually started before (buffer bug), so nobody heard it: switch it on once.
+        if (data.settings.designVersion < 1) updateSettings { it.copy(music = true, designVersion = 1) }
         // One-time switch of existing installs to the cheapest configuration.
         if (data.settings.costVersion < 1) updateSettings {
             it.copy(model = ClaudeClient.CHEAP_MODEL, pipeline = false, effort = "low", dataSaver = true, costVersion = 1)

@@ -31,20 +31,23 @@ import app.velthar.ai.ImageGen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Loads a stored image off the main thread, downsampled to roughly [maxPx]. */
+/** Loads a stored or preset image off the main thread, downsampled to roughly [maxPx]. */
 @Composable
 fun rememberStoredImage(name: String?, maxPx: Int = 512): ImageBitmap? {
     val ctx = LocalContext.current
     val img by produceState<ImageBitmap?>(null, name, maxPx) {
-        value = if (name == null) null else withContext(Dispatchers.IO) {
-            val f = ImageGen.file(ctx, name)
-            if (!f.exists()) return@withContext null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(f.path, bounds)
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= maxPx) sample *= 2
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-        }
+        value = if (name == null) null else withContext(Dispatchers.IO) { app.velthar.ai.Portraits.load(ctx, name, maxPx)?.asImageBitmap() }
+    }
+    return img
+}
+
+/** Community portraits, cached in memory for the session. */
+private val remoteCache = android.util.LruCache<String, ImageBitmap>(60)
+
+@Composable
+fun rememberRemotePortrait(id: String?): ImageBitmap? {
+    val img by produceState(id?.let { remoteCache.get(it) }, id) {
+        if (id != null && value == null) value = app.velthar.ai.VeltharApi.portrait(id)?.asImageBitmap()?.also { remoteCache.put(id, it) }
     }
     return img
 }

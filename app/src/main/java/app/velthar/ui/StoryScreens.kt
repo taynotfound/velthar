@@ -160,6 +160,10 @@ private fun StatePanel(s: Story, companions: List<Character>) {
                 }
                 if (st.beat.isNotBlank()) Text("➜ ${st.beat}", style = MaterialTheme.typography.bodySmall)
             }
+            if (st.threads.isNotEmpty()) {
+                Text(tr("Offene Fäden", "Open threads"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                st.threads.forEach { Text("🧵 $it", style = MaterialTheme.typography.bodySmall) }
+            }
             Text("📍 ${st.location} · ${st.time} · ${st.weather}")
             Text("❤ ${st.health} · ${st.gold} Gold")
             if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString()}", "Inventory: ${st.inventory.joinToString()}"), style = MaterialTheme.typography.bodySmall)
@@ -228,14 +232,14 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act
     val shapes = listOf(MaterialShapes.Cookie6Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         if (!writing) {
-            options.take(3).forEachIndexed { i, o ->
+            options.take(4).forEachIndexed { i, o ->
                 Surface(
                     onClick = { act(o) }, enabled = enabled,
                     shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                 ) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(30.dp).clip(shapes[i].toShape()).background(listOf(cs.primaryContainer, cs.secondaryContainer, cs.tertiaryContainer)[i]),
+                        Box(Modifier.size(30.dp).clip(shapes[i % shapes.size].toShape()).background(listOf(cs.primaryContainer, cs.secondaryContainer, cs.tertiaryContainer)[i % 3]),
                             contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                         Spacer(Modifier.width(12.dp))
                         Text(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -279,6 +283,8 @@ private fun RecapCard(s: Story, onClose: () -> Unit) {
             }
             if (s.state.conflict.isNotBlank()) Text("⚔️ ${s.state.conflict}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium)
+            // What's still unanswered: the reason to read on.
+            s.state.threads.take(3).forEach { Text("🧵 $it", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp)) }
         }
     }
 }

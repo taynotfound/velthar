@@ -74,7 +74,8 @@ fun Avatar(key: String, emoji: String, fallback: String, size: Dp = 52.dp) {
 }
 
 @Composable
-fun CharacterAvatar(c: Character, size: Dp = 52.dp) = PortraitAvatar(c.fromTemplate ?: c.id, c.portrait, c.emoji, c.name, size)
+fun CharacterAvatar(c: Character, size: Dp = 52.dp) =
+    PortraitAvatar(c.fromTemplate ?: c.id, c.portrait ?: app.velthar.ai.Portraits.forTemplate(c.fromTemplate), c.emoji, c.name, size)
 
 /** A page of a wizard. */
 class WizPage(

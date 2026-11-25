@@ -42,6 +42,7 @@ sealed class Screen {
     data class Chronicle(val charId: String? = null) : Screen()
     data class Group(val id: String) : Screen()
     data class CompanionWizard(val templateId: String? = null) : Screen()
+    data object Community : Screen()
 }
 
 /** Bottom-bar tabs; each is the root of its own back stack. */
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
                     else AppNav(vm)
                 }
                 DownloadChoiceDialog(vm)
+                CelebrationToast(vm)
                 vm.error?.let { msg ->
                     AlertDialog(
                         onDismissRequest = { vm.error = null },
@@ -163,6 +165,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Bag -> BagScreen(vm, back)
                     is Screen.Chronicle -> ChronicleScreen(vm, s.charId, back, go)
                     is Screen.Group -> GroupChatScreen(vm, s.id, back, go)
+                    Screen.Community -> CommunityScreen(vm, back) { id -> go(Screen.Chat(id)) }
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
                 }
             }

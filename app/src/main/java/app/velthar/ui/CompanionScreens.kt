@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,8 +32,23 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
     var idea by remember { mutableStateOf("") }
     var test by remember { mutableStateOf<Pair<List<AppViewModel.ProbeResult>, String>?>(null) }
     var catVersion by remember { mutableIntStateOf(0) }
+    var picking by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     Scaffolded(if (player) tr("Spielfigur", "Player character") else if (id == null) tr("Neuer Begleiter", "New companion") else c.name, back, actions = {
-        if (id != null) IconButton({ vm.deleteCharacter(id); back() }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
+        if (id != null) Box {
+            var menu by remember { mutableStateOf(false) }
+            IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
+            DropdownMenu(menu, { menu = false }) {
+                if (vm.canShare(c)) {
+                    val shared = vm.character(id)?.sharedAs != null
+                    DropdownMenuItem({ Text(if (shared) tr("Aus der Community entfernen", "Remove from community") else tr("In der Community teilen", "Share with the community")) },
+                        { menu = false; if (shared) vm.unshareCharacter(c) else { vm.saveCharacter(c); sharing = true } }, leadingIcon = { Icon(Icons.Default.Public, null) })
+                }
+                DropdownMenuItem({ Text(tr("Als Text kopieren (Export)", "Copy as text (export)")) }, { menu = false; vm.copyCharacter(c) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
+                DropdownMenuItem({ Text(tr("Löschen", "Delete")) }, { menu = false; confirmDelete = true }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+            }
+        }
         IconButton({ if (c.name.isNotBlank() && vm.saveCharacter(c)) back() }) { Icon(Icons.Default.Check, tr("Speichern", "Save")) }
     }) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
@@ -40,9 +57,8 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CharacterAvatar(c, 88.dp)
                 Spacer(Modifier.width(16.dp))
-                FilledTonalButton({ vm.generatePortraitFor(c) { name -> c = c.copy(portrait = name) } },
-                    enabled = vm.imageJob == null && c.name.isNotBlank(), shapes = ButtonDefaults.shapes()) {
-                    Icon(Icons.Default.Brush, null); Spacer(Modifier.width(8.dp)); Text(if (c.portrait == null) tr("Porträt malen", "Paint portrait") else tr("Neu malen", "Repaint"))
+                FilledTonalButton({ picking = true }, enabled = vm.imageJob == null, shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Default.AddAPhoto, null); Spacer(Modifier.width(8.dp)); Text(if (c.portrait == null) tr("Porträt wählen", "Choose portrait") else tr("Porträt ändern", "Change portrait"))
                 }
             }
             OutlinedTextField(c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth(), label = { Text("Name") })
@@ -104,6 +120,15 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             Spacer(Modifier.height(40.dp))
         }
     }
+    if (picking) PortraitPickerSheet(vm, canPaint = vm.canPaint && c.name.isNotBlank(),
+        onPaint = { vm.generatePortraitFor(c) { name -> c = c.copy(portrait = name, portraitSource = "generated") } },
+        onPick = { name, src -> c = c.copy(portrait = name, portraitSource = src) }, onDismiss = { picking = false })
+    if (sharing) ShareCharacterDialog(vm, c) { sharing = false }
+    if (confirmDelete && id != null) AlertDialog(onDismissRequest = { confirmDelete = false },
+        title = { Text(tr("${c.name} löschen?", "Delete ${c.name}?")) },
+        text = { Text(tr("Der Chat und alles, was ihr erlebt habt, geht verloren.", "The chat and everything you shared will be lost.")) },
+        confirmButton = { TextButton({ confirmDelete = false; vm.deleteCharacter(id); back() }) { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ confirmDelete = false }) { Text(tr("Abbrechen", "Cancel")) } })
     test?.let { (results, verdict) ->
         AlertDialog(onDismissRequest = { test = null }, confirmButton = { TextButton({ test = null }) { Text("OK") } },
             title = { Text(tr("🧪 Test: ${c.name}", "🧪 Test: ${c.name}")) },
@@ -124,14 +149,19 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
 fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> Unit) {
     val c = vm.character(id) ?: run { back(); return }
     val chat = vm.chatFor(id)
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(vm.drafts[id].orEmpty()) }
+    LaunchedEffect(input) { if (input.isBlank()) vm.drafts.remove(id) else vm.drafts[id] = input }
+    var menuFor by remember { mutableStateOf<Int?>(null) }
     var hideChat by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
     DisposableEffect(Unit) { onDispose { vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
     LaunchedEffect(chat.messages.size, vm.data.settings.music) { vm.scoreScene("chat:$id", vm.moodForChat(id)) }
-    LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
+    LaunchedEffect(chat.messages.size, vm.typingFor) {
+        val n = chat.messages.size + (if (vm.typingFor == id) 1 else 0)
+        if (n > 0) listState.animateScrollToItem(n - 1)
+    }
 
     Scaffolded(c.name, back, actions = {
         IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
@@ -160,14 +190,18 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         Box(Modifier.clickable { hideChat = !hideChat }) { CharacterAvatar(c, 38.dp) }
     }, bottom = {
         Column {
-            BusyBar(vm)
+            if (vm.typingFor != id) BusyBar(vm)
+            if (input.isBlank() && vm.busy == null) IdeaChips(chat.ideas, enabled = vm.busy == null, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton({ vm.sendToCompanion(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
-                    Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
+                // Empty field + a conversation going: the button lets the character carry on by themselves.
+                val carryOn = input.isBlank() && chat.messages.lastOrNull()?.role == "assistant"
+                FilledIconButton({ if (carryOn) vm.continueCompanion(id) else { vm.sendToCompanion(id, input.trim()); input = "" } }, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || carryOn) && vm.busy == null) {
+                    if (carryOn) Icon(Icons.Default.FastForward, tr("Weiter erzählen lassen", "Let them go on"))
+                    else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
             }
         }
@@ -176,9 +210,10 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             Box(Modifier.padding(pad).fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     CharacterAvatar(c, 220.dp)
-                    TextButton({ vm.generatePortrait(c.id) }, enabled = vm.imageJob == null) {
-                        Text(if (c.portrait == null) tr("🎨 Porträt malen", "🎨 Paint portrait") else tr("🎨 Neu malen", "🎨 Repaint"))
-                    }
+                    var picking by remember { mutableStateOf(false) }
+                    TextButton({ picking = true }, enabled = vm.imageJob == null) { Text(tr("🖼️ Porträt ändern", "🖼️ Change portrait")) }
+                    if (picking) PortraitPickerSheet(vm, vm.canPaint, onPaint = { vm.generatePortrait(c.id) },
+                        onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
                     Text(c.name, style = MaterialTheme.typography.headlineMedium)
                     Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
@@ -189,10 +224,20 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             }
         } else {
             LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(chat.messages) { m -> MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) }) }
+                if (chat.messages.isEmpty() && vm.typingFor != id) item { ChatOpener(c) }
+                itemsIndexed(chat.messages) { i, m ->
+                    val isLast = i == chat.messages.lastIndex
+                    if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
+                    MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
+                        onReroll = if (isLast && vm.busy == null && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
+                        onLongPress = { menuFor = i })
+                }
+                if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
             }
         }
     }
+    menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
+        onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) }) } }
     if (showBag) InventorySheet(listOf(
         BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes),
         BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes),
@@ -200,7 +245,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 }
 
 @Composable
-fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null) {
+fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null,
+                  onReroll: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null) {
     if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
@@ -227,20 +273,27 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             }
             // Expressive bubbles: large radius, small "tail" corner on the speaker's side.
             Surface(
-                // Tap a reply to hear it in the character's voice.
-                onClick = { if (!mine) onSpeak?.invoke(m) }, enabled = !mine && onSpeak != null,
+                // Tap a reply to hear it in the character's voice; long-press for copy / delete.
+                modifier = Modifier.widthIn(max = 300.dp).clip(if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp))
+                    .combinedClickable(enabled = onLongPress != null || (!mine && onSpeak != null),
+                        onLongClick = onLongPress, onClick = { if (!mine) onSpeak?.invoke(m) }),
                 shape = if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp),
                 color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.widthIn(max = 300.dp),
             ) {
-                Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                Text(renderEmphasis(m.text, if (mine) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant),
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
             }
-            if (!mine && onSpeak != null && m.text.isNotBlank()) {
+            if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).
-                IconButton({ onSpeak(m) }, Modifier.size(36.dp)) {
+                if (onSpeak != null) IconButton({ onSpeak(m) }, Modifier.size(36.dp)) {
                     Icon(Icons.Default.VolumeUp, tr("Vorlesen", "Read aloud"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                // Not quite right? Ask for another answer to the same message.
+                if (onReroll != null) IconButton(onReroll, Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Refresh, tr("Andere Antwort", "Another reply"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                AffectionChip(m.affection)
             }
             ItemChanges(m, them?.let(::shortName))
             BondChanges(m.bond)
@@ -251,12 +304,65 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
     }
 }
 
-/** *Aktionen* in italics, dezent im Hintergrund. */
-fun renderEmphasis(s: String) = androidx.compose.ui.text.buildAnnotatedString {
+/** *Aktionen* in italics, dezent im Hintergrund (in a colour that works in light and dark themes). */
+fun renderEmphasis(s: String, action: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF8E849C)) = androidx.compose.ui.text.buildAnnotatedString {
     val parts = s.split("*")
     parts.forEachIndexed { i, part ->
-        if (i % 2 == 1) pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = FontStyle.Italic, color = androidx.compose.ui.graphics.Color(0xFFB9AFC6)))
+        if (i % 2 == 1) pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = FontStyle.Italic, color = action))
         append(part)
         if (i % 2 == 1) pop()
+    }
+}
+
+/** An empty chat is a blank page: the character's card and a first line to break the ice. */
+@Composable
+private fun ChatOpener(c: Character) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        CharacterAvatar(c, 96.dp)
+        Text(c.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
+        if (c.tagline.isNotBlank()) Text(c.tagline, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, fontStyle = FontStyle.Italic,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        Text(tr("Sag Hallo – oder beginn mit einer *Handlung*.", "Say hello – or start with an *action*."), style = MaterialTheme.typography.labelMedium,
+            color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+fun dayOf(t: Long) = app.velthar.data.localDay(t)
+
+/** "Heute" / "Gestern" / "Mo., 23. Nov." between messages of different days. */
+@Composable
+fun DayHeader(t: Long) {
+    val d = dayOf(t); val today = dayOf(System.currentTimeMillis())
+    val text = when (d) {
+        today -> tr("Heute", "Today")
+        today - 1 -> tr("Gestern", "Yesterday")
+        else -> java.text.SimpleDateFormat(tr("EEE, d. MMM", "EEE, MMM d"), if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN).format(java.util.Date(t))
+    }
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Text(text, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Long-press on a message: copy, read aloud, delete it and everything after. */
+@Composable
+fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var confirm by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(bottom = 24.dp)) {
+            Text(m.text.replace("*", "").take(140), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+            ListItem({ Text(tr("Kopieren", "Copy")) }, Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(m.text)); onCopied(); onDismiss() },
+                leadingContent = { Icon(Icons.Default.ContentCopy, null) })
+            if (onSpeak != null && m.role != "user") ListItem({ Text(tr("Vorlesen", "Read aloud")) }, Modifier.clickable { onSpeak(); onDismiss() },
+                leadingContent = { Icon(Icons.Default.VolumeUp, null) })
+            if (onDelete != null) ListItem({ Text(if (confirm) tr("Wirklich? Tippen zum Löschen", "Sure? Tap to delete") else tr("Ab hier löschen", "Delete from here")) },
+                Modifier.clickable { if (confirm) { onDelete(); onDismiss() } else confirm = true },
+                supportingContent = { Text(tr("Diese Nachricht und alles danach; Herzänderungen werden zurückgenommen.", "This message and everything after; heart changes are undone.")) },
+                leadingContent = { Icon(Icons.Default.DeleteSweep, null, tint = MaterialTheme.colorScheme.error) })
+        }
     }
 }

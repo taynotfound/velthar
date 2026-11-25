@@ -54,6 +54,10 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Begleiter", "Companions"), if (mine.isEmpty()) tr("Noch niemand an deiner Seite.", "No one at your side yet.") else tr("${mine.size} an deiner Seite", "${mine.size} at your side")) {
+                FilledTonalIconButton({ go(Screen.Community) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Default.Public, tr("Community", "Community"))
+                }
+                Spacer(Modifier.width(8.dp))
                 FilledIconButton({ go(Screen.CompanionWizard()) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Default.PersonAdd, tr("Neuer Begleiter", "New companion"))
                 }
@@ -112,12 +116,18 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
                 val adopted = vm.profile.characters.any { it.fromTemplate == t.id }
                 Box(Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(artBrush(visualSeed(t.id)))
                     .then(Modifier.padding(0.dp))) {
+                    // The portrait fills the card; a dark fade at the bottom keeps the name readable.
+                    rememberStoredImage(app.velthar.ai.Portraits.forTemplate(t.id), 400)?.let { img ->
+                        androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0.35f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f))))
+                    }
                     Card(onClick = { preview = t }, modifier = Modifier.fillMaxSize(), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) {
                         Column(Modifier.fillMaxSize().padding(16.dp).graphicsLayer { alpha = carouselTextAlpha() }) {
-                            Text(t.emoji, fontSize = 44.sp)
+                            if (app.velthar.ai.Portraits.forTemplate(t.id) == null) Text(t.emoji, fontSize = 44.sp)
                             Spacer(Modifier.weight(1f))
-                            Text(t.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2)
-                            Text(t.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(t.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, color = androidx.compose.ui.graphics.Color.White)
+                            Text(t.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
                             if (adopted) Text(tr("✓ an deiner Seite", "✓ at your side"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -155,7 +165,7 @@ private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDis
     val adopted = vm.profile.characters.any { it.fromTemplate == t.id }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Avatar(t.id, t.emoji, t.name, 96.dp)
+            PortraitAvatar(t.id, app.velthar.ai.Portraits.forTemplate(t.id), t.emoji, t.name, 120.dp)
             Text(t.name, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 12.dp))
             Text(t.tagline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)

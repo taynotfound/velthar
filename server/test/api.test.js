@@ -1,0 +1,118 @@
+// Runs the real server against a mock OpenRouter. node --test test/
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const seen = [];
+let moderation = '{"ok":true}';
+const mock = http.createServer((req, res) => {
+  let b = ''; req.on('data', c => b += c); req.on('end', () => {
+    const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization });
+    const sys = body.messages[0]?.content || '';
+    const content = sys.includes('You review user-made characters') ? moderation : 'Hallo aus dem Mock.';
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content } }] }));
+  });
+});
+
+let base;
+const DEV = { 'X-Velthar-Device': 'device-aaaaaaaaaaaaaaaa', 'Content-Type': 'application/json' };
+const DEV2 = { 'X-Velthar-Device': 'device-bbbbbbbbbbbbbbbb', 'Content-Type': 'application/json' };
+async function call(method, p, body, headers = DEV) {
+  const r = await fetch(base + p, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const t = r.headers.get('content-type') || '';
+  return { status: r.status, json: t.includes('json') ? await r.json() : await r.arrayBuffer() };
+}
+
+test.before(async () => {
+  await new Promise(r => mock.listen(0, r));
+  Object.assign(process.env, {
+    OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
+    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model',
+    DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model',
+  });
+  const { server } = require('../server.js');
+  await new Promise(r => server.listening ? r() : server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => { mock.close(); require('../server.js').server.close(); });
+
+test('health', async () => {
+  const r = await call('GET', '/health');
+  assert.equal(r.json.ok, true); assert.equal(r.json.ai, true);
+});
+
+test('chat proxy keeps the key server-side and picks the model', async () => {
+  const r = await call('POST', '/v1/chat/completions', { model: 'anthropic/claude-expensive', messages: [{ role: 'user', content: 'Hi' }], max_tokens: 99999 });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.choices[0].message.content, 'Hallo aus dem Mock.');
+  const sent = seen.at(-1);
+  assert.equal(sent.auth, 'Bearer sk-test');
+  assert.equal(sent.body.model, 'free/model');          // unknown model → default
+  assert.equal(sent.body.max_tokens, 1500);             // capped
+  assert.deepEqual(sent.body.reasoning, { enabled: false, exclude: true });
+});
+
+test('image requests use the image model', async () => {
+  await call('POST', '/v1/chat/completions', { model: 'velthar', modalities: ['image', 'text'], messages: [{ role: 'user', content: 'paint' }] });
+  assert.equal(seen.at(-1).body.model, 'img/model');
+});
+
+test('chat needs a device id', async () => {
+  const r = await call('POST', '/v1/chat/completions', { messages: [{ role: 'user', content: 'x' }] }, { 'Content-Type': 'application/json' });
+  assert.equal(r.status, 400);
+});
+
+const pim = { name: 'Moosbart', tagline: 'Ein brummiger Waldgeist', emoji: '🌿', traits: { liebevoll: 3, extro: 99 }, categories: { Kernkonzept: 'Hütet einen Hain.', Aussehen: 'Moos statt Bart.' } };
+
+let id;
+test('publish, list, get, like, download count', async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+  const p = await call('POST', '/v1/characters', { character: pim, author: 'Tay', tags: ['Wald'], portrait: jpeg });
+  assert.equal(p.status, 201); assert.equal(p.json.status, 'live'); id = p.json.id;
+  const l = await call('GET', '/v1/characters?sort=new');
+  assert.equal(l.json.items[0].name, 'Moosbart'); assert.equal(l.json.items[0].hasPortrait, true);
+  const g = await call('GET', '/v1/characters/' + id, null, DEV2);
+  assert.equal(g.json.traits.extro, 25);               // clamped
+  assert.equal(g.json.categories.Kernkonzept, 'Hütet einen Hain.');
+  assert.equal(g.json.mine, false);
+  await call('GET', '/v1/characters/' + id, null, DEV2);  // second download same day doesn't count
+  const g2 = await call('GET', '/v1/characters/' + id);
+  assert.equal(g2.json.downloads, 1); assert.equal(g2.json.mine, true);
+  const lk = await call('POST', `/v1/characters/${id}/like`, {}, DEV2);
+  assert.deepEqual(lk.json, { likes: 1, liked: true });
+  const img = await call('GET', `/v1/characters/${id}/portrait`);
+  assert.equal(img.status, 200);
+});
+
+test('hard limits reject minors and school settings without asking the AI', async () => {
+  const before = seen.length;
+  const r = await call('POST', '/v1/characters', { character: { name: 'Lia', tagline: 'Schülerin, 16 Jahre alt' } });
+  assert.equal(r.status, 422); assert.equal(seen.length, before);
+});
+
+test('AI moderation can reject', async () => {
+  moderation = '{"ok":false,"reason":"reale Person"}';
+  const r = await call('POST', '/v1/characters', { character: { name: 'Olaf Scholz', tagline: 'Kanzler' } }, DEV2);
+  moderation = '{"ok":true}';
+  assert.equal(r.status, 422); assert.match(r.json.error.message, /reale Person/);
+});
+
+test('reports hide, admin restores, owner deletes', async () => {
+  await call('POST', `/v1/characters/${id}/report`, { reason: 'komisch' }, DEV2);
+  await call('POST', `/v1/characters/${id}/report`, { reason: 'komisch' }, DEV2);  // same device counts once
+  assert.equal((await call('GET', '/v1/characters')).json.total, 1);
+  await call('POST', `/v1/characters/${id}/report`, { reason: 'x' }, { ...DEV, 'X-Velthar-Device': 'device-cccccccccccccccc' });
+  assert.equal((await call('GET', '/v1/characters')).json.total, 0);
+  assert.equal((await call('GET', '/v1/admin/queue')).status, 403);
+  const admin = { ...DEV, Authorization: 'Bearer admintoken' };
+  assert.equal((await call('GET', '/v1/admin/queue', null, admin)).json.items.length, 1);
+  await call('POST', `/v1/admin/characters/${id}/approve`, {}, admin);
+  assert.equal((await call('GET', '/v1/characters')).json.total, 1);
+  assert.equal((await call('DELETE', '/v1/characters/' + id, null, DEV2)).status, 403);
+  assert.equal((await call('DELETE', '/v1/characters/' + id)).status, 200);
+});

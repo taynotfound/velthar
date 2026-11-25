@@ -88,7 +88,9 @@ Schritt-für-Schritt-Tour statt Fragen-Bombardement: Willkommen → Name → Han
 - Eigene Szenarien; pro Zug **drei nummerierte Entscheidungen** (mutig, vorsichtig, sozial) plus „Selbst schreiben“; **Story-Struktur** (zentraler Konflikt, Akt 1–3, aktueller Beat), NPC-Register, Fraktionen mit eigenen Plänen und Uhren; Begleiter handeln nach ihrer Bindung und kommentieren deine Entscheidungen; Spielzustand (Ort, Zeit, Inventar, Gold, Beziehungen, Quests, Wissen, Verpflichtungen), Spielstand exportieren.
 - **Chat importieren und in Story einbetten** ✅ – die Person taucht in der Story auf.
 - Eigene Storys löschen sich **nicht mehr** automatisch (die 4-Monats-Regel wurde wieder entfernt).
-- **Hintergrundmusik** ✅, auf dem Handy erzeugt, folgt der Szene (ruhig, Taverne, Wald, Mysterium, Gefahr, Kampf, Trauer, Romantik, Nacht, Lagerfeuer).
+- **Hintergrundmusik** ✅, auf dem Handy erzeugt, folgt der Szene (ruhig, Taverne, Wald, Mysterium, Gefahr, Kampf, Trauer, Romantik, Nacht, Lagerfeuer). Gezupfte Saiten (Karplus-Strong), Melodie mit Phrasen und Atempausen, Rahmentrommel in Taverne/Kampf, Hall.
+- **Soundeffekte** ✅ (abschaltbar, ebenfalls synthetisiert): Senden, Antwort, Seite umblättern, Wahl, Herz wärmer/kälter, Münzen, Gegenstand, Meilenstein, Geheimnis, Stufenaufstieg. Dazu leichtes Vibrieren bei schönen Momenten.
+- **Offene Fäden** ✅: Der Erzähler führt unbeantwortete Fragen und gepflanzte Details (state „threads“) und zahlt sie später aus; sie stehen im Zustand und im „Bisher“-Rückblick – der Grund, weiterzulesen.
 
 ### Dorf-Generator ✅
 Vorgenerierte Dörfer, an die sich der Erzähler halten muss (gegen „jeder Händler hat alles“). Quoten aus den Notizen: je 7 Einwohner ein Händler, je 3,5 eine Wache, je 50 vier Obdachlose, je 23 eine Kneipe, je 2 Händler ein Zauberhändler, je 5 Wachen ein Offizier, je 40 eine „leichte Dame“, je 80 eine Gilde (7 Zunftleute), je 65 ein Unterhaltungsprogramm + Crew, Adlige, Kriminellen-Kette (Taschendiebe → Hehler → Schmuggler → Einbrecher/Wilderer → dunkle Alchemisten → dunkle Magier, Wegelagerer, Schwarzkäufer). Moral: **mit Skrupeln** (Messen, Kurse, Spenden-Quest), **neutral**, **skrupellos** (Kolosseum, Folterkammer, Totenbeschwörer-Jahrmarkt, Sklavenmarkt → Quest „Aufstand“). Jede Person: Name, Geschlecht, Sexualität, Partner, Kinder, Hintergrund, Ziele, Skills, Inventar/Verkaufsware, Haustier, bis zu 20 Beziehungen, Geheimnisse → **geheime Quests** erst bei Vertrauen.
@@ -101,6 +103,26 @@ Münzen, Level/XP, **Chat-Stop** (40 Freinachrichten/Tag, danach Münzen), Tages
 
 ### Gründe zurückzukommen – ohne Schuldgefühle ✅
 Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später schicken würden; nach 6+ Stunden Pause spricht die Figur zuerst; kleine tägliche Geschenke in deiner Tasche; Tages-Serie mit Gnade (ein verpasster Tag pro Woche zählt nicht), nie Beschämung; höchstens eine persönliche Benachrichtigung pro Tag, bei langer Pause immer seltener, dann Stille.
+
+### Gefühl im Chat ✅
+- Tipp-Anzeige („Ysolde schreibt …“), **Herz-Chip** unter jeder Antwort (♥ +2 / 💔 −1), Banner, wenn eine neue Beziehungsstufe erreicht ist, **Schnellantworten** (drei Vorschläge der Figur zum Antippen), **„Andere Antwort“** für die letzte Antwort (Herzänderung wird zurückgenommen; nicht bei Tausch/Meilenstein), Einstiegskarte bei leerem Chat.
+- Gute Nachrichten (Serie, Stufe, Skill-Aufstieg, Tagesfragen) als Banner von oben statt als Hinweis-Dialog.
+
+### KI-Qualität & Halluzinationen ✅ (getestet mit echtem Modell)
+- **Live-Test** (`./gradlew testDebugUnitTest -Pvelthar.liveAi --tests '*LiveAiTest*'`): spielt echte Chats/Story-Züge mit den App-Prompts gegen ein freies Modell und schreibt einen Bericht nach `app/build/live-ai/`.
+- Gefunden und behoben: offene Tags (`<fact>…` ohne Ende) verloren Fakten/Herzen → toleranter Parser; Phantom-Geschenke („mein goldenes Schwert“) und Gegenstände aus dem Nichts → **Besitz-Check** vor jedem Zug + Abgleich danach (nichts aus dem Nichts, nichts doppelt); vergessene Buchung echter Geschenke → wird erkannt; erfundene gemeinsame Vergangenheit, geratenes Geschlecht, Assistenten-Ton → Regeln „Wahrheit & Gedächtnis“; Erzähler, der aus der Rolle fällt („Entschuldige, das ist nicht möglich“) → ein stiller zweiter Versuch; Wiederholungen → letzte Anfänge werden mitgeschickt; Gold nie negativ.
+- **Prompt-Kürzung nach Abschnitten** statt Abschneiden in der Mitte (vorher konnten auf dem Handy die Inhaltsregeln verloren gehen): Inhaltsregeln, Format und harte Spielregeln bleiben immer.
+- **Gratis-Cloud ohne Konto** (Pollinations) als Option zum sofortigen Ausprobieren, mit klarem Hinweis, dass sie schwächer und öffentlich ist.
+
+### Eigener Server & Community ✅
+- **Velthar-API** (`server/`, läuft auf dem Panel, `https://velthar-api.taymaerz.de`): KI-Proxy – der OpenRouter-Schlüssel liegt nur auf dem Server, die App braucht keinen Schlüssel und kein Konto mehr. Faire Tageslimits pro Gerät (zufällige Installations-ID, nur gehasht gespeichert), Chats werden weder gespeichert noch protokolliert. Auch Cloud-Bilder laufen darüber.
+- **Community-Figuren**: teilen (nur Bogen, Wesenszüge und Vorlagen-/KI-Porträt – nie Chats, Erinnerungen oder Fakten über dich), stöbern (Angesagt/Beliebt/Neu, Suche, 18+-Schalter), übernehmen (zählt nicht zum Limit), liken, melden. Harte Grenzen per Regel (Minderjährige, Schule, Zwang), danach KI-Prüfung (reale Personen, Hass, Spam); gemeldete Figuren verschwinden bis zur Prüfung; Admin-Warteschlange.
+- **Porträts**: 25 mitgelieferte Bilder (alle Vorlagen + 14 allgemeine), eigenes Foto aus der Galerie (bleibt auf dem Handy, wird nie geteilt), oder KI malt.
+
+### Komfort ✅
+- Langes Drücken auf eine Nachricht: kopieren, vorlesen, ab hier löschen (Herzänderungen werden zurückgenommen).
+- „Weiter“-Knopf: Ist das Feld leer, erzählt die Figur von sich aus weiter.
+- Entwürfe bleiben pro Chat erhalten, Tagestrenner im Chat, Textgröße (A− bis A++), Sicherung & Wiederherstellung als Datei (ohne Schlüssel/PIN), Figur als Text kopieren und wieder einfügen, Nachfrage vor dem Löschen einer Figur.
 
 ### KI-Technik ✅
 - **Mehrere Anbieter mit automatischem Ausweichen:** OpenRouter (gratis-Modelle), Google Gemini, Groq, eigener Server (Ollama/LM Studio), Claude (bezahlt), **KI auf dem Handy** (LiteRT-LM: Qwen 3.5, Gemma 4). Anbieter im Limit bekommen eine Pause statt Wiederholungen.

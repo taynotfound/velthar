@@ -126,6 +126,50 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/17_chat_images.png")
     }
 
+    /** The chat after this round of work: heart feedback, reroll, quick replies, typing, a celebration – light and dark. */
+    private fun aliveChat(name: String, mode: String) {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0])
+        vm.updateProfile { p -> p.copy(
+            characters = p.characters.map { if (it.id == c.id) it.copy(portrait = fakeImage(vm, 260f), affection = 12) else it },
+            chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+                app.velthar.data.ChatMessage("user", "*Ich setze mich zu dir.* Was schreibst du da?"),
+                app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu, bevor du hineinsehen kannst* Eine Formel, die nicht zurückbeißt. Meistens. Und du – setzt du dich immer ungefragt zu Fremden?",
+                    "Neugierig. Zu neugierig, vielleicht.", c.name, affection = 2),
+                app.velthar.data.ChatMessage("user", "Nur zu den interessanten."),
+                app.velthar.data.ChatMessage("assistant", "*Die Mundwinkel zucken.* Schmeichler. Sag mir deinen Namen – richtig ausgesprochen.", "Er gefällt mir.", c.name, affection = 1),
+            ), ideas = listOf("Tay. Mit langem a.", "*Ich flüstere ihn ihr ins Ohr*", "Erst deiner, Runenmeisterin"))),
+        ) }
+        vm.toast = AppViewModel.Toast("🌱", "Ysolde und du: Vertraut", big = true)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { androidx.compose.material3.Surface {
+            androidx.compose.foundation.layout.Box { ChatScreen(vm, c.id, {}, {}); CelebrationToast(vm) }
+        } } }
+        compose.mainClock.advanceTimeBy(1_200)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+    @Test fun chatAliveDark() = aliveChat("27_chat_alive_dark", "dark")
+    @Test fun chatAliveLight() = aliveChat("28_chat_alive_light", "light")
+
+    @Test fun typing() = screen("29_typing", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
+        val c = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
+        vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", "Pim! Was hast du da im Maul?"))))) }
+        vm.typingFor = c.id
+    }
+
+    @Test fun presetCompanions() = appShot("30_companions_presets", { vm ->
+        listOf("ysolde", "pim", "brann", "vex").forEach { vm.adoptTemplate(app.velthar.data.Templates.companion(it)!!) }
+    }, tabIndex = 1)
+
+    @Test fun portraitPicker() = screen("31_portrait_picker", { vm ->
+        PortraitPickerSheet(vm, canPaint = true, onPaint = {}, onPick = { _, _ -> }, onDismiss = {})
+    })
+
+    @Test fun messageMenu() = screen("32_message_menu", { vm ->
+        MessageMenu(app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu* Eine Formel, die nicht zurückbeißt."), {}, {}, {}, {})
+    })
+
     @Test fun inventory() {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }

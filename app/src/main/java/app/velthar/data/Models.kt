@@ -63,7 +63,10 @@ data class Character(
     val playerFacts: List<String> = emptyList(),       // what this character knows about the player
     val imageSeed: Int? = null,                        // fixed seed so pictures of this character stay alike
     val nextNudge: String = "",
-    val voice: String? = null,                         // natural voice pack id (null = automatic)                        // what they'd text you if you were away a while (written with each reply)
+    val voice: String? = null,                         // natural voice pack id (null = automatic)
+    val portraitSource: String? = null,                // preset | generated | upload (own photos are never shared)
+    val fromCommunity: String? = null,                 // community id it was downloaded from (doesn't count as own creation)
+    val sharedAs: String? = null,                      // community id after sharing                        // what they'd text you if you were away a while (written with each reply)
 )
 
 /** What the character carries: own list, else the template's starting items. */
@@ -92,6 +95,7 @@ data class ChatMessage(
     val xpGained: Map<String, Int> = emptyMap(),   // story: skill XP actually granted this turn
     val xpStale: List<String> = emptyList(),   // story: skills practised again without learning anything new
     val rep: Map<String, Int> = emptyMap(),    // story: reputation changes this turn
+    val affection: Int = 0,                    // companion chat: how this reply changed affection (shown as a little heart)
 )
 
 @Serializable
@@ -101,6 +105,7 @@ data class PrivateChat(
     val summary: String = "",
     val summarizedCount: Int = 0,
     val greetedAt: Long = 0,                 // last time the character greeted you on return
+    val ideas: List<String> = emptyList(),   // quick replies the player can tap (suggested with the last reply)
 )
 
 /** "Lagerfeuer": several companions in one chat who also talk to each other. */
@@ -127,6 +132,7 @@ data class GameState(
     val knowledge: List<String> = emptyList(),
     val obligations: List<String> = emptyList(),
     val conflict: String = "",                         // central conflict of the story
+    val threads: List<String> = emptyList(),           // open loops: unanswered questions, planted details waiting for a payoff
     val act: Int = 1,                                  // 1 setup · 2 confrontation · 3 resolution
     val beat: String = "",                             // where in the arc we are right now
     val npcs: Map<String, String> = emptyMap(),        // name -> first impression · want · tag
@@ -220,7 +226,7 @@ data class Profile(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
     )
     val level: Int get() = 1 + xp / 100
-    val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null }
+    val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null }
 }
 
 const val DAILY_FREE_MESSAGES = 40
@@ -248,6 +254,8 @@ data class AppSettings(
     val autoRead: Boolean = false,
     val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | natural | phone
     val music: Boolean = false,                        // generative background music that follows the scene
+    val sfx: Boolean = true,                           // little sounds for sending, replies, hearts, coins, milestones
+    val haptics: Boolean = true,                       // a light tap with those moments
     val musicVolume: Float = 0.6f,                     // companions read their replies aloud (phone TTS)
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)
     val cloudImageModel: String = "",                  // empty = CloudImage.DEFAULT_MODEL
@@ -260,6 +268,11 @@ data class AppSettings(
     val notifyHour: Int = 19,
     val downloadConsentAsked: Boolean = false,      // popup shown at least once (older versions queued silently)                    // also let the phone write main replies
     val pinHash: String? = null,
+    val deviceId: String = "",                         // random install id for the Velthar server (fair limits, likes); never personal
+    val serverVersion: Int = 0,                        // 1 = moved to the Velthar server as first provider
+    val textScale: Float = 1f,                         // 0.9 small · 1 normal · 1.15 large · 1.3 huge
+    val showMature: Boolean = false,                   // community: also show characters marked 18+
+    val communityName: String = "",                    // name shown when sharing characters
 )
 
 @Serializable
@@ -288,6 +301,31 @@ object Items {
     }
     fun added(before: List<String>, after: List<String>) = after.filter { a -> before.none { same(it, a) } }
     fun removed(before: List<String>, after: List<String>) = before.filter { b -> after.none { same(it, b) } }
+    /** Does [text] talk about [item]? (a significant word of the item name appears in it) */
+    fun mentioned(text: String, item: String): Boolean {
+        val words = norm(text)
+        return norm(item).any { w -> w.length > 3 && words.any { it.startsWith(w.take(5)) } }
+    }
+
+    /**
+     * Models keep books badly. After a chat turn, before anything is saved:
+     * - a phantom gift (the player "hands over" something they never had) does not reach the companion,
+     * - whatever changes hands leaves the giver, even when the model forgot to take it off their list.
+     * Returns the corrected (companion, player) lists; null = unchanged.
+     */
+    fun reconcile(theirBefore: List<String>, theirAfter: List<String>?, myBefore: List<String>, myAfter: List<String>?, userText: String, replyText: String = ""): Pair<List<String>?, List<String>?> {
+        fun fromNowhere(a: String) = theirBefore.none { same(it, a) } && myBefore.none { same(it, a) }
+        // "Here, my golden sword" without a sword: the companion doesn't get one.
+        var theirs = theirAfter?.filterNot { a -> fromNowhere(a) && mentioned(userText, a) }
+        // "I pull a rocket launcher out of my bag": only the player claimed it, the scene never produced it.
+        var mine = myAfter?.filterNot { a -> fromNowhere(a) && mentioned(userText, a) && !mentioned(replyText, a) }
+        val toMe = mine?.let { m -> added(myBefore, m).filter { g -> theirBefore.any { same(it, g) } } }.orEmpty()
+        val toThem = theirs?.let { t -> added(theirBefore, t).filter { g -> myBefore.any { same(it, g) } } }.orEmpty()
+        if (toMe.isNotEmpty()) theirs = (theirs ?: theirBefore).filterNot { t -> toMe.any { same(it, t) } }
+        if (toThem.isNotEmpty()) mine = (mine ?: myBefore).filterNot { m -> toThem.any { same(it, m) } }
+        return theirs to mine
+    }
+
     /** Keeps an item's origin note when the model renamed it. */
     fun carryNotes(notes: Map<String, String>, after: List<String>): Map<String, String> =
         after.mapNotNull { a -> (notes[a] ?: notes.entries.firstOrNull { same(it.key, a) }?.value)?.let { a to it } }.toMap()

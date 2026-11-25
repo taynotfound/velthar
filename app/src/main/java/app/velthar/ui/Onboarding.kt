@@ -223,8 +223,21 @@ private fun buildPages(vm: AppViewModel): List<Page> {
     }
 
     pages += Page("ai", Icons.Default.Cloud, MaterialShapes.Clover4Leaf, tr("KI für die Antworten", "AI for the replies"),
-        tr("Für richtig gute Antworten brauchst du eine Cloud-KI. Das geht kostenlos – z. B. mit OpenRouter.", "For really good replies you need a cloud AI. That can be free – e.g. with OpenRouter.")) {
-        OpenRouterQuickSetup(vm)
+        tr("Läuft sofort über den Velthar-Server – ohne Konto, ohne Schlüssel. Ein eigener Schlüssel ist nur optional.", "Works right away through the Velthar server – no account, no key. An own key is optional.")) {
+        ElevatedCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(tr("Velthar-Server ist bereit", "Velthar server is ready"), style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(tr("Kostenlos mit fairem Tageslimit. Chats werden nicht gespeichert.", "Free with a fair daily limit. Chats aren't stored."), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        ExpandableSection(tr("Optional: eigener OpenRouter-Schlüssel", "Optional: own OpenRouter key"), tr("Für eigene Modelle oder ohne Tageslimit", "For own models or no daily limit")) {
+            OpenRouterQuickSetup(vm)
+        }
         if (vm.deviceTier != Tier.NONE) {
             SwitchRow(tr("Hauptantworten auf dem Handy statt in der Cloud (gratis, aber schwächer)", "Main replies on the phone instead of the cloud (free, but weaker)"), vm.data.settings.localMain) { v ->
                 vm.updateSettings { it.copy(localMain = v) }
@@ -365,7 +378,7 @@ private fun pipLine(key: String, vm: AppViewModel): String? {
         key == "welcome" -> tr("Ich bin Pip. Anstandsdame, Wegweiserin, gelegentlich Schnabelbeißerin. Ich begleite dich durch die Einrichtung.", "I'm Pip. Chaperone, guide, occasional beak-biter. I'll walk you through the setup.")
         key == "name" -> tr("Ein Name hat in Velthar Macht. Wähl ihn mit Bedacht – oder tipp einfach irgendwas, ich verrat's keinem.", "A name has power in Velthar. Choose it wisely – or just type anything, I won't tell.")
         key == "device" -> tr("Mal sehen, was dein Handy so draufhat …", "Let's see what your phone can do …")
-        key == "ai" -> tr("Ohne Köpfchen keine Geschichten. Der Schlüssel ist kostenlos – ich hab nachgesehen.", "No brains, no stories. The key is free – I checked.")
+        key == "ai" -> tr("Ohne Köpfchen keine Geschichten. Gute Nachricht: Ich hab schon alles angeschlossen.", "No brains, no stories. Good news: I've already plugged everything in.")
         key == "player" -> (name?.let { "$it, " } ?: "") + tr("wer bist du, wenn niemand hinsieht?", "who are you when no one's watching?")
         key == "experiences" -> tr("Keine Scham. Ich bin eine Eule, ich hab schon alles gesehen.", "No shame. I'm an owl, I've seen it all.")
         key == "style" -> tr("Sanft oder mit der Tür ins Haus? Beides hat seinen Reiz.", "Gentle or straight to the point? Both have their charm.")

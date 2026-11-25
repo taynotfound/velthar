@@ -1,0 +1,120 @@
+package app.velthar.ai
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import app.velthar.data.Character
+import app.velthar.data.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/**
+ * Our own backend (server/ in this repo, runs on the panel): the AI proxy that keeps the OpenRouter key off
+ * the phone, and the community character library. Every call carries a random install id (never personal data),
+ * which the server only stores hashed – for fair daily limits, likes and "this one is mine".
+ */
+object VeltharApi {
+    const val BASE = "https://velthar-api.taymaerz.de"
+    const val V1 = "$BASE/v1"
+
+    /** Set once from AppSettings.deviceId when the app starts. */
+    @Volatile var deviceId: String = ""
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    @Serializable
+    data class Card(
+        val id: String, val name: String, val tagline: String = "", val emoji: String = "", val tags: List<String> = emptyList(),
+        val author: String = "", val likes: Int = 0, val downloads: Int = 0, val created: Long = 0, val hasPortrait: Boolean = false,
+        val nsfw: Boolean = false,
+    )
+    @Serializable data class Page(val total: Int = 0, val page: Int = 0, val items: List<Card> = emptyList())
+    @Serializable
+    data class Full(
+        val id: String, val name: String, val tagline: String = "", val emoji: String = "", val tags: List<String> = emptyList(),
+        val author: String = "", val likes: Int = 0, val downloads: Int = 0, val hasPortrait: Boolean = false,
+        val traits: Map<String, Int> = emptyMap(), val categories: Map<String, String> = emptyMap(),
+        val outfit: String = "", val look: String = "", val mine: Boolean = false, val liked: Boolean = false,
+    )
+
+    class ApiException(msg: String, val code: Int) : Exception(msg)
+
+    fun request(method: String, url: String, body: String? = null, timeout: Int = 30_000): ByteArray {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = method; connectTimeout = 15_000; readTimeout = timeout
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("X-Velthar-Device", deviceId)
+            doOutput = body != null
+        }
+        try {
+            body?.let { c.outputStream.use { os -> os.write(it.toByteArray()) } }
+            val code = c.responseCode
+            val bytes = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
+            if (code !in 200..299) {
+                val m = runCatching { json.parseToJsonElement(bytes.decodeToString()).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull }.getOrNull()
+                throw ApiException(m ?: tr("Server-Fehler $code", "Server error $code"), code)
+            }
+            return bytes
+        } catch (e: IOException) {
+            throw ApiException(tr("Keine Verbindung zum Velthar-Server", "Can't reach the Velthar server") + " (${e.message})", 0)
+        } finally { c.disconnect() }
+    }
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    suspend fun list(sort: String, query: String, page: Int, mature: Boolean): Page = withContext(Dispatchers.IO) {
+        json.decodeFromString(Page.serializer(), request("GET", "$V1/characters?sort=$sort&q=${enc(query)}&page=$page&mature=${if (mature) 1 else 0}").decodeToString())
+    }
+
+    suspend fun get(id: String): Full = withContext(Dispatchers.IO) {
+        json.decodeFromString(Full.serializer(), request("GET", "$V1/characters/${enc(id)}").decodeToString())
+    }
+
+    fun portraitUrl(id: String) = "$V1/characters/${enc(id)}/portrait"
+
+    suspend fun portrait(id: String): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching { request("GET", portraitUrl(id)).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull()
+    }
+
+    suspend fun like(id: String): Pair<Int, Boolean> = withContext(Dispatchers.IO) {
+        val o = json.parseToJsonElement(request("POST", "$V1/characters/${enc(id)}/like", "{}").decodeToString()).jsonObject
+        (o["likes"]?.jsonPrimitive?.intOrNull ?: 0) to (o["liked"]?.jsonPrimitive?.booleanOrNull ?: false)
+    }
+
+    suspend fun report(id: String, reason: String) = withContext(Dispatchers.IO) {
+        request("POST", "$V1/characters/${enc(id)}/report", buildJsonObject { put("reason", reason) }.toString())
+    }
+
+    suspend fun delete(id: String) = withContext(Dispatchers.IO) { request("DELETE", "$V1/characters/${enc(id)}") }
+
+    /** Shares a character. Returns (id, status) – "live", or "pending" when a person checks it first. */
+    suspend fun publish(c: Character, author: String, tags: List<String>, mature: Boolean, portrait: Bitmap?): Pair<String, String> = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            putJsonObject("character") {
+                put("name", c.name); put("tagline", c.tagline); put("emoji", c.emoji); put("outfit", c.outfit); put("look", c.look)
+                putJsonObject("traits") { c.traits.forEach { (k, v) -> put(k, v) } }
+                // Private things stay private: what the character knows about you, memories, bag, chats are never sent.
+                putJsonObject("categories") { c.categories.filterValues { it.isNotBlank() }.filterKeys { it != "Interview" }.forEach { (k, v) -> put(k, v) } }
+            }
+            put("author", author); put("mature", mature)
+            putJsonArray("tags") { tags.forEach { add(it) } }
+            portrait?.let { put("portrait", jpegBase64(it, 512)) }
+        }
+        val o = json.parseToJsonElement(request("POST", "$V1/characters", body.toString(), 60_000).decodeToString()).jsonObject
+        o.getValue("id").jsonPrimitive.content to (o["status"]?.jsonPrimitive?.contentOrNull ?: "pending")
+    }
+
+    fun jpegBase64(bmp: Bitmap, max: Int): String {
+        val s = if (bmp.width > max) Bitmap.createScaledBitmap(bmp, max, bmp.height * max / bmp.width, true) else bmp
+        val out = ByteArrayOutputStream()
+        s.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }
+}

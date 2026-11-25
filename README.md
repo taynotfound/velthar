@@ -8,6 +8,7 @@ Gesamtkonzept, Grundsätze und Ideen-Backlog: siehe [CONCEPT.md](CONCEPT.md).
 
 | Anbieter | Kosten | Einrichtung |
 |---|---|---|
+| **Velthar-Server** (Standard) | gratis für Spieler, Tageslimit | nichts – läuft sofort. Eigener Server in `server/`, der OpenRouter-Schlüssel liegt nur dort |
 | **OpenRouter** | gratis mit `:free`-Modellen (Tageslimit) | Schlüssel auf openrouter.ai/keys; Modell `openrouter/free` wählt automatisch ein freies Modell, "Kostenlose Modelle laden" zeigt alle |
 | **Google Gemini** | Gratis-Tarif mit Limit (Google darf Gratis-Eingaben nutzen) | Schlüssel auf aistudio.google.com/apikey |
 | **Groq** | Gratis-Tarif mit Limit | Schlüssel auf console.groq.com/keys |

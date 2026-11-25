@@ -1,0 +1,9 @@
+{
+  "name": "velthar-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Velthar backend: AI proxy (OpenRouter key stays on the server) and community characters",
+  "main": "server.js",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
+}

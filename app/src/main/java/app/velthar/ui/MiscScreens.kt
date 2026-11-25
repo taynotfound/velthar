@@ -209,11 +209,27 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SectionTitle(tr("Aussehen", "Appearance"))
             ChoiceGroup(listOf("system" to "System", "light" to tr("Hell", "Light"), "dark" to tr("Dunkel", "Dark")), s.themeMode, { m -> vm.updateSettings { it.copy(themeMode = m) } })
             SwitchRow(tr("Farben vom Hintergrundbild (Material You)", "Colours from the wallpaper (Material You)"), s.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
+            Text(tr("Textgröße", "Text size"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+            ChoiceGroup(listOf(0.9f to "A−", 1f to "A", 1.15f to "A+", 1.3f to "A++"), s.textScale, { v -> vm.updateSettings { it.copy(textScale = v) } })
+            SectionTitle(tr("Sicherung", "Backup"))
+            val saveLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { vm.exportBackup(it) } }
+            val loadLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackup(it) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton({ saveLauncher.launch("velthar-sicherung-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())}.json") }, shapes = ButtonDefaults.shapes()) { Text(tr("💾 Sichern", "💾 Back up")) }
+                OutlinedButton({ loadLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, shapes = ButtonDefaults.shapes()) { Text(tr("📦 Wiederherstellen", "📦 Restore")) }
+            }
+            Text(tr("Alle Spielstände, Chats und Storys in einer Datei – für ein neues Handy. API-Schlüssel und PIN werden nicht gesichert, Bilder auch nicht.",
+                "All saves, chats and stories in one file – for a new phone. API keys and PIN are not included, nor are pictures."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionTitle(tr("Klang", "Sound"))
             SwitchRow(tr("Hintergrundmusik, die zur Szene passt", "Background music that fits the scene"), s.music) { v ->
                 vm.updateSettings { it.copy(music = v) }; if (!v) app.velthar.ai.Music.stopAll()
             }
             if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), (s.musicVolume * 10).toInt(), 0, 10) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
+            SwitchRow(tr("Soundeffekte (Senden, Antworten, Herzen, Münzen, Meilensteine)", "Sound effects (send, replies, hearts, coins, milestones)"), s.sfx) { v ->
+                vm.updateSettings { it.copy(sfx = v) }; if (v) vm.sfx(app.velthar.ai.Sfx.WARMER)
+            }
+            SwitchRow(tr("Leichtes Vibrieren bei schönen Momenten", "Light vibration for good moments"), s.haptics) { v -> vm.updateSettings { it.copy(haptics = v) } }
             SwitchRow(tr("Antworten automatisch vorlesen", "Read replies aloud automatically"), s.autoRead) { v -> vm.updateSettings { it.copy(autoRead = v) } }
             VoiceSetup(vm)
             val ctx = androidx.compose.ui.platform.LocalContext.current

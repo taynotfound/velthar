@@ -60,10 +60,16 @@ fun VelTheme(settings: AppSettings, content: @Composable () -> Unit) {
         dark -> VelDark
         else -> VelLight
     }
-    MaterialExpressiveTheme(
-        colorScheme = scheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = VelShapes,
-        content = content,
-    )
+    // Text size setting scales on top of the phone's own font size.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * settings.textScale.coerceIn(0.8f, 1.5f)),
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = VelShapes,
+            content = content,
+        )
+    }
 }

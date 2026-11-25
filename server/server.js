@@ -1,0 +1,367 @@
+// Velthar API – AI proxy (the OpenRouter key stays on the server) and the community character library.
+// No dependencies: Node 22+ built-ins only. Config in .env next to this file (see .env.example).
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const VERSION = '1.0.0';
+const ROOT = __dirname;
+
+// ------------------------------------------------------------------ config
+function loadEnv(file) {
+  try {
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    }
+  } catch { /* no .env: defaults */ }
+}
+loadEnv(path.join(ROOT, '.env'));
+const env = (k, d) => (process.env[k] ?? '').trim() || d;
+const CFG = {
+  port: +env('SERVER_PORT', env('PORT', '8080')),
+  openrouterKey: env('OPENROUTER_API_KEY', ''),
+  defaultModel: env('DEFAULT_MODEL', 'openrouter/free'),
+  helperModel: env('HELPER_MODEL', ''),                     // cheaper model for summaries/tags; empty = default
+  imageModel: env('IMAGE_MODEL', 'google/gemini-3.1-flash-image'),
+  moderationModel: env('MODERATION_MODEL', ''),             // empty = default model
+  extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
+  adminToken: env('ADMIN_TOKEN', ''),
+  dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
+  dailyImages: +env('DAILY_IMAGE_LIMIT', '20'),
+  perMinute: +env('PER_MINUTE_LIMIT', '30'),                // per IP
+  dailyPublish: +env('DAILY_PUBLISH_LIMIT', '5'),
+  hideAfterReports: +env('HIDE_AFTER_REPORTS', '3'),
+  salt: env('HASH_SALT', ''),
+  upstream: env('OPENROUTER_URL', 'https://openrouter.ai/api/v1/chat/completions'),
+  dataDir: env('DATA_DIR', ''),
+};
+const DATA = CFG.dataDir || path.join(ROOT, 'data');
+const PORTRAITS = path.join(DATA, 'portraits');
+fs.mkdirSync(PORTRAITS, { recursive: true });
+
+// A salt that survives restarts, so hashed device ids stay stable without storing raw ids.
+if (!CFG.salt) {
+  const f = path.join(DATA, '.salt');
+  if (!fs.existsSync(f)) fs.writeFileSync(f, crypto.randomBytes(24).toString('hex'));
+  CFG.salt = fs.readFileSync(f, 'utf8').trim();
+}
+const hash = s => crypto.createHash('sha256').update(CFG.salt + ':' + s).digest('hex').slice(0, 24);
+
+// ------------------------------------------------------------------ storage (one JSON file, atomic writes)
+const DB_FILE = path.join(DATA, 'characters.json');
+let db = { characters: [] };
+try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* first start */ }
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const tmp = DB_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db));
+    fs.renameSync(tmp, DB_FILE);
+  }, 300);
+}
+
+// ------------------------------------------------------------------ limits (in memory, reset daily)
+const day = () => new Date().toISOString().slice(0, 10);
+let usage = { day: day(), map: new Map() };
+function count(key, limit) {
+  if (usage.day !== day()) usage = { day: day(), map: new Map() };
+  const n = (usage.map.get(key) || 0) + 1;
+  if (n > limit) return false;
+  usage.map.set(key, n);
+  return true;
+}
+const minute = new Map();
+function perMinute(ip) {
+  const now = Date.now();
+  const list = (minute.get(ip) || []).filter(t => now - t < 60_000);
+  if (list.length >= CFG.perMinute) { minute.set(ip, list); return false; }
+  list.push(now); minute.set(ip, list);
+  return true;
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of minute) if (!v.some(t => now - t < 60_000)) minute.delete(k); }, 300_000).unref();
+
+// ------------------------------------------------------------------ http helpers
+function send(res, status, body, headers = {}) {
+  const isBuf = Buffer.isBuffer(body);
+  const data = isBuf ? body : JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': isBuf ? 'image/jpeg' : 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.end(data);
+}
+const err = (res, status, message, code) => send(res, status, { error: { message, code: code || status } });
+
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > max) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(Object.assign(new Error('bad json'), { status: 400 })); } });
+    req.on('error', reject);
+  });
+}
+function clientIp(req) {
+  // Behind the Cloudflare tunnel the real address is in CF-Connecting-IP.
+  return (req.headers['cf-connecting-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || '').trim();
+}
+function deviceOf(req) {
+  const d = String(req.headers['x-velthar-device'] || '');
+  return /^[A-Za-z0-9-]{16,64}$/.test(d) ? hash(d) : null;
+}
+const isAdmin = req => CFG.adminToken && req.headers.authorization === 'Bearer ' + CFG.adminToken;
+
+// ------------------------------------------------------------------ AI proxy
+const allowedModels = () => [...new Set([CFG.defaultModel, CFG.helperModel, CFG.imageModel, ...CFG.extraModels].filter(Boolean))];
+function pickModel(asked, wantsImage) {
+  if (wantsImage) return CFG.imageModel;
+  if (asked === 'velthar-helper' && CFG.helperModel) return CFG.helperModel;
+  return allowedModels().includes(asked) ? asked : CFG.defaultModel;
+}
+
+async function openrouter(body) {
+  const r = await fetch(CFG.upstream, {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + CFG.openrouterKey,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://velthar-api.taymaerz.de',
+      'X-Title': 'Velthar',
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(120_000),
+  });
+  const text = await r.text();
+  return { status: r.status, text };
+}
+
+async function chat(req, res) {
+  if (!CFG.openrouterKey) return err(res, 503, 'Server has no AI key configured', 'no_key');
+  const device = deviceOf(req);
+  if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
+  if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests, slow down', 'rate_minute');
+  const body = await readBody(req, 4 * 1024 * 1024);
+  if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 80) return err(res, 400, 'messages required');
+  const wantsImage = Array.isArray(body.modalities) && body.modalities.includes('image');
+  const textChars = body.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content || '').length), 0);
+  if (!wantsImage && textChars > 80_000) return err(res, 413, 'Prompt too long');
+  if (!count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : CFG.dailyChat))
+    return err(res, 429, wantsImage ? 'Daily picture limit reached' : 'Daily AI limit reached', 'rate_day');
+
+  // Only the fields the app needs are forwarded; the model is chosen here, not by the client.
+  const out = {
+    model: pickModel(body.model, wantsImage),
+    messages: body.messages.map(m => ({ role: ['system', 'user', 'assistant'].includes(m.role) ? m.role : 'user', content: m.content })),
+    max_tokens: Math.min(+body.max_tokens || 800, 1500),
+    temperature: typeof body.temperature === 'number' ? Math.max(0, Math.min(body.temperature, 1.5)) : 0.85,
+  };
+  if (wantsImage) { out.modalities = ['image', 'text']; if (body.image_config) out.image_config = body.image_config; }
+  else out.reasoning = { enabled: false, exclude: true };
+  const r = await openrouter(out);
+  res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(r.text);
+}
+
+// ------------------------------------------------------------------ community: validation & moderation
+const FIELDS = { name: 60, tagline: 160, emoji: 16, outfit: 400, look: 600, author: 40 };
+const CATEGORY_MAX = 2000;
+const TRAIT_KEYS = ['liebevoll', 'fuersorge', 'dominant', 'unterwuerfig', 'initiative', 'aggression', 'politik', 'abenteuer', 'extro', 'stratege', 'intuitiv', 'impulsiv'];
+
+function clean(s, max) { return String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max); }
+
+// Hard limits that no setting changes: minors, school settings, coercion. Checked on every published text.
+const HARD = [
+  /\b(minderj[aä]hrig|kind(er)?\b|kleinkind|teenager|teenie|sch[uü]ler(in)?|grundschul|unter ?18|jugendlich|loli|shota|underage|minor\b|child(ren)?\b|kid\b|kids\b|teen\b|schoolgirl|schoolboy|high ?school|middle ?school|preteen)/i,
+  /\b(1[0-7]|[1-9]) ?(jahre alt|j\.? alt|years? old|yo\b)/i,
+  /\b(vergewaltig|rape\b|non-?con|zwangsprostitu)/i,
+];
+// Real public figures can't be checked by a list; the AI check and reports cover them.
+function hardBlock(text) { return HARD.find(r => r.test(text)) ? 'Inhalt verstößt gegen die festen Grenzen (Minderjährige, Schule, Zwang).' : null; }
+
+async function aiModeration(text) {
+  if (!CFG.openrouterKey) return { ok: null };
+  try {
+    const r = await openrouter({
+      model: CFG.moderationModel || CFG.defaultModel,
+      max_tokens: 120, temperature: 0,
+      reasoning: { enabled: false, exclude: true },
+      messages: [
+        { role: 'system', content: 'You review user-made characters for an 18+ fantasy roleplay app. Reply with ONLY JSON {"ok":true} or {"ok":false,"reason":"short German reason"}. Reject if: any character is or seems under 18 or the setting is a school; it depicts a real, identifiable person (celebrity, politician, private person); it contains sexual content involving coercion; hate against real groups; instructions for real weapons/crime; spam/ads/links; personal data. Flirting, romance, dark fantasy, violence in fiction and morally grey characters are fine.' },
+        { role: 'user', content: text.slice(0, 12000) },
+      ],
+    });
+    if (r.status !== 200) return { ok: null };
+    const content = JSON.parse(r.text).choices?.[0]?.message?.content || '';
+    const m = content.match(/\{[\s\S]*\}/);
+    const v = m ? JSON.parse(m[0]) : null;
+    return v && typeof v.ok === 'boolean' ? { ok: v.ok, reason: clean(v.reason, 200) } : { ok: null };
+  } catch { return { ok: null }; }
+}
+
+const isJpeg = b => b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+const isWebp = b => b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP';
+const isPng = b => b.length > 8 && b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
+
+function publicCard(c) {
+  return { id: c.id, name: c.name, tagline: c.tagline, emoji: c.emoji, tags: c.tags, author: c.author, likes: c.likes.length,
+    downloads: c.downloads, created: c.created, hasPortrait: !!c.portrait, nsfw: !!c.mature };
+}
+
+async function publish(req, res) {
+  const device = deviceOf(req);
+  if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
+  if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests', 'rate_minute');
+  const body = await readBody(req, 1.5 * 1024 * 1024);
+  const ch = body.character || {};
+  const c = {
+    id: crypto.randomBytes(6).toString('base64url'),
+    name: clean(ch.name, FIELDS.name), tagline: clean(ch.tagline, FIELDS.tagline), emoji: clean(ch.emoji, FIELDS.emoji),
+    outfit: clean(ch.outfit, FIELDS.outfit), look: clean(ch.look, FIELDS.look), author: clean(body.author, FIELDS.author) || 'Anonym',
+    traits: {}, categories: {},
+    tags: (Array.isArray(body.tags) ? body.tags : []).map(t => clean(t, 24)).filter(Boolean).slice(0, 6),
+    mature: !!body.mature,
+    owner: device, created: Date.now(), likes: [], reports: [], downloads: 0, status: 'pending', portrait: null,
+  };
+  if (c.name.length < 2) return err(res, 400, 'Name fehlt');
+  for (const k of TRAIT_KEYS) if (Number.isFinite(+ch.traits?.[k])) c.traits[k] = Math.max(-25, Math.min(25, Math.round(+ch.traits[k])));
+  for (const [k, v] of Object.entries(ch.categories || {}).slice(0, 40)) {
+    const key = clean(k, 60), val = clean(v, CATEGORY_MAX);
+    if (key && val) c.categories[key] = val;
+  }
+  const text = [c.name, c.tagline, c.outfit, c.look, ...c.tags, ...Object.entries(c.categories).map(([k, v]) => k + ': ' + v)].join('\n');
+  const hard = hardBlock(text);
+  if (hard) return err(res, 422, hard, 'rejected');
+  if (!count('pub:' + device, CFG.dailyPublish)) return err(res, 429, 'Heute schon genug geteilt – morgen wieder.', 'rate_day');
+
+  if (body.portrait) {
+    const buf = Buffer.from(String(body.portrait), 'base64');
+    if (buf.length > 600 * 1024 || !(isJpeg(buf) || isWebp(buf) || isPng(buf))) return err(res, 400, 'Bild ungültig oder zu groß (max. 600 KB)');
+    c.portrait = c.id + '.img';
+    fs.writeFileSync(path.join(PORTRAITS, c.portrait), buf);
+  }
+  const verdict = await aiModeration(text);
+  if (verdict.ok === false) {
+    if (c.portrait) fs.rmSync(path.join(PORTRAITS, c.portrait), { force: true });
+    return err(res, 422, 'Abgelehnt: ' + (verdict.reason || 'verstößt gegen die Regeln'), 'rejected');
+  }
+  // Without an AI verdict a human looks first (admin approves); with one it goes live right away.
+  c.status = verdict.ok === true ? 'live' : 'pending';
+  db.characters.push(c); save();
+  send(res, 201, { id: c.id, status: c.status });
+}
+
+function list(req, res, url) {
+  const q = (url.searchParams.get('q') || '').toLowerCase().slice(0, 60);
+  const tag = (url.searchParams.get('tag') || '').toLowerCase();
+  const sort = url.searchParams.get('sort') || 'top';
+  const mature = url.searchParams.get('mature') === '1';
+  const page = Math.max(0, +url.searchParams.get('page') || 0);
+  let items = db.characters.filter(c => c.status === 'live' && (mature || !c.mature));
+  if (q) items = items.filter(c => (c.name + ' ' + c.tagline + ' ' + c.tags.join(' ')).toLowerCase().includes(q));
+  if (tag) items = items.filter(c => c.tags.some(t => t.toLowerCase() === tag));
+  const ageDays = c => (Date.now() - c.created) / 86_400_000;
+  if (sort === 'new') items.sort((a, b) => b.created - a.created);
+  else if (sort === 'hot') items.sort((a, b) => (b.likes.length * 3 + b.downloads) / Math.pow(ageDays(b) + 2, 1.3) - (a.likes.length * 3 + a.downloads) / Math.pow(ageDays(a) + 2, 1.3));
+  else items.sort((a, b) => (b.likes.length * 3 + b.downloads) - (a.likes.length * 3 + a.downloads));
+  send(res, 200, { total: items.length, page, items: items.slice(page * 30, page * 30 + 30).map(publicCard) });
+}
+
+const find = id => db.characters.find(c => c.id === id);
+
+function getOne(req, res, id) {
+  const c = find(id);
+  if (!c || (c.status !== 'live' && !isAdmin(req))) return err(res, 404, 'Nicht gefunden');
+  const device = deviceOf(req);
+  if (device && device !== c.owner && count('dl:' + device + ':' + id, 1)) { c.downloads++; save(); }
+  send(res, 200, { ...publicCard(c), traits: c.traits, categories: c.categories, outfit: c.outfit, look: c.look, mine: device === c.owner,
+    liked: !!device && c.likes.includes(device) });
+}
+
+function portrait(req, res, id) {
+  const c = find(id);
+  if (!c || !c.portrait || (c.status !== 'live' && !isAdmin(req))) return err(res, 404, 'Kein Bild');
+  const buf = fs.readFileSync(path.join(PORTRAITS, c.portrait));
+  const type = isPng(buf) ? 'image/png' : isWebp(buf) ? 'image/webp' : 'image/jpeg';
+  send(res, 200, buf, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
+}
+
+function like(req, res, id) {
+  const c = find(id), device = deviceOf(req);
+  if (!c || c.status !== 'live') return err(res, 404, 'Nicht gefunden');
+  if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
+  const i = c.likes.indexOf(device);
+  if (i >= 0) c.likes.splice(i, 1); else c.likes.push(device);
+  save();
+  send(res, 200, { likes: c.likes.length, liked: i < 0 });
+}
+
+async function report(req, res, id) {
+  const c = find(id), device = deviceOf(req);
+  if (!c) return err(res, 404, 'Nicht gefunden');
+  if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
+  const body = await readBody(req, 8 * 1024);
+  if (!c.reports.some(r => r.by === device)) c.reports.push({ by: device, reason: clean(body.reason, 300), at: Date.now() });
+  if (c.reports.length >= CFG.hideAfterReports && c.status === 'live') c.status = 'hidden';
+  save();
+  send(res, 200, { ok: true });
+}
+
+function remove(req, res, id) {
+  const c = find(id);
+  if (!c) return err(res, 404, 'Nicht gefunden');
+  if (!isAdmin(req) && deviceOf(req) !== c.owner) return err(res, 403, 'Nicht deins');
+  if (c.portrait) fs.rmSync(path.join(PORTRAITS, c.portrait), { force: true });
+  db.characters = db.characters.filter(x => x !== c); save();
+  send(res, 200, { ok: true });
+}
+
+function admin(req, res, url, parts) {
+  if (!isAdmin(req)) return err(res, 403, 'Admin only');
+  if (req.method === 'GET' && parts[0] === 'queue') {
+    const items = db.characters.filter(c => c.status !== 'live' || c.reports.length > 0)
+      .map(c => ({ ...publicCard(c), status: c.status, reports: c.reports.map(r => r.reason), categories: c.categories }));
+    return send(res, 200, { items });
+  }
+  if (req.method === 'POST' && parts[0] === 'characters' && ['approve', 'hide'].includes(parts[2])) {
+    const c = find(parts[1]);
+    if (!c) return err(res, 404, 'Nicht gefunden');
+    c.status = parts[2] === 'approve' ? 'live' : 'hidden';
+    if (parts[2] === 'approve') c.reports = [];
+    save();
+    return send(res, 200, { id: c.id, status: c.status });
+  }
+  err(res, 404, 'Unknown admin route');
+}
+
+// ------------------------------------------------------------------ router
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
+  try {
+    if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: !!CFG.openrouterKey, characters: db.characters.filter(c => c.status === 'live').length });
+    if (parts[0] !== 'v1') return err(res, 404, 'Not found');
+    const [, a, b, cc] = parts;
+    if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
+    if (a === 'models' && req.method === 'GET') return send(res, 200, { object: 'list', data: [{ id: 'velthar' }, { id: 'velthar-helper' }] });
+    if (a === 'characters') {
+      if (!b && req.method === 'GET') return list(req, res, url);
+      if (!b && req.method === 'POST') return await publish(req, res);
+      if (b && !cc && req.method === 'GET') return getOne(req, res, b);
+      if (b && !cc && req.method === 'DELETE') return remove(req, res, b);
+      if (b && cc === 'portrait' && req.method === 'GET') return portrait(req, res, b);
+      if (b && cc === 'like' && req.method === 'POST') return like(req, res, b);
+      if (b && cc === 'report' && req.method === 'POST') return await report(req, res, b);
+    }
+    if (a === 'admin') return admin(req, res, url, parts.slice(2));
+    err(res, 404, 'Not found');
+  } catch (e) {
+    if (!res.headersSent) err(res, e.status || 500, e.status ? e.message : 'Server error');
+    if (!e.status) console.error(new Date().toISOString(), req.method, url.pathname, e.message);
+  }
+});
+server.requestTimeout = 150_000;
+server.listen(CFG.port, '0.0.0.0', () => {
+  console.log(`velthar-api ${VERSION} on :${CFG.port} · AI ${CFG.openrouterKey ? 'on (' + CFG.defaultModel + ')' : 'OFF – set OPENROUTER_API_KEY in .env'} · admin ${CFG.adminToken ? 'on' : 'off'}`);
+});
+process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); process.exit(0); });
+module.exports = { server, hardBlock, pickModel, CFG };

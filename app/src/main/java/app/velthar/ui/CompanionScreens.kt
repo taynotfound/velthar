@@ -274,14 +274,17 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             // Expressive bubbles: large radius, small "tail" corner on the speaker's side.
             Surface(
                 // Tap a reply to hear it in the character's voice; long-press for copy / delete.
-                modifier = Modifier.widthIn(max = 300.dp).clip(if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp))
+                modifier = Modifier.widthIn(max = 300.dp)
+                    .then(if (mine) Modifier else Modifier.hairline(RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp)))
+                    .clip(if (mine) RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp))
                     .combinedClickable(enabled = onLongPress != null || (!mine && onSpeak != null),
                         onLongClick = onLongPress, onClick = { if (!mine) onSpeak?.invoke(m) }),
-                shape = if (mine) RoundedCornerShape(26.dp, 26.dp, 6.dp, 26.dp) else RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp),
-                color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp),
+                // You write in blood-red ink; they answer on dark vellum with a gilded edge.
+                color = if (mine) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (mine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
             ) {
-                Text(renderEmphasis(m.text, if (mine) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant),
+                Text(renderEmphasis(m.text, if (mine) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant),
                     Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
             }
             if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {

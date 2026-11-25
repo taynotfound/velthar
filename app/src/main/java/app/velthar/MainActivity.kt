@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.draw.drawBehind
 import app.velthar.ui.*
 
 sealed class Screen {
@@ -49,9 +52,8 @@ sealed class Screen {
 enum class Tab(private val de: String, private val en: String, val root: Screen) {
     START("Start", "Home", Screen.Home),
     COMPANIONS("Begleiter", "Companions", Screen.Companions),
-    STORIES("Storys", "Stories", Screen.Stories),
-    WORLD("Welt", "World", Screen.World),
-    PROFILE("Profil", "Profile", Screen.Profile);
+    STORIES("Storys", "Stories", Screen.Stories);
+    // World now lives in Stories (header button), Profile behind the avatar on Start: three tabs are enough.
     val label: String get() = tr(de, en)
 }
 
@@ -71,7 +73,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) vm.handleIntent(intent)
         setContent {
             VelTheme(vm.data.settings) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize().velBackdrop(), color = androidx.compose.ui.graphics.Color.Transparent) {
                     if (!vm.unlocked) LockScreen(vm)
                     else if (!vm.profile.onboarded) OnboardingScreen(vm)
                     else AppNav(vm)
@@ -120,7 +122,8 @@ fun AppNav(vm: AppViewModel) {
         bottomBar = {
             AnimatedVisibility(atRoot, enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(effects),
                 exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(effects)) {
-                ShortNavigationBar {
+                ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
+                    modifier = Modifier.drawBehind { drawLine(androidx.compose.ui.graphics.Color(0x55D9B36A), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }) {
                     Tab.entries.forEach { t ->
                         ShortNavigationBarItem(
                             selected = tab == t,
@@ -133,6 +136,7 @@ fun AppNav(vm: AppViewModel) {
             }
         },
         contentWindowInsets = WindowInsets.systemBars,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
             // Expressive motion: springy slide + fade between screens.
@@ -157,13 +161,13 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Stories -> StoriesScreen(vm, go, null)
                     Screen.NewStory -> NewStoryScreen(vm, back) { id -> back(); go(Screen.Play(id)) }
                     is Screen.Play -> PlayScreen(vm, s.id, back)
-                    Screen.World -> WorldHubScreen(go)
+                    Screen.World -> PushedRoot(back) { WorldHubScreen(go) }
                     Screen.Villages -> VillagesScreen(vm, go, back)
                     is Screen.VillageDetail -> VillageDetailScreen(vm, s.id, back)
                     Screen.Learn -> LearnScreen(vm, back)
                     Screen.SkillsScreen -> SkillsScreen(vm, back)
                     Screen.Worlds -> WorldsScreen(vm, back)
-                    Screen.Profile -> ProfileScreen(vm, null, go)
+                    Screen.Profile -> PushedRoot(back) { ProfileScreen(vm, null, go) }
                     Screen.Settings -> SettingsScreen(vm, back)
                     Screen.Preferences -> PreferencesScreen(vm, back)
                     Screen.Gallery -> GalleryScreen(vm, back)
@@ -183,6 +187,15 @@ private fun tabIcon(t: Tab, selected: Boolean) = when (t) {
     Tab.START -> if (selected) androidx.compose.material.icons.Icons.Filled.Home else androidx.compose.material.icons.Icons.Outlined.Home
     Tab.COMPANIONS -> if (selected) androidx.compose.material.icons.Icons.Filled.Favorite else androidx.compose.material.icons.Icons.Outlined.FavoriteBorder
     Tab.STORIES -> if (selected) androidx.compose.material.icons.Icons.Filled.AutoStories else androidx.compose.material.icons.Icons.Outlined.AutoStories
-    Tab.WORLD -> if (selected) androidx.compose.material.icons.Icons.Filled.Public else androidx.compose.material.icons.Icons.Outlined.Public
-    Tab.PROFILE -> if (selected) androidx.compose.material.icons.Icons.Filled.Person else androidx.compose.material.icons.Icons.Outlined.Person
+}
+
+/** World and Profile used to be tabs; opened from a button now, they get a back arrow above their big title. */
+@Composable
+private fun PushedRoot(back: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        IconButton(back, modifier = Modifier.padding(start = 8.dp, top = 8.dp).hairline(androidx.compose.foundation.shape.CircleShape)) {
+            Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back"), tint = MaterialTheme.colorScheme.primary)
+        }
+        Box(Modifier.weight(1f)) { content() }
+    }
 }

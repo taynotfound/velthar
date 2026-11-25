@@ -3,6 +3,7 @@ package app.velthar.ui
 import app.velthar.data.tr
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -36,20 +37,20 @@ fun Scaffolded(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         titleIcon?.let { it(); Spacer(Modifier.width(10.dp)) }
-                        Text(title, maxLines = 1, style = MaterialTheme.typography.titleLargeEmphasized)
+                        Text(title, maxLines = 1, style = MaterialTheme.typography.titleLargeEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 },
                 navigationIcon = {
-                    if (onBack != null) FilledTonalIconButton(onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(start = 4.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back"))
+                    if (onBack != null) IconButton(onBack, modifier = Modifier.padding(start = 4.dp).hairline(androidx.compose.foundation.shape.CircleShape)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back"), tint = MaterialTheme.colorScheme.primary)
                     }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
         bottomBar = bottom,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         content = content,
     )
@@ -71,10 +72,14 @@ fun BusyBar(vm: AppViewModel) {
 }
 
 @Composable
-fun SectionTitle(t: String) = Text(
-    t, style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
-)
+fun SectionTitle(t: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Small gilded heading with a fading rule, like a chapter mark.
+    Text(t.uppercase(), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.14f, androidx.compose.ui.unit.TextUnitType.Em)),
+        color = MaterialTheme.colorScheme.primary)
+    Spacer(Modifier.width(10.dp))
+    Box(Modifier.weight(1f).height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+        listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), androidx.compose.ui.graphics.Color.Transparent))))
+}
 
 @Composable
 fun LabeledSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {

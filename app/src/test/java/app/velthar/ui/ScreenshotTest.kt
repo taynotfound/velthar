@@ -71,8 +71,9 @@ class ScreenshotTest {
     }
 
     @Test fun home() = appShot("08_home")
-    @Test fun world() = appShot("09_world", tabIndex = 3)
-    @Test fun profile() = appShot("10_profile", tabIndex = 4)
+    // World and Profile aren't tabs any more: opened from the Stories header and the avatar on Start.
+    @Test fun world() = appShot("09_world", { it.pendingNav = app.velthar.Screen.World })
+    @Test fun profile() = appShot("10_profile", { it.pendingNav = app.velthar.Screen.Profile })
 
     @Test fun companions() = appShot("11_companions", { it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[4]) }, tabIndex = 1)
     @Test fun stories() = appShot("12_stories", tabIndex = 2)
@@ -270,7 +271,7 @@ class ScreenshotTest {
         listOf("espeak-ng-data", "thorsten").forEach { java.io.File(root, it).mkdirs(); java.io.File(root, "$it/.complete").writeText("ok") }
     }
 
-    @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") } }, tabIndex = 4)
+    @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") }; it.pendingNav = app.velthar.Screen.Profile })
 }
 
 /** Test helper: opens the companion wizard on a given page. */

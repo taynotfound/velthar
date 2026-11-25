@@ -199,6 +199,11 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own.")) {
+                // The world (villages, worlds & sources, skills, pictures, learning) belongs to the stories.
+                FilledTonalIconButton({ go(Screen.World) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Default.Public, tr("Welt", "World"))
+                }
+                Spacer(Modifier.width(8.dp))
                 FilledTonalIconButton({ go(Screen.NewStory) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Default.EditNote, tr("Eigenes Szenario", "Own scenario"))
                 }

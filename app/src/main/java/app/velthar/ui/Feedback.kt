@@ -75,7 +75,7 @@ fun TypingBubble(c: Character?, label: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
         if (c != null) { CharacterAvatar(c, 34.dp); Spacer(Modifier.width(8.dp)) }
         Column {
-            Surface(shape = RoundedCornerShape(26.dp, 26.dp, 26.dp, 6.dp), color = cs.surfaceContainerHigh) {
+            Surface(shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp), color = cs.surfaceContainerHigh, modifier = Modifier.hairline(RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp))) {
                 Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(3) { i ->
                         val y by inf.animateFloat(0f, 1f, infiniteRepeatable(keyframes {

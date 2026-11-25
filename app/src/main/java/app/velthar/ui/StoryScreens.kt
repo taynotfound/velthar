@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import app.velthar.data.ChatMessage
+import androidx.compose.ui.unit.sp
 import app.velthar.data.label
 import app.velthar.data.tr
 
@@ -127,7 +129,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) })
             if (recap) RecapCard(s) { recap = false }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(visible) { m -> MessageBubble(m, me = vm.playerCharacter, narrator = true, onSpeak = { vm.speak(null, it.text, narrator = true) }) }
+                items(visible) { m -> StoryTurn(m) { vm.speak(null, m.text, narrator = true) } }
             }
         }
     }
@@ -229,19 +231,18 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act
     var writing by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     val cs = MaterialTheme.colorScheme
-    val shapes = listOf(MaterialShapes.Cookie6Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny)
+    val numerals = listOf("I", "II", "III", "IV")
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         if (!writing) {
             options.take(4).forEachIndexed { i, o ->
+                // A choice is a gilded card with a roman numeral, like an entry in an old gamebook.
                 Surface(
                     onClick = { act(o) }, enabled = enabled,
-                    shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    shape = RoundedCornerShape(14.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).hairline(RoundedCornerShape(14.dp), strong = i == 0),
                 ) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(30.dp).clip(shapes[i % shapes.size].toShape()).background(listOf(cs.primaryContainer, cs.secondaryContainer, cs.tertiaryContainer)[i % 3]),
-                            contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
-                        Spacer(Modifier.width(12.dp))
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(numerals[i % numerals.size], Modifier.width(30.dp), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
                         Text(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     }
                 }
@@ -285,6 +286,43 @@ private fun RecapCard(s: Story, onClose: () -> Unit) {
             Text(text, style = MaterialTheme.typography.bodyMedium)
             // What's still unanswered: the reason to read on.
             s.state.threads.take(3).forEach { Text("🧵 $it", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp)) }
+        }
+    }
+}
+
+
+/**
+ * Story mode reads like a book: the narrator writes full-width pages in Literata with a gilded initial,
+ * your moves are short italic margin notes, pictures are plates. Turns are separated by a small ornament.
+ */
+@Composable
+fun StoryTurn(m: ChatMessage, onSpeak: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    when {
+        m.image != null -> MessageBubble(m)
+        m.role == "user" -> Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
+            Text("— " + m.text.replace("*", ""), style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 15.sp, lineHeight = 22.sp),
+                color = cs.secondary, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        else -> Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
+            Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp)
+            val text = m.text.trimStart()
+            val first = text.firstOrNull { it.isLetter() }
+            val idx = first?.let { text.indexOf(it) } ?: -1
+            val page = androidx.compose.ui.text.buildAnnotatedString {
+                if (idx >= 0 && idx < 3) {
+                    append(text.substring(0, idx))
+                    // Gilded initial: the first letter in the display face, larger and gold.
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = cs.primary))
+                    append(text[idx]); pop()
+                    append(renderEmphasis(text.substring(idx + 1), cs.onSurfaceVariant))
+                } else append(renderEmphasis(text, cs.onSurfaceVariant))
+            }
+            Text(page, style = StoryText, color = cs.onSurface, modifier = Modifier.clickable(onClick = onSpeak))
+            ItemChanges(m, null)
+            BondChanges(m.bond)
+            TurnChips(m)
+            m.milestone?.let { MilestoneBanner(it) }
         }
     }
 }

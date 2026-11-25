@@ -1259,6 +1259,8 @@ ${Prompts.contentRules(profile.filters)}
         }
         // Music never actually started before (buffer bug), so nobody heard it: switch it on once.
         if (data.settings.designVersion < 1) updateSettings { it.copy(music = true, designVersion = 1) }
+        // The redesign has its own palette; wallpaper colours stay available as an option in System.
+        if (data.settings.designVersion < 2) updateSettings { it.copy(dynamicColor = false, designVersion = 2) }
         // One-time switch of existing installs to the cheapest configuration.
         if (data.settings.costVersion < 1) updateSettings {
             it.copy(model = ClaudeClient.CHEAP_MODEL, pipeline = false, effort = "low", dataSaver = true, costVersion = 1)

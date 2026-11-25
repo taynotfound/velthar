@@ -259,7 +259,7 @@ data class AppSettings(
     val musicVolume: Float = 0.6f,                     // companions read their replies aloud (phone TTS)
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)
     val cloudImageModel: String = "",                  // empty = CloudImage.DEFAULT_MODEL
-    val dynamicColor: Boolean = true,                  // Material You colours from the wallpaper
+    val dynamicColor: Boolean = false,                 // Material You colours from the wallpaper (off: Velthar's own colours)
     val themeMode: String = "system",                  // system | dark | light
     val notifyDaily: Boolean = true,
     val notifyCompanions: Boolean = true,

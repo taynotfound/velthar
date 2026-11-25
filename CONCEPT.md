@@ -61,7 +61,7 @@ Dekadente freie Stadt, in der Vergnügen Währung ist: der Reiz der „alles geh
 ## 4. App-Aufbau (gebaut)
 
 ### Navigation ✅
-Fünf Tabs (Material 3 Expressive): **Start · Begleiter · Storys · Welt · Profil**.
+Drei Tabs: **Start · Begleiter · Storys**; Welt über den Knopf bei den Storys, Profil über den Avatar auf Start.
 
 - **Start:** nur was gerade zählt – Münzen/Nachrichten/Level, ein Hinweis bei Bedarf (KI fehlt, Download läuft), „Weitermachen“ (letzter Chat/Story), Tagesfragen als Dialog, Pip-Tipp.
 - **Welt:** Dörfer, Welten & Quellen, Skills, Bilder & Erinnerungen, Lernen.
@@ -103,6 +103,12 @@ Münzen, Level/XP, **Chat-Stop** (40 Freinachrichten/Tag, danach Münzen), Tages
 
 ### Gründe zurückzukommen – ohne Schuldgefühle ✅
 Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später schicken würden; nach 6+ Stunden Pause spricht die Figur zuerst; kleine tägliche Geschenke in deiner Tasche; Tages-Serie mit Gnade (ein verpasster Tag pro Woche zählt nicht), nie Beschämung; höchstens eine persönliche Benachrichtigung pro Tag, bei langer Pause immer seltener, dann Stille.
+
+### Design „Dunkles Buch“ ✅
+- Eigene Farben statt Material-You-Pastell: Tinte und warmes Pflaumenschwarz, Antikgold für Wichtiges, Blutrot für den Spieler, Grünspan für Magie; heller Modus als Pergament. Wallpaper-Farben bleiben als Option.
+- Schrift: Fraunces für Titel, Literata für die Erzählung, Systemschrift für Bedienelemente (beide SIL Open Font License, Lizenzen in `assets/licenses`).
+- Goldene Haarlinien, Ornament-Trenner, Kapitelüberschriften, schärfere Formen, sanfte Vignette im Hintergrund.
+- Story-Modus als Buchseite: Erzähltext ganzseitig mit goldener Initiale, eigene Züge als kursive Randnotiz, Entscheidungen als Karten mit römischen Ziffern.
 
 ### Gefühl im Chat ✅
 - Tipp-Anzeige („Ysolde schreibt …“), **Herz-Chip** unter jeder Antwort (♥ +2 / 💔 −1), Banner, wenn eine neue Beziehungsstufe erreicht ist, **Schnellantworten** (drei Vorschläge der Figur zum Antippen), **„Andere Antwort“** für die letzte Antwort (Herzänderung wird zurückgenommen; nicht bei Tausch/Meilenstein), Einstiegskarte bei leerem Chat.

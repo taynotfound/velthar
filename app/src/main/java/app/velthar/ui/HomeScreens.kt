@@ -82,7 +82,15 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
     var showDaily by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
-        Text(tr("Hallo, ${p.name}", "Hello, ${p.name}"), style = MaterialTheme.typography.displaySmallEmphasized)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Hallo, ${p.name}", "Hello, ${p.name}"), style = MaterialTheme.typography.displaySmallEmphasized, modifier = Modifier.weight(1f))
+            // Profile (player, preferences, saves, settings) lives behind your own face now, not in a tab.
+            Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).hairline(androidx.compose.foundation.shape.CircleShape, strong = true)
+                .clickable { go(Screen.Profile) }, contentAlignment = Alignment.Center) {
+                vm.playerCharacter?.let { CharacterAvatar(it, 50.dp) }
+                    ?: Text(p.name.take(1).uppercase(), style = MaterialTheme.typography.titleLargeEmphasized, color = cs.primary)
+            }
+        }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconPill(Icons.Default.Toll, "${p.coins}", tr("Münzen", "Coins"))
             IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", tr("Freinachrichten heute", "Free messages today"))

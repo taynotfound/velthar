@@ -30,7 +30,7 @@ class ScreenshotTest {
     private fun shot(name: String, page: Int, advance: Long = 4_000) {
         val vm = vm()
         compose.mainClock.autoAdvance = false   // endless animations would never let the UI idle
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface { OnboardingScreen(vm, page) } } }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { OnboardingScreen(vm, page) } } }
         compose.mainClock.advanceTimeBy(advance)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
@@ -48,7 +48,7 @@ class ScreenshotTest {
         val vm = vm()
         vm.askDownload = LocalModels.PRESETS[1]
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface { DownloadChoiceDialog(vm) } } }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { DownloadChoiceDialog(vm) } } }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/07_download_dialog.png")
     }
@@ -58,7 +58,7 @@ class ScreenshotTest {
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         setup(vm)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface { app.velthar.AppNav(vm) } } }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { app.velthar.AppNav(vm) } } }
         compose.mainClock.advanceTimeBy(1_500)
         if (tabIndex > 0) {
             compose.mainClock.autoAdvance = true
@@ -81,7 +81,7 @@ class ScreenshotTest {
     private fun wizardShot(name: String, page: Int, template: String? = null) {
         val vm = vm()
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface {
             if (page == 0) CompanionWizard(vm, template, {}, {}) else WizardJump(vm, template, page)
         } } }
         compose.mainClock.advanceTimeBy(4_000)
@@ -120,7 +120,7 @@ class ScreenshotTest {
             ))),
         ) }
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface {
             ChatScreen(vm, c.id, {}, {})
         } } }
         compose.mainClock.advanceTimeBy(2_000)
@@ -144,7 +144,7 @@ class ScreenshotTest {
         ) }
         vm.toast = AppViewModel.Toast("🌱", "Ysolde und du: Vertraut", big = true)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { androidx.compose.material3.Surface {
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { AppSurface {
             androidx.compose.foundation.layout.Box { ChatScreen(vm, c.id, {}, {}); CelebrationToast(vm) }
         } } }
         compose.mainClock.advanceTimeBy(1_200)
@@ -176,7 +176,7 @@ class ScreenshotTest {
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
                 InventoryGrid(pim)
                 MessageBubble(app.velthar.data.ChatMessage("assistant", "*Pim tauscht.* Knopf gegen Löffel! Pim nimmt nicht. Meistens.", speaker = "Pim",
@@ -195,7 +195,7 @@ class ScreenshotTest {
             .copy(affection = 52, milestones = listOf("Erstes Geschenk", "Erster Insiderwitz"), playerFacts = listOf("Hat eine Katze namens Bohne", "Mag keinen Regen"),
                 itemNotes = mapOf("Glänzender Messinglöffel" to "von dir · 5.11."))
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface {
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
                 RelationshipCard(pim, 1)
                 MessageBubble(app.velthar.data.ChatMessage("assistant", "*Pim hält den Ring hoch, die Ohren flach.* Er gehört … Sorrel. Pim wollte ihn zurückgeben. Wirklich.",
@@ -211,7 +211,7 @@ class ScreenshotTest {
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         setup(vm)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { androidx.compose.material3.Surface { content(vm) } } }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { content(vm) } } }
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }

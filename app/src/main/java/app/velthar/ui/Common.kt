@@ -51,6 +51,7 @@ fun Scaffolded(
         },
         bottomBar = bottom,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,      // transparent container: text colour must be explicit
         contentWindowInsets = WindowInsets(0),
         content = content,
     )

@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) vm.handleIntent(intent)
         setContent {
             VelTheme(vm.data.settings) {
-                Surface(Modifier.fillMaxSize().velBackdrop(), color = androidx.compose.ui.graphics.Color.Transparent) {
+                AppSurface {
                     if (!vm.unlocked) LockScreen(vm)
                     else if (!vm.profile.onboarded) OnboardingScreen(vm)
                     else AppNav(vm)
@@ -137,6 +137,7 @@ fun AppNav(vm: AppViewModel) {
         },
         contentWindowInsets = WindowInsets.systemBars,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
             // Expressive motion: springy slide + fade between screens.

@@ -178,6 +178,15 @@ fun Modifier.velBackdrop(): Modifier = composed {
 
 private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
+/**
+ * The app's root: the backdrop plus the default text colour. A transparent Surface alone falls back to
+ * black text (there is no colour to derive it from) – that made titles black on the phone.
+ */
+@Composable
+fun AppSurface(content: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxSize().velBackdrop(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground, content = content)
+}
+
 /** A thin gold line around cards and bubbles: the "gilded edge". */
 fun Modifier.hairline(shape: Shape, strong: Boolean = false): Modifier = composed {
     val cs = MaterialTheme.colorScheme

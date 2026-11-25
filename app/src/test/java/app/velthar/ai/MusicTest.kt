@@ -30,6 +30,18 @@ class MusicTest {
         }
     }
 
+    @Test fun everySoundEffectIsCleanShortAndAudible() {
+        Sfx.entries.forEach { e ->
+            val x = SfxSynth.render(e)
+            assertTrue("$e has NaN", x.none { it.isNaN() })
+            assertTrue("$e clips", x.all { abs(it) <= 1f })
+            assertTrue("$e too long", x.size <= SfxSynth.RATE * 2)
+            val peak = x.maxOf { abs(it) }
+            assertTrue("$e too quiet: $peak", peak > 0.08)
+            assertTrue("$e ends with a click", abs(x.last()) < 0.01)
+        }
+    }
+
     @Test fun moodsSoundDifferent() {
         val a = render(Mood.TAVERN, 6); val b = render(Mood.NIGHT, 6)
         val diff = a.indices.drop(22_050 * 3).sumOf { abs(a[it] - b[it]).toDouble() } / (a.size - 22_050 * 3)
@@ -57,6 +69,18 @@ class MusicTest {
                 o.writeBytes("RIFF"); le32(36 + pcm.size); o.writeBytes("WAVEfmt "); le32(16); le16(1); le16(1); le32(22_050); le32(44_100); le16(2); le16(16)
                 o.writeBytes("data"); le32(pcm.size); o.write(pcm)
             }
+        }
+        Sfx.entries.forEach { e -> wav(File(dir, "sfx_${e.name.lowercase()}.wav"), SfxSynth.render(e)) }
+    }
+
+    private fun wav(f: File, x: FloatArray) {
+        val pcm = ByteArray(x.size * 2)
+        x.forEachIndexed { i, v -> val s = (v * 32767).toInt(); pcm[2 * i] = (s and 0xff).toByte(); pcm[2 * i + 1] = (s shr 8 and 0xff).toByte() }
+        DataOutputStream(FileOutputStream(f)).use { o ->
+            fun le32(v: Int) { o.write(v and 0xff); o.write(v shr 8 and 0xff); o.write(v shr 16 and 0xff); o.write(v shr 24 and 0xff) }
+            fun le16(v: Int) { o.write(v and 0xff); o.write(v shr 8 and 0xff) }
+            o.writeBytes("RIFF"); le32(36 + pcm.size); o.writeBytes("WAVEfmt "); le32(16); le16(1); le16(1); le32(22_050); le32(44_100); le16(2); le16(16)
+            o.writeBytes("data"); le32(pcm.size); o.write(pcm)
         }
     }
 }

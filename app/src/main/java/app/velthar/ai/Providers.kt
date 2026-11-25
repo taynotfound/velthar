@@ -61,6 +61,13 @@ object ProviderDefs {
         "openrouter", "OpenRouter", tr("Kostenlose Modelle (Endung :free) mit Tageslimit. \"openrouter/free\" wählt automatisch ein freies Modell.", "Free models (ending in :free) with a daily limit. \"openrouter/free\" picks a free model automatically."),
         "https://openrouter.ai/api/v1", "openrouter/free", "https://openrouter.ai/keys",
     )
+    /** Keyless free cloud (Pollinations): lets a new player start in seconds. Weaker model, public service – said plainly. */
+    val FREE get() = ProviderDef(
+        "free", tr("Gratis-Cloud (ohne Konto)", "Free cloud (no account)"),
+        tr("Sofort loslegen ohne Schlüssel über Pollinations. Schwächeres Modell, Tageslimits möglich, und deine Nachrichten gehen an einen öffentlichen Gratis-Dienst – für Privates lieber OpenRouter oder die Handy-KI.",
+            "Start right away without a key via Pollinations. Weaker model, possible limits, and your messages go to a public free service – for private chats prefer OpenRouter or the on-phone AI."),
+        "https://text.pollinations.ai/openai", "openai", needsKey = false,
+    )
     val GEMINI get() = ProviderDef(
         "gemini", "Google Gemini", tr("Kostenloser Tarif mit Tageslimit. Achtung: Im Gratis-Tarif darf Google Eingaben zur Verbesserung nutzen.", "Free tier with a daily limit. Note: on the free tier Google may use your inputs to improve its models."),
         "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-lite-latest", "https://aistudio.google.com/apikey",
@@ -76,7 +83,7 @@ object ProviderDefs {
     val LOCAL get() = ProviderDef("local", tr("Auf dem Handy", "On the phone"), tr("Läuft komplett offline auf dem Gerät. Kostenlos, privat, kein Datenverbrauch. Schwächer als Cloud-Modelle.", "Runs fully offline on the device. Free, private, no data usage. Weaker than cloud models."), needsKey = false)
     val ANTHROPIC get() = ProviderDef("anthropic", "Claude (Anthropic)", tr("Beste Qualität, kostet API-Guthaben (Haiku 5.5 ≈ 0,05 ct pro Nachricht).", "Best quality, costs API credit (Haiku 5.5 ≈ 0.05 ct per message)."), keyUrl = "https://console.anthropic.com")
 
-    val ALL get() = listOf(OPENROUTER, GEMINI, GROQ, LOCAL, CUSTOM, ANTHROPIC)
+    val ALL get() = listOf(OPENROUTER, FREE, GEMINI, GROQ, LOCAL, CUSTOM, ANTHROPIC)
     fun byId(id: String) = ALL.first { it.id == id }
     val DEFAULT_ORDER = ALL.map { it.id }
 }
@@ -92,6 +99,9 @@ fun stripReasoning(text: String): String {
     return s.trim()
 }
 
+/** Characters the keyless Pollinations API accepts per request (system + messages), with a margin. */
+const val FREE_LIMIT = 15_000
+
 /** OpenRouter, Gemini, Groq, Ollama, LM Studio … all speak the OpenAI chat-completions format. */
 class OpenAiCompatProvider(
     private val def: ProviderDef,
@@ -105,9 +115,12 @@ class OpenAiCompatProvider(
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String =
         withContext(Dispatchers.IO) {
             if (def.needsKey && cfg.apiKey.isBlank()) throw LlmException("${def.label}: " + tr("kein API-Schlüssel", "no API key"), retryable = true)
+            // The keyless cloud refuses requests over 16000 characters: fit the prompt by sections, keep the newest turns.
+            val dyn = if (def.id == "free") dynamicContext?.take(3000) else dynamicContext
+            val (sys, hist) = if (def.id == "free") PromptFit.fitAll(system, history, FREE_LIMIT - (dyn?.length ?: 0)) else system to history
             val msgs = buildJsonArray {
-                add(buildJsonObject { put("role", "system"); put("content", system) })
-                normalizeTurns(history, dynamicContext).forEach { (role, text) ->
+                add(buildJsonObject { put("role", "system"); put("content", sys) })
+                normalizeTurns(hist, dyn).forEach { (role, text) ->
                     add(buildJsonObject { put("role", role); put("content", text) })
                 }
             }

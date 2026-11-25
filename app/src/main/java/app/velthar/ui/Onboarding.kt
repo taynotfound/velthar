@@ -351,6 +351,18 @@ private fun OpenRouterQuickSetup(vm: AppViewModel) {
             )
         }
     }
+    // No account yet? Play first, set up later.
+    val free = vm.providerConfig(ProviderDefs.FREE.id)
+    OutlinedCard(Modifier.fillMaxWidth().padding(top = 10.dp), shape = MaterialTheme.shapes.extraLarge) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("⚡ Erst mal ohne Konto", "⚡ Try it without an account"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("Gratis-Cloud ohne Schlüssel. Schwächer und öffentlich – später jederzeit umstellen.", "Free cloud, no key. Weaker and public – switch any time later."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(free.enabled, { v -> vm.setProviderConfig(ProviderDefs.FREE.id, free.copy(enabled = v)) })
+        }
+    }
 }
 
 private val EMOJI = mapOf(

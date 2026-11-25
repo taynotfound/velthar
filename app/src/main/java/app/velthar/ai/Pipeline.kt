@@ -66,12 +66,17 @@ data class Parsed(
     val later: String? = null,                                        // companion chat: line to send if the player is away
     val sources: List<String> = emptyList(),                          // story: section titles the narrator claims to have used
     val rep: Map<String, Int> = emptyMap(),                           // story: reputation changes
+    val ideas: List<String> = emptyList(),                            // companion chat: quick replies for the player
 )
 
 object OutputParser {
-    /** After tags are cut out: no lone "*" lines, no gaps of blank lines, balanced *actions*. */
+    /** After tags are cut out: no lone "*" lines, no gaps of blank lines, balanced *actions*, no markdown. */
     fun tidy(text: String): String {
-        var t = text.lines().map { it.trimEnd() }.filterNot { it.trim() in setOf("*", "**", "_") }.joinToString("\n")
+        var t = text
+            .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")                           // **bold** → plain (single *…* are actions)
+            .replace(Regex("(?m)^\\s*[*-]\\s+(?=\\S)"), "• ")                      // "* item" / "- item" bullets
+            .replace(Regex("(?m)^#{1,4}\\s*"), "")                               // headings
+            .lines().map { it.trimEnd() }.filterNot { it.trim() in setOf("*", "**", "_") }.joinToString("\n")
             .replace(Regex("\n{3,}"), "\n\n").trim()
         // An action that lost its closing star (it sat on a removed tag line) gets it back.
         if (t.count { it == '*' } % 2 == 1) t = if (t.endsWith("*")) t.dropLast(1).trimEnd() else "$t*"
@@ -81,8 +86,42 @@ object OutputParser {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
+    private val LINE_TAGS = setOf("thoughts", "affection", "fact", "later", "milestone", "src", "ideas")   // thoughts: 1–2 sentences, never the whole reply
+    private val BLOCK_TAGS = setOf("inventory", "player_inventory", "state")
+    private val ANY_OPEN = Regex("<(${(LINE_TAGS + BLOCK_TAGS).joinToString("|")})>", RegexOption.IGNORE_CASE)
+
+    /**
+     * Small and free models often open a tag and never close it ("<fact>Tay mag Katzen" and the reply ends).
+     * Without the closing tag the fact, the heart change or the later-line was silently lost. Close it where
+     * it obviously ends: one-line tags at the end of their line, block tags at a blank line or the next tag.
+     */
+    fun closeTags(raw: String): String {
+        val sb = StringBuilder(raw)
+        var from = 0
+        while (true) {
+            val m = ANY_OPEN.find(sb, from) ?: break
+            val tag = m.groupValues[1].lowercase()
+            val bodyStart = m.range.last + 1
+            val nextOpen = ANY_OPEN.find(sb, bodyStart)?.range?.first ?: sb.length
+            val close = sb.indexOf("</$tag>", bodyStart, ignoreCase = true)
+            if (close in bodyStart until nextOpen) { from = close; continue }
+            val end = if (tag in LINE_TAGS) {
+                // The value may start on the next line ("<fact>\nTay …"): skip leading whitespace first.
+                var i = bodyStart; while (i < nextOpen && sb[i].isWhitespace()) i++
+                sb.indexOf("\n", i).let { if (it < 0 || it > nextOpen) nextOpen else it }
+            } else {
+                Regex("\n\\s*\n").find(sb, bodyStart)?.range?.first?.takeIf { it < nextOpen } ?: nextOpen
+            }
+            // Trailing spaces stay outside the tag.
+            var e = end; while (e > bodyStart && sb[e - 1].isWhitespace()) e--
+            sb.insert(e, "</$tag>")
+            from = e + tag.length + 3
+        }
+        return sb.toString()
+    }
+
     fun parse(raw: String, previous: GameState? = null): Parsed {
-        var s = raw
+        var s = closeTags(raw)
         val thoughts = Regex("<thoughts>(.*?)</thoughts>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()
         s = s.replace(Regex("<thoughts>.*?</thoughts>", RegexOption.DOT_MATCHES_ALL), "")
         // Opened but never closed: treat the first paragraph as the thought, the rest as the reply.
@@ -110,6 +149,10 @@ object OutputParser {
         s = s.replace(Regex("<src>.*?</src>", RegexOption.DOT_MATCHES_ALL), "")
         val later = Regex("<later>(.*?)</later>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
         s = s.replace(Regex("<later>.*?</later>", RegexOption.DOT_MATCHES_ALL), "")
+        val ideas = Regex("<ideas>(.*?)</ideas>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)
+            ?.split('|', '\n')?.map { it.trim().trim('-', '"', '„', '“', ' ').removePrefix("1.").removePrefix("2.").removePrefix("3.").trim() }
+            ?.filter { it.isNotEmpty() && it.length <= 80 }?.distinct()?.take(3).orEmpty()
+        s = s.replace(Regex("<ideas>.*?</ideas>", RegexOption.DOT_MATCHES_ALL), "")
         val facts = Regex("<fact>(.*?)</fact>", RegexOption.DOT_MATCHES_ALL).findAll(s).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.toList()
         s = s.replace(Regex("<(milestone|fact)>.*?</\\1>", RegexOption.DOT_MATCHES_ALL), "")
         val inventory = itemList("inventory")
@@ -131,13 +174,14 @@ object OutputParser {
                     time = str("time", base.time),
                     weather = str("weather", base.weather),
                     health = str("health", base.health),
-                    gold = o["gold"]?.jsonPrimitive?.intOrNull ?: base.gold,
+                    gold = (o["gold"]?.jsonPrimitive?.intOrNull ?: base.gold).coerceAtLeast(0),   // debts are obligations, not negative gold
                     inventory = list("inventory", base.inventory),
                     relations = (o["relations"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content } ?: base.relations,
                     quests = list("quests", base.quests),
                     knowledge = list("knowledge", base.knowledge),
                     obligations = list("obligations", base.obligations),
                     conflict = str("conflict", base.conflict),
+                    threads = list("threads", base.threads).take(6),
                     act = o["act"]?.jsonPrimitive?.intOrNull?.coerceIn(1, 3) ?: base.act,
                     beat = str("beat", base.beat),
                     // NPCs and factions are merged: the model only sends new or changed entries.
@@ -160,18 +204,39 @@ object OutputParser {
 
         // Cut off by the token limit or sloppy small models: never show raw tags.
         s = s.replace(Regex("<thoughts>", RegexOption.IGNORE_CASE), "")                     // unclosed thoughts: keep the reply
-        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
+        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src|ideas)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
         s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
-        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
+        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
         val options = mutableListOf<String>()
-        val lines = s.lines().filter { line ->
+        var lines = s.lines().filter { line ->
             val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
-            if (m != null) { options += m.groupValues[1].trim(); false } else true
+            if (m != null) { options += m.groupValues[1].trim().trim('*').trim(); false } else true
         }
-        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep)
+        // No OPTION lines, but the reply ends with a numbered list of choices ("1. **Ysolde** – …"): those are the options.
+        if (options.isEmpty() && previous != null) {
+            val numbered = Regex("^\\s*(\\d)[.)]\\s+(.+)$")
+            val tail = lines.dropLastWhile { it.isBlank() || numbered.find(it) == null && it.trim().endsWith("?") }
+            val block = tail.takeLastWhile { numbered.find(it) != null }
+            if (block.size in 2..4) {
+                block.forEach { options += numbered.find(it)!!.groupValues[2].replace("**", "").trim().take(140) }
+                lines = tail.dropLast(block.size) + lines.drop(tail.size)
+            }
+        }
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas)
     }
 }
+
+/**
+ * The model stepped out of the fiction ("Entschuldige, das ist nicht möglich", "As an AI …") instead of
+ * letting the impossible fail inside the story. Worth one quiet retry. Only the plain start counts:
+ * a reply that opens with dialogue ("„Tut mir leid", murmelt Brann") or an *action* is fiction.
+ */
+fun outOfCharacter(text: String): Boolean = Regex(
+    "^\\s*(entschuldig|es tut mir leid|das tut mir leid|tut mir leid|leider kann ich|ich kann (das|dir) nicht|als (ki|künstliche)|sorry|i'm sorry|i am sorry|as an ai|i can(no|')t)" +
+        "|die regeln (von|der|des) .{0,30}(erlauben|verbieten)|bitte wähle eine andere aktion|please choose another action",
+    setOf(RegexOption.IGNORE_CASE),
+).containsMatchIn(text.trim())
 
 /** Group replies: <say who="Pim">…</say> blocks → (speaker, text); a reply without tags is spoken by [fallback]. */
 object GroupParser {

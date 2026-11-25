@@ -131,7 +131,10 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
     DisposableEffect(Unit) { onDispose { vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
     LaunchedEffect(chat.messages.size, vm.data.settings.music) { vm.scoreScene("chat:$id", vm.moodForChat(id)) }
-    LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) listState.animateScrollToItem(chat.messages.lastIndex) }
+    LaunchedEffect(chat.messages.size, vm.typingFor) {
+        val n = chat.messages.size + (if (vm.typingFor == id) 1 else 0)
+        if (n > 0) listState.animateScrollToItem(n - 1)
+    }
 
     Scaffolded(c.name, back, actions = {
         IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
@@ -160,7 +163,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         Box(Modifier.clickable { hideChat = !hideChat }) { CharacterAvatar(c, 38.dp) }
     }, bottom = {
         Column {
-            BusyBar(vm)
+            if (vm.typingFor != id) BusyBar(vm)
+            if (input.isBlank() && vm.busy == null) IdeaChips(chat.ideas, enabled = vm.busy == null, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
@@ -189,7 +193,13 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             }
         } else {
             LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(chat.messages) { m -> MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) }) }
+                if (chat.messages.isEmpty() && vm.typingFor != id) item { ChatOpener(c) }
+                items(chat.messages) { m ->
+                    val isLast = m === chat.messages.lastOrNull()
+                    MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
+                        onReroll = if (isLast && vm.busy == null && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null)
+                }
+                if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
             }
         }
     }
@@ -200,7 +210,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 }
 
 @Composable
-fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null) {
+fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null, onReroll: (() -> Unit)? = null) {
     if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
@@ -234,13 +244,19 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                 contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.widthIn(max = 300.dp),
             ) {
-                Text(renderEmphasis(m.text), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                Text(renderEmphasis(m.text, if (mine) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant),
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
             }
-            if (!mine && onSpeak != null && m.text.isNotBlank()) {
+            if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).
-                IconButton({ onSpeak(m) }, Modifier.size(36.dp)) {
+                if (onSpeak != null) IconButton({ onSpeak(m) }, Modifier.size(36.dp)) {
                     Icon(Icons.Default.VolumeUp, tr("Vorlesen", "Read aloud"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                // Not quite right? Ask for another answer to the same message.
+                if (onReroll != null) IconButton(onReroll, Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Refresh, tr("Andere Antwort", "Another reply"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                AffectionChip(m.affection)
             }
             ItemChanges(m, them?.let(::shortName))
             BondChanges(m.bond)
@@ -251,12 +267,26 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
     }
 }
 
-/** *Aktionen* in italics, dezent im Hintergrund. */
-fun renderEmphasis(s: String) = androidx.compose.ui.text.buildAnnotatedString {
+/** *Aktionen* in italics, dezent im Hintergrund (in a colour that works in light and dark themes). */
+fun renderEmphasis(s: String, action: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFF8E849C)) = androidx.compose.ui.text.buildAnnotatedString {
     val parts = s.split("*")
     parts.forEachIndexed { i, part ->
-        if (i % 2 == 1) pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = FontStyle.Italic, color = androidx.compose.ui.graphics.Color(0xFFB9AFC6)))
+        if (i % 2 == 1) pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = FontStyle.Italic, color = action))
         append(part)
         if (i % 2 == 1) pop()
+    }
+}
+
+/** An empty chat is a blank page: the character's card and a first line to break the ice. */
+@Composable
+private fun ChatOpener(c: Character) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        CharacterAvatar(c, 96.dp)
+        Text(c.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
+        if (c.tagline.isNotBlank()) Text(c.tagline, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, fontStyle = FontStyle.Italic,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        Text(tr("Sag Hallo – oder beginn mit einer *Handlung*.", "Say hello – or start with an *action*."), style = MaterialTheme.typography.labelMedium,
+            color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
     }
 }

@@ -214,6 +214,10 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
                 vm.updateSettings { it.copy(music = v) }; if (!v) app.velthar.ai.Music.stopAll()
             }
             if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), (s.musicVolume * 10).toInt(), 0, 10) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
+            SwitchRow(tr("Soundeffekte (Senden, Antworten, Herzen, Münzen, Meilensteine)", "Sound effects (send, replies, hearts, coins, milestones)"), s.sfx) { v ->
+                vm.updateSettings { it.copy(sfx = v) }; if (v) vm.sfx(app.velthar.ai.Sfx.WARMER)
+            }
+            SwitchRow(tr("Leichtes Vibrieren bei schönen Momenten", "Light vibration for good moments"), s.haptics) { v -> vm.updateSettings { it.copy(haptics = v) } }
             SwitchRow(tr("Antworten automatisch vorlesen", "Read replies aloud automatically"), s.autoRead) { v -> vm.updateSettings { it.copy(autoRead = v) } }
             VoiceSetup(vm)
             val ctx = androidx.compose.ui.platform.LocalContext.current

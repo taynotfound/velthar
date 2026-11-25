@@ -62,6 +62,12 @@ android {
                     it.systemProperty("velthar.netTests", "true")
                     it.systemProperty("velthar.voiceOut", project.findProperty("velthar.voiceOut")?.toString() ?: "")
                 }   // write screenshots to app/build/outputs/roborazzi
+                // Opt-in live AI test (real prompts against a free model): ./gradlew testDebugUnitTest -Pvelthar.liveAi --tests '*LiveAiTest*'
+                if (project.hasProperty("velthar.liveAi")) {
+                    it.systemProperty("velthar.liveAi", "true")
+                    it.systemProperty("velthar.liveOut", layout.buildDirectory.dir("live-ai").get().asFile.absolutePath)
+                    it.outputs.upToDateWhen { false }
+                }
             }
         }
     }

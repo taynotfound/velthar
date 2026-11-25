@@ -26,6 +26,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf<String?>(null)
     var error by mutableStateOf<String?>(null)
 
+    /** Good news (streaks, level-ups, a new closeness) slides in from the top instead of an alert. */
+    data class Toast(val emoji: String, val text: String, val big: Boolean = false, val id: Long = System.nanoTime())
+    var toast by mutableStateOf<Toast?>(null)
+    fun celebrate(emoji: String, text: String, sound: Sfx? = null, big: Boolean = false) { toast = Toast(emoji, text, big); sound?.let(::sfx) }
+    fun sfx(s: Sfx) { SfxPlayer.enabled = data.settings.sfx; SfxPlayer.play(s) }
+
+    /** The chat whose reply is being written (typing bubble). */
+    var typingFor by mutableStateOf<String?>(null)
+
     val profile: Profile
         get() = data.profiles.firstOrNull { it.id == data.activeProfileId } ?: data.profiles.first()
 
@@ -102,7 +111,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 lastGift = gift?.let { g -> "${g.first.id}|" + tr("${g.first.name.substringBefore(' ')} hat dir etwas dagelassen: ${g.second}", "${g.first.name.substringBefore(' ')} left you something: ${g.second}") } ?: "",
             )
         }
-        if (bonus > 0) error = tr("🔥 $streak Tage in Velthar! +$bonus Münzen.", "🔥 $streak days in Velthar! +$bonus coins.")
+        if (bonus > 0) celebrate("🔥", tr("$streak Tage in Velthar! +$bonus Münzen", "$streak days in Velthar! +$bonus coins"), Sfx.COIN, big = true)
     }
 
     private fun dayLabel() = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
@@ -131,6 +140,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 prefs = it.prefs.copy(answers = it.prefs.answers + mapOf(q1 to a1, q2 to a2).filterValues { v -> v.isNotBlank() }),
             )
         }
+        celebrate("🪙", tr("+20 Münzen · Pip merkt sich das", "+20 coins · Pip will remember"), Sfx.COIN)
+    }
+
+    /** Profile XP with a celebration when a new level is reached. */
+    private fun gainXp(p: Profile, amount: Int): Profile {
+        val after = p.copy(xp = p.xp + amount)
+        if (after.level > p.level) viewModelScope.launch {
+            celebrate("⭐", tr("Stufe ${after.level} erreicht! +25 Münzen", "Level ${after.level} reached! +25 coins"), Sfx.LEVEL_UP, big = true)
+        }
+        return if (after.level > p.level) after.copy(coins = after.coins + 25) else after
     }
 
     /** "Chat-Stop": free daily messages, then 2 coins per message. Returns false if blocked. */
@@ -567,6 +586,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun character(id: String) = profile.characters.firstOrNull { it.id == id }
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
+    /** What the player is called: their character's name, else the name they gave in the setup. */
+    val playerName: String? get() = playerCharacter?.name?.takeIf { it.isNotBlank() } ?: profile.name.takeIf { it.isNotBlank() && it != "Spieler" }
 
     /** "Automatisch erstellen": Claude fills the character sheet from a short idea. */
     fun autoCreateCharacter(idea: String, onDone: (Character) -> Unit) = viewModelScope.launch {
@@ -663,20 +684,61 @@ ${Prompts.contentRules(profile.filters)}
         if (busy != null || !spendMessage()) return
         val chat = chatFor(charId)
         val history = chat.messages + ChatMessage("user", text)
-        saveChat(chat.copy(messages = history))
+        saveChat(chat.copy(messages = history, ideas = emptyList()))
+        sfx(Sfx.SEND)
+        replyAsCompanion(c, history, text)
+    }
+
+    /**
+     * "Another answer": the last reply goes, its heart change is undone, and the character answers the
+     * same message again. Only for replies that didn't move items, milestones or facts (those stay real).
+     */
+    fun canReroll(charId: String): Boolean {
+        val last = chatFor(charId).messages.lastOrNull() ?: return false
+        return last.role == "assistant" && last.gained.isEmpty() && last.lost.isEmpty() && last.meGained.isEmpty() &&
+            last.meLost.isEmpty() && last.milestone == null && chatFor(charId).messages.any { it.role == "user" }
+    }
+    fun rerollCompanion(charId: String) {
+        val c = character(charId) ?: return
+        if (busy != null || !canReroll(charId) || !spendMessage()) return
+        val chat = chatFor(charId)
+        val last = chat.messages.last()
+        val history = chat.messages.dropLast(1)
+        saveChat(chat.copy(messages = history, ideas = emptyList()))
+        val undone = c.copy(affection = (c.affection - last.affection).coerceIn(-100, 100))
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) undone else it }) }
+        replyAsCompanion(undone, history, history.lastOrNull { it.role == "user" }?.text.orEmpty())
+    }
+
+    private fun replyAsCompanion(c: Character, history: List<ChatMessage>, userText: String) {
+        val charId = c.id
+        val chat = chatFor(charId)
+        typingFor = charId
         viewModelScope.launch {
             try {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
-                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)")
-                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }, maxTokens)
-                val parsed = OutputParser.parse(raw)
+                // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
+                // plus a note when the message claims things that aren't there.
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
+                    " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
+                    Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
+                    Prompts.chatReminder(c.name, playerName))
+                val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }
+                var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
+                // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
+                if (outOfCharacter(parsed.text)) runCatching {
+                    OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
+                }.getOrNull()?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(c.name, parsed.text, chatId = charId)
                 if (data.settings.autoRead) speak(c, parsed.text)
                 val before = character(charId)?.items.orEmpty()
-                val after = parsed.inventory
                 val myBefore = profile.bag
-                val myAfter = parsed.playerInventory
+                // The model's bookkeeping is checked before anything is saved (phantom gifts, items in two bags).
+                // The model forgot to book a real gift that the reply clearly accepts: book it.
+                val inferred = if (parsed.inventory == null && parsed.playerInventory == null) Claims.inferredGift(userText, parsed.text, myBefore) else null
+                val (after, myAfter) = if (inferred != null) (before + inferred) to (myBefore - inferred)
+                    else Items.reconcile(before, parsed.inventory, myBefore, parsed.playerInventory, userText, parsed.text)
                 val gained = after?.let { Items.added(before, it) }.orEmpty()
                 val meGained = myAfter?.let { Items.added(myBefore, it) }.orEmpty()
                 val meLost = myAfter?.let { Items.removed(myBefore, it) }.orEmpty()
@@ -684,30 +746,32 @@ ${Prompts.contentRules(profile.filters)}
                 val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
                 val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
                     gained = gained, lost = after?.let { Items.removed(before, it) }.orEmpty(),
-                    meGained = meGained, meLost = meLost, milestone = milestone)
+                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta)
                 // Where items came from, so gifts carry their story.
                 val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
                 val first = c.name.substringBefore(' ')
                 val myNotes = meGained.associateWith { tr("von $first · $day", "from $first · $day") }
                 val theirNotes = gained.associateWith { g -> if (meLost.any { Items.same(it, g) }) tr("von dir · $day", "from you · $day") else tr("gefunden · $day", "found · $day") }
-                if (milestone != null && milestone.startsWith("Geheimnis", true) && data.settings.notifyCompanions)
-                    Notify.show(getApplication(), Notify.CH_REPLY, 4500 + (charId.hashCode() and 0xfff), "🔓 ${c.name}", milestone, charId, null)
-                saveChat(chatFor(charId).copy(messages = all))
+                val secret = milestone != null && milestone.startsWith("Geheimnis", true)
+                if (secret && data.settings.notifyCompanions)
+                    Notify.show(getApplication(), Notify.CH_REPLY, 4500 + (charId.hashCode() and 0xfff), "🔓 ${c.name}", milestone!!, charId, null)
+                saveChat(chatFor(charId).copy(messages = all, ideas = parsed.ideas))
                 val cur = chatFor(charId)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n ->
                     saveChat(chatFor(charId).copy(summary = sum, summarizedCount = n))
                 }
+                val oldAffection = character(charId)?.affection ?: c.affection
+                val newAffection = (oldAffection + parsed.affectionDelta).coerceIn(-100, 100)
                 updateProfile { p ->
-                    p.copy(
-                        xp = p.xp + 2,
-                        inventory = parsed.playerInventory ?: p.inventory,
+                    gainXp(p, 2).copy(
+                        inventory = myAfter ?: p.inventory,
                         // Notes only for things still in the bag, so the save doesn't grow forever.
-                        itemNotes = Items.carryNotes(p.itemNotes, parsed.playerInventory ?: p.bag) + myNotes,
+                        itemNotes = Items.carryNotes(p.itemNotes, myAfter ?: p.bag) + myNotes,
                         characters = p.characters.map {
                             if (it.id == charId) it.copy(
-                                affection = (it.affection + parsed.affectionDelta).coerceIn(-100, 100),
-                                inventory = parsed.inventory ?: it.inventory,
-                                itemNotes = Items.carryNotes(it.itemNotes, parsed.inventory ?: it.items) + theirNotes,
+                                affection = newAffection,
+                                inventory = after ?: it.inventory,
+                                itemNotes = Items.carryNotes(it.itemNotes, after ?: it.items) + theirNotes,
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
@@ -715,7 +779,20 @@ ${Prompts.contentRules(profile.filters)}
                         },
                     )
                 }
+                // Feedback: one sound per reply, the most meaningful one wins.
+                val stageUp = Prompts.stageOf(newAffection) > Prompts.stageOf(oldAffection)
+                val stageDown = Prompts.stageOf(newAffection) < Prompts.stageOf(oldAffection)
+                when {
+                    secret -> sfx(Sfx.SECRET)
+                    stageUp -> celebrate(Prompts.stageEmoji(newAffection), tr("$first und du: ", "$first and you: ") + Prompts.stageName(newAffection, profile.filters.romance), Sfx.MILESTONE, big = true)
+                    milestone != null -> sfx(Sfx.MILESTONE)
+                    gained.isNotEmpty() || meGained.isNotEmpty() -> sfx(Sfx.ITEM)
+                    stageDown || parsed.affectionDelta <= -2 -> sfx(Sfx.COOLER)
+                    parsed.affectionDelta >= 2 -> sfx(Sfx.WARMER)
+                    else -> sfx(Sfx.RECEIVE)
+                }
             } catch (e: Exception) { error = e.message }
+            typingFor = null
             busy = null
         }
     }
@@ -741,6 +818,7 @@ ${Prompts.contentRules(profile.filters)}
         if (members.isEmpty() || busy != null || !spendMessage()) return
         val history = g.messages + ChatMessage("user", text)
         saveGroup(g.copy(messages = history))
+        sfx(Sfx.SEND)
         viewModelScope.launch {
             busy = tr("Am Feuer wird geredet …", "Talk around the fire …")
             try {
@@ -758,9 +836,10 @@ ${Prompts.contentRules(profile.filters)}
                 saveGroup(cur.copy(messages = all))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.substringBefore(' ')}: ${it.text}") }
                 if (data.settings.autoRead) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text) }
+                sfx(Sfx.RECEIVE)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
                 updateProfile { p ->
-                    p.copy(xp = p.xp + 2, characters = p.characters.map { ch ->
+                    gainXp(p, 2).copy(characters = p.characters.map { ch ->
                         val d = r.bond.entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
                         if (d != null && ch.id in g.memberIds) ch.copy(affection = (ch.affection + d).coerceIn(-100, 100)) else ch
                     })
@@ -838,6 +917,7 @@ ${Prompts.contentRules(profile.filters)}
         // One greeting per absence: never again until the player has written something since.
         if (away < 6 * 3_600_000L || chat.greetedAt > lastUser || busy != null || !anyProviderReady) return
         saveChat(chat.copy(greetedAt = System.currentTimeMillis()))
+        typingFor = charId
         viewModelScope.launch {
             busy = tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …")
             try {
@@ -853,10 +933,12 @@ ${Prompts.contentRules(profile.filters)}
                 val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 300, dyn)))
                 if (parsed.text.isNotBlank()) {
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name)))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name), ideas = parsed.ideas))
+                    sfx(Sfx.RECEIVE)
                     parsed.later?.let { l -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = l) else it }) } }
                 }
             } catch (_: Exception) { }   // a missed greeting is not worth an error dialog
+            typingFor = null
             busy = null
         }
     }
@@ -888,6 +970,7 @@ ${Prompts.contentRules(profile.filters)}
         if (busy != null || !spendMessage()) return
         val history = s.messages + ChatMessage("user", action)
         saveStory(s.copy(messages = history, options = emptyList(), lastPlayed = System.currentTimeMillis()))
+        if (!action.startsWith("(")) sfx(Sfx.CHOICE)
         viewModelScope.launch {
             try {
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
@@ -901,10 +984,17 @@ ${Prompts.contentRules(profile.filters)}
                 )) +
                     " | FÄHIGKEITEN: " + Skills.summary(profile.skills) +
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
+                    Claims.missing(action, s.state.inventory, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
+                        ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
+                    Prompts.STORY_REMINDER +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
-                val raw = pipeline().run(sys, dyn, ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, maxTokens)
-                val parsed = OutputParser.parse(raw, s.state)
+                val window = ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }
+                var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), s.state)
+                // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
+                if (outOfCharacter(parsed.text)) runCatching {
+                    OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens), s.state)
+                }.getOrNull()?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 // XP with diminishing returns: practising the same skill turn after turn teaches less and less.
@@ -918,7 +1008,7 @@ ${Prompts.contentRules(profile.filters)}
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }),
-                    options = parsed.options.take(3),
+                    options = parsed.options.take(4),
                     state = (parsed.state ?: cur.state).copy(recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
                 ))
                 story(storyId)?.let { st ->
@@ -928,8 +1018,16 @@ ${Prompts.contentRules(profile.filters)}
                 }
                 var skills = profile.skills
                 granted.forEach { (k, v) -> skills = Skills.addXp(skills, k, s.worldId, v) }
+                val levelled = skills.filter { n -> n.level > (profile.skills.firstOrNull { it.skill == n.skill && it.world == n.world }?.level ?: 0) }
+                when {
+                    levelled.isNotEmpty() -> celebrate("✨", levelled.joinToString { tr("${it.skill} Stufe ${it.level}", "${it.skill} level ${it.level}") }, Sfx.LEVEL_UP, big = true)
+                    parsed.storyMilestones.isNotEmpty() -> sfx(Sfx.MILESTONE)
+                    parsed.bond.values.any { it >= 2 } -> sfx(Sfx.WARMER)
+                    parsed.bond.values.any { it <= -2 } -> sfx(Sfx.COOLER)
+                    else -> sfx(Sfx.PAGE)
+                }
                 updateProfile { p ->
-                    p.copy(skills = skills, xp = p.xp + 3, characters = p.characters.map { ch ->
+                    gainXp(p, 3).copy(skills = skills, characters = p.characters.map { ch ->
                         if (ch.id !in s.companionIds) return@map ch
                         // Model keys are names; accept "Pim" for "Pim" and "Ysolde" for "Ysolde Rabenhain".
                         fun <T> Map<String, T>.forChar() = entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
@@ -1009,10 +1107,11 @@ ${Prompts.contentRules(profile.filters)}
         val correct = q.items.zip(answers).count { (item, a) -> norm(a).isNotEmpty() && (norm(a) == norm(item.second) || norm(item.second).contains(norm(a)) && norm(a).length > 3) }
         updateProfile {
             it.copy(
-                coins = it.coins + correct * 6, xp = it.xp + correct * 4,
+                coins = it.coins + correct * 6,
                 skills = Skills.addXp(it.skills, skill, "lernen", if (correct >= 4) 10 else correct * 2),
-            )
+            ).let { p -> gainXp(p, correct * 4) }
         }
+        if (correct > 0) sfx(Sfx.COIN)
         return correct
     }
 

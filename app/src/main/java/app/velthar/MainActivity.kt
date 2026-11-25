@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     else AppNav(vm)
                 }
                 DownloadChoiceDialog(vm)
+                CelebrationToast(vm)
                 vm.error?.let { msg ->
                     AlertDialog(
                         onDismissRequest = { vm.error = null },

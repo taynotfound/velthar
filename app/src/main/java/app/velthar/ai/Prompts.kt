@@ -180,6 +180,8 @@ BINDUNG WIRKT IN DER STORY:
 - Taten in der Story verändern die Bindung: Setze im state "bond" ({"Name": -3..+3}) für Begleiter, deren Bindung sich durch diese Szene spürbar ändert (Schutz, Verrat, Lob, Ignorieren ihrer Werte), und "milestones" ({"Name":"kurzer Titel"}) für echte Meilensteine. Selten und begründet.
 """.trim()
 
+    private const val ENCHANT_RULES = """VERZAUBERUNGEN: Ein Gegenstand kann verzaubert sein; das steht im Namen: "Dolch (✦ Frostbiss: Wunden gefrieren)". Diesen Zusatz beim Auflisten IMMER exakt mitschreiben. Verzauberungen sind selten und haben ihren Preis: Sie entstehen nur durch Verzauberer/Runenkundige (gegen Gold, Gefallen oder Material), Rituale, Funde an besonderen Orten oder als Belohnung – nie einfach so. Jede hat eine klare Wirkung UND eine Grenze oder Nebenwirkung (Ladungen, Abkühlzeit, Preis, Laune). Verzaubern ändert den Namen in der Liste; eine verbrauchte oder gebrochene Verzauberung verschwindet wieder aus dem Namen."""
+
     /** Acting craft shared by companion chats and narrated NPCs. */
     private val ACTING = """
 SCHAUSPIEL-REGELN:
@@ -229,6 +231,7 @@ ${romanceCraft(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
 Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, Verletzlichkeit, die erwidert wird); Respektlosigkeit gegenüber Werten, Wunde oder Grenzen der Figur kostet.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
+$ENCHANT_RULES
 ${profile.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->
     "GEMEINSAME ABENTEUER (darauf darf sich ${c.name} beziehen): " + st.joinToString(" | ") { "${it.title}" + (it.state.location.takeIf { l -> l.isNotBlank() }?.let { l -> " – zuletzt in $l" } ?: "") + (it.summary.takeIf { s -> s.isNotBlank() }?.let { s -> ": " + s.take(200) } ?: "") }
 } ?: ""}
@@ -291,6 +294,7 @@ ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile) }}
 ${if (companions.isEmpty()) "" else BOND_RULES}
 ${villageSummary ?: ""}
+$ENCHANT_RULES
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 ERZÄHLHANDWERK:

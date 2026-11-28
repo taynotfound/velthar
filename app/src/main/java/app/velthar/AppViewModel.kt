@@ -624,7 +624,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val companions = (templateIds.mapNotNull { Templates.companion(it) }.map { adoptTemplate(it).id } + ownIds).distinct()
         var villageId: String? = null
         if (withVillage && t.village != null) {
-            val v = VillageGenerator.generate(System.nanoTime(), Morality.valueOf(t.village))
+            val v = VillageGenerator.generate(System.nanoTime(), Morality.valueOf(t.village), avoidNames = profile.villages.map { it.name }.toSet())
             updateProfile { it.copy(villages = it.villages + v) }
             villageId = v.id
         }
@@ -1266,7 +1266,7 @@ ${Prompts.contentRules(profile.filters)}
 
     // ---------------------------------------------------------------- villages & worlds
     fun generateVillage(morality: Morality, seed: Long = System.nanoTime()) =
-        updateProfile { it.copy(villages = it.villages + VillageGenerator.generate(seed, morality)) }
+        updateProfile { it.copy(villages = it.villages + VillageGenerator.generate(seed, morality, avoidNames = it.villages.map { v -> v.name }.toSet())) }
     fun deleteVillage(id: String) = updateProfile { it.copy(villages = it.villages.filterNot { v -> v.id == id }) }
     fun saveWorld(w: World) = updateProfile { p -> p.copy(worlds = p.worlds.filterNot { it.id == w.id } + w) }
 

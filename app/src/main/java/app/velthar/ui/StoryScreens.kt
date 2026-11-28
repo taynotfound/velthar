@@ -174,9 +174,9 @@ private fun StatePanel(s: Story, companions: List<Character>) {
             }
             listOf(st.location, st.time, st.weather).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Text("📍 " + it.joinToString(" · ")) }
             Text("❤ ${st.health} · ${st.gold} Gold")
-            if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString()}", "Inventory: ${st.inventory.joinToString()}"), style = MaterialTheme.typography.bodySmall)
+            if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString { itemLabel(it) }}", "Inventory: ${st.inventory.joinToString { itemLabel(it) }}"), style = MaterialTheme.typography.bodySmall)
             companions.filter { it.items.isNotEmpty() }.forEach { c ->
-                Text("🎒 ${c.name.substringBefore(' ')}  " + c.items.joinToString("  ") { itemEmoji(it) + " " + it }, style = MaterialTheme.typography.bodySmall)
+                Text("🎒 ${c.name.substringBefore(' ')}  " + c.items.joinToString("  ") { itemEmoji(it) + " " + itemLabel(it) }, style = MaterialTheme.typography.bodySmall)
             }
             if (st.reputation.isNotEmpty()) {
                 Text(tr("Ruf", "Reputation"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))

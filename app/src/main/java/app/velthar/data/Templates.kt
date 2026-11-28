@@ -52,17 +52,17 @@ object Templates {
     )
 
     private val START_ITEMS get() = mapOf(
-        "ysolde" to listOf(tr("Runenkreide", "Rune chalk"), tr("Tintenfass mit Rabenfeder", "Inkwell with raven quill"), tr("Notizbuch voller halber Formeln", "Notebook full of half-finished formulas")),
+        "ysolde" to listOf(tr("Runenkreide (✦ Wahrschrift: was damit geschrieben wird, kann nicht lügen – drei Striche übrig)", "Rune chalk (✦ True script: what's written with it cannot lie – three strokes left)"), tr("Tintenfass mit Rabenfeder", "Inkwell with raven quill"), tr("Notizbuch voller halber Formeln", "Notebook full of half-finished formulas")),
         "brann" to listOf(tr("Langbogen und 12 Pfeile", "Longbow and 12 arrows"), tr("Jagdmesser", "Hunting knife"), tr("Feuerstein", "Flint"), tr("Dörrfleisch", "Dried meat")),
-        "mirelle" to listOf(tr("Karte zur versunkenen Schatzkammer", "Map to the sunken treasury"), tr("Dietriche", "Lockpicks"), tr("Gezinkte Würfel", "Loaded dice"), tr("Fläschchen Rum", "Flask of rum")),
+        "mirelle" to listOf(tr("Karte zur versunkenen Schatzkammer", "Map to the sunken treasury"), tr("Dietriche", "Lockpicks"), tr("Gezinkte Würfel (✦ Glücksbann: fallen einmal am Tag, wie man will – danach einen Tag Pech)", "Loaded dice (✦ Luck hex: once a day they fall as you wish – then a day of bad luck)"), tr("Fläschchen Rum", "Flask of rum")),
         "kaelen" to listOf(tr("Versiegelter Brief", "Sealed letter"), tr("Chiffrierscheibe", "Cipher wheel"), tr("Feiner Degen", "Fine rapier")),
-        "pim" to listOf(tr("Tasche voller Knöpfe", "Pouch full of buttons"), tr("Glänzender Messinglöffel", "Shiny brass spoon"), tr("Drei kandierte Käfer", "Three candied beetles"), tr("Ein Ring, der niemandem gehört (sagt Pim)", "A ring that belongs to nobody (says Pim)")),
+        "pim" to listOf(tr("Tasche voller Knöpfe", "Pouch full of buttons"), tr("Glänzender Messinglöffel", "Shiny brass spoon"), tr("Drei kandierte Käfer", "Three candied beetles"), tr("Ein Ring, der niemandem gehört (sagt Pim) (✦ Heimweh: zieht leise zu seinem wahren Besitzer)", "A ring that belongs to nobody (says Pim) (✦ Homesick: tugs gently toward its true owner)")),
         "dagny" to listOf(tr("Breitschwert", "Broadsword"), tr("Rundschild", "Round shield"), tr("Horn mit Met", "Horn of mead")),
         "sorrel" to listOf(tr("Kräuterbeutel", "Herb pouch"), tr("Verbandszeug", "Bandages"), tr("Heilsalbe", "Healing salve"), tr("Honigkuchen", "Honey cake")),
         "aurel" to listOf(tr("Siegelring", "Signet ring"), tr("Diplomatenpass", "Diplomatic pass"), tr("Kleine Glocke aus Silber", "Small silver bell")),
         "vex" to listOf(tr("Vertrag mit sehr kleinem Kleingedruckten", "Contract with very small print"), tr("Schreibfeder aus Obsidian", "Obsidian quill")),
         "juna" to listOf(tr("Laute", "Lute"), tr("Liederbuch", "Songbook"), tr("Ein paar Kupfermünzen", "A few copper coins")),
-        "harrik" to listOf(tr("Schmiedehammer", "Smithing hammer"), tr("Runenmeißel", "Rune chisel"), tr("Pfeife und Tabak", "Pipe and tobacco")),
+        "harrik" to listOf(tr("Schmiedehammer", "Smithing hammer"), tr("Runenmeißel (✦ Bindung: kann eine Verzauberung in Metall schlagen – braucht einen Tag und Silber)", "Rune chisel (✦ Binding: can carve an enchantment into metal – takes a day and silver)"), tr("Pfeife und Tabak", "Pipe and tobacco")),
     )
 
     /** Getters: re-read on every access so the texts follow the app language. */

@@ -295,6 +295,23 @@ data class AppData(
  * Compares inventories the way a person would: models rephrase item names between turns
  * ("Ein Ring, der niemandem gehört (sagt Pim)" → "Ein Ring, der niemandem gehört"), which is not a trade.
  */
+/**
+ * Enchantments live in the item name: "Dolch (✦ Frostbiss: Wunden gefrieren)". Plain text, so every bag,
+ * trade and save keeps working, and the narrator only has to copy the name. The ✦ part is ignored when
+ * matching items (Items.same), so "Dolch" and the enchanted dagger are still the same thing.
+ */
+object Enchant {
+    data class Info(val base: String, val name: String, val effect: String)
+    private val RX = Regex("\\(\\s*✦(.*)\\)\\s*$")
+    fun of(item: String): Info? {
+        val m = RX.find(item) ?: return null
+        val inner = m.groupValues[1].trim()
+        return Info(item.substring(0, m.range.first).trim(), inner.substringBefore(':').trim(), inner.substringAfter(':', "").trim())
+    }
+    fun base(item: String) = of(item)?.base ?: item
+    fun make(base: String, name: String, effect: String) = "$base (✦ $name: $effect)"
+}
+
 object Items {
     private fun norm(s: String) = s.lowercase().replace(Regex("\\(.*?\\)"), " ").replace(Regex("[^\\p{L}\\p{N} ]"), " ")
         .split(' ').filter { it.length > 2 && it !in STOP }.toSet()

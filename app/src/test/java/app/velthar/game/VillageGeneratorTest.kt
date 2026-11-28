@@ -118,4 +118,25 @@ OPTION: Zurücklächeln
         assertEquals(listOf("Messinglöffel"), app.velthar.data.Items.added(before, after + "Messinglöffel"))
         assertEquals(listOf("Tasche voller Knöpfe"), app.velthar.data.Items.removed(before, after.drop(1)))
     }
+
+    @Test fun villageNamesVaryAndAvoidExistingOnes() {
+        val names = mutableSetOf<String>()
+        repeat(12) { i -> names += VillageGenerator.generate(1000L + i, Morality.NEUTRAL, avoidNames = names.toSet()).name }
+        assertEquals(12, names.size)
+        assertEquals(12, names.map { it.take(5) }.toSet().size)        // no "Krähental" next to "Krähengrund"
+    }
+
+    @Test fun villagesHaveCharacterAndAnEnchanter() {
+        val v = VillageGenerator.generate(7L, Morality.NEUTRAL, populationOverride = 200)
+        assertTrue(v.landmark.isNotBlank() && v.trouble.isNotBlank() && v.rumors.size == 4)
+        assertTrue(v.npcs.any { it.role == "Verzauberer" && it.forSale.all { s -> s.contains("✦") } })
+        assertTrue(VillageGenerator.summarize(v).contains("Gerüchte"))
+    }
+
+    @Test fun enchantmentsParseAndDontBreakMatching() {
+        val e = app.velthar.data.Enchant.of("Dolch (✦ Frostbiss: Wunden gefrieren (3 Ladungen))")!!
+        assertEquals("Dolch", e.base); assertEquals("Frostbiss", e.name); assertEquals("Wunden gefrieren (3 Ladungen)", e.effect)
+        assertEquals(null, app.velthar.data.Enchant.of("Seil (15 m)"))
+        assertTrue(app.velthar.data.Items.same("Dolch", "Dolch (✦ Frostbiss: Wunden gefrieren)"))
+    }
 }

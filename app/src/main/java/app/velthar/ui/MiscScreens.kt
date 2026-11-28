@@ -44,6 +44,8 @@ fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(v.name, fontWeight = FontWeight.SemiBold)
                             Text(tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label} · ${v.quests.size} Quests", "${v.population} residents · ${Morality.valueOf(v.morality).label} · ${v.quests.size} quests"), style = MaterialTheme.typography.bodySmall)
+                            if (v.landmark.isNotBlank()) Text("🏛️ " + v.landmark, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         IconButton({ vm.deleteVillage(v.id) }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
                     }
@@ -62,6 +64,32 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     Scaffolded(v.name, back) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             item {
+                // What makes this place itself – the narrator gets the same, plus which rumors are true.
+                if (v.landmark.isNotBlank()) ElevatedCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = MaterialTheme.shapes.extraLarge) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        @Composable fun line(icon: String, title: String, text: String) = Row {
+                            Text(icon, Modifier.width(28.dp)); Column { Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); Text(text, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                        line("🏛️", tr("Wahrzeichen", "Landmark"), v.landmark)
+                        line("🎎", tr("Brauch", "Custom"), v.custom)
+                        line("🍲", tr("Spezialität", "Local dish"), v.specialty)
+                        line("📖", tr("Legende", "Legend"), v.legend)
+                        line("⚠️", tr("Aktuelle Sorge", "Current trouble"), v.trouble)
+                        v.leaderId?.let { id -> byId[id] }?.let { line("👑", tr("Dorfvorsteher", "Village head"), "${it.name} (${it.role}, ${it.age})") }
+                    }
+                }
+                if (v.rumors.isNotEmpty()) {
+                    SectionTitle(tr("Gerüchte", "Rumors"))
+                    Text(tr("Antippen, um nachzusehen, ob es stimmt (Spoiler!).", "Tap to check whether it's true (spoiler!)."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    v.rumors.forEach { ru ->
+                        var shown by remember { mutableStateOf(false) }
+                        Row(Modifier.fillMaxWidth().clickable { shown = !shown }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("🗣️ „${ru.text}“", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(if (!shown) "?" else if (ru.isTrue) tr("wahr", "true") else tr("gelogen", "false"), style = MaterialTheme.typography.labelLarge,
+                                color = if (!shown) MaterialTheme.colorScheme.onSurfaceVariant else if (ru.isTrue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
                 Text(tr("Orte: ", "Places: ") + v.venues.groupingBy { it }.eachCount().entries.joinToString { "${it.value}× ${it.key}" }, style = MaterialTheme.typography.bodySmall)
                 Text(tr("Rollen: ", "Roles: ") + v.counts.entries.joinToString { "${it.key} ${it.value}" }, style = MaterialTheme.typography.bodySmall)
                 SectionTitle("Quests")

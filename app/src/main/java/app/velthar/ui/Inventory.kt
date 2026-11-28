@@ -60,9 +60,12 @@ private val NUMBER_WORDS = mapOf(
 )
 
 fun itemEmoji(name: String): String {
-    val n = name.lowercase()
+    val n = app.velthar.data.Enchant.base(name).lowercase()   // "(✦ Feuerbiss …)" mustn't turn a dagger into a flame
     return ITEM_ICONS.firstOrNull { (keys, _) -> keys.any { it in n } }?.second ?: "✨"
 }
+
+/** Short label for lists and pills: "Dolch ✦ Frostbiss" instead of the whole effect text. */
+fun itemLabel(item: String) = app.velthar.data.Enchant.of(item)?.let { "${it.base} ✦ ${it.name}" } ?: item
 
 private fun isShiny(name: String) = name.lowercase().let { n -> SHINY_WORDS.any { it in n } }
 
@@ -83,7 +86,9 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
     var showNote by remember { mutableStateOf(false) }
     val seed = visualSeed(name)
     val (container, onContainer) = accentPair(seed)
-    val shiny = isShiny(name)
+    val ench = app.velthar.data.Enchant.of(name)
+    val title = ench?.base ?: name
+    val shiny = ench != null || isShiny(name)
     val count = itemCount(name)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -109,7 +114,7 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
             Modifier
                 .clickable(remember { MutableInteractionSource() }, null) {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    if (note != null) showNote = !showNote
+                    if (note != null || ench != null) showNote = !showNote
                     scope.launch {
                         wiggle.snapTo(0f)
                         wiggle.animateTo(0f, keyframes { durationMillis = 420; 14f at 70; -11f at 160; 7f at 250; -3f at 340 })
@@ -120,7 +125,7 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
         ) {
             Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
                 if (shiny) {
-                    val gold = Color(0xFFFFD36E)
+                    val gold = if (ench != null) Color(0xFFB98CFF) else Color(0xFFFFD36E)   // enchanted: violet glow
                     Box(
                         Modifier.matchParentSize().graphicsLayer { rotationZ = -spin * 1.6f; alpha = glow }
                             .clip(MaterialShapes.SoftBurst.toShape())
@@ -136,6 +141,13 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
                     itemEmoji(name), fontSize = 28.sp,
                     modifier = Modifier.graphicsLayer { rotationZ = wiggle.value; translationY = bob * density },
                 )
+                if (ench != null) {
+                    Surface(
+                        Modifier.align(Alignment.TopStart).offset(x = (-2).dp, y = (-2).dp),
+                        shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary,
+                    ) { Text("✦", Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                }
                 if (count != null) {
                     Surface(
                         Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp),
@@ -146,10 +158,18 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                name, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2,
                 color = if (shiny) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
             )
+            if (ench != null) {
+                Text("✦ " + ench.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    color = Color(0xFFB98CFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (ench.effect.isNotBlank()) androidx.compose.animation.AnimatedVisibility(showNote) {
+                    Text(ench.effect, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            }
             if (note != null) {
                 androidx.compose.animation.AnimatedVisibility(showNote) {
                     Text("📜 $note", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall,
@@ -300,7 +320,7 @@ private fun ChangePill(owner: String?, sign: String, item: String, bg: Color, fg
             }
             Spacer(Modifier.width(6.dp))
             if (owner != null) Text("$owner ", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Text("$sign $item", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$sign ${itemLabel(item)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

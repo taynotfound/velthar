@@ -12,6 +12,10 @@ let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
     const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization });
+    if (body.model === 'think/model:free' && body.reasoning?.enabled === false) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.' } }));
+    }
     const sys = body.messages[0]?.content || '';
     const content = sys.includes('You review user-made characters') ? moderation : 'Hallo aus dem Mock.';
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -32,8 +36,8 @@ test.before(async () => {
   await new Promise(r => mock.listen(0, r));
   Object.assign(process.env, {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
-    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model',
-    DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model',
+    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free',
+    DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model:free',
   });
   const { server } = require('../server.js');
   await new Promise(r => server.listening ? r() : server.once('listening', r));
@@ -52,14 +56,25 @@ test('chat proxy keeps the key server-side and picks the model', async () => {
   assert.equal(r.json.choices[0].message.content, 'Hallo aus dem Mock.');
   const sent = seen.at(-1);
   assert.equal(sent.auth, 'Bearer sk-test');
-  assert.equal(sent.body.model, 'free/model');          // unknown model → default
+  assert.equal(sent.body.model, 'free/model:free');          // unknown model → default
   assert.equal(sent.body.max_tokens, 1500);             // capped
   assert.deepEqual(sent.body.reasoning, { enabled: false, exclude: true });
 });
 
 test('image requests use the image model', async () => {
   await call('POST', '/v1/chat/completions', { model: 'velthar', modalities: ['image', 'text'], messages: [{ role: 'user', content: 'paint' }] });
-  assert.equal(seen.at(-1).body.model, 'img/model');
+  assert.equal(seen.at(-1).body.model, 'img/model:free');
+});
+
+test('free only: an allowed but paid model is never used', async () => {
+  await call('POST', '/v1/chat/completions', { model: 'paid/model', messages: [{ role: 'user', content: 'Hi' }] });
+  assert.equal(seen.at(-1).body.model, 'openrouter/free');
+});
+
+test('models that require reasoning are retried with hidden reasoning', async () => {
+  const r = await call('POST', '/v1/chat/completions', { model: 'think/model:free', messages: [{ role: 'user', content: 'Hi' }] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(seen.at(-1).body.reasoning, { exclude: true });
 });
 
 test('chat needs a device id', async () => {

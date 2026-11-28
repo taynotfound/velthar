@@ -190,7 +190,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         Box(Modifier.clickable { hideChat = !hideChat }) { CharacterAvatar(c, 38.dp) }
     }, bottom = {
         Column {
-            if (vm.typingFor != id) BusyBar(vm)
+            BusyBar(vm, compact = vm.typingFor == id)
             if (input.isBlank() && vm.busy == null) IdeaChips(chat.ideas, enabled = vm.busy == null, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,

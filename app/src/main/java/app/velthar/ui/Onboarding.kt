@@ -36,6 +36,7 @@ import app.velthar.data.Character
 import app.velthar.data.Lang
 import app.velthar.data.label
 import app.velthar.data.Preferences
+import app.velthar.data.Identity
 
 /** One page of the walk-through. */
 private class Page(
@@ -263,6 +264,17 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         OutlinedTextField(name, { name = it; save() }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text(tr("Name deiner Figur", "Your character's name")) })
         OutlinedTextField(tag, { tag = it; save() }, Modifier.fillMaxWidth().padding(top = 8.dp), shape = MaterialTheme.shapes.large,
             label = { Text(tr("In einem Satz (optional)", "In one sentence (optional)")) }, placeholder = { Text(tr("z. B. verschuldete Kartografin mit losem Mundwerk", "e.g. indebted cartographer with a loose tongue")) })
+        // So companions address you right and only flirt in a way that fits you.
+        val pr = vm.profile.prefs
+        Text(tr("Geschlecht", "Gender"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 14.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Identity.GENDERS.forEach { (k, l) -> FilterChip(pr.gender == k, { updPrefs { it.copy(gender = k) } }, label = { Text(l) }, shape = MaterialTheme.shapes.medium) }
+        }
+        Text(tr("Fühlt sich hingezogen zu", "Attracted to"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Identity.ATTRACTION.forEach { (k, l) -> FilterChip(pr.attraction == k, { updPrefs { it.copy(attraction = k) } }, label = { Text(l) }, shape = MaterialTheme.shapes.medium) }
+        }
+        Text(tr("Kannst du jederzeit im Profil ändern.", "You can change this any time in your profile."), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     pages += Page("experiences", Icons.Default.Favorite, MaterialShapes.Heart, tr("Was möchtest du erleben?", "What do you want to experience?"),

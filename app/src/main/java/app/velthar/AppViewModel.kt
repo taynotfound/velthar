@@ -17,6 +17,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
+/** Hard limit for one AI reply (the on-phone model on a slow device can otherwise take forever). */
+private const val AI_TIMEOUT_MS = 300_000L
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
 
@@ -34,6 +37,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The chat whose reply is being written (typing bubble). */
     var typingFor by mutableStateOf<String?>(null)
+    /** When the running AI job started (busy bar shows the elapsed time and a cancel button). */
+    var busySince by mutableStateOf(0L)
+        private set
+    private var aiJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Runs one AI reply. Whatever happens (error, early return, cancel, timeout) the busy flag is cleared,
+     * so the app can never get stuck on "Antwort wird geschrieben…" again.
+     */
+    private fun aiLaunch(label: String, typing: String? = null, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
+        busy = label; busySince = System.currentTimeMillis(); typingFor = typing
+        lateinit var job: kotlinx.coroutines.Job
+        job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                kotlinx.coroutines.withTimeout(AI_TIMEOUT_MS) { block() }
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                error = tr("Die KI hat zu lange gebraucht und wurde abgebrochen. Versuch es noch einmal – oder wähle unter System → KI-Anbieter einen schnelleren Anbieter (die Handy-KI ist auf vielen Geräten sehr langsam).",
+                    "The AI took too long and was stopped. Try again – or pick a faster provider under System → AI providers (the on-phone AI is very slow on many devices).")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // cancelled by the player: no error dialog
+            } catch (e: Throwable) {
+                error = e.message ?: e.toString()
+            } finally {
+                if (aiJob === job) { aiJob = null; busy = null; typingFor = null; busySince = 0 }
+            }
+        }
+        aiJob = job
+        job.start()
+    }
+
+    /** Like runCatching, but a cancel or timeout still stops the job. */
+    private inline fun <T> attempt(block: () -> T): T? = try { block() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+
+    /** "Abbrechen" on the busy bar. The request may finish in the background, but its result is dropped. */
+    fun cancelAi() {
+        aiJob?.cancel(); aiJob = null
+        busy = null; typingFor = null; busySince = 0
+    }
 
     val profile: Profile
         get() = data.profiles.firstOrNull { it.id == data.activeProfileId } ?: data.profiles.first()
@@ -168,6 +210,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             apiKey = data.settings.apiKey, model = data.settings.model)
         "local" -> ProviderConfig(enabled = data.settings.providers["local"]?.enabled ?: (data.settings.localModel != null))
         "velthar" -> data.settings.providers["velthar"] ?: ProviderConfig(enabled = true)     // on by default: works without setup
+        // Keyless backup on by default: if our server is down or out of quota, replies still come in seconds
+        // instead of falling through to the (often very slow) on-phone model. Can be switched off.
+        "free" -> data.settings.providers["free"] ?: ProviderConfig(enabled = true)
         else -> data.settings.providers[id] ?: ProviderConfig()
     }
     fun setProviderConfig(id: String, cfg: ProviderConfig) = updateSettings { st ->
@@ -209,7 +254,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         var order = providerOrder
         if (skipLocal) order = order - "local"
         else if (localReady && role in localRoles) order = listOf("local") + (order - "local")
-        return ProviderRouter(order.mapNotNull { buildProvider(it, cheapClaude = role != Role.MAIN) }, data.settings.fallback)
+        return ProviderRouter(order.mapNotNull { buildProvider(it, cheapClaude = role != Role.MAIN) }, data.settings.fallback).also { r ->
+            // A main reply on the phone is slow on most devices: say so instead of looking frozen.
+            if (role == Role.MAIN) r.onTry = { p ->
+                if (p.id == "local" && busy != null) busy = tr("Die Handy-KI schreibt (offline) – das kann 1–3 Minuten dauern …", "The on-phone AI is writing (offline) – this can take 1–3 minutes …")
+            }
+        }
     }
     val anyProviderReady: Boolean get() = providerOrder.any { buildProvider(it, false) != null }
 
@@ -569,8 +619,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Creates a story from a scenario template; optionally brings the recommended companions and a fitting village. */
-    fun startStoryFromTemplate(t: StoryTemplate, bringCompanions: Boolean, withVillage: Boolean): String {
-        val companions = if (bringCompanions) t.companions.mapNotNull { Templates.companion(it) }.map { adoptTemplate(it).id } else emptyList()
+    fun startStoryFromTemplate(t: StoryTemplate, templateIds: List<String>, ownIds: List<String>, withVillage: Boolean): String {
+        // Recommended template companions are adopted on the way; own companions (Pim, …) come as they are.
+        val companions = (templateIds.mapNotNull { Templates.companion(it) }.map { adoptTemplate(it).id } + ownIds).distinct()
         var villageId: String? = null
         if (withVillage && t.village != null) {
             val v = VillageGenerator.generate(System.nanoTime(), Morality.valueOf(t.village))
@@ -579,7 +630,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = companions, villageId = villageId)
         createStory(s)
-        storyAction(s.id, tr("(Starte die erste Szene. Bietet das Szenario Rollen an, lass mich zuerst meine Rolle wählen.)", "(Start the first scene. If the scenario offers roles, let me choose my role first.)"))
+        // If another reply is still running, the story screen starts the scene once the AI is free.
+        storyAction(s.id, storyStart(s), charge = false)
         return s.id
     }
 
@@ -842,22 +894,21 @@ ${Prompts.contentRules(profile.filters)}
     private fun replyAsCompanion(c: Character, history: List<ChatMessage>, userText: String, nudge: ChatMessage? = null) {
         val charId = c.id
         val chat = chatFor(charId)
-        typingFor = charId
-        viewModelScope.launch {
-            try {
+        aiLaunch(tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …"), typing = charId) {
+            run {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
                 // plus a note when the message claims things that aren't there.
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
-                if (outOfCharacter(parsed.text)) runCatching {
+                if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
-                }.getOrNull()?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(c.name, parsed.text, chatId = charId)
                 if (data.settings.autoRead) speak(c, parsed.text)
@@ -920,9 +971,7 @@ ${Prompts.contentRules(profile.filters)}
                     parsed.affectionDelta >= 2 -> sfx(Sfx.WARMER)
                     else -> sfx(Sfx.RECEIVE)
                 }
-            } catch (e: Exception) { error = e.message }
-            typingFor = null
-            busy = null
+            }
         }
     }
 
@@ -948,9 +997,8 @@ ${Prompts.contentRules(profile.filters)}
         val history = g.messages + ChatMessage("user", text)
         saveGroup(g.copy(messages = history))
         sfx(Sfx.SEND)
-        viewModelScope.launch {
-            busy = tr("Am Feuer wird geredet …", "Talk around the fire …")
-            try {
+        aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …")) {
+            run {
                 val sys = Prompts.groupSystem(members, profile, playerCharacter)
                 // The model needs to know who said what: speaker names go into the transcript.
                 val transcript = ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }
@@ -960,7 +1008,7 @@ ${Prompts.contentRules(profile.filters)}
                 noteProvider()
                 val now = System.currentTimeMillis()
                 val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", l.text, speaker = l.speaker, time = now + i) }
-                val cur = group(groupId) ?: return@launch
+                val cur = group(groupId) ?: return@aiLaunch
                 val all = cur.messages + replies
                 saveGroup(cur.copy(messages = all))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.substringBefore(' ')}: ${it.text}") }
@@ -973,8 +1021,7 @@ ${Prompts.contentRules(profile.filters)}
                         if (d != null && ch.id in g.memberIds) ch.copy(affection = (ch.affection + d).coerceIn(-100, 100)) else ch
                     })
                 }
-            } catch (e: Exception) { error = e.message }
-            busy = null
+            }
         }
     }
 
@@ -1049,9 +1096,7 @@ ${Prompts.contentRules(profile.filters)}
         // One greeting per absence: never again until the player has written something since.
         if (away < 6 * 3_600_000L || chat.greetedAt > lastUser || busy != null || !anyProviderReady) return
         saveChat(chat.copy(greetedAt = System.currentTimeMillis()))
-        typingFor = charId
-        viewModelScope.launch {
-            busy = tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …")
+        aiLaunch(tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …"), typing = charId) {
             try {
                 val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
                 val daypart = when (hour) { in 5..10 -> "Morgen"; in 11..13 -> "Mittag"; in 14..17 -> "Nachmittag"; in 18..22 -> "Abend"; else -> "späte Nacht" }
@@ -1069,9 +1114,8 @@ ${Prompts.contentRules(profile.filters)}
                     sfx(Sfx.RECEIVE)
                     parsed.later?.let { l -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = l) else it }) } }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (_: Exception) { }   // a missed greeting is not worth an error dialog
-            typingFor = null
-            busy = null
         }
     }
 
@@ -1097,14 +1141,30 @@ ${Prompts.contentRules(profile.filters)}
     fun deleteStory(id: String) = updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }) }
     private fun saveStory(s: Story) = updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == s.id) s else it }) }
 
-    fun storyAction(storyId: String, action: String) {
+    /**
+     * The scene is waiting: it never started (another reply was still running) or the last turn failed
+     * or was cancelled. Sends the player's last action again – free, it was already paid for.
+     */
+    fun retryStory(storyId: String) {
         val s = story(storyId) ?: return
-        if (busy != null || !spendMessage()) return
+        if (busy != null) return
+        val last = s.messages.lastOrNull()
+        if (last != null && last.role != "user") return
+        if (last != null) saveStory(s.copy(messages = s.messages.dropLast(1)))
+        storyAction(storyId, last?.text ?: storyStart(s), charge = false)
+    }
+    private fun storyStart(s: Story) = if (Templates.STORIES.any { it.title == s.title })
+        tr("(Starte die erste Szene. Bietet das Szenario Rollen an, lass mich zuerst meine Rolle wählen.)", "(Start the first scene. If the scenario offers roles, let me choose my role first.)")
+        else tr("(Starte die erste Szene.)", "(Start the first scene.)")
+
+    fun storyAction(storyId: String, action: String, charge: Boolean = true) {
+        val s = story(storyId) ?: return
+        if (busy != null || (charge && !spendMessage())) return
         val history = s.messages + ChatMessage("user", action)
         saveStory(s.copy(messages = history, options = emptyList(), lastPlayed = System.currentTimeMillis()))
         if (!action.startsWith("(")) sfx(Sfx.CHOICE)
-        viewModelScope.launch {
-            try {
+        aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …")) {
+            run {
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
@@ -1124,9 +1184,9 @@ ${Prompts.contentRules(profile.filters)}
                 val window = ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), s.state)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
-                if (outOfCharacter(parsed.text)) runCatching {
+                if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens), s.state)
-                }.getOrNull()?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 // XP with diminishing returns: practising the same skill turn after turn teaches less and less.
@@ -1134,7 +1194,7 @@ ${Prompts.contentRules(profile.filters)}
                 val (granted, stale) = Skills.damp(parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 if (data.settings.autoRead) speak(null, parsed.text, narrator = true)
-                val cur = story(storyId) ?: return@launch
+                val cur = story(storyId) ?: return@aiLaunch
                 saveStory(cur.copy(
                     messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts,
                         bond = parsed.bond.filterValues { it != 0 },
@@ -1171,8 +1231,7 @@ ${Prompts.contentRules(profile.filters)}
                         )
                     })
                 }
-            } catch (e: Exception) { error = e.message }
-            busy = null
+            }
         }
     }
 

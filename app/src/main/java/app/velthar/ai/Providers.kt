@@ -4,6 +4,7 @@ import app.velthar.data.tr
 
 import app.velthar.data.ChatMessage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
@@ -139,7 +140,13 @@ class OpenAiCompatProvider(
                 // Free "auto" picks are often reasoning models that would spend the whole token budget thinking.
                 if (def.id == "openrouter" || def.id == "velthar") putJsonObject("reasoning") { put("enabled", false); put("exclude", true) }
             }
-            val resp = http("POST", "$base/chat/completions", body.toString())
+            val resp = try { http("POST", "$base/chat/completions", body.toString()) } catch (e: LlmException) {
+                // Some free models refuse "reasoning off": ask again with the thinking hidden and room for it.
+                if (def.id != "openrouter" || !e.message.orEmpty().contains("reasoning is mandatory", true)) throw e
+                http("POST", "$base/chat/completions", JsonObject(body + mapOf(
+                    "reasoning" to buildJsonObject { put("exclude", true) },
+                    "max_tokens" to JsonPrimitive(maxOf(maxTokens, 1500L)))).toString())
+            }
             val o = Json.parseToJsonElement(resp).jsonObject
             val choice = o["choices"]?.jsonArray?.firstOrNull()?.jsonObject
                 ?: throw LlmException("${def.label}: " + tr("leere Antwort", "empty reply"), retryable = true)
@@ -225,6 +232,8 @@ class ProviderRouter(
     override val label = providers.joinToString(" → ") { it.label }
     var lastUsed: String? = null
         private set
+    /** Called before each provider is tried (the busy bar says when the slow on-phone model takes over). */
+    var onTry: (LlmProvider) -> Unit = {}
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String {
         if (providers.isEmpty()) throw LlmException(tr("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).", "No AI provider set up. Open System → AI providers (free: OpenRouter or download a model to the phone)."))
@@ -235,7 +244,12 @@ class ProviderRouter(
         val errors = mutableListOf<String>()
         for (p in ordered) {
             try {
-                val r = p.complete(system, history, effort, maxTokens, dynamicContext)
+                onTry(p)
+                // Detached, so a cancel or timeout returns at once even while a blocking call
+                // (HTTP read, the on-device model) is still running; its late result is dropped.
+                val r = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).async {
+                    p.complete(system, history, effort, maxTokens, dynamicContext)
+                }.await()
                 cooldowns.remove(p.id)
                 lastUsed = p.label
                 return r
@@ -243,6 +257,11 @@ class ProviderRouter(
                 errors += e.message.orEmpty()
                 if (e.cooldownMs > 0) cooldowns[p.id] = clock() + e.cooldownMs
                 if (!fallback || !e.retryable) throw LlmException(errors.joinToString("\n"))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) {
+                // Unexpected reply format (an HTML error page, broken JSON …): let the next provider try.
+                errors += "${p.label}: ${e.message ?: e.javaClass.simpleName}"
+                if (!fallback) throw LlmException(errors.joinToString("\n"))
             }
         }
         throw LlmException(tr("Alle Anbieter fehlgeschlagen:\n", "All providers failed:\n") + errors.joinToString("\n"))

@@ -181,7 +181,15 @@ data class Preferences(
     val hotCharacters: String = "",
     val friendCharacters: String = "",
     val answers: Map<String, String> = emptyMap(),   // questionnaire answers
+    val gender: String = "",                 // player character: "w", "m", "nb" or "" (not said)
+    val attraction: String = "",             // who the player character is drawn to: "w", "m", "alle", "keine" or ""
 )
+
+/** Choices for the player's gender and attraction (stored as short codes, shown translated). */
+object Identity {
+    val GENDERS get() = listOf("w" to tr("Weiblich", "Female"), "m" to tr("Männlich", "Male"), "nb" to tr("Nicht-binär", "Non-binary"), "" to tr("Keine Angabe", "Not saying"))
+    val ATTRACTION get() = listOf("w" to tr("Frauen", "Women"), "m" to tr("Männer", "Men"), "alle" to tr("Alle", "Everyone"), "keine" to tr("Niemand (asexuell/aromantisch)", "No one (ace/aro)"), "" to tr("Keine Angabe", "Not saying"))
+}
 
 @Serializable
 data class Filters(

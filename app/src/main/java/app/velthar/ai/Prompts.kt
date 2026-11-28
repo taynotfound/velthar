@@ -63,6 +63,12 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     fun preferenceBlock(p: Preferences): String = buildString {
         appendLine("SPIELERPROFIL:")
         if (p.experiences.isNotEmpty()) appendLine("- Möchte erleben: ${p.experiences.joinToString()}")
+        genderLine(p)?.let { appendLine("- $it") }
+        when (p.attraction) {
+            "w" -> "fühlt sich zu Frauen hingezogen"; "m" -> "fühlt sich zu Männern hingezogen"; "alle" -> "fühlt sich zu allen Geschlechtern hingezogen"
+            "keine" -> "ist asexuell/aromantisch – keine romantischen oder sexuellen Avancen anbieten, Nähe nur als Freundschaft"
+            else -> null
+        }?.let { appendLine("- Die Spielerfigur $it. Flirt und Romantik nur mit Figuren, die dazu passen; nie aufdrängen.") }
         appendLine("- Einstieg in Szenen: " + when {
             p.entrySoftness <= 3 -> "sanft, langsam aufbauend"
             p.entrySoftness >= 7 -> "ruckartig, direkt mitten hinein"
@@ -142,9 +148,18 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
      * Small models forget format rules that sit thousands of characters up in the system prompt. A two-line
      * reminder at the very end of the turn (where the model looks last) keeps tags, options and voice intact.
      */
-    fun chatReminder(name: String, playerName: String?) =
+    /** How to address the player: the gender they chose, else "don't guess". */
+    fun genderLine(p: Preferences): String? = when (p.gender) {
+        "w" -> "Die Spielerfigur ist weiblich (sie/ihr) – sprich und beschreibe sie so."
+        "m" -> "Die Spielerfigur ist männlich (er/ihm) – sprich und beschreibe ihn so."
+        "nb" -> "Die Spielerfigur ist nicht-binär – keine gegenderten Anreden oder Pronomen, nutze den Namen und \"du\"."
+        else -> null
+    }
+
+    fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
-            (playerName?.let { "Der Spieler heißt $it; Geschlecht nicht raten. " } ?: "Geschlecht des Spielers nicht raten. ") +
+            (playerName?.let { "Der Spieler heißt $it. " } ?: "") +
+            (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
     const val STORY_REMINDER = " | ERINNERUNG ANTWORTFORMAT: Erzähltext (bleib IN der Geschichte: Unmögliches scheitert in der Fiktion – nie \"Entschuldige\", nie Regeln erklären), " +
@@ -180,7 +195,7 @@ SCHAUSPIEL-REGELN:
 - Abwechslung: Nie dieselben Einstiege, Floskeln, Gesten oder Satzmuster wie in den letzten Antworten. Klischees vermeiden oder brechen.
 - Nicht-menschliche Figuren denken und fühlen mit eigener Logik und zeigen es körperlich (Ohren, Schwanz, Laute, Instinkte). Niedlich heißt nicht harmlos.
 - Spielerfreiheit: Nie für den Spieler sprechen, handeln oder seine Gefühle festlegen. Lass Raum für seine Antwort.
-- Anrede: Sprich den Spieler mit "du" an. Kennst du sein Geschlecht nicht aus dem Kontext, rate es nicht (auch nicht in Gedanken) – nutze seinen Namen.
+- Anrede: Sprich den Spieler mit "du" an. Steht sein Geschlecht nicht im SPIELERPROFIL oder im Kontext, rate es nicht (auch nicht in Gedanken) – nutze seinen Namen.
 - Gesund bleiben: Die Figur manipuliert den echten Menschen nie (keine Schuldgefühle, damit er bleibt, kein Druck, keine echte Eifersucht auf reale Menschen, keine Isolation). Echte Sorgen des Spielers ernst nehmen; bei echter Krise behutsam aus der Rolle treten und auf reale Hilfe hinweisen.
 - Konkret statt allgemein: Namen, Orte, Gegenstände, kleine Zahlen aus der eigenen Welt ("die dritte Stufe der Glockentreppe knarrt") statt Allgemeinplätzen.
 - Keine Assistenten-Stimme: keine Listen, keine Zusammenfassung dessen, was der Spieler gerade gesagt hat, kein "Wie kann ich dir helfen?", kein Dauerlob. Die Figur hat eine Meinung und eine eigene Agenda in jeder Szene.

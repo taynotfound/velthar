@@ -260,6 +260,15 @@ fun PreferencesEditor(vm: AppViewModel) {
     val prefs = vm.profile.prefs
     fun upd(f: (app.velthar.data.Preferences) -> app.velthar.data.Preferences) = vm.updateProfile { it.copy(prefs = f(it.prefs)) }
 
+    SectionTitle(tr("Deine Figur", "Your character"))
+    Text(tr("Geschlecht", "Gender"), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        app.velthar.data.Identity.GENDERS.forEach { (k, l) -> FilterChip(prefs.gender == k, shape = MaterialTheme.shapes.medium, onClick = { upd { it.copy(gender = k) } }, label = { Text(l) }) }
+    }
+    Text(tr("Fühlt sich hingezogen zu", "Attracted to"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        app.velthar.data.Identity.ATTRACTION.forEach { (k, l) -> FilterChip(prefs.attraction == k, shape = MaterialTheme.shapes.medium, onClick = { upd { it.copy(attraction = k) } }, label = { Text(l) }) }
+    }
     SectionTitle(tr("Was möchtest du mit Charakteren erleben?", "What do you want to experience with characters?"))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Prompts.EXPERIENCES.forEach { e ->

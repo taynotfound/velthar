@@ -23,7 +23,7 @@ class Pipeline(
 
     suspend fun run(system: String, dynamic: String?, history: List<ChatMessage>, maxTokens: Long): String {
         if (!usePipeline) {
-            onStage(tr("Antwort wird geschrieben…", "Writing reply…"))
+            // The caller's label stays ("Pim schreibt …"), so it's clear whose reply is running.
             return claude.complete(system, history, effort, maxTokens, dynamic)
         }
         val transcript = history.takeLast(6).joinToString("\n") { "${if (it.role == "user") "SPIELER" else "FIGUR/ERZÄHLER"}: ${it.text.take(600)}" }

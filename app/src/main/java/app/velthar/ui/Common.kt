@@ -59,7 +59,11 @@ fun Scaffolded(
 
 /** Expressive morphing loading indicator plus the current pipeline stage. */
 @Composable
-fun BusyBar(vm: AppViewModel) {
+fun BusyBar(vm: AppViewModel, compact: Boolean = false) {
+    // compact: the chat already shows a typing bubble – only offer "cancel" once it takes a while.
+    var late by remember(vm.busySince) { mutableStateOf(false) }
+    if (compact) LaunchedEffect(vm.busySince) { if (vm.busySince > 0) { kotlinx.coroutines.delay(15_000); late = true } }
+    if (compact && !late) return
     vm.busy?.let {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -67,7 +71,18 @@ fun BusyBar(vm: AppViewModel) {
         ) {
             LoadingIndicator(Modifier.size(40.dp))
             Spacer(Modifier.width(10.dp))
-            Text(it, style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.secondary)
+            // Seconds since the job started, so a slow reply looks slow – not frozen.
+            var secs by remember(vm.busySince) { mutableStateOf(0L) }
+            LaunchedEffect(vm.busySince) {
+                while (vm.busySince > 0) { secs = (System.currentTimeMillis() - vm.busySince) / 1000; kotlinx.coroutines.delay(1000) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(it, style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.secondary)
+                if (vm.busySince > 0 && secs >= 10) Text(
+                    if (secs < 60) tr("$secs s", "$secs s") else tr("${secs / 60} min ${secs % 60} s – dauert ungewöhnlich lange", "${secs / 60} min ${secs % 60} s – unusually slow"),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (vm.busySince > 0) TextButton({ vm.cancelAi() }) { Text(tr("Abbrechen", "Cancel")) }
         }
     }
 }
@@ -92,10 +107,21 @@ fun LabeledSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int)
                     style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
+        // No tick dots (40 of them on wide ranges looked like a broken bar); whole numbers still.
         Slider(
-            value = value.toFloat(), onValueChange = { onChange(it.toInt()) },
-            valueRange = min.toFloat()..max.toFloat(), steps = (max - min - 1).coerceAtLeast(0),
+            value = value.toFloat(), onValueChange = { onChange(kotlin.math.round(it).toInt()) },
+            valueRange = min.toFloat()..max.toFloat(),
         )
+        // What the two ends mean: "Abweisend ↔ Liebevoll" → Abweisend … Liebevoll; a single word → none … very.
+        val ends = label.split("↔").map { it.substringBefore('(').trim() }
+        val (left, right) = if (ends.size == 2) ends[0] to ends[1]
+            else tr("gar nicht", "not at all") to tr("sehr ${label.substringBefore('(').trim().lowercase()}", "very ${label.substringBefore('(').trim().lowercase()}")
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+            Text(left, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (min < 0) Text(tr("neutral", "neutral"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(right, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
     }
 }
 

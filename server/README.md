@@ -3,7 +3,7 @@
 Backend for the app, running on the panel as server **velthar-api** (node *blackwater*, port **2521**, public as `https://velthar-api.taymaerz.de`). No dependencies, Node 22+.
 
 ## What it does
-- **AI proxy** – `POST /v1/chat/completions` (OpenAI format). The OpenRouter key stays on the server; the app sends `model: "velthar"` (main replies) or `"velthar-helper"` (summaries, tags), requests with `modalities: ["image"]` use `IMAGE_MODEL`. Per-device daily limits (`X-Velthar-Device`, a random install id, stored only hashed), per-IP limit per minute, prompt size cap, `max_tokens` cap. Chat content is never logged or stored.
+- **AI proxy** – `POST /v1/chat/completions` (OpenAI format). The OpenRouter key stays on the server; the app sends `model: "velthar"` (main replies) or `"velthar-helper"` (summaries, tags), requests with `modalities: ["image"]` use `IMAGE_MODEL`. With `FREE_ONLY=1` (default) only free models are ever used (`openrouter/free`, `*:free`). When OpenRouter fails or its free quota is used up, text requests go to Gemini's free tier (`GEMINI_API_KEY`). Models that refuse "reasoning off" are retried with hidden reasoning. Per-device daily limits (`X-Velthar-Device`, a random install id, stored only hashed), per-IP limit per minute, prompt size cap, `max_tokens` cap. Chat content is never logged or stored.
 - **Community characters** – publish, list (`sort=hot|top|new`, `q=`, `mature=1`), get, portrait, like, report, delete (owner or admin).
   - Hard limits checked by rule first (minors, school settings, coercion) – no setting changes them.
   - Then an AI check (real persons, hate, spam, …). With a verdict "ok" it goes live; without AI it waits for an admin.

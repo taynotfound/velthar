@@ -4,6 +4,7 @@ import app.velthar.data.label
 import app.velthar.data.tr
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -141,6 +142,9 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
     if (newFire) NewCampfireDialog(vm, { newFire = false }) { id -> newFire = false; go(Screen.Group(id)) }
 }
 
+/** World name without the "(eingebaut)" suffix the worlds list uses. */
+private fun worldName(vm: AppViewModel, id: String) = vm.worlds.firstOrNull { it.id == id }?.name?.substringBefore(" (")?.substringBefore(" –")?.trim() ?: id
+
 @Composable
 private fun SectionHeader(title: String, subtitle: String) {
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp)) {
@@ -164,7 +168,8 @@ fun AffectionBar(value: Int) {
 private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDismiss: () -> Unit, onAdopt: () -> Unit, onCustomize: () -> Unit) {
     val adopted = vm.profile.characters.any { it.fromTemplate == t.id }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Scrolls: long sheets used to squeeze the buttons into empty bars or push them off screen.
+        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             PortraitAvatar(t.id, app.velthar.ai.Portraits.forTemplate(t.id), t.emoji, t.name, 120.dp)
             Text(t.name, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 12.dp))
             Text(t.tagline, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -186,6 +191,10 @@ private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDis
                     Text(if (adopted) tr("Chat öffnen", "Open chat") else tr("Mitnehmen", "Take along"))
                 }
             }
+            if (!adopted) Text(tr("Du kannst beliebig viele Begleiter mitnehmen. In jeder Story wählst du, wer dabei ist.",
+                "You can take along as many companions as you like. In each story you choose who comes."),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -198,19 +207,23 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     val mine = vm.profile.stories.sortedByDescending { it.lastPlayed }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
-            TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own.")) {
-                // The world (villages, worlds & sources, skills, pictures, learning) belongs to the stories.
-                FilledTonalIconButton({ go(Screen.World) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Default.Public, tr("Welt", "World"))
+            TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own."))
+            // Labelled buttons: the bare globe icon was too hard to find.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton({ go(Screen.World) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Default.Public, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(tr("Welten & Dörfer", "Worlds & villages"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.width(8.dp))
-                FilledTonalIconButton({ go(Screen.NewStory) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Default.EditNote, tr("Eigenes Szenario", "Own scenario"))
+                FilledTonalButton({ go(Screen.NewStory) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Default.EditNote, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(tr("Eigene Story", "Own story"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         item {
-            SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in Velthar", "${Templates.STORIES.size} scenarios in Velthar"))
+            // Each card names its world, so it's clear which scenario plays in Velthar and which in Carmesin.
+            val worldNames = Templates.STORIES.map { t -> worldName(vm, t.worldId) }.distinct()
+            SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in ${worldNames.joinToString(" und ")}", "${Templates.STORIES.size} scenarios in ${worldNames.joinToString(" and ")}"))
             HorizontalMultiBrowseCarousel(
                 state = rememberCarouselState { Templates.STORIES.size },
                 preferredItemWidth = 260.dp, itemSpacing = 8.dp,
@@ -231,6 +244,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                             Spacer(Modifier.weight(1f))
                             Text(t.title, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 2)
                             Text(t.mood, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text("🌍 " + worldName(vm, t.worldId), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(t.hook, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 4.dp))
                         }
@@ -260,40 +274,49 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             }
         }
     }
-    preview?.let { t -> StoryTemplateSheet(vm, t, onDismiss = { preview = null }) { bring, village ->
+    preview?.let { t -> StoryTemplateSheet(vm, t, onDismiss = { preview = null }) { tpl, own, village ->
         preview = null
-        go(Screen.Play(vm.startStoryFromTemplate(t, bring, village)))
+        go(Screen.Play(vm.startStoryFromTemplate(t, tpl, own, village)))
     } }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: () -> Unit, onStart: (Boolean, Boolean) -> Unit) {
-    var bring by remember { mutableStateOf(true) }
+private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: () -> Unit, onStart: (List<String>, List<String>, Boolean) -> Unit) {
     var village by remember { mutableStateOf(t.village != null) }
-    val companions = t.companions.mapNotNull { Templates.companion(it) }
+    // Who comes along: the scenario's suggestions (pre-selected) plus every companion you already have.
+    val own = vm.profile.characters.filter { !it.isPlayer && !it.dead }
+    val suggested = t.companions.mapNotNull { Templates.companion(it) }.filter { tc -> own.none { it.fromTemplate == tc.id } }
+    var pickedTpl by remember { mutableStateOf(suggested.map { it.id }.toSet()) }
+    var pickedOwn by remember { mutableStateOf(own.filter { it.fromTemplate in t.companions }.map { it.id }.toSet()) }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Box(Modifier.fillMaxWidth().height(140.dp).clip(MaterialTheme.shapes.extraLarge).background(artBrush(visualSeed(t.id))),
                 contentAlignment = Alignment.Center) { Text(t.emoji, fontSize = 64.sp) }
             Text(t.title, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 14.dp))
             Text("${label(t.genre)} · ${t.mood}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text("🌍 " + worldName(vm, t.worldId), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(t.hook, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 10.dp))
-            if (companions.isNotEmpty()) {
-                Text(tr("Mit dabei", "Coming along"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    companions.forEach { c ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Avatar(c.id, c.emoji, c.name, 48.dp)
-                            Text(c.name.substringBefore(' '), style = MaterialTheme.typography.labelMedium)
-                        }
+            if (suggested.isNotEmpty() || own.isNotEmpty()) {
+                Text(tr("Wer kommt mit?", "Who comes along?"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp))
+                Text(tr("Antippen zum Mitnehmen oder Daheimlassen – so viele du willst.", "Tap to bring along or leave at home – as many as you like."),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    suggested.forEach { c ->
+                        FilterChip(pickedTpl.contains(c.id), { pickedTpl = if (c.id in pickedTpl) pickedTpl - c.id else pickedTpl + c.id },
+                            label = { Text(c.name.substringBefore(' ')) }, leadingIcon = { Avatar(c.id, c.emoji, c.name, 24.dp) }, shape = MaterialTheme.shapes.medium)
+                    }
+                    own.forEach { c ->
+                        FilterChip(pickedOwn.contains(c.id), { pickedOwn = if (c.id in pickedOwn) pickedOwn - c.id else pickedOwn + c.id },
+                            label = { Text(c.name.substringBefore(' ')) }, leadingIcon = { CharacterAvatar(c, 24.dp) }, shape = MaterialTheme.shapes.medium)
                     }
                 }
-                SwitchRow(tr("Diese Begleiter mitnehmen", "Bring these companions"), bring) { bring = it }
             }
             if (t.village != null) SwitchRow(tr("Passendes Dorf erzeugen (feste Einwohner, Händler, Quests)", "Generate a matching village (fixed residents, merchants, quests)"), village) { village = it }
             if (!vm.anyProviderReady) Text(tr("Hinweis: Noch keine KI eingerichtet – die erste Szene startet, sobald eine KI verfügbar ist.", "Note: no AI set up yet – the first scene starts as soon as an AI is available."),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-            Button({ onStart(bring, village) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 56.dp)) {
+            Button({ onStart(pickedTpl.toList(), pickedOwn.toList(), village) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 56.dp)) {
                 Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp))
                 Text(tr("Abenteuer starten", "Start adventure"), style = MaterialTheme.typography.titleMediumEmphasized)
             }

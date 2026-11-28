@@ -141,7 +141,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
             var preset by remember { mutableStateOf<String?>(null) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 PERSONALITY_PRESETS.forEach { (label, values) ->
-                    FilterChip(preset == label, { preset = label; c = c.copy(traits = c.traits + values) },
+                    FilterChip(preset == label, { preset = label; c = c.copy(traits = TRAITS.associate { it.key to 0 } + values) },
                         label = { Text(label) }, shape = MaterialTheme.shapes.medium, modifier = Modifier.heightIn(min = 40.dp))
                 }
             }
@@ -149,7 +149,13 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
             if (words.isNotEmpty()) Text(tr("Wirkt: ${words.joinToString(" · ")}", "Comes across as: ${words.joinToString(" · ")}"), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
             var fine by remember { mutableStateOf(false) }
-            TextButton({ fine = !fine }) { Text(if (fine) tr("Feinabstimmung ausblenden", "Hide fine-tuning") else tr("Feinabstimmung (alle Regler)", "Fine-tuning (all sliders)")) }
+            // A real button (the plain text link was easy to miss); a preset resets all sliders, then you fine-tune.
+            OutlinedButton({ fine = !fine }, modifier = Modifier.padding(top = 8.dp), shapes = ButtonDefaults.shapes()) {
+                Icon(if (fine) Icons.Default.ExpandLess else Icons.Default.Tune, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Text(if (fine) tr("Regler ausblenden", "Hide sliders") else tr("Feinabstimmung: ${TRAITS.size} Regler", "Fine-tuning: ${TRAITS.size} sliders"))
+            }
+            if (!fine) Text(tr("Ein Grundton setzt alle Regler neu. Danach kannst du jeden einzeln verschieben.", "A base tone resets all sliders. Then you can move each one."),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AnimatedVisibility(fine) {
                 Column { TRAITS.forEach { t -> LabeledSlider(t.label, c.traits[t.key] ?: 0, t.min, t.max) { v -> c = c.copy(traits = c.traits + (t.key to v)) } } }
             }

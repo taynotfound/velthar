@@ -27,6 +27,10 @@ const CFG = {
   helperModel: env('HELPER_MODEL', ''),                     // cheaper model for summaries/tags; empty = default
   imageModel: env('IMAGE_MODEL', 'google/gemini-3.1-flash-image'),
   moderationModel: env('MODERATION_MODEL', ''),             // empty = default model
+  freeOnly: env('FREE_ONLY', '1') !== '0',                  // only ever forward to free models (openrouter/free, *:free)
+  geminiKey: env('GEMINI_API_KEY', ''),                     // backup when OpenRouter's free quota is used up
+  geminiModel: env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+  geminiUrl: env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
   adminToken: env('ADMIN_TOKEN', ''),
   dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
@@ -113,13 +117,52 @@ const isAdmin = req => CFG.adminToken && req.headers.authorization === 'Bearer '
 
 // ------------------------------------------------------------------ AI proxy
 const allowedModels = () => [...new Set([CFG.defaultModel, CFG.helperModel, CFG.imageModel, ...CFG.extraModels].filter(Boolean))];
+const isFree = m => m === 'openrouter/free' || /:free$/.test(m || '');
 function pickModel(asked, wantsImage) {
-  if (wantsImage) return CFG.imageModel;
-  if (asked === 'velthar-helper' && CFG.helperModel) return CFG.helperModel;
-  return allowedModels().includes(asked) ? asked : CFG.defaultModel;
+  let m;
+  if (wantsImage) m = CFG.imageModel;
+  else if (asked === 'velthar-helper' && CFG.helperModel) m = CFG.helperModel;
+  else m = allowedModels().includes(asked) ? asked : CFG.defaultModel;
+  // Free-only: a paid model never gets a request, whatever the config says.
+  if (CFG.freeOnly && !isFree(m)) return wantsImage ? null : 'openrouter/free';
+  return m;
+}
+const hasAi = () => !!(CFG.openrouterKey || CFG.geminiKey);
+
+// Some free models only work with reasoning on: ask without it first, retry with hidden reasoning if refused.
+async function openrouter(body) {
+  let r = await openrouterOnce(body);
+  if (r.status === 400 && /reasoning is mandatory/i.test(r.text) && body.reasoning) {
+    r = await openrouterOnce({ ...body, reasoning: { exclude: true }, max_tokens: Math.max(body.max_tokens || 0, 1500) });
+  }
+  return r;
 }
 
-async function openrouter(body) {
+async function gemini(body) {
+  const r = await fetch(CFG.geminiUrl, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + CFG.geminiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: CFG.geminiModel, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  return { status: r.status, text: await r.text() };
+}
+
+/** OpenRouter first; Gemini's free tier when OpenRouter is missing, out of quota or down. Text only. */
+async function complete(body) {
+  let r = null;
+  if (CFG.openrouterKey) {
+    try { r = await openrouter(body); } catch (e) { r = { status: 502, text: JSON.stringify({ error: { message: 'Upstream error: ' + e.message } }) }; }
+    const empty = r.status === 200 && !(() => { try { return JSON.parse(r.text).choices?.[0]?.message?.content; } catch { return null; } })();
+    if (r.status === 200 && !empty) return r;
+  }
+  if (CFG.geminiKey && !body.modalities) {
+    try { const g = await gemini(body); if (g.status === 200 || !r) return g; } catch (e) { if (!r) return { status: 502, text: JSON.stringify({ error: { message: 'Upstream error: ' + e.message } }) }; }
+  }
+  return r;
+}
+
+async function openrouterOnce(body) {
   const r = await fetch(CFG.upstream, {
     method: 'POST',
     headers: {
@@ -136,7 +179,7 @@ async function openrouter(body) {
 }
 
 async function chat(req, res) {
-  if (!CFG.openrouterKey) return err(res, 503, 'Server has no AI key configured', 'no_key');
+  if (!hasAi()) return err(res, 503, 'Server has no AI key configured', 'no_key');
   const device = deviceOf(req);
   if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
   if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests, slow down', 'rate_minute');
@@ -149,15 +192,17 @@ async function chat(req, res) {
     return err(res, 429, wantsImage ? 'Daily picture limit reached' : 'Daily AI limit reached', 'rate_day');
 
   // Only the fields the app needs are forwarded; the model is chosen here, not by the client.
+  const model = pickModel(body.model, wantsImage);
+  if (!model || (wantsImage && !CFG.openrouterKey)) return err(res, 503, 'No free picture model on this server', 'no_image');
   const out = {
-    model: pickModel(body.model, wantsImage),
+    model,
     messages: body.messages.map(m => ({ role: ['system', 'user', 'assistant'].includes(m.role) ? m.role : 'user', content: m.content })),
     max_tokens: Math.min(+body.max_tokens || 800, 1500),
     temperature: typeof body.temperature === 'number' ? Math.max(0, Math.min(body.temperature, 1.5)) : 0.85,
   };
   if (wantsImage) { out.modalities = ['image', 'text']; if (body.image_config) out.image_config = body.image_config; }
   else out.reasoning = { enabled: false, exclude: true };
-  const r = await openrouter(out);
+  const r = wantsImage ? await openrouter(out) : await complete(out);
   res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(r.text);
 }
@@ -179,10 +224,10 @@ const HARD = [
 function hardBlock(text) { return HARD.find(r => r.test(text)) ? 'Inhalt verstößt gegen die festen Grenzen (Minderjährige, Schule, Zwang).' : null; }
 
 async function aiModeration(text) {
-  if (!CFG.openrouterKey) return { ok: null };
+  if (!hasAi()) return { ok: null };
   try {
-    const r = await openrouter({
-      model: CFG.moderationModel || CFG.defaultModel,
+    const r = await complete({
+      model: pickModel(CFG.moderationModel || CFG.defaultModel, false),
       max_tokens: 120, temperature: 0,
       reasoning: { enabled: false, exclude: true },
       messages: [
@@ -338,7 +383,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
   try {
-    if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: !!CFG.openrouterKey, characters: db.characters.filter(c => c.status === 'live').length });
+    if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: hasAi(), characters: db.characters.filter(c => c.status === 'live').length });
     if (parts[0] !== 'v1') return err(res, 404, 'Not found');
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
@@ -361,7 +406,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 150_000;
 server.listen(CFG.port, '0.0.0.0', () => {
-  console.log(`velthar-api ${VERSION} on :${CFG.port} · AI ${CFG.openrouterKey ? 'on (' + CFG.defaultModel + ')' : 'OFF – set OPENROUTER_API_KEY in .env'} · admin ${CFG.adminToken ? 'on' : 'off'}`);
+  console.log(`velthar-api ${VERSION} on :${CFG.port} · AI ${hasAi() ? 'on (' + [CFG.openrouterKey && CFG.defaultModel, CFG.geminiKey && CFG.geminiModel].filter(Boolean).join(' → ') + ')' : 'OFF – set OPENROUTER_API_KEY or GEMINI_API_KEY in .env'} · admin ${CFG.adminToken ? 'on' : 'off'}`);
 });
 process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); process.exit(0); });
 module.exports = { server, hardBlock, pickModel, CFG };

@@ -96,6 +96,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val listState = rememberLazyListState()
     val visible = remember(s.messages) { s.messages.filterNot { it.role == "user" && it.text.startsWith("(") } }
     LaunchedEffect(Unit) { vm.warmUp() }
+    // A new story whose first scene couldn't start yet (another reply was running): start it as soon as the AI is free.
+    LaunchedEffect(vm.busy, s.messages.isEmpty()) { if (vm.busy == null && s.messages.isEmpty()) vm.retryStory(id) }
     // Music follows the scene: re-read the mood after every turn, fade out when leaving.
     LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
     DisposableEffect(Unit) { onDispose { vm.scoreScene("story:$id", null) } }
@@ -122,7 +124,11 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     }, bottom = {
         Column {
             BusyBar(vm)
-            StoryChoices(s.options, freeText = vm.profile.filters.freeText, enabled = vm.busy == null) { vm.storyAction(id, it) }
+            // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
+            val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
+            StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = vm.busy == null) {
+                if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it)
+            }
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -166,7 +172,7 @@ private fun StatePanel(s: Story, companions: List<Character>) {
                 Text(tr("Offene Fäden", "Open threads"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                 st.threads.forEach { Text("🧵 $it", style = MaterialTheme.typography.bodySmall) }
             }
-            Text("📍 ${st.location} · ${st.time} · ${st.weather}")
+            listOf(st.location, st.time, st.weather).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Text("📍 " + it.joinToString(" · ")) }
             Text("❤ ${st.health} · ${st.gold} Gold")
             if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString()}", "Inventory: ${st.inventory.joinToString()}"), style = MaterialTheme.typography.bodySmall)
             companions.filter { it.items.isNotEmpty() }.forEach { c ->

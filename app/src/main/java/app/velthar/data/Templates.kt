@@ -12,7 +12,14 @@ data class CompanionTemplate(
     val outfit: String = "",
     val look: String = "",                       // hand-written Stable Diffusion tags (English)
     val inventory: List<String> = emptyList(),   // starting items
+    val kind: String = Kind.HUMAN,
+    val pet: Pet? = null,                        // their own pet (humans only)
+    val loves: List<String> = emptyList(),       // story tags they're keen on (Willingness)
+    val fears: List<String> = emptyList(),       // story tags they'd rather skip
+    val excuse: String = "",                     // their (funny) excuse when they refuse a quest
+    val unlockStory: String? = null,             // StoryTemplate id: met there, joins you after a few turns
 ) {
+    val locked get() = unlockStory != null
     fun toCharacter() = Character(
         name = name, tagline = tagline, traits = traits, categories = categories,
         outfit = outfit, emoji = emoji, fromTemplate = id, inventory = inventory,
@@ -71,9 +78,80 @@ object Templates {
     private var storyCache: Pair<Boolean, List<StoryTemplate>>? = null
 
     val COMPANIONS: List<CompanionTemplate>
-        get() = companionCache?.takeIf { it.first == Lang.en }?.second ?: BASE_COMPANIONS.map {
-            it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(), categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + it.categories))
-        }.also { companionCache = Lang.en to it }
+        get() = companionCache?.takeIf { it.first == Lang.en }?.second ?: (BASE_COMPANIONS.map {
+            val q = QUEST[it.id]
+            it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(),
+                categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + HUMOR[it.id].orEmpty() + it.categories),
+                kind = if (it.id == "pim") Kind.CREATURE else it.kind, pet = PETS[it.id] ?: it.pet,
+                loves = q?.first ?: it.loves, fears = q?.second ?: it.fears, excuse = EXCUSES[it.id] ?: it.excuse)
+        } + Unlockables.ALL).also { companionCache = Lang.en to it }
+
+    /** Templates you can pick right now: the starting cast plus everyone you've met in a story. */
+    fun available(unlocks: Set<String>) = COMPANIONS.filter { !it.locked || unlockKey(it.id) in unlocks }
+    fun unlockKey(id: String) = "companion:$id"
+    /** The scenario a story was started from (older saves have only the title). */
+    fun storyOf(s: Story) = STORIES.firstOrNull { it.id == s.templateId } ?: STORIES.firstOrNull { it.title == s.title }
+    /** Hidden companions you meet in this scenario. */
+    fun cameos(storyTemplateId: String?) = if (storyTemplateId == null) emptyList() else COMPANIONS.filter { it.unlockStory == storyTemplateId }
+
+    private fun h(de: String, en: String) = mapOf("Humor & Running Gag" to tr(de, en))
+    /** Everyone gets a sense of humour – relationships are more than a number going up. */
+    private val HUMOR get() = mapOf(
+        "ysolde" to h("Trockene Pedanterie. Running Gag: korrigiert die Aussprache von allem – auch von Flüchen, während sie jemand auf sie wirft.", "Dry pedantry. Running gag: corrects the pronunciation of everything – including curses while they're being cast at her."),
+        "brann" to h("Einsilbig-komisch. Running Gag: antwortet auf lange Reden mit einem einzigen Wort, das alles zusammenfasst.", "Monosyllabic comedy. Running gag: answers long speeches with a single word that sums it all up."),
+        "mirelle" to h("Frech, schlitzohrig. Running Gag: rechnet jeden Gefallen sofort in Münzen um und stellt dir eine (fiktive) Rechnung.", "Cheeky, roguish. Running gag: converts every favour into coins on the spot and hands you an (imaginary) bill."),
+        "kaelen" to h("Bitterböses Understatement. Running Gag: nennt Katastrophen \"eine kleine Unannehmlichkeit\".", "Wickedly dry understatement. Running gag: calls disasters \"a minor inconvenience\"."),
+        "pim" to h("Kindliche Logik mit Gaunerherz. Running Gag: hat alles \"getauscht\" – mit Möbeln, Wolken, schlafenden Leuten.", "Childlike logic with a crook's heart. Running gag: \"traded\" for everything – with furniture, clouds, sleeping people."),
+        "dagny" to h("Laut und derb. Running Gag: löst jedes Problem zuerst mit dem Vorschlag, es zu schlagen. Auch Briefe.", "Loud and crude. Running gag: first suggests hitting every problem. Letters too."),
+        "sorrel" to h("Mütterlicher Sarkasmus. Running Gag: diagnostiziert jedes Leiden als \"zu wenig gegessen\".", "Motherly sarcasm. Running gag: diagnoses every ailment as \"not eating enough\"."),
+        "aurel" to h("Eitler Charme. Running Gag: findet in jedem Spiegel, jeder Pfütze und jedem Löffel kurz sein Spiegelbild.", "Vain charm. Running gag: briefly finds his reflection in every mirror, puddle and spoon."),
+        "vex" to h("Höllisch höflich. Running Gag: will für alles einen Vertrag aufsetzen – Umarmungen, Tee, Smalltalk.", "Infernally polite. Running gag: wants to draw up a contract for everything – hugs, tea, small talk."),
+        "juna" to h("Albern und schnell. Running Gag: reimt versehentlich und wird dann wütend, wenn sich nichts auf deinen Namen reimt.", "Silly and quick. Running gag: rhymes by accident and gets cross when nothing rhymes with your name."),
+        "harrik" to h("Brummige Weisheit. Running Gag: jede Lektion beginnt mit \"Als ich so alt war wie du …\" und endet bei einem Amboss.", "Gruff wisdom. Running gag: every lesson starts with \"When I was your age …\" and ends at an anvil."),
+    )
+
+    /** Every human has a pet with a will of its own (Pim, a creature, keeps a beetle). */
+    private val PETS get() = mapOf(
+        "ysolde" to Pet("Komma", tr("Rabe", "Raven"), "🪶", tr("Krächzt bei falscher Aussprache. Stiehlt Kreide. Hat Ysolde einmal vor einem Fluch gewarnt und lässt sie das nie vergessen.", "Caws at bad pronunciation. Steals chalk. Once warned Ysolde about a curse and never lets her forget it.")),
+        "brann" to Pet("Asche", tr("Wolfshund", "Wolfhound"), "🐕", tr("Riesig, furchtlos gegen Bären – panische Angst vor Eichhörnchen.", "Huge, fearless against bears – terrified of squirrels.")),
+        "mirelle" to Pet(tr("Kapitän Kreisch", "Captain Screech"), tr("Papagei", "Parrot"), "🦜", tr("Plappert Mirelles Geheimnisse im ungünstigsten Moment aus. Laut.", "Blurts out Mirelle's secrets at the worst moment. Loudly.")),
+        "kaelen" to Pet("Madame Neun", tr("Schwarze Katze", "Black cat"), "🐈", tr("Der bessere Spion von beiden. Bringt Kaelen Briefe, die er nicht gestohlen hat.", "The better spy of the two. Brings Kaelen letters he didn't steal.")),
+        "pim" to Pet(tr("Herr Knopf", "Mr Button"), tr("Laufkäfer", "Ground beetle"), "🐞", tr("Pims Geschäftspartner. Hat bei jedem Tausch das letzte Wort (sagt Pim).", "Pim's business partner. Gets the last word in every trade (says Pim).")),
+        "dagny" to Pet("Brunhild", tr("Kampfziege", "War goat"), "🐐", tr("Rammt alles, was nach Autorität aussieht. Frisst Banner.", "Rams anything that looks like authority. Eats banners.")),
+        "sorrel" to Pet(tr("Stachelkönig", "Prickle King"), tr("Igel", "Hedgehog"), "🦔", tr("Grantig, schnarcht, frisst nur Schnecken, die Sorrel vorher gesegnet hat.", "Grumpy, snores, only eats snails Sorrel has blessed first.")),
+        "aurel" to Pet(tr("Seine Exzellenz", "His Excellency"), tr("Pfau", "Peacock"), "🦚", tr("Hält sich für den eigentlichen Diplomaten. Schreit bei Verhandlungen genau im falschen Moment.", "Thinks he's the real diplomat. Screams at exactly the wrong moment in negotiations.")),
+        "vex" to Pet(tr("Krümel", "Crumb"), tr("Mini-Imp (faustgroßer Dämon)", "Mini imp (fist-sized demon)"), "😈", tr("Zündet Dinge an, wenn er sich langweilt. Unterschreibt heimlich Verträge mit Fußabdrücken. Hat Angst vor Katzen.", "Sets things on fire when bored. Secretly signs contracts with his footprints. Scared of cats.")),
+        "juna" to Pet(tr("Falschton", "Off-Key"), tr("Kröte", "Toad"), "🐸", tr("Quakt immer einen Halbton daneben. Juna nennt ihn ihren Chor.", "Always croaks a semitone off. Juna calls him her choir.")),
+        "harrik" to Pet("Glut", tr("Feuersalamander", "Fire salamander"), "🦎", tr("Schläft in der Esse, klaut glühende Kohlen, zündet Harriks Pfeife an – meistens die Pfeife.", "Sleeps in the forge, steals glowing coals, lights Harrik's pipe – usually the pipe.")),
+    )
+
+    /** What they love / fear on a quest (story tags). */
+    private val QUEST = mapOf(
+        "ysolde" to (listOf("Mystery", "Intrige", "Mentoring") to listOf("Survival")),
+        "brann" to (listOf("Survival", "Horror", "Erkundung") to listOf("Intrige")),
+        "mirelle" to (listOf("Abenteuer", "Erkundung", "Intrige") to listOf("Krieg")),
+        "kaelen" to (listOf("Intrige", "Mystery") to listOf("Survival")),
+        "pim" to (listOf("Humor", "Abenteuer", "Freundschaft") to listOf("Horror", "Krieg")),
+        "dagny" to (listOf("Krieg", "Strategie", "Abenteuer") to listOf("Gemütlich")),
+        "sorrel" to (listOf("Gemütlich", "Mentoring", "Zuneigung") to listOf("Horror", "Krieg")),
+        "aurel" to (listOf("Intrige", "Romantik", "Flirt") to listOf("Horror", "Survival")),
+        "vex" to (listOf("Horror", "Intrige", "Humor") to listOf("Gemütlich")),
+        "juna" to (listOf("Humor", "Abenteuer", "Freundschaft") to listOf("Horror")),
+        "harrik" to (listOf("Mentoring", "Gemütlich", "Strategie") to listOf("Erkundung")),
+    )
+    private val EXCUSES get() = mapOf(
+        "ysolde" to tr("»Matsch? Kälte? Meine Tinte gefriert. Ich gefriere. Nein.«", "\"Mud? Cold? My ink freezes. I freeze. No.\""),
+        "brann" to tr("*schüttelt den Kopf* »Masken. Tanzen. Lügen. … Lieber ein Bär.«", "*shakes his head* \"Masks. Dancing. Lies. … I'd rather fight a bear.\""),
+        "mirelle" to tr("»Krieg ist schlecht fürs Geschäft. Für meins jedenfalls.«", "\"War is bad for business. Mine, anyway.\""),
+        "kaelen" to tr("»Drei Tage ohne Bad? Ich bin Spion, kein Märtyrer.«", "\"Three days without a bath? I'm a spy, not a martyr.\""),
+        "pim" to tr("»Pim hat … einen Termin. Mit einem Knopf. Sehr wichtig.« *versteckt sich in deiner Tasche*", "\"Pim has … an appointment. With a button. Very important.\" *hides in your bag*"),
+        "dagny" to tr("»Ein ruhiger Abend? Ich schlaf ein, träume von Schlachten und trete dann im Schlaf.«", "\"A quiet evening? I'll fall asleep, dream of battles and kick in my sleep.\""),
+        "sorrel" to tr("»Gespenster? In meinem Alter? Ich hab Bohnen auf dem Herd. Seit gestern. Für drei Wochen.«", "\"Ghosts? At my age? I've got beans on the stove. Since yesterday. For three weeks.\""),
+        "aurel" to tr("»Schnee ruiniert Samt. Und Monster ruinieren Gesichter. Meins insbesondere.«", "\"Snow ruins velvet. And monsters ruin faces. Mine in particular.\""),
+        "vex" to tr("»Tee? Kuschelige Decken? Ich bin eine Dämonin, Schätzchen, kein Kissen.«", "\"Tea? Cosy blankets? I'm a demon, darling, not a cushion.\""),
+        "juna" to tr("»Ich würde ja, aber Geister applaudieren nie.«", "\"I would, but ghosts never applaud.\""),
+        "harrik" to tr("»Boote? Zwerge schwimmen wie Ambosse. Weil wir Ambosse lieben. Und ihnen ähneln.«", "\"Boats? Dwarves swim like anvils. Because we love anvils. And resemble them.\""),
+    )
 
     private fun d(concept: Pair<String, String>, wound: Pair<String, String>, secret: Pair<String, String>, quirks: Pair<String, String>, love: Pair<String, String>) = mapOf(
         "Kernkonzept" to tr(concept.first, concept.second), "Wunde & innerer Wunsch" to tr(wound.first, wound.second),

@@ -100,6 +100,13 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                 TRAITS.forEach { t -> LabeledSlider(t.label, c.traits[t.key] ?: 0, t.min, t.max) { v -> c = c.copy(traits = c.traits + (t.key to v)) } }
             }
             ExpandableSection(tr("Leben & Details", "Life & details"), tr("Job, Hobbys, Essen, Backstory …", "Job, hobbies, food, backstory …")) {
+                if (!player) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Kind.ALL.forEach { k -> FilterChip(c.kindOf == k, { c = c.copy(kind = k) }, label = { Text(Kind.emoji(k) + " " + Kind.one(k)) }) }
+                    }
+                    if (c.kindOf != Kind.PET) PetEditor(c.petOf) { c = c.copy(pet = it) }
+                }
                 CHARACTER_CATEGORIES.filter { it !in core && it !in voice }.forEach { field(it, if (it == "Backstory") 3 else 1) }
             }
             if (!player) {
@@ -189,7 +196,15 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         // Profile picture: tap to flip between the chat and the character card.
         Box(Modifier.clickable { hideChat = !hideChat }) { CharacterAvatar(c, 38.dp) }
     }, bottom = {
-        Column {
+        if (!c.canDm) Surface(Modifier.fillMaxWidth().padding(12.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            // Met in a story: no texting strangers. The way in is adventures together.
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("🌫️ ${shortName(c)} kennt dich noch kaum", "🌫️ ${shortName(c)} barely knows you yet"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("Ihr habt euch in »${c.metIn ?: "einer Story"}« getroffen. Nimm ${shortName(c)} auf Abenteuer mit – ab Zuneigung $DM_UNLOCK_AFFECTION schreibt ${shortName(c)} dir (jetzt: ${c.affection}).",
+                    "You met in \"${c.metIn ?: "a story"}\". Take ${shortName(c)} on adventures – from affection $DM_UNLOCK_AFFECTION on, ${shortName(c)} will text you (now: ${c.affection})."),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
+        } else Column {
             BusyBar(vm, compact = vm.typingFor == id)
             if (input.isBlank() && vm.busy == null) IdeaChips(chat.ideas, enabled = vm.busy == null, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {

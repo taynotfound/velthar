@@ -14,8 +14,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.velthar.data.Character
-import app.velthar.data.tr
+import app.velthar.data.*
 
 private data class Stage(val emoji: String, val de: String, val en: String, val from: Int)
 
@@ -48,9 +47,13 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(tr("Zuneigung ${c.affection}", "Affection ${c.affection}"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                    Text(tr("Zuneigung ${c.affection}", "Affection ${c.affection}") + " · " + Kind.emoji(c.kindOf) + " " + Kind.one(c.kindOf),
+                        style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
                 }
             }
+            // A joke instead of another number: what this stage actually looks like.
+            Text("„" + BondHumor.line(c) + "“", style = MaterialTheme.typography.bodyMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(12.dp))
             // Five segments; the current one fills with a gradient.
             Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -63,6 +66,29 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                             .background(Brush.horizontalGradient(listOf(cs.tertiary, cs.primary))))
                     }
                 }
+            }
+            if (c.dmLocked && c.kindOf == Kind.HUMAN) Text(
+                tr("🌫️ Schreibt dir erst ab Zuneigung $DM_UNLOCK_AFFECTION. Nimm ${c.name.substringBefore(' ')} auf Abenteuer mit.",
+                    "🌫️ Texts you only from affection $DM_UNLOCK_AFFECTION. Take ${c.name.substringBefore(' ')} on adventures."),
+                style = MaterialTheme.typography.labelMedium, color = cs.primary, modifier = Modifier.padding(top = 10.dp))
+            c.metIn?.let { Text(tr("Kennengelernt in »$it«", "Met in \"$it\""), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
+            if (details) c.petOf?.let { p ->
+                Spacer(Modifier.height(12.dp))
+                Surface(shape = RoundedCornerShape(20.dp), color = cs.secondaryContainer) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.emoji, fontSize = 26.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(tr("Haustier: ", "Pet: ") + p.name + (if (p.species.isNotBlank()) " · ${p.species}" else ""), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            if (p.quirk.isNotBlank()) Text(p.quirk, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (details) (c.categories["Humor & Running Gag"] ?: c.template?.categories?.get("Humor & Running Gag"))?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(10.dp))
+                Text("😂 " + label("Humor & Running Gag"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                Text(it, style = MaterialTheme.typography.bodySmall)
             }
             if (details && c.milestones.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))

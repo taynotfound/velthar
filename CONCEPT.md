@@ -78,6 +78,11 @@ Schritt-für-Schritt-Tour statt Fragen-Bombardement: Willkommen → Name → Han
 - **Chat:** innere Gedanken (einklappbar), Zuneigungswert, Porträts in den Blasen, Chat wegwischen → Charakterkarte, Partnerperson.
 - **Tiefere Figuren:** Kernkonzept (wer/will was/Hindernis), Wunde & inneres Bedürfnis, Geheimnis, Eigenheiten & Gesten, Liebesstil & Bindungstyp, Beispieldialoge, **Interview** (die Figur beantwortet sieben Fragen in ihrer Stimme), **Test-Charakter** (vier knifflige Proben + Urteil).
 - **Lebendige Beziehungen:** Beziehungsstufen mit Bogen-Anzeige, Meilensteine mit Banner, Geheimnis-Enthüllung, die Figur merkt sich **Fakten über dich**, gemeinsame Abenteuer fließen in Chats zurück.
+- **Arten** ✅: Menschen & Volk · Haustiere · Fabelwesen – Filter in der Begleiter-Liste, wählbar im Assistenten. Haustiere sprechen nicht (DMs nur mit Lauten und Tierlogik).
+- **Eigene Haustiere** ✅: Jeder Mensch hat eins (Vex' Mini-Imp Krümel zündet Dinge an, Dagnys Kampfziege frisst Banner …), auch für eigene Figuren.
+- **Freischaltbare Begleiter aus Storys** ✅: Brösel (Jahrmarkt), Funzel (Gasthaus), Frostbeule (Spur im Schnee), Ottilie (Versunkene Krone), Odo (Belagerung), Kapitän Rasmus (Piratenhafen). Nach ein paar Zügen schließen sie sich an; Menschen schreiben dir erst ab Zuneigung 10 – Bindung wächst über gemeinsame Abenteuer.
+- **Wer kommt mit?** ✅: Lieblings- und Angst-Genres plus Beziehungsstufe; Verweigerungen sind Witze („Ich hab Bohnen auf dem Herd. Für drei Wochen.“), tiefe Bindung schleppt auch Ängstliche mit.
+- **Humor** ✅: Regler Todernst↔Albern, Feld „Humor & Running Gag“, Beziehungsstufen mit einem Witz statt nur einer Zahl.
 - **Taschen & Handel:** Begleiter und Spieler haben ein Inventar; Gegenstände wissen, woher sie kommen („von Pim · 5.11.“); Tausch im Chat mit +/- Anzeige.
 - **Lagerfeuer:** Gruppenchats mit 2–4 Begleitern, die auch miteinander reden.
 - **Chronik:** Zeitleiste der Geschichte mit jedem Begleiter (erstes Treffen, Meilensteine, Geschenke, Abenteuer, was sie über dich wissen).

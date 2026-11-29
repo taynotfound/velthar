@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 import app.velthar.Screen
 import app.velthar.data.Character
+import app.velthar.data.canDm
 import app.velthar.data.tr
 
 /** A flickering campfire with the members' avatars around it – the group's title icon. */
@@ -101,7 +102,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
 /** Pick 2–4 companions for a new campfire. */
 @Composable
 fun NewCampfireDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated: (String) -> Unit) {
-    val all = vm.profile.characters.filter { !it.isPlayer && !it.dead }
+    val all = vm.profile.characters.filter { !it.isPlayer && !it.dead && it.canDm }
     var picked by remember { mutableStateOf(setOf<String>()) }
     AlertDialog(
         onDismissRequest = onDismiss,

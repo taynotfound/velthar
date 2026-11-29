@@ -26,11 +26,12 @@ val TRAITS = listOf(
     TraitDef("stratege", "Stratege", "Strategist", 0, 10),
     TraitDef("intuitiv", "Intuitiv", "Intuitive", 0, 10),
     TraitDef("impulsiv", "Impulsiv", "Impulsive", 0, 10),
+    TraitDef("humor", "Todernst ↔ Albern", "Dead serious ↔ Silly", -10, 10),
 )
 
 /** Free-text categories that "breathe life" into a character. */
 val CHARACTER_CATEGORIES = listOf(
-    "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", "Liebesstil & Bindung", "Beispieldialoge", "Interview",
+    "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", "Humor & Running Gag", "Liebesstil & Bindung", "Beispieldialoge", "Interview",
     "Aussehen", "Sprechstil & Attitüde", "Vorbild-Charaktere (Buch/Film/Spiel)",
     "Freunde", "Andere Charaktere", "Job", "Hobbys", "Hasst", "Affären",
     "Persönliche Ziele", "Möchte gerne beibringen", "Wie steht ihr zueinander?",
@@ -66,7 +67,11 @@ data class Character(
     val voice: String? = null,                         // natural voice pack id (null = automatic)
     val portraitSource: String? = null,                // preset | generated | upload (own photos are never shared)
     val fromCommunity: String? = null,                 // community id it was downloaded from (doesn't count as own creation)
-    val sharedAs: String? = null,                      // community id after sharing                        // what they'd text you if you were away a while (written with each reply)
+    val sharedAs: String? = null,                      // community id after sharing
+    val kind: String = "",                             // Kind.HUMAN | PET | CREATURE; "" = from the template, else human
+    val pet: Pet? = null,                              // their own pet (null = the template's, if any)
+    val metIn: String? = null,                         // story in which you met them (story-unlocked companions)
+    val dmLocked: Boolean = false,                     // met in a story, not close enough yet to text you
 )
 
 /** What the character carries: own list, else the template's starting items. */
@@ -157,6 +162,8 @@ data class Story(
     val summarizedCount: Int = 0,
     val lastPlayed: Long = System.currentTimeMillis(),
     val userCreated: Boolean = true,
+    val templateId: String? = null,                    // StoryTemplate id (older saves: matched by title)
+    val tags: List<String> = emptyList(),              // genre tags; decide who likes coming along
 )
 
 @Serializable

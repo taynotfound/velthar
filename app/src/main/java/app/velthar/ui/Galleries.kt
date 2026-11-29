@@ -1,10 +1,10 @@
 package app.velthar.ui
 
-import app.velthar.data.label
-import app.velthar.data.tr
+import app.velthar.data.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,9 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 import app.velthar.Screen
-import app.velthar.data.CompanionTemplate
-import app.velthar.data.StoryTemplate
-import app.velthar.data.Templates
 
 /** Text fades out as a carousel item gets squeezed, so cut-off words never show. */
 private fun androidx.compose.material3.carousel.CarouselItemScope.carouselTextAlpha(): Float {
@@ -49,12 +46,16 @@ private fun TabHeader(title: String, subtitle: String, action: @Composable () ->
 
 @Composable
 fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
-    val mine = vm.profile.characters.filter { !it.isPlayer }
+    var kind by remember { mutableStateOf<String?>(null) }
+    val all = vm.profile.characters.filter { !it.isPlayer }
+    val mine = all.filter { kind == null || it.kindOf == kind }
+    // Starting cast first; companions you meet in stories follow (locked ones as a teaser).
+    val templates = Templates.COMPANIONS.filter { kind == null || it.kind == kind }.sortedBy { it.locked && Templates.unlockKey(it.id) !in vm.profile.unlocks }
     var preview by remember { mutableStateOf<CompanionTemplate?>(null) }
     var newFire by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
-            TabHeader(tr("Begleiter", "Companions"), if (mine.isEmpty()) tr("Noch niemand an deiner Seite.", "No one at your side yet.") else tr("${mine.size} an deiner Seite", "${mine.size} at your side")) {
+            TabHeader(tr("Begleiter", "Companions"), if (all.isEmpty()) tr("Noch niemand an deiner Seite.", "No one at your side yet.") else tr("${all.size} an deiner Seite", "${all.size} at your side")) {
                 FilledTonalIconButton({ go(Screen.Community) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Default.Public, tr("Community", "Community"))
                 }
@@ -64,7 +65,18 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
                 }
             }
         }
-        if (mine.isEmpty()) item {
+        item {
+            // Humans, pets, creatures: one row of chips filters both your companions and the templates.
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(kind == null, { kind = null }, label = { Text(tr("Alle", "All")) }, shape = MaterialTheme.shapes.medium)
+                Kind.ALL.forEach { k ->
+                    val n = all.count { it.kindOf == k }
+                    FilterChip(kind == k, { kind = if (kind == k) null else k }, label = { Text(Kind.emoji(k) + " " + Kind.label(k) + if (n > 0) " $n" else "") }, shape = MaterialTheme.shapes.medium)
+                }
+            }
+        }
+        if (all.isEmpty()) item {
             ElevatedCard(onClick = { go(Screen.CompanionWizard()) }, modifier = Modifier.fillMaxWidth().padding(20.dp), shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.fillMaxWidth().background(artBrush(1)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(80.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
@@ -93,11 +105,13 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(c.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1)
+                            Text(c.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            c.petOf?.let { Text(" " + it.emoji, style = MaterialTheme.typography.titleSmall) }
+                            if (!c.canDm) Text(" 🌫️", style = MaterialTheme.typography.titleSmall)
                             if (c.isPartner) Icon(Icons.Default.Favorite, "Partner", Modifier.padding(start = 6.dp).size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
                             if (c.dead) Text("  ✝", style = MaterialTheme.typography.titleMedium)
                         }
-                        Text(chat.messages.lastOrNull()?.text?.replace("*", "") ?: c.tagline, style = MaterialTheme.typography.bodyMedium,
+                        Text(chat.messages.lastOrNull()?.text?.replace("*", "") ?: if (!c.canDm) tr("Kennt dich noch kaum – nimm ${c.name.substringBefore(' ')} auf Abenteuer mit", "Barely knows you – take ${c.name.substringBefore(' ')} on adventures") else c.tagline, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         AffectionBar(c.affection)
                     }
@@ -106,34 +120,40 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
             }
         }
         item {
-            SectionHeader(tr("Vorlagen", "Templates"), tr("Fertige Figuren aus Velthar – zählen nicht zum Limit", "Ready-made characters from Velthar – don't count toward the limit"))
-            HorizontalMultiBrowseCarousel(
-                state = rememberCarouselState { Templates.COMPANIONS.size },
+            val hidden = Templates.COMPANIONS.count { it.locked && Templates.unlockKey(it.id) !in vm.profile.unlocks }
+            SectionHeader(tr("Vorlagen", "Templates"), tr("Fertige Figuren aus Velthar – zählen nicht zum Limit", "Ready-made characters from Velthar – don't count toward the limit") +
+                if (hidden > 0) tr(" · 🔒 $hidden triffst du nur in Storys", " · 🔒 $hidden you only meet in stories") else "")
+            if (templates.isNotEmpty()) key(kind) { HorizontalMultiBrowseCarousel(
+                state = rememberCarouselState { templates.size },
                 preferredItemWidth = 180.dp, itemSpacing = 8.dp,
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 modifier = Modifier.fillMaxWidth().height(240.dp),
             ) { i ->
-                val t = Templates.COMPANIONS[i]
+                val t = templates[i]
                 val adopted = vm.profile.characters.any { it.fromTemplate == t.id }
+                val locked = t.locked && Templates.unlockKey(t.id) !in vm.profile.unlocks
                 Box(Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(artBrush(visualSeed(t.id)))
                     .then(Modifier.padding(0.dp))) {
                     // The portrait fills the card; a dark fade at the bottom keeps the name readable.
-                    rememberStoredImage(app.velthar.ai.Portraits.forTemplate(t.id), 400)?.let { img ->
+                    if (!locked) rememberStoredImage(app.velthar.ai.Portraits.forTemplate(t.id), 400)?.let { img ->
                         androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
                             0.35f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f))))
                     }
                     Card(onClick = { preview = t }, modifier = Modifier.fillMaxSize(), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface)) {
                         Column(Modifier.fillMaxSize().padding(16.dp).graphicsLayer { alpha = carouselTextAlpha() }) {
-                            if (app.velthar.ai.Portraits.forTemplate(t.id) == null) Text(t.emoji, fontSize = 44.sp)
+                            if (locked) Text("🔒", fontSize = 44.sp) else if (app.velthar.ai.Portraits.forTemplate(t.id) == null) Text(t.emoji, fontSize = 44.sp)
                             Spacer(Modifier.weight(1f))
-                            Text(t.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, color = androidx.compose.ui.graphics.Color.White)
-                            Text(t.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+                            Text(Kind.emoji(t.kind) + " " + Kind.one(t.kind) + (t.pet?.let { " · " + it.emoji } ?: ""), style = MaterialTheme.typography.labelMedium,
+                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+                            Text(if (locked) "???" else t.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, color = androidx.compose.ui.graphics.Color.White)
+                            Text(if (locked) tr("Triffst du in »${storyTitle(t.unlockStory)}«", "You'll meet them in \"${storyTitle(t.unlockStory)}\"") else t.tagline,
+                                style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
                             if (adopted) Text(tr("✓ an deiner Seite", "✓ at your side"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
-            }
+            } }
         }
     }
     preview?.let { t -> CompanionTemplateSheet(vm, t, onDismiss = { preview = null },
@@ -141,6 +161,8 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
         onCustomize = { preview = null; go(Screen.CompanionWizard(t.id)) }) }
     if (newFire) NewCampfireDialog(vm, { newFire = false }) { id -> newFire = false; go(Screen.Group(id)) }
 }
+
+private fun storyTitle(id: String?) = Templates.STORIES.firstOrNull { it.id == id }?.title ?: "?"
 
 /** World name without the "(eingebaut)" suffix the worlds list uses. */
 private fun worldName(vm: AppViewModel, id: String) = vm.worlds.firstOrNull { it.id == id }?.name?.substringBefore(" (")?.substringBefore(" –")?.trim() ?: id
@@ -167,6 +189,24 @@ fun AffectionBar(value: Int) {
 @Composable
 private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDismiss: () -> Unit, onAdopt: () -> Unit, onCustomize: () -> Unit) {
     val adopted = vm.profile.characters.any { it.fromTemplate == t.id }
+    val locked = t.locked && Templates.unlockKey(t.id) !in vm.profile.unlocks
+    if (locked) {
+        // Not yet met: only a teaser, so meeting them in the story is still a surprise.
+        ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("🔒", fontSize = 64.sp)
+                Text(Kind.emoji(t.kind) + " " + Kind.one(t.kind), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("Diese Figur triffst du in »${storyTitle(t.unlockStory)}«. Spiel ein paar Züge – dann schließt sie sich dir an." +
+                    (if (t.kind == Kind.HUMAN) " Schreiben wird sie dir erst, wenn ihr euch näherkommt." else ""),
+                    "You'll meet this one in \"${storyTitle(t.unlockStory)}\". Play a few turns – then they'll join you." +
+                    (if (t.kind == Kind.HUMAN) " They'll only text you once you've grown closer." else "")),
+                    style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("Hinweis: ${t.tagline}", "Hint: ${t.tagline}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+            }
+        }
+        return
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge) {
         // Scrolls: long sheets used to squeeze the buttons into empty bars or push them off screen.
         Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -177,7 +217,24 @@ private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDis
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 10.dp)) {
                 (traitWords(t.traits) + t.tags).distinct().forEach { AssistChip({}, label = { Text(label(it)) }, shape = MaterialTheme.shapes.medium) }
             }
-            listOf("Aussehen", "Sprechstil & Attitüde", "Job", "Backstory").forEach { k ->
+            Text(Kind.emoji(t.kind) + " " + Kind.one(t.kind) + " – " + Kind.hint(t.kind), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            t.pet?.let { p ->
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.emoji, fontSize = 28.sp); Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(tr("Mit Haustier: ", "Comes with a pet: ") + p.name + " · " + p.species, style = MaterialTheme.typography.labelLarge)
+                            Text(p.quirk, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (t.loves.isNotEmpty() || t.fears.isNotEmpty()) Text(
+                listOfNotNull(t.loves.takeIf { it.isNotEmpty() }?.let { tr("Liebt: ", "Loves: ") + it.joinToString { l -> label(l) } },
+                    t.fears.takeIf { it.isNotEmpty() }?.let { tr("Meidet: ", "Avoids: ") + it.joinToString { l -> label(l) } }).joinToString("  ·  "),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            listOf("Aussehen", "Sprechstil & Attitüde", "Humor & Running Gag", "Job", "Backstory").forEach { k ->
                 t.categories[k]?.let {
                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text(label(k), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -280,6 +337,8 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     } }
 }
 
+private fun moodEmoji(l: Willingness.Level) = when (l) { Willingness.Level.GLAD -> "😄"; Willingness.Level.HESITANT -> "😬"; Willingness.Level.REFUSES -> "🙅" }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: () -> Unit, onStart: (List<String>, List<String>, Boolean) -> Unit) {
@@ -287,8 +346,12 @@ private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: ()
     // Who comes along: the scenario's suggestions (pre-selected) plus every companion you already have.
     val own = vm.profile.characters.filter { !it.isPlayer && !it.dead }
     val suggested = t.companions.mapNotNull { Templates.companion(it) }.filter { tc -> own.none { it.fromTemplate == tc.id } }
+    // Who wants to come: what they love or fear about this kind of story, and how well they know you.
+    val tags = t.tags + t.genre
+    val mood = own.associate { it.id to Willingness.of(it, tags, cast = it.fromTemplate in t.companions) }
+    val tplMood = suggested.associate { it.id to Willingness.of(it.toCharacter(), tags, cast = true) }
     var pickedTpl by remember { mutableStateOf(suggested.map { it.id }.toSet()) }
-    var pickedOwn by remember { mutableStateOf(own.filter { it.fromTemplate in t.companions }.map { it.id }.toSet()) }
+    var pickedOwn by remember { mutableStateOf(own.filter { it.fromTemplate in t.companions && mood[it.id]?.level != Willingness.Level.REFUSES }.map { it.id }.toSet()) }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Box(Modifier.fillMaxWidth().height(140.dp).clip(MaterialTheme.shapes.extraLarge).background(artBrush(visualSeed(t.id))),
@@ -305,18 +368,27 @@ private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: ()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     suggested.forEach { c ->
                         FilterChip(pickedTpl.contains(c.id), { pickedTpl = if (c.id in pickedTpl) pickedTpl - c.id else pickedTpl + c.id },
-                            label = { Text(c.name.substringBefore(' ')) }, leadingIcon = { Avatar(c.id, c.emoji, c.name, 24.dp) }, shape = MaterialTheme.shapes.medium)
+                            label = { Text(c.name.substringBefore(' ') + " " + moodEmoji(tplMood.getValue(c.id).level)) }, leadingIcon = { Avatar(c.id, c.emoji, c.name, 24.dp) }, shape = MaterialTheme.shapes.medium)
                     }
                     own.forEach { c ->
+                        val m = mood.getValue(c.id)
                         FilterChip(pickedOwn.contains(c.id), { pickedOwn = if (c.id in pickedOwn) pickedOwn - c.id else pickedOwn + c.id },
-                            label = { Text(c.name.substringBefore(' ')) }, leadingIcon = { CharacterAvatar(c, 24.dp) }, shape = MaterialTheme.shapes.medium)
+                            enabled = m.level != Willingness.Level.REFUSES,
+                            label = { Text(c.name.substringBefore(' ') + " " + moodEmoji(m.level)) }, leadingIcon = { CharacterAvatar(c, 24.dp) }, shape = MaterialTheme.shapes.medium)
                     }
+                }
+                // Why: one line per companion that isn't simply keen (refusals are jokes, not guilt trips).
+                val notes = (suggested.map { tplMood.getValue(it.id) } + own.map { mood.getValue(it.id) })
+                notes.filter { it.level != Willingness.Level.GLAD || it.tag != null }.take(6).forEach { m ->
+                    Text(moodEmoji(m.level) + " " + m.reason, style = MaterialTheme.typography.labelMedium,
+                        color = if (m.level == Willingness.Level.REFUSES) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp))
                 }
             }
             if (t.village != null) SwitchRow(tr("Passendes Dorf erzeugen (feste Einwohner, Händler, Quests)", "Generate a matching village (fixed residents, merchants, quests)"), village) { village = it }
             if (!vm.anyProviderReady) Text(tr("Hinweis: Noch keine KI eingerichtet – die erste Szene startet, sobald eine KI verfügbar ist.", "Note: no AI set up yet – the first scene starts as soon as an AI is available."),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-            Button({ onStart(pickedTpl.toList(), pickedOwn.toList(), village) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 56.dp)) {
+            Button({ onStart(pickedTpl.toList(), pickedOwn.filter { mood[it]?.level != Willingness.Level.REFUSES }, village) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 56.dp)) {
                 Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp))
                 Text(tr("Abenteuer starten", "Start adventure"), style = MaterialTheme.typography.titleMediumEmphasized)
             }

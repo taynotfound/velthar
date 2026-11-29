@@ -27,7 +27,7 @@ private val KEY_EN = mapOf(
     "Möchte gerne beibringen" to "Likes to teach", "Wie steht ihr zueinander?" to "How do you two relate?",
     "Frühaufsteher?" to "Early riser?", "Lieblingsessen / Rezepte" to "Favourite food / recipes",
     "Lieblingsgetränk" to "Favourite drink", "Hassessen" to "Hated food", "Lieblingsbücher" to "Favourite books",
-    "Backstory" to "Backstory",
+    "Backstory" to "Backstory", "Humor & Running Gag" to "Humour & running gag",
     // experiences + template tags
     "Romantik" to "Romance", "Machtspiel (Dom/Sub)" to "Power play (dom/sub)", "Freundschaft" to "Friendship",
     "Abenteuer" to "Adventure", "Mentoring" to "Mentoring", "Flirt" to "Flirting", "Zuneigung" to "Affection",

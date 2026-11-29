@@ -628,7 +628,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             updateProfile { it.copy(villages = it.villages + v) }
             villageId = v.id
         }
-        val s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = companions, villageId = villageId)
+        val s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = companions, villageId = villageId,
+            templateId = t.id, tags = t.tags)
         createStory(s)
         // If another reply is still running, the story screen starts the scene once the AI is free.
         storyAction(s.id, storyStart(s), charge = false)
@@ -862,7 +863,7 @@ ${Prompts.contentRules(profile.filters)}
 
     fun sendToCompanion(charId: String, text: String) {
         val c = character(charId) ?: return
-        if (busy != null || !spendMessage()) return
+        if (!c.canDm || busy != null || !spendMessage()) return
         val chat = chatFor(charId)
         val history = chat.messages + ChatMessage("user", text)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
@@ -1180,7 +1181,8 @@ ${Prompts.contentRules(profile.filters)}
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     Prompts.STORY_REMINDER +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
-                val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village)
+                val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
+                val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
                 val window = ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), s.state)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
@@ -1218,20 +1220,58 @@ ${Prompts.contentRules(profile.filters)}
                     parsed.bond.values.any { it <= -2 } -> sfx(Sfx.COOLER)
                     else -> sfx(Sfx.PAGE)
                 }
+                val warmed = mutableListOf<String>()
                 updateProfile { p ->
                     gainXp(p, 3).copy(skills = skills, characters = p.characters.map { ch ->
                         if (ch.id !in s.companionIds) return@map ch
                         // Model keys are names; accept "Pim" for "Pim" and "Ysolde" for "Ysolde Rabenhain".
                         fun <T> Map<String, T>.forChar() = entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
                         val ms = parsed.storyMilestones.forChar()?.takeIf { m -> ch.milestones.none { it.equals(m, true) } }
+                        val aff = (ch.affection + (parsed.bond.forChar() ?: 0)).coerceIn(-100, 100)
+                        // Met in a story: they start texting you once you've grown close enough out there.
+                        val opens = ch.dmLocked && aff >= DM_UNLOCK_AFFECTION
+                        if (opens) warmed += ch.name
                         ch.copy(
                             inventory = parsed.companionItems.forChar() ?: ch.inventory,
-                            affection = (ch.affection + (parsed.bond.forChar() ?: 0)).coerceIn(-100, 100),
-                            milestones = ch.milestones + listOfNotNull(ms?.let { "$it (${s.title})" }),
+                            affection = aff,
+                            milestones = ch.milestones + listOfNotNull(ms?.let { "$it (${s.title})" }) +
+                                listOfNotNull(tr("Schreibt dir jetzt", "Texts you now").takeIf { opens }),
+                            dmLocked = ch.dmLocked && !opens,
                         )
                     })
                 }
+                warmed.forEach { celebrate("💬", tr("${it.substringBefore(' ')} schreibt dir jetzt!", "${it.substringBefore(' ')} texts you now!"), Sfx.MILESTONE, big = true) }
+                checkUnlocks(storyId)
             }
+        }
+    }
+
+    /**
+     * Companions you meet in a story: after a few turns (and once the narrator has brought them in) they join
+     * you – and this story. What happened between you so far (the narrator's "bond" for their name) is their
+     * starting affection. People start as strangers who don't text yet; pets and creatures just move in.
+     */
+    private fun checkUnlocks(storyId: String) {
+        val s = story(storyId) ?: return
+        val turns = s.messages.count { it.role == "user" && !it.text.startsWith("(") }
+        if (turns < UNLOCK_TURNS) return
+        val met = Templates.cameos(Templates.storyOf(s)?.id).filter { t ->
+            Templates.unlockKey(t.id) !in profile.unlocks && profile.characters.none { it.fromTemplate == t.id } &&
+                (turns >= UNLOCK_TURNS * 2 || s.messages.any { m -> m.role == "assistant" && m.text.contains(t.name.substringBefore(' '), true) })
+        }
+        met.forEach { t ->
+            val short = t.name.substringBefore(' ')
+            val bond = s.messages.sumOf { m -> m.bond.entries.filter { it.key.equals(t.name, true) || it.key.equals(short, true) }.sumOf { it.value } }
+            val c = t.toCharacter().copy(
+                affection = (5 + bond * 2).coerceIn(-30, 40), metIn = s.title, kind = t.kind,
+                dmLocked = t.kind == Kind.HUMAN && 5 + bond * 2 < DM_UNLOCK_AFFECTION,
+                milestones = listOf(tr("Kennengelernt in »${s.title}«", "Met in \"${s.title}\"")),
+            )
+            updateProfile { p ->
+                p.copy(unlocks = p.unlocks + Templates.unlockKey(t.id), characters = p.characters + c,
+                    stories = p.stories.map { if (it.id == storyId) it.copy(companionIds = it.companionIds + c.id) else it })
+            }
+            celebrate(t.emoji, tr("$short schließt sich dir an!", "$short joins you!"), Sfx.MILESTONE, big = true)
         }
     }
 

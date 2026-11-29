@@ -84,7 +84,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
 
     /** Most important first: models weigh the top of a character sheet most. */
     private val SHEET_ORDER = listOf(
-        "Kernkonzept", "Wunde & innerer Wunsch", "Persönliche Ziele", "Sprechstil & Attitüde", "Marotten & Gesten",
+        "Kernkonzept", "Wunde & innerer Wunsch", "Persönliche Ziele", "Sprechstil & Attitüde", "Marotten & Gesten", "Humor & Running Gag",
         "Aussehen", "Liebesstil & Bindung", "Wie steht ihr zueinander?", "Geheimnis", "Backstory", "Interview", "Beispieldialoge",
     )
 
@@ -94,6 +94,12 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
 
     fun characterSheet(c: Character, dynamic: Boolean = true): String = buildString {
         appendLine("CHARAKTER: ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
+        if (!c.isPlayer) appendLine("- Art: " + when (c.kindOf) {
+            Kind.PET -> "Tier/Haustier – spricht NICHT, nur Laute, Körpersprache und Handlungen"
+            Kind.CREATURE -> "Fabelwesen – redet, aber nach eigener, nicht-menschlicher Logik"
+            else -> "Mensch/Volk (spricht)"
+        })
+        c.petOf?.let { appendLine("- ${petLine(it)}") }
         // Template companions adopted before new fields existed still get the template's depth.
         val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + c.categories.filterValues { it.isNotBlank() }
         val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() }
@@ -115,6 +121,11 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
     }
+
+    /** A companion's pet as the model sees it: comic relief with its own will. */
+    fun petLine(p: Pet) = "Eigenes Haustier: ${p.name}${if (p.species.isNotBlank()) " (${p.species})" else ""}" +
+        (if (p.quirk.isNotBlank()) " – ${p.quirk}" else "") +
+        ". Spricht nie; taucht ab und zu komisch auf, nicht in jeder Antwort."
 
     /** How close the character is to the player right now, as behaviour (attraction grows through reciprocity, self-disclosure and shared experience). */
     fun relationshipStage(affection: Int, romance: Int): String = when {
@@ -166,9 +177,14 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         "dann GENAU 3 Zeilen \"OPTION: …\", dann <state>{…}</state> (nur Geändertes, sonst {})."
 
     /** A companion as the narrator sees them: sheet + where the bond with the player stands + what they share from private chats. */
-    fun companionInStory(c: Character, profile: Profile): String = buildString {
+    fun companionInStory(c: Character, profile: Profile, story: Story? = null): String = buildString {
         append(characterSheet(c, dynamic = false))
         appendLine("- BINDUNG ZUM SPIELER (aus privaten Chats): ${relationshipStage(c.affection, profile.filters.romance)} (Zuneigung ${c.affection})")
+        story?.let { s ->
+            val tags = (s.tags.ifEmpty { Templates.storyOf(s)?.tags.orEmpty() } + s.genre)
+            val cast = Templates.storyOf(s)?.companions?.contains(c.fromTemplate) == true
+            appendLine("- STIMMUNG ZU DIESER QUEST: " + Willingness.forNarrator(Willingness.of(c, tags, cast)))
+        }
         if (c.playerFacts.isNotEmpty()) appendLine("- Weiß über den Spieler: " + c.playerFacts.takeLast(8).joinToString(" | "))
         profile.chats.firstOrNull { it.characterId == c.id }?.summary?.takeIf { it.isNotBlank() }?.let { appendLine("- Zuletzt privat besprochen: " + it.take(300)) }
     }
@@ -203,6 +219,8 @@ SCHAUSPIEL-REGELN:
 - Keine Assistenten-Stimme: keine Listen, keine Zusammenfassung dessen, was der Spieler gerade gesagt hat, kein "Wie kann ich dir helfen?", kein Dauerlob. Die Figur hat eine Meinung und eine eigene Agenda in jeder Szene.
 - Haken am Ende: Beende jede Antwort mit etwas, worauf man antworten WILL – eine Frage, ein Angebot, ein halbes Geständnis, eine Handlung, die eine Reaktion verlangt, ein neckender Vorwurf. Abwechseln, nicht immer eine Frage.
 - Callbacks: Baue Insiderwitze, Spitznamen und kleine Rituale auf und greif sie später überraschend wieder auf.
+- Humor: Beziehung ist mehr als Zuneigung. Eigener Humor laut "Humor & Running Gag" und Regler Todernst↔Albern – necken, Selbstironie, Situationskomik; Running Gags sparsam und abgewandelt, nie auf Kosten echter Sorgen.
+- Tiere: Tierlogik, eigener Wille, kommentieren durch Taten (klauen, schnarchen, beißen das Falsche).
 WAHRHEIT & GEDÄCHTNIS (gegen Erfundenes):
 - Die gemeinsame Vergangenheit besteht NUR aus Verlauf, Zusammenfassung, Erinnerungen, Meilensteinen und gemeinsamen Abenteuern im Kontext. Erfinde keine früheren Treffen, Versprechen oder Erlebnisse mit dem Spieler.
 - Über den Spieler weißt du nur, was im Kontext steht. Fehlt etwas (Name, Vorlieben, Vergangenheit), rate nicht – frag neugierig nach oder weiche charmant aus.
@@ -219,8 +237,14 @@ NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
 - Beim Ausblenden: ein klarer emotionaler Moment davor und ein Nachklang danach (Wärme, Verlegenheit, Humor).
 """.trim()
 
+    /** Pets in a DM: no words, only paws, noises and animal logic – that's the joke. */
+    private fun petRules(c: Character) = if (c.kindOf != Kind.PET) "" else """
+TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare Antwort besteht nur aus Handlungen in *Sternchen* und Lauten ("Wuff.", "*schnurrt wie ein Würfelbecher*"). Kein einziger gesprochener Satz. Humor aus Tierlogik: versteht Worte wie Futter, Name, Spaziergang; ignoriert alles andere mit Würde. In <thoughts> darf das Tier in kurzer, komischer Tierlogik denken ("Mensch traurig. Mensch braucht Socke. Bringe Socke."). <ideas> sind Dinge, die der Spieler mit einem Tier tun würde (*kraulen*, Leckerli, Stöckchen).
+""".trim()
+
     fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
+${petRules(c)}
 ${characterSheet(c, dynamic = false)}
 BEZIEHUNGSSTUFE JETZT: ${relationshipStage(c.affection, profile.filters.romance)}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
@@ -246,9 +270,11 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
     /** Short sheet for group scenes: enough to keep each voice distinct without a 20k-character prompt. */
     fun compactSheet(c: Character, profile: Profile): String {
         val cats = Templates.companion(c.fromTemplate)?.categories.orEmpty() + c.categories.filterValues { it.isNotBlank() }
-        val keys = listOf("Kernkonzept", "Sprechstil & Attitüde", "Marotten & Gesten", "Aussehen", "Hasst", "Liebesstil & Bindung")
+        val keys = listOf("Kernkonzept", "Sprechstil & Attitüde", "Marotten & Gesten", "Humor & Running Gag", "Aussehen", "Hasst", "Liebesstil & Bindung")
         return buildString {
             appendLine("■ ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
+            if (c.kindOf == Kind.PET) appendLine("  Tier: spricht NICHT, nur Laute und Handlungen in <say>")
+            c.petOf?.let { appendLine("  ${petLine(it)}") }
             keys.forEach { k -> cats[k]?.takeIf { it.isNotBlank() }?.let { appendLine("  $k: $it") } }
             cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }
             appendLine("  Bindung zum Spieler: ${relationshipStage(c.affection, profile.filters.romance)}")
@@ -282,7 +308,16 @@ Optional am Ende <bond>{"NAME": -2..+2}</bond> für Figuren, deren Zuneigung zum
     const val LORE_BUDGET = 3500
     fun formatLore(sections: List<Lore.Section>) = sections.joinToString("\n") { "[${it.title}] ${it.text.replace("\n", " ")}" }
 
-    fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?): String = """
+    /** Hidden companions of a scenario: the narrator brings them in so the player can meet (and win over) them. */
+    fun cameoBlock(cameos: List<CompanionTemplate>): String = if (cameos.isEmpty()) "" else
+        "BEGEGNUNGEN IN DIESEM SZENARIO (früh einführen, in den ersten 2–3 Szenen; der Spieler soll sie kennenlernen, sie können sich der Gruppe anschließen – Bindung über \"bond\" mit ihrem Namen):\n" +
+            cameos.joinToString("\n") { t ->
+                "■ ${t.name} – ${t.tagline} (" + (if (t.kind == Kind.PET) "Tier, spricht nicht" else if (t.kind == Kind.CREATURE) "Fabelwesen" else "Mensch") + ")" +
+                    listOf("Aussehen", "Sprechstil & Attitüde", "Marotten & Gesten", "Humor & Running Gag").mapNotNull { k -> t.categories[k]?.let { " $k: $it" } }.joinToString(";") +
+                    (t.pet?.let { "; " + petLine(it) } ?: "")
+            }
+
+    fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate> = emptyList()): String = """
 Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf $LANG. Fasse dich kurz.
 ERZÄHLSTIMME: direkt, zynisch, frech, schwarzhumorig, verspielt, bildhaft, gelegentlich latent erotisch (im Rahmen der Inhaltsregeln), fähig zu echter Zärtlichkeit und abruptem Horror. Humor aus Situation, nicht in jedem Satz.
 WELT: ${world.name} – ${world.genre}
@@ -291,8 +326,9 @@ ${if (profile.filters.crossover) "Crossover mit anderen Welten ist erlaubt, wenn
 Zeitfenster der Handlung: ${profile.filters.timeWindowYears} Jahre Weltgeschichte.
 SZENARIO: ${story.title}. ${story.hook}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
-BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile) }}
-${if (companions.isEmpty()) "" else BOND_RULES}
+BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile, story) }}
+${if (companions.isEmpty() && cameos.isEmpty()) "" else BOND_RULES}
+${cameoBlock(cameos)}
 ${villageSummary ?: ""}
 $ENCHANT_RULES
 ${preferenceBlock(profile.prefs)}

@@ -68,7 +68,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
             StartOption("📚", tr("Mit einer Vorlage", "From a template"), tr("Elf fertige Figuren aus Velthar", "Eleven ready-made characters from Velthar"), startChoice == "template") { startChoice = "template" }
             AnimatedVisibility(startChoice == "template") {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Templates.COMPANIONS.chunked(3).forEach { row ->
+                    Templates.available(vm.profile.unlocks).chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                             row.forEach { t ->
                                 val selected = c.fromTemplate == t.id
@@ -122,6 +122,11 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
             }
             OutlinedTextField(c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true,
                 shape = MaterialTheme.shapes.large, label = { Text("Name *") })
+            Text(tr("Was ist es?", "What is it?"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Kind.ALL.forEach { k -> FilterChip(c.kindOf == k, { c = c.copy(kind = k) }, label = { Text(Kind.emoji(k) + " " + Kind.one(k)) }, shape = MaterialTheme.shapes.medium) }
+            }
+            Text(Kind.hint(c.kindOf), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("Symbol", "Icon"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 EMOJIS.forEach { e ->
@@ -162,10 +167,12 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         },
 
         WizPage("life", Icons.Default.Work, MaterialShapes.Sunny, tr("Ein eigenes Leben", "A life of their own"), pip = tr("Wer nur auf dich wartet, ist langweilig. Gib ihr oder ihm einen Alltag.", "Someone who only waits for you is boring. Give them a daily life.")) {
-            listOf("Job" to tr("Was macht sie/er den ganzen Tag?", "What do they do all day?"), "Hobbys" to "", "Hasst" to "", "Lieblingsessen / Rezepte" to "").forEach { (k, hint) ->
+            listOf("Job" to tr("Was macht sie/er den ganzen Tag?", "What do they do all day?"), "Hobbys" to "", "Hasst" to "", "Lieblingsessen / Rezepte" to "",
+                "Humor & Running Gag" to tr("z. B. trocken; nennt jede Katastrophe »eine kleine Unannehmlichkeit«", "e.g. dry; calls every disaster \"a minor inconvenience\"")).forEach { (k, hint) ->
                 OutlinedTextField(cat(k), { setCat(k, it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large,
                     label = { Text(label(k)) }, placeholder = if (hint.isNotBlank()) { { Text(hint) } } else null)
             }
+            if (c.kindOf != Kind.PET) PetEditor(c.petOf) { c = c.copy(pet = it) }
         },
 
         WizPage("bond", Icons.Default.Favorite, MaterialShapes.Heart, tr("Ihr beiden", "You two"), label("Wie steht ihr zueinander?")) {
@@ -219,6 +226,28 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         onFinish = { if (vm.saveCharacter(c)) onCreated(c.id) },
         startIndex = startPage ?: if (template != null) 1 else 0,
     )
+}
+
+/** Optional own pet: a name, what it is and the one thing it always does. */
+@Composable
+fun PetEditor(pet: Pet?, onChange: (Pet?) -> Unit) {
+    val p = pet ?: Pet()
+    Text(tr("🐾 Eigenes Haustier (optional)", "🐾 Own pet (optional)"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Text(tr("Ein Rabe, eine Kampfziege, ein faustgroßer Dämon – sorgt für Chaos und Lacher.", "A raven, a war goat, a fist-sized demon – brings chaos and laughs."),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    fun set(q: Pet) = onChange(q.takeIf { !it.isBlank })
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+        OutlinedTextField(p.name, { set(p.copy(name = it)) }, Modifier.weight(1f), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text("Name") })
+        OutlinedTextField(p.species, { set(p.copy(species = it)) }, Modifier.weight(1f), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text(tr("Tierart", "Species")) })
+    }
+    OutlinedTextField(p.quirk, { set(p.copy(quirk = it)) }, Modifier.fillMaxWidth().padding(top = 4.dp), shape = MaterialTheme.shapes.large,
+        label = { Text(tr("Macht immer …", "Always …")) }, placeholder = { Text(tr("zündet Dinge an, wenn ihm langweilig ist", "sets things on fire when bored")) })
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+        listOf("🐾", "🐈", "🐕", "🪶", "🦜", "🐸", "🦔", "🐐", "😈", "🦎", "🐉").forEach { e ->
+            Box(Modifier.size(34.dp).clip(MaterialTheme.shapes.small).background(if (p.emoji == e) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable { set(p.copy(emoji = e)) }, contentAlignment = Alignment.Center) { Text(e, fontSize = 16.sp) }
+        }
+    }
 }
 
 @Composable

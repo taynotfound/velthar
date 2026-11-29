@@ -40,6 +40,35 @@ fun ProvidersSection(vm: AppViewModel) {
     }
 }
 
+/**
+ * The honest small print. On the phone: battery, heat and patience. On the server: needs internet, and the
+ * messages leave the phone (not stored by us, but processed by the model provider).
+ */
+@Composable
+fun AiTradeoffNote(which: String, modifier: Modifier = Modifier) {
+    val local = which == "local"
+    Surface(modifier.fillMaxWidth().padding(vertical = 6.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Column(Modifier.padding(12.dp)) {
+            if (local) {
+                Text(tr("🔋 Akku & Tempo", "🔋 Battery & speed"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(tr("Die Handy-KI rechnet auf deinem Prozessor: Das zieht spürbar Akku, das Handy wird warm, und Antworten dauern deutlich länger als in der Cloud (je nach Handy 10–60 Sekunden, auf älteren Geräten mehr). Lange Sitzungen am besten am Ladekabel. Das Modell belegt außerdem 1–4 GB Speicher.",
+                    "The on-phone AI runs on your processor: it drains the battery noticeably, the phone gets warm, and replies take much longer than in the cloud (10–60 seconds depending on the phone, more on older ones). Long sessions are best on the charger. The model also takes 1–4 GB of storage."),
+                    style = MaterialTheme.typography.bodySmall)
+                Text(tr("🔒 Dafür: offline, gratis, und nichts verlässt dein Handy.", "🔒 In return: offline, free, and nothing leaves your phone."),
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            } else {
+                Text(tr("🌐 Internet & 🔒 Privatsphäre", "🌐 Internet & 🔒 Privacy"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(tr("Braucht eine Internetverbindung (WLAN oder mobile Daten). Deine Nachrichten gehen verschlüsselt an den Velthar-Server und von dort an ein Gratis-KI-Modell (OpenRouter, ersatzweise Google Gemini).",
+                    "Needs an internet connection (Wi-Fi or mobile data). Your messages go encrypted to the Velthar server and from there to a free AI model (OpenRouter, Google Gemini as backup)."),
+                    style = MaterialTheme.typography.bodySmall)
+                Text(tr("Wir speichern und lesen keine Chats – der Modellanbieter verarbeitet sie aber, und Gratis-Anbieter dürfen Eingaben teils zur Verbesserung nutzen. Für sehr Privates: die Handy-KI.",
+                    "We don't store or read chats – but the model provider processes them, and free providers may partly use inputs to improve their models. For very private things: the on-phone AI."),
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun ProviderCard(vm: AppViewModel, def: ProviderDef, index: Int, count: Int) {
     val cfg = vm.providerConfig(def.id)
@@ -57,6 +86,7 @@ private fun ProviderCard(vm: AppViewModel, def: ProviderDef, index: Int, count: 
             }
             if (expanded || (cfg.enabled && def.needsKey && cfg.apiKey.isBlank())) {
                 Text(def.note, style = MaterialTheme.typography.bodySmall)
+                if (def.id == "local" || def.id == "velthar") AiTradeoffNote(def.id)
                 when (def.id) {
                     "local" -> LocalModelSetup(vm)
                     "anthropic" -> ClaudeSetup(vm, def)

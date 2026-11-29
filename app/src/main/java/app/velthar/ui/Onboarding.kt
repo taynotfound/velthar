@@ -208,6 +208,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
                 Text(tr("Prüfe Speicher, Arbeitsspeicher und Chip …", "Checking storage, memory and chip …"), style = MaterialTheme.typography.titleMedium)
             } else DeviceCheckCard(vm)
         }
+        if (vm.deviceTier != Tier.NONE) AiTradeoffNote("local")
         val rec = DeviceCheck.recommended(vm.deviceInfo)
         val installed = rec != null && rec.file in vm.installedModels
         vm.downloads.forEach { d ->
@@ -236,6 +237,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
                 }
             }
         }
+        AiTradeoffNote("velthar")
         ExpandableSection(tr("Optional: eigener OpenRouter-Schlüssel", "Optional: own OpenRouter key"), tr("Für eigene Modelle oder ohne Tageslimit", "For own models or no daily limit")) {
             OpenRouterQuickSetup(vm)
         }

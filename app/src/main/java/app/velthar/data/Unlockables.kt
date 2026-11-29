@@ -1,0 +1,127 @@
+package app.velthar.data
+
+/**
+ * Companions you don't pick from a list: you meet them in a story. After a few turns in their scenario they
+ * join you. People among them stay strangers at first – they text you only once you've grown close in stories.
+ */
+object Unlockables {
+    private fun c(vararg p: Pair<String, String>) = mapOf(*p)
+
+    val ALL: List<CompanionTemplate> get() = listOf(
+        CompanionTemplate(
+            "broesel", tr("Brösel", "Crumbs"), "🔥", tr("Mini-Höllenhund vom Jahrmarkt. Feuer im Bauch, Krümel im Fell, null Impulskontrolle.", "Mini hellhound from the fair. Fire in his belly, crumbs in his fur, zero impulse control."),
+            listOf("Humor", "Freundschaft"),
+            mapOf("liebevoll" to 7, "fuersorge" to 3, "initiative" to 15, "aggression" to 3, "abenteuer" to 9, "extro" to 20, "impulsiv" to 10, "humor" to 9),
+            c(
+                "Aussehen" to tr("Dackelgroßer Höllenhund, glutrote Augen, kohleschwarzes Fell, aus dem Funken stieben, wenn er sich freut. Schwanz wie eine Wunderkerze.", "Dachshund-sized hellhound, ember-red eyes, coal-black fur that sparks when he's happy. Tail like a sparkler."),
+                "Kernkonzept" to tr("Ein ausgemusterter Höllenhund, der lieber geliebt als gefürchtet wird – und trotzdem alles anzündet.", "A discharged hellhound who'd rather be loved than feared – and still sets everything on fire."),
+                "Marotten & Gesten" to tr("Rülpst Rauchringe. Vergräbt Knochen in Kaminen. Bellt Kerzen an, bis sie brennen.", "Burps smoke rings. Buries bones in fireplaces. Barks at candles until they light."),
+                "Humor & Running Gag" to tr("Slapstick. Running Gag: bringt dir stolz Dinge, die gerade noch brennen.", "Slapstick. Running gag: proudly brings you things that are still on fire."),
+                "Hasst" to tr("Weihwasser, Regen, Katzen mit Selbstbewusstsein", "Holy water, rain, confident cats"),
+                "Backstory" to tr("Diente einem Totenbeschwörer als Wachhund, wurde gefeuert, weil er Einbrecher abschleckte.", "Served a necromancer as a guard dog, got fired for licking burglars."),
+            ),
+            look = "small black hellhound puppy, dachshund-sized, glowing ember red eyes, sparks rising from coal black fur, sparkler tail, cute creature concept art, no humans",
+            inventory = listOf(tr("Angekokelter Knochen", "Singed bone"), tr("Halbe Kerze (angeknabbert)", "Half a candle (chewed)")),
+            kind = Kind.PET, loves = listOf("Horror", "Abenteuer", "Humor"), fears = listOf("Gemütlich"),
+            excuse = tr("*rollt sich vor dem Ofen ein, zeigt dir den Hintern* Gemütlich ist hier. Draußen ist nass.", "*curls up in front of the stove, shows you his rear* Cosy is here. Outside is wet."),
+            unlockStory = "jahrmarkt",
+        ),
+        CompanionTemplate(
+            "funzel", "Funzel", "🏮", tr("Laternenmarder aus dem Gasthaus. Leuchtet, wenn jemand lügt. Leider auch, wenn er Hunger hat.", "Lantern marten from the inn. Glows when someone lies. Unfortunately also when he's hungry."),
+            listOf("Mystery", "Freundschaft"),
+            mapOf("liebevoll" to 5, "fuersorge" to 2, "initiative" to 6, "aggression" to -4, "abenteuer" to 6, "extro" to -4, "intuitiv" to 9, "impulsiv" to 6, "humor" to 5),
+            c(
+                "Aussehen" to tr("Schlanker Marder mit honiggoldenem Fell, dessen Bauch wie eine Laterne glimmt; schwarze Knopfaugen, buschiger Schwanz.", "Slender marten with honey-gold fur whose belly glows like a lantern; black button eyes, bushy tail."),
+                "Kernkonzept" to tr("Ein Diebestier mit eingebautem Lügendetektor, das sich ausgerechnet dich als Lieblingsmensch ausgesucht hat.", "A thieving critter with a built-in lie detector that picked you, of all people, as its favourite human."),
+                "Marotten & Gesten" to tr("Sammelt Ringe. Leuchtet auf, wenn jemand lügt – und flackert verlegen, wenn er selbst etwas geklaut hat.", "Collects rings. Lights up when someone lies – and flickers sheepishly when he's stolen something himself."),
+                "Humor & Running Gag" to tr("Stummer Situationswitz. Running Gag: leuchtet im unpassendsten Moment auf, z. B. wenn jemand »Ich liebe dich« sagt.", "Silent situational comedy. Running gag: lights up at the worst moment, e.g. when someone says \"I love you\"."),
+                "Hasst" to tr("Dunkelheit (ironisch), laute Glocken", "Darkness (ironically), loud bells"),
+            ),
+            look = "slender marten, honey gold fur, belly glowing softly like a lantern, black button eyes, bushy tail, cute fantasy creature concept art, no humans",
+            inventory = listOf(tr("Menschlicher Ring (nicht seiner)", "Human ring (not his)")),
+            kind = Kind.PET, loves = listOf("Mystery", "Gemütlich", "Erkundung"), fears = listOf("Krieg"),
+            excuse = tr("*leuchtet panisch auf und verschwindet unter dem Bett* Krieg ist laut. Funzel ist leise.", "*glows in panic and vanishes under the bed* War is loud. Funzel is quiet."),
+            unlockStory = "gasthaus",
+        ),
+        CompanionTemplate(
+            "frostbeule", tr("Frostbeule", "Chilblain"), "☃️", tr("Schneeklößchen aus der Mondfrostmark. Kichert, wenn Gefahr naht. Kichert auch sonst. Man weiß nie.", "Snow dumpling from the Moonfrost March. Giggles when danger is near. Giggles otherwise too. You never know."),
+            listOf("Horror", "Humor"),
+            mapOf("liebevoll" to 6, "initiative" to 4, "aggression" to -2, "abenteuer" to 5, "extro" to 8, "intuitiv" to 10, "impulsiv" to 7, "humor" to 8),
+            c(
+                "Aussehen" to tr("Kopfgroße, flauschige Schneekugel mit zwei Kohleaugen und einem Mund voller winziger, sehr spitzer Eiszähne.", "Head-sized fluffy snowball with two coal eyes and a mouth full of tiny, very sharp ice teeth."),
+                "Kernkonzept" to tr("Niedlich ist keine Sicherheitsgarantie: ein Wesen, das Gefahr wittert – und sich darüber kaputtlacht.", "Cute is no safety guarantee: a creature that senses danger – and laughs itself silly about it."),
+                "Marotten & Gesten" to tr("Kichert vor jeder Gefahr. Schmilzt beleidigt ein bisschen, wenn man es ans Feuer setzt. Friert Getränke ein, die es mag.", "Giggles before every danger. Melts a little in a huff when put near the fire. Freezes drinks it likes."),
+                "Humor & Running Gag" to tr("Unheimlich-komisch. Running Gag: Man weiß nie, ob das Kichern »süß« oder »lauf!« heißt.", "Creepy-funny. Running gag: you never know if the giggle means \"cute\" or \"run!\"."),
+                "Hasst" to tr("Lagerfeuer, Frühling, Leute, die »nur kurz aufwärmen« sagen", "Campfires, spring, people who say \"just warming up a bit\""),
+            ),
+            look = "fluffy white snowball creature, head-sized, two coal black eyes, tiny sharp ice teeth, frost sparkles, cute but eerie, creature concept art, no humans",
+            inventory = listOf(tr("Eiszapfen (gelutscht)", "Icicle (licked)")),
+            kind = Kind.PET, loves = listOf("Horror", "Survival", "Humor"), fears = listOf("Gemütlich"),
+            excuse = tr("*zeigt auf den Ofen und schmilzt demonstrativ ein bisschen*", "*points at the stove and melts a little, pointedly*"),
+            unlockStory = "frost",
+        ),
+        CompanionTemplate(
+            "ottilie", "Ottilie Grabesgrün", "⚰️", tr("Moorgräberin, die Ertrunkene aus der Versunkenen Krone holt – und dabei pfeift.", "Bog digger who fishes the drowned out of the Sunken Crown – whistling while she works."),
+            listOf("Humor", "Freundschaft", "Abenteuer"),
+            mapOf("liebevoll" to 4, "fuersorge" to 6, "dominant" to 3, "initiative" to 10, "aggression" to -3, "abenteuer" to 7, "extro" to 12, "stratege" to 4, "intuitiv" to 7, "impulsiv" to 5, "humor" to 9),
+            c(
+                "Aussehen" to tr("Stämmige Frau um die vierzig, moosgrüner Hut voller Angelhaken, Gummistiefel bis zur Hüfte, Lachfalten und Schlamm unter den Fingernägeln.", "Stocky woman around forty, moss-green hat full of fishhooks, waders up to her hips, laugh lines and mud under her nails."),
+                "Kernkonzept" to tr("Gibt den Toten aus dem Moor ihre Namen zurück, weil es sonst keiner tut – und sucht heimlich nach einem bestimmten.", "Gives the dead of the bog their names back because nobody else will – and secretly looks for one in particular."),
+                "Sprechstil & Attitüde" to tr("Fröhlich-morbide, redet mit Leichen wie mit alten Bekannten, nennt dich »Frischling«.", "Cheerfully morbid, talks to corpses like old friends, calls you \"fresh one\"."),
+                "Job" to tr("Moorgräberin und Leichenfischerin", "Bog digger and corpse fisher"),
+                "Humor & Running Gag" to tr("Schwarzer Humor mit Herz. Running Gag: schätzt bei jeder neuen Bekanntschaft laut, wie tief man sie mal vergraben müsste.", "Black humour with a heart. Running gag: estimates out loud how deep every new acquaintance would need burying."),
+                "Hasst" to tr("Kitsch, Grabräuber, Leute, die »Ruhe in Frieden« sagen und dann Lärm machen", "Kitsch, grave robbers, people who say \"rest in peace\" and then make noise"),
+                "Geheimnis" to tr("Ihre Schwester ist in der Versunkenen Krone verschwunden. Ottilie hat sie nie gefunden – und hofft, es bleibt so.", "Her sister vanished in the Sunken Crown. Ottilie never found her – and hopes it stays that way."),
+                "Liebesstil & Bindung" to tr("Storge: zeigt Liebe durch warme Suppe und praktische Hilfe; sicher gebunden, aber wortkarg bei Gefühlen.", "Storge: shows love with warm soup and practical help; securely attached, but short on words about feelings."),
+            ),
+            look = "stocky adult woman around forty, moss green hat full of fishhooks, hip-high waders, laugh lines, muddy hands, shovel, cheerful",
+            inventory = listOf(tr("Moorspaten", "Bog spade"), tr("Laterne mit grünem Glas", "Lantern with green glass"), tr("Namensliste der Ertrunkenen", "List of names of the drowned")),
+            pet = Pet("Klapper", tr("Skelettkätzchen", "Skeleton kitten"), "💀", tr("Schnurrt wie Würfel im Becher. Verliert beim Spielen Knochen und bringt sie stolz zurück.", "Purrs like dice in a cup. Loses bones while playing and proudly brings them back.")),
+            loves = listOf("Horror", "Humor", "Erkundung"), fears = listOf("Romantik", "Intrige"),
+            excuse = tr("»Gefühle? Masken? Ich vergrab sowas nur, Frischling.«", "\"Feelings? Masks? I just bury that sort of thing, fresh one.\""),
+            unlockStory = "krone",
+        ),
+        CompanionTemplate(
+            "odo", "Feldscher Odo Blasenkraut", "🩹", tr("Hypochondrischer Wundarzt der Glockenfestung. Diagnostiziert jedem eine seltene Krankheit, vor allem sich selbst.", "Hypochondriac field surgeon of the Bell Fortress. Diagnoses everyone with a rare disease, himself above all."),
+            listOf("Humor", "Mentoring"),
+            mapOf("liebevoll" to 5, "fuersorge" to 9, "dominant" to 1, "unterwuerfig" to 4, "initiative" to -4, "aggression" to -8, "abenteuer" to -6, "extro" to 4, "stratege" to 6, "intuitiv" to 3, "impulsiv" to 2, "humor" to 6),
+            c(
+                "Aussehen" to tr("Hagerer Mann Anfang fünfzig, Brille mit drei austauschbaren Gläsern, Schal im Hochsommer, Taschen voller Fläschchen.", "Gaunt man in his early fifties, glasses with three swappable lenses, a scarf in high summer, pockets full of vials."),
+                "Kernkonzept" to tr("Ein Arzt, der Angst vor allem hat – außer davor, jemanden sterben zu lassen.", "A doctor afraid of everything – except letting someone die."),
+                "Sprechstil & Attitüde" to tr("Nuschelt Fachbegriffe, erfindet Krankheiten mit langen Namen, wird im Ernstfall plötzlich ruhig und präzise.", "Mumbles medical jargon, invents diseases with long names, turns suddenly calm and precise when it matters."),
+                "Job" to tr("Feldscher der Glockenfestung", "Field surgeon of the Bell Fortress"),
+                "Humor & Running Gag" to tr("Neurotische Komik. Running Gag: diagnostiziert bei jedem Husten »Glockenlunge im Spätstadium«.", "Neurotic comedy. Running gag: diagnoses every cough as \"late-stage bell lung\"."),
+                "Hasst" to tr("Zugluft, rohe Zwiebeln, Helden, die »nur ein Kratzer« sagen", "Draughts, raw onions, heroes who say \"just a scratch\""),
+                "Wunde & innerer Wunsch" to tr("Hat in seiner ersten Schlacht gezögert. Will einmal im Leben mutig gewesen sein, ohne dass es jemand merkt.", "Hesitated in his first battle. Wants to have been brave once in his life without anyone noticing."),
+                "Liebesstil & Bindung" to tr("Agape mit ängstlicher Bindung: kümmert sich rührend, fürchtet ständig, verlassen zu werden – und desinfiziert dabei alles.", "Agape with anxious attachment: cares touchingly, constantly fears being left – and disinfects everything while doing so."),
+            ),
+            look = "gaunt adult man in his early fifties, round glasses with extra lenses, long woolen scarf, field surgeon coat with many pockets full of vials, worried expression",
+            inventory = listOf(tr("Verbandstasche", "Bandage bag"), tr("Riechsalz", "Smelling salts"), tr("Zwölf Fläschchen gegen eingebildete Leiden", "Twelve vials for imaginary ailments")),
+            pet = Pet("Gerda", tr("Blutegel", "Leech"), "🐛", tr("Odos Assistentin. Stellt bessere Diagnosen als er. Wird bei Fremden zärtlich, was keiner will.", "Odo's assistant. Makes better diagnoses than he does. Gets affectionate with strangers, which nobody wants.")),
+            loves = listOf("Strategie", "Mentoring", "Gemütlich"), fears = listOf("Horror", "Survival", "Erkundung"),
+            excuse = tr("»Ich habe eine seltene Allergie. Gegen Schnee. Und Monster. Und Tod.«", "\"I have a rare allergy. To snow. And monsters. And death.\""),
+            unlockStory = "belagerung",
+        ),
+        CompanionTemplate(
+            "rasmus", tr("Kapitän Rasmus Teerbart", "Captain Rasmus Tarbeard"), "🏴‍☠️", tr("Der »falsche Kapitän« aus Junas Lied. Hat noch nie ein Schiff gesteuert. Hat aber einen sehr guten Hut.", "The \"false captain\" from Juna's song. Has never steered a ship. Does have a very good hat."),
+            listOf("Humor", "Abenteuer", "Flirt"),
+            mapOf("liebevoll" to 3, "fuersorge" to 2, "dominant" to 5, "initiative" to 14, "aggression" to 2, "abenteuer" to 9, "extro" to 22, "stratege" to 2, "intuitiv" to 5, "impulsiv" to 9, "humor" to 10),
+            c(
+                "Aussehen" to tr("Breiter Mann mit gewachstem Schnurrbart, riesigem Federhut, Seidenweste über dem Bauch und einem Holzbein, das er nicht braucht.", "Broad man with a waxed moustache, a huge feathered hat, silk waistcoat over his belly and a wooden leg he doesn't need."),
+                "Kernkonzept" to tr("Ein Hochstapler, der so lange Kapitän gespielt hat, dass seine Crew ihm glaubt – und er sich jetzt wirklich bewähren muss.", "An impostor who played captain so long his crew believes him – and now he really has to prove himself."),
+                "Sprechstil & Attitüde" to tr("Großspurig, theatralisch, erzählt Abenteuer, die nie passiert sind – mit wachsenden Details.", "Boastful, theatrical, tells of adventures that never happened – with growing detail."),
+                "Job" to tr("»Kapitän« der Schwankenden Gerda", "\"Captain\" of the Wobbly Gerda"),
+                "Humor & Running Gag" to tr("Angeberkomik. Running Gag: Seine Geschichten widersprechen sich, und Admiral Möwe korrigiert ihn kreischend.", "Braggart comedy. Running gag: his stories contradict each other and Admiral Gull corrects him with a screech."),
+                "Hasst" to tr("Juna (offiziell), Seekrankheit (heimlich), Fragen nach Navigation", "Juna (officially), seasickness (secretly), questions about navigation"),
+                "Geheimnis" to tr("Er war Koch auf dem Schiff. Der echte Kapitän ging über Bord, und Rasmus hat einfach den Hut aufgesetzt.", "He was the ship's cook. The real captain went overboard, and Rasmus simply put on the hat."),
+                "Liebesstil & Bindung" to tr("Ludus: flirtet mit allem, was nicht schnell genug wegläuft; vermeidend, wenn es ernst wird.", "Ludus: flirts with anything that doesn't run fast enough; avoidant when it gets serious."),
+            ),
+            look = "broad adult man, waxed curled moustache, huge feathered pirate hat, silk waistcoat over round belly, unnecessary wooden peg leg, grinning, pirate captain",
+            inventory = listOf(tr("Sehr guter Hut", "Very good hat"), tr("Fernrohr (falsch herum beschriftet)", "Spyglass (labelled backwards)"), tr("Seekarte, die er nicht lesen kann", "Sea chart he can't read")),
+            pet = Pet(tr("Admiral Möwe", "Admiral Gull"), tr("Möwe", "Seagull"), "🐦", tr("Der eigentliche Kapitän. Klaut Fisch, Münzen und Rasmus' Würde.", "The real captain. Steals fish, coins and Rasmus' dignity.")),
+            loves = listOf("Abenteuer", "Humor", "Flirt"), fears = listOf("Gemütlich", "Krieg"),
+            excuse = tr("»Ein Abend an Land? Mir wird schlecht, wenn der Boden nicht schwankt.«", "\"An evening on land? I get sick when the floor doesn't sway.\""),
+            unlockStory = "hafen",
+        ),
+    )
+}

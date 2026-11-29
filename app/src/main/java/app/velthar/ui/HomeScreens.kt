@@ -266,6 +266,7 @@ fun PreferencesEditor(vm: AppViewModel) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         app.velthar.data.Identity.GENDERS.forEach { (k, l) -> FilterChip(prefs.gender == k, shape = MaterialTheme.shapes.medium, onClick = { upd { it.copy(gender = k) } }, label = { Text(l) }) }
     }
+    TransChip(prefs.trans) { v -> upd { it.copy(trans = v) } }
     Text(tr("Fühlt sich hingezogen zu", "Attracted to"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         app.velthar.data.Identity.ATTRACTION.forEach { (k, l) -> FilterChip(prefs.attraction == k, shape = MaterialTheme.shapes.medium, onClick = { upd { it.copy(attraction = k) } }, label = { Text(l) }) }

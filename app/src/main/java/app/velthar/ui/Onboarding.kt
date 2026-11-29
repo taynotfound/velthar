@@ -238,7 +238,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
             }
         }
         AiTradeoffNote("velthar")
-        ExpandableSection(tr("Optional: eigener OpenRouter-Schlüssel", "Optional: own OpenRouter key"), tr("Für eigene Modelle oder ohne Tageslimit", "For own models or no daily limit")) {
+        ExpandableSection(tr("Für Fortgeschrittene: eigenes KI-Konto", "Advanced: your own AI account"), tr("Brauchst du nicht – die App läuft schon. Nur falls dir das Tageslimit nicht reicht.", "You don't need this – the app already works. Only if the daily limit isn't enough.")) {
             OpenRouterQuickSetup(vm)
         }
         if (vm.deviceTier != Tier.NONE) {
@@ -272,6 +272,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Identity.GENDERS.forEach { (k, l) -> FilterChip(pr.gender == k, { updPrefs { it.copy(gender = k) } }, label = { Text(l) }, shape = MaterialTheme.shapes.medium) }
         }
+        TransChip(pr.trans) { v -> updPrefs { it.copy(trans = v) } }
         Text(tr("Fühlt sich hingezogen zu", "Attracted to"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Identity.ATTRACTION.forEach { (k, l) -> FilterChip(pr.attraction == k, { updPrefs { it.copy(attraction = k) } }, label = { Text(l) }, shape = MaterialTheme.shapes.medium) }
@@ -369,7 +370,12 @@ private fun OpenRouterQuickSetup(vm: AppViewModel) {
                 Text(tr("OpenRouter · kostenlos", "OpenRouter · free"), Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
                 if (cfg.enabled && cfg.apiKey.isNotBlank()) Icon(Icons.Default.CheckCircle, tr("Eingerichtet", "Set up"), tint = MaterialTheme.colorScheme.primary)
             }
-            Text(tr("1. Konto anlegen und Schlüssel erstellen\n2. Schlüssel hier einfügen", "1. Create an account and a key\n2. Paste the key here"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp))
+            Text(tr("Ein „Schlüssel“ ist eine Art Passwort für dein eigenes, kostenloses Konto bei OpenRouter (ein KI-Dienst). Damit laufen deine Antworten über dein Konto statt über unseres – und unser Tageslimit gilt nicht mehr für dich.",
+                "A “key” is a kind of password for your own free account at OpenRouter (an AI service). Your replies then run through your account instead of ours – and our daily limit no longer applies to you."),
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
+            Text(tr("So geht's:\n1. Tippe auf „Schlüssel holen“ und melde dich an (z. B. mit Google).\n2. Tippe dort auf „Create Key“, gib irgendeinen Namen ein und bestätige.\n3. Kopiere den langen Code (fängt mit sk-or- an).\n4. Komm zurück und füge ihn unten ins Feld ein. Fertig.",
+                "How it works:\n1. Tap “Get key” and sign in (e.g. with Google).\n2. Tap “Create Key” there, enter any name and confirm.\n3. Copy the long code (starts with sk-or-).\n4. Come back and paste it into the field below. Done."),
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
             FilledTonalButton({ uri.openUri(def.keyUrl) }, shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Default.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Schlüssel holen", "Get key"))
             }
@@ -377,6 +383,13 @@ private fun OpenRouterQuickSetup(vm: AppViewModel) {
                 key, { key = it.trim(); vm.setProviderConfig(def.id, cfg.copy(apiKey = key, enabled = key.isNotBlank())) },
                 Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, shape = MaterialTheme.shapes.large,
                 label = { Text(tr("Schlüssel einfügen (sk-or-…)", "Paste key (sk-or-…)")) }, visualTransformation = PasswordVisualTransformation(),
+                supportingText = {
+                    when {
+                        key.isBlank() -> Text(tr("Leer lassen = alles bleibt wie es ist.", "Leave empty = nothing changes."))
+                        !key.startsWith("sk-or-") -> Text(tr("Das sieht nicht nach einem OpenRouter-Schlüssel aus – er beginnt mit sk-or-.", "That doesn't look like an OpenRouter key – it starts with sk-or-."), color = MaterialTheme.colorScheme.error)
+                        else -> Text(tr("✓ Gespeichert – ab jetzt über dein eigenes Konto.", "✓ Saved – now running through your own account."), color = MaterialTheme.colorScheme.primary)
+                    }
+                },
             )
         }
     }
@@ -404,5 +417,16 @@ private fun pipLine(key: String, vm: AppViewModel): String? {
         key == "notify" -> tr("Ich gurre höchstens einmal am Tag. Versprochen.", "I'll coo once a day at most. Promise.")
         key == "done" -> "${name?.let { tr("Willkommen, $it! ", "Welcome, $it! ") } ?: tr("Willkommen! ", "Welcome! ")}" + tr("Die Schönheit hat Zähne – pass auf deine Finger auf.", "Beauty has teeth – mind your fingers.")
         else -> null
+    }
+}
+
+/** "Trans" is independent of the gender choice above (trans woman, trans man, trans non-binary …). */
+@Composable
+fun TransChip(selected: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(selected, { onChange(!selected) }, label = { Text(tr("Trans", "Trans")) }, shape = MaterialTheme.shapes.medium,
+            leadingIcon = if (selected) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null)
+        Spacer(Modifier.width(8.dp))
+        Text(tr("zusätzlich wählbar", "can be combined"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

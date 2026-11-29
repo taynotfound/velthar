@@ -190,6 +190,7 @@ data class Preferences(
     val answers: Map<String, String> = emptyMap(),   // questionnaire answers
     val gender: String = "",                 // player character: "w", "m", "nb" or "" (not said)
     val attraction: String = "",             // who the player character is drawn to: "w", "m", "alle", "keine" or ""
+    val trans: Boolean = false,              // player character is trans (combines with any gender above)
 )
 
 /** Choices for the player's gender and attraction (stored as short codes, shown translated). */

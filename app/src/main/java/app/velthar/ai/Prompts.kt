@@ -169,11 +169,14 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
      * reminder at the very end of the turn (where the model looks last) keeps tags, options and voice intact.
      */
     /** How to address the player: the gender they chose, else "don't guess". */
-    fun genderLine(p: Preferences): String? = when (p.gender) {
-        "w" -> "Die Spielerfigur ist weiblich (sie/ihr) – sprich und beschreibe sie so."
-        "m" -> "Die Spielerfigur ist männlich (er/ihm) – sprich und beschreibe ihn so."
-        "nb" -> "Die Spielerfigur ist nicht-binär – keine gegenderten Anreden oder Pronomen, nutze den Namen und \"du\"."
-        else -> null
+    fun genderLine(p: Preferences): String? {
+        val base = when (p.gender) {
+            "w" -> if (p.trans) "Die Spielerfigur ist eine trans Frau (sie/ihr) – sprich und beschreibe sie so." else "Die Spielerfigur ist weiblich (sie/ihr) – sprich und beschreibe sie so."
+            "m" -> if (p.trans) "Die Spielerfigur ist ein trans Mann (er/ihm) – sprich und beschreibe ihn so." else "Die Spielerfigur ist männlich (er/ihm) – sprich und beschreibe ihn so."
+            "nb" -> "Die Spielerfigur ist nicht-binär" + (if (p.trans) " und trans" else "") + " – keine gegenderten Anreden oder Pronomen, nutze den Namen und \"du\"."
+            else -> if (p.trans) "Die Spielerfigur ist trans – Pronomen nicht raten, nutze den Namen und \"du\"." else null
+        } ?: return null
+        return if (!p.trans) base else base + " Figuren respektieren das selbstverständlich: nie misgendern, kein alter Name, Transsein nicht zum Problem oder Witz machen und nicht ungefragt zum Thema."
     }
 
     fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =

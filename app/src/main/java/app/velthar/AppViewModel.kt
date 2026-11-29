@@ -942,7 +942,10 @@ ${Prompts.contentRules(profile.filters)}
                 // The model's bookkeeping is checked before anything is saved (phantom gifts, items in two bags).
                 // The model forgot to book a real gift that the reply clearly accepts: book it.
                 val inferred = if (parsed.inventory == null && parsed.playerInventory == null) Claims.inferredGift(userText, parsed.text, myBefore) else null
+                // …or the player took something the reply hands over, and again nothing was booked.
+                val took = if (inferred == null && parsed.inventory == null && parsed.playerInventory == null) Claims.inferredTake(userText, parsed.text, before) else null
                 val (after, myAfter) = if (inferred != null) (before + inferred) to (myBefore - inferred)
+                    else if (took != null) Claims.splitOne(took, userText).let { (keep, give) -> (before - took + listOfNotNull(keep)) to (myBefore + give) }
                     else Items.reconcile(before, parsed.inventory, myBefore, parsed.playerInventory, userText, parsed.text)
                 val gained = after?.let { Items.added(before, it) }.orEmpty()
                 val meGained = myAfter?.let { Items.added(myBefore, it) }.orEmpty()

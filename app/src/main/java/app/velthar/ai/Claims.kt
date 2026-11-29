@@ -78,6 +78,33 @@ object Claims {
     private val GIVE = Regex("\\b(geb|schenk|reich|überreich|leg\\p{L}*\\s+dir|für dich|give|hand|offer|this is for you|for you)\\p{L}*", RegexOption.IGNORE_CASE)
     private val REFUSE = Regex("\\b(nein|behalt|zurück|lehnt ab|nimmt es nicht|nimmt ihn nicht|nimmt sie nicht|will (es|ihn|sie) nicht|no\\b|keep it|refuse|gives it back|push(es)? it back)", RegexOption.IGNORE_CASE)
 
+    private val TAKE = Regex("\\b(nimm|nehm|greif|schnapp|pack|klau|stibitz|steck|gib mir|gibst du mir|her damit|take|grab|snatch|pocket|steal|give me|hand me)\\p{L}*", RegexOption.IGNORE_CASE)
+
+    /**
+     * The reverse: the player takes (or asks for) something the companion really carries, the reply goes
+     * along with it, but the model wrote no inventory lists. Returns the item from the companion's bag.
+     */
+    fun inferredTake(userText: String, replyText: String, theirBag: List<String>): String? {
+        if (!TAKE.containsMatchIn(userText) || REFUSE.containsMatchIn(replyText)) return null
+        return theirBag.firstOrNull { Items.mentioned(userText, it) && Items.mentioned(replyText, it) }
+    }
+
+    private val COUNT_WORDS = mapOf("zwei" to 2, "drei" to 3, "vier" to 4, "fünf" to 5, "sechs" to 6, "sieben" to 7, "acht" to 8, "neun" to 9, "zehn" to 10, "zwölf" to 12,
+        "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "twelve" to 12)
+
+    /**
+     * Taking one from a stack: "Drei kandierte Käfer" → the owner keeps "2 kandierte Käfer", the taker gets
+     * "1 kandierte Käfer". Not a stack (or the player says all of them): the whole item moves (null, item).
+     */
+    fun splitOne(item: String, userText: String = ""): Pair<String?, String> {
+        if (Regex("\\b(alle|all|sämtlich)", RegexOption.IGNORE_CASE).containsMatchIn(userText)) return null to item
+        val first = item.substringBefore(' ')
+        val n = first.toIntOrNull() ?: COUNT_WORDS[first.lowercase()] ?: return null to item
+        val rest = item.substringAfter(' ')
+        if (n < 2 || rest == item) return null to item
+        return "${n - 1} $rest" to "1 $rest"
+    }
+
     /**
      * The player handed over something they really carry, the reply clearly deals with it and doesn't refuse,
      * but the model wrote no inventory lists: book the gift anyway. Returns the item from the player's bag.

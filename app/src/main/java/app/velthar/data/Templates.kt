@@ -565,6 +565,55 @@ object Templates {
                 "A day off, a busy market, honey cake in the air. No monsters, no conspiracy – just traders who talk too much, a lost dog that wants to be yours, and Juna, who has decided today is \"your\" day."),
             companions = listOf("juna"), village = "SKRUPEL",
         ),
+        // Other worlds: modern day, after the fall, and worlds with one strange rule.
+        StoryTemplate(
+            "spaeti", tr("Nachtschicht im Späti", "Night Shift at the Corner Shop"), "🏪", tr("Humor", "Humour"), tr("Absurd · nachts · warm", "Absurd · late-night · warm"), listOf("Humor", "Mystery", "Freundschaft"),
+            tr("Du übernimmst die Nachtschicht im Späti »Kornkiste 24« im Nordring. Die Kasse klemmt, ein Kunde kauft jede Nacht um 3:33 Uhr genau eine saure Gurke, und der Chef hat einen Zettel hinterlassen: »Lass auf keinen Fall Herrn Bender rein.« Um 3:32 klopft es.",
+                "You take over the night shift at the \"Kornkiste 24\" corner shop in Nordring. The till jams, a customer buys exactly one pickle every night at 3:33, and the boss left a note: \"Whatever you do, don't let Mr Bender in.\" At 3:32 there's a knock."),
+            companions = listOf("juna"), worldId = "halvern",
+        ),
+        StoryTemplate(
+            "mitbewohner", tr("Der neue Mitbewohner", "The New Flatmate"), "🛋️", "Romantik", tr("Alltag · Funken · Chaos", "Everyday · sparks · chaos"), listOf("Romantik", "Flirt", "Humor"),
+            tr("Die Wohnung in der Altstadt ist ein Glücksgriff – bis auf den Mitbewohner, den die Vermieterin vergessen hat zu erwähnen. Ein Bad, ein Kühlschrank, eine Liste mit 14 Hausregeln, die er gerade erst erfunden hat. Der Haus-Chat hat schon eine Meinung zu euch.",
+                "The flat in the old town is a lucky find – except for the flatmate the landlady forgot to mention. One bathroom, one fridge, a list of 14 house rules he just made up. The building's group chat already has opinions about you two."),
+            companions = listOf("kaelen"), worldId = "halvern",
+        ),
+        StoryTemplate(
+            "wasser", tr("Wasser für Kesselgrund", "Water for Kettle Hollow"), "🚰", "Survival", tr("Staubig · hart · hoffnungsvoll", "Dusty · harsh · hopeful"), listOf("Survival", "Abenteuer", "Strategie"),
+            tr("Die Pumpe von Kesselgrund ist tot, die Wasserbarone wollen das Dorf für zwei Fässer kaufen. Drei Tagesmärsche entfernt, mitten in einer Glimmerzone, soll ein unversehrter Wasserturm stehen. Dagny hat ein Gewehr mit vier Patronen. Ihr habt Wasser für zwei Tage.",
+                "The pump of Kettle Hollow is dead, and the water barons want to buy the village for two barrels. Three days' march away, in the middle of a glimmer zone, there's said to be an intact water tower. Dagny has a rifle with four rounds. You have water for two days."),
+            companions = listOf("dagny"), worldId = "aschezeit",
+        ),
+        StoryTemplate(
+            "karawane", tr("Die Karawane der Lieder", "The Caravan of Songs"), "🐛", tr("Abenteuer", "Adventure"), tr("Weit · rau · voller Geschichten", "Vast · rough · full of stories"), listOf("Abenteuer", "Erkundung", "Humor"),
+            tr("Eine Händlerkarawane mit Asselkäfern als Zugtieren nimmt dich mit – gegen Lieder, Arbeit und ein Geheimnis, das du später verraten musst. Mirelle handelt mit allem, Pim »tauscht« mit allem, und irgendwer verfolgt die Karawane seit drei Nächten in einem Bus, der eigentlich nicht mehr fahren dürfte.",
+                "A trading caravan pulled by giant woodlice takes you along – in exchange for songs, work, and a secret you'll have to tell later. Mirelle trades in everything, Pim \"trades\" with everything, and for three nights someone has been following the caravan in a bus that really shouldn't run any more."),
+            companions = listOf("mirelle", "pim"), worldId = "aschezeit",
+        ),
+        StoryTemplate(
+            "wahrheit", tr("Ein Diplomat in Wahrstadt", "A Diplomat in Truthtown"), "🤥", tr("Humor", "Humour"), tr("Peinlich · scharf · komisch", "Awkward · sharp · funny"), listOf("Humor", "Intrige", "Romantik"),
+            tr("Du sollst in Wahrstadt einen Handelsvertrag aushandeln – in einer Stadt, in der niemand lügen kann, du inklusive. Aurel begleitet dich und hat zum ersten Mal im Leben Angst vor einem Gespräch. Beim Begrüßungsessen fragt die Bürgermeisterin: »Und, wie gefällt Ihnen mein Kleid?«",
+                "You're to negotiate a trade deal in Truthtown – a city where nobody can lie, you included. Aurel comes along and, for the first time in his life, is afraid of a conversation. At the welcome dinner the mayor asks: \"So, how do you like my dress?\""),
+            companions = listOf("aurel"), worldId = "wahrstadt",
+        ),
+        StoryTemplate(
+            "sonntag", tr("Der ewige Sonntag", "The Endless Sunday"), "🔁", "Mystery", tr("Rätselhaft · verspielt · wehmütig", "Puzzling · playful · wistful"), listOf("Mystery", "Humor", "Zuneigung"),
+            tr("Du wachst auf, die Glocken läuten, ein Hund bellt dreimal. Gestern war auch Sonntag. Vorgestern auch. Um 23:58 passiert am Uhrturm etwas Schlimmes, und um Mitternacht fängt alles von vorn an. Ysolde sagt dir jeden Morgen zum ersten Mal Guten Morgen. Sie runzelt jedes Mal ein bisschen mehr die Stirn.",
+                "You wake up, the bells ring, a dog barks three times. Yesterday was Sunday too. And the day before. At 23:58 something terrible happens at the clock tower, and at midnight it all starts again. Every morning Ysolde says good morning to you for the first time. Every time she frowns a little more."),
+            companions = listOf("ysolde"), worldId = "schleife",
+        ),
+        StoryTemplate(
+            "kueche", tr("Expedition Küche", "Expedition: Kitchen"), "🐭", tr("Abenteuer", "Adventure"), tr("Winzig · gefährlich · albern", "Tiny · dangerous · silly"), listOf("Abenteuer", "Humor", "Erkundung"),
+            tr("Ihr seid daumenhoch. Brann schwört, er habe schon Bären gejagt – die Katze Mathilda ist größer. Euer Ziel: die Küche, wo angeblich der Grund für die Schrumpfung im Gewürzregal steht. Dazwischen liegen ein Teppich wie ein Dschungel, eine Treppe wie ein Gebirge und eine Mäusefamilie mit Zollgebühren.",
+                "You're thumb-high. Brann swears he has hunted bears – Mathilda the cat is bigger. Your goal: the kitchen, where the reason for the shrinking supposedly sits on the spice rack. In between: a rug like a jungle, stairs like a mountain range and a mouse family charging tolls."),
+            companions = listOf("brann", "pim"), worldId = "winzig",
+        ),
+        StoryTemplate(
+            "liedmark", tr("Bloß nichts fühlen", "Just Don't Feel Anything"), "🎶", tr("Humor", "Humour"), tr("Laut · peinlich · herzlich", "Loud · embarrassing · heartfelt"), listOf("Humor", "Romantik", "Freundschaft"),
+            tr("In Liedmark singt jeder, der zu viel fühlt. Du hast einen Auftrag, bei dem du sehr ruhig bleiben musst: ein gestohlenes Erbstück zurückholen, ohne dass jemand es merkt. Juna ist begeistert. Harrik hat seit vierzig Jahren nicht gesungen und will, dass es so bleibt. Der Dieb ist ziemlich attraktiv.",
+                "In Songmark anyone who feels too much starts to sing. Your job requires you to stay very calm: get back a stolen heirloom without anyone noticing. Juna is thrilled. Harrik hasn't sung in forty years and wants it to stay that way. The thief is rather attractive."),
+            companions = listOf("juna", "harrik"), worldId = "liedmark",
+        ),
     )
 
     /** Small daily gifts by companion: things that say something about who gives them. */

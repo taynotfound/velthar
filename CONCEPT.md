@@ -48,6 +48,12 @@ Diese Punkte gelten für alles Weitere, auch für neue Ideen.
 - **Weltbibel-Suche mit Beleg** ✅: lange Weltbibeln werden in Abschnitte geteilt und pro Zug durchsucht; der Erzähler nennt die genutzten Abschnitte, die App zeigt sie als Chip unter der Antwort.
 - Twilight Forest / Aether nur als Stimmungs-Inspiration, nichts Würfelförmiges; geister-und-legenden.de nur für nicht-technische Themen.
 
+### Weitere Welten ✅ (0.15.0)
+- **Halvern – Großstadt heute:** Gegenwart mit Smartphones, Mieten und Haus-Chat; erfundene Marken, echte Konsequenzen, optionale „Nachtseite“.
+- **Aschezeit – Nach dem Fall:** eigene Postapokalypse (kein bekanntes Spiel): Wasser als Währung, Glimmerzonen, Wasserbarone, Bunkerleute, Schrottkirche, Karawanen.
+- **Gimmick-Welten mit einer Regel:** Wahrstadt (niemand kann lügen), Sankt Immer (ewiger Sonntag, Zeitschleife), Winzig (auf Mausgröße geschrumpft), Liedmark (wer zu viel fühlt, muss singen).
+- Je 1–2 Szenarien; Story-Tab filtert nach Welt. Begleiter erscheinen dort als ihre **Entsprechung** (gleiche Persönlichkeit, weltpassender Beruf), außer bei aktiviertem Crossover.
+
 ### Zweite Welt: Carmesin – Stadt der Masken ✅
 Dekadente freie Stadt, in der Vergnügen Währung ist: der Reiz der „alles geht“-Szenarien (viele Figuren, freie Rollenwahl, korrumpieren oder reformieren, moralisch grau) **ohne Schule oder Schüler**.
 - **Gesetz der Maske:** nichts ohne ausdrückliches Ja; eine Maske heißt „frag mich“.

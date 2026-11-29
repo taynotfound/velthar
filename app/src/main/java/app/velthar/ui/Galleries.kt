@@ -277,9 +277,10 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     var preview by remember { mutableStateOf<StoryTemplate?>(null) }
     val mine = vm.profile.stories.sortedByDescending { it.lastPlayed }
     var mood by remember { mutableStateOf<String?>(null) }
+    var world by remember { mutableStateOf<String?>(null) }
     // Filtered by mood; what fits the player's "I want to experience …" comes first.
     val wants = vm.profile.prefs.experiences
-    val shown = Templates.STORIES.filter { t -> mood == null || storyMoodMatches(t, mood!!) }
+    val shown = Templates.STORIES.filter { t -> (mood == null || storyMoodMatches(t, mood!!)) && (world == null || t.worldId == world) }
         .sortedByDescending { t -> (t.tags + t.genre).count { it in wants } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
@@ -299,7 +300,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
         item {
             // Each card names its world, so it's clear which scenario plays in Velthar and which in Carmesin.
             val worldNames = Templates.STORIES.map { t -> worldName(vm, t.worldId) }.distinct()
-            SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in ${worldNames.joinToString(" und ")}", "${Templates.STORIES.size} scenarios in ${worldNames.joinToString(" and ")}"))
+            SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in ${worldNames.size} Welten", "${Templates.STORIES.size} scenarios in ${worldNames.size} worlds"))
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(mood == null, { mood = null }, label = { Text(tr("Alle", "All")) }, shape = MaterialTheme.shapes.medium)
@@ -308,7 +309,17 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                     FilterChip(mood == k, { mood = if (mood == k) null else k }, label = { Text("$emoji ${label(k)} $n") }, shape = MaterialTheme.shapes.medium)
                 }
             }
-            key(mood) { HorizontalMultiBrowseCarousel(
+            // Which world: Velthar, Carmesin, a city today, after the fall, and the one-rule worlds.
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(world == null, { world = null }, label = { Text(tr("🌍 Alle Welten", "🌍 All worlds")) }, shape = MaterialTheme.shapes.medium)
+                Templates.STORIES.map { it.worldId }.distinct().forEach { w ->
+                    FilterChip(world == w, { world = if (world == w) null else w }, label = { Text(worldName(vm, w)) }, shape = MaterialTheme.shapes.medium)
+                }
+            }
+            if (shown.isEmpty()) Text(tr("Keine Szenarien für diese Auswahl.", "No scenarios for this selection."), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+            if (shown.isNotEmpty()) key(mood, world) { HorizontalMultiBrowseCarousel(
                 state = rememberCarouselState { shown.size },
                 preferredItemWidth = 260.dp, itemSpacing = 8.dp,
                 contentPadding = PaddingValues(horizontal = 20.dp),

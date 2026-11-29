@@ -40,6 +40,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     val BUILTIN_WORLDS get() = listOf(
         World(id = "velthar", name = "Velthar", genre = tr("Dark Fantasy / Steampunk ohne Moderne", "Dark fantasy / steampunk without modern tech"), lore = VELTHAR_LORE, builtIn = true),
         World(id = "carmesin", name = tr("Carmesin – Stadt der Masken", "Carmesin – City of Masks"), genre = tr("Dekadenz, Verführung, Intrige (nur Erwachsene)", "Decadence, seduction, intrigue (adults only)"), lore = CARMESIN_LORE, builtIn = true),
+    ) + Worlds.ALL + listOf(
         World(id = "frei", name = tr("Freie Welt", "Free world"), genre = tr("Vom Spieler bestimmt", "Defined by the player"), lore = "Die Welt entsteht aus dem Szenario des Spielers. Halte sie dennoch konsistent.", builtIn = true),
     )
 
@@ -336,6 +337,7 @@ SZENARIO: ${story.title}. ${story.hook}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile, story) }}
 ${if (companions.isEmpty() && cameos.isEmpty()) "" else BOND_RULES}
+${if (companions.isNotEmpty() && Worlds.foreign(world.id) && !profile.filters.crossover) Worlds.ALTER_EGO else ""}
 ${cameoBlock(cameos)}
 ${villageSummary ?: ""}
 $ENCHANT_RULES

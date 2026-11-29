@@ -7,7 +7,7 @@ import org.junit.Test
 class WorldsTest {
     @Test fun newWorldsExistWithScenariosAndRetrievableLore() {
         val ids = Prompts.BUILTIN_WORLDS.map { it.id }
-        listOf("halvern", "aschezeit", "wahrstadt", "schleife", "winzig", "liedmark").forEach { id ->
+        listOf("halvern", "aschezeit", "wahrstadt", "schleife", "winzig", "liedmark", "neonia").forEach { id ->
             assertTrue(id, id in ids)
             assertTrue("no scenario for $id", Templates.STORIES.any { it.worldId == id })
             val w = Prompts.BUILTIN_WORLDS.first { it.id == id }

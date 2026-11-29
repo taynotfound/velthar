@@ -80,12 +80,30 @@ Gefühle sind öffentlich – Geheimnisse sind hier fast unmöglich. Die Stillen
 Komödie mit Herz: absurd, laut, warm – und manchmal schmerzhaft ehrlich, wenn ein Lied etwas verrät, das man nie sagen wollte.
 """.trimIndent()
 
+    val NEONIA = """
+# Grundsatz
+Neonia ist eine Stadt, die erst nach Sonnenuntergang aufwacht und keine Sperrstunde kennt. Tagsüber ist sie grau und verkatert; nachts ist sie ein Königreich aus Clubs, Bars, Imbissbuden und Taxis. Alle Feiernden sind Erwachsene. Erfundene Namen, keine echten Clubs, Marken oder Personen.
+# Die Tür ist Gesetz
+Türsteher sind der Adel der Nacht. Ihr Urteil "Heute nicht" ist endgültig, ihre Gründe sind mysteriös (falsche Schuhe, falscher Blick, falscher Mondstand). Die Gästeliste ist der Stammbaum der Stadt; wer gestrichen wird, ist gesellschaftlich tot – bis morgen.
+# Die Fürstentümer
+Bunker 9 (Techno-Tempel, kein Licht, keine Fotos, Leute, die seit Freitag drin sind), Glitzerkeller (Schlager, Konfetti, Polonaisen als Kampfformation), die Karaoke-Kathedrale (Duelle um Ruhm, Ehre und den letzten Song), Wolke Sieben (Rooftop für Leute, die gesehen werden wollen), die Eckkneipe Zum Letzten Wort (Philosophen, Dartpfeile, Stammgäste mit eigenem Barhocker-Recht).
+# Nachtgestalten
+DJs sind Zauberer: Ein guter Drop verändert die Stimmung eines ganzen Raums. Taxifahrer sind Orakel und wissen alles über alle. Die Klofrau vom Bunker 9 kennt jedes Geheimnis der Stadt und verkauft es gegen Kleingeld und Respekt. Der Imbiss "Zur Botschaft" ist neutrales Gebiet – unter seinen Neonröhren herrscht Waffenstillstand.
+# Währungen & Ressourcen
+Getränkemarken, Stempel auf dem Handrücken (wie Pässe), Gefallen, Gästelistenplätze. Ressourcen, die zählen: Handyakku, Bargeld, Jacke (an der Garderobe = Geisel), Würde, Stimme (nach Karaoke).
+# Das Morgengrauen
+Der Sonnenaufgang ist die tägliche Apokalypse: Licht an, Musik aus, alle sehen plötzlich aus, wie sie aussehen. Wer bei Tageslicht noch draußen ist, gilt als Legende oder Warnung. Konsequenzen am nächsten Tag: Kater, peinliche Nachrichten, fremde Telefonnummern, eine Jacke, die nicht deine ist.
+# Ton
+Schnelle Komik, Nachtmelancholie und echte Begegnungen um 4 Uhr morgens. Nähe nur mit klarem Ja; Alkohol und Rausch im Rahmen der Inhaltsregeln, nie verherrlicht – die Folgen sind Teil des Witzes.
+""".trimIndent()
+
     val ALL get() = listOf(
         World(id = "halvern", name = tr("Halvern – Großstadt heute", "Halvern – A City Today"), genre = tr("Moderne Gegenwart, Alltag mit Zähnen", "Modern day, everyday life with teeth"), lore = HALVERN, builtIn = true),
         World(id = "aschezeit", name = tr("Aschezeit – Nach dem Fall", "Ash Age – After the Fall"), genre = tr("Postapokalypse, Überleben, Schrott & Wasser", "Post-apocalypse, survival, scrap & water"), lore = ASCHEZEIT, builtIn = true),
         World(id = "wahrstadt", name = tr("Wahrstadt – Niemand kann lügen", "Truthtown – Nobody Can Lie"), genre = tr("Gimmick: Wahrheitszwang, Komödie & Intrige", "Gimmick: forced honesty, comedy & intrigue"), lore = EHRLICH, builtIn = true),
         World(id = "schleife", name = tr("Sankt Immer – Der ewige Sonntag", "Saint Always – The Endless Sunday"), genre = tr("Gimmick: Zeitschleife", "Gimmick: time loop"), lore = SCHLEIFE, builtIn = true),
         World(id = "winzig", name = tr("Winzig – Ein Haus voller Riesen", "Tiny – A House Full of Giants"), genre = tr("Gimmick: auf Mausgröße geschrumpft", "Gimmick: shrunk to mouse size"), lore = WINZIG, builtIn = true),
+        World(id = "neonia", name = tr("Neonia – Stadt ohne Sperrstunde", "Neonia – City Without Closing Time"), genre = tr("Nachtleben: Türsteher-Adel, DJ-Zauberer, Taxi-Orakel", "Nightlife: bouncer nobility, DJ wizards, taxi oracles"), lore = NEONIA, builtIn = true),
         World(id = "liedmark", name = tr("Liedmark – Wer fühlt, muss singen", "Songmark – Who Feels Must Sing"), genre = tr("Gimmick: Gefühle werden zu Liedern", "Gimmick: feelings become songs"), lore = MUSICAL, builtIn = true),
     )
 

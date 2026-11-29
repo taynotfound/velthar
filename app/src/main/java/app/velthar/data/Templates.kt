@@ -614,6 +614,24 @@ object Templates {
                 "In Songmark anyone who feels too much starts to sing. Your job requires you to stay very calm: get back a stolen heirloom without anyone noticing. Juna is thrilled. Harrik hasn't sung in forty years and wants it to stay that way. The thief is rather attractive."),
             companions = listOf("juna", "harrik"), worldId = "liedmark",
         ),
+        StoryTemplate(
+            "gaesteliste", tr("Heute nicht", "Not Tonight"), "🚪", tr("Humor", "Humour"), tr("Laut · nachts · absurd", "Loud · late-night · absurd"), listOf("Humor", "Abenteuer", "Intrige"),
+            tr("Du stehst seit Wochen auf der Gästeliste von Bunker 9 – heute Nacht ist dein Name durchgestrichen. Türsteher Bertram sagt nur: »Heute nicht.« Irgendwer hat dich gestrichen, und bis zum Morgengrauen musst du herausfinden, wer. Juna kennt angeblich »jemanden, der jemanden kennt«. Pim hat schon einen Stempel. Woher, will er nicht sagen.",
+                "You've been on Bunker 9's guest list for weeks – tonight your name is crossed out. Bertram the bouncer just says: \"Not tonight.\" Someone struck you off, and you have until dawn to find out who. Juna supposedly knows \"someone who knows someone\". Pim already has a stamp. He won't say where from."),
+            companions = listOf("juna", "pim"), worldId = "neonia",
+        ),
+        StoryTemplate(
+            "jacke", tr("Wo ist meine Jacke?", "Where's My Jacket?"), "🧥", "Mystery", tr("Verkatert · detektivisch · peinlich", "Hungover · sleuthing · embarrassing"), listOf("Mystery", "Humor"),
+            tr("5:12 Uhr, Imbiss »Zur Botschaft«. Deine Jacke ist weg – mit Schlüssel, Geldbörse und dem Garderobenzettel für jemand anderen. Auf deiner Hand: drei Stempel, eine Telefonnummer, das Wort »NIEMALS«. Mirelle sagt, sie war die ganze Nacht bei dir. Sie lügt. Rekonstruiere die Nacht, bevor die Sonne aufgeht.",
+                "5:12 am, the \"Embassy\" kebab shop. Your jacket is gone – with your keys, your wallet, and the cloakroom ticket for someone else. On your hand: three stamps, a phone number and the word \"NEVER\". Mirelle says she was with you all night. She's lying. Piece the night back together before the sun comes up."),
+            companions = listOf("mirelle"), worldId = "neonia",
+        ),
+        StoryTemplate(
+            "karaoke", tr("Duell in der Karaoke-Kathedrale", "Duel at the Karaoke Cathedral"), "🎤", "Romantik", tr("Peinlich · funkelnd · herzklopfend", "Cringe · sparkling · heart-pounding"), listOf("Romantik", "Flirt", "Humor"),
+            tr("Wer in der Karaoke-Kathedrale das Duell um Mitternacht gewinnt, bekommt das letzte Lied des Abends – und eine Widmung. Aurel hat dich herausgefordert, öffentlich, mit Rose im Mund. Er singt erstaunlich gut. Du nicht. Das Publikum liebt euch beide, und irgendwann ist das Duell kein Duell mehr.",
+                "Whoever wins the midnight duel at the Karaoke Cathedral gets the night's last song – and a dedication. Aurel challenged you, publicly, rose between his teeth. He sings surprisingly well. You don't. The crowd loves you both, and at some point the duel stops being a duel."),
+            companions = listOf("aurel"), worldId = "neonia",
+        ),
     )
 
     /** Small daily gifts by companion: things that say something about who gives them. */

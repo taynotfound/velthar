@@ -15,8 +15,8 @@ android {
         applicationId = "app.velthar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.15.1"
+        versionCode = 19
+        versionName = "0.16.0"
         // On-device AI runtime: 64-bit ARM phones only (keeps the APK small).
         ndk { abiFilters += listOf("arm64-v8a") }
     }

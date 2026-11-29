@@ -1377,10 +1377,64 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     // Runs last so every property above is initialised.
+    // ---------------------------------------------------------------- app updates
+    var update by mutableStateOf<app.velthar.update.AppUpdate.Release?>(null)
+    var updateStatus by mutableStateOf("")
+    var updateProgress by mutableStateOf<Float?>(null)
+    val appVersion: String get() = app.velthar.update.AppUpdate.currentVersion(getApplication())
+
+    /** Asks the server for the newest release. [manual] = the player tapped the button (always says something). */
+    fun checkForUpdate(manual: Boolean = true) {
+        if (updateProgress != null) return
+        if (manual) updateStatus = tr("Suche nach Updates …", "Looking for updates …")
+        viewModelScope.launch {
+            try {
+                val r = app.velthar.update.AppUpdate.latest()
+                updateSettings { it.copy(lastUpdateCheck = System.currentTimeMillis()) }
+                if (app.velthar.update.AppUpdate.newer(r.version, appVersion)) {
+                    update = r
+                    updateStatus = tr("Version ${r.version} ist da.", "Version ${r.version} is out.")
+                } else {
+                    update = null
+                    if (manual) updateStatus = tr("Du hast die neueste Version ($appVersion).", "You have the latest version ($appVersion).")
+                }
+            } catch (e: Exception) {
+                if (manual) updateStatus = if ((e as? VeltharApi.ApiException)?.code == 503) tr("Updates sind auf dem Server gerade nicht eingerichtet.", "Updates aren't set up on the server right now.")
+                    else tr("Keine Verbindung zum Update-Server.", "Can't reach the update server.")
+            }
+        }
+    }
+
+    /** Downloads the new version and hands it to Android's installer (the player confirms there). */
+    fun installUpdate() {
+        val r = update ?: return
+        if (updateProgress != null) return
+        val ctx = getApplication<Application>()
+        app.velthar.update.AppUpdate.downloaded(ctx, r.version)?.let { f ->
+            if (!app.velthar.update.AppUpdate.install(ctx, f)) updateStatus = tr("Erlaube Velthar, Apps zu installieren, und tippe dann noch einmal auf Aktualisieren.", "Allow Velthar to install apps, then tap Update once more.")
+            return
+        }
+        updateProgress = 0f
+        updateStatus = tr("Lädt Version ${r.version} …", "Downloading version ${r.version} …")
+        viewModelScope.launch {
+            try {
+                val f = app.velthar.update.AppUpdate.download(ctx, r) { updateProgress = it }
+                updateProgress = null
+                updateStatus = if (app.velthar.update.AppUpdate.install(ctx, f)) tr("Bestätige die Installation. Deine Spielstände bleiben erhalten.", "Confirm the installation. Your saves are kept.")
+                    else tr("Erlaube Velthar, Apps zu installieren, und tippe dann noch einmal auf Aktualisieren.", "Allow Velthar to install apps, then tap Update once more.")
+            } catch (e: Exception) {
+                updateProgress = null
+                updateStatus = tr("Update fehlgeschlagen: ", "Update failed: ") + (e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
     init {
         // Install id for the server (random, not personal).
         if (data.settings.deviceId.isBlank()) updateSettings { it.copy(deviceId = java.util.UUID.randomUUID().toString()) }
         VeltharApi.deviceId = data.settings.deviceId
+        // Quietly look for a new version at most twice a day.
+        if (data.settings.autoUpdateCheck && System.currentTimeMillis() - data.settings.lastUpdateCheck > 12 * 3_600_000L) checkForUpdate(manual = false)
         SfxPlayer.enabled = data.settings.sfx
         // Existing installs: the Velthar server goes first (no key needed); their own providers stay as fallback.
         if (data.settings.serverVersion < 1) updateSettings { st ->

@@ -290,7 +290,9 @@ data class AppSettings(
     val textScale: Float = 1f,                         // 0.9 small · 1 normal · 1.15 large · 1.3 huge
     val showMature: Boolean = false,                   // community: also show characters marked 18+
     val communityName: String = "",                    // name shown when sharing characters
-    val designVersion: Int = 0,                        // 1 = music fixed & on, Velthar colours instead of wallpaper colours
+    val designVersion: Int = 0,
+    val lastUpdateCheck: Long = 0,                     // last automatic look for a new app version
+    val autoUpdateCheck: Boolean = true,               // look for updates by itself (at most twice a day)                        // 1 = music fixed & on, Velthar colours instead of wallpaper colours
 )
 
 @Serializable

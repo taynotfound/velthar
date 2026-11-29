@@ -111,6 +111,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
         vm.downloads.firstOrNull()?.let { d ->
             DownloadCard(vm, d)
         }
+        UpdateBanner(vm)
 
         // Continue where you left off: the last companion with what they want to tell you, the last story at its cliffhanger.
         val lastChat = remember(p.chats) { p.chats.filter { it.messages.isNotEmpty() }.maxByOrNull { it.messages.last().time } }

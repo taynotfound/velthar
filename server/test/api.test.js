@@ -23,6 +23,18 @@ const mock = http.createServer((req, res) => {
   });
 });
 
+// Mock GitHub: one release with an APK; the asset download redirects to "storage" like the real API.
+const ghSeen = [];
+const APK_BYTES = Buffer.from('PK fake apk bytes');
+const github = http.createServer((req, res) => {
+  ghSeen.push({ url: req.url, auth: req.headers.authorization });
+  const rel = { tag_name: 'v0.15.1', name: 'Velthar v0.15.1', body: 'Neonia', published_at: '2026-11-29T01:00:00Z', assets: [{ id: 7, name: 'velthar-v0.15.1.apk', size: APK_BYTES.length }] };
+  if (req.url.endsWith('/releases/latest') || req.url.endsWith('/releases/tags/v0.15.1')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(rel)); }
+  if (req.url.endsWith('/releases/assets/7')) { res.writeHead(302, { Location: `http://127.0.0.1:${github.address().port}/storage/blob` }); return res.end(); }
+  if (req.url === '/storage/blob') { res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); return res.end(APK_BYTES); }
+  res.writeHead(404); res.end('{}');
+});
+
 let base;
 const DEV = { 'X-Velthar-Device': 'device-aaaaaaaaaaaaaaaa', 'Content-Type': 'application/json' };
 const DEV2 = { 'X-Velthar-Device': 'device-bbbbbbbbbbbbbbbb', 'Content-Type': 'application/json' };
@@ -34,16 +46,18 @@ async function call(method, p, body, headers = DEV) {
 
 test.before(async () => {
   await new Promise(r => mock.listen(0, r));
+  await new Promise(r => github.listen(0, r));
   Object.assign(process.env, {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model:free',
+    GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
   });
   const { server } = require('../server.js');
   await new Promise(r => server.listening ? r() : server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-test.after(() => { mock.close(); require('../server.js').server.close(); });
+test.after(() => { mock.close(); github.close(); require('../server.js').server.close(); });
 
 test('health', async () => {
   const r = await call('GET', '/health');
@@ -130,4 +144,23 @@ test('reports hide, admin restores, owner deletes', async () => {
   assert.equal((await call('GET', '/v1/characters')).json.total, 1);
   assert.equal((await call('DELETE', '/v1/characters/' + id, null, DEV2)).status, 403);
   assert.equal((await call('DELETE', '/v1/characters/' + id)).status, 200);
+});
+
+test('app update: latest release and APK come through the server, token stays there', async () => {
+  const r = await call('GET', '/v1/app/latest');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.version, '0.15.1');
+  assert.equal(r.json.apk, '/v1/app/apk/v0.15.1');
+  assert.equal(r.json.assetId, undefined);
+  assert.equal(ghSeen[0].auth, 'Bearer ghp-test');
+  const apk = await fetch(base + r.json.apk);
+  assert.equal(apk.status, 200);
+  assert.equal(apk.headers.get('content-type'), 'application/vnd.android.package-archive');
+  assert.deepEqual(Buffer.from(await apk.arrayBuffer()), APK_BYTES);
+  // Storage never sees the token; the second download comes from disk.
+  assert.equal(ghSeen.find(s => s.url === '/storage/blob').auth, undefined);
+  const before = ghSeen.length;
+  assert.equal((await fetch(base + r.json.apk)).status, 200);
+  assert.equal(ghSeen.length, before);
+  assert.equal((await call('GET', '/v1/app/apk/latest')).status, 400);
 });

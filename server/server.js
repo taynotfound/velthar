@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const ROOT = __dirname;
 
 // ------------------------------------------------------------------ config
@@ -41,6 +41,11 @@ const CFG = {
   salt: env('HASH_SALT', ''),
   upstream: env('OPENROUTER_URL', 'https://openrouter.ai/api/v1/chat/completions'),
   dataDir: env('DATA_DIR', ''),
+  // App updates: the repo is private, so the server reads its releases with a read-only token and hands
+  // the APK to the app. Empty token = updates off (the app just says "no update info").
+  githubToken: env('GITHUB_TOKEN', ''),
+  githubRepo: env('GITHUB_REPO', 'taynotfound/chataiapp'),
+  githubApi: env('GITHUB_API', 'https://api.github.com'),
 };
 const DATA = CFG.dataDir || path.join(ROOT, 'data');
 const PORTRAITS = path.join(DATA, 'portraits');
@@ -378,6 +383,67 @@ function admin(req, res, url, parts) {
   err(res, 404, 'Unknown admin route');
 }
 
+// ------------------------------------------------------------------ app updates
+const APKS = path.join(DATA, 'apk');
+let latestCache = { at: 0, data: null };
+const gh = (p, accept = 'application/vnd.github+json', redirect = 'follow') => fetch(CFG.githubApi + p, {
+  headers: { Authorization: 'Bearer ' + CFG.githubToken, Accept: accept, 'User-Agent': 'velthar-api', 'X-GitHub-Api-Version': '2022-11-28' }, redirect,
+});
+const releaseInfo = r => {
+  const apk = (r.assets || []).find(a => a.name.endsWith('.apk'));
+  return apk && /^v\d+\.\d+\.\d+$/.test(r.tag_name) ? {
+    version: r.tag_name.slice(1), tag: r.tag_name, name: r.name || r.tag_name, notes: (r.body || '').slice(0, 4000),
+    publishedAt: r.published_at, size: apk.size, apk: `/v1/app/apk/${r.tag_name}`, assetId: apk.id,
+  } : null;
+};
+
+/** Newest full release (cached 10 minutes, so a crowd of phones costs GitHub one request). */
+async function latestRelease() {
+  if (latestCache.data && Date.now() - latestCache.at < 600_000) return latestCache.data;
+  const r = await gh(`/repos/${CFG.githubRepo}/releases/latest`);
+  if (!r.ok) throw Object.assign(new Error('Release lookup failed: ' + r.status), { status: 502 });
+  const info = releaseInfo(await r.json());
+  if (!info) throw Object.assign(new Error('Latest release has no APK'), { status: 404 });
+  latestCache = { at: Date.now(), data: info };
+  return info;
+}
+
+async function appLatest(req, res) {
+  if (!CFG.githubToken) return err(res, 503, 'Updates are not configured on this server', 'updates_off');
+  if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests', 'rate_minute');
+  const { assetId, ...pub } = await latestRelease();
+  send(res, 200, pub);
+}
+
+/** The APK for one release tag; fetched from GitHub once, then served from disk. */
+async function appApk(req, res, tag) {
+  if (!CFG.githubToken) return err(res, 503, 'Updates are not configured on this server', 'updates_off');
+  if (!/^v\d+\.\d+\.\d+$/.test(tag || '')) return err(res, 400, 'Bad version');
+  if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests', 'rate_minute');
+  const file = path.join(APKS, tag + '.apk');
+  if (!fs.existsSync(file)) {
+    const r = await gh(`/repos/${CFG.githubRepo}/releases/tags/${tag}`);
+    if (!r.ok) return err(res, 404, 'No such release');
+    const info = releaseInfo(await r.json());
+    if (!info) return err(res, 404, 'Release has no APK');
+    // Asset download: GitHub answers with a redirect to signed storage. Follow it ourselves, without the token.
+    let a = await gh(`/repos/${CFG.githubRepo}/releases/assets/${info.assetId}`, 'application/octet-stream', 'manual');
+    if (a.status >= 300 && a.status < 400 && a.headers.get('location')) a = await fetch(a.headers.get('location'), { headers: { 'User-Agent': 'velthar-api' } });
+    if (!a.ok) return err(res, 502, 'APK download failed: ' + a.status);
+    const buf = Buffer.from(await a.arrayBuffer());
+    fs.mkdirSync(APKS, { recursive: true });
+    const tmp = file + '.part';
+    fs.writeFileSync(tmp, buf); fs.renameSync(tmp, file);
+    // Keep the three newest APKs only.
+    fs.readdirSync(APKS).filter(f => f.endsWith('.apk')).map(f => ({ f, t: fs.statSync(path.join(APKS, f)).mtimeMs }))
+      .sort((x, y) => y.t - x.t).slice(3).forEach(({ f }) => fs.unlinkSync(path.join(APKS, f)));
+  }
+  const size = fs.statSync(file).size;
+  res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Length': size,
+    'Content-Disposition': `attachment; filename="velthar-${tag}.apk"`, 'Cache-Control': 'public, max-age=86400' });
+  fs.createReadStream(file).pipe(res);
+}
+
 // ------------------------------------------------------------------ router
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -397,6 +463,8 @@ const server = http.createServer(async (req, res) => {
       if (b && cc === 'like' && req.method === 'POST') return like(req, res, b);
       if (b && cc === 'report' && req.method === 'POST') return await report(req, res, b);
     }
+    if (a === 'app' && b === 'latest' && req.method === 'GET') return await appLatest(req, res);
+    if (a === 'app' && b === 'apk' && cc && req.method === 'GET') return await appApk(req, res, cc);
     if (a === 'admin') return admin(req, res, url, parts.slice(2));
     err(res, 404, 'Not found');
   } catch (e) {

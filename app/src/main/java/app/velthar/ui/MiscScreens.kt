@@ -304,6 +304,8 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SectionTitle(tr("Benachrichtigungen", "Notifications"))
             NotificationSettings(vm)
 
+            UpdateSection(vm)
+
             SectionTitle(tr("Privatsphäre", "Privacy"))
             Text(if (s.pinHash != null) tr("Startbildschirm ist mit Code gesichert.", "Start screen is protected with a code.") else tr("Kein Code gesetzt.", "No code set."), style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {

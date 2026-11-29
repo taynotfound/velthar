@@ -32,7 +32,6 @@ private val PERSONALITY_PRESETS: List<Pair<String, Map<String, Int>>> get() = li
     tr("🌑 Geheimnisvoll", "🌑 Mysterious") to mapOf("extro" to -8, "intuitiv" to 9, "stratege" to 7, "initiative" to 2),
 )
 
-private val BONDS get() = listOf(tr("Freund*in", "Friend"), tr("Partner*in", "Partner"), tr("Rivale/Rivalin", "Rival"), tr("Mentor*in", "Mentor"), tr("Schützling", "Protégé"), tr("Verbündete*r", "Ally"), tr("Fremde*r", "Stranger"))
 
 /** Short human description of a character's strongest traits. */
 fun traitWords(t: Map<String, Int>): List<String> = buildList {
@@ -176,11 +175,9 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         },
 
         WizPage("bond", Icons.Default.Favorite, MaterialShapes.Heart, tr("Ihr beiden", "You two"), label("Wie steht ihr zueinander?")) {
-            val bond = cat("Wie steht ihr zueinander?")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                BONDS.forEach { b -> FilterChip(bond == b, { setCat("Wie steht ihr zueinander?", b); if (b == tr("Partner*in", "Partner")) c = c.copy(isPartner = true) },
-                    label = { Text(b) }, shape = MaterialTheme.shapes.medium) }
-            }
+            OriginPicker(cat(Origins.RELATION), cat(Origins.ORIGIN),
+                { b -> setCat(Origins.RELATION, b); if (b == tr("Partner*in", "Partner")) c = c.copy(isPartner = true) },
+                { setCat(Origins.ORIGIN, it) }, showRomance = vm.profile.filters.romance > 0)
             SwitchRow(tr("Partnerperson (meldet sich zuerst, wenn du lange weg warst)", "Partner (reaches out first when you've been away long)"), c.isPartner) { c = c.copy(isPartner = it) }
             OutlinedTextField(cat("Möchte gerne beibringen"), { setCat("Möchte gerne beibringen", it) }, Modifier.fillMaxWidth().padding(top = 8.dp),
                 shape = MaterialTheme.shapes.large, label = { Text(tr("Möchte dir beibringen …", "Wants to teach you …")) })
@@ -223,7 +220,11 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         finishLabel = tr("Begleiter erschaffen", "Create companion"),
         canFinish = c.name.isNotBlank(),
         onClose = onClose,
-        onFinish = { if (vm.saveCharacter(c)) onCreated(c.id) },
+        onFinish = {
+            // New companions start where your shared history says (old friends don't start at zero).
+            val start = if (vm.character(c.id) == null) c.copy(affection = Origins.startAffection(cat(Origins.RELATION), cat(Origins.ORIGIN))) else c
+            if (vm.saveCharacter(start)) onCreated(c.id)
+        },
         startIndex = startPage ?: if (template != null) 1 else 0,
     )
 }

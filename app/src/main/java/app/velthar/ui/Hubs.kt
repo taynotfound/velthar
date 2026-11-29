@@ -103,6 +103,27 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
                 }
             }
         }
+        var showEggs by remember { mutableStateOf(false) }
+        val eggs = app.velthar.data.EasterEggs.found(p.unlocks)
+        HubItem(MaterialShapes.Gem, Icons.Default.AutoAwesome, "Easter Eggs",
+            tr("${eggs.size} von ${app.velthar.data.EasterEggs.ALL.size} gefunden", "${eggs.size} of ${app.velthar.data.EasterEggs.ALL.size} found"),
+            cs.tertiaryContainer, cs.onTertiaryContainer) { showEggs = !showEggs }
+        if (showEggs) Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(14.dp)) {
+                // Found ones show their name; the rest only a vague hint.
+                app.velthar.data.EasterEggs.ALL.forEach { e ->
+                    val got = e in eggs
+                    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (got) e.emoji else "🥚", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(if (got) e.title else "???", style = MaterialTheme.typography.titleSmall)
+                            Text(e.hint, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
         HubItem(MaterialShapes.Flower, Icons.Default.Settings, tr("Einstellungen", "Settings"), tr("KI-Anbieter, Handy-Modell, Filter, Benachrichtigungen, Design", "AI providers, phone model, filters, notifications, design"),
             cs.surfaceContainerHighest, cs.onSurface) { go(Screen.Settings) }
         Spacer(Modifier.height(24.dp))

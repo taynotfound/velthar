@@ -504,6 +504,67 @@ object Templates {
                 "A city where pleasure is currency and a mask means \"ask me\". Seven salons, a wobbling regent, a debt paid off in silk. Who are you here? A newcomer who wants to enjoy the city – or sabotage it. A salon mentor who leads their protégés into corruption or frees them. The regent who writes the laws. Or a spy from the mainland watching what the city makes of people. It's all up to you."),
             worldId = "carmesin",
         ),
+        // More ways in, by mood: pick horror, romance, humour, mystery … and start right there.
+        StoryTemplate(
+            "atmendes_haus", tr("Das Haus, das atmet", "The House That Breathes"), "🏚️", "Horror", tr("Beklemmend · langsam", "Oppressive · slow"), listOf("Horror", "Mystery"),
+            tr("Ein Herrenhaus in den Hängenden Landen, das man dir vererbt hat. Die Wände sind warm. Nachts heben und senken sie sich. Im Keller steht ein gedeckter Tisch für sieben, und jemand hat schon gegessen. Ysolde sagt, das Haus kenne deinen Namen. Das wäre ein Problem.",
+                "A manor in the Hanging Lands that you've inherited. The walls are warm. At night they rise and fall. In the cellar a table is laid for seven, and someone has already eaten. Ysolde says the house knows your name. That would be a problem."),
+            companions = listOf("ysolde"),
+        ),
+        StoryTemplate(
+            "stille_glocke", tr("Die stille Glocke", "The Silent Bell"), "🔕", "Horror", tr("Unheimlich · leise", "Eerie · quiet"), listOf("Horror", "Mystery", "Survival"),
+            tr("Im Dorf Grauwasser hat die Glocke aufgehört zu läuten. Seitdem vergessen die Leute ihre Namen – erst die Kinder der Nachbarn, dann die eigenen. Einer hat schon seinen Schatten vergessen. Du hast drei Tage, bevor du deinen vergisst. Brann hat seinen Bogen gespannt, aber worauf schießt man hier?",
+                "In the village of Greywater the bell stopped ringing. Since then people forget their names – first their neighbours' children, then their own. One has already forgotten his shadow. You have three days before you forget yours. Brann has strung his bow, but what do you shoot at here?"),
+            companions = listOf("brann"), village = "NEUTRAL",
+        ),
+        StoryTemplate(
+            "unterwurzel", tr("Tiefer in die Unterwurzel", "Deeper into the Underroot"), "🕯️", "Survival", tr("Dunkel · klaustrophobisch", "Dark · claustrophobic"), listOf("Horror", "Survival", "Erkundung"),
+            tr("Ein Einsturz, eine Fackel, kein Rückweg. Dagny hält das Schwert in der einen und deinen Kragen in der anderen Hand. Irgendwo unter euch singt etwas ein Wiegenlied – in deiner Stimme.",
+                "A cave-in, one torch, no way back. Dagny holds her sword in one hand and your collar in the other. Somewhere below you something sings a lullaby – in your voice."),
+            companions = listOf("dagny"),
+        ),
+        StoryTemplate(
+            "brief", tr("Der Brief ohne Absender", "The Letter Without a Sender"), "💌", "Romantik", tr("Sehnsüchtig · verspielt", "Longing · playful"), listOf("Romantik", "Flirt", "Mystery"),
+            tr("Jeden Morgen liegt ein neuer Liebesbrief unter deiner Tür. Er weiß Dinge, die nur drei Menschen wissen können. Juna schwört, sie war's nicht, und dichtet trotzdem schon eine Ballade darüber. Aurel bietet an, den Absender zu finden – sehr hilfsbereit. Verdächtig hilfsbereit.",
+                "Every morning a new love letter lies under your door. It knows things only three people could know. Juna swears it wasn't her and is already writing a ballad about it. Aurel offers to find the sender – very helpful. Suspiciously helpful."),
+            companions = listOf("juna", "aurel"),
+        ),
+        StoryTemplate(
+            "verlobung", tr("Verlobt mit einem Spion", "Engaged to a Spy"), "💍", "Romantik", tr("Prickelnd · intrigant · komisch", "Sparkling · scheming · funny"), listOf("Romantik", "Intrige", "Humor"),
+            tr("Für eine Mission müsst ihr ein verliebtes Paar spielen: Kaelen und du, eine Woche lang, auf dem Landgut einer Gräfin, die Lügner riecht. Getrennte Betten gibt es nicht. Die Gräfin will euren ersten Kuss sehen. Kaelen sagt, er habe »alles im Griff«. Sein Handschuh zittert.",
+                "For a mission you have to play a couple in love: Kaelen and you, for a week, at the estate of a countess who can smell liars. There are no separate beds. The countess wants to see your first kiss. Kaelen says he has \"everything under control\". His glove is trembling."),
+            companions = listOf("kaelen"),
+        ),
+        StoryTemplate(
+            "schatten", tr("Wer hat meinen Schatten gesehen?", "Has Anyone Seen My Shadow?"), "👤", tr("Schwarzer Humor", "Dark humour"), tr("Absurd · chaotisch", "Absurd · chaotic"), listOf("Humor", "Abenteuer"),
+            tr("Du hast etwas unterschrieben. Vex sagt, es war »nur eine Formalität«. Seit heute früh fehlt dein Schatten – er feiert offenbar in jeder Taverne der Stadt, hat Schulden gemacht und sich verlobt. Krümel hat Feuer gelegt. Das hatte nichts damit zu tun, sagt Vex.",
+                "You signed something. Vex says it was \"just a formality\". Since this morning your shadow is missing – it's apparently partying in every tavern in town, has run up debts and got engaged. Krümel set something on fire. That's unrelated, says Vex."),
+            companions = listOf("vex"), village = "SKRUPELLOS",
+        ),
+        StoryTemplate(
+            "wettkochen", tr("Das große Wettkochen", "The Great Cook-Off"), "🍲", tr("Humor", "Humour"), tr("Gemütlich · chaotisch", "Cosy · chaotic"), listOf("Humor", "Gemütlich", "Freundschaft"),
+            tr("Das Erntefest von Moosgrund, ein Kessel, ein Preis: ein Fass Steinbier. Sorrel kocht ihre ewigen Bohnen, Harrik schwört auf »Eintopf nach Schmiedeart« (es ist Eisen drin). Irgendwer sabotiert die Kessel – und Pim hat die Hauptzutat »getauscht«.",
+                "The harvest festival of Moosgrund, one cauldron, one prize: a barrel of stone beer. Sorrel cooks her eternal beans, Harrik swears by \"smith-style stew\" (there's iron in it). Someone is sabotaging the cauldrons – and Pim has \"traded\" the main ingredient."),
+            companions = listOf("sorrel", "harrik", "pim"), village = "SKRUPEL",
+        ),
+        StoryTemplate(
+            "bruecke", tr("Mord auf der Schlafenden Brücke", "Murder on the Sleeping Bridge"), "🌉", "Mystery", tr("Klassisch · kniffelig", "Classic · tricky"), listOf("Mystery", "Intrige"),
+            tr("Nebel hat die Schlafende Brücke von beiden Ufern abgeschnitten. Im Brückengasthaus: neun Reisende, ein Toter mit einem Lächeln im Gesicht und ein Brückengeist, der nur in Reimen aussagt. Kaelen hat schon drei Verdächtige. Du bist einer davon.",
+                "Fog has cut the Sleeping Bridge off from both banks. In the bridge inn: nine travellers, a dead man with a smile on his face and a bridge spirit who only testifies in rhyme. Kaelen already has three suspects. You're one of them."),
+            companions = listOf("kaelen", "juna"),
+        ),
+        StoryTemplate(
+            "glasheide", tr("Die Glasheide singt", "The Glass Heath Sings"), "🔭", tr("Abenteuer", "Adventure"), tr("Weit · staunend", "Vast · wondrous"), listOf("Abenteuer", "Erkundung", "Mystery"),
+            tr("Wenn der Wind über die Glasheiden streicht, singen die Halme. Seit einer Woche singen sie ein neues Lied – eine Wegbeschreibung. Mirelle will den Schatz am Ende. Ysolde will wissen, wer das Lied geschrieben hat. Die Glasheide will etwas ganz anderes.",
+                "When the wind sweeps the Glass Heaths, the blades of grass sing. For a week they've been singing a new song – directions. Mirelle wants the treasure at the end. Ysolde wants to know who wrote the song. The heath wants something else entirely."),
+            companions = listOf("mirelle", "ysolde"),
+        ),
+        StoryTemplate(
+            "markttag", tr("Markttag in Moosgrund", "Market Day in Moosgrund"), "🧺", "Gemütlich", tr("Warm · klein", "Warm · small"), listOf("Gemütlich", "Freundschaft", "Zuneigung"),
+            tr("Ein freier Tag, ein voller Markt, Honigkuchen in der Luft. Keine Monster, keine Verschwörung – nur Händler, die zu viel reden, ein verlorener Hund, der zu dir will, und Juna, die beschlossen hat, dass heute »euer« Tag ist.",
+                "A day off, a busy market, honey cake in the air. No monsters, no conspiracy – just traders who talk too much, a lost dog that wants to be yours, and Juna, who has decided today is \"your\" day."),
+            companions = listOf("juna"), village = "SKRUPEL",
+        ),
     )
 
     /** Small daily gifts by companion: things that say something about who gives them. */

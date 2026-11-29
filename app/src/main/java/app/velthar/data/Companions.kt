@@ -147,3 +147,45 @@ object BondHumor {
         }
     }
 }
+
+/**
+ * You decide how you know a companion: what you are to each other and where it started. Both go into the
+ * character sheet (as real shared past) and set where the bond begins – old friends don't start at zero.
+ */
+object Origins {
+    const val RELATION = "Wie steht ihr zueinander?"
+    const val ORIGIN = "Woher kennt ihr euch?"
+
+    data class Choice(val de: String, val en: String, val affection: Int) { val label get() = tr(de, en) }
+
+    val RELATIONS get() = listOf(
+        Choice("Fremde*r", "Stranger", 0), Choice("Freund*in", "Friend", 15), Choice("Verbündete*r", "Ally", 10),
+        Choice("Mentor*in", "Mentor", 10), Choice("Schützling", "Protégé", 10), Choice("Rivale/Rivalin", "Rival", -15),
+        Choice("Partner*in", "Partner", 35), Choice("Ex", "Ex", 0),
+    )
+    val ORIGINS get() = listOf(
+        Choice("Gerade erst kennengelernt", "Just met", 0),
+        Choice("Kindheitsfreunde aus demselben Dorf", "Childhood friends from the same village", 25),
+        Choice("Haben zusammen in einem Feldzug gekämpft", "Fought together in a campaign", 20),
+        Choice("Sie/er hat dir einmal das Leben gerettet", "They once saved your life", 15),
+        Choice("Du hast ihr/ihm einmal das Leben gerettet", "You once saved their life", 20),
+        Choice("Nachbarn, die sich über den Gartenzaun streiten", "Neighbours who argue over the fence", 5),
+        Choice("Geschäftspartner – nicht immer ehrliche", "Business partners – not always honest ones", 5),
+        Choice("Einer schuldet dem anderen Geld", "One owes the other money", -10),
+        Choice("Habt euch in einer Wirtshausschlägerei kennengelernt", "Met in a tavern brawl", 5),
+        Choice("Waren mal ein Paar – lange her", "Were a couple once – long ago", 5),
+    )
+
+    /** Starting affection for a relation + origin (free-text origins count as neutral). */
+    fun startAffection(relation: String, origin: String): Int {
+        fun find(list: List<Choice>, v: String) = list.firstOrNull { it.de == v || it.en == v }?.affection ?: 0
+        return (find(RELATIONS, relation) + find(ORIGINS, origin)).coerceIn(-30, 60)
+    }
+
+    /** A template companion with your chosen history. */
+    fun apply(c: Character, relation: String, origin: String) = c.copy(
+        categories = c.categories + listOfNotNull(relation.takeIf { it.isNotBlank() }?.let { RELATION to it }, origin.takeIf { it.isNotBlank() }?.let { ORIGIN to it }),
+        affection = startAffection(relation, origin),
+        isPartner = c.isPartner || RELATIONS.firstOrNull { it.de == "Partner*in" }?.let { relation == it.de || relation == it.en } == true,
+    )
+}

@@ -530,6 +530,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runImageJob(tr("Porträt von ", "Portrait of ") + c.name.ifBlank { tr("deinem Begleiter", "your companion") }, portrait = true,
             describe = { ImagePrompt.compose(lookTags(c, save = false), portrait = true) }, done = onDone)
 
+    /** A picture for one item (same picture for that item in every bag). */
+    fun paintItem(item: String) {
+        val base = Enchant.base(item)
+        runImageJob(tr("Bild von ", "Picture of ") + base, portrait = false, describe = {
+            val tags = suggestTags(
+                "Describe ONLY this single fantasy object as Stable Diffusion tags, max 10 tags: object type first, then material, colours, small details" +
+                    (Enchant.of(item)?.let { ", plus a subtle magical glow" } ?: "") + ". No people, no hands, no text.",
+                listOfNotNull(base, Enchant.of(item)?.effect).joinToString(". "), scene = false, maxTags = 10,
+            ).ifEmpty { ImagePrompt.cues(base) }
+            (tags + listOf("single object", "centered", "fantasy game item icon", "dark plain background", "detailed", "no humans")).joinToString(", ")
+        }) { name -> updateProfile { it.copy(itemImages = it.itemImages + (app.velthar.ui.ItemArt.key(item) to name)) } }
+    }
+
     fun generateChatScene(charId: String) {
         val c = character(charId) ?: return
         val msgs = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6)
@@ -596,8 +609,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshNotificationPermission() { notificationsAllowed = Notify.permitted(getApplication()) }
 
     // ---------------------------------------------------------------- characters
+    /** An easter egg found: once per save, a few coins and a toast. */
+    fun foundEgg(e: EasterEggs.Egg, text: String? = null) {
+        if (EasterEggs.key(e.id) in profile.unlocks) return
+        updateProfile { it.copy(unlocks = it.unlocks + EasterEggs.key(e.id), coins = it.coins + EasterEggs.REWARD) }
+        celebrate("🥚", (text?.let { "$it " } ?: "") + tr("Easter Egg: ${e.title} (+${EasterEggs.REWARD} Münzen)", "Easter egg: ${e.title} (+${EasterEggs.REWARD} coins)"), Sfx.COIN, big = true)
+    }
+
     fun saveCharacter(c: Character): Boolean {
         val exists = profile.characters.any { it.id == c.id }
+        if (!c.isPlayer && c.name.trim().equals("Pip", true))
+            foundEgg(EasterEggs.byId("pip"), tr("🦉 Pip: »Es gibt nur EINE Pip. Ich behalte dich im Auge.«", "🦉 Pip: \"There is only ONE Pip. I'm watching you.\""))
         if (!exists && !c.isPlayer && c.fromTemplate == null && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
             error = tr("Maximal $MAX_CHARACTER_CREATIONS Charakter-Kreationen pro Spielstand.", "At most $MAX_CHARACTER_CREATIONS character creations per save.")
             return false
@@ -611,9 +633,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
     /** Adds a template companion (or returns the one already adopted). */
-    fun adoptTemplate(t: CompanionTemplate): Character {
+    fun adoptTemplate(t: CompanionTemplate, relation: String = "", origin: String = ""): Character {
         profile.characters.firstOrNull { it.fromTemplate == t.id }?.let { return it }
-        val c = t.toCharacter()
+        val c = Origins.apply(t.toCharacter(), relation, origin)
         saveCharacter(c)
         return c
     }
@@ -895,6 +917,7 @@ ${Prompts.contentRules(profile.filters)}
     private fun replyAsCompanion(c: Character, history: List<ChatMessage>, userText: String, nudge: ChatMessage? = null) {
         val charId = c.id
         val chat = chatFor(charId)
+        val egg = EasterEggs.forChat(c, userText, profile.unlocks)
         aiLaunch(tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …"), typing = charId) {
             run {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
@@ -903,7 +926,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -912,6 +935,7 @@ ${Prompts.contentRules(profile.filters)}
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(c.name, parsed.text, chatId = charId)
+                egg?.let(::foundEgg)
                 if (data.settings.autoRead) speak(c, parsed.text)
                 val before = character(charId)?.items.orEmpty()
                 val myBefore = profile.bag
@@ -1162,6 +1186,7 @@ ${Prompts.contentRules(profile.filters)}
         val s = story(storyId) ?: return
         if (busy != null || (charge && !spendMessage())) return
         val history = s.messages + ChatMessage("user", action)
+        val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         saveStory(s.copy(messages = history, options = emptyList(), lastPlayed = System.currentTimeMillis()))
         if (!action.startsWith("(")) sfx(Sfx.CHOICE)
         aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …")) {
@@ -1179,7 +1204,7 @@ ${Prompts.contentRules(profile.filters)}
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, s.state.inventory, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
-                    Prompts.STORY_REMINDER +
+                    Prompts.STORY_REMINDER + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
@@ -1242,6 +1267,7 @@ ${Prompts.contentRules(profile.filters)}
                 }
                 warmed.forEach { celebrate("💬", tr("${it.substringBefore(' ')} schreibt dir jetzt!", "${it.substringBefore(' ')} texts you now!"), Sfx.MILESTONE, big = true) }
                 checkUnlocks(storyId)
+                storyEgg?.let(::foundEgg)
             }
         }
     }
@@ -1264,6 +1290,7 @@ ${Prompts.contentRules(profile.filters)}
             val bond = s.messages.sumOf { m -> m.bond.entries.filter { it.key.equals(t.name, true) || it.key.equals(short, true) }.sumOf { it.value } }
             val c = t.toCharacter().copy(
                 affection = (5 + bond * 2).coerceIn(-30, 40), metIn = s.title, kind = t.kind,
+                categories = t.categories + (Origins.ORIGIN to tr("In der Story »${s.title}« kennengelernt", "Met in the story \"${s.title}\"")),
                 dmLocked = t.kind == Kind.HUMAN && 5 + bond * 2 < DM_UNLOCK_AFFECTION,
                 milestones = listOf(tr("Kennengelernt in »${s.title}«", "Met in \"${s.title}\"")),
             )

@@ -83,6 +83,11 @@ Schritt-für-Schritt-Tour statt Fragen-Bombardement: Willkommen → Name → Han
 - **Freischaltbare Begleiter aus Storys** ✅: Brösel (Jahrmarkt), Funzel (Gasthaus), Frostbeule (Spur im Schnee), Ottilie (Versunkene Krone), Odo (Belagerung), Kapitän Rasmus (Piratenhafen). Nach ein paar Zügen schließen sie sich an; Menschen schreiben dir erst ab Zuneigung 10 – Bindung wächst über gemeinsame Abenteuer.
 - **Wer kommt mit?** ✅: Lieblings- und Angst-Genres plus Beziehungsstufe; Verweigerungen sind Witze („Ich hab Bohnen auf dem Herd. Für drei Wochen.“), tiefe Bindung schleppt auch Ängstliche mit.
 - **Humor** ✅: Regler Todernst↔Albern, Feld „Humor & Running Gag“, Beziehungsstufen mit einem Witz statt nur einer Zahl.
+- **Woher kennt ihr euch?** ✅: Beim Mitnehmen und im Assistenten wählbar (Beziehung + gemeinsame Vergangenheit oder eigene Geschichte); zählt als echte Erinnerung und setzt die Start-Zuneigung (Kindheitsfreunde starten nicht bei null).
+- **FSK = Detailtiefe** ✅: unabhängig von Romantik (FSK 18 erlaubt volle Detailtiefe bei Horror und düsteren Themen, auch ohne Romantik). **Trigger-Liste** ✅: Themen, die nie vorkommen (Spinnen, Ertrinken … oder eigene).
+- **Mehr Einstiegsszenarien** ✅: 21 Szenarien, Filter nach Stimmung (Horror, Romantik, Humor, Mystery, Abenteuer, Intrige, Gemütlich, Strategie); passend zu „Was möchtest du erleben?“ zuerst.
+- **Gegenstandsbilder** ✅: Kleiner Offline-Generator malt Pixel-Sprites für Gegenstände ohne passendes Symbol (Material-Wörter bestimmen die Farbe); per Tipp „🎨 Bild malen“ mit der Bild-KI.
+- **Easter Eggs** ✅: 12 versteckte Momente (Pims Löffel, Vex' Vertrag, 42, Geisterstunde, „Rahtlev“ …), +25 Münzen, Liste im Profil mit vagen Hinweisen.
 - **Taschen & Handel:** Begleiter und Spieler haben ein Inventar; Gegenstände wissen, woher sie kommen („von Pim · 5.11.“); Tausch im Chat mit +/- Anzeige.
 - **Lagerfeuer:** Gruppenchats mit 2–4 Begleitern, die auch miteinander reden.
 - **Chronik:** Zeitleiste der Geschichte mit jedem Begleiter (erstes Treffen, Meilensteine, Geschenke, Abenteuer, was sie über dich wissen).

@@ -156,10 +156,24 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
             } }
         }
     }
+    // Taking someone along first asks how you know each other (skippable: then you're strangers).
+    var origin by remember { mutableStateOf<CompanionTemplate?>(null) }
+    origin?.let { t -> OriginDialog(t.name.substringBefore(' '), vm.profile.filters.romance, { origin = null }) { rel, ori ->
+        origin = null; val c = vm.adoptTemplate(t, rel, ori); go(Screen.Chat(c.id))
+    } }
     preview?.let { t -> CompanionTemplateSheet(vm, t, onDismiss = { preview = null },
-        onAdopt = { preview = null; val c = vm.adoptTemplate(t); go(Screen.Chat(c.id)) },
+        onAdopt = { preview = null; val have = vm.profile.characters.firstOrNull { it.fromTemplate == t.id }
+            if (have != null) go(Screen.Chat(have.id)) else origin = t },
         onCustomize = { preview = null; go(Screen.CompanionWizard(t.id)) }) }
     if (newFire) NewCampfireDialog(vm, { newFire = false }) { id -> newFire = false; go(Screen.Group(id)) }
+}
+
+/** Moods to browse scenarios by (German keys like the template tags; [label] translates). */
+private val STORY_MOODS = listOf("Horror" to "👻", "Romantik" to "💞", "Humor" to "😂", "Mystery" to "🔍", "Abenteuer" to "🗺️", "Intrige" to "🎭", "Gemütlich" to "🍵", "Strategie" to "⚔️")
+private val MOOD_ALIASES = mapOf("Romantik" to listOf("Flirt"), "Abenteuer" to listOf("Erkundung", "Survival"), "Strategie" to listOf("Krieg"), "Humor" to listOf("Humour", "Schwarzer Humor", "Dark humour"))
+private fun storyMoodMatches(t: StoryTemplate, mood: String): Boolean {
+    val keys = listOf(mood) + MOOD_ALIASES[mood].orEmpty()
+    return (t.tags + t.genre).any { tag -> keys.any { tag.contains(it, true) } }
 }
 
 private fun storyTitle(id: String?) = Templates.STORIES.firstOrNull { it.id == id }?.title ?: "?"
@@ -262,6 +276,11 @@ private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDis
 fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     var preview by remember { mutableStateOf<StoryTemplate?>(null) }
     val mine = vm.profile.stories.sortedByDescending { it.lastPlayed }
+    var mood by remember { mutableStateOf<String?>(null) }
+    // Filtered by mood; what fits the player's "I want to experience …" comes first.
+    val wants = vm.profile.prefs.experiences
+    val shown = Templates.STORIES.filter { t -> mood == null || storyMoodMatches(t, mood!!) }
+        .sortedByDescending { t -> (t.tags + t.genre).count { it in wants } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own."))
@@ -281,13 +300,21 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             // Each card names its world, so it's clear which scenario plays in Velthar and which in Carmesin.
             val worldNames = Templates.STORIES.map { t -> worldName(vm, t.worldId) }.distinct()
             SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in ${worldNames.joinToString(" und ")}", "${Templates.STORIES.size} scenarios in ${worldNames.joinToString(" and ")}"))
-            HorizontalMultiBrowseCarousel(
-                state = rememberCarouselState { Templates.STORIES.size },
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(mood == null, { mood = null }, label = { Text(tr("Alle", "All")) }, shape = MaterialTheme.shapes.medium)
+                STORY_MOODS.forEach { (k, emoji) ->
+                    val n = Templates.STORIES.count { storyMoodMatches(it, k) }
+                    FilterChip(mood == k, { mood = if (mood == k) null else k }, label = { Text("$emoji ${label(k)} $n") }, shape = MaterialTheme.shapes.medium)
+                }
+            }
+            key(mood) { HorizontalMultiBrowseCarousel(
+                state = rememberCarouselState { shown.size },
                 preferredItemWidth = 260.dp, itemSpacing = 8.dp,
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 modifier = Modifier.fillMaxWidth().height(300.dp),
             ) { i ->
-                val t = Templates.STORIES[i]
+                val t = shown[i]
                 Box(Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.extraLarge).background(artBrush(visualSeed(t.id)))) {
                     Card(onClick = { preview = t }, modifier = Modifier.fillMaxSize(), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface)) {
                         Column(Modifier.fillMaxSize().padding(18.dp).graphicsLayer { alpha = carouselTextAlpha() }) {
@@ -307,7 +334,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                         }
                     }
                 }
-            }
+            } }
         }
         item { SectionHeader(tr("Deine Storys", "Your stories"), if (mine.isEmpty()) tr("Noch keine – starte oben ein Abenteuer.", "None yet – start an adventure above.") else tr("Nicht gespielte eigene Storys löschen sich nach 4 Monaten.", "Your own stories delete themselves after 4 months without play.")) }
         items(mine, key = { it.id }) { s ->

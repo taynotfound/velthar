@@ -92,6 +92,8 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
     val count = itemCount(name)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val art = LocalItemArt.current
+    val painted = rememberStoredImage(art.imageFor(name), 256)
 
     // Staggered pop-in.
     val pop = remember(name) { Animatable(0f) }
@@ -114,7 +116,7 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
             Modifier
                 .clickable(remember { MutableInteractionSource() }, null) {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    if (note != null || ench != null) showNote = !showNote
+                    if (note != null || ench != null || art.onPaint != null) showNote = !showNote
                     scope.launch {
                         wiggle.snapTo(0f)
                         wiggle.animateTo(0f, keyframes { durationMillis = 420; 14f at 70; -11f at 160; 7f at 250; -3f at 340 })
@@ -137,10 +139,14 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
                         .clip(ITEM_SHAPES[seed % ITEM_SHAPES.size].toShape())
                         .background(Brush.linearGradient(listOf(container, container.copy(alpha = 0.7f)))),
                 )
-                Text(
-                    itemEmoji(name), fontSize = 28.sp,
-                    modifier = Modifier.graphicsLayer { rotationZ = wiggle.value; translationY = bob * density },
-                )
+                val motion = Modifier.graphicsLayer { rotationZ = wiggle.value; translationY = bob * density }
+                when {
+                    // A painted picture beats everything; items no emoji fits get a generated sprite.
+                    painted != null -> androidx.compose.foundation.Image(painted, title, motion.size(54.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    itemEmoji(name) == "✨" -> ItemSpriteView(name, 38.dp, motion)
+                    else -> Text(itemEmoji(name), fontSize = 28.sp, modifier = motion)
+                }
                 if (ench != null) {
                     Surface(
                         Modifier.align(Alignment.TopStart).offset(x = (-2).dp, y = (-2).dp),
@@ -168,6 +174,13 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
                 if (ench.effect.isNotBlank()) androidx.compose.animation.AnimatedVisibility(showNote) {
                     Text(ench.effect, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            }
+            art.onPaint?.let { paint ->
+                androidx.compose.animation.AnimatedVisibility(showNote) {
+                    TextButton({ paint(name) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                        Text(if (painted == null) tr("🎨 Bild malen", "🎨 Paint it") else tr("🎨 Neu malen", "🎨 Repaint"), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
             if (note != null) {

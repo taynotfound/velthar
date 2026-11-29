@@ -47,6 +47,12 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     fun contentRules(f: Filters): String = buildString {
         appendLine("INHALTSREGELN (verbindlich):")
         appendLine("- Altersfreigabe: FSK ${f.fsk}. Alle romantisch/erotisch Beteiligten sind eindeutig erwachsen.")
+        // The age rating sets how far descriptions go (horror, danger, dark themes) – independent of romance below.
+        appendLine("- Detailtiefe (unabhängig von Romantik): " + when {
+            f.fsk >= 18 -> "volle Detailtiefe bei Horror, Gefahr, Tod und düsteren Themen, ungeschönt im Rahmen der Gewalt-Regel."
+            f.fsk >= 16 -> "deutlich bei Gefahr, Angst und düsteren Themen; das Schlimmste entsteht im Kopf."
+            else -> "Spannung statt Schock: andeuten, keine drastischen Details."
+        })
         appendLine(
             when (f.romance) {
                 0 -> "- Keine Romantik, kein Flirt."
@@ -57,6 +63,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         appendLine("- Gewalt: " + listOf("keine", "angedeutet", "deutlich", "drastisch")[f.violence.coerceIn(0, 3)] +
             "; Blut: ${if (f.blood) "erlaubt" else "nicht beschreiben"}; Organe/Gore: ${if (f.gore) "erlaubt" else "nein"}.")
         appendLine("- Beleidigungen/derbe Sprache: ${if (f.insults) "erlaubt" else "zurückhaltend"}.")
+        if (f.triggers.isNotEmpty()) appendLine("- TABU (persönliche Trigger des Spielers – kommen NIE vor, auch nicht angedeutet, als Nebendetail, in Gedanken oder Bildern; führt die Handlung dorthin, lenke unauffällig um): " + f.triggers.joinToString())
         appendLine("- Keine realen Anleitungen zu Waffen, Sabotage, Fallen oder Folter – nur abstrakt auf Spielebene.")
     }
 
@@ -85,7 +92,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     /** Most important first: models weigh the top of a character sheet most. */
     private val SHEET_ORDER = listOf(
         "Kernkonzept", "Wunde & innerer Wunsch", "Persönliche Ziele", "Sprechstil & Attitüde", "Marotten & Gesten", "Humor & Running Gag",
-        "Aussehen", "Liebesstil & Bindung", "Wie steht ihr zueinander?", "Geheimnis", "Backstory", "Interview", "Beispieldialoge",
+        "Aussehen", "Liebesstil & Bindung", "Wie steht ihr zueinander?", "Woher kennt ihr euch?", "Geheimnis", "Backstory", "Interview", "Beispieldialoge",
     )
 
     /** "Löffel (von Pim · 5.11.)" */
@@ -109,6 +116,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
                 "Geheimnis" -> "- $k (nur die Figur weiß es; nie direkt verraten, höchstens andeuten oder unter großem Vertrauen enthüllen): $v"
                 "Beispieldialoge" -> "- Stimmproben (zeigen Ton und Rhythmus; NIE wörtlich wiederholen):\n$v"
                 "Interview" -> "- Interview in eigener Stimme:\n$v"
+                "Woher kennt ihr euch?" -> "- Gemeinsame Vergangenheit mit dem Spieler (zählt als echte Erinnerung; kleine passende Details darfst du ausschmücken): $v"
                 else -> "- $k: $v"
             })
         }

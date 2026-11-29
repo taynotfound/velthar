@@ -34,7 +34,7 @@ val CHARACTER_CATEGORIES = listOf(
     "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", "Humor & Running Gag", "Liebesstil & Bindung", "Beispieldialoge", "Interview",
     "Aussehen", "Sprechstil & Attitüde", "Vorbild-Charaktere (Buch/Film/Spiel)",
     "Freunde", "Andere Charaktere", "Job", "Hobbys", "Hasst", "Affären",
-    "Persönliche Ziele", "Möchte gerne beibringen", "Wie steht ihr zueinander?",
+    "Persönliche Ziele", "Möchte gerne beibringen", "Wie steht ihr zueinander?", "Woher kennt ihr euch?",
     "Frühaufsteher?", "Lieblingsessen / Rezepte", "Lieblingsgetränk", "Hassessen",
     "Lieblingsbücher", "Backstory",
 )
@@ -209,6 +209,7 @@ data class Filters(
     val freeText: Boolean = true,
     val crossover: Boolean = false,
     val timeWindowYears: Int = 100,
+    val triggers: List<String> = emptyList(),   // themes that must never appear (the player's personal triggers)
 )
 
 @Serializable
@@ -236,6 +237,7 @@ data class Profile(
     val graceWeek: Long = -1,                // week in which the forgiven gap was used
     val lastGift: String = "",               // today's companion gift, shown once on the home screen
     val groups: List<GroupChat> = emptyList(),
+    val itemImages: Map<String, String> = emptyMap(),  // item base name (lowercase) -> painted picture file
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),

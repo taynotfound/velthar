@@ -321,9 +321,11 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         fun filt(t: (app.velthar.data.Filters) -> app.velthar.data.Filters) = vm.updateProfile { it.copy(filters = t(it.filters)) }
         Text(tr("Altersfreigabe", "Age rating"), style = MaterialTheme.typography.titleMedium)
         ChoiceGroup(listOf(12, 16, 18).map { it to "FSK $it" }, f.fsk, { a -> filt { it.copy(fsk = a) } })
+        FskHint()
         Text(tr("Romantik", "Romance"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         ChoiceGroup(listOf(0 to tr("Keine", "None"), 1 to "Flirt", 2 to tr("Romantik", "Romance")), f.romance, { i -> filt { it.copy(romance = i) } })
         LabeledSlider(tr("Gewalt (0 keine – 3 drastisch)", "Violence (0 none – 3 graphic)"), f.violence, 0, 3) { v -> filt { it.copy(violence = v) } }
+        TriggerEditor(vm)
     }
 
     pages += Page("notify", Icons.Default.NotificationsActive, MaterialShapes.Bun, tr("Sollen wir uns melden?", "Should we check in?"),

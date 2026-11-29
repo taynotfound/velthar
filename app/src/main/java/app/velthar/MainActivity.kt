@@ -139,6 +139,8 @@ fun AppNav(vm: AppViewModel) {
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) { pad ->
+        // Item pictures: painted ones from the save, and painting when an image engine is ready.
+        androidx.compose.runtime.CompositionLocalProvider(app.velthar.ui.LocalItemArt provides app.velthar.ui.ItemArt(vm.profile.itemImages, if (vm.canPaint) vm::paintItem else null)) {
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
             // Expressive motion: springy slide + fade between screens.
             AnimatedContent(
@@ -180,6 +182,7 @@ fun AppNav(vm: AppViewModel) {
                 }
             }
             ImageJobBar(vm, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+        }
         }
     }
 }

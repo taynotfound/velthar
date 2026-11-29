@@ -288,6 +288,7 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SectionTitle("Filter")
             Text(tr("Altersfreigabe", "Age rating"), style = MaterialTheme.typography.labelMedium)
             ChoiceGroup(listOf(12, 16, 18).map { it to "FSK $it" }, f.fsk, { a -> filt { it.copy(fsk = a) } })
+            FskHint()
             Text(tr("Romantik", "Romance"), style = MaterialTheme.typography.labelMedium)
             ChoiceGroup(listOf(0 to tr("Keine", "None"), 1 to "Flirt", 2 to tr("Romantik", "Romance")), f.romance, { i -> filt { it.copy(romance = i) } })
             Text(tr("Romantik blendet bei Intimität ab (Fade-to-black).", "Romance fades to black at intimate moments."), style = MaterialTheme.typography.labelSmall)
@@ -295,6 +296,7 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SwitchRow(tr("Blut", "Blood"), f.blood) { v -> filt { it.copy(blood = v) } }
             SwitchRow(tr("Organe / Gore", "Organs / gore"), f.gore) { v -> filt { it.copy(gore = v) } }
             SwitchRow(tr("Beleidigungen", "Insults"), f.insults) { v -> filt { it.copy(insults = v) } }
+            TriggerEditor(vm)
             SwitchRow(tr("Selbstgeschriebene Antworten", "Write your own replies"), f.freeText) { v -> filt { it.copy(freeText = v) } }
             SwitchRow(tr("Crossover zwischen Welten", "Crossover between worlds"), f.crossover) { v -> filt { it.copy(crossover = v) } }
             LabeledSlider(tr("Zeitfenster der Weltgeschichte (Jahre)", "World history time window (years)"), f.timeWindowYears, 50, 150) { v -> filt { it.copy(timeWindowYears = v) } }

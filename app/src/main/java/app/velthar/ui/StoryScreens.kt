@@ -33,6 +33,7 @@ import app.velthar.Screen
 import app.velthar.data.Story
 import app.velthar.data.Character
 import app.velthar.data.items
+import app.velthar.data.petOf
 
 private val GENRES = listOf("Dark Fantasy", "Romantasy", "Horror", "Intrige & Hof", "Abenteuer", "Piraten", "Mystery", "Slice of Life")
 
@@ -97,7 +98,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val visible = remember(s.messages) { s.messages.filterNot { it.role == "user" && it.text.startsWith("(") } }
     LaunchedEffect(Unit) { vm.warmUp() }
     // A new story whose first scene couldn't start yet (another reply was running): start it as soon as the AI is free.
-    LaunchedEffect(vm.busy, s.messages.isEmpty()) { if (vm.busy == null && s.messages.isEmpty()) vm.retryStory(id) }
+    LaunchedEffect(s.messages.isEmpty()) { if (s.messages.isEmpty() && !vm.isWaiting("story:$id")) vm.retryStory(id) }
+    DisposableEffect(Unit) { vm.focus = "story:$id"; onDispose { if (vm.focus == "story:$id") vm.focus = null; vm.stopSpeaking() } }
     // Music follows the scene: re-read the mood after every turn, fade out when leaving.
     LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
     DisposableEffect(Unit) { onDispose { vm.scoreScene("story:$id", null) } }
@@ -123,16 +125,20 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
         }
     }, bottom = {
         Column {
+            SpeechBar(vm)
             BusyBar(vm)
+            val queued = vm.isWaiting("story:$id")
+            if ("story:$id" in vm.waitingFor) Text(tr("⏳ Der Erzähler ist gleich dran – noch ${vm.queuePosition("story:$id")} in der Warteschlange.", "⏳ The narrator is up next – ${vm.queuePosition("story:$id")} in the queue."),
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
-            StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = vm.busy == null) {
+            StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued) {
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it)
             }
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) })
+            if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) }, vm.profile.bag)
             if (recap) RecapCard(s) { recap = false }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
                 items(visible) { m -> StoryTurn(m) { vm.speak(null, m.text, narrator = true) } }
@@ -141,7 +147,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     }
     if (showBag) {
         val comps = s.companionIds.mapNotNull { vm.character(it) }
-        InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Dein Gepäck in dieser Story", "Your pack in this story"), s.state.inventory)) +
+        InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes)) +
             comps.map { BagPage(shortName(it), bagTitle(shortName(it)), it.items, it) }) { showBag = false }
     }
     if (showImport) ImportDialog(onDismiss = { showImport = false }) { speaker, text ->
@@ -150,10 +156,32 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
 }
 
 @Composable
-private fun StatePanel(s: Story, companions: List<Character>) {
+private fun StatePanel(s: Story, companions: List<Character>, bag: List<String>) {
     val st = s.state
-    Card(Modifier.fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.padding(12.dp)) {
+    Card(Modifier.fillMaxWidth().padding(8.dp).heightIn(max = 420.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) {
+            // At a glance: how you are, what you can pay, where you are.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StatTile("❤", tr("Zustand", "Health"), st.health.ifBlank { tr("unverletzt", "unhurt") }, Modifier.weight(1f))
+                StatTile("🪙", tr("Gold", "Gold"), "${st.gold}", Modifier.weight(1f))
+                StatTile("📍", tr("Ort", "Place"), st.location.ifBlank { "–" }, Modifier.weight(1f))
+            }
+            listOf(st.time, st.weather).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Text("🕰 " + it.joinToString(" · "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
+            Text(tr("Deine Tasche", "Your bag"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+            Text(if (bag.isEmpty()) tr("leer", "empty") else bag.joinToString("  ") { itemEmoji(it) + " " + itemLabel(it) }, style = MaterialTheme.typography.bodySmall)
+            if (companions.isNotEmpty()) {
+                Text(tr("Begleiter", "Companions"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                companions.forEach { c ->
+                    Text(buildString {
+                        append("${c.emoji.ifBlank { "•" }} ${c.name.substringBefore(' ')}")
+                        c.petOf?.let { append(tr(" · mit ", " · with ") + it.line()) }
+                        if (c.items.isNotEmpty()) append("\n   🎒 " + c.items.joinToString("  ") { itemEmoji(it) + " " + itemLabel(it) })
+                    }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+            Text(tr("💡 Kaufen, handeln, tauschen geht immer: tippe „Selbst schreiben“, z. B. „Ich kaufe die Kräuter für 3 Gold“. Händler haben nur, was zu ihrem Stand passt – und Gold reicht nicht für alles.",
+                "💡 Buying, haggling and trading always work: tap \"Write it yourself\", e.g. \"I buy the herbs for 3 gold\". Merchants only have what fits their stall – and gold doesn't stretch to everything."),
+                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
             if (st.conflict.isNotBlank()) {
                 Text("⚔️ ${st.conflict}", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -171,12 +199,6 @@ private fun StatePanel(s: Story, companions: List<Character>) {
             if (st.threads.isNotEmpty()) {
                 Text(tr("Offene Fäden", "Open threads"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                 st.threads.forEach { Text("🧵 $it", style = MaterialTheme.typography.bodySmall) }
-            }
-            listOf(st.location, st.time, st.weather).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Text("📍 " + it.joinToString(" · ")) }
-            Text("❤ ${st.health} · ${st.gold} Gold")
-            if (st.inventory.isNotEmpty()) Text(tr("Inventar: ${st.inventory.joinToString { itemLabel(it) }}", "Inventory: ${st.inventory.joinToString { itemLabel(it) }}"), style = MaterialTheme.typography.bodySmall)
-            companions.filter { it.items.isNotEmpty() }.forEach { c ->
-                Text("🎒 ${c.name.substringBefore(' ')}  " + c.items.joinToString("  ") { itemEmoji(it) + " " + itemLabel(it) }, style = MaterialTheme.typography.bodySmall)
             }
             if (st.reputation.isNotEmpty()) {
                 Text(tr("Ruf", "Reputation"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
@@ -204,6 +226,16 @@ private fun StatePanel(s: Story, companions: List<Character>) {
             if (st.relations.isNotEmpty()) Text(tr("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", "Relations: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}"), style = MaterialTheme.typography.bodySmall)
             if (st.obligations.isNotEmpty()) Text(tr("Verpflichtungen: ${st.obligations.joinToString()}", "Obligations: ${st.obligations.joinToString()}"), style = MaterialTheme.typography.bodySmall)
             if (st.knowledge.isNotEmpty()) Text(tr("Wissen: ${st.knowledge.joinToString()}", "Knowledge: ${st.knowledge.joinToString()}"), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun StatTile(icon: String, label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text("$icon $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
+            Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

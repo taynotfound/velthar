@@ -156,6 +156,20 @@ Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später s
 ### Sonstiges ✅
 Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16/18, Romantik, Gewalt 0–3, Blut, Gore, Beleidigungen, freie Eingabe, Crossover, Zeitfenster 50–150 Jahre), Benachrichtigungen (Tagesfragen, Begleiter melden sich im Charakter nach 2 Tagen, Antwort fertig, Modell geladen), Material 3 Expressive mit Material You, **Deutsch/Englisch** umschaltbar, neues Logo (goldenes V über Mondsichel mit Blutstropfen), GitHub-CI baut die APK, signiert immer mit demselben Schlüssel (Updates lassen sich installieren), Nightly-Release bei jedem Push auf `main`, volle Releases bei Commits mit `vX.X.X`.
 
+### Tester-Feedback 30.11.–02.12.2026 (David) ✅ (0.17.0)
+- **Inventar wanderte komplett zur Figur** (Antwort auf „.“): Gegenstände wechseln nur noch den Besitzer, wenn Spieler oder Antwort sie erwähnen; Platzhalter („Gegenstand“) und zerbrochene Namen werden aussortiert.
+- **Eine Tasche für alles:** Chats und Abenteuer teilen das Inventar des Spielers (alte Story-Gepäcke werden einmalig übernommen). Was der Spieler in einer Story kauft oder nimmt, landet bei ihm – nicht beim Begleiter.
+- **Optionen fehlten** („OPTION:“ ohne Knöpfe): toleranter Parser (Überschrift + Liste, „Option 1:“ …); fehlen sie trotzdem, schlägt ein Helfer im Hintergrund drei vor.
+- **Story-Übersicht** (ⓘ): Zustand, Gold, Ort, deine Tasche, Begleiter mit Haustieren und Gepäck, Hinweis, dass Kaufen/Handeln per „Selbst schreiben“ geht.
+- **Warteschlange** statt gesperrter Knöpfe: Mehrere Chats/Storys gleichzeitig – die Antworten warten nacheinander, der offene Chat kommt zuerst.
+- **„Antwort holen“**, wenn eine Nachricht unbeantwortet blieb (gratis, verschwindet, sobald die Antwort da ist – kein Gratis-Neuwürfeln).
+- **Vorlesen pausieren/fortsetzen/stoppen.**
+- **Pip erklärt** Münzen, Freinachrichten, Stufe, Flammen und Herzen (Antippen auf Start, „Was bringen die Herzen?“ bei den Begleitern).
+- **Sprachen lernen:** Fragt der Spieler nach einer echten Sprache oder harmlosem Wissen, bringt die Figur es korrekt bei (echte Wörter, Aussprache, Übungen) statt alles in Runen zu verwandeln; Code und gefährliche Anleitungen bleiben draußen.
+- **Rollenverwechslung** („erklär du mir“ → „erklär du mir“): Erinnerung „DU bist X, der Spieler ist du“ in jedem Zug. Abenteuer fließen mit der letzten Szene in den Chat ein.
+
+**Noch offen aus dieser Runde 💡:** Lieder als Noten + Akkorde im „Liederbuch“ und als 8-Bit-Stück in einer wachsenden Hintergrundmusik-Bibliothek; automatischer Gruppenchat pro Abenteuer, in dem Begleiter auch von sich aus schreiben; Handy-KI auf zwei getestete Modelle beschränken (sonst Cloud); sichtbares Nutzungslimit für die Cloud-KI; Pronomen-Fehler der kleinen Modelle; Gedächtnis bei sehr kleinen Kontextfenstern.
+
 ---
 
 ## 5. Ideen aus den ursprünglichen Notizen – noch offen

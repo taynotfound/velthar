@@ -1,0 +1,62 @@
+package app.velthar.ai
+
+import app.velthar.data.GameState
+import app.velthar.data.Items
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Bugs from the tester round on 30.11.–02.12.2026. */
+class FeedbackFixesTest {
+    private val bag = listOf("Brot und Käse", "Ein Messingknopf", "Kleines Taschenmesser", "Honigkuchen", "Kleine Kerze")
+    private val ysolde = listOf("Tintenfass mit Rabenfeder", "Notizbuch voller halber Formeln")
+
+    @Test fun aDotDoesNotEmptyThePlayersBag() {
+        // Reply to "." where the model copied the whole player bag into Ysolde's list and emptied the player's.
+        val (theirs, mine) = Items.reconcile(ysolde, ysolde + bag, bag, emptyList(), ".", "*Sie blättert in ihrem Notizbuch.* Ein Spitzname ist ein Schlüssel.")
+        assertEquals(ysolde, theirs)
+        assertEquals(bag.toSet(), mine!!.toSet())
+    }
+
+    @Test fun aRealGiftStillMoves() {
+        val (theirs, mine) = Items.reconcile(ysolde, ysolde + "Brot und Käse", bag, bag - "Brot und Käse",
+            "-ich schenke dir etwas brot und käse-", "*Sie bricht ein Stück vom Brot ab.* Danke.")
+        assertTrue(theirs!!.contains("Brot und Käse")); assertFalse(mine!!.contains("Brot und Käse"))
+        assertTrue(mine.contains("Honigkuchen"))
+    }
+
+    @Test fun placeholderAndBrokenItemNamesAreDropped() {
+        val p = OutputParser.parse("Text.\n<inventory>[\"Gegenstand\", …|Runenkreide (✦ Wahrschrift: kann nicht lügen, drei Striche übrig)]</inventory>")
+        assertEquals(listOf("Runenkreide (✦ Wahrschrift: kann nicht lügen, drei Striche übrig)"), p.inventory)
+        assertEquals(listOf("Runenkreide"), Items.cleanList(listOf("Gegenstand", "…", "Runenkreide", "drei Striche übrig)")))
+    }
+
+    @Test fun bareOptionHeaderWithAListBecomesOptions() {
+        val raw = "Pim summt.\n\nOPTION:\n- Ich tausche die Kräuter.\n- Juna singt eine Ballade.\n- Ich beobachte Pim.\n<state>{}</state>"
+        val p = OutputParser.parse(raw, GameState())
+        assertEquals(3, p.options.size)
+        assertFalse(p.text.contains("OPTION"))
+    }
+
+    @Test fun danglingOptionLineIsHidden() {
+        val p = OutputParser.parse("Pim summt ein unruhiges Lied.\n\nOPTION:", GameState())
+        assertEquals("Pim summt ein unruhiges Lied.", p.text)
+        assertTrue(p.options.isEmpty())
+    }
+
+    @Test fun numberedOptionVariants() {
+        val p = OutputParser.parse("Szene.\n**Option 1:** Ich kaufe die Kräuter.\nOption 2: Ich gehe.\nOPTION: Ich rede mit Juna.", GameState())
+        assertEquals(listOf("Ich kaufe die Kräuter.", "Ich gehe.", "Ich rede mit Juna."), p.options)
+    }
+
+    @Test fun whatThePlayerBuysGoesToThePlayer() {
+        val pim = listOf("Tasche voller Knöpfe")
+        assertEquals(listOf("Leuchtende Kräuter"), Items.boughtByPlayer("ich kaufe alle kräuter und packe sie in mein inventar", pim, pim + "Leuchtende Kräuter", "Pim"))
+        assertTrue(Items.boughtByPlayer("ich kaufe Kräuter für Pim", pim, pim + "Leuchtende Kräuter", "Pim").isEmpty())
+    }
+
+    @Test fun learningRuleComesWithLanguageQuestions() {
+        val h = listOf(app.velthar.data.ChatMessage("user", "Kannst du mir Russisch beibringen?"))
+        assertTrue(Prompts.learningHint(h, emptyList()).contains("echte Sprache"))
+        assertEquals("", Prompts.learningHint(listOf(app.velthar.data.ChatMessage("user", "Wie war dein Tag?")), emptyList()))
+    }
+}

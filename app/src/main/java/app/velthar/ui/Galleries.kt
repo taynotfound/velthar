@@ -76,6 +76,11 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
                 }
             }
         }
+        if (all.isNotEmpty()) item {
+            var hearts by remember { mutableStateOf(false) }
+            TextButton({ hearts = true }, Modifier.padding(horizontal = 12.dp)) { Text(tr("♥ Was bringen die Herzen?", "♥ What do the hearts do?")) }
+            if (hearts) PipExplainDialog(PipTopic.HEARTS) { hearts = false }
+        }
         if (all.isEmpty()) item {
             ElevatedCard(onClick = { go(Screen.CompanionWizard()) }, modifier = Modifier.fillMaxWidth().padding(20.dp), shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.fillMaxWidth().background(artBrush(1)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

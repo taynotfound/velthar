@@ -63,13 +63,14 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         }
     }, bottom = {
         Column {
+            SpeechBar(vm)
             BusyBar(vm)
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Sag etwas in die Runde…", "Say something to the group…")) },
                     maxLines = 4, shape = MaterialTheme.shapes.extraLarge, trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ vm.sendToGroup(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && vm.busy == null) {
+                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && !vm.isWaiting("group:$id")) {
                     Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
             }

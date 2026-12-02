@@ -163,7 +163,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var showBag by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
-    DisposableEffect(Unit) { onDispose { vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
+    DisposableEffect(Unit) { vm.focus = id; onDispose { if (vm.focus == id) vm.focus = null; vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
     LaunchedEffect(chat.messages.size, vm.data.settings.music) { vm.scoreScene("chat:$id", vm.moodForChat(id)) }
     LaunchedEffect(chat.messages.size, vm.typingFor) {
         val n = chat.messages.size + (if (vm.typingFor == id) 1 else 0)
@@ -205,16 +205,23 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
         } else Column {
+            SpeechBar(vm)
             BusyBar(vm, compact = vm.typingFor == id)
-            if (input.isBlank() && vm.busy == null) IdeaChips(chat.ideas, enabled = vm.busy == null, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
+            val waiting = vm.isWaiting(id)
+            // The last message got no answer (error, cancel, app closed): fetch it – free, and gone once it's there.
+            if (vm.missingReply(id)) FilledTonalButton({ vm.fetchMissingReply(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {
+                Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Text(tr("Antwort von ${shortName(c)} holen", "Get ${shortName(c)}'s reply"))
+            }
+            if (input.isBlank() && !waiting) IdeaChips(chat.ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 // Empty field + a conversation going: the button lets the character carry on by themselves.
-                val carryOn = input.isBlank() && chat.messages.lastOrNull()?.role == "assistant"
+                val carryOn = input.isBlank() && chat.messages.lastOrNull { it.role != "image" }?.role == "assistant"
                 FilledIconButton({ if (carryOn) vm.continueCompanion(id) else { vm.sendToCompanion(id, input.trim()); input = "" } }, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || carryOn) && vm.busy == null) {
+                    modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || carryOn) && !waiting) {
                     if (carryOn) Icon(Icons.Default.FastForward, tr("Weiter erzählen lassen", "Let them go on"))
                     else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
@@ -244,10 +251,11 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     val isLast = i == chat.messages.lastIndex
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
                     MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
-                        onReroll = if (isLast && vm.busy == null && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
+                        onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
                         onLongPress = { menuFor = i })
                 }
                 if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
+                else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }
             }
         }
     }

@@ -164,6 +164,7 @@ data class Story(
     val userCreated: Boolean = true,
     val templateId: String? = null,                    // StoryTemplate id (older saves: matched by title)
     val tags: List<String> = emptyList(),              // genre tags; decide who likes coming along
+    val sharedBag: Boolean = false,                    // the story's own old pack was merged into the player's one bag
 )
 
 @Serializable
@@ -339,6 +340,11 @@ object Items {
     }
     fun added(before: List<String>, after: List<String>) = after.filter { a -> before.none { same(it, a) } }
     fun removed(before: List<String>, after: List<String>) = before.filter { b -> after.none { same(it, b) } }
+    /** "Messer" for "Taschenmesser": a word of the text ends a (compound) word of the item. */
+    fun compound(text: String, item: String): Boolean {
+        val words = norm(text).filter { it.length >= 4 }
+        return norm(item).any { w -> words.any { w.endsWith(it) } }
+    }
     /** Does [text] talk about [item]? (a significant word of the item name appears in it) */
     fun mentioned(text: String, item: String): Boolean {
         val words = norm(text)
@@ -353,6 +359,13 @@ object Items {
      */
     fun reconcile(theirBefore: List<String>, theirAfter: List<String>?, myBefore: List<String>, myAfter: List<String>?, userText: String, replyText: String = ""): Pair<List<String>?, List<String>?> {
         fun fromNowhere(a: String) = theirBefore.none { same(it, a) } && myBefore.none { same(it, a) }
+        // Nothing changes hands unless someone talks about it: a reply to "." once moved the player's whole
+        // bag to the companion because the model copied both lists together. Unmentioned items stay put.
+        fun grounded(a: String) = mentioned(userText, a) || mentioned(replyText, a) || compound(userText, a) || compound(replyText, a)
+        val theirAfter = theirAfter?.filterNot { a -> theirBefore.none { same(it, a) } && myBefore.any { same(it, a) } && !grounded(a) }
+            ?.let { t -> t + removed(theirBefore, t).filterNot(::grounded) }
+        val myAfter = myAfter?.filterNot { a -> myBefore.none { same(it, a) } && theirBefore.any { same(it, a) } && !grounded(a) }
+            ?.let { m -> m + removed(myBefore, m).filterNot(::grounded) }
         // "Here, my golden sword" without a sword: the companion doesn't get one.
         var theirs = theirAfter?.filterNot { a -> fromNowhere(a) && mentioned(userText, a) }
         // "I pull a rocket launcher out of my bag": only the player claimed it, the scene never produced it.
@@ -362,6 +375,45 @@ object Items {
         if (toMe.isNotEmpty()) theirs = (theirs ?: theirBefore).filterNot { t -> toMe.any { same(it, t) } }
         if (toThem.isNotEmpty()) mine = (mine ?: myBefore).filterNot { m -> toThem.any { same(it, m) } }
         return theirs to mine
+    }
+
+    /** Words small models copy from the format example ("Gegenstand", "…") instead of a real item. */
+    private val PLACEHOLDERS = setOf("gegenstand", "gegenstände", "item", "items", "…", "...", "nichts", "nothing", "leer", "empty", "none", "keine")
+
+    /**
+     * An item list as the model wrote it → clean names. Splits on commas only outside brackets, so
+     * "Runenkreide (✦ Wahrschrift: kann nicht lügen, drei Striche übrig)" stays one item.
+     */
+    fun cleanList(raw: List<String>): List<String> = raw
+        .map { it.trim().trimStart('…', '|', '.', ',', '-', ' ').trim('"', '„', '“', ' ') }
+        .filter { it.isNotEmpty() && it.lowercase() !in PLACEHOLDERS && it.any(Char::isLetter) }
+        .filter { it.count { c -> c == '(' } >= it.count { c -> c == ')' } }   // a lone tail like "drei Striche übrig)"
+
+    fun splitOutsideBrackets(body: String): List<String> {
+        val out = mutableListOf<String>(); val cur = StringBuilder(); var depth = 0
+        for (ch in body) {
+            when {
+                ch == '(' || ch == '[' && depth > 0 -> { depth++; cur.append(ch) }
+                ch == ')' || ch == ']' && depth > 0 -> { depth = (depth - 1).coerceAtLeast(0); cur.append(ch) }
+                (ch == ',' || ch == '\n' || ch == '|') && depth == 0 -> { out += cur.toString(); cur.clear() }
+                else -> cur.append(ch)
+            }
+        }
+        out += cur.toString()
+        return out
+    }
+
+    /**
+     * Story turn: the player buys or takes something ("ich kaufe alle Kräuter") and the narrator books it into a
+     * companion's bag instead of the player's. Items that appear in a companion's list, are named in the
+     * player's own action and weren't given to that companion move to the player.
+     */
+    private val ACQUIRE = Regex("\\b(kauf|nehm|nimm|pack|steck|sammel|pflück|heb|ergatter|erwerb|buy|take|grab|pick|collect|pocket)\\p{L}*", RegexOption.IGNORE_CASE)
+    fun boughtByPlayer(action: String, compBefore: List<String>, compAfter: List<String>, compName: String): List<String> {
+        if (!ACQUIRE.containsMatchIn(action)) return emptyList()
+        val short = compName.substringBefore(' ')
+        if (Regex("\\b(für|to|for)\\s+$short\\b|\\b$short\\b.{0,20}\\b(geb|schenk|give)", RegexOption.IGNORE_CASE).containsMatchIn(action)) return emptyList()
+        return added(compBefore, compAfter).filter { mentioned(action, it) }
     }
 
     /** Keeps an item's origin note when the model renamed it. */

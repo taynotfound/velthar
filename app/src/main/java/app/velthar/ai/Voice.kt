@@ -39,7 +39,15 @@ object Voice {
             if (ready) {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) { Log.i(TAG, "speaking $id") }
-                    override fun onDone(id: String?) { Log.i(TAG, "done $id") }
+                    override fun onDone(id: String?) {
+                        Log.i(TAG, "done $id")
+                        // "velthar-<generation>-<sentence>": remember where we are, so pause/resume can continue there.
+                        val parts = id?.split('-') ?: return
+                        if (parts.size < 3 || parts[1].toLongOrNull() != generation) return
+                        val i = parts[2].toIntOrNull() ?: return
+                        next = i + 1
+                        if (next >= sentences.size && !Speech.paused) main.post { Speech.ended("phone") }
+                    }
                     @Deprecated("Deprecated in Java") override fun onError(id: String?) = onError(id, TextToSpeech.ERROR)
                     override fun onError(id: String?, errorCode: Int) {
                         Log.w(TAG, "error $id code=$errorCode")
@@ -50,7 +58,7 @@ object Voice {
                                 tr("Die Stimme wird noch heruntergeladen. Gleich nochmal versuchen.", "The voice is still downloading. Try again in a moment.")
                             else -> tr("Vorlesen fehlgeschlagen (Fehler $errorCode).", "Couldn't read aloud (error $errorCode).")
                         }
-                        main.post { onErrorCb(msg) }
+                        main.post { Speech.ended("phone"); onErrorCb(msg) }
                     }
                 })
                 pending?.invoke()
@@ -96,12 +104,36 @@ object Voice {
             val style = styleFor(c)
             t.setPitch(style.pitch)
             t.setSpeechRate(style.rate)
-            val r = t.speak(words.take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, null, "velthar-${System.nanoTime()}")
+            // Sentence by sentence, so a pause can resume where it stopped.
+            sentences = NaturalVoice.sentences(words).ifEmpty { listOf(words) }.map { it.take(TextToSpeech.getMaxSpeechInputLength() - 1) }
+            generation = System.nanoTime(); next = 0
+            Speech.started("phone")
+            val r = speakFrom(0)
             Log.i(TAG, "speak -> $r (${words.length} chars, pitch=${style.pitch}, rate=${style.rate})")
-            if (r != TextToSpeech.SUCCESS) onError(tr("Vorlesen fehlgeschlagen.", "Couldn't read aloud."))
+            if (r != TextToSpeech.SUCCESS) { Speech.ended("phone"); onError(tr("Vorlesen fehlgeschlagen.", "Couldn't read aloud.")) }
         }
         if (ready) run() else pending = run
     }
 
-    fun stop() { tts?.stop() }
+    @Volatile private var sentences: List<String> = emptyList()
+    @Volatile private var generation = 0L
+    @Volatile private var next = 0
+
+    private fun speakFrom(from: Int): Int {
+        val t = tts ?: return TextToSpeech.ERROR
+        var r = TextToSpeech.SUCCESS
+        sentences.drop(from).forEachIndexed { k, s ->
+            val res = t.speak(s, if (k == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "velthar-$generation-${from + k}")
+            if (k == 0) r = res
+        }
+        return r
+    }
+
+    fun pause() { tts?.stop() }
+    fun resume() {
+        if (next >= sentences.size) { Speech.ended("phone"); return }
+        speakFrom(next)
+    }
+
+    fun stop() { tts?.stop(); sentences = emptyList(); Speech.ended("phone") }
 }

@@ -160,6 +160,7 @@ object NaturalVoice {
         val parts = sentences(words).ifEmpty { return true }
         stop()
         val speed = speedFor(c)
+        Speech.started("natural")
         worker = Thread({
             try {
                 val tts = engine(ctx, p)
@@ -173,6 +174,8 @@ object NaturalVoice {
                 t.play()
                 Log.i(TAG, "natural voice ${p.id}, ${parts.size} sentences")
                 for (s in parts) {
+                    // Paused: wait before making the next sentence (the track itself is paused too).
+                    while (Speech.paused && !Thread.currentThread().isInterrupted) Thread.sleep(120)
                     if (Thread.currentThread().isInterrupted) break
                     // One model, one generation at a time (a second tap must not run the same native engine in parallel).
                     val audio = synchronized(engines) { tts.generate(s, sid = 0, speed = speed) }
@@ -184,10 +187,11 @@ object NaturalVoice {
                     Thread.sleep(400)
                 }
                 runCatching { t.stop() }; t.release()
-                if (track === t) track = null
+                if (track === t) { track = null; Speech.ended("natural") }
             } catch (_: InterruptedException) {
             } catch (e: Throwable) {
                 Log.w(TAG, "natural voice failed", e)
+                Speech.ended("natural")
                 onError(tr("Natürliche Stimme fehlgeschlagen: ", "Natural voice failed: ") + (e.message ?: e.javaClass.simpleName))
             }
         }, "velthar-voice").apply { isDaemon = true; start() }
@@ -197,7 +201,11 @@ object NaturalVoice {
     fun stop() {
         worker?.interrupt(); worker = null
         track?.let { runCatching { it.pause(); it.flush(); it.stop(); it.release() } }; track = null
+        Speech.ended("natural")
     }
+
+    fun pause() { track?.let { runCatching { it.pause() } } }
+    fun resume() { track?.let { runCatching { it.play() } } }
 
     fun release() { stop(); synchronized(engines) { engines.values.forEach { it.release() }; engines.clear() } }
 }

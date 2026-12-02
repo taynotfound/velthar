@@ -4,6 +4,7 @@ import app.velthar.data.tr
 
 import app.velthar.data.ChatMessage
 import app.velthar.data.GameState
+import app.velthar.data.Items
 import kotlinx.serialization.json.*
 
 /**
@@ -120,6 +121,8 @@ object OutputParser {
         return sb.toString()
     }
 
+    private fun cleanOption(t: String) = t.replace("**", "").trim().trim('*', '"', '„', '“', ' ').take(140)
+
     fun parse(raw: String, previous: GameState? = null): Parsed {
         var s = closeTags(raw)
         val thoughts = Regex("<thoughts>(.*?)</thoughts>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()
@@ -136,11 +139,11 @@ object OutputParser {
         fun itemList(tag: String): List<String>? {
             val body = Regex("<$tag>(.*?)</$tag>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim() ?: return null
             s = s.replace(Regex("<$tag>.*?</$tag>", RegexOption.DOT_MATCHES_ALL), "")
-            return try {
+            return Items.cleanList(try {
                 json.parseToJsonElement(body).jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
             } catch (_: Exception) {
-                body.trim('[', ']').split(',', '\n').map { it.trim().trim('"', '-', ' ') }.filter { it.isNotEmpty() }
-            }
+                Items.splitOutsideBrackets(body.trim().removePrefix("[").removeSuffix("]")).map { it.trim().trim('"', '-', ' ') }
+            })
         }
         val playerInventory = itemList("player_inventory")
         val milestone = Regex("<milestone>(.*?)</milestone>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
@@ -175,7 +178,7 @@ object OutputParser {
                     weather = str("weather", base.weather),
                     health = str("health", base.health),
                     gold = (o["gold"]?.jsonPrimitive?.intOrNull ?: base.gold).coerceAtLeast(0),   // debts are obligations, not negative gold
-                    inventory = list("inventory", base.inventory),
+                    inventory = (o["inventory"] as? JsonArray)?.let { a -> Items.cleanList(a.mapNotNull { it.jsonPrimitive.contentOrNull }) } ?: base.inventory,
                     relations = (o["relations"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content } ?: base.relations,
                     quests = list("quests", base.quests),
                     knowledge = list("knowledge", base.knowledge),
@@ -195,7 +198,7 @@ object OutputParser {
                 (o["bond"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.intOrNull?.let { bond[n] = it.coerceIn(-3, 3) } }
                 (o["milestones"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let { storyMilestones[n] = it } }
                 (o["companions"] as? JsonObject)?.forEach { (name, v) ->
-                    (v as? JsonArray)?.let { arr -> companionItems[name] = arr.mapNotNull { it.jsonPrimitive.contentOrNull } }
+                    (v as? JsonArray)?.let { arr -> companionItems[name] = Items.cleanList(arr.mapNotNull { it.jsonPrimitive.contentOrNull }) }
                 }
                 (o["xp"] as? JsonObject)?.forEach { (k, v) -> v.jsonPrimitive.intOrNull?.let { xp[k] = it.coerceIn(0, 2) } }
             } catch (_: Exception) { }
@@ -209,9 +212,24 @@ object OutputParser {
         s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
         val options = mutableListOf<String>()
+        // "OPTION: …" lines – also "Option 1: …", "OPTIONEN:" headers and "**Option:**".
+        val optLine = Regex("^\\s*(?:[-*•\\d.)]*\\s*)?\\**\\s*(?:OPTION(?:EN|S)?|WAHL|CHOICE)\\s*\\d*\\s*\\**\\s*[:)\\-–]\\s*\\**\\s*(.*)$", RegexOption.IGNORE_CASE)
+        val listItem = Regex("^\\s*(?:[-–—•*]|\\d[.)]|[IVX]{1,4}[.)])\\s+(.+)$")
+        var header = false
         var lines = s.lines().filter { line ->
-            val m = Regex("^\\s*(?:[-*\\d.)]*\\s*)?OPTION:\\s*(.+)$", RegexOption.IGNORE_CASE).find(line)
-            if (m != null) { options += m.groupValues[1].trim().trim('*').trim(); false } else true
+            val m = optLine.find(line)
+            val li = if (header) listItem.find(line) else null
+            when {
+                m != null -> {
+                    val t = cleanOption(m.groupValues[1])
+                    // A bare "OPTION:" (or "Optionen:") introduces a list on the next lines.
+                    if (t.isEmpty()) header = true else options += t
+                    false
+                }
+                li != null -> { cleanOption(li.groupValues[1]).takeIf { it.isNotEmpty() }?.let { options += it }; false }
+                header && line.isBlank() -> false
+                else -> { header = false; true }
+            }
         }
         // No OPTION lines, but the reply ends with a numbered list of choices ("1. **Ysolde** – …"): those are the options.
         if (options.isEmpty() && previous != null) {
@@ -223,7 +241,7 @@ object OutputParser {
                 lines = tail.dropLast(block.size) + lines.drop(tail.size)
             }
         }
-        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options, aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas)
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas)
     }
 }
 

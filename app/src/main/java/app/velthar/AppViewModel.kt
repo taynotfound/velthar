@@ -43,15 +43,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var aiJob: kotlinx.coroutines.Job? = null
 
     /**
+     * One AI reply at a time (the phone model can't write two, and free providers rate-limit), but a second
+     * chat no longer has to wait for the button: its reply joins a queue and starts as soon as the AI is free.
+     * The chat you are looking at ([focus]) goes first.
+     */
+    private class Queued(val label: String, val typing: String?, val key: String?, val block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit)
+    private val aiQueue = ArrayDeque<Queued>()
+    /** Chats/stories whose reply is queued behind another one ("wartet …"). */
+    var waitingFor by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** The chat or story on screen right now; its queued reply is served first. */
+    var focus: String? = null
+    /** Key of the job that is running now. */
+    private var runningKey: String? = null
+    /** A reply for this chat/story is running or queued: don't start another one for it. */
+    fun isWaiting(key: String) = (runningKey == key && aiJob != null) || key in waitingFor
+    fun queuePosition(key: String) = waitingFor.indexOf(key) + 1
+
+    /**
      * Runs one AI reply. Whatever happens (error, early return, cancel, timeout) the busy flag is cleared,
      * so the app can never get stuck on "Antwort wird geschrieben…" again.
      */
-    private fun aiLaunch(label: String, typing: String? = null, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
-        busy = label; busySince = System.currentTimeMillis(); typingFor = typing
+    private fun aiLaunch(label: String, typing: String? = null, key: String? = typing, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
+        val q = Queued(label, typing, key, block)
+        if (aiJob != null) {
+            aiQueue.addLast(q)
+            waitingFor = aiQueue.mapNotNull { it.key }
+            return
+        }
+        start(q)
+    }
+
+    private fun start(q: Queued) {
+        busy = q.label; busySince = System.currentTimeMillis(); typingFor = q.typing; runningKey = q.key
         lateinit var job: kotlinx.coroutines.Job
         job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
-                kotlinx.coroutines.withTimeout(AI_TIMEOUT_MS) { block() }
+                kotlinx.coroutines.withTimeout(AI_TIMEOUT_MS) { q.block(this) }
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 error = tr("Die KI hat zu lange gebraucht und wurde abgebrochen. Versuch es noch einmal – oder wähle unter System → KI-Anbieter einen schnelleren Anbieter (die Handy-KI ist auf vielen Geräten sehr langsam).",
                     "The AI took too long and was stopped. Try again – or pick a faster provider under System → AI providers (the on-phone AI is very slow on many devices).")
@@ -60,11 +88,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Throwable) {
                 error = e.message ?: e.toString()
             } finally {
-                if (aiJob === job) { aiJob = null; busy = null; typingFor = null; busySince = 0 }
+                if (aiJob === job) { aiJob = null; busy = null; typingFor = null; busySince = 0; runningKey = null; startNext() }
             }
         }
         aiJob = job
         job.start()
+    }
+
+    private fun startNext() {
+        if (aiJob != null) return
+        val q = aiQueue.firstOrNull { it.key != null && it.key == focus } ?: aiQueue.firstOrNull() ?: return
+        aiQueue.remove(q)
+        waitingFor = aiQueue.mapNotNull { it.key }
+        start(q)
     }
 
     /** Like runCatching, but a cancel or timeout still stops the job. */
@@ -74,7 +110,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Abbrechen" on the busy bar. The request may finish in the background, but its result is dropped. */
     fun cancelAi() {
         aiJob?.cancel(); aiJob = null
-        busy = null; typingFor = null; busySince = 0
+        busy = null; typingFor = null; busySince = 0; runningKey = null
+        startNext()
     }
 
     val profile: Profile
@@ -835,17 +872,30 @@ ${Prompts.contentRules(profile.filters)}
     /** Removes a message and everything after it (the heart changes of removed replies are undone). */
     fun deleteFrom(charId: String, index: Int) {
         val chat = chatFor(charId)
-        if (index !in chat.messages.indices || busy != null) return
+        if (index !in chat.messages.indices || isWaiting(charId)) return
         val removed = chat.messages.drop(index)
         val undo = removed.sumOf { it.affection }
         saveChat(chat.copy(messages = chat.messages.take(index), ideas = emptyList(), summarizedCount = chat.summarizedCount.coerceAtMost(index)))
         if (undo != 0) updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection - undo).coerceIn(-100, 100)) else it }) }
     }
 
+    /**
+     * The player's last message never got an answer (error, cancel, app closed). "Antwort holen" asks again –
+     * free, the message was already paid for – and the button disappears as soon as a reply is there, so it
+     * can't be used as a free re-roll.
+     */
+    fun missingReply(charId: String): Boolean = chatFor(charId).messages.lastOrNull { it.role != "image" }?.role == "user" && !isWaiting(charId)
+    fun fetchMissingReply(charId: String) {
+        val c = character(charId) ?: return
+        if (!missingReply(charId)) return
+        val history = chatFor(charId).messages
+        replyAsCompanion(c, history, history.last { it.role == "user" }.text)
+    }
+
     /** "Weiter": the character keeps going by themselves – tells more, acts, or changes the subject. */
     fun continueCompanion(charId: String) {
         val c = character(charId) ?: return
-        if (busy != null || chatFor(charId).messages.isEmpty() || !spendMessage()) return
+        if (isWaiting(charId) || chatFor(charId).messages.isEmpty() || !spendMessage()) return
         replyAsCompanion(c, chatFor(charId).messages, "", nudge = ChatMessage("user", "(Mach von dir aus weiter: erzähl weiter, tu etwas oder bring ein neues Thema auf – ohne auf eine Antwort zu warten.)"))
     }
 
@@ -885,7 +935,7 @@ ${Prompts.contentRules(profile.filters)}
 
     fun sendToCompanion(charId: String, text: String) {
         val c = character(charId) ?: return
-        if (!c.canDm || busy != null || !spendMessage()) return
+        if (!c.canDm || isWaiting(charId) || !spendMessage()) return
         val chat = chatFor(charId)
         val history = chat.messages + ChatMessage("user", text)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
@@ -904,7 +954,7 @@ ${Prompts.contentRules(profile.filters)}
     }
     fun rerollCompanion(charId: String) {
         val c = character(charId) ?: return
-        if (busy != null || !canReroll(charId) || !spendMessage()) return
+        if (isWaiting(charId) || !canReroll(charId) || !spendMessage()) return
         val chat = chatFor(charId)
         val last = chat.messages.last()
         val history = chat.messages.dropLast(1)
@@ -926,7 +976,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.learningHint(history, c.playerFacts) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1021,11 +1071,11 @@ ${Prompts.contentRules(profile.filters)}
     fun sendToGroup(groupId: String, text: String) {
         val g = group(groupId) ?: return
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
-        if (members.isEmpty() || busy != null || !spendMessage()) return
+        if (members.isEmpty() || isWaiting("group:$groupId") || !spendMessage()) return
         val history = g.messages + ChatMessage("user", text)
         saveGroup(g.copy(messages = history))
         sfx(Sfx.SEND)
-        aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …")) {
+        aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …"), key = "group:$groupId") {
             run {
                 val sys = Prompts.groupSystem(members, profile, playerCharacter)
                 // The model needs to know who said what: speaker names go into the transcript.
@@ -1175,7 +1225,7 @@ ${Prompts.contentRules(profile.filters)}
      */
     fun retryStory(storyId: String) {
         val s = story(storyId) ?: return
-        if (busy != null) return
+        if (isWaiting("story:$storyId")) return
         val last = s.messages.lastOrNull()
         if (last != null && last.role != "user") return
         if (last != null) saveStory(s.copy(messages = s.messages.dropLast(1)))
@@ -1187,35 +1237,42 @@ ${Prompts.contentRules(profile.filters)}
 
     fun storyAction(storyId: String, action: String, charge: Boolean = true) {
         val s = story(storyId) ?: return
-        if (busy != null || (charge && !spendMessage())) return
+        if (isWaiting("story:$storyId") || (charge && !spendMessage())) return
         val history = s.messages + ChatMessage("user", action)
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
-        saveStory(s.copy(messages = history, options = emptyList(), lastPlayed = System.currentTimeMillis()))
+        // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.
+        if (!s.sharedBag) {
+            val merged = s.state.inventory.filter { i -> profile.bag.none { Items.same(it, i) } }
+            if (merged.isNotEmpty()) updateProfile { it.copy(inventory = it.bag + merged) }
+        }
+        saveStory(s.copy(messages = history, options = emptyList(), lastPlayed = System.currentTimeMillis(), sharedBag = true))
         if (!action.startsWith("(")) sfx(Sfx.CHOICE)
-        aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …")) {
+        aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …"), key = "story:$storyId") {
             run {
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
                 val (loreBlock, given) = loreExcerpts(world, s, action)
-                val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), s.state.copy(
+                val myBag = profile.bag
+                val stateNow = s.state.copy(inventory = myBag)
+                val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), stateNow.copy(
                     // Registers grow every session; the model only needs the recent ones each turn.
                     npcs = s.state.npcs.entries.toList().takeLast(12).associate { it.toPair() },
                     factions = s.state.factions.entries.toList().takeLast(6).associate { it.toPair() },
                 )) +
                     " | FÄHIGKEITEN: " + Skills.summary(profile.skills) +
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
-                    Claims.missing(action, s.state.inventory, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
+                    Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     Prompts.STORY_REMINDER + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
                 val window = ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }
-                var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), s.state)
+                var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {
-                    OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens), s.state)
+                    OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens), stateNow)
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
@@ -1224,15 +1281,30 @@ ${Prompts.contentRules(profile.filters)}
                 val (granted, stale) = Skills.damp(parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 if (data.settings.autoRead) speak(null, parsed.text, narrator = true)
+                // The player's bag after this turn. Nothing leaves it unless someone talks about it, and what the
+                // player buys or picks up goes to the player, not to the companion the narrator happened to book it on.
+                var newBag = parsed.state?.inventory ?: myBag
+                newBag = newBag + Items.removed(myBag, newBag).filterNot { Items.mentioned(action, it) || Items.mentioned(parsed.text, it) }
+                val compFix = mutableMapOf<String, List<String>>()
+                comps.forEach { ch ->
+                    val after = parsed.companionItems.forName(ch.name) ?: return@forEach
+                    val bought = Items.boughtByPlayer(action, ch.items, after, ch.name)
+                    if (bought.isEmpty()) return@forEach
+                    compFix[ch.id] = after.filterNot { a -> bought.any { Items.same(it, a) } }
+                    newBag = newBag + bought.filter { b -> newBag.none { Items.same(it, b) } }
+                }
+                val bagGained = Items.added(myBag, newBag); val bagLost = Items.removed(myBag, newBag)
                 val cur = story(storyId) ?: return@aiLaunch
                 saveStory(cur.copy(
-                    messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts,
+                    messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost,
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }),
                     options = parsed.options.take(4),
-                    state = (parsed.state ?: cur.state).copy(recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
+                    state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
                 ))
+                // The model forgot the choices (or ran out of tokens): ask a helper for three, in the background.
+                if (parsed.options.isEmpty()) suggestOptions(storyId)
                 story(storyId)?.let { st ->
                     summarizeIfNeeded(st.messages, st.summary, st.summarizedCount) { sum, n ->
                         story(storyId)?.let { saveStory(it.copy(summary = sum, summarizedCount = n)) }
@@ -1249,8 +1321,12 @@ ${Prompts.contentRules(profile.filters)}
                     else -> sfx(Sfx.PAGE)
                 }
                 val warmed = mutableListOf<String>()
+                val storyNote = tr("aus »${s.title}« · ", "from \"${s.title}\" · ") + dayLabel()
                 updateProfile { p ->
-                    gainXp(p, 3).copy(skills = skills, characters = p.characters.map { ch ->
+                    gainXp(p, 3).copy(skills = skills,
+                        inventory = newBag,
+                        itemNotes = Items.carryNotes(p.itemNotes, newBag) + bagGained.associateWith { storyNote },
+                        characters = p.characters.map { ch ->
                         if (ch.id !in s.companionIds) return@map ch
                         // Model keys are names; accept "Pim" for "Pim" and "Ysolde" for "Ysolde Rabenhain".
                         fun <T> Map<String, T>.forChar() = entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
@@ -1260,7 +1336,7 @@ ${Prompts.contentRules(profile.filters)}
                         val opens = ch.dmLocked && aff >= DM_UNLOCK_AFFECTION
                         if (opens) warmed += ch.name
                         ch.copy(
-                            inventory = parsed.companionItems.forChar() ?: ch.inventory,
+                            inventory = compFix[ch.id] ?: parsed.companionItems.forChar() ?: ch.inventory,
                             affection = aff,
                             milestones = ch.milestones + listOfNotNull(ms?.let { "$it (${s.title})" }) +
                                 listOfNotNull(tr("Schreibt dir jetzt", "Texts you now").takeIf { opens }),
@@ -1273,6 +1349,25 @@ ${Prompts.contentRules(profile.filters)}
                 storyEgg?.let(::foundEgg)
             }
         }
+    }
+
+    /** Model keys are names: "Pim" for "Pim", "Ysolde" for "Ysolde Rabenhain". */
+    private fun <T> Map<String, T>.forName(name: String) = entries.firstOrNull { it.key.equals(name, true) || name.startsWith(it.key + " ", true) }?.value
+
+    /** Three choices from a cheap helper when the narrator wrote none. Dropped if the story moved on meanwhile. */
+    private fun suggestOptions(storyId: String) = viewModelScope.launch {
+        val s = story(storyId) ?: return@launch
+        val last = s.messages.lastOrNull()?.takeIf { it.role == "assistant" } ?: return@launch
+        try {
+            val raw = router(Role.UTILITY).complete(
+                "Du hilfst bei einem Text-Rollenspiel auf ${Prompts.LANG}. Lies die letzte Szene und schlage GENAU 3 klar verschiedene nächste Handlungen des Spielers vor, " +
+                    "in Ich-Form, je max. 10 Wörter: eine mutige, eine vorsichtige, eine soziale. Antworte nur mit drei Zeilen, jede beginnend mit \"OPTION: \".",
+                listOf(ChatMessage("user", last.text.takeLast(1500))), "low", 160,
+            )
+            val opts = OutputParser.parse(stripReasoning(raw), s.state).options.take(3)
+            val cur = story(storyId) ?: return@launch
+            if (opts.size >= 2 && cur.options.isEmpty() && cur.messages.lastOrNull()?.time == last.time) saveStory(cur.copy(options = opts))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
     }
 
     /**

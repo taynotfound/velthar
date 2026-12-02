@@ -92,10 +92,13 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             }
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconPill(Icons.Default.Toll, "${p.coins}", tr("Münzen", "Coins"))
-            IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", tr("Freinachrichten heute", "Free messages today"))
-            IconPill(Icons.Default.Star, "Lv ${p.level}", "Level")
-            if (p.streak >= 2) IconPill(Icons.Default.LocalFireDepartment, "${p.streak}", tr("Tage in Folge – ein verpasster Tag pro Woche zählt nicht", "Days in a row – one missed day a week doesn't count"))
+            // Tap a number: Pip explains what it is and what it's good for.
+            var explain by remember { mutableStateOf<PipTopic?>(null) }
+            IconPill(Icons.Default.Toll, "${p.coins}", tr("Münzen", "Coins")) { explain = PipTopic.COINS }
+            IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", tr("Freinachrichten heute", "Free messages today")) { explain = PipTopic.MESSAGES }
+            IconPill(Icons.Default.Star, "Lv ${p.level}", "Level") { explain = PipTopic.LEVEL }
+            if (p.streak >= 2) IconPill(Icons.Default.LocalFireDepartment, "${p.streak}", tr("Tage in Folge – ein verpasster Tag pro Woche zählt nicht", "Days in a row – one missed day a week doesn't count")) { explain = PipTopic.STREAK }
+            explain?.let { PipExplainDialog(it) { explain = null } }
         }
 
         // Today's gift from a companion: a small surprise that says "someone thought of you".
@@ -149,8 +152,8 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
 }
 
 @Composable
-fun IconPill(icon: ImageVector, text: String, description: String) =
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
+fun IconPill(icon: ImageVector, text: String, description: String, onClick: () -> Unit = {}) =
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, description, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             Spacer(Modifier.width(6.dp))

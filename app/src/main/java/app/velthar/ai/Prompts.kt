@@ -183,10 +183,25 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
             (playerName?.let { "Der Spieler heißt $it. " } ?: "") +
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
+            "Wer ist wer: DU bist $name, der Spieler ist \"du\". Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
             "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
+    private val LEARN = Regex("lern|beibring|bring mir|sprache|vokabel|übersetz|wie sagt man|was heißt|auf (russisch|englisch|italienisch|französisch|spanisch|japanisch|polnisch|türkisch)|learn|teach|language|translate|how do you say", RegexOption.IGNORE_CASE)
+
+    /**
+     * Velthar also teaches real things (languages above all). Small models drag every question into the myth
+     * ("Russian?" → runes), so when the conversation is about learning, a plain rule goes along with the turn.
+     * Only then: the base prompt stays compact.
+     */
+    fun learningHint(history: List<ChatMessage>, facts: List<String>): String {
+        val recent = history.takeLast(6).joinToString(" ") { it.text }
+        if (!LEARN.containsMatchIn(recent) && facts.none { it.contains("lernt", true) || it.contains("learns", true) }) return ""
+        return " | LERNEN: Will der Spieler eine echte Sprache oder harmloses Wissen lernen, bring es WIRKLICH und korrekt bei, in deiner Rolle (eine Sprache ferner Lande) – nie in Runen oder Erfundenes umdeuten. " +
+            "Echte Wörter mit Originalschrift, Aussprache und Bedeutung (z. B. „привет (priwjet) – hallo“), wenige pro Antwort, eine kleine Übung, Fehler sanft korrigieren, Fortschritt als <fact>. Kein Code, keine technischen/gefährlichen Anleitungen."
+    }
+
     const val STORY_REMINDER = " | ERINNERUNG ANTWORTFORMAT: Erzähltext (bleib IN der Geschichte: Unmögliches scheitert in der Fiktion – nie \"Entschuldige\", nie Regeln erklären), " +
-        "dann GENAU 3 Zeilen \"OPTION: …\", dann <state>{…}</state> (nur Geändertes, sonst {})."
+        "dann GENAU 3 Zeilen \"OPTION: …\", dann <state>{…}</state> (nur Geändertes, sonst {}). Kauft oder nimmt der SPIELER etwas, kommt es in SEIN \"inventory\" (und Gold sinkt) – nicht zu einem Begleiter."
 
     /** A companion as the narrator sees them: sheet + where the bond with the player stands + what they share from private chats. */
     fun companionInStory(c: Character, profile: Profile, story: Story? = null): String = buildString {
@@ -269,7 +284,9 @@ Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affect
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
 $ENCHANT_RULES
 ${profile.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->
-    "GEMEINSAME ABENTEUER (darauf darf sich ${c.name} beziehen): " + st.joinToString(" | ") { "${it.title}" + (it.state.location.takeIf { l -> l.isNotBlank() }?.let { l -> " – zuletzt in $l" } ?: "") + (it.summary.takeIf { s -> s.isNotBlank() }?.let { s -> ": " + s.take(200) } ?: "") }
+    "GEMEINSAME ABENTEUER (${c.name} war dabei und erinnert sich; darauf natürlich Bezug nehmen, nichts dazuerfinden): " + st.joinToString(" | ") { "${it.title}" + (it.state.location.takeIf { l -> l.isNotBlank() }?.let { l -> " – zuletzt in $l" } ?: "") +
+        (it.summary.takeIf { s -> s.isNotBlank() }?.let { s -> ": " + s.take(300) } ?: "") +
+        (it.messages.lastOrNull { m -> m.role == "assistant" }?.text?.replace("\n", " ")?.takeLast(220)?.let { l -> " – Zuletzt: …$l" } ?: "") }
 } ?: ""}
 ${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natürlich aufgreifen, nicht aufzählen): " + c.playerFacts.takeLast(25).joinToString(" | ") else ""}
 FAKTEN: Erzählt der Spieler etwas Persönliches über SICH, das sich zu merken lohnt (Vorlieben, Menschen, Haustiere, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz</fact> an – nur, was er wirklich gesagt hat, keine Handlungen aus der Szene, keine Deutungen ("ist emotional"), mit seinem Namen oder "Spieler" statt geratenem er/sie (höchstens zwei, nichts schon Bekanntes).

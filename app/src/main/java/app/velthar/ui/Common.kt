@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateContentSize
@@ -78,11 +81,32 @@ fun BusyBar(vm: AppViewModel, compact: Boolean = false) {
             }
             Column(Modifier.weight(1f)) {
                 Text(it, style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.secondary)
+                if (vm.waitingFor.isNotEmpty()) Text(tr("Danach in der Warteschlange: ${vm.waitingFor.size}", "Queued after this: ${vm.waitingFor.size}"),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (vm.busySince > 0 && secs >= 10) Text(
                     if (secs < 60) tr("$secs s", "$secs s") else tr("${secs / 60} min ${secs % 60} s – dauert ungewöhnlich lange", "${secs / 60} min ${secs % 60} s – unusually slow"),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (vm.busySince > 0) TextButton({ vm.cancelAi() }) { Text(tr("Abbrechen", "Cancel")) }
+        }
+    }
+}
+
+/** While something is read aloud: pause / resume / stop. */
+@Composable
+fun SpeechBar(vm: AppViewModel) {
+    if (!app.velthar.ai.Speech.speaking) return
+    val paused = app.velthar.ai.Speech.paused
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (paused) tr("⏸ Vorlesen pausiert", "⏸ Reading paused") else tr("🔊 Wird vorgelesen …", "🔊 Reading aloud …"),
+                Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+            IconButton({ if (paused) app.velthar.ai.Speech.resume() else app.velthar.ai.Speech.pause() }) {
+                Icon(if (paused) androidx.compose.material.icons.Icons.Default.PlayArrow else androidx.compose.material.icons.Icons.Default.Pause,
+                    if (paused) tr("Weiter vorlesen", "Resume") else tr("Pause", "Pause"))
+            }
+            IconButton({ vm.stopSpeaking() }) { Icon(androidx.compose.material.icons.Icons.Default.Stop, tr("Vorlesen stoppen", "Stop reading")) }
         }
     }
 }

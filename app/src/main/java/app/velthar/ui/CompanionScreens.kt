@@ -168,7 +168,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     DisposableEffect(Unit) { vm.focus = id; onDispose { if (vm.focus == id) vm.focus = null; vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
     LaunchedEffect(chat.messages.size, vm.data.settings.music) { vm.scoreScene("chat:$id", vm.moodForChat(id)) }
     LaunchedEffect(chat.messages.size, vm.typingFor) {
-        val n = chat.messages.size + (if (vm.typingFor == id) 1 else 0)
+        val n = chat.messages.size + 1 + (if (vm.typingFor == id) 1 else 0)
         if (n > 0) listState.animateScrollToItem(n - 1)
     }
 
@@ -190,6 +190,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("chat:$id", vm.moodForChat(id)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 if (c.canDm) DropdownMenuItem({ Text(tr("Wecker", "Wake-up alarm")) }, { menu = false; showAlarms = true }, leadingIcon = { Icon(Icons.Default.Alarm, null) })
+                DropdownMenuItem({ Text(tr("Wo ist ${shortName(c)}? (Karte)", "Where is ${shortName(c)}? (map)")) }, { menu = false; go(Screen.LifeMap(id)) }, leadingIcon = { Icon(Icons.Default.Map, null) })
                 DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
@@ -259,6 +260,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 }
                 if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
                 else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }
+                // Eigenleben: after a pause, where they are now (empty while you're together in the scene). Always the last item.
+                item { if (vm.typingFor != id && chat.messages.isNotEmpty()) WhereaboutsStrip(vm, c) { go(Screen.LifeMap(id)) } }
             }
         }
     }

@@ -79,10 +79,31 @@ object OutputParser {
             .replace(Regex("(?m)^#{1,4}\\s*"), "")                               // headings
             .lines().map { it.trimEnd() }.filterNot { it.trim() in setOf("*", "**", "_") }.joinToString("\n")
             .replace(Regex("\n{3,}"), "\n\n").trim()
+        t = trimDangling(t)
         // An action that lost its closing star (it sat on a removed tag line) gets it back.
         if (t.count { it == '*' } % 2 == 1) t = if (t.endsWith("*")) t.dropLast(1).trimEnd() else "$t*"
         // "…Worte.\n*" → the star belongs to the sentence above.
         return t.replace(Regex("\n+\\*$"), "*")
+    }
+
+    private val SENTENCE_END = Regex("[.!?…]+[\"“”»«'’)\\]*]*(?=\\s|$)")
+
+    /**
+     * A reply that hit the token limit stops mid-sentence ("…wartend, auf die"). Cut it back to the last
+     * complete sentence. Endings that are fine (punctuation, a closing star or quote, an emoji) stay as
+     * they are; a short casual line without a full stop ("hey du") stays too.
+     */
+    fun trimDangling(text: String): String {
+        val t = text.trimEnd()
+        if (t.isEmpty()) return t
+        val last = t.last()
+        if (!(last.isLetterOrDigit() || last in ",;:")) return t
+        val cut = SENTENCE_END.findAll(t).lastOrNull()?.range?.last?.plus(1)
+        return when {
+            cut != null && cut >= t.length * 0.4 -> t.substring(0, cut).trimEnd()
+            t.length > 280 -> t.trimEnd(',', ';', ':', ' ') + " …"
+            else -> t
+        }
     }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }

@@ -46,6 +46,7 @@ sealed class Screen {
     data class Group(val id: String) : Screen()
     data class CompanionWizard(val templateId: String? = null) : Screen()
     data object Community : Screen()
+    data class LifeMap(val focus: String? = null) : Screen()
 }
 
 /** Bottom-bar tabs; each is the root of its own back stack. */
@@ -187,6 +188,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Bag -> BagScreen(vm, back)
                     is Screen.Chronicle -> ChronicleScreen(vm, s.charId, back, go)
                     is Screen.Group -> GroupChatScreen(vm, s.id, back, go)
+                    is Screen.LifeMap -> LifeMapScreen(vm, s.focus, back, go)
                     Screen.Community -> CommunityScreen(vm, back) { id -> go(Screen.Chat(id)) }
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
                 }

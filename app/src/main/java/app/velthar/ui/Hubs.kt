@@ -46,6 +46,7 @@ fun WorldHubScreen(go: (Screen) -> Unit) {
         Text(tr("Welt", "World"), style = MaterialTheme.typography.displaySmallEmphasized)
         Text(tr("Alles rund um Velthar und deine Fortschritte.", "Everything about Velthar and your progress."), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 12.dp))
+        HubItem(MaterialShapes.Cookie9Sided, Icons.Default.Map, tr("Karte", "Map"), tr("Wo deine Begleiter gerade sind und was sie tun", "Where your companions are right now and what they're doing"), cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.LifeMap()) }
         HubItem(MaterialShapes.Arch, Icons.Default.Castle, tr("Dörfer", "Villages"), tr("Einwohner, Händler, Geheimnisse, Quests", "Residents, merchants, secrets, quests"), cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Villages) }
         HubItem(MaterialShapes.SoftBurst, Icons.Default.Public, tr("Welten & Quellen", "Worlds & sources"), tr("Velthar und eigene Welten mit Weltbibel", "Velthar and your own worlds with a world bible"), cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Worlds) }
         HubItem(MaterialShapes.Gem, Icons.Default.AccountTree, "Skills", tr("Skilltrees bis Stufe 30", "Skill trees up to level 30"), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.SkillsScreen) }

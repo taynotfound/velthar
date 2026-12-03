@@ -92,6 +92,32 @@ class ScreenshotTest {
     @Test fun wizardPersonality() = wizardShot("15_wizard_personality", 2, "ysolde")
     @Test fun wizardDone() = wizardShot("16_wizard_done", 6, "ysolde")
 
+    /** Eigenleben: the companions' map, and a chat after a four-hour pause (where they are now, under the last message). */
+    @Test fun lifeMap() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val ids = (0..4).map { vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[it]).id }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { LifeMapScreen(vm, ids[0], {}, {}) } } }
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/30_life_map.png")
+    }
+
+    @Test fun chatAfterPause() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0])
+        val then = System.currentTimeMillis() - 4 * 3_600_000L
+        vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+            app.velthar.data.ChatMessage("user", "*Ich setze mich zu dir.* Was schreibst du da?", time = then - 60_000),
+            app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu* Eine Formel, die nicht zurückbeißt. Meistens.", null, c.name, time = then),
+        ), greetedAt = System.currentTimeMillis()))) }   // greeting already done: shows the strip, not the typing bubble
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { ChatScreen(vm, c.id, {}, {}) } } }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/31_chat_after_pause.png")
+    }
+
     /** A gradient test bitmap standing in for a generated image. */
     private fun fakeImage(vm: AppViewModel, hue: Float): String {
         val bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)

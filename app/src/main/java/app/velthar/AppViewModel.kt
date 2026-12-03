@@ -1476,6 +1476,8 @@ ${Prompts.contentRules(profile.filters)}
     var update by mutableStateOf<app.velthar.update.AppUpdate.Release?>(null)
     var updateStatus by mutableStateOf("")
     var updateProgress by mutableStateOf<Float?>(null)
+    /** Version whose popup the player closed this session; the popup comes back on the next start. */
+    var updatePopupDismissed by mutableStateOf<String?>(null)
     val appVersion: String get() = app.velthar.update.AppUpdate.currentVersion(getApplication())
 
     /** Asks the server for the newest release. [manual] = the player tapped the button (always says something). */
@@ -1528,8 +1530,8 @@ ${Prompts.contentRules(profile.filters)}
         // Install id for the server (random, not personal).
         if (data.settings.deviceId.isBlank()) updateSettings { it.copy(deviceId = java.util.UUID.randomUUID().toString()) }
         VeltharApi.deviceId = data.settings.deviceId
-        // Quietly look for a new version at most twice a day.
-        if (data.settings.autoUpdateCheck && System.currentTimeMillis() - data.settings.lastUpdateCheck > 12 * 3_600_000L) checkForUpdate(manual = false)
+        // Quietly look for a new version on start (at most hourly); a popup shows when there is one.
+        if (data.settings.autoUpdateCheck && System.currentTimeMillis() - data.settings.lastUpdateCheck > 3_600_000L) checkForUpdate(manual = false)
         SfxPlayer.enabled = data.settings.sfx
         // Existing installs: the Velthar server goes first (no key needed); their own providers stay as fallback.
         if (data.settings.serverVersion < 1) updateSettings { st ->

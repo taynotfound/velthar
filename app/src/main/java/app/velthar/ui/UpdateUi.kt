@@ -57,3 +57,32 @@ fun UpdateBanner(vm: AppViewModel) {
         }
     }
 }
+
+/** Pops up once per app start when a new version is waiting: what's new, "Update now" or "Later". */
+@Composable
+fun UpdateDialog(vm: AppViewModel) {
+    val r = vm.update ?: return
+    if (vm.updatePopupDismissed == r.version) return
+    val close = { vm.updatePopupDismissed = r.version }
+    AlertDialog(
+        onDismissRequest = close,
+        icon = { Icon(Icons.Default.SystemUpdate, null) },
+        title = { Text(tr("Update ${r.version} ist da", "Update ${r.version} is out")) },
+        text = {
+            Column {
+                Text(tr("Installiert: ${vm.appVersion}. Deine Spielstände bleiben erhalten.", "Installed: ${vm.appVersion}. Your saves are kept."),
+                    style = MaterialTheme.typography.bodyMedium)
+                val points = r.notes.lines().drop(1).filter { it.trim().startsWith("-") }.take(6)
+                if (points.isNotEmpty()) Text(tr("Neu:", "What's new:"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
+                points.forEach {
+                    Text("• " + it.trim().removePrefix("-").trim(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (r.size > 0) Text("%.1f MB".format(r.size / 1_048_576f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        confirmButton = {
+            Button({ close(); vm.installUpdate() }, shapes = ButtonDefaults.shapes()) { Text(tr("Jetzt aktualisieren", "Update now")) }
+        },
+        dismissButton = { TextButton(close) { Text(tr("Später", "Later")) } },
+    )
+}

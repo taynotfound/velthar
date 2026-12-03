@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                     else AppNav(vm)
                 }
                 DownloadChoiceDialog(vm)
+                if (vm.unlocked && vm.profile.onboarded) app.velthar.ui.UpdateDialog(vm)
                 CelebrationToast(vm)
                 vm.error?.let { msg ->
                     AlertDialog(

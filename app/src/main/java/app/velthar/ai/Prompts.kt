@@ -7,6 +7,20 @@ object Prompts {
     /** Reply language named inside the (German) system prompts. */
     val LANG: String get() = if (Lang.en) "Englisch" else "Deutsch"
 
+    /**
+     * Free models often think in English and "translate" into German: stiff word order, wrong cases
+     * ("im Archiven"), anglicisms, invented names. Said once, firmly, right where the language is named.
+     */
+    val LANG_STYLE: String get() = if (Lang.en) """
+SPRACHE: Antworte AUSSCHLIESSLICH auf Englisch – natürliches, idiomatisches Englisch, wie es ein englischsprachiger Romanautor schreibt. Diese Anweisungen sind deutsch, aber übersetze nie deutsche Satzbauten oder Redewendungen wörtlich. Deutsche Eigennamen aus der Welt (Orte, Figuren) bleiben unverändert.
+""".trim() else """
+SPRACHE: Schreibe von Anfang an auf Deutsch – denk nicht auf Englisch und übersetze nicht. Natürliches, idiomatisches Deutsch wie in einem guten deutschen Roman:
+- Korrekte Fälle, Artikel und Endungen ("im Archiv", "in den Archiven" – nie "im Archiven"); Verb an die richtige Stelle, keine englische Satzstellung.
+- Keine wörtlich übersetzten Redewendungen ("Das macht Sinn", "am Ende des Tages", "Ich bin gut") und keine Anglizismen, wo es ein deutsches Wort gibt.
+- Lebendige Umgangssprache in der Rede: Modalpartikeln (ja, doch, mal, halt, eben), Kürzungen ("hab", "gibt's"), kurze Sätze statt Schachtelketten.
+- Namen exakt so schreiben, wie sie im Kontext stehen – vor allem den Namen des Spielers; nie neue Varianten erfinden.
+""".trim()
+
     val VELTHAR_LORE = """
 VELTHAR – DIE SCHÖNHEIT HAT ZÄHNE. Ein alter Kontinent, durchzogen von einer rätselhaften kosmischen Struktur, die viele Kulturen "Weltenbaum" nennen. Ruinen sind älter als ihre Erbauer, Wälder verschieben ihre Grenzen, Flüsse verschwinden und tauchen anderswo wieder auf. Steampunk-Ästhetik (Zahnräder, Messing, Glockenwerke, Wasserkraft, seltene teure Dampfmaschinen) OHNE moderne Technik: keine Computer, Fahrzeuge, Feuerwaffen moderner Art, keine Elektrizität als Massenware.
 VIER GESETZE: 1) Alles hat einen Preis (Magie kostet Zeit, Material, Erinnerung, Verpflichtung). 2) Namen sind soziale und magische Werkzeuge, aber kein Allheilmittel. 3) Die Natur ist weder gut noch böse. 4) Schönheit ist eine Eigenschaft, keine Moral – Niedlichkeit ist keine Sicherheitsgarantie.
@@ -271,6 +285,7 @@ TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare A
 
     fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
+$LANG_STYLE
 ${petRules(c)}
 ${characterSheet(c, dynamic = false)}
 BEZIEHUNGSSTUFE JETZT: ${relationshipStage(c.affection, profile.filters.romance)}
@@ -313,6 +328,7 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
 
     fun groupSystem(members: List<Character>, profile: Profile, player: Character?): String = """
 Du spielst eine Gruppe von Figuren, die mit dem Spieler${player?.let { " (${it.name})" } ?: ""} am Lagerfeuer sitzen. Schreibe auf $LANG.
+$LANG_STYLE
 FIGUREN:
 ${members.joinToString("\n") { compactSheet(it, profile) }}
 ${player?.let { "SPIELERFIGUR: ${it.name}" + (it.categories["Aussehen"]?.let { a -> " – $a" } ?: "") } ?: ""}
@@ -348,6 +364,7 @@ Optional am Ende <bond>{"NAME": -2..+2}</bond> für Figuren, deren Zuneigung zum
 
     fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate> = emptyList()): String = """
 Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf $LANG. Fasse dich kurz.
+$LANG_STYLE
 ERZÄHLSTIMME: direkt, zynisch, frech, schwarzhumorig, verspielt, bildhaft, gelegentlich latent erotisch (im Rahmen der Inhaltsregeln), fähig zu echter Zärtlichkeit und abruptem Horror. Humor aus Situation, nicht in jedem Satz.
 WELT: ${world.name} – ${world.genre}
 ${loreForSystem(world)}

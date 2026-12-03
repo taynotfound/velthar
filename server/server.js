@@ -440,7 +440,7 @@ function libraryRoute(req, res, url, b, cc, dd) {
     const q = clean(url.searchParams.get('q'), 500);
     if (!q) return err(res, 400, 'q missing');
     const limit = Math.min(10, Math.max(1, +url.searchParams.get('limit') || 4));
-    const results = library.search(q, { limit, book: url.searchParams.get('book') || '', tag: url.searchParams.get('tag') || '', lang: url.searchParams.get('lang') || '' });
+    const results = library.search(q, { limit, book: url.searchParams.get('book') || '', tag: url.searchParams.get('tag') || '', lang: url.searchParams.get('lang') || '', strict: url.searchParams.get('strict') !== '0' });
     return send(res, 200, { query: q, results });
   }
   if (b === 'books' && cc) {

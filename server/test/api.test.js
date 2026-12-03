@@ -188,11 +188,13 @@ test('library: admin adds a book, anyone searches and reads passages', async () 
   assert.ok(add.json.passages >= 1);
   const list = await call('GET', '/v1/library');
   assert.equal(list.json.books[0].title, 'Kleine Umgangslehre');
-  const s = await call('GET', '/v1/library/search?q=' + encodeURIComponent('Wie führe ich ein Gespräch mit Fremden?'));
+  const s = await call('GET', '/v1/library/search?strict=0&q=' + encodeURIComponent('Wie führe ich ein Gespräch mit Fremden?'));
   assert.equal(s.status, 200);
   assert.ok(s.json.results.length >= 1);
   assert.match(s.json.results[0].text, /Gespräch|Fremd/);
   assert.equal((await call('GET', '/v1/library/search?q=' + encodeURIComponent('Quantenchromodynamik'))).json.results.length, 0);
+  // AI lookups (strict, the default): chat filler finds nothing
+  assert.equal((await call('GET', '/v1/library/search?q=' + encodeURIComponent('Hallo, wie geht es dir heute?'))).json.results.length, 0);
   const book = await call('GET', '/v1/library/books/' + add.json.id);
   assert.ok(book.json.contents.includes('Vom Gespräch'));
   const p = await call('GET', `/v1/library/books/${add.json.id}/0?count=2`);

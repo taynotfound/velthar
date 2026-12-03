@@ -31,7 +31,7 @@ fun LibraryScreen(vm: AppViewModel, back: () -> Unit) {
     LaunchedEffect(Unit) {
         runCatching { Library.books() }.onSuccess { books = it }.onFailure { error = tr("Die Bibliothek ist gerade nicht erreichbar.", "The library can't be reached right now.") }
     }
-    fun search() { if (query.isNotBlank()) scope.launch { hits = runCatching { Library.search(query, 8) }.getOrElse { emptyList() } } }
+    fun search() { if (query.isNotBlank()) scope.launch { hits = runCatching { Library.search(query, 8, strict = false) }.getOrElse { emptyList() } } }
     reading?.let { (b, ps) ->
         AlertDialog({ reading = null }, confirmButton = {
             TextButton({ scope.launch { val from = (ps.lastOrNull()?.i ?: -1) + 1; runCatching { Library.read(b.id, from, 3) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { reading = b to it } } }) { Text(tr("Weiterlesen", "Read on")) }

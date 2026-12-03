@@ -11,12 +11,17 @@ const STOP = new Set(('der die das den dem des ein eine einer eines einem einen 
   'über unter nach vor als wie so auch noch nur schon dann wenn dass daß was wer wo man kann können muss soll will mein dein ' +
   'sein ihre ihr diese dieser dieses jener sehr mehr ganz doch ja nein hier da dort nun also denn weil ob bis um ohne gegen ' +
   'the a an and or but not is are was were be been to of in on at by for with from as that this these those it its he she ' +
-  'they we you i me my your his her our their what which who will would can could should do does did have has had so if then').split(/\s+/));
+  'they we you i me my your his her our their what which who will would can could should do does did have has had so if then ' +
+  // chat filler: says nothing about the topic
+  'hallo hey hi erzähl erzähle erzählst sag sagst zeig zeigst bitte danke heute morgen gestern geht gehts gut mal gerade wirklich einfach ' +
+  'etwas viel viele immer wieder jetzt gern gerne okay ok klar genau eigentlich vielleicht irgendwie bisschen weißt glaube denke finde ' +
+  'machen mache macht gemacht tun tust bin bist hast habe hab gibt gib komm kommst lass uns euch deinen deine deinem deiner meinen meine meinem meiner ' +
+  'tell show please today thanks really just maybe know think').split(/\s+/));
 
 /** Lowercase words, crude German/English stemming so "Gespräche" finds "Gespräch". */
 function tokens(s) {
   return String(s).toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]{2,}/gu)?.filter(w => !STOP.has(w))
-    .map(w => w.length > 5 ? w.replace(/(ungen|heiten|keiten|ern|en|er|es|e|s|n)$/u, '') : w) ?? [];
+    .map(w => w.length > 5 ? w.slice(0, 5) : w) ?? [];   // German bends words at the end: a 5-letter prefix finds härten/härtet, Entschuldigung/entschuldigen
 }
 
 /** Paragraphs grouped into ~1000-character passages; a heading (short line) travels with what follows. */
@@ -93,11 +98,12 @@ function createLibrary(dataDir) {
   }
 
   /** BM25 over passages. Returns the best passages, at most two per book so one long book can't drown the rest. */
-  function search(q, { limit = 5, book = '', tag = '', lang = '' } = {}) {
+  // strict (for AI lookups): small talk ("Ich liebe dich") finds nothing; a passage needs two shared words or a strong single match.
+  function search(q, { limit = 5, book = '', tag = '', lang = '', strict = false } = {}) {
     const terms = [...new Set(tokens(q))].slice(0, 24);
     if (!terms.length) return [];
     const N = lens.size || 1, k1 = 1.4, bb = 0.75;
-    const score = new Map();
+    const score = new Map(), hits = new Map();
     for (const t of terms) {
       const posting = index.get(t);
       if (!posting) continue;
@@ -105,11 +111,13 @@ function createLibrary(dataDir) {
       for (const [key, tf] of posting) {
         const len = lens.get(key) || avg;
         score.set(key, (score.get(key) || 0) + idf * (tf * (k1 + 1)) / (tf + k1 * (1 - bb + bb * len / avg)));
+        hits.set(key, (hits.get(key) || 0) + 1);
       }
     }
     const perBook = new Map(); const out = [];
     for (const [key, s] of [...score].sort((a, b) => b[1] - a[1])) {
       const [id, i] = key.split(':'); const b = books.get(id);
+      if (strict && (terms.length < 2 ? s < 5 : hits.get(key) < 2 && s < 3.5)) continue;   // a weak single shared word is chance, not a topic
       if (!b || (book && id !== book) || (tag && !b.tags.includes(tag)) || (lang && b.lang !== lang)) continue;
       if ((perBook.get(id) || 0) >= 2) continue;
       perBook.set(id, (perBook.get(id) || 0) + 1);

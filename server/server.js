@@ -454,11 +454,20 @@ function libraryRoute(req, res, url, b, cc, dd) {
   err(res, 404, 'Not found');
 }
 
+const libraryJobs = [];
 async function libraryAdmin(req, res, parts) {
+  if (req.method === 'GET' && parts[0] === 'jobs') return send(res, 200, { jobs: libraryJobs });
   if (req.method === 'DELETE' && parts[0]) return library.remove(parts[0]) ? send(res, 200, { deleted: parts[0] }) : err(res, 404, 'Not found');
   if (req.method !== 'POST') return err(res, 405, 'POST or DELETE');
   const body = await readBody(req, 12_000_000);
-  if (body.gutenberg) return send(res, 201, await library.importGutenberg(typeof body.gutenberg === 'object' ? body.gutenberg : { search: String(body.gutenberg), tags: body.tags, summary: body.summary }));
+  if (body.gutenberg) {
+    // Downloads can take longer than the proxy waits: answer at once, import in the background, check GET /v1/admin/library/jobs.
+    const job = { id: crypto.randomBytes(4).toString('hex'), what: body.gutenberg, status: 'running', started: new Date().toISOString() };
+    libraryJobs.unshift(job); libraryJobs.length = Math.min(libraryJobs.length, 20);
+    library.importGutenberg(typeof body.gutenberg === 'object' ? body.gutenberg : { search: String(body.gutenberg), tags: body.tags, summary: body.summary })
+      .then(m => Object.assign(job, { status: 'done', book: m })).catch(e => Object.assign(job, { status: 'failed', error: e.message }));
+    return send(res, 202, job);
+  }
   send(res, 201, library.add(body));
 }
 

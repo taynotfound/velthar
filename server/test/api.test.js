@@ -209,3 +209,13 @@ test('library: Gutenberg licence header and footer are stripped, headings travel
   assert.equal(chunk(t)[0].heading, 'ERSTES KAPITEL');
   assert.deepEqual(tokens('Die Gespräche'), tokens('das Gespräch'));
 });
+
+test('library: a maintenance page from Gutenberg is refused, not shelved', async () => {
+  const { createLibrary } = require('../library.js');
+  const lib = createLibrary(fs.mkdtempSync(path.join(os.tmpdir(), 'lib-')));
+  const html = async url => ({ ok: url.includes('gutendex'), status: url.includes('gutendex') ? 200 : 503,
+    headers: { get: () => url.includes('gutendex') ? 'application/json' : 'text/html' },
+    json: async () => ({ id: 1, title: 'X', authors: [], formats: { 'text/plain; charset=utf-8': 'https://gutenberg/x.txt' } }), text: async () => '<html>down</html>' });
+  await assert.rejects(lib.importGutenberg({ id: 1 }, html), /unavailable/);
+  assert.equal(lib.list().length, 0);
+});

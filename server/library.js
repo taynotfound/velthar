@@ -122,17 +122,25 @@ function createLibrary(dataDir) {
 
   /** Public domain import: Project Gutenberg plain text, by book number or a search via Gutendex. */
   async function importGutenberg({ id, search, tags = [], summary = '' }, fetchImpl = fetch) {
+    // A maintenance page or an error must never end up on the shelf as a "book".
+    const get = async (url, type) => {
+      const r = await fetchImpl(url, { signal: AbortSignal.timeout(120_000) });
+      const ct = r.headers.get('content-type') || '';
+      if (!r.ok || !ct.includes(type)) throw Object.assign(new Error(`Project Gutenberg unavailable (${r.status} ${ct.split(';')[0]})`), { status: 502 });
+      return type === 'json' ? r.json() : r.text();
+    };
     let info;
-    if (id) info = await (await fetchImpl(`https://gutendex.com/books/${+id}`)).json();
+    if (id) info = await get(`https://gutendex.com/books/${+id}`, 'json');
     else {
-      const r = await (await fetchImpl('https://gutendex.com/books/?search=' + encodeURIComponent(search))).json();
+      const r = await get('https://gutendex.com/books/?search=' + encodeURIComponent(search), 'json');
       info = (r.results || []).find(b => Object.keys(b.formats || {}).some(k => k.startsWith('text/plain')));
     }
     if (!info || !info.id) throw Object.assign(new Error('not found on Project Gutenberg'), { status: 404 });
     if (info.copyright) throw Object.assign(new Error('not public domain'), { status: 400 });
     const url = Object.entries(info.formats || {}).find(([k]) => k.startsWith('text/plain'))?.[1];
     if (!url) throw Object.assign(new Error('no plain text version'), { status: 404 });
-    const raw = await (await fetchImpl(url)).text();
+    const raw = await get(url, 'text/plain');
+    if (raw.length < 5000 || /<html/i.test(raw.slice(0, 500))) throw Object.assign(new Error('text looks incomplete'), { status: 502 });
     return add({ title: info.title, author: (info.authors || []).map(a => a.name).join(', '), lang: (info.languages || ['de'])[0],
       year: (info.authors || [])[0]?.death_year ? `† ${info.authors[0].death_year}` : '', tags, summary,
       source: `https://www.gutenberg.org/ebooks/${info.id}`, license: 'Public domain (Project Gutenberg)', text: stripGutenberg(raw) });

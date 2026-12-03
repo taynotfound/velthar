@@ -242,6 +242,7 @@ class ProviderRouter(
         // If everything is cooling down, try anyway rather than failing outright.
         val ordered = ready.ifEmpty { providers }
         val errors = mutableListOf<String>()
+        var salvaged: String? = null
         for (p in ordered) {
             try {
                 onTry(p)
@@ -250,6 +251,12 @@ class ProviderRouter(
                 val r = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).async {
                     p.complete(system, history, effort, maxTokens, dynamicContext)
                 }.await()
+                // A reply that collapsed into a loop ("e ee eee …") counts as a failure: the next provider tries.
+                if (Degenerate.isBroken(r)) {
+                    salvaged = salvaged ?: Degenerate.salvage(r)
+                    errors += "${p.label}: " + tr("Antwort war kaputt (Wiederholungsschleife)", "reply was broken (repetition loop)")
+                    continue
+                }
                 cooldowns.remove(p.id)
                 lastUsed = p.label
                 return r
@@ -264,6 +271,8 @@ class ProviderRouter(
                 if (!fallback) throw LlmException(errors.joinToString("\n"))
             }
         }
+        // Nothing clean came back: the readable start of a broken reply is better than an error.
+        salvaged?.let { return it }
         throw LlmException(tr("Alle Anbieter fehlgeschlagen:\n", "All providers failed:\n") + errors.joinToString("\n"))
     }
 

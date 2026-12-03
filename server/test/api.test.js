@@ -171,3 +171,41 @@ test('broken (looping) replies are recognised, normal German is not', () => {
   assert.equal(looksBroken('Es ist spät, Svelator. Die Schatten ziehen sich lang, und die Glockenfestung scheint in dieser Stille zu atmen. Hast du etwas bemerkt?'), false);
   assert.equal(looksBroken('*schnurrt*'), false);
 });
+
+test('library: admin adds a book, anyone searches and reads passages', async () => {
+  const ADM = { Authorization: 'Bearer admintoken', 'Content-Type': 'application/json' };
+  const text = [
+    'Vom Umgang mit Fremden',
+    'Wer in eine fremde Stadt kommt, der höre zuerst zu, ehe er spricht. Die Sitten des Ortes lernt man durch Beobachtung, nicht durch Belehrung.',
+    'Vom Gespräch',
+    'Ein gutes Gespräch gleicht einem Spiel mit dem Ball: Man wirft ihn zurück, statt ihn festzuhalten. Fragen öffnen, Urteile schließen.',
+    'Von der Freundschaft',
+    'Freundschaft verlangt Geduld und Ehrlichkeit. Wer nur schmeichelt, ist kein Freund; wer nur tadelt, auch nicht.',
+  ].join('\n\n').repeat(3);
+  assert.equal((await call('POST', '/v1/admin/library', { title: 'Kleine Umgangslehre', author: 'Test', text }, DEV)).status, 403);
+  const add = await call('POST', '/v1/admin/library', { title: 'Kleine Umgangslehre', author: 'Test', tags: 'umgang,gespräch', text }, ADM);
+  assert.equal(add.status, 201);
+  assert.ok(add.json.passages >= 1);
+  const list = await call('GET', '/v1/library');
+  assert.equal(list.json.books[0].title, 'Kleine Umgangslehre');
+  const s = await call('GET', '/v1/library/search?q=' + encodeURIComponent('Wie führe ich ein Gespräch mit Fremden?'));
+  assert.equal(s.status, 200);
+  assert.ok(s.json.results.length >= 1);
+  assert.match(s.json.results[0].text, /Gespräch|Fremd/);
+  assert.equal((await call('GET', '/v1/library/search?q=' + encodeURIComponent('Quantenchromodynamik'))).json.results.length, 0);
+  const book = await call('GET', '/v1/library/books/' + add.json.id);
+  assert.ok(book.json.contents.includes('Vom Gespräch'));
+  const p = await call('GET', `/v1/library/books/${add.json.id}/0?count=2`);
+  assert.ok(p.json.passages.length >= 1);
+  assert.equal((await call('POST', '/v1/library', {}, DEV)).status, 405);
+  assert.equal((await call('DELETE', '/v1/admin/library/' + add.json.id, null, ADM)).status, 200);
+  assert.equal((await call('GET', '/v1/library')).json.books.length, 0);
+});
+
+test('library: Gutenberg licence header and footer are stripped, headings travel with passages', () => {
+  const { stripGutenberg, chunk, tokens } = require('../library.js');
+  const t = stripGutenberg('Header blah\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\nERSTES KAPITEL\n\nText hier.\n*** END OF THE PROJECT GUTENBERG EBOOK X ***\nLicence');
+  assert.equal(t, 'ERSTES KAPITEL\n\nText hier.');
+  assert.equal(chunk(t)[0].heading, 'ERSTES KAPITEL');
+  assert.deepEqual(tokens('Die Gespräche'), tokens('das Gespräch'));
+});

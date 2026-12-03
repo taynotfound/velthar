@@ -1,0 +1,148 @@
+// Velthar library: books the companions can read from. Full-text search (BM25) over passages, no dependencies.
+// Books are added by the admin only (text, or a public-domain import from Project Gutenberg); the app asks for
+// a few passages that fit the conversation and the companion weaves them in, in their own words.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const STOP = new Set(('der die das den dem des ein eine einer eines einem einen und oder aber nicht ist sind war waren wird werden ' +
+  'hat haben hatte ich du er sie es wir ihr mich dich sich mir dir uns euch mit von zu zum zur im in an am auf aus bei für ' +
+  'über unter nach vor als wie so auch noch nur schon dann wenn dass daß was wer wo man kann können muss soll will mein dein ' +
+  'sein ihre ihr diese dieser dieses jener sehr mehr ganz doch ja nein hier da dort nun also denn weil ob bis um ohne gegen ' +
+  'the a an and or but not is are was were be been to of in on at by for with from as that this these those it its he she ' +
+  'they we you i me my your his her our their what which who will would can could should do does did have has had so if then').split(/\s+/));
+
+/** Lowercase words, crude German/English stemming so "Gespräche" finds "Gespräch". */
+function tokens(s) {
+  return String(s).toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]{2,}/gu)?.filter(w => !STOP.has(w))
+    .map(w => w.length > 5 ? w.replace(/(ungen|heiten|keiten|ern|en|er|es|e|s|n)$/u, '') : w) ?? [];
+}
+
+/** Paragraphs grouped into ~1000-character passages; a heading (short line) travels with what follows. */
+function chunk(text) {
+  const paras = String(text).replace(/\r/g, '').split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  const out = []; let cur = ''; let heading = '';
+  const flush = () => { if (cur.trim()) out.push({ heading, text: cur.trim() }); cur = ''; };
+  for (const p of paras) {
+    if (p.length < 80 && !/[.!?:;,]$/.test(p) && /^[\p{Lu}\dIVX]/u.test(p)) { flush(); heading = p.slice(0, 120); continue; }
+    if (cur && cur.length + p.length > 1100) flush();
+    if (p.length > 1600) { for (let i = 0; i < p.length; i += 1000) { flush(); cur = p.slice(i, i + 1000); } continue; }
+    cur += (cur ? '\n\n' : '') + p;
+  }
+  flush();
+  return out.map((c, i) => ({ i, ...c }));
+}
+
+/** Project Gutenberg wraps every text in a licence header and footer; the book is what's between. */
+function stripGutenberg(t) {
+  const s = t.search(/\*\*\*\s*START OF (THE|THIS) PROJECT GUTENBERG[^\n]*\n/i);
+  const e = t.search(/\*\*\*\s*END OF (THE|THIS) PROJECT GUTENBERG/i);
+  return t.slice(s >= 0 ? t.indexOf('\n', s) + 1 : 0, e >= 0 ? e : undefined).trim();
+}
+
+function createLibrary(dataDir) {
+  const DIR = path.join(dataDir, 'library');
+  fs.mkdirSync(DIR, { recursive: true });
+  const books = new Map();          // id -> book (with chunks)
+  let index = new Map();            // term -> Map(key "book:chunk" -> tf)
+  const lens = new Map();           // key -> passage length in tokens
+  let avg = 1;
+
+  function addToIndex(b) {
+    for (const c of b.chunks) {
+      const key = b.id + ':' + c.i;
+      const tf = new Map();
+      const ts = tokens((c.heading || '') + ' ' + c.text + ' ' + b.title);
+      for (const t of ts) tf.set(t, (tf.get(t) || 0) + 1);
+      for (const [t, n] of tf) { if (!index.has(t)) index.set(t, new Map()); index.get(t).set(key, n); }
+      lens.set(key, ts.length);
+    }
+    avg = lens.size ? [...lens.values()].reduce((a, b) => a + b, 0) / lens.size : 1;
+  }
+  function rebuild() { index = new Map(); lens.clear(); for (const b of books.values()) addToIndex(b); }
+
+  for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
+    try { const b = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')); books.set(b.id, b); } catch { /* skip broken file */ }
+  }
+  rebuild();
+
+  const meta = b => ({ id: b.id, title: b.title, author: b.author, year: b.year, lang: b.lang, tags: b.tags, source: b.source,
+    license: b.license, summary: b.summary, passages: b.chunks.length, added: b.added });
+
+  function add({ title, author = '', year = '', lang = 'de', tags = [], source = '', license = '', summary = '', text }) {
+    title = String(title || '').trim().slice(0, 200);
+    if (!title || !text || String(text).length < 200) throw Object.assign(new Error('title and text (200+ chars) needed'), { status: 400 });
+    const id = crypto.createHash('sha256').update(title + '|' + author).digest('hex').slice(0, 12);
+    const b = { id, title, author: String(author).slice(0, 120), year: String(year).slice(0, 20), lang: String(lang).slice(0, 5),
+      tags: (Array.isArray(tags) ? tags : String(tags).split(',')).map(t => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 12),
+      source: String(source).slice(0, 300), license: String(license).slice(0, 120), summary: String(summary).slice(0, 600),
+      added: new Date().toISOString(), chunks: chunk(text) };
+    if (!b.chunks.length) throw Object.assign(new Error('no text found'), { status: 400 });
+    fs.writeFileSync(path.join(DIR, id + '.json'), JSON.stringify(b));
+    books.set(id, b);
+    rebuild();
+    return meta(b);
+  }
+
+  function remove(id) {
+    if (!books.delete(id)) return false;
+    try { fs.unlinkSync(path.join(DIR, id + '.json')); } catch { /* gone already */ }
+    rebuild();
+    return true;
+  }
+
+  /** BM25 over passages. Returns the best passages, at most two per book so one long book can't drown the rest. */
+  function search(q, { limit = 5, book = '', tag = '', lang = '' } = {}) {
+    const terms = [...new Set(tokens(q))].slice(0, 24);
+    if (!terms.length) return [];
+    const N = lens.size || 1, k1 = 1.4, bb = 0.75;
+    const score = new Map();
+    for (const t of terms) {
+      const posting = index.get(t);
+      if (!posting) continue;
+      const idf = Math.log(1 + (N - posting.size + 0.5) / (posting.size + 0.5));
+      for (const [key, tf] of posting) {
+        const len = lens.get(key) || avg;
+        score.set(key, (score.get(key) || 0) + idf * (tf * (k1 + 1)) / (tf + k1 * (1 - bb + bb * len / avg)));
+      }
+    }
+    const perBook = new Map(); const out = [];
+    for (const [key, s] of [...score].sort((a, b) => b[1] - a[1])) {
+      const [id, i] = key.split(':'); const b = books.get(id);
+      if (!b || (book && id !== book) || (tag && !b.tags.includes(tag)) || (lang && b.lang !== lang)) continue;
+      if ((perBook.get(id) || 0) >= 2) continue;
+      perBook.set(id, (perBook.get(id) || 0) + 1);
+      const c = b.chunks[+i];
+      out.push({ book: id, title: b.title, author: b.author, passage: c.i, heading: c.heading, text: c.text, score: Math.round(s * 100) / 100 });
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  /** Public domain import: Project Gutenberg plain text, by book number or a search via Gutendex. */
+  async function importGutenberg({ id, search, tags = [], summary = '' }, fetchImpl = fetch) {
+    let info;
+    if (id) info = await (await fetchImpl(`https://gutendex.com/books/${+id}`)).json();
+    else {
+      const r = await (await fetchImpl('https://gutendex.com/books/?search=' + encodeURIComponent(search))).json();
+      info = (r.results || []).find(b => Object.keys(b.formats || {}).some(k => k.startsWith('text/plain')));
+    }
+    if (!info || !info.id) throw Object.assign(new Error('not found on Project Gutenberg'), { status: 404 });
+    if (info.copyright) throw Object.assign(new Error('not public domain'), { status: 400 });
+    const url = Object.entries(info.formats || {}).find(([k]) => k.startsWith('text/plain'))?.[1];
+    if (!url) throw Object.assign(new Error('no plain text version'), { status: 404 });
+    const raw = await (await fetchImpl(url)).text();
+    return add({ title: info.title, author: (info.authors || []).map(a => a.name).join(', '), lang: (info.languages || ['de'])[0],
+      year: (info.authors || [])[0]?.death_year ? `† ${info.authors[0].death_year}` : '', tags, summary,
+      source: `https://www.gutenberg.org/ebooks/${info.id}`, license: 'Public domain (Project Gutenberg)', text: stripGutenberg(raw) });
+  }
+
+  return {
+    list: () => [...books.values()].map(meta).sort((a, b) => a.title.localeCompare(b.title)),
+    get: id => books.get(id),
+    meta, add, remove, search, importGutenberg,
+  };
+}
+
+module.exports = { createLibrary, tokens, chunk, stripGutenberg };

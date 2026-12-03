@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const ROOT = __dirname;
 
 // ------------------------------------------------------------------ config
@@ -52,6 +52,7 @@ const CFG = {
   githubApi: env('GITHUB_API', 'https://api.github.com'),
 };
 const DATA = CFG.dataDir || path.join(ROOT, 'data');
+const library = require('./library').createLibrary(DATA);
 const PORTRAITS = path.join(DATA, 'portraits');
 fs.mkdirSync(PORTRAITS, { recursive: true });
 
@@ -410,7 +411,7 @@ function remove(req, res, id) {
   send(res, 200, { ok: true });
 }
 
-function admin(req, res, url, parts) {
+async function admin(req, res, url, parts) {
   if (!isAdmin(req)) return err(res, 403, 'Admin only');
   if (req.method === 'GET' && parts[0] === 'queue') {
     const items = db.characters.filter(c => c.status !== 'live' || c.reports.length > 0)
@@ -425,7 +426,40 @@ function admin(req, res, url, parts) {
     save();
     return send(res, 200, { id: c.id, status: c.status });
   }
+  if (parts[0] === 'library') return libraryAdmin(req, res, parts.slice(1));
   err(res, 404, 'Unknown admin route');
+}
+
+// ------------------------------------------------------------------ library (books the companions can read from)
+// Public read API: list, search, read passages. Only the admin adds or removes books.
+function libraryRoute(req, res, url, b, cc, dd) {
+  if (req.method !== 'GET') return err(res, 405, 'GET only');
+  if (!perMinute(clientIp(req))) return err(res, 429, 'Zu viele Anfragen – kurz warten.');
+  if (!b) return send(res, 200, { books: library.list() });
+  if (b === 'search') {
+    const q = clean(url.searchParams.get('q'), 500);
+    if (!q) return err(res, 400, 'q missing');
+    const limit = Math.min(10, Math.max(1, +url.searchParams.get('limit') || 4));
+    const results = library.search(q, { limit, book: url.searchParams.get('book') || '', tag: url.searchParams.get('tag') || '', lang: url.searchParams.get('lang') || '' });
+    return send(res, 200, { query: q, results });
+  }
+  if (b === 'books' && cc) {
+    const book = library.get(cc);
+    if (!book) return err(res, 404, 'Not found');
+    if (!dd) return send(res, 200, { ...library.meta(book), contents: [...new Set(book.chunks.map(c => c.heading).filter(Boolean))].slice(0, 200) });
+    // /books/<id>/<n>?count=3 – read on from passage n
+    const from = Math.max(0, +dd || 0), count = Math.min(5, Math.max(1, +url.searchParams.get('count') || 1));
+    return send(res, 200, { book: book.id, title: book.title, passages: book.chunks.slice(from, from + count) });
+  }
+  err(res, 404, 'Not found');
+}
+
+async function libraryAdmin(req, res, parts) {
+  if (req.method === 'DELETE' && parts[0]) return library.remove(parts[0]) ? send(res, 200, { deleted: parts[0] }) : err(res, 404, 'Not found');
+  if (req.method !== 'POST') return err(res, 405, 'POST or DELETE');
+  const body = await readBody(req, 12_000_000);
+  if (body.gutenberg) return send(res, 201, await library.importGutenberg(typeof body.gutenberg === 'object' ? body.gutenberg : { search: String(body.gutenberg), tags: body.tags, summary: body.summary }));
+  send(res, 201, library.add(body));
 }
 
 // ------------------------------------------------------------------ app updates
@@ -494,7 +528,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
   try {
-    if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: hasAi(), characters: db.characters.filter(c => c.status === 'live').length });
+    if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: hasAi(), characters: db.characters.filter(c => c.status === 'live').length, books: library.list().length });
     if (parts[0] !== 'v1') return err(res, 404, 'Not found');
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
@@ -510,7 +544,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (a === 'app' && b === 'latest' && req.method === 'GET') return await appLatest(req, res);
     if (a === 'app' && b === 'apk' && cc && req.method === 'GET') return await appApk(req, res, cc);
-    if (a === 'admin') return admin(req, res, url, parts.slice(2));
+    if (a === 'library') return libraryRoute(req, res, url, b, cc, parts[4]);
+    if (a === 'admin') return await admin(req, res, url, parts.slice(2));
     err(res, 404, 'Not found');
   } catch (e) {
     if (!res.headersSent) err(res, e.status || 500, e.status ? e.message : 'Server error');
@@ -522,4 +557,4 @@ server.listen(CFG.port, '0.0.0.0', () => {
   console.log(`velthar-api ${VERSION} on :${CFG.port} · AI ${hasAi() ? 'on (' + [CFG.openrouterKey && CFG.defaultModel, CFG.geminiKey && CFG.geminiModel].filter(Boolean).join(' → ') + ')' : 'OFF – set OPENROUTER_API_KEY or GEMINI_API_KEY in .env'} · admin ${CFG.adminToken ? 'on' : 'off'}`);
 });
 process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); process.exit(0); });
-module.exports = { server, hardBlock, pickModel, looksBroken, CFG };
+module.exports = { server, hardBlock, pickModel, looksBroken, CFG, library };

@@ -319,7 +319,8 @@ data class AppSettings(
     val language: String = "de",                       // de | en (UI and AI replies)
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
     val autoRead: Boolean = false,
-    val autoPlaySongs: Boolean = true,       // a new song starts playing when it arrives in the open chat
+    val autoPlaySongs: Boolean = true,
+    val useLibrary: Boolean = true,          // companions and the narrator may draw on books in the Velthar library       // a new song starts playing when it arrives in the open chat
     val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | natural | phone
     val music: Boolean = true,                         // generative background music that follows the scene (menus too)
     val sfx: Boolean = true,                           // little sounds for sending, replies, hearts, coins, milestones

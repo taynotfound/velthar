@@ -161,6 +161,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var hideChat by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }
+    var showAlarms by remember { mutableStateOf(false) }
+    if (showAlarms) AlarmDialog(vm, c) { showAlarms = false }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
     DisposableEffect(Unit) { vm.focus = id; onDispose { if (vm.focus == id) vm.focus = null; vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
@@ -187,6 +189,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     leadingIcon = { Icon(if (vm.data.settings.autoRead) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("chat:$id", vm.moodForChat(id)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
+                if (c.canDm) DropdownMenuItem({ Text(tr("Wecker", "Wake-up alarm")) }, { menu = false; showAlarms = true }, leadingIcon = { Icon(Icons.Default.Alarm, null) })
                 DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })

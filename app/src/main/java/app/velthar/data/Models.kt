@@ -248,6 +248,19 @@ data class Profile(
     val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null }
 }
 
+/** A character wakes the player at [hour]:[minute]. [days] = Calendar.DAY_OF_WEEK values; empty = once, at [onceAt]. */
+@Serializable
+data class WakeAlarm(
+    val id: String = newId(),
+    val characterId: String,
+    val hour: Int,
+    val minute: Int,
+    val days: Set<Int> = emptySet(),
+    val onceAt: Long = 0,
+    val enabled: Boolean = true,
+    val lines: List<String> = emptyList(),   // wake-up lines written ahead in the character's voice (no internet needed at dawn)
+)
+
 const val DAILY_FREE_MESSAGES = 40
 const val MAX_CHARACTER_CREATIONS = 4
 
@@ -294,6 +307,7 @@ data class AppSettings(
     val communityName: String = "",                    // name shown when sharing characters
     val designVersion: Int = 0,
     val lastUpdateCheck: Long = 0,                     // last automatic look for a new app version
+    val alarms: List<WakeAlarm> = emptyList(),         // characters who wake you up
     val autoUpdateCheck: Boolean = true,               // look for updates by itself (at most twice a day)                        // 1 = music fixed & on, Velthar colours instead of wallpaper colours
 )
 

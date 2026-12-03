@@ -11,6 +11,7 @@ import app.velthar.data.*
 import app.velthar.game.Morality
 import app.velthar.game.Skills
 import app.velthar.game.VillageGenerator
+import app.velthar.notify.Alarms
 import app.velthar.notify.AppVisibility
 import app.velthar.notify.Notify
 import androidx.compose.runtime.mutableIntStateOf
@@ -633,6 +634,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun handleIntent(intent: android.content.Intent?) {
         intent ?: return
+        intent.getStringExtra(Alarms.EXTRA_ALARM)?.let { wakeUp(it) }
+        intent.removeExtra(Alarms.EXTRA_ALARM)
         intent.getStringExtra(Notify.EXTRA_CHAT)?.let { id -> if (character(id) != null) pendingNav = app.velthar.Screen.Chat(id) }
         intent.getStringExtra(Notify.EXTRA_STORY)?.let { id -> if (story(id) != null) pendingNav = app.velthar.Screen.Play(id) }
         intent.removeExtra(Notify.EXTRA_CHAT); intent.removeExtra(Notify.EXTRA_STORY)
@@ -646,6 +649,79 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rescheduleNotifications() = Notify.schedule(getApplication(), data.settings.notifyHour)
+
+    // ---------------------------------------------------------------- wake-up alarms
+    fun alarmsFor(charId: String) = data.settings.alarms.filter { it.characterId == charId }.sortedBy { it.hour * 60 + it.minute }
+
+    /** Adds or changes an alarm and sets it with Android's alarm clock; the character writes wake-up lines ahead. */
+    fun saveAlarm(a: WakeAlarm) {
+        val fixed = if (a.days.isEmpty()) a.copy(onceAt = Alarms.onceAt(a.hour, a.minute, System.currentTimeMillis())) else a
+        updateSettings { st -> st.copy(alarms = st.alarms.filterNot { it.id == fixed.id } + fixed) }
+        Alarms.createChannel(getApplication())
+        if (fixed.enabled) Alarms.schedule(getApplication(), fixed) else Alarms.cancel(getApplication(), fixed.id)
+        if (fixed.enabled && fixed.lines.isEmpty()) prepareAlarmLines(fixed.id)
+    }
+
+    fun deleteAlarm(id: String) {
+        Alarms.cancel(getApplication(), id)
+        updateSettings { st -> st.copy(alarms = st.alarms.filterNot { it.id == id }) }
+    }
+
+    /** "06:30 · Mo Di Mi" / "06:30 · einmalig" */
+    fun alarmLabel(a: WakeAlarm): String {
+        val days = listOf(java.util.Calendar.MONDAY, java.util.Calendar.TUESDAY, java.util.Calendar.WEDNESDAY, java.util.Calendar.THURSDAY,
+            java.util.Calendar.FRIDAY, java.util.Calendar.SATURDAY, java.util.Calendar.SUNDAY)
+        val names = if (Lang.en) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") else listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+        val when_ = when {
+            a.days.isEmpty() -> tr("einmalig", "once")
+            a.days.size == 7 -> tr("täglich", "daily")
+            else -> days.zip(names).filter { it.first in a.days }.joinToString(" ") { it.second }
+        }
+        return "%02d:%02d · %s".format(a.hour, a.minute, when_)
+    }
+
+    /**
+     * The character writes three wake-up lines in their own voice, ahead of time – so at dawn the
+     * alarm needs no internet. Falls back to personality-based lines if no AI is reachable.
+     */
+    fun prepareAlarmLines(alarmId: String) {
+        val a = data.settings.alarms.firstOrNull { it.id == alarmId } ?: return
+        val c = character(a.characterId) ?: return
+        if (!anyProviderReady) return
+        viewModelScope.launch {
+            try {
+                val chat = chatFor(c.id)
+                val cue = "(SYSTEM: Du weckst den Spieler morgens um ${"%02d:%02d".format(a.hour, a.minute)} als Wecker. Schreibe GENAU 3 verschiedene Weck-Nachrichten, " +
+                    "jede in einer eigenen Zeile, die mit \"- \" beginnt. Jede 1–2 kurze Sätze (max. 25 Wörter), in deiner eigenen Stimme und passend zur Beziehungsstufe, " +
+                    "gern mit einer kleinen Handlung in *Sternchen* und einem Bezug auf etwas aus eurem Verlauf. Weck ihn wirklich auf – liebevoll, frech oder streng, wie es zu dir passt. Nichts anderes schreiben.)"
+                val sys = Prompts.companionSystem(c, profile, playerCharacter)
+                val history = ContextWindow.window(chat.messages, chat.summarizedCount, 6).filter { it.role != "image" } + ChatMessage("user", cue)
+                val raw = stripReasoning(router(Role.MAIN).complete(sys, history, "low", 300, ContextWindow.dynamic(chat.summary, null)))
+                val lines = Alarms.parseLines(raw)
+                if (lines.isNotEmpty()) updateSettings { st -> st.copy(alarms = st.alarms.map { if (it.id == alarmId) it.copy(lines = lines) else it }) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (_: Exception) { }   // the built-in lines still work
+        }
+    }
+
+    /** The alarm was answered: the character's wake-up line lands in the chat and is read aloud. */
+    private fun wakeUp(alarmId: String) {
+        val ctx = getApplication<Application>()
+        androidx.core.app.NotificationManagerCompat.from(ctx).cancel(Alarms.notificationId(alarmId))
+        val a = data.settings.alarms.firstOrNull { it.id == alarmId } ?: return
+        val c = character(a.characterId) ?: return
+        val line = Alarms.lineFor(a, c, playerName.orEmpty(), app.velthar.data.localDay())
+        val chat = chatFor(c.id)
+        // Same morning, same alarm: don't post the line twice (snooze, tapping again).
+        val already = chat.messages.lastOrNull()?.let { it.role == "assistant" && it.text == line && System.currentTimeMillis() - it.time < 3 * 3_600_000L } == true
+        if (!already) {
+            saveChat(chat.copy(messages = chat.messages + ChatMessage("assistant", line, speaker = c.name), greetedAt = System.currentTimeMillis()))
+            speak(c, line)
+        }
+        pendingNav = app.velthar.Screen.Chat(c.id)
+        // Fresh lines for the next mornings, so they don't repeat forever.
+        prepareAlarmLines(alarmId)
+    }
     var notificationsAllowed by mutableStateOf(Notify.permitted(app))
     fun refreshNotificationPermission() { notificationsAllowed = Notify.permitted(getApplication()) }
 
@@ -1551,6 +1627,7 @@ ${Prompts.contentRules(profile.filters)}
         }
         dailyLogin()
         runCatching { Notify.createChannels(app); rescheduleNotifications() }
+        runCatching { Alarms.createChannel(app); Alarms.scheduleAll(app, data.settings.alarms) }
         // Versions before 0.6 queued the model without asking: cancel those and ask properly.
         runCatching {
             if (!data.settings.downloadConsentAsked && data.settings.downloads.isNotEmpty()) {

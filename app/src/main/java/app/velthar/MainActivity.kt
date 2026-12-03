@@ -62,7 +62,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        showOverLockScreen(intent)
         vm.handleIntent(intent)
+    }
+
+    /** A wake-up alarm opens the chat right over the lock screen and switches the display on. */
+    private fun showOverLockScreen(intent: android.content.Intent?) {
+        if (intent?.hasExtra(app.velthar.notify.Alarms.EXTRA_ALARM) != true) return
+        if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        else @Suppress("DEPRECATION") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     }
     override fun onStart() { super.onStart(); app.velthar.notify.AppVisibility.foreground = true; vm.refreshNotificationPermission(); vm.onResume(); app.velthar.ai.Music.resume() }
     override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; vm.flush(); app.velthar.ai.Music.pause(); super.onStop() }
@@ -70,6 +78,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        showOverLockScreen(intent)
         if (savedInstanceState == null) vm.handleIntent(intent)
         setContent {
             VelTheme(vm.data.settings) {

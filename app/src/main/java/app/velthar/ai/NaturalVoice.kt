@@ -161,35 +161,42 @@ object NaturalVoice {
         stop()
         val speed = speedFor(c)
         Speech.started("natural")
+        val run = ++runs
+        // Each run checks it's still the current one: a stop (or a newer reply) makes an older run bow out quietly.
+        fun live() = run == runs && !Thread.currentThread().isInterrupted
         worker = Thread({
+            var t: AudioTrack? = null
             try {
                 val tts = engine(ctx, p)
+                if (!live()) return@Thread
                 val rate = tts.sampleRate()
-                val t = AudioTrack.Builder()
+                t = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                     .setBufferSizeInBytes(maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), rate * 2))
                     .setTransferMode(AudioTrack.MODE_STREAM).build()
-                track = t
+                synchronized(this) { if (!live()) { t.release(); return@Thread }; track = t }
                 t.play()
                 Log.i(TAG, "natural voice ${p.id}, ${parts.size} sentences")
                 for (s in parts) {
                     // Paused: wait before making the next sentence (the track itself is paused too).
-                    while (Speech.paused && !Thread.currentThread().isInterrupted) Thread.sleep(120)
-                    if (Thread.currentThread().isInterrupted) break
+                    while (Speech.paused && live()) Thread.sleep(120)
+                    if (!live()) break
                     // One model, one generation at a time (a second tap must not run the same native engine in parallel).
                     val audio = synchronized(engines) { tts.generate(s, sid = 0, speed = speed) }
-                    if (Thread.currentThread().isInterrupted) break
+                    if (!live()) break   // stopped while this sentence was being made
                     t.write(audio.samples, 0, audio.samples.size, AudioTrack.WRITE_BLOCKING)
                 }
-                if (!Thread.currentThread().isInterrupted) {
-                    // Let the last sentence finish before releasing the track.
-                    Thread.sleep(400)
+                // Let the last sentence finish before releasing the track.
+                if (live()) Thread.sleep(400)
+                synchronized(this) {
+                    if (track === t) { runCatching { t.stop(); t.release() }; track = null }
+                    if (run == runs) Speech.ended("natural")
                 }
-                runCatching { t.stop() }; t.release()
-                if (track === t) { track = null; Speech.ended("natural") }
             } catch (_: InterruptedException) {
             } catch (e: Throwable) {
+                // Stopped from outside (track released mid-write): that's the stop button, not a failure.
+                if (!live()) return@Thread
                 Log.w(TAG, "natural voice failed", e)
                 Speech.ended("natural")
                 onError(tr("Natürliche Stimme fehlgeschlagen: ", "Natural voice failed: ") + (e.message ?: e.javaClass.simpleName))
@@ -198,9 +205,14 @@ object NaturalVoice {
         return true
     }
 
+    @Volatile private var runs = 0
+
     fun stop() {
-        worker?.interrupt(); worker = null
-        track?.let { runCatching { it.pause(); it.flush(); it.stop(); it.release() } }; track = null
+        synchronized(this) {
+            runs++   // any running sentence loop notices and ends without an error
+            worker?.interrupt(); worker = null
+            track?.let { runCatching { it.pause(); it.flush(); it.stop(); it.release() } }; track = null
+        }
         Speech.ended("natural")
     }
 

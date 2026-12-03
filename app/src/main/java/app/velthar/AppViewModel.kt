@@ -1226,15 +1226,18 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- voice
     /** Speak a reply in the character's voice (narrator: whole text, characters: only spoken words). */
     fun speak(c: Character?, text: String, narrator: Boolean = false) {
+        // Tapping what's being read right now stops it (speaker button, bubble, story page).
+        if (Speech.isReading(text)) { stopSpeaking(); return }
         val app = getApplication<Application>()
         val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }
         // Natural offline voice when one is installed (and not switched off); the phone's own TTS otherwise.
-        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(app, c, text, narrator, onError)) return
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(app, c, text, narrator, onError)) { Speech.current = text; return }
         if (data.settings.voiceEngine == "natural") { error = tr("Lade zuerst eine natürliche Stimme (System → Klang).", "Download a natural voice first (Settings → Sound)."); return }
         Voice.init(app)
         Voice.speak(c, if (narrator) text.replace("*", "") else text, onError)
+        Speech.current = text
     }
-    fun stopSpeaking() { Voice.stop(); NaturalVoice.stop() }
+    fun stopSpeaking() = Speech.stop()
 
     var voiceInstall by mutableStateOf<Pair<String, Float>?>(null)
         private set

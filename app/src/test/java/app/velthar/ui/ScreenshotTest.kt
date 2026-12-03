@@ -123,6 +123,24 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/31_chat_after_pause.png")
     }
 
+    /** Read-aloud running: the bar with pause/stop, and the reply's speaker button turned into a stop button. */
+    @Test fun readingAloud() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0])
+        val reply = "*klappt das Notizbuch zu* Eine Formel, die nicht zurückbeißt. Meistens."
+        vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+            app.velthar.data.ChatMessage("user", "Was schreibst du da?"),
+            app.velthar.data.ChatMessage("assistant", reply, null, c.name),
+        )))) }
+        app.velthar.ai.Speech.started("phone"); app.velthar.ai.Speech.current = reply
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { ChatScreen(vm, c.id, {}, {}) } } }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/32_reading_aloud.png")
+        app.velthar.ai.Speech.stop()
+    }
+
     /** A gradient test bitmap standing in for a generated image. */
     private fun fakeImage(vm: AppViewModel, hue: Float): String {
         val bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)

@@ -135,5 +135,6 @@ object Voice {
         speakFrom(next)
     }
 
-    fun stop() { tts?.stop(); sentences = emptyList(); Speech.ended("phone") }
+    // Also drops a request still waiting for the engine to start, or it would begin talking after "stop".
+    fun stop() { pending = null; tts?.stop(); sentences = emptyList(); Speech.ended("phone") }
 }

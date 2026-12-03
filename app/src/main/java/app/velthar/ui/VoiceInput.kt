@@ -31,6 +31,7 @@ fun VoiceInputButton(onText: (String) -> Unit) {
     }
     if (!available) return
     IconButton({
+        app.velthar.ai.Speech.stop()   // don't talk over the player's own dictation
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (Lang.en) "en-US" else "de-DE")

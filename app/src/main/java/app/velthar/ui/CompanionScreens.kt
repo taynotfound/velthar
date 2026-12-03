@@ -186,7 +186,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     leadingIcon = { Icon(Icons.Default.Badge, null) })
                 DropdownMenuItem({ Text(tr("Bearbeiten", "Edit")) }, { menu = false; go(Screen.EditCharacter(id)) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.autoRead) tr("Vorlesen aus", "Stop reading aloud") else tr("Automatisch vorlesen", "Read replies aloud")) },
-                    { menu = false; vm.updateSettings { s -> s.copy(autoRead = !s.autoRead) } },
+                    { menu = false; if (vm.data.settings.autoRead) vm.stopSpeaking(); vm.updateSettings { s -> s.copy(autoRead = !s.autoRead) } },
                     leadingIcon = { Icon(if (vm.data.settings.autoRead) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("chat:$id", vm.moodForChat(id)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
@@ -319,8 +319,13 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             }
             if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).
-                if (onSpeak != null) IconButton({ onSpeak(m) }, Modifier.size(36.dp)) {
-                    Icon(Icons.Default.VolumeUp, tr("Vorlesen", "Read aloud"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                // While this message is being read, the same button stops it.
+                if (onSpeak != null) {
+                    val reading = app.velthar.ai.Speech.isReading(m.text)
+                    IconButton({ if (reading) app.velthar.ai.Speech.stop() else onSpeak(m) }, Modifier.size(36.dp)) {
+                        Icon(if (reading) Icons.Default.Stop else Icons.Default.VolumeUp, if (reading) tr("Vorlesen stoppen", "Stop reading") else tr("Vorlesen", "Read aloud"),
+                            Modifier.size(20.dp), tint = if (reading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 // Not quite right? Ask for another answer to the same message.
                 if (onReroll != null) IconButton(onReroll, Modifier.size(36.dp)) {

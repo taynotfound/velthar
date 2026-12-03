@@ -11,15 +11,10 @@ object Prompts {
      * Free models often think in English and "translate" into German: stiff word order, wrong cases
      * ("im Archiven"), anglicisms, invented names. Said once, firmly, right where the language is named.
      */
-    val LANG_STYLE: String get() = if (Lang.en) """
-SPRACHE: Antworte AUSSCHLIESSLICH auf Englisch – natürliches, idiomatisches Englisch, wie es ein englischsprachiger Romanautor schreibt. Diese Anweisungen sind deutsch, aber übersetze nie deutsche Satzbauten oder Redewendungen wörtlich. Deutsche Eigennamen aus der Welt (Orte, Figuren) bleiben unverändert.
-""".trim() else """
-SPRACHE: Schreibe von Anfang an auf Deutsch – denk nicht auf Englisch und übersetze nicht. Natürliches, idiomatisches Deutsch wie in einem guten deutschen Roman:
-- Korrekte Fälle, Artikel und Endungen ("im Archiv", "in den Archiven" – nie "im Archiven"); Verb an die richtige Stelle, keine englische Satzstellung.
-- Keine wörtlich übersetzten Redewendungen ("Das macht Sinn", "am Ende des Tages", "Ich bin gut") und keine Anglizismen, wo es ein deutsches Wort gibt.
-- Lebendige Umgangssprache in der Rede: Modalpartikeln (ja, doch, mal, halt, eben), Kürzungen ("hab", "gibt's"), kurze Sätze statt Schachtelketten.
-- Namen exakt so schreiben, wie sie im Kontext stehen – vor allem den Namen des Spielers; nie neue Varianten erfinden.
-""".trim()
+    val LANG_STYLE: String get() = if (Lang.en)
+        "SPRACHE: Natürliches, idiomatisches Englisch; deutsche Satzbauten nie wörtlich übersetzen, Eigennamen bleiben."
+    else
+        "SPRACHE: Denk auf Deutsch, übersetze nicht. Korrekte Fälle (\"im Archiv\", nie \"im Archiven\"), deutsche Satzstellung, keine Lehnübersetzungen (\"macht Sinn\"), Rede mit Partikeln (ja, doch, mal, halt). Namen exakt wie im Kontext."
 
     val VELTHAR_LORE = """
 VELTHAR – DIE SCHÖNHEIT HAT ZÄHNE. Ein alter Kontinent, durchzogen von einer rätselhaften kosmischen Struktur, die viele Kulturen "Weltenbaum" nennen. Ruinen sind älter als ihre Erbauer, Wälder verschieben ihre Grenzen, Flüsse verschwinden und tauchen anderswo wieder auf. Steampunk-Ästhetik (Zahnräder, Messing, Glockenwerke, Wasserkraft, seltene teure Dampfmaschinen) OHNE moderne Technik: keine Computer, Fahrzeuge, Feuerwaffen moderner Art, keine Elektrizität als Massenware.

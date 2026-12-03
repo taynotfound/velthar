@@ -52,7 +52,7 @@ class LocalProvider(private val context: Context, private val modelFile: String?
                     ConversationConfig(
                         systemInstruction = Contents.of(sys),
                         initialMessages = initial,
-                        samplerConfig = SamplerConfig(40, 0.95, 0.85, 0),
+                        samplerConfig = SamplerConfig(40, 0.9, 0.7, 0),   // small models loop or smear words when sampled hotter
                         maxOutputToken = maxTokens.toInt().coerceAtMost(1024),
                     )
                 )

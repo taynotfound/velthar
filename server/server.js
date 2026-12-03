@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const ROOT = __dirname;
 
 // ------------------------------------------------------------------ config
@@ -172,13 +172,33 @@ async function gemini(body) {
   return r;
 }
 
-/** OpenRouter first; Gemini's free tier when OpenRouter is missing, out of quota or down. Text only. */
+/**
+ * A reply that collapsed into a loop ("e ee eee e ee …", one word over and over). Weak free models do
+ * this now and then; it must not reach the player. Same rule as the app's Degenerate.kt.
+ */
+function looksBroken(text) {
+  const ws = (String(text || '').toLowerCase().match(/[\p{L}\p{N}']+/gu) || []);
+  if (ws.length < 12) return false;
+  const bad = w => {
+    if (w.length < 12) return false;
+    const unique = new Set(w).size / w.length;
+    const smears = w.filter(x => x.length >= 2 && [...x].every(c => c === x[0])).length;
+    const tiny = w.filter(x => x.length <= 2).length;
+    return unique < 0.3 || smears >= Math.floor(w.length / 4) || tiny >= Math.floor(w.length * 3 / 4);
+  };
+  for (let i = 0; i + 16 <= ws.length; i += 4) if (bad(ws.slice(i, i + 16))) return true;
+  return bad(ws.slice(-16));
+}
+const contentOf = r => { try { return JSON.parse(r.text).choices?.[0]?.message?.content || ''; } catch { return ''; } };
+
+/** OpenRouter first; Gemini's free tier when OpenRouter is missing, out of quota, down or talking gibberish. Text only. */
 async function complete(body) {
   let r = null;
   if (CFG.openrouterKey) {
     try { r = await openrouter(body); } catch (e) { r = { status: 502, text: JSON.stringify({ error: { message: 'Upstream error: ' + e.message } }) }; }
-    const empty = r.status === 200 && !(() => { try { return JSON.parse(r.text).choices?.[0]?.message?.content; } catch { return null; } })();
-    if (r.status === 200 && !empty) return r;
+    const content = r.status === 200 ? contentOf(r) : '';
+    if (r.status === 200 && content && !looksBroken(content)) return r;
+    if (content && looksBroken(content)) console.warn(`[ai] broken reply from ${(() => { try { return JSON.parse(r.text).model; } catch { return '?'; } })()}, trying Gemini`);
   }
   if (CFG.geminiKey && !body.modalities) {
     try { const g = await gemini(body); if (g.status === 200 || !r) return g; } catch (e) { if (!r) return { status: 502, text: JSON.stringify({ error: { message: 'Upstream error: ' + e.message } }) }; }
@@ -227,6 +247,7 @@ async function chat(req, res) {
   if (wantsImage) { out.modalities = ['image', 'text']; if (body.image_config) out.image_config = body.image_config; }
   else {
     out.reasoning = { enabled: false, exclude: true };
+    out.repetition_penalty = 1.08;   // gently against loops; Gemini ignores it
     const chain = modelChain(model);
     if (chain.length > 1) out.models = chain;
   }
@@ -501,4 +522,4 @@ server.listen(CFG.port, '0.0.0.0', () => {
   console.log(`velthar-api ${VERSION} on :${CFG.port} · AI ${hasAi() ? 'on (' + [CFG.openrouterKey && CFG.defaultModel, CFG.geminiKey && CFG.geminiModel].filter(Boolean).join(' → ') + ')' : 'OFF – set OPENROUTER_API_KEY or GEMINI_API_KEY in .env'} · admin ${CFG.adminToken ? 'on' : 'off'}`);
 });
 process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); process.exit(0); });
-module.exports = { server, hardBlock, pickModel, CFG };
+module.exports = { server, hardBlock, pickModel, looksBroken, CFG };

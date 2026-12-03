@@ -164,3 +164,10 @@ test('app update: latest release and APK come through the server, token stays th
   assert.equal(ghSeen.length, before);
   assert.equal((await call('GET', '/v1/app/apk/latest')).status, 400);
 });
+
+test('broken (looping) replies are recognised, normal German is not', () => {
+  const { looksBroken } = require('../server.js');
+  assert.equal(looksBroken('"Russisch," schnar du suchst eeinen Weg zur e eVerflechtung, aber duverstehst kaum, wie Russ isteeee ee eee eee e e ee e eee ee eee ee eee ee e ee e eee ee ee e ee eee'), true);
+  assert.equal(looksBroken('Es ist spät, Svelator. Die Schatten ziehen sich lang, und die Glockenfestung scheint in dieser Stille zu atmen. Hast du etwas bemerkt?'), false);
+  assert.equal(looksBroken('*schnurrt*'), false);
+});

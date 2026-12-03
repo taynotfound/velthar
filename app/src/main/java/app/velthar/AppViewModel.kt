@@ -979,11 +979,35 @@ ${Prompts.contentRules(profile.filters)}
      * Eigenleben: how long the player took to answer. A quick reply continues the scene; after a longer pause the
      * character has lived on (Life's day plan) and answers from wherever they are now.
      */
-    private fun timeNote(c: Character, history: List<ChatMessage>, carryOn: Boolean): String {
+    private fun lifePause(c: Character, history: List<ChatMessage>, carryOn: Boolean): Pair<app.velthar.game.Pause, Long> {
         val talk = history.filter { it.role != "image" }
         val (anchor, at) = if (!carryOn && talk.lastOrNull()?.role == "user") talk.dropLast(1).lastOrNull()?.time to talk.last().time
             else talk.lastOrNull()?.time to System.currentTimeMillis()
-        return Life.gapNote(c, anchor, at)
+        return Life.pause(c, anchor, at, lifeMates) to at
+    }
+
+    /** Everyone who lives a day of their own (for meetings on the map). */
+    val lifeMates: List<Character> get() = profile.characters.filter { !it.isPlayer && !it.dead }
+
+    /**
+     * What the reply said happened during the pause goes into the life log – for this character and for everyone
+     * they met, so Brann knows about the evening at the tavern when you talk to him next. Keyed by [at] (the
+     * message it answers): "another answer" replaces the entry instead of adding a second one.
+     */
+    private fun recordLived(c: Character, pause: app.velthar.game.Pause, lived: String?, at: Long) {
+        if (lived == null || pause.now == null) return
+        val first = c.name.substringBefore(' ')
+        val where = (pause.meetings.lastOrNull()?.place ?: pause.route.lastOrNull { !it.asleep && "home" !in it.place.tags }?.place ?: pause.now.place).label
+        val metIds = pause.meetings.map { it.other.id }.toSet()
+        fun add(log: List<LifeEntry>, e: LifeEntry) = (log.filterNot { it.time == e.time && it.by == e.by } + e).takeLast(30)
+        updateProfile { p -> p.copy(characters = p.characters.map { ch ->
+            when {
+                ch.id == c.id -> ch.copy(lifeLog = add(ch.lifeLog, LifeEntry(at, where, lived, first, pause.meetings.map { it.other.name })))
+                ch.id in metIds -> ch.copy(lifeLog = add(ch.lifeLog, LifeEntry(at, where, lived, first,
+                    listOf(c.name) + pause.meetings.filter { it.other.id != ch.id }.map { it.other.name })))
+                else -> ch
+            }
+        }) }
     }
 
     /** "Weiter": the character keeps going by themselves – tells more, acts, or changes the subject. */
@@ -1065,12 +1089,13 @@ ${Prompts.contentRules(profile.filters)}
         aiLaunch(tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …"), typing = charId) {
             run {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
+                val (pause, pauseAt) = lifePause(c, history, nudge != null)
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
                 // plus a note when the message claims things that aren't there.
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.learningHint(history, c.playerFacts) + timeNote(c, history, nudge != null) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1078,6 +1103,7 @@ ${Prompts.contentRules(profile.filters)}
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
+                recordLived(c, pause, parsed.lived, pauseAt)
                 notifyReply(c.name, parsed.text, chatId = charId)
                 egg?.let(::foundEgg)
                 if (data.settings.autoRead) speak(c, parsed.text)
@@ -1273,14 +1299,17 @@ ${Prompts.contentRules(profile.filters)}
                 val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
                 val daypart = when (hour) { in 5..10 -> "Morgen"; in 11..13 -> "Mittag"; in 14..17 -> "Nachmittag"; in 18..22 -> "Abend"; else -> "späte Nacht" }
                 val hours = away / 3_600_000L
+                val greetAt = System.currentTimeMillis()
+                val pause = Life.pause(c, last.time, greetAt, lifeMates)
                 val cue = "(SYSTEM: Der Spieler öffnet den Chat nach ${if (hours >= 48) "${hours / 24} Tagen" else "$hours Stunden"} wieder. Es ist $daypart. " +
                     "Schreib DU zuerst, 1–3 Sätze: begrüße ihn passend zu Tageszeit und Beziehungsstufe und greif etwas Konkretes auf – einen offenen Faden, einen Fakt über ihn, etwas, das dir inzwischen passiert ist. " +
-                    "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + Life.gapNote(c, last.time).removePrefix(" | ") + ")"
+                    "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" } + ChatMessage("user", cue)
-                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)")
-                val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 300, dyn)))
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c))
+                val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 500, dyn)))
                 if (parsed.text.isNotBlank()) {
+                    recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
                     saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)

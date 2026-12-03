@@ -72,6 +72,18 @@ data class Character(
     val pet: Pet? = null,                              // their own pet (null = the template's, if any)
     val metIn: String? = null,                         // story in which you met them (story-unlocked companions)
     val dmLocked: Boolean = false,                     // met in a story, not close enough yet to text you
+    val homeWorld: String = "",                        // map they live their day on (Life.MAPS id); "" = guessed from the character
+    val lifeLog: List<LifeEntry> = emptyList(),        // what they lived through while you were away (newest last)
+)
+
+/** Eigenleben: one thing a companion did while the player was away – told by [by], maybe together with others. */
+@Serializable
+data class LifeEntry(
+    val time: Long,
+    val place: String,                     // "🍺 Taverne"
+    val text: String,
+    val by: String = "",                   // whose reply told it (shared entries are told by the one you talked to)
+    val with: List<String> = emptyList(),  // other companions who were there
 )
 
 /** What the character carries: own list, else the template's starting items. */

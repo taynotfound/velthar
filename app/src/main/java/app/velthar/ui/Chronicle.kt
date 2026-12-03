@@ -49,6 +49,11 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
     if (adventures.isNotEmpty()) sections += tr("Gemeinsame Abenteuer", "Adventures together") to adventures.map { s ->
         Entry("📖", s.title, listOfNotNull(s.state.conflict.takeIf { it.isNotBlank() }, tr("Akt ${s.state.act}", "Act ${s.state.act}"), s.state.location.takeIf { it.isNotBlank() }).joinToString(" · "))
     }
+    if (c.lifeLog.isNotEmpty()) sections += tr("Eigenleben – während du weg warst", "Their own life – while you were away") to c.lifeLog.reversed().map { e ->
+        Entry(e.place.substringBefore(' '), e.text, listOfNotNull(fmt.format(Date(e.time)),
+            e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr("mit ", "with ")) { it.substringBefore(' ') },
+            e.by.takeIf { it.isNotBlank() && !it.equals(first, true) }?.let { tr("erzählt von $it", "told by $it") }).joinToString(" · "))
+    }
     if (c.memories.isNotEmpty()) sections += tr("Erinnerungen", "Memories") to c.memories.map { Entry("📝", it) }
     if (c.playerFacts.isNotEmpty()) sections += tr("Was $first über dich weiß", "What $first knows about you") to c.playerFacts.map { Entry("💭", it) }
     return sections

@@ -106,6 +106,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                         Kind.ALL.forEach { k -> FilterChip(c.kindOf == k, { c = c.copy(kind = k) }, label = { Text(Kind.emoji(k) + " " + Kind.one(k)) }) }
                     }
                     if (c.kindOf != Kind.PET) PetEditor(c.petOf) { c = c.copy(pet = it) }
+                    HomeWorldPicker(c) { c = c.copy(homeWorld = it) }
                 }
                 CHARACTER_CATEGORIES.filter { it !in core && it !in voice }.forEach { field(it, if (it == "Backstory") 3 else 1) }
             }

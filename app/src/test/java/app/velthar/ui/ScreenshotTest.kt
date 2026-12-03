@@ -97,6 +97,11 @@ class ScreenshotTest {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         val ids = (0..4).map { vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[it]).id }
+        val now = System.currentTimeMillis()
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == ids[0]) it.copy(lifeLog = listOf(
+            app.velthar.data.LifeEntry(now - 26 * 3_600_000L, "📚 Bibliothek", "Ysolde hat ein Buch gefunden, dessen Runen beim Lesen die Reihenfolge wechseln.", "Ysolde"),
+            app.velthar.data.LifeEntry(now - 3 * 3_600_000L, "🍺 Taverne", "Ysolde hat Brann beim Kartenspiel um ein Geheimnis geschlagen und schuldet ihm jetzt trotzdem einen Gefallen.", "Ysolde", listOf("Brann Aschegrund")),
+        )) else it }) }
         compose.mainClock.autoAdvance = false
         compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { LifeMapScreen(vm, ids[0], {}, {}) } } }
         compose.mainClock.advanceTimeBy(3_000)

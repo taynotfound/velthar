@@ -140,7 +140,10 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             Notify.show(applicationContext, Notify.CH_COMPANION, 3000 + (story.id.hashCode() and 0xfff), "📖 ${story.title}",
                 Notify.cliffhanger(last).ifBlank { tr("Deine Geschichte wartet auf deinen nächsten Zug.", "Your story is waiting for your next move.") }, storyId = story.id)
         } else companion?.let { (c, _) ->
-            Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), c.name,
+            // Where they are right now, so the ping reads like a moment from their own day ("🍺 Ysolde · in der Taverne").
+            val w = app.velthar.game.Life.at(c)
+            val title = if (w.asleep) c.name else "${w.place.emoji} ${c.name.substringBefore(' ')} · ${w.place.at}"
+            Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), title,
                 c.nextNudge.ifBlank { Notify.companionNudge(c, player, today) }, chatId = c.id)
         }
         return Result.success()

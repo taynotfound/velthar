@@ -63,4 +63,74 @@ class LifeAndTrimTest {
         val long = Life.gapNote(ysolde, t - 4 * 3_600_000L, t, utc)
         assertTrue(long, long.contains("4 Stunden") && long.contains("Gerade ist Ysolde"))
     }
+
+    // ---------------------------------------------------------------- worlds, work, meetings, life log
+    private val hour = 3_600_000L
+    private val monday = day + Math.floorMod(-(Math.floorDiv(day, 86_400_000L) + 3), 7L) * 86_400_000L   // first Monday on or after [day]
+
+    @Test fun mapsFollowWhoTheyAre() {
+        assertEquals("velthar", Life.mapOf(ysolde).id)
+        val barista = Character(id = "b1", name = "Lina", categories = mapOf("Job" to "Barista in einem kleinen Café", "Hobbys" to "Serien, Instagram"))
+        assertEquals("halvern", Life.mapOf(barista).id)
+        val scav = Character(id = "s1", name = "Rost", categories = mapOf("Job" to "Plünderer in den Ruinen", "Backstory" to "Aufgewachsen in einem Bunker"))
+        assertEquals("aschezeit", Life.mapOf(scav).id)
+        assertEquals("aschezeit", Life.mapOf(barista.copy(homeWorld = "aschezeit")).id)   // the player's choice wins
+        // Built-in companions land where they belong: a fantasy merchant who mentions ruins stays in Velthar.
+        val home = app.velthar.data.Templates.COMPANIONS.associate { it.id to Life.mapOf(it.toCharacter().copy(id = it.id)).id }
+        assertEquals("velthar", home["mirelle"]); assertEquals("velthar", home["ysolde"])
+        assertEquals("velthar", home["harrik"])   // a dwarven smith
+        assertTrue(home.toString(), home.values.count { it == "velthar" } >= home.size / 2)
+    }
+
+    @Test fun worksOnWeekdaysAtTheJobPlace() {
+        val clerk = Character(id = "o1", name = "Jonas", categories = mapOf("Job" to "Programmierer in einer Agentur"))
+        assertEquals("office", Life.jobPlace(clerk)?.id)
+        val atWork = (0 until 5).count { d -> Life.at(clerk, monday + d * 86_400_000L + 11 * hour, utc).doing == "arbeitet" }
+        assertTrue("worked on $atWork of 5 weekday mornings", atWork >= 3)
+        val weekend = (5 until 7).count { d -> Life.at(clerk, monday + d * 86_400_000L + 11 * hour, utc).doing == "arbeitet" }
+        assertEquals(0, weekend)
+    }
+
+    @Test fun meetingsAreRealOnBothSides() {
+        val a = Character(id = "a1", name = "Arn Bücherwurm", categories = mapOf("Job" to "Archivar, Gelehrter für Runen und alte Bücher"))
+        val b = Character(id = "b2", name = "Bela Tinte", categories = mapOf("Job" to "Gelehrte im Archiv, schreibt Bücher über Magie"))
+        var found = 0
+        for (d in 0 until 14) {
+            val r = Life.route(a, monday + d * 86_400_000L + 8 * hour, monday + d * 86_400_000L + 22 * hour, utc)
+            Life.meetings(a, listOf(a, b), r, utc).forEach { m ->
+                found++
+                assertEquals(b.id, m.other.id)
+                assertEquals(m.place, Life.at(b, m.time, utc).place)   // B really was there
+                assertNotEquals("home", m.place.id)
+            }
+        }
+        assertTrue(found > 0)
+    }
+
+    @Test fun pauseNoteNamesWhoTheyMetAndAsksForTheLivedLine() {
+        val a = Character(id = "a1", name = "Arn Bücherwurm", categories = mapOf("Job" to "Archivar, Gelehrter für Runen und alte Bücher"))
+        val b = Character(id = "b2", name = "Bela Tinte", categories = mapOf("Job" to "Gelehrte im Archiv, schreibt Bücher über Magie"))
+        val hit = (0 until 14).map { monday + it * 86_400_000L + 18 * hour }.map { Life.pause(a, it - 6 * hour, it, listOf(b), utc) }.firstOrNull { it.meetings.isNotEmpty() }
+        assertNotNull(hit)
+        assertTrue(hit!!.note, hit.note.contains("Unterwegs getroffen: Bela Tinte") && hit.note.contains("<lived>"))
+    }
+
+    @Test fun livedTagIsParsedAndHidden() {
+        val p = OutputParser.parse("*winkt* Da bist du ja! Ich war in der Taverne.\n<lived>Ysolde hat in der Taverne Brann beim Kartenspiel drei Geheimnisse abgenommen.</lived>\n<ideas>a|b|c</ideas>")
+        assertEquals("Ysolde hat in der Taverne Brann beim Kartenspiel drei Geheimnisse abgenommen.", p.lived)
+        assertFalse(p.text, p.text.contains("lived") || p.text.contains("Geheimnisse abgenommen"))
+    }
+
+    @Test fun recentLifeGoesIntoThePrompt() {
+        val now = day + 20 * hour
+        val c = ysolde.copy(lifeLog = listOf(
+            app.velthar.data.LifeEntry(now - 3 * hour, "🍺 Taverne", "Ysolde hat Brann beim Kartenspiel geschlagen.", "Ysolde", listOf("Brann Aschegrund")),
+            app.velthar.data.LifeEntry(now - 30 * 24 * hour, "📚 Bibliothek", "Uralt.", "Ysolde"),
+        ))
+        val r = Life.recent(c, now)
+        assertTrue(r, r.contains("Kartenspiel") && r.contains("vor 3 Stunden"))
+        assertFalse(r, r.contains("Uralt"))   // older than a week
+        val told = Character(id = "br", name = "Brann Aschegrund", lifeLog = listOf(app.velthar.data.LifeEntry(now - hour / 2, "🍺 Taverne", "Ysolde hat Brann geschlagen.", "Ysolde", listOf("Ysolde Rabenhain"))))
+        assertTrue(Life.recent(told, now).contains("(laut Ysolde)"))
+    }
 }

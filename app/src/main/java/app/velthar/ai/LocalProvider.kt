@@ -115,12 +115,12 @@ object LocalModels {
         LocalModelPreset(
             tr("Qwen 3.5 – 0,8B (klein)", "Qwen 3.5 – 0.8B (small)"), "Qwen3.5-0.8B_int8.litertlm",
             "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_int8.litertlm", 0.96, 3.3,
-            tr("Schnell, auch auf älteren Handys. Für Zusammenfassungen & Erinnerungen.", "Fast, even on older phones. For summaries & memories."),
+            tr("Schnell, auch auf älteren Handys. Nur Notlösung ohne Internet – zu klein für Gedächtnis und Rollenspiel.", "Fast, even on older phones. Only a fallback without internet – too small for memory and roleplay."),
         ),
         LocalModelPreset(
             tr("Qwen 3.5 – 2B (mittel)", "Qwen 3.5 – 2B (medium)"), "Qwen3.5-2B_int8.litertlm",
             "https://huggingface.co/litert-community/Qwen3.5-2B/resolve/main/Qwen3.5-2B_int8.litertlm", 2.12, 5.3,
-            tr("Guter Kompromiss. Übernimmt auch Helfer-Aufgaben.", "Good compromise. Also handles helper tasks."),
+            tr("Guter Kompromiss. Übernimmt Zusammenfassungen & Erinnerungen.", "Good compromise. Handles summaries & memories."),
         ),
         LocalModelPreset(
             tr("Gemma 4 E2B (beste Qualität)", "Gemma 4 E2B (best quality)"), "gemma-4-E2B-it.litertlm",

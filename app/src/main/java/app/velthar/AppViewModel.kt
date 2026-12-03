@@ -279,9 +279,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val localReady: Boolean get() =
         providerConfig("local").enabled && data.settings.localModel?.let { LocalModels.fileFor(getApplication(), it) } != null
 
-    /** Jobs the phone takes over first (by device tier; main replies only if the user allows it). */
-    val localRoles: Set<Role> get() =
-        DeviceCheck.localRoles(DeviceCheck.tier(deviceInfo)) + (if (data.settings.localMain) setOf(Role.MAIN) else emptySet())
+    /** Jobs the phone takes over first (by device tier and model; main replies only if allowed and the phone/model can). */
+    val localRoles: Set<Role> get() {
+        val t = DeviceCheck.tier(deviceInfo)
+        return DeviceCheck.localRoles(t, data.settings.localModel) +
+            (if (data.settings.localMain && DeviceCheck.canWriteMain(t, data.settings.localModel)) setOf(Role.MAIN) else emptySet())
+    }
+    val canLocalMain: Boolean get() = DeviceCheck.canWriteMain(DeviceCheck.tier(deviceInfo), data.settings.localModel)
 
     /**
      * Provider order for a job: free on-device model first for the jobs it can handle, otherwise
@@ -434,14 +438,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         messages: List<ChatMessage>, summary: String, summarized: Int,
         save: (String, Int) -> Unit,
     ) {
-        if (!ContextWindow.needsSummary(messages.size, summarized)) return
-        val (chunk, newCount) = ContextWindow.toSummarize(messages, summarized)
+        if (!ContextWindow.needsSummary(messages.size, summarized, historyWindow)) return
+        val (chunk, newCount) = ContextWindow.toSummarize(messages, summarized, ContextWindow.keepFor(historyWindow))
         if (chunk.isEmpty()) return
         viewModelScope.launch {
             try {
                 val s = router(Role.UTILITY).complete(
                     ContextWindow.SUMMARY_SYSTEM,
-                    listOf(ChatMessage("user", ContextWindow.summaryPrompt(summary, chunk))), "low", 300,
+                    listOf(ChatMessage("user", ContextWindow.summaryPrompt(summary, chunk))), "low", 500,
                 )
                 save(s.trim(), newCount)
             } catch (_: Exception) { /* not critical: retried after the next message */ }
@@ -449,7 +453,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val maxTokens: Long get() = if (data.settings.dataSaver) 450 else 800
-    private val historyWindow: Int get() = if (data.settings.dataSaver) ContextWindow.KEEP else ContextWindow.TRIGGER
+    private val historyWindow: Int get() = if (data.settings.dataSaver) ContextWindow.SAVER_WINDOW else ContextWindow.TRIGGER
 
     // ---------------------------------------------------------------- on-device images
     var imageReady by mutableStateOf(ImageGen.ready(app))

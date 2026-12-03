@@ -69,13 +69,20 @@ object DeviceCheck {
         else -> Tier.LARGE
     }
 
-    /** Which jobs the phone can take over without hurting quality much. */
-    fun localRoles(t: Tier): Set<Role> = when (t) {
-        Tier.NONE -> emptySet()
-        Tier.SMALL -> setOf(Role.UTILITY)
-        Tier.MEDIUM -> setOf(Role.UTILITY, Role.HELPER)
-        Tier.LARGE -> setOf(Role.UTILITY, Role.HELPER)
+    /**
+     * Which jobs the phone can take over without hurting quality much. Summaries ARE the long-term
+     * memory, so a tiny model that garbles them makes every later reply forget things: a 0.8B model
+     * gets no job of its own (it stays a last-resort fallback when offline), helpers need the big one.
+     */
+    fun localRoles(t: Tier, model: String? = null): Set<Role> = when {
+        t == Tier.NONE || t == Tier.SMALL -> emptySet()
+        t == Tier.MEDIUM -> setOf(Role.UTILITY)
+        canWriteMain(t, model) -> setOf(Role.UTILITY, Role.HELPER)
+        else -> setOf(Role.UTILITY)
     }
+
+    /** Only Gemma E2B on a phone with ~8 GB is good enough for main replies; smaller ones lose the plot. */
+    fun canWriteMain(t: Tier, model: String?): Boolean = t == Tier.LARGE && model?.startsWith("gemma", ignoreCase = true) == true
 
     fun fits(p: LocalModelPreset, d: DeviceInfo, alreadyInstalled: Boolean = false): Boolean =
         d.arm64 && !d.lowRamDevice && d.totalRamGb >= p.minRamGb &&

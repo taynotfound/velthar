@@ -12,12 +12,20 @@ import app.velthar.data.ChatMessage
 object ContextWindow {
     const val KEEP = 10      // recent messages always sent word for word
     const val TRIGGER = 20   // summarise once this many unsummarised messages piled up
+    const val SAVER_WINDOW = 12  // data saver: fewer messages per request, summarised sooner
 
-    fun needsSummary(total: Int, summarized: Int) = total - summarized > TRIGGER
+    /**
+     * Summarise as soon as the unsummarised part no longer fits the [window] that gets sent –
+     * otherwise messages between the window and the summary fall into a gap and are simply forgotten.
+     */
+    fun needsSummary(total: Int, summarized: Int, window: Int = TRIGGER) = total - summarized > window
+
+    /** How many recent messages stay verbatim after a summary: half the window. */
+    fun keepFor(window: Int) = (window / 2).coerceIn(4, KEEP)
 
     /** Messages to fold into the summary and the new summarized count. */
-    fun toSummarize(messages: List<ChatMessage>, summarized: Int): Pair<List<ChatMessage>, Int> {
-        val end = (messages.size - KEEP).coerceAtLeast(summarized)
+    fun toSummarize(messages: List<ChatMessage>, summarized: Int, keep: Int = KEEP): Pair<List<ChatMessage>, Int> {
+        val end = (messages.size - keep).coerceAtLeast(summarized)
         return messages.subList(summarized.coerceAtMost(end), end) to end
     }
 
@@ -28,8 +36,14 @@ object ContextWindow {
     fun dynamic(summary: String, extra: String?): String? =
         listOfNotNull(summary.takeIf { it.isNotBlank() }?.let { "BISHER GESCHEHEN: $it" }, extra).joinToString(" | ").ifBlank { null }
 
-    val SUMMARY_SYSTEM get() = "Du fasst Rollenspiel-Verläufe zusammen. Schreibe auf ${Prompts.LANG} maximal 120 Wörter. " +
-        "Behalte nur Fakten, die später wichtig sind: Namen, Orte, Versprechen, Geheimnisse, Gegenstände, Beziehungsstand, offene Fragen. Keine Wertung, kein Stil."
+    /** Structured, cumulative memory instead of free prose: models keep lists far better than stories. */
+    val SUMMARY_SYSTEM get() = "Du führst das Gedächtnis eines Rollenspiels. Schreibe auf ${Prompts.LANG}, höchstens 220 Wörter, als knappe Stichpunkte unter genau diesen Überschriften:\n" +
+        "FAKTEN: Namen (exakt geschrieben), Orte, Gegenstände, wer was weiß.\n" +
+        "VERSPRECHEN: Abmachungen, Schulden, Verabredungen.\n" +
+        "BEZIEHUNG: Stand, Spitznamen, Insiderwitze, Streit.\n" +
+        "OFFEN: ungelöste Fragen, Pläne, Gefahren.\n" +
+        "ZULETZT: 1–2 Sätze, wo und wie die Szene gerade steht.\n" +
+        "Übernimm alles noch Gültige aus der bisherigen Zusammenfassung; streiche nur Erledigtes oder Widerlegtes. Erfinde nichts. Keine Wertung, kein Stil."
 
     fun summaryPrompt(oldSummary: String, msgs: List<ChatMessage>): String =
         (if (oldSummary.isNotBlank()) "Bisherige Zusammenfassung:\n$oldSummary\n\n" else "") +

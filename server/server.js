@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const ROOT = __dirname;
 
 // ------------------------------------------------------------------ config
@@ -25,11 +25,15 @@ const CFG = {
   openrouterKey: env('OPENROUTER_API_KEY', ''),
   defaultModel: env('DEFAULT_MODEL', 'openrouter/free'),
   helperModel: env('HELPER_MODEL', ''),                     // cheaper model for summaries/tags; empty = default
+  // Tried in order when the chosen model is down or rate-limited (OpenRouter's "models" routing).
+  // A fixed list keeps one voice per chat instead of openrouter/free picking a random model each turn.
+  fallbackModels: env('FALLBACK_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
   imageModel: env('IMAGE_MODEL', 'google/gemini-3.1-flash-image'),
   moderationModel: env('MODERATION_MODEL', ''),             // empty = default model
   freeOnly: env('FREE_ONLY', '1') !== '0',                  // only ever forward to free models (openrouter/free, *:free)
   geminiKey: env('GEMINI_API_KEY', ''),                     // backup when OpenRouter's free quota is used up
   geminiModel: env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+  geminiFallbackModel: env('GEMINI_FALLBACK_MODEL', ''),    // tried when GEMINI_MODEL's free quota is used up
   geminiUrl: env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
   adminToken: env('ADMIN_TOKEN', ''),
@@ -121,7 +125,7 @@ function deviceOf(req) {
 const isAdmin = req => CFG.adminToken && req.headers.authorization === 'Bearer ' + CFG.adminToken;
 
 // ------------------------------------------------------------------ AI proxy
-const allowedModels = () => [...new Set([CFG.defaultModel, CFG.helperModel, CFG.imageModel, ...CFG.extraModels].filter(Boolean))];
+const allowedModels = () => [...new Set([CFG.defaultModel, CFG.helperModel, CFG.imageModel, ...CFG.fallbackModels, ...CFG.extraModels].filter(Boolean))];
 const isFree = m => m === 'openrouter/free' || /:free$/.test(m || '');
 function pickModel(asked, wantsImage) {
   let m;
@@ -134,6 +138,11 @@ function pickModel(asked, wantsImage) {
 }
 const hasAi = () => !!(CFG.openrouterKey || CFG.geminiKey);
 
+/** The chosen model first, then the fallback chain (free ones only when FREE_ONLY); at most 3, OpenRouter's limit. */
+function modelChain(first) {
+  return [...new Set([first, ...CFG.fallbackModels])].filter(m => !CFG.freeOnly || isFree(m)).slice(0, 3);
+}
+
 // Some free models only work with reasoning on: ask without it first, retry with hidden reasoning if refused.
 async function openrouter(body) {
   let r = await openrouterOnce(body);
@@ -143,14 +152,24 @@ async function openrouter(body) {
   return r;
 }
 
-async function gemini(body) {
+async function geminiOnce(model, body) {
   const r = await fetch(CFG.geminiUrl, {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + CFG.geminiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: CFG.geminiModel, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature }),
+    body: JSON.stringify({ model, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature }),
     signal: AbortSignal.timeout(120_000),
   });
   return { status: r.status, text: await r.text() };
+}
+
+/** Gemini's free tier; the fallback model steps in when the first one's daily quota is gone. */
+async function gemini(body) {
+  const r = await geminiOnce(CFG.geminiModel, body);
+  if (r.status !== 200 && CFG.geminiFallbackModel && CFG.geminiFallbackModel !== CFG.geminiModel) {
+    const f = await geminiOnce(CFG.geminiFallbackModel, body).catch(() => null);
+    if (f && f.status === 200) return f;
+  }
+  return r;
 }
 
 /** OpenRouter first; Gemini's free tier when OpenRouter is missing, out of quota or down. Text only. */
@@ -206,7 +225,11 @@ async function chat(req, res) {
     temperature: typeof body.temperature === 'number' ? Math.max(0, Math.min(body.temperature, 1.5)) : 0.85,
   };
   if (wantsImage) { out.modalities = ['image', 'text']; if (body.image_config) out.image_config = body.image_config; }
-  else out.reasoning = { enabled: false, exclude: true };
+  else {
+    out.reasoning = { enabled: false, exclude: true };
+    const chain = modelChain(model);
+    if (chain.length > 1) out.models = chain;
+  }
   const r = wantsImage ? await openrouter(out) : await complete(out);
   res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(r.text);
@@ -233,6 +256,7 @@ async function aiModeration(text) {
   try {
     const r = await complete({
       model: pickModel(CFG.moderationModel || CFG.defaultModel, false),
+      models: modelChain(pickModel(CFG.moderationModel || CFG.defaultModel, false)),
       max_tokens: 120, temperature: 0,
       reasoning: { enabled: false, exclude: true },
       messages: [

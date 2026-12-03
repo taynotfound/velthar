@@ -241,8 +241,8 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         ExpandableSection(tr("Für Fortgeschrittene: eigenes KI-Konto", "Advanced: your own AI account"), tr("Brauchst du nicht – die App läuft schon. Nur falls dir das Tageslimit nicht reicht.", "You don't need this – the app already works. Only if the daily limit isn't enough.")) {
             OpenRouterQuickSetup(vm)
         }
-        if (vm.deviceTier != Tier.NONE) {
-            SwitchRow(tr("Hauptantworten auf dem Handy statt in der Cloud (gratis, aber schwächer)", "Main replies on the phone instead of the cloud (free, but weaker)"), vm.data.settings.localMain) { v ->
+        if (vm.deviceTier == Tier.LARGE) {
+            SwitchRow(tr("Offline-Modus: Hauptantworten auf dem Handy (gratis, aber deutlich schwächer)", "Offline mode: main replies on the phone (free, but clearly weaker)"), vm.data.settings.localMain) { v ->
                 vm.updateSettings { it.copy(localMain = v) }
             }
         }

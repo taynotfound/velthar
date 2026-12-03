@@ -243,6 +243,9 @@ private fun LocalModelSetup(vm: AppViewModel) {
     TextButton({ picker.launch(arrayOf("*/*")) }) { Text(tr("Eigene .litertlm-Datei importieren", "Import your own .litertlm file")) }
     SwitchRow(tr("Grafikchip (GPU) nutzen – schneller, nicht auf jedem Handy", "Use graphics chip (GPU) – faster, not on every phone"), vm.data.settings.localGpu) { vm.setLocalGpu(it) }
     ImageModelSetup(vm)
-    if (vm.deviceTier == Tier.LARGE || vm.data.settings.localMain)
-        SwitchRow(tr("Auch Hauptantworten auf dem Handy (gratis, aber schwächer als Cloud)", "Main replies on the phone too (free, but weaker than cloud)"), vm.data.settings.localMain) { v -> vm.updateSettings { it.copy(localMain = v) } }
+    if (vm.canLocalMain)
+        SwitchRow(tr("Offline-Modus: Hauptantworten auf dem Handy (gratis, aber deutlich schwächer als Cloud)", "Offline mode: main replies on the phone (free, but clearly weaker than cloud)"), vm.data.settings.localMain) { v -> vm.updateSettings { it.copy(localMain = v) } }
+    else if (vm.deviceTier != Tier.NONE)
+        Text(tr("Hauptantworten auf dem Handy gehen nur mit Gemma 4 E2B auf Handys mit ca. 8 GB RAM – kleinere Modelle verlieren den Faden.", "Main replies on the phone need Gemma 4 E2B on a phone with about 8 GB RAM – smaller models lose the plot."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

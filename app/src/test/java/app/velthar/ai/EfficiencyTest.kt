@@ -28,8 +28,16 @@ class EfficiencyTest {
         // not enough storage for the big one → falls back to a smaller model
         assertEquals("Qwen3.5-2B_int8.litertlm", DeviceCheck.recommended(dev(7.3, free = 2.8))?.file)
         assertNull(DeviceCheck.recommended(dev(7.3, free = 1.0)))
-        assertTrue(Role.MAIN !in DeviceCheck.localRoles(Tier.LARGE))
-        assertEquals(setOf(Role.UTILITY), DeviceCheck.localRoles(Tier.SMALL))
+        assertTrue(Role.MAIN !in DeviceCheck.localRoles(Tier.LARGE, "gemma-4-E2B-it.litertlm"))
+        // a tiny model would garble the summaries (= memory): no jobs of its own
+        assertEquals(emptySet<Role>(), DeviceCheck.localRoles(Tier.SMALL, "Qwen3.5-0.8B_int8.litertlm"))
+        assertEquals(setOf(Role.UTILITY), DeviceCheck.localRoles(Tier.MEDIUM, "Qwen3.5-2B_int8.litertlm"))
+        assertEquals(setOf(Role.UTILITY), DeviceCheck.localRoles(Tier.LARGE, "Qwen3.5-2B_int8.litertlm"))
+        assertEquals(setOf(Role.UTILITY, Role.HELPER), DeviceCheck.localRoles(Tier.LARGE, "gemma-4-E2B-it.litertlm"))
+        // main replies on the phone: only Gemma on a big phone
+        assertTrue(DeviceCheck.canWriteMain(Tier.LARGE, "gemma-4-E2B-it.litertlm"))
+        assertFalse(DeviceCheck.canWriteMain(Tier.MEDIUM, "gemma-4-E2B-it.litertlm"))
+        assertFalse(DeviceCheck.canWriteMain(Tier.LARGE, "Qwen3.5-2B_int8.litertlm"))
     }
 
     @Test fun rollingSummaryWindow() {
@@ -42,6 +50,20 @@ class EfficiencyTest {
         assertEquals(10, ContextWindow.window(msgs, n, 20).size)
         assertEquals("BISHER GESCHEHEN: x | y", ContextWindow.dynamic("x", "y"))
         assertNull(ContextWindow.dynamic("", null))
+    }
+
+    /** Data saver used to send 10 messages but summarise only after 20: messages in between were forgotten. */
+    @Test fun dataSaverLeavesNoGap() {
+        val w = ContextWindow.SAVER_WINDOW
+        val keep = ContextWindow.keepFor(w)
+        var summarized = 0
+        for (total in 1..60) {
+            val msgs = (1..total).map { ChatMessage("user", "m$it") }
+            if (ContextWindow.needsSummary(total, summarized, w)) summarized = ContextWindow.toSummarize(msgs, summarized, keep).second
+            val sent = ContextWindow.window(msgs, summarized, w)
+            // everything not in the summary is in the window
+            assertEquals("gap at $total", total - summarized, sent.size)
+        }
     }
 
     private class Fake(override val id: String, val fail: LlmException? = null) : LlmProvider {

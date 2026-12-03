@@ -164,6 +164,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var showBag by remember { mutableStateOf(false) }
     var showAlarms by remember { mutableStateOf(false) }
     if (showAlarms) AlarmDialog(vm, c) { showAlarms = false }
+    var showReset by remember { mutableStateOf(false) }
+    if (showReset) ResetCompanionDialog(vm, id) { showReset = false }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
     DisposableEffect(Unit) { vm.focus = id; onDispose { if (vm.focus == id) vm.focus = null; vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
@@ -195,6 +197,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
+                DropdownMenuItem({ Text(tr("Ganz von vorn (alles vergessen)", "Start over (forget everything)"), color = MaterialTheme.colorScheme.error) }, { menu = false; showReset = true },
+                    leadingIcon = { Icon(Icons.Default.RestartAlt, null, tint = MaterialTheme.colorScheme.error) })
             }
         }
     }, titleIcon = {

@@ -107,6 +107,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     var recap by remember { mutableStateOf(System.currentTimeMillis() - s.lastPlayed > 12 * 3_600_000L && s.messages.size > 2) }
     LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
 
+    var showRestart by remember { mutableStateOf(false) }
+    if (showRestart) RestartStoryDialog(vm, id) { showRestart = false }
     Scaffolded(s.title, back, actions = {
         IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
         IconButton({ showBag = true }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
@@ -121,6 +123,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
                     menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")
                 }, leadingIcon = { Icon(Icons.Default.Share, null) })
+                DropdownMenuItem({ Text(tr("Von vorn beginnen", "Start over"), color = MaterialTheme.colorScheme.error) }, { menu = false; showRestart = true },
+                    leadingIcon = { Icon(Icons.Default.RestartAlt, null, tint = MaterialTheme.colorScheme.error) })
             }
         }
     }, bottom = {

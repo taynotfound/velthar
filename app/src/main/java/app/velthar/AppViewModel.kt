@@ -117,6 +117,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         startNext()
     }
 
+    /** Drops the queued or running reply for one chat/story (a reset must not get an old answer written into it). */
+    fun cancelFor(key: String) {
+        if (aiQueue.removeAll { it.key == key }) waitingFor = aiQueue.mapNotNull { it.key }
+        if (runningKey == key) cancelAi()
+    }
+
     val profile: Profile
         get() = data.profiles.firstOrNull { it.id == data.activeProfileId } ?: data.profiles.first()
 
@@ -1174,6 +1180,71 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     fun clearChat(charId: String) = saveChat(PrivateChat(charId))
+
+    /**
+     * "Neu anfangen": as if you'd just met. Chat, summary, affection (back to where your shared history starts it),
+     * milestones, memories, what they know about you, their life log – and what others heard from them about it.
+     * [resetBag]: their bag back to the starting items. [dropGifts]: gifts from them leave your bag as well.
+     */
+    fun resetCompanion(charId: String, resetBag: Boolean = true, dropGifts: Boolean = false, quiet: Boolean = false) {
+        val c = character(charId) ?: return
+        stopSpeaking()
+        cancelFor(charId)
+        val first = c.name.substringBefore(' ')
+        val start = if (c.metIn != null) 5 else Origins.startAffection(c.categories[Origins.RELATION].orEmpty(), c.categories[Origins.ORIGIN].orEmpty())
+        val gifts = if (dropGifts) profile.itemNotes.filterValues { it.startsWith(tr("von $first ", "from $first ")) }.keys else emptySet()
+        updateProfile { p -> p.copy(
+            chats = p.chats.filterNot { it.characterId == charId },
+            inventory = if (gifts.isEmpty()) p.inventory else p.bag.filterNot { it in gifts },
+            itemNotes = p.itemNotes - gifts,
+            characters = p.characters.map { ch ->
+                if (ch.id == charId) ch.copy(
+                    affection = start, memories = emptyList(), playerFacts = emptyList(), lifeLog = emptyList(), nextNudge = "",
+                    milestones = ch.milestones.filter { c.metIn != null && it.startsWith(tr("Kennengelernt", "Met in")) },
+                    inventory = if (resetBag) null else ch.inventory, itemNotes = if (resetBag) emptyMap() else ch.itemNotes,
+                ) else ch.copy(lifeLog = ch.lifeLog.filterNot { it.by.equals(first, true) })
+            },
+        ) }
+        if (!quiet) celebrate("🌱", tr("$first und du – ganz von vorn", "$first and you – a fresh start"))
+    }
+
+    /**
+     * Plays a story again from the first scene: text, state, gold and quests go; what it did to your companions
+     * (heart changes, milestones from this story) is taken back. [forgetMet]: people you met in it leave again.
+     * Skill levels and the village stay.
+     */
+    fun restartStory(storyId: String, forgetMet: Boolean = false, quiet: Boolean = false) {
+        val s = story(storyId) ?: return
+        stopSpeaking()
+        cancelFor("story:$storyId")
+        val metHere = if (forgetMet) profile.characters.filter { it.metIn == s.title }.map { it.id }.toSet() else emptySet()
+        val storyMilestones = s.messages.mapNotNull { it.milestone }
+        updateProfile { p -> p.copy(
+            stories = p.stories.map { if (it.id == storyId) Story(id = it.id, title = it.title, worldId = it.worldId, genre = it.genre,
+                companionIds = it.companionIds.filterNot { c -> c in metHere }, villageId = it.villageId, hook = it.hook,
+                userCreated = it.userCreated, templateId = it.templateId, tags = it.tags) else it },
+            chats = p.chats.filterNot { it.characterId in metHere },
+            unlocks = p.unlocks - p.characters.filter { it.id in metHere }.mapNotNull { it.fromTemplate?.let(Templates::unlockKey) }.toSet(),
+            characters = p.characters.filterNot { it.id in metHere }.map { ch ->
+                if (ch.id !in s.companionIds) return@map ch
+                val short = ch.name.substringBefore(' ')
+                fun mine(k: String) = k.equals(ch.name, true) || k.equals(short, true)
+                val bond = s.messages.sumOf { m -> m.bond.entries.filter { mine(it.key) }.sumOf { it.value } }
+                val gone = storyMilestones.filter { mine(it.substringBefore(':').trim()) }.map { it.substringAfter(':').trim() }
+                ch.copy(affection = (ch.affection - bond).coerceIn(-100, 100), milestones = ch.milestones.filterNot { m -> gone.any { it.equals(m, true) } })
+            },
+        ) }
+        if (!quiet) celebrate("📖", tr("»${s.title}« beginnt von vorn", "\"${s.title}\" starts over"))
+    }
+
+    /** Testing: every companion and story back to the start. Characters, worlds, settings, keys and coins stay. */
+    fun resetAllProgress() {
+        stopSpeaking()
+        profile.characters.filter { !it.isPlayer }.forEach { resetCompanion(it.id, resetBag = true, quiet = true) }
+        profile.stories.forEach { restartStory(it.id, quiet = true) }
+        updateProfile { p -> p.copy(groups = p.groups.map { it.copy(messages = emptyList(), summary = "", summarizedCount = 0) }) }
+        celebrate("🌱", tr("Alles auf Anfang", "Everything back to the start"), big = true)
+    }
 
     // ---------------------------------------------------------------- campfire (group chat)
     fun group(id: String) = profile.groups.firstOrNull { it.id == id }

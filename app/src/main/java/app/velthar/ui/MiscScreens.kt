@@ -239,6 +239,13 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SwitchRow(tr("Farben vom Hintergrundbild (Material You)", "Colours from the wallpaper (Material You)"), s.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
             Text(tr("Textgröße", "Text size"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
             ChoiceGroup(listOf(0.9f to "A−", 1f to "A", 1.15f to "A+", 1.3f to "A++"), s.textScale, { v -> vm.updateSettings { it.copy(textScale = v) } })
+            SectionTitle(tr("Neu anfangen", "Start over"))
+            var resetAll by remember { mutableStateOf(false) }
+            Text(tr("Alle Chats und Storys auf Anfang – zum Testen oder für einen frischen Start. Einzelne Chats und Storys setzt du über ihr ⋮-Menü zurück.",
+                "Every chat and story back to the start – for testing or a fresh start. Single chats and stories reset from their ⋮ menu."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton({ resetAll = true }, Modifier.padding(top = 6.dp)) { Text(tr("Alles auf Anfang …", "Everything back to the start …"), color = MaterialTheme.colorScheme.error) }
+            if (resetAll) ResetAllDialog(vm) { resetAll = false }
             SectionTitle(tr("Sicherung", "Backup"))
             val saveLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { vm.exportBackup(it) } }
             val loadLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackup(it) } }

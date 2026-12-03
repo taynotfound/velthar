@@ -141,6 +141,16 @@ class ScreenshotTest {
         app.velthar.ai.Speech.stop()
     }
 
+    @Test fun resetDialog() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0])
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { ResetCompanionDialog(vm, c.id) {} } } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/33_reset_dialog.png")
+    }
+
     /** A gradient test bitmap standing in for a generated image. */
     private fun fakeImage(vm: AppViewModel, hue: Float): String {
         val bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)

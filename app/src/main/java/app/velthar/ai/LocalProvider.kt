@@ -42,30 +42,37 @@ class LocalProvider(private val context: Context, private val modelFile: String?
                 ?: throw LlmException("$label: " + tr("kein Modell geladen", "no model loaded"), retryable = true)
             lock.withLock {
                 val engine = engineFor(file.absolutePath)
-                // Small on-device context: only the most recent turns and a bounded system prompt.
-                val turns = normalizeTurns(history.takeLast(6), dynamicContext)
-                // Fit by sections: optional craft goes first, content rules and the format are never cut.
-                val sys = PromptFit.fit(system, 6000) +
-                    if (file.name.startsWith("Qwen", true)) "\n/no_think" else ""   // Qwen's switch to skip its thinking phase
-                val initial = turns.dropLast(1).map { (role, text) -> if (role == "user") Message.user(text) else Message.model(text) }
-                val conv = engine.createConversation(
-                    ConversationConfig(
-                        systemInstruction = Contents.of(sys),
-                        initialMessages = initial,
-                        samplerConfig = SamplerConfig(40, 0.9, 0.7, 0),   // small models loop or smear words when sampled hotter
-                        maxOutputToken = maxTokens.toInt().coerceAtMost(1024),
-                    )
-                )
-                try {
-                    val reply = conv.sendMessage(turns.last().second)
-                    stripReasoning(reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
-                        .ifBlank { throw LlmException("$label: " + tr("leere Antwort", "empty reply"), retryable = true) }
-                } catch (e: LlmException) { throw e
-                } catch (e: Exception) {
-                    throw LlmException("$label: ${e.message}", retryable = true)
-                } finally { conv.close() }
+                val maxOut = LocalBudget.maxOut(maxTokens)
+                // Prompt + history + reply must fit the model's context: overflowing it makes small models babble.
+                val (fitSys, turns) = LocalBudget.fit(system, normalizeTurns(history.takeLast(6), dynamicContext), maxOut)
+                val sys = fitSys + if (file.name.startsWith("Qwen", true)) "\n/no_think" else ""   // Qwen's switch to skip its thinking phase
+                val first = run(engine, sys, turns, SamplerConfig(40, 0.9, 0.7, 0), maxOut)   // hotter sampling makes small models smear words
+                if (!Degenerate.isBroken(first)) return@withLock first
+                // Fell into a loop ("e ee eee …"): once more, cooler and with less history to get lost in.
+                // If that is broken too, the router notices, keeps the clean start and asks the next provider.
+                run(engine, sys, LocalBudget.lastTurns(turns, 3), SamplerConfig(20, 0.8, 0.4, 1), maxOut)
             }
         }
+
+    private fun run(engine: Engine, sys: String, turns: List<Pair<String, String>>, sampler: SamplerConfig, maxOut: Int): String {
+        val initial = turns.dropLast(1).map { (role, text) -> if (role == "user") Message.user(text) else Message.model(text) }
+        val conv = engine.createConversation(
+            ConversationConfig(
+                systemInstruction = Contents.of(sys),
+                initialMessages = initial,
+                samplerConfig = sampler,
+                maxOutputToken = maxOut,
+            )
+        )
+        return try {
+            val reply = conv.sendMessage(turns.last().second)
+            stripReasoning(reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text })
+                .ifBlank { throw LlmException("$label: " + tr("leere Antwort", "empty reply"), retryable = true) }
+        } catch (e: LlmException) { throw e
+        } catch (e: Exception) {
+            throw LlmException("$label: ${e.message}", retryable = true)
+        } finally { conv.close() }
+    }
 
     /** Load the model into memory ahead of time so the first reply is not slow. */
     suspend fun warmUp() = withContext(Dispatchers.Default) {
@@ -97,6 +104,46 @@ class LocalProvider(private val context: Context, private val modelFile: String?
         private val lock = Mutex()
         @Volatile private var cached: Pair<String, Engine>? = null
         fun release() { cached?.second?.close(); cached = null }
+    }
+}
+
+/**
+ * The on-device engine has a 4096-token window for prompt, history AND reply together. German runs
+ * about 3 characters per token, so the prompt is cut to fit – an overflowing context is the classic
+ * cause of small models producing gibberish.
+ */
+object LocalBudget {
+    const val CONTEXT_TOKENS = 4096
+    private const val CHARS_PER_TOKEN = 3
+    private const val SAFETY_TOKENS = 200
+
+    fun maxOut(asked: Long) = asked.toInt().coerceIn(64, 768)
+
+    /** System prompt (at most ~55 % of the room) and the newest turns that still fit; always starts with a user turn. */
+    fun fit(system: String, turns: List<Pair<String, String>>, maxOut: Int): Pair<String, List<Pair<String, String>>> {
+        val budget = (CONTEXT_TOKENS - maxOut - SAFETY_TOKENS) * CHARS_PER_TOKEN
+        val sys = PromptFit.fit(system, minOf(6000, budget * 55 / 100)).let { if (it.length > budget * 55 / 100) it.take(budget * 55 / 100) else it }
+        var left = budget - sys.length
+        val kept = ArrayDeque<Pair<String, String>>()
+        for (i in turns.indices.reversed()) {
+            val (role, text) = turns[i]
+            if (i == turns.lastIndex) {
+                // The current turn always goes in; a long summary in front of it is shortened from the start.
+                val t = if (text.length > left) text.takeLast(left.coerceAtLeast(400)) else text
+                kept.addFirst(role to t); left -= t.length
+            } else {
+                if (text.length > left) break
+                kept.addFirst(role to text); left -= text.length
+            }
+        }
+        while (kept.size > 1 && kept.first().first != "user") kept.removeFirst()
+        return sys to kept.toList()
+    }
+
+    fun lastTurns(turns: List<Pair<String, String>>, n: Int): List<Pair<String, String>> {
+        val tail = turns.takeLast(n).toMutableList()
+        while (tail.size > 1 && tail.first().first != "user") tail.removeAt(0)
+        return tail
     }
 }
 

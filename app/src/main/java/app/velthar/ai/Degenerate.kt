@@ -33,13 +33,13 @@ object Degenerate {
         val ws = matches.map { it.value.lowercase() }
         val start = (0..(ws.size - 12).coerceAtLeast(-1)).firstOrNull { windowBad(ws.subList(it, minOf(ws.size, it + 16))) } ?: return text
         // Loops start a few words before they become obvious: step back, then to the last finished sentence.
-        val cut = text.substring(0, matches[(start - 8).coerceAtLeast(0)].range.first)
+        val cut = text.substring(0, matches[(start - 4).coerceAtLeast(0)].range.first)
         var end = cut.indexOfLast { it in ".!?…" }
         if (end < 0) return null
         while (end + 1 < cut.length && cut[end + 1] in "\"“”»*") end++
         val clean = cut.substring(0, end + 1).trim()
-        // An unclosed *action* would swallow everything after it in the chat bubble.
-        val fixed = if (clean.count { it == '*' } % 2 == 1) clean.substring(0, clean.lastIndexOf('*')).trim() else clean
+        // Cut inside an *action*: close it, or it would swallow everything after it in the chat bubble.
+        val fixed = if (clean.count { it == '*' } % 2 == 1) "$clean*" else clean
         return fixed.takeIf { it.length >= minChars && !isBroken(it) }
     }
 }

@@ -1088,6 +1088,28 @@ ${Prompts.contentRules(profile.filters)}
         replyAsCompanion(undone, history, history.lastOrNull { it.role == "user" }?.text.orEmpty())
     }
 
+    // ---------------------------------------------------------------- songs (musicians compose, the app plays them in 8-bit)
+    private val ASKS_SONG = Regex("\\b(lied|song|sing|spiel (mir|uns|was|etwas)|play (me|us|something)|melodie|ballade|komponier|compose)", RegexOption.IGNORE_CASE)
+
+    /** The song in a musician's reply – or, when the player asked for one and the model forgot the tag, one made from the mood. */
+    private fun songFrom(c: Character, parsed: app.velthar.ai.Parsed, userText: String): app.velthar.data.Song? {
+        if (!app.velthar.ai.Chiptune.canCompose(c)) return null
+        val raw = parsed.song ?: if (ASKS_SONG.containsMatchIn(userText)) app.velthar.data.Song(
+            title = tr("Lied für ${playerName ?: "dich"}", "Song for ${playerName ?: "you"}"),
+            mood = app.velthar.ai.MusicSynth.moodOf(userText + " " + parsed.text).name, situation = userText.take(160)) else return null
+        return app.velthar.ai.Chiptune.normalize(raw.copy(by = c.id, byName = c.name, situation = raw.situation.ifBlank { userText.take(160) }))
+    }
+
+    fun songsBy(charId: String) = profile.songs.filter { it.by == charId }
+    fun song(id: String?) = id?.let { i -> profile.songs.firstOrNull { it.id == i } }
+    fun deleteSong(id: String) {
+        if (app.velthar.ai.SongPlayer.playing == id) app.velthar.ai.SongPlayer.stop()
+        updateProfile { p -> p.copy(songs = p.songs.filter { it.id != id }) }
+    }
+    /** "Spiel mir ein neues Lied" from the menu: an ordinary message, so it fits the conversation. */
+    fun requestSong(charId: String) = sendToCompanion(charId, tr("*setzt sich zu dir* Spielst du mir ein neues Lied? Eins über das, was uns gerade beschäftigt.",
+        "*sits down next to you* Will you play me a new song? One about what's on our minds right now."))
+
     private fun replyAsCompanion(c: Character, history: List<ChatMessage>, userText: String, nudge: ChatMessage? = null) {
         val charId = c.id
         val chat = chatFor(charId)
@@ -1128,9 +1150,10 @@ ${Prompts.contentRules(profile.filters)}
                 val meLost = myAfter?.let { Items.removed(myBefore, it) }.orEmpty()
                 val known = character(charId)?.milestones.orEmpty()
                 val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
+                val song = songFrom(c, parsed, userText)
                 val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
                     gained = gained, lost = after?.let { Items.removed(before, it) }.orEmpty(),
-                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta)
+                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id)
                 // Where items came from, so gifts carry their story.
                 val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
                 val first = c.name.substringBefore(' ')
@@ -1148,6 +1171,7 @@ ${Prompts.contentRules(profile.filters)}
                 val newAffection = (oldAffection + parsed.affectionDelta).coerceIn(-100, 100)
                 updateProfile { p ->
                     gainXp(p, 2).copy(
+                        songs = (p.songs + listOfNotNull(song)).takeLast(60),
                         inventory = myAfter ?: p.inventory,
                         // Notes only for things still in the bag, so the save doesn't grow forever.
                         itemNotes = Items.carryNotes(p.itemNotes, myAfter ?: p.bag) + myNotes,

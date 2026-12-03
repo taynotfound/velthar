@@ -73,8 +73,8 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else @Suppress("DEPRECATION") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     }
-    override fun onStart() { super.onStart(); app.velthar.notify.AppVisibility.foreground = true; vm.refreshNotificationPermission(); vm.onResume(); app.velthar.ai.Music.resume() }
-    override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; vm.flush(); app.velthar.ai.Music.pause(); super.onStop() }
+    override fun onStart() { super.onStart(); app.velthar.notify.AppVisibility.foreground = true; vm.refreshNotificationPermission(); vm.onResume(); if (app.velthar.ai.SongPlayer.playing == null) app.velthar.ai.Music.resume() }
+    override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; vm.flush(); app.velthar.ai.Music.pause(); app.velthar.ai.SongPlayer.pause(); super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

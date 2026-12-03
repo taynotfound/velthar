@@ -69,9 +69,20 @@ data class Parsed(
     val rep: Map<String, Int> = emptyMap(),                           // story: reputation changes
     val ideas: List<String> = emptyList(),                            // companion chat: quick replies for the player
     val lived: String? = null,                                        // companion chat: what they did while the player was away
+    val song: app.velthar.data.Song? = null,                          // companion chat: a song the musician just wrote
 )
 
 object OutputParser {
+    /** `{"title":…, "mood":…, "tempo":…, "minor":…, "motif":[…], "lyrics":…}` – lenient: anything missing is filled in. */
+    fun songOf(body: String): app.velthar.data.Song? = runCatching {
+        val o = json.parseToJsonElement(body.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()).jsonObject
+        fun str(k: String) = o[k]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        val title = str("title").trim('"', '„', '“').take(60).ifBlank { return@runCatching null }
+        app.velthar.data.Song(title = title, mood = str("mood").uppercase(), tempo = str("tempo").toIntOrNull() ?: 0,
+            minor = str("minor").equals("true", true), lyrics = str("lyrics").replace("\\n", "\n").take(800), situation = str("about").take(200),
+            motif = (o["motif"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonPrimitive.contentOrNull?.toIntOrNull()?.coerceIn(-7, 14) }?.take(16).orEmpty())
+    }.getOrNull()
+
     /** After tags are cut out: no lone "*" lines, no gaps of blank lines, balanced *actions*, no markdown. */
     fun tidy(text: String): String {
         var t = text
@@ -110,7 +121,7 @@ object OutputParser {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private val LINE_TAGS = setOf("thoughts", "affection", "fact", "later", "milestone", "src", "ideas", "lived")   // thoughts: 1–2 sentences, never the whole reply
-    private val BLOCK_TAGS = setOf("inventory", "player_inventory", "state")
+    private val BLOCK_TAGS = setOf("inventory", "player_inventory", "state", "song")
     private val ANY_OPEN = Regex("<(${(LINE_TAGS + BLOCK_TAGS).joinToString("|")})>", RegexOption.IGNORE_CASE)
 
     /**
@@ -176,6 +187,8 @@ object OutputParser {
         s = s.replace(Regex("<later>.*?</later>", RegexOption.DOT_MATCHES_ALL), "")
         val lived = Regex("<lived>(.*?)</lived>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.trim('"', '„', '“')?.takeIf { it.length in 8..300 }
         s = s.replace(Regex("<lived>.*?</lived>", RegexOption.DOT_MATCHES_ALL), "")
+        val song = Regex("<song>(.*?)</song>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let(::songOf)
+        s = s.replace(Regex("<song>.*?</song>", RegexOption.DOT_MATCHES_ALL), "")
         val ideas = Regex("<ideas>(.*?)</ideas>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)
             ?.split('|', '\n')?.map { it.trim().trim('-', '"', '„', '“', ' ').removePrefix("1.").removePrefix("2.").removePrefix("3.").trim() }
             ?.filter { it.isNotEmpty() && it.length <= 80 }?.distinct()?.take(3).orEmpty()
@@ -231,9 +244,9 @@ object OutputParser {
 
         // Cut off by the token limit or sloppy small models: never show raw tags.
         s = s.replace(Regex("<thoughts>", RegexOption.IGNORE_CASE), "")                     // unclosed thoughts: keep the reply
-        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
+        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
         s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
-        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
+        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
         val options = mutableListOf<String>()
         // "OPTION: …" lines – also "Option 1: …", "OPTIONEN:" headers and "**Option:**".
@@ -265,7 +278,7 @@ object OutputParser {
                 lines = tail.dropLast(block.size) + lines.drop(tail.size)
             }
         }
-        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived)
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song)
     }
 }
 

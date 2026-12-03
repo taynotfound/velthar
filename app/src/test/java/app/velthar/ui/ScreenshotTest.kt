@@ -141,6 +141,22 @@ class ScreenshotTest {
         app.velthar.ai.Speech.stop()
     }
 
+    @Test fun songInChat() {
+        val vm = vm()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS.first { it.id == "juna" })
+        val song = app.velthar.ai.Chiptune.normalize(app.velthar.data.Song(title = "Lied vom Hafen", by = c.id, byName = c.name, mood = "SAD",
+            lyrics = "Die Segel gehn, und du bleibst hier –\nnimm dieses Lied als Licht mit dir."))
+        vm.updateProfile { p -> p.copy(songs = listOf(song), chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+            app.velthar.data.ChatMessage("user", "Spielst du mir was?", time = 1_000),
+            app.velthar.data.ChatMessage("assistant", "*Juna stimmt die Laute, lächelt schief und beginnt leise zu spielen.* Das hier hab ich heute Nacht geschrieben. Für dich.", null, c.name, song = song.id, time = 2_000),
+        )))) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { ChatScreen(vm, c.id, {}, {}) } } }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/34_song_in_chat.png")
+    }
+
     @Test fun resetDialog() {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }

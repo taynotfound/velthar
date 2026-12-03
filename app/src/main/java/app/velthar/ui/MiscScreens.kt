@@ -268,6 +268,7 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             }
             SwitchRow(tr("Leichtes Vibrieren bei schönen Momenten", "Light vibration for good moments"), s.haptics) { v -> vm.updateSettings { it.copy(haptics = v) } }
             SwitchRow(tr("Antworten automatisch vorlesen", "Read replies aloud automatically"), s.autoRead) { v -> vm.updateSettings { it.copy(autoRead = v) } }
+            SwitchRow(tr("Neue Lieder sofort abspielen", "Play new songs right away"), s.autoPlaySongs) { v -> vm.updateSettings { it.copy(autoPlaySongs = v) } }
             VoiceSetup(vm)
             val ctx = androidx.compose.ui.platform.LocalContext.current
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

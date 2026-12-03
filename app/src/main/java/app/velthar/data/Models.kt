@@ -76,6 +76,27 @@ data class Character(
     val lifeLog: List<LifeEntry> = emptyList(),        // what they lived through while you were away (newest last)
 )
 
+/**
+ * A song a musician companion composed. Only the recipe is stored – the 8-bit audio is rendered from it on
+ * demand (Chiptune), the same every time, so a save stays small however many songs there are.
+ */
+@Serializable
+data class Song(
+    val id: String = newId(),
+    val title: String = "",
+    val by: String = "",                  // character id
+    val byName: String = "",
+    val mood: String = "CALM",            // Mood name
+    val tempo: Int = 120,                 // beats per minute
+    val minor: Boolean = false,
+    val root: Int = 0,                    // key: semitones above C
+    val motif: List<Int?> = emptyList(),  // 8 eighth notes as scale steps over the chord (null = rest)
+    val lyrics: String = "",
+    val situation: String = "",           // what it is about (shown in the list)
+    val seed: Int = 0,
+    val created: Long = System.currentTimeMillis(),
+)
+
 /** Eigenleben: one thing a companion did while the player was away – told by [by], maybe together with others. */
 @Serializable
 data class LifeEntry(
@@ -113,6 +134,7 @@ data class ChatMessage(
     val xpStale: List<String> = emptyList(),   // story: skills practised again without learning anything new
     val rep: Map<String, Int> = emptyMap(),    // story: reputation changes this turn
     val affection: Int = 0,                    // companion chat: how this reply changed affection (shown as a little heart)
+    val song: String? = null,                  // companion chat: id of a song played with this reply
 )
 
 @Serializable
@@ -250,6 +272,7 @@ data class Profile(
     val streak: Int = 0,                     // days in a row in Velthar (one forgiven gap per week)
     val graceWeek: Long = -1,                // week in which the forgiven gap was used
     val lastGift: String = "",               // today's companion gift, shown once on the home screen
+    val songs: List<Song> = emptyList(),     // songs musician companions composed for you
     val groups: List<GroupChat> = emptyList(),
     val itemImages: Map<String, String> = emptyMap(),  // item base name (lowercase) -> painted picture file
 ) {
@@ -296,6 +319,7 @@ data class AppSettings(
     val language: String = "de",                       // de | en (UI and AI replies)
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best
     val autoRead: Boolean = false,
+    val autoPlaySongs: Boolean = true,       // a new song starts playing when it arrives in the open chat
     val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | natural | phone
     val music: Boolean = true,                         // generative background music that follows the scene (menus too)
     val sfx: Boolean = true,                           // little sounds for sending, replies, hearts, coins, milestones

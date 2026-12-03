@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the folder where in-app updates are downloaded is shared with the installer. -->
+<!-- Shared with other apps: in-app update APKs (for the installer) and songs the player shares. -->
 <paths>
     <external-files-path name="updates" path="Download/" />
+    <cache-path name="songs" path="songs/" />
 </paths>

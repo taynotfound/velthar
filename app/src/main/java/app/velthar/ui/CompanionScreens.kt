@@ -166,6 +166,11 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     if (showAlarms) AlarmDialog(vm, c) { showAlarms = false }
     var showReset by remember { mutableStateOf(false) }
     if (showReset) ResetCompanionDialog(vm, id) { showReset = false }
+    var showSongs by remember { mutableStateOf(false) }
+    if (showSongs) SongsSheet(vm, c) { showSongs = false }
+    // A song that just arrived plays by itself (once); older ones wait for a tap.
+    val newest = chat.messages.lastOrNull()?.takeIf { it.song != null && System.currentTimeMillis() - it.time < 60_000 }
+    LaunchedEffect(newest?.song) { if (vm.data.settings.autoPlaySongs) vm.song(newest?.song)?.let { app.velthar.ai.SongPlayer.play(it) } }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
     DisposableEffect(Unit) { vm.focus = id; onDispose { if (vm.focus == id) vm.focus = null; vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
@@ -194,6 +199,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     { menu = false; vm.toggleMusic("chat:$id", vm.moodForChat(id)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 if (c.canDm) DropdownMenuItem({ Text(tr("Wecker", "Wake-up alarm")) }, { menu = false; showAlarms = true }, leadingIcon = { Icon(Icons.Default.Alarm, null) })
                 DropdownMenuItem({ Text(tr("Wo ist ${shortName(c)}? (Karte)", "Where is ${shortName(c)}? (map)")) }, { menu = false; go(Screen.LifeMap(id)) }, leadingIcon = { Icon(Icons.Default.Map, null) })
+                if (app.velthar.ai.Chiptune.canCompose(c) || vm.songsBy(id).isNotEmpty())
+                    DropdownMenuItem({ Text(tr("${shortName(c)}s Lieder", "${shortName(c)}'s songs") + vm.songsBy(id).size.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()) },
+                        { menu = false; showSongs = true }, leadingIcon = { Icon(Icons.Default.MusicNote, null) })
                 DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
@@ -261,7 +269,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
                     MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
                         onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
-                        onLongPress = { menuFor = i })
+                        onLongPress = { menuFor = i }, song = vm.song(m.song))
                 }
                 if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
                 else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }
@@ -280,7 +288,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 
 @Composable
 fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null,
-                  onReroll: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null) {
+                  onReroll: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, song: app.velthar.data.Song? = null) {
     if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
@@ -337,6 +345,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                 }
                 AffectionChip(m.affection)
             }
+            song?.let { SongCard(it, Modifier.padding(top = 6.dp)) }
             ItemChanges(m, them?.let(::shortName))
             BondChanges(m.bond)
             TurnChips(m)

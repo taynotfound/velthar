@@ -226,6 +226,11 @@ data class Preferences(
     val gender: String = "",                 // player character: "w", "m", "nb" or "" (not said)
     val attraction: String = "",             // who the player character is drawn to: "w", "m", "alle", "keine" or ""
     val trans: Boolean = false,              // player character is trans (combines with any gender above)
+    // The player as a person, outside the fiction: only for tone, themes and closeness – never world knowledge.
+    val lifeNow: String = "",               // what's going on right now (work, school, people, plans)
+    val lifeLoves: String = "",             // what they're enjoying at the moment
+    val lifeHeavy: String = "",             // what weighs on them
+    val lifeNotes: List<String> = emptyList(), // what they told the daily questions (newest last, max 10)
 )
 
 /** Choices for the player's gender and attraction (stored as short codes, shown translated). */

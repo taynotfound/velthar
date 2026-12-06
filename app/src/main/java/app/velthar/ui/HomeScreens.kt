@@ -83,7 +83,15 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Hallo, ${p.name}", "Hello, ${p.name}"), style = MaterialTheme.typography.displaySmallEmphasized, modifier = Modifier.weight(1f))
+            // The app greets the person, not a save file: daypart + name.
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val greet = when (hour) {
+                in 5..10 -> tr("Guten Morgen", "Good morning")
+                in 11..17 -> tr("Hallo", "Hello")
+                in 18..22 -> tr("Guten Abend", "Good evening")
+                else -> tr("Noch wach", "Still awake")
+            }
+            Text("$greet, ${p.name}", style = MaterialTheme.typography.displaySmallEmphasized, modifier = Modifier.weight(1f))
             // Profile (player, preferences, saves, settings) lives behind your own face now, not in a tab.
             Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).hairline(androidx.compose.foundation.shape.CircleShape, strong = true)
                 .clickable { go(Screen.Profile) }, contentAlignment = Alignment.Center) {
@@ -105,6 +113,13 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
         p.lastGift.takeIf { it.isNotBlank() }?.let { g ->
             val (cid, text) = g.substringBefore('|') to g.substringAfter('|')
             vm.character(cid)?.let { c -> GiftCard(c, text, onOpen = { vm.dismissGift(); go(Screen.Chat(c.id)) }, onDismiss = { vm.dismissGift() }) }
+        }
+
+        // The game can only feel personal if it knows something about this player.
+        if (p.prefs.lifeNow.isBlank() && p.prefs.lifeLoves.isBlank() && p.prefs.lifeHeavy.isBlank() && p.prefs.lifeNotes.isEmpty()) {
+            AttentionCard(Icons.Default.Favorite, tr("Erzähl Velthar von dir", "Tell Velthar about you"),
+                tr("Zwei Zeilen über dein echtes Leben – Figuren reagieren auf den Ton, nicht auf die Fakten.", "Two lines about your real life – characters respond to the tone, not the facts."),
+                cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Profile) }
         }
 
         // Only what needs attention right now.
@@ -145,7 +160,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
                 Text("🦉", fontSize = 20.sp)
             }
             Spacer(Modifier.width(10.dp))
-            Text(remember { MASCOT_TIPS.random() }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            Text(remember(p) { vm.mascotLine() ?: MASCOT_TIPS.random() }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         }
     }
     if (showDaily) DailyQuestionsDialog(vm) { showDaily = false }
@@ -263,6 +278,24 @@ private fun DailyQuestionsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 fun PreferencesEditor(vm: AppViewModel) {
     val prefs = vm.profile.prefs
     fun upd(f: (app.velthar.data.Preferences) -> app.velthar.data.Preferences) = vm.updateProfile { it.copy(prefs = f(it.prefs)) }
+
+    SectionTitle(tr("Dein Leben (bleibt auf deinem Handy)", "Your life (stays on your phone)"))
+    Text(tr("Velthar nutzt das für Ton, Themen und Nähe – nie als Weltwissen. Figuren sprechen es nicht aus, sie reagieren darauf.", "Velthar uses this for tone, themes and closeness – never as world knowledge. Characters don't say it out loud, they respond to it."),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var lifeNow by remember { mutableStateOf(prefs.lifeNow) }
+    OutlinedTextField(lifeNow, { lifeNow = it; upd { p -> p.copy(lifeNow = it) } }, Modifier.fillMaxWidth().padding(top = 6.dp),
+        label = { Text(tr("Was ist gerade los? (Arbeit, Schule, Menschen, Pläne)", "What's going on? (work, school, people, plans)")) })
+    var lifeLoves by remember { mutableStateOf(prefs.lifeLoves) }
+    OutlinedTextField(lifeLoves, { lifeLoves = it; upd { p -> p.copy(lifeLoves = it) } }, Modifier.fillMaxWidth(),
+        label = { Text(tr("Was dir gerade Freude macht", "What's bringing you joy right now")) })
+    var lifeHeavy by remember { mutableStateOf(prefs.lifeHeavy) }
+    OutlinedTextField(lifeHeavy, { lifeHeavy = it; upd { p -> p.copy(lifeHeavy = it) } }, Modifier.fillMaxWidth(),
+        label = { Text(tr("Was dich gerade belastet (dann ist Velthar sanfter)", "What's weighing on you (Velthar will be gentler)")) })
+    if (prefs.lifeNotes.isNotEmpty()) {
+        Text(tr("Aus deinen Tagesfragen", "From your daily questions"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        prefs.lifeNotes.takeLast(3).forEach { n -> Text("• $n", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        TextButton({ upd { p -> p.copy(lifeNotes = emptyList()) } }) { Text(tr("Notizen löschen", "Clear notes")) }
+    }
 
     SectionTitle(tr("Deine Figur", "Your character"))
     Text(tr("Geschlecht", "Gender"), style = MaterialTheme.typography.labelLarge)

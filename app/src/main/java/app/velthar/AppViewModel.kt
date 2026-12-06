@@ -215,17 +215,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissGift() = updateProfile { it.copy(lastGift = "") }
 
     val dailyQuestionsPending: Boolean get() = profile.dailyAnswered != today()
+    /** The first question is about the player as a person (its answer becomes a life note), the second about the world. */
     fun dailyQuestions(): Pair<String, String> {
         val t = today().toInt()
-        return Prompts.DAILY_PREF_QUESTIONS[t % Prompts.DAILY_PREF_QUESTIONS.size] to
-            Prompts.DAILY_RPG_QUESTIONS[t % Prompts.DAILY_RPG_QUESTIONS.size]
+        return Prompts.dailyLifeQuestion(profile, t) to Prompts.DAILY_RPG_QUESTIONS[t % Prompts.DAILY_RPG_QUESTIONS.size]
     }
     fun answerDaily(a1: String, a2: String) {
-        val (q1, q2) = dailyQuestions()
+        val (_, q2) = dailyQuestions()
         updateProfile {
             it.copy(
                 dailyAnswered = today(), coins = it.coins + 20, xp = it.xp + 10,
-                prefs = it.prefs.copy(answers = it.prefs.answers + mapOf(q1 to a1, q2 to a2).filterValues { v -> v.isNotBlank() }),
+                prefs = it.prefs.copy(
+                    answers = it.prefs.answers + mapOf(q2 to a2).filterValues { v -> v.isNotBlank() },
+                    lifeNotes = (it.prefs.lifeNotes + a1.trim()).filter { n -> n.isNotBlank() }.takeLast(10),
+                ),
             )
         }
         celebrate("🪙", tr("+20 Münzen · Pip merkt sich das", "+20 coins · Pip will remember"), Sfx.COIN)
@@ -791,6 +794,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
     /** What the player is called: their character's name, else the name they gave in the setup. */
     val playerName: String? get() = playerCharacter?.name?.takeIf { it.isNotBlank() } ?: profile.name.takeIf { it.isNotBlank() && it != "Spieler" }
+
+    /**
+     * Pip's line on the home screen: personal when the app actually knows something about this player, null when
+     * only a random tip fits. The point is that the mascot notices *you* – your day, your streak, who is waiting.
+     */
+    fun mascotLine(): String? {
+        val n = playerName?.let { ", $it" } ?: ""
+        val hourAgo = System.currentTimeMillis() - 3_600_000L
+        val wrote = profile.characters.firstOrNull { c ->
+            !c.isPlayer && !c.dead && c.nextNudge.isNotBlank() &&
+                profile.chats.none { ch -> ch.characterId == c.id && (ch.messages.lastOrNull()?.time ?: 0L) > hourAgo }
+        }
+        return when {
+            profile.prefs.lifeHeavy.isNotBlank() -> tr("Pip, leise: »Klingt nach einem vollen Kopf$n. Velthar wartet, bis du bereit bist. Ich auch.«",
+                "Pip, quietly: “Sounds like a full head$n. Velthar will wait until you're ready. So will I.”")
+            profile.prefs.lifeNow.isBlank() && profile.prefs.lifeNotes.isEmpty() ->
+                tr("Pip: »Ich weiß noch fast nichts über dich$n. Erzähl mir, was gerade los ist – tippe oben auf dein Gesicht, dann ›Dein Leben‹.«",
+                    "Pip: “I hardly know anything about you$n. Tell me what's going on – tap your face up top, then ›Your life‹.”")
+            wrote != null -> tr("Pip: »${wrote.name.substringBefore(' ')} hat dir etwas geschrieben. Vor einer Stunde. Nur so nebenbei.«",
+                "Pip: “${wrote.name.substringBefore(' ')} wrote to you. An hour ago. Just saying.”")
+            profile.streak >= 3 -> tr("Pip: »${profile.streak} Tage in Folge$n. Ich zähle mit. Nicht, dass es einen Preis gäbe. Vielleicht doch.«",
+                "Pip: “${profile.streak} days in a row$n. I'm counting. Not that there's a prize. Maybe there is.”")
+            else -> null
+        }
+    }
 
     /** "Automatisch erstellen": Claude fills the character sheet from a short idea. */
     fun autoCreateCharacter(idea: String, onDone: (Character) -> Unit) = viewModelScope.launch {

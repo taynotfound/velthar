@@ -225,6 +225,57 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         profile.chats.firstOrNull { it.characterId == c.id }?.summary?.takeIf { it.isNotBlank() }?.let { appendLine("- Zuletzt privat besprochen: " + it.take(300)) }
     }
 
+    /** What the app calls the player: the player character's name, else the save name (never the placeholder). */
+    fun nameOf(profile: Profile, player: Character? = null): String? =
+        player?.name?.takeIf { it.isNotBlank() } ?: profile.name.takeIf { it.isNotBlank() && it != "Spieler" }
+
+    /**
+     * The player as a person: their name and their real life, kept apart from the fiction on purpose. Chats, stories
+     * and campfires all get it, so the game is about *this* player and not a stranger. Only tone and themes – a
+     * fantasy world does not know about jobs, cities or phones.
+     */
+    fun lifeBlock(p: Preferences, playerName: String? = null): String {
+        val name = playerName?.takeIf { it.isNotBlank() }
+        val now = p.lifeNow.trim()
+        val loves = p.lifeLoves.trim()
+        val heavy = p.lifeHeavy.trim()
+        val notes = p.lifeNotes.map { it.trim() }.filter { it.isNotEmpty() }.takeLast(3)
+        if (name == null && now.isEmpty() && loves.isEmpty() && heavy.isEmpty() && notes.isEmpty()) return ""
+        return buildString {
+            appendLine("DEIN LEBEN JETZT (echt, außerhalb der Geschichte – nur Ton, Themen und Mitgefühl, KEIN Weltwissen):")
+            name?.let { appendLine("- Der Spieler heißt $it – nutze den Namen hier und da, nicht in jedem Satz.") }
+            if (now.isNotEmpty()) appendLine("- Was gerade los ist: $now")
+            if (loves.isNotEmpty()) appendLine("- Freut sich gerade über: $loves")
+            if (heavy.isNotEmpty()) appendLine("- Belastet gerade: $heavy")
+            if (notes.isNotEmpty()) appendLine("- Zuletzt erzählt: " + notes.joinToString(" | "))
+            append("REGEL: Das sind keine Ereignisse dieser Welt und nichts, was Figuren wissen – nie als Fakt der Geschichte aussprechen, nie die echte Sache zitieren. Nutze es für Ton, Tempo und Nähe: ")
+            append(
+                if (heavy.isEmpty()) "Was dem Spieler Freude macht, darf in kleinen Momenten aufleuchten."
+                else "Geht es dem Spieler gerade schwer, sei wärmer und geduldiger, dränge nicht auf Drama, biete Nähe an, ohne die echte Sache auszusprechen oder Ratschläge abzuladen."
+            )
+        }
+    }
+
+    /**
+     * What the *other* companions know about the player – of course they talk about you. Facts a companion did not
+     * learn itself reach it as gossip, so the world feels connected instead of every chat being its own silo.
+     */
+    fun gossipBlock(c: Character, profile: Profile): String {
+        val mine = c.playerFacts.map { it.lowercase() }.toSet()
+        val heard = profile.characters
+            .filter { it.id != c.id && !it.isPlayer && !it.dead && it.playerFacts.isNotEmpty() }
+            .sortedByDescending { it.affection }
+            .flatMap { other -> other.playerFacts.takeLast(4).map { other.name.substringBefore(' ') to it.trim() } }
+            .filter { (_, f) -> f.isNotEmpty() && f.lowercase() !in mine }
+            .distinctBy { (_, f) -> f.lowercase() }
+            .take(4)
+        if (heard.isEmpty()) return ""
+        return "WAS ANDERE ÜBER DICH ERZÄHLEN (in der Welt aufgeschnappt – darf beiläufig bekannt sein, nie aufzählen oder abfragen): " +
+            heard.joinToString(" | ") { (who, f) -> "$who: $f" }
+    }
+
+    private val PERSONAL_RULES = """PERSÖNLICH WERDEN: Bau pro Szene höchstens EINE konkrete Kleinigkeit über den Spieler ein – etwas, das ein Begleiter über ihn weiß, ein Meilenstein, ein Gegenstand aus seinem Inventar oder eine Spur seines Rufs ("man erzählt sich, du …"). Beiläufig, nie als Aufzählung, nie als Fragebogen. NPCs kennen Gerüchte über ihn; Begleiter erinnern sich hörbar an euch beide.""".trim()
+
     private val BOND_RULES = """
 BINDUNG WIRKT IN DER STORY:
 - Wie ein Begleiter handelt, hängt von seiner Bindung zum Spieler ab. Misstrauisch: folgt widerwillig, stellt Bedingungen, geht eigene Wege – oder verrät, wenn es zu ihm passt. Fremd: hilft, wenn es sich lohnt. Vertraut: hilft gern, kleine Gefälligkeiten. Eng: riskiert etwas, deckt den Spieler, tröstet. Tief verbunden: opfert, folgt überallhin, kann sein Geheimnis enthüllen.
@@ -283,10 +334,10 @@ TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare A
      * the prompt – a literal "$name" placeholder left the decision to the model, and many models skipped the
      * song because they could not tell who was supposed to sing.
      */
-    fun SONG_RULE(name: String) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn der Moment danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, schreibt $name eines und spielt es vor: erzähle kurz in *Sternchen*, wie $name spielt, und hänge am Ende <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Antwort – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Antwort schreiben."
+    fun SONG_RULE(name: String, playerName: String? = null) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn der Moment danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, schreibt $name eines und spielt es vor: erzähle kurz in *Sternchen*, wie $name spielt, und hänge am Ende <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Antwort – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Antwort schreiben." + (playerName?.let { " Gilt das Lied dem Spieler, nenn ihn einmal beim Namen ($it)." } ?: "")
 
     /** The same for a story scene: the narrator lets the musician among the companions perform. */
-    fun storySongRule(name: String) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn die Szene danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, lass $name eines spielen: beschreibe kurz in *Sternchen*, wie $name spielt, und hänge am Ende der Antwort <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Szene – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Erzählung schreiben."
+    fun storySongRule(name: String, playerName: String? = null) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn die Szene danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, lass $name eines spielen: beschreibe kurz in *Sternchen*, wie $name spielt, und hänge am Ende der Antwort <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Szene – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Erzählung schreiben." + (playerName?.let { " Gilt das Lied dem Spieler, nenn ihn einmal beim Namen ($it)." } ?: "")
 
     fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
@@ -295,6 +346,8 @@ ${petRules(c)}
 ${characterSheet(c, dynamic = false)}
 BEZIEHUNGSSTUFE JETZT: ${relationshipStage(c.affection, profile.filters.romance)}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
+${lifeBlock(profile.prefs, nameOf(profile, player))}
+${gossipBlock(c, profile)}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 $ACTING
@@ -312,7 +365,7 @@ ${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natür
 FAKTEN: Erzählt der Spieler etwas Persönliches über SICH, das sich zu merken lohnt (Vorlieben, Menschen, Haustiere, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz</fact> an – nur, was er wirklich gesagt hat, keine Handlungen aus der Szene, keine Deutungen ("ist emotional"), mit seinem Namen oder "Spieler" statt geratenem er/sie (höchstens zwei, nichts schon Bekanntes).
 IDEEN: Hänge immer <ideas>…|…|…</ideas> an: drei kurze, klar verschiedene Antwortmöglichkeiten für den Spieler in Ich-Form (je max. 7 Wörter; z. B. eine warme, eine freche, eine neugierige oder eine *Handlung*). Nur Vorschläge – der Spieler entscheidet.
 SPÄTER: Hänge immer <later>…</later> an: EINE kurze Nachricht, die ${c.name} dem Spieler schreibt, nachdem er ein paar Stunden weg war – direkt an ihn gerichtet ("du"), in eigener Stimme, neugierig oder warm, mit Bezug auf etwas Konkretes aus diesem Gespräch (eine offene Frage, ein Plan, ein Gegenstand, etwas, das der Figur passiert ist). Keine Vorwürfe, kein Druck, keine Schuldgefühle.
-${if (Chiptune.canCompose(c)) SONG_RULE(c.name) else ""}
+${if (Chiptune.canCompose(c)) SONG_RULE(c.name, nameOf(profile, player)) else ""}
 MEILENSTEINE: Erreicht ihr in dieser Antwort einen echten Beziehungsmeilenstein (z. B. erster Insiderwitz, erstes Geschenk, erstes Geständnis, erster Streit, Versöhnung, Geheimnis enthüllt), hänge <milestone>kurzer Titel</milestone> an. Nur einmal je Meilenstein, selten, nie erzwungen. Enthüllt die Figur ihr Geheimnis, beginnt der Titel mit "Geheimnis enthüllt".
 INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen.
 """.trim()
@@ -338,6 +391,7 @@ $LANG_STYLE
 FIGUREN:
 ${members.joinToString("\n") { compactSheet(it, profile) }}
 ${player?.let { "SPIELERFIGUR: ${it.name}" + (it.categories["Aussehen"]?.let { a -> " – $a" } ?: "") } ?: ""}
+${lifeBlock(profile.prefs, nameOf(profile, player))}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 GRUPPENDYNAMIK:
@@ -378,9 +432,11 @@ ${if (profile.filters.crossover) "Crossover mit anderen Welten ist erlaubt, wenn
 Zeitfenster der Handlung: ${profile.filters.timeWindowYears} Jahre Weltgeschichte.
 SZENARIO: ${story.title}. ${story.hook}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
+${lifeBlock(profile.prefs, nameOf(profile, player))}
+$PERSONAL_RULES
 BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile, story) }}
 ${if (companions.isEmpty() && cameos.isEmpty()) "" else BOND_RULES}
-${companions.firstOrNull { !it.dead && Chiptune.canCompose(it) }?.let { storySongRule(it.name) } ?: ""}
+${companions.firstOrNull { !it.dead && Chiptune.canCompose(it) }?.let { storySongRule(it.name, nameOf(profile, player)) } ?: ""}
 ${if (companions.isNotEmpty() && Worlds.foreign(world.id) && !profile.filters.crossover) Worlds.ALTER_EGO else ""}
 ${cameoBlock(cameos)}
 ${villageSummary ?: ""}
@@ -455,15 +511,23 @@ $context
         tr("Wie direkt darf eine Figur mit dir umgehen?", "How direct may a character be with you?"),
     )
 
-    val DAILY_PREF_QUESTIONS get() = listOf(
-        tr("Sanfte Annäherung oder direkter Überfall – was reizt dich heute mehr?", "Gentle approach or sudden ambush – what tempts you more today?"),
-        tr("Welche Eigenschaft macht eine Figur für dich unwiderstehlich?", "Which trait makes a character irresistible to you?"),
-        tr("Lieber necken oder geneckt werden?", "Rather tease or be teased?"),
-        tr("Welche Stimmung soll dein nächster Chat haben?", "What mood should your next chat have?"),
-        tr("Was ist ein No-Go bei einer Figur?", "What's a no-go in a character?"),
-        tr("Welcher Duft erinnert dich an etwas Schönes?", "Which scent reminds you of something lovely?"),
-        tr("Wer soll den ersten Schritt machen – du oder die Figur?", "Who should make the first move – you or the character?"),
-    )
+    /**
+     * The daily question about the player as a person – the app asking *you*, not your characters. While the app
+     * knows nothing about the player it asks what's going on; the answer becomes a life note and reaches every prompt.
+     */
+    fun dailyLifeQuestion(profile: Profile, day: Int): String {
+        val qs = listOf(
+            tr("Was ist gerade bei dir los? Arbeit, Schule, Menschen, Pläne – so viel, wie du magst.", "What's going on with you right now? Work, school, people, plans – as much as you like."),
+            tr("Worüber freust du dich diese Woche?", "What are you looking forward to this week?"),
+            tr("Was liegt dir gerade im Kopf, das du loswerden willst?", "What's on your mind that you'd like to get out?"),
+            tr("Was hat dir heute gutgetan?", "What did you enjoy today?"),
+            tr("Was möchtest du in Velthar als Nächstes erleben?", "What do you want to experience next in Velthar?"),
+            tr("Wem würdest du heute gern schreiben – und was?", "Who would you like to write to today – and what?"),
+        )
+        val pick = if (profile.prefs.lifeNow.isBlank() && profile.prefs.lifeNotes.isEmpty()) 0 else day % qs.size
+        val q = qs[pick]
+        return nameOf(profile)?.let { "$it, ${q.replaceFirstChar { c -> c.lowercaseChar() }}" } ?: q
+    }
     val DAILY_RPG_QUESTIONS get() = listOf(
         tr("Welche Region Velthars würdest du als nächstes erkunden?", "Which region of Velthar would you explore next?"),
         tr("Lieber Schwert, Rune oder Silberzunge?", "Sword, rune or silver tongue?"),

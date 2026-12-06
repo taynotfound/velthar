@@ -5,7 +5,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.velthar.AppViewModel
@@ -155,6 +158,20 @@ class ScreenshotTest {
         compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { ChatScreen(vm, c.id, {}, {}) } } }
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/34_song_in_chat.png")
+    }
+
+    /** The Notenbuch: chords over the bars, the lead line on a staff, the lyrics underneath. */
+    @Test fun songNotenbuch() {
+        val vm = vm()
+        val song = app.velthar.ai.Chiptune.normalize(app.velthar.data.Song(title = "Lied vom Hafen", byName = "Juna Lerchensang", mood = "SAD",
+            situation = "der Abschied am Hafen",
+            lyrics = "Die Segel gehn, und du bleibst hier –\nnimm dieses Lied als Licht mit dir.\nAm Kai brennt noch das alte Licht,\nund niemand weiß, wie leise ich dich hab."))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface {
+            Surface(Modifier.fillMaxSize()) { NotationPage(song) {} }
+        } } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/35_notenbuch.png")
     }
 
     @Test fun resetDialog() {

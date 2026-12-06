@@ -70,8 +70,8 @@ object Chiptune {
     private fun eighthSec(s: Song) = 30.0 / s.tempo
     fun durationMs(song: Song): Long { val s = normalize(song); return (barsOf(s) * 8 * eighthSec(s) * 1000).toLong() + 1500 }
 
-    /** Chord roots (scale degrees, one per bar) of a part. */
-    private fun progression(p: Part, minor: Boolean): IntArray = when (p) {
+    /** Chord roots (scale degrees, one per bar) of a part – also what the Notenbuch prints above the staff. */
+    fun progression(p: Part, minor: Boolean): IntArray = when (p) {
         Part.INTRO, Part.OUTRO -> if (minor) intArrayOf(0, 5, 6, 0) else intArrayOf(0, 3, 4, 0)
         Part.VERSE -> if (minor) intArrayOf(0, 5, 2, 6) else intArrayOf(0, 4, 5, 3)
         Part.CHORUS -> if (minor) intArrayOf(5, 6, 0, 0) else intArrayOf(3, 4, 0, 5)

@@ -244,6 +244,6 @@ object Chiptune {
         if (c.fromTemplate == "juna") return true
         val cats = app.velthar.data.Templates.companion(c.fromTemplate)?.categories.orEmpty() + c.categories.filterValues { it.isNotBlank() }
         val t = (cats["Job"].orEmpty() + " " + cats["Hobbys"].orEmpty() + " " + c.tagline).lowercase()
-        return Regex("bard|musiker|musikant|sänger|singer|komponist|composer|spielmann|lautenspiel|liedermach|songwrit|\\bdj\\b").containsMatchIn(t)
+        return Regex("bard|barde|musik|sänger|gesang|singer|komponist|composer|spielmann|lautenspiel|liedermach|songwrit|\\bdj\\b").containsMatchIn(t)
     }
 }

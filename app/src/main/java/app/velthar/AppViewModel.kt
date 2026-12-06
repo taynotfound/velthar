@@ -1100,6 +1100,18 @@ ${Prompts.contentRules(profile.filters)}
         return app.velthar.ai.Chiptune.normalize(raw.copy(by = c.id, byName = c.name, situation = raw.situation.ifBlank { userText.take(160) }))
     }
 
+    /** A story scene's song: the musician among the companions, or one made from the scene when the player asked for it. */
+    private fun storySong(comps: List<Character>, parsed: app.velthar.ai.Parsed, action: String): app.velthar.data.Song? {
+        val musicians = comps.filter { !it.dead && app.velthar.ai.Chiptune.canCompose(it) }
+        if (musicians.isEmpty()) return null
+        val raw = parsed.song ?: if (ASKS_SONG.containsMatchIn(action)) app.velthar.data.Song(
+            title = tr("Lied für ${playerName ?: "dich"}", "Song for ${playerName ?: "you"}"),
+            mood = app.velthar.ai.MusicSynth.moodOf(action + " " + parsed.text).name, situation = action.take(160)) else return null
+        // The narrator names who plays it ("by" in the tag); otherwise the first musician in the party does.
+        val who = musicians.firstOrNull { it.name.equals(raw.byName, true) || it.name.substringBefore(' ').equals(raw.byName, true) } ?: musicians.first()
+        return app.velthar.ai.Chiptune.normalize(raw.copy(by = who.id, byName = who.name, situation = raw.situation.ifBlank { action.take(160) }))
+    }
+
     fun songsBy(charId: String) = profile.songs.filter { it.by == charId }
     fun song(id: String?) = id?.let { i -> profile.songs.firstOrNull { it.id == i } }
     fun deleteSong(id: String) {
@@ -1503,6 +1515,7 @@ ${Prompts.contentRules(profile.filters)}
                 val recent = s.state.recentXp.takeLast(6)
                 val (granted, stale) = Skills.damp(parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
+                val song = storySong(comps, parsed, action)
                 if (data.settings.autoRead) speak(null, parsed.text, narrator = true)
                 // The player's bag after this turn. Nothing leaves it unless someone talks about it, and what the
                 // player buys or picks up goes to the player, not to the companion the narrator happened to book it on.
@@ -1522,7 +1535,7 @@ ${Prompts.contentRules(profile.filters)}
                     messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost,
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
-                        milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }),
+                        milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id),
                     options = parsed.options.take(4),
                     state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
                 ))
@@ -1548,6 +1561,7 @@ ${Prompts.contentRules(profile.filters)}
                 updateProfile { p ->
                     gainXp(p, 3).copy(skills = skills,
                         inventory = newBag,
+                        songs = (p.songs + listOfNotNull(song)).takeLast(60),
                         itemNotes = Items.carryNotes(p.itemNotes, newBag) + bagGained.associateWith { storyNote },
                         characters = p.characters.map { ch ->
                         if (ch.id !in s.companionIds) return@map ch

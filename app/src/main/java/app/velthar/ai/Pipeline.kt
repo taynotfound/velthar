@@ -78,7 +78,7 @@ object OutputParser {
         val o = json.parseToJsonElement(body.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()).jsonObject
         fun str(k: String) = o[k]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         val title = str("title").trim('"', '„', '“').take(60).ifBlank { return@runCatching null }
-        app.velthar.data.Song(title = title, mood = str("mood").uppercase(), tempo = str("tempo").toIntOrNull() ?: 0,
+        app.velthar.data.Song(title = title, byName = str("by").take(60), mood = str("mood").uppercase(), tempo = str("tempo").toIntOrNull() ?: 0,
             minor = str("minor").equals("true", true), lyrics = str("lyrics").replace("\\n", "\n").take(800), situation = str("about").take(200),
             motif = (o["motif"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonPrimitive.contentOrNull?.toIntOrNull()?.coerceIn(-7, 14) }?.take(16).orEmpty())
     }.getOrNull()

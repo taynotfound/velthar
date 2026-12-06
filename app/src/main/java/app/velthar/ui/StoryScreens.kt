@@ -102,6 +102,9 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     DisposableEffect(Unit) { vm.focus = "story:$id"; onDispose { if (vm.focus == "story:$id") vm.focus = null; vm.stopSpeaking() } }
     // Music follows the scene: re-read the mood after every turn, fade out when leaving.
     LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
+    // A song the scene just earned plays by itself (once); older ones wait for a tap.
+    val newest = s.messages.lastOrNull()?.takeIf { it.song != null && System.currentTimeMillis() - it.time < 60_000 }
+    LaunchedEffect(newest?.song) { if (vm.data.settings.autoPlaySongs) vm.song(newest?.song)?.let { app.velthar.ai.SongPlayer.play(it) } }
     DisposableEffect(Unit) { onDispose { vm.scoreScene("story:$id", null) } }
     // Back after a break: a short "previously on …" so you're in the story again in seconds.
     var recap by remember { mutableStateOf(System.currentTimeMillis() - s.lastPlayed > 12 * 3_600_000L && s.messages.size > 2) }
@@ -145,7 +148,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) }, vm.profile.bag)
             if (recap) RecapCard(s) { recap = false }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(visible) { m -> StoryTurn(m) { vm.speak(null, m.text, narrator = true) } }
+                items(visible) { m -> StoryTurn(m, vm.song(m.song)) { vm.speak(null, m.text, narrator = true) } }
             }
         }
     }
@@ -338,7 +341,7 @@ private fun RecapCard(s: Story, onClose: () -> Unit) {
  * your moves are short italic margin notes, pictures are plates. Turns are separated by a small ornament.
  */
 @Composable
-fun StoryTurn(m: ChatMessage, onSpeak: () -> Unit) {
+fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onSpeak: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     when {
         m.image != null -> MessageBubble(m)
@@ -361,6 +364,7 @@ fun StoryTurn(m: ChatMessage, onSpeak: () -> Unit) {
                 } else append(renderEmphasis(text, cs.onSurfaceVariant))
             }
             Text(page, style = StoryText, color = cs.onSurface, modifier = Modifier.clickable(onClick = onSpeak))
+            song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }
             ItemChanges(m, null)
             BondChanges(m.bond)
             TurnChips(m)

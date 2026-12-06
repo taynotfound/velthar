@@ -1,7 +1,10 @@
 package app.velthar.ai
 
 import app.velthar.data.Character
+import app.velthar.data.Profile
 import app.velthar.data.Song
+import app.velthar.data.Story
+import app.velthar.data.Templates
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -51,6 +54,30 @@ class SongTest {
     @Test fun onlyMusiciansCompose() {
         assertTrue(Chiptune.canCompose(Character(name = "Juna", fromTemplate = "juna")))
         assertTrue(Chiptune.canCompose(Character(name = "Lio", tagline = "Straßenmusiker mit Gitarre")))
+        assertTrue(Chiptune.canCompose(Character(name = "Tine", categories = mapOf("Job" to "Musiklehrerin"))))
         assertFalse(Chiptune.canCompose(Character(name = "Brann", tagline = "Schmied")))
+    }
+
+    /** The prompt used to say a literal "$name" instead of the character: models then often wrote no song. */
+    @Test fun songRuleNamesTheMusician() {
+        val rule = Prompts.SONG_RULE("Juna")
+        assertTrue(rule, rule.contains("Juna ist Musikerin"))
+        assertFalse(rule, rule.contains("\$name"))
+        assertTrue(rule, rule.contains("\"by\":\"Juna\""))
+    }
+
+    @Test fun theNarratorLetsTheMusicianInThePartyPlay() {
+        val juna = Templates.companion("juna")!!.toCharacter()
+        val brann = Templates.companion("brann")!!.toCharacter()
+        fun narr(comps: List<Character>) = Prompts.narratorSystem(Story(title = "Test", companionIds = comps.map { it.id }),
+            Prompts.BUILTIN_WORLDS.first(), Profile(characters = comps), comps, null, null)
+        assertTrue(narr(listOf(juna)).contains("${juna.name} ist Musikerin"))
+        assertFalse(narr(listOf(brann)).contains("LIEDER:"))   // the smith doesn't break into song
+    }
+
+    @Test fun theSongSaysWhoPlaysIt() {
+        val p = OutputParser.parse("*streicht über die Saiten*\n<song>{\"title\":\"Am Tor\",\"by\":\"Juna\",\"mood\":\"SAD\"}</song>")
+        assertEquals("Juna", p.song!!.byName)
+        assertFalse(p.text.contains("song"))
     }
 }

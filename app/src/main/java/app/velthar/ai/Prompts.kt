@@ -278,8 +278,15 @@ NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
 TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare Antwort besteht nur aus Handlungen in *Sternchen* und Lauten ("Wuff.", "*schnurrt wie ein Würfelbecher*"). Kein einziger gesprochener Satz. Humor aus Tierlogik: versteht Worte wie Futter, Name, Spaziergang; ignoriert alles andere mit Würde. In <thoughts> darf das Tier in kurzer, komischer Tierlogik denken ("Mensch traurig. Mensch braucht Socke. Bringe Socke."). <ideas> sind Dinge, die der Spieler mit einem Tier tun würde (*kraulen*, Leckerli, Stöckchen).
 """.trim()
 
-    /** Musicians write real songs: the app plays them as 8-bit tunes in the chat. */
-    fun SONG_RULE(name: String) = "LIEDER: ${'$'}name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn der Moment danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, schreibt ${'$'}name eines und spielt es vor: erzähle kurz in *Sternchen*, wie ${'$'}name spielt, und hänge am Ende <song>{\"title\":\"Titel\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Antwort – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Antwort schreiben."
+    /**
+     * Musicians write real songs: the app plays them as 8-bit tunes in the chat. The name must really be in
+     * the prompt – a literal "$name" placeholder left the decision to the model, and many models skipped the
+     * song because they could not tell who was supposed to sing.
+     */
+    fun SONG_RULE(name: String) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn der Moment danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, schreibt $name eines und spielt es vor: erzähle kurz in *Sternchen*, wie $name spielt, und hänge am Ende <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Antwort – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Antwort schreiben."
+
+    /** The same for a story scene: the narrator lets the musician among the companions perform. */
+    fun storySongRule(name: String) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn die Szene danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, lass $name eines spielen: beschreibe kurz in *Sternchen*, wie $name spielt, und hänge am Ende der Antwort <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Szene – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Erzählung schreiben."
 
     fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
@@ -373,6 +380,7 @@ SZENARIO: ${story.title}. ${story.hook}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile, story) }}
 ${if (companions.isEmpty() && cameos.isEmpty()) "" else BOND_RULES}
+${companions.firstOrNull { !it.dead && Chiptune.canCompose(it) }?.let { storySongRule(it.name) } ?: ""}
 ${if (companions.isNotEmpty() && Worlds.foreign(world.id) && !profile.filters.crossover) Worlds.ALTER_EGO else ""}
 ${cameoBlock(cameos)}
 ${villageSummary ?: ""}

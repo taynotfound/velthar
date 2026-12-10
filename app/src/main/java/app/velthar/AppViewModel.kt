@@ -24,6 +24,8 @@ import kotlinx.serialization.json.*
 private const val AI_TIMEOUT_MS = 300_000L
 /** A group that popped up by itself disappears after this long without a message. */
 const val AUTO_GROUP_FADE_MS = 2 * 86_400_000L
+/** What a reply's <where> says when the two of you part ways. */
+private val PARTED = setOf("getrennt", "weg", "allein", "parted", "apart", "-", "none")
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -1122,7 +1124,7 @@ ${Prompts.contentRules(profile.filters)}
 
     fun sendToCompanion(charId: String, text: String) {
         val c = character(charId) ?: return
-        if (!c.canDm || isWaiting(charId) || !spendMessage()) return
+        if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage())) return
         val chat = chatFor(charId)
         val history = chat.messages + ChatMessage("user", text)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
@@ -1199,7 +1201,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1259,6 +1261,8 @@ ${Prompts.contentRules(profile.filters)}
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 outfit = parsed.outfit ?: it.outfit,
+                                scene = parsed.where?.let { w -> if (w.lowercase() in PARTED) "" else w } ?: it.scene,
+                                sceneAt = System.currentTimeMillis(),
                                 playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
                             ) else it
                         },
@@ -1394,6 +1398,10 @@ ${Prompts.contentRules(profile.filters)}
 
     private fun shortName(c: Character) = c.name.substringBefore(' ')
 
+    /** Traffic light and safeword: never cost a message – stopping must always be possible. */
+    fun isSafety(text: String) = Prompts.signal(text, profile.filters.safeword) > 0
+    fun setSafeword(w: String) = updateProfile { it.copy(filters = it.filters.copy(safeword = w.trim())) }
+
     /** Pop-up groups fade once the dynamic is over: two quiet days and they're gone (the private chats stay). */
     private fun fadeAutoGroups(p: Profile, now: Long = System.currentTimeMillis()): List<GroupChat> =
         p.groups.filterNot { g -> g.auto && now - (g.messages.lastOrNull()?.time ?: g.created) > AUTO_GROUP_FADE_MS }
@@ -1401,7 +1409,7 @@ ${Prompts.contentRules(profile.filters)}
     fun sendToGroup(groupId: String, text: String) {
         val g = group(groupId) ?: return
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
-        if (members.isEmpty() || isWaiting("group:$groupId") || !spendMessage()) return
+        if (members.isEmpty() || isWaiting("group:$groupId") || !(isSafety(text) || spendMessage())) return
         val history = g.messages + ChatMessage("user", text)
         saveGroup(g.copy(messages = history))
         sfx(Sfx.SEND)
@@ -1411,7 +1419,7 @@ ${Prompts.contentRules(profile.filters)}
                 // The model needs to know who said what: speaker names go into the transcript.
                 val transcript = ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }
                     .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
-                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, null), transcript, maxTokens)
+                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, Prompts.safetyNote(text, profile.filters.safeword).ifBlank { null }), transcript, maxTokens)
                 val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name)
                 noteProvider()
                 val now = System.currentTimeMillis()
@@ -1573,7 +1581,7 @@ ${Prompts.contentRules(profile.filters)}
 
     fun storyAction(storyId: String, action: String, charge: Boolean = true) {
         val s = story(storyId) ?: return
-        if (isWaiting("story:$storyId") || (charge && !spendMessage())) return
+        if (isWaiting("story:$storyId") || (charge && !isSafety(action) && !spendMessage())) return
         val history = s.messages + ChatMessage("user", action)
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.
@@ -1601,7 +1609,7 @@ ${Prompts.contentRules(profile.filters)}
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
-                    Prompts.STORY_REMINDER + lib + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + lib + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
@@ -1675,6 +1683,9 @@ ${Prompts.contentRules(profile.filters)}
                         val opens = ch.dmLocked && aff >= DM_UNLOCK_AFFECTION
                         if (opens) warmed += ch.name
                         ch.copy(
+                            // Out on an adventure with you: the map shows them there, not at their usual market stall.
+                            scene = "in »${s.title}«" + ((parsed.state ?: cur.state).location.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                            sceneAt = System.currentTimeMillis(),
                             inventory = compFix[ch.id] ?: parsed.companionItems.forChar() ?: ch.inventory,
                             affection = aff,
                             milestones = ch.milestones + listOfNotNull(ms?.let { "$it (${s.title})" }) +

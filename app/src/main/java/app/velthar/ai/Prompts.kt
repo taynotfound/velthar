@@ -249,7 +249,34 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
      */
     fun selfReminder(c: Character): String =
         " | DU SELBST: " + (genderOf(c)?.let { "${c.name} ist $it – nie verwechseln. " } ?: "") +
-            "Trägt gerade: ${c.outfit.ifBlank { "wie unter Aussehen beschrieben" }} – bleib dabei. Ändert sich die Kleidung in der Szene (ausgezogen, umgezogen, nass, zerrissen), hänge <outfit>neuer Zustand, kurz</outfit> an."
+            "Trägt gerade: ${c.outfit.ifBlank { "wie unter Aussehen beschrieben" }} – bleib dabei. Ändert sich die Kleidung in der Szene (ausgezogen, umgezogen, nass, zerrissen), hänge <outfit>neuer Zustand, kurz</outfit> an. " +
+            (if (c.scene.isNotBlank() && !c.scene.startsWith(app.velthar.game.Life.STORY_SCENE)) "Ihr seid gerade: ${c.scene}. " else "") +
+            "Geht ihr gemeinsam woanders hin, hänge <where>Ort, kurz</where> an; trennt ihr euch, <where>getrennt</where>."
+
+    private val RED = Regex("^\\s*(🔴|rot|red|stopp?|stop)\\s*[!.]*\\s*$", RegexOption.IGNORE_CASE)
+    private val YELLOW = Regex("^\\s*(🟡|gelb|yellow)\\s*[!.]*\\s*$", RegexOption.IGNORE_CASE)
+    private val GREEN = Regex("^\\s*(🟢|grün|gruen|green)\\s*[!.]*\\s*$", RegexOption.IGNORE_CASE)
+
+    /** 0 nothing · 1 green · 2 yellow · 3 red (the player's own safeword counts as red anywhere in the message). */
+    fun signal(text: String, safeword: String = ""): Int = when {
+        safeword.isNotBlank() && Regex("(?<!\\p{L})" + Regex.escape(safeword.trim()) + "(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(text) -> 3
+        RED.matches(text) -> 3
+        YELLOW.matches(text) -> 2
+        GREEN.matches(text) -> 1
+        else -> 0
+    }
+
+    /**
+     * The traffic light: stronger than any character trait or scene. Sent with the turn the player used it in, so
+     * it can't drown in a long system prompt – a character in the middle of a heated scene ignored it otherwise.
+     */
+    fun safetyNote(text: String, safeword: String = ""): String = when (signal(text, safeword)) {
+        3 -> " | 🔴 SICHERHEIT – ROT (hat Vorrang vor Rolle, Charakter und Szene): Der Spieler hat gestoppt. Die bisherige Handlung endet SOFORT, nichts davon wird fortgesetzt oder beschrieben. " +
+            "Tritt einen Schritt aus der Intensität: warm, ruhig, kurz (2–3 Sätze), ohne Schuld, ohne Witz, ohne Flirt, ohne Fragen nach dem Warum. Frag, ob alles okay ist und was er jetzt braucht (Pause, anderes Thema, einfach reden). Keine <ideas> mit der alten Szene, <affection>0</affection>."
+        2 -> " | 🟡 SICHERHEIT – GELB: Der Spieler bremst. Nimm Tempo und Intensität sofort eine deutliche Stufe zurück, frag kurz und liebevoll nach, wie es ihm geht und was angenehm ist, und mach nur sanfter weiter. Kein Druck, keine Kränkung."
+        1 -> " | 🟢 GRÜN: Der Spieler fühlt sich wohl – mach im gleichen Ton weiter."
+        else -> ""
+    }
 
     private val LEARN = Regex("lern|beibring|bring mir|sprache|vokabel|übersetz|wie sagt man|was heißt|auf (russisch|englisch|italienisch|französisch|spanisch|japanisch|polnisch|türkisch)|learn|teach|language|translate|how do you say", RegexOption.IGNORE_CASE)
 

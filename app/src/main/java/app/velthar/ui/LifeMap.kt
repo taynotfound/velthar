@@ -37,10 +37,11 @@ data class Spot(val c: Character, val place: Place?, val doing: String, val unti
 
 fun AppViewModel.spotOf(c: Character, now: Long = System.currentTimeMillis()): Spot {
     val last = chatFor(c.id).messages.lastOrNull { it.role != "image" }?.time
+    if (Life.inScene(c, now)) return Spot(c, null, tr("ist bei dir · ${c.scene}", "is with you · ${c.scene}"), null)
     if (Life.together(last, now)) return Spot(c, null, tr("ist bei dir im Chat", "is with you in the chat"), null)
     val w = Life.at(c, now)
     // Someone who's in a chat with you right now isn't out on the map.
-    val company = Life.company(c, lifeMates, now).filter { o -> !Life.together(chatFor(o.id).messages.lastOrNull { it.role != "image" }?.time, now) }
+    val company = Life.company(c, lifeMates, now).filter { o -> !Life.inScene(o, now) && !Life.together(chatFor(o.id).messages.lastOrNull { it.role != "image" }?.time, now) }
     return Spot(c, w.place, w.doing, w.until, company)
 }
 

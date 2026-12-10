@@ -103,6 +103,8 @@ data class Character(
     val dmLocked: Boolean = false,                     // met in a story, not close enough yet to text you
     val homeWorld: String = "",                        // map they live their day on (Life.MAPS id); "" = guessed from the character
     val lifeLog: List<LifeEntry> = emptyList(),        // what they lived through while you were away (newest last)
+    val scene: String = "",                            // where they are with you right now ("auf dem Schiff", "in »Jahrmarkt« · am Riesenrad")
+    val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
 )
 
 /**
@@ -282,6 +284,7 @@ data class Filters(
     val crossover: Boolean = false,
     val timeWindowYears: Int = 100,
     val triggers: List<String> = emptyList(),   // themes that must never appear (the player's personal triggers)
+    val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
 )
 
 @Serializable

@@ -178,6 +178,9 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 - **Abenteuer ohne dich:** Ab 2 Tagen offline erleben bis zu 4 Begleiter je 1–3 chaotische Abenteuer (Obergrenze 3), steigen pro Abenteuer eine Stufe, bringen evtl. etwas mit; steht in der Chronik und im Eigenleben, Startbildschirm zeigt „Ohne dich war was los“.
 - **Abneigung erlaubt:** neue Stufe ABNEIGUNG (≤ −60), Figuren müssen dem Spieler nicht gefallen.
 - **Gedächtnis-Fixes:** Figur kennt ihr eigenes Geschlecht (aus Aussehen/Beschreibung) und ihr aktuelles Outfit in jedem Zug; Kleidung ändert sich per <outfit>-Tag und wird gespeichert.
+- **Ampel & Safeword:** 🟢/🟡/🔴 (oder grün/gelb/rot) und ein eigenes Safeword wirken in Chat, Lagerfeuer und Story; die Anweisung geht mit genau diesem Zug an die KI und hat Vorrang vor Rolle und Szene. Kostet keine Nachricht. Auch im Chat-Menü.
+- **Karte kennt laufende Szenen:** <where> im Chat und der Ort aus Storys halten den Tagesplan 12 Std. an („ist bei dir · auf dem Schiff“).
+- **Jahrmarkt der Totenbeschwörer** näher an Velthar (Versunkene Krone, Messing/Dampf, Eintritt kostet eine Erinnerung).
 - **Pop-up-Gruppen:** Fällt im Privatchat der Name eines anderen Begleiters, erscheint „🔥 X dazuholen“ – eine Gruppe mit dem bisherigen Gesprächskontext entsteht und verschwindet nach zwei ruhigen Tagen wieder.
 
 ---

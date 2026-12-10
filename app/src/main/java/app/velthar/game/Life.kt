@@ -162,6 +162,12 @@ object Life {
 
     /** Within this time after the last message you're still together in the chat scene. */
     const val TOGETHER_MS = 30 * 60_000L
+    /** A shared scene (a ship, a story) holds the day plan this long after it was last played. */
+    const val SCENE_MS = 12 * 3_600_000L
+    const val STORY_SCENE = "in »"
+
+    /** Still out there with you (ship, adventure)? Then they are there – not wherever the day plan would put them. */
+    fun inScene(c: Character, now: Long = System.currentTimeMillis()) = c.scene.isNotBlank() && now - c.sceneAt < SCENE_MS
     private const val SLOT_MS = 90 * 60_000L
     private const val HOUR = 3_600_000L
 
@@ -358,6 +364,9 @@ object Life {
         val gap = now - lastMessage
         val name = c.name.substringBefore(' ')
         if (gap < 3 * 60_000L) return none
+        // A chat scene holds; an adventure doesn't follow you into the private chat.
+        if (gap >= TOGETHER_MS && inScene(c, now) && !c.scene.startsWith(STORY_SCENE)) return none.copy(note = " | ZEIT: Seit der letzten Nachricht sind ${duration(gap)} vergangen, jetzt ist ${daypart(now, tz)} (${clock(now, tz)}). " +
+            "Ihr seid aber noch zusammen ${c.scene} – $name ist nicht weggegangen und lebt nicht den normalen Tag. Zeig in einem Halbsatz, was dort inzwischen passiert ist, dann reagiere.")
         if (gap < TOGETHER_MS) return none.copy(note = " | ZEIT: Seit der letzten Nachricht sind ${duration(gap)} vergangen. Die Szene ist nicht eingefroren: $name hat inzwischen kurz etwas getan " +
             "oder die Stimmung hat sich verschoben – zeig das in einem Halbsatz, dann reagiere.")
         val r = route(c, lastMessage + TOGETHER_MS / 2, now, tz)

@@ -43,6 +43,13 @@ fun TriggerEditor(vm: app.velthar.AppViewModel) {
             placeholder = { Text(tr("Eigenes, z. B. Zahnarzt", "Your own, e.g. dentists")) })
         TextButton({ set(f.triggers + own.split(',').map { it.trim() }.filter { it.isNotEmpty() }); own = "" }, enabled = own.isNotBlank()) { Text(tr("Hinzufügen", "Add")) }
     }
+    Text(tr("🚦 Ampel & Safeword", "🚦 Traffic light & safeword"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
+    Text(tr("Schreib in jedem Chat oder jeder Story einfach 🟢/grün (weiter so), 🟡/gelb (langsamer, nachfragen) oder 🔴/rot (sofort stopp). Dein Safeword wirkt wie Rot – auch mitten im Satz. Kostet keine Nachricht.",
+        "In any chat or story just write 🟢/green (keep going), 🟡/yellow (slow down, check in) or 🔴/red (stop right now). Your safeword works like red – even mid-sentence. Costs no message."),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var word by remember(f.safeword) { mutableStateOf(f.safeword) }
+    OutlinedTextField(word, { word = it; vm.setSafeword(it) }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, shape = MaterialTheme.shapes.large,
+        label = { Text(tr("Eigenes Safeword (optional)", "Own safeword (optional)")) }, placeholder = { Text(tr("z. B. Ananas", "e.g. pineapple")) })
 }
 
 /** The age rating explained: it controls detail, not romance. */

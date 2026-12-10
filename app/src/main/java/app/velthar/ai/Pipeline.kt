@@ -71,6 +71,7 @@ data class Parsed(
     val lived: String? = null,                                        // companion chat: what they did while the player was away
     val song: app.velthar.data.Song? = null,                          // companion chat: a song the musician just wrote
     val outfit: String? = null,                                       // companion chat: what the character wears now (changed in this scene)
+    val where: String? = null,                                        // companion chat: where the scene moved to ("getrennt" = parted ways)
 )
 
 object OutputParser {
@@ -121,7 +122,7 @@ object OutputParser {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private val LINE_TAGS = setOf("thoughts", "affection", "fact", "later", "milestone", "src", "ideas", "lived", "outfit")   // thoughts: 1–2 sentences, never the whole reply
+    private val LINE_TAGS = setOf("thoughts", "affection", "fact", "later", "milestone", "src", "ideas", "lived", "outfit", "where")   // thoughts: 1–2 sentences, never the whole reply
     private val BLOCK_TAGS = setOf("inventory", "player_inventory", "state", "song")
     private val ANY_OPEN = Regex("<(${(LINE_TAGS + BLOCK_TAGS).joinToString("|")})>", RegexOption.IGNORE_CASE)
 
@@ -190,6 +191,8 @@ object OutputParser {
         s = s.replace(Regex("<lived>.*?</lived>", RegexOption.DOT_MATCHES_ALL), "")
         val outfit = Regex("<outfit>(.*?)</outfit>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.trim('"', '„', '“')?.takeIf { it.length in 2..200 }
         s = s.replace(Regex("<outfit>.*?</outfit>", RegexOption.DOT_MATCHES_ALL), "")
+        val where = Regex("<where>(.*?)</where>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.trim('"', '„', '“')?.takeIf { it.length in 2..120 }
+        s = s.replace(Regex("<where>.*?</where>", RegexOption.DOT_MATCHES_ALL), "")
         val song = Regex("<song>(.*?)</song>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let(::songOf)
         s = s.replace(Regex("<song>.*?</song>", RegexOption.DOT_MATCHES_ALL), "")
         val ideas = Regex("<ideas>(.*?)</ideas>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)
@@ -247,9 +250,9 @@ object OutputParser {
 
         // Cut off by the token limit or sloppy small models: never show raw tags.
         s = s.replace(Regex("<thoughts>", RegexOption.IGNORE_CASE), "")                     // unclosed thoughts: keep the reply
-        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
+        s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
         s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
-        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
+        s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
         val options = mutableListOf<String>()
         // "OPTION: …" lines – also "Option 1: …", "OPTIONEN:" headers and "**Option:**".
@@ -281,7 +284,7 @@ object OutputParser {
                 lines = tail.dropLast(block.size) + lines.drop(tail.size)
             }
         }
-        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song, outfit)
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song, outfit, where)
     }
 }
 

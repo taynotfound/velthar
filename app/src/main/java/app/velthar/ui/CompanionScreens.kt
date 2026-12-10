@@ -192,6 +192,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(if (hideChat) tr("Zurück zum Chat", "Back to chat") else tr("Charakterkarte", "Character card")) }, { menu = false; hideChat = !hideChat },
                     leadingIcon = { Icon(Icons.Default.Badge, null) })
+                DropdownMenuItem({ Text(tr("🟡 Gelb – langsamer", "🟡 Yellow – slow down")) }, { menu = false; vm.sendToCompanion(id, "🟡") })
+                DropdownMenuItem({ Text(tr("🔴 Rot – sofort stopp", "🔴 Red – stop now")) }, { menu = false; vm.sendToCompanion(id, "🔴") })
                 DropdownMenuItem({ Text(tr("Bearbeiten", "Edit")) }, { menu = false; go(Screen.EditCharacter(id)) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.autoRead) tr("Vorlesen aus", "Stop reading aloud") else tr("Automatisch vorlesen", "Read replies aloud")) },
                     { menu = false; if (vm.data.settings.autoRead) vm.stopSpeaking(); vm.updateSettings { s -> s.copy(autoRead = !s.autoRead) } },

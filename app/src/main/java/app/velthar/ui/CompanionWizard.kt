@@ -25,8 +25,8 @@ private val PERSONALITY_PRESETS: List<Pair<String, Map<String, Int>>> get() = li
     tr("💗 Zärtlich", "💗 Tender") to mapOf("liebevoll" to 9, "fuersorge" to 8, "aggression" to -7, "initiative" to 4),
     tr("😏 Frech", "😏 Cheeky") to mapOf("liebevoll" to 4, "impulsiv" to 7, "extro" to 15, "initiative" to 12),
     tr("🧊 Kühl", "🧊 Cool") to mapOf("liebevoll" to -6, "extro" to -12, "stratege" to 8, "initiative" to -6),
-    tr("👑 Dominant", "👑 Dominant") to mapOf("dominant" to 9, "unterwuerfig" to 0, "initiative" to 16, "stratege" to 6),
-    tr("🕊️ Hingebungsvoll", "🕊️ Devoted") to mapOf("unterwuerfig" to 8, "dominant" to 1, "fuersorge" to 7, "initiative" to -4),
+    tr("👑 Dominant", "👑 Dominant") to mapOf("dominant" to 9, "unterwuerfig" to 0, "initiative" to 16, "stratege" to 6, "intim" to 7),
+    tr("🕊️ Hingebungsvoll", "🕊️ Devoted") to mapOf("unterwuerfig" to 8, "dominant" to 1, "fuersorge" to 7, "initiative" to -4, "intim" to -6),
     tr("🗺️ Abenteuerlich", "🗺️ Adventurous") to mapOf("abenteuer" to 10, "impulsiv" to 8, "extro" to 10, "aggression" to 2),
     tr("🦉 Weise", "🦉 Wise") to mapOf("stratege" to 9, "intuitiv" to 8, "impulsiv" to 0, "extro" to -4),
     tr("🌑 Geheimnisvoll", "🌑 Mysterious") to mapOf("extro" to -8, "intuitiv" to 9, "stratege" to 7, "initiative" to 2),
@@ -171,6 +171,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
                 OutlinedTextField(cat(k), { setCat(k, it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large,
                     label = { Text(label(k)) }, placeholder = if (hint.isNotBlank()) { { Text(hint) } } else null)
             }
+            VicePicker(cat(VICES_KEY)) { setCat(VICES_KEY, it) }
             if (c.kindOf != Kind.PET) PetEditor(c.petOf) { c = c.copy(pet = it) }
         },
 
@@ -227,6 +228,28 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         },
         startIndex = startPage ?: if (template != null) 1 else 0,
     )
+}
+
+/**
+ * Little everyday sins as tap-to-toggle chips, plus free text for anything else ("raucht nur, wenn sie lügt").
+ * Stored as one comma-separated line, so the prompt and older saves need nothing new.
+ */
+@Composable
+fun VicePicker(value: String, onChange: (String) -> Unit) {
+    val parts = value.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    Text(tr("😈 Laster & kleine Sünden", "😈 Vices & little sins"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Text(tr("Niemand ist nur edel. Was sie/er heimlich (oder ganz offen) nicht lassen kann.", "Nobody is only noble. What they can't quit, secretly or openly."),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 4.dp)) {
+        VICES.forEach { (emoji, vice) ->
+            val on = parts.any { it.startsWith(vice, ignoreCase = true) }
+            FilterChip(on, {
+                onChange((if (on) parts.filterNot { it.startsWith(vice, ignoreCase = true) } else parts + vice).joinToString(", "))
+            }, label = { Text("$emoji $vice") }, shape = MaterialTheme.shapes.medium)
+        }
+    }
+    OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(top = 4.dp), shape = MaterialTheme.shapes.large,
+        label = { Text(label(VICES_KEY)) }, placeholder = { Text(tr("oder selbst: raucht nur, wenn sie lügt …", "or your own: only smokes when lying …")) })
 }
 
 /** Optional own pet: a name, what it is and the one thing it always does. */

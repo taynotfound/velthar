@@ -22,6 +22,8 @@ import kotlinx.serialization.json.*
 
 /** Hard limit for one AI reply (the on-phone model on a slow device can otherwise take forever). */
 private const val AI_TIMEOUT_MS = 300_000L
+/** A group that popped up by itself disappears after this long without a message. */
+const val AUTO_GROUP_FADE_MS = 2 * 86_400_000L
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -191,7 +193,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val gift = dailyGift(p, t)
         updateProfile {
             it.copy(
-                lastLoginDay = t, streak = streak, graceWeek = graceWeek,
+                lastLoginDay = t, streak = streak, graceWeek = graceWeek, groups = fadeAutoGroups(it),
                 freeMessagesLeft = DAILY_FREE_MESSAGES,
                 coins = it.coins + 10 + bonus,
                 inventory = gift?.let { g -> it.bag + g.second } ?: it.inventory,
@@ -200,7 +202,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         if (bonus > 0) celebrate("🔥", tr("$streak Tage in Velthar! +$bonus Münzen", "$streak days in Velthar! +$bonus coins"), Sfx.COIN, big = true)
+        if (p.lastLoginDay > 0) awayAdventures(gap, p.lastLoginDay)
     }
+
+    /**
+     * Away for two days or more: the companions went off on their own (1–3 adventures each, capped), came back a
+     * level wiser and left the world a little messier. One helper call; on failure nothing happens – no retry cost.
+     */
+    private fun awayAdventures(daysAway: Long, sinceDay: Long) {
+        val perHead = Away.adventuresFor(daysAway)
+        if (perHead == 0) return
+        val cast = profile.characters.filter { !it.isPlayer && !it.dead && it.kindOf != Kind.PET }
+            .sortedByDescending { c -> profile.chats.firstOrNull { it.characterId == c.id }?.messages?.lastOrNull()?.time ?: 0L }.take(Away.MAX_COMPANIONS)
+        if (cast.isEmpty()) return
+        viewModelScope.launch {
+            val list = try {
+                jsonTask(Role.HELPER, Away.system(cast, perHead, profile.filters), tr("Was ist passiert?", "What happened?"), 1500) { raw ->
+                    Away.parse(stripReasoning(raw), cast, perHead).also { if (it.isEmpty()) error("no adventures") }
+                }
+            } catch (e: Exception) { return@launch }
+            val from = sinceDay * 86_400_000L; val span = System.currentTimeMillis() - from
+            val byWho = list.groupBy { it.who.id }
+            updateProfile { p -> p.copy(
+                characters = p.characters.map { ch ->
+                    val mine = byWho[ch.id] ?: return@map ch
+                    val entries = mine.mapIndexed { i, a -> LifeEntry(from + span * (i + 1) / (mine.size + 1), tr("🗺️ Unterwegs", "🗺️ Out and about"), a.text, ch.name.substringBefore(' '), a.with) }
+                    ch.copy(lifeLog = (ch.lifeLog + entries).takeLast(30), level = (ch.level + mine.size).coerceAtMost(30),
+                        inventory = (ch.items + mine.mapNotNull { it.item }).takeIf { mine.any { a -> a.item != null } } ?: ch.inventory)
+                },
+                awayNews = tr("Während du weg warst: ${byWho.size} Begleiter, ${list.size} Abenteuer. ", "While you were away: ${byWho.size} companions, ${list.size} adventures. ") +
+                    list.first().let { "${it.who.name.substringBefore(' ')}: ${it.text}" },
+            ) }
+        }
+    }
+    fun dismissAwayNews() = updateProfile { it.copy(awayNews = "") }
 
     private fun dayLabel() = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
 
@@ -1164,7 +1199,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1223,6 +1258,7 @@ ${Prompts.contentRules(profile.filters)}
                                 itemNotes = Items.carryNotes(it.itemNotes, after ?: it.items) + theirNotes,
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
+                                outfit = parsed.outfit ?: it.outfit,
                                 playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
                             ) else it
                         },
@@ -1323,6 +1359,44 @@ ${Prompts.contentRules(profile.filters)}
         saveGroup(g)
         return g.id
     }
+
+    /**
+     * Group dynamics from a private chat: companions you (or they) just talked about, who could join right now.
+     * The chat shows them as "bring in" chips – the group pops up when the talk turns to someone, not before.
+     */
+    fun pullInCandidates(chatId: String): List<Character> {
+        val chat = profile.chats.firstOrNull { it.characterId == chatId } ?: return emptyList()
+        val recent = chat.messages.filter { it.role != "image" }.takeLast(4).joinToString(" ") { it.text }
+        if (recent.isBlank()) return emptyList()
+        return profile.characters.filter { o ->
+            o.id != chatId && !o.isPlayer && !o.dead && o.canDm &&
+                Regex("\\b" + Regex.escape(o.name.substringBefore(' ')) + "\\b", RegexOption.IGNORE_CASE).containsMatchIn(recent)
+        }.take(2)
+    }
+
+    /** Opens (or reuses) a pop-up group with [chatId] and [otherId]; it carries what was just said and fades when quiet. */
+    fun pullIn(chatId: String, otherId: String): String? {
+        val a = character(chatId) ?: return null
+        val b = character(otherId) ?: return null
+        val members = listOf(chatId, otherId)
+        val existing = profile.groups.firstOrNull { it.auto && it.memberIds.toSet() == members.toSet() }
+        val chat = profile.chats.firstOrNull { it.characterId == chatId }
+        val context = chat?.messages?.filter { it.role != "image" }?.takeLast(4)?.joinToString(" | ") { m ->
+            (if (m.role == "user") "Spieler" else shortName(a)) + ": " + m.text.replace("\n", " ").take(200)
+        }.orEmpty()
+        val seed = "Spontane Runde: Der Spieler hat gerade privat mit ${a.name} geredet, dabei fiel der Name ${b.name}, und jetzt ist ${b.name} dazugekommen. " +
+            "${b.name} weiß nur, was ${a.name} erzählt oder was sie gerade mitbekommt. Zuletzt im Gespräch: $context"
+        val g = existing?.copy(summary = seed) ?: GroupChat(title = "${shortName(a)} & ${shortName(b)}", memberIds = members, summary = seed, auto = true)
+        saveGroup(g)
+        if (existing == null) sendToGroup(g.id, tr("*holt ${shortName(b)} dazu*", "*brings ${shortName(b)} in*"))
+        return g.id
+    }
+
+    private fun shortName(c: Character) = c.name.substringBefore(' ')
+
+    /** Pop-up groups fade once the dynamic is over: two quiet days and they're gone (the private chats stay). */
+    private fun fadeAutoGroups(p: Profile, now: Long = System.currentTimeMillis()): List<GroupChat> =
+        p.groups.filterNot { g -> g.auto && now - (g.messages.lastOrNull()?.time ?: g.created) > AUTO_GROUP_FADE_MS }
 
     fun sendToGroup(groupId: String, text: String) {
         val g = group(groupId) ?: return

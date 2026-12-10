@@ -107,7 +107,8 @@ class EfficiencyTest {
         // Concept comes before appearance and backstory (models weigh the top most).
         assertTrue(sys.indexOf("Kernkonzept") < sys.indexOf("Aussehen") && sys.indexOf("Aussehen") < sys.indexOf("Backstory"))
         println("companion system prompt: ${sys.length} chars")
-        // Budget includes the German-style rule (LANG_STYLE); free models get slow and forgetful beyond that.
-        assertTrue("prompt too long: ${sys.length}", sys.length < 12_500)
+        // Budget includes the German-style rule (LANG_STYLE) and, since 0.25, vices and the sliders spelled out as
+        // behaviour (~550 chars for Pim); free models get slow and forgetful beyond that.
+        assertTrue("prompt too long: ${sys.length}", sys.length < 13_000)
     }
 }

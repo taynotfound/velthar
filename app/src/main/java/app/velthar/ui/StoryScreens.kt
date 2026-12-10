@@ -289,6 +289,10 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(numerals[i % numerals.size], Modifier.width(30.dp), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
                         Text(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        // Take a move as a draft: it lands in the text field to be changed before it is sent.
+                        if (freeText) IconButton({ input = o; writing = true }, Modifier.size(36.dp), enabled = enabled) {
+                            Icon(Icons.Default.Edit, tr("Anpassen", "Adjust"), Modifier.size(18.dp), tint = cs.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -304,7 +308,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
-                    maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
+                    maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ act(input.trim()); input = ""; writing = false }, shapes = IconButtonDefaults.shapes(),

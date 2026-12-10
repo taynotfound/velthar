@@ -108,7 +108,8 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                     if (c.kindOf != Kind.PET) PetEditor(c.petOf) { c = c.copy(pet = it) }
                     HomeWorldPicker(c) { c = c.copy(homeWorld = it) }
                 }
-                CHARACTER_CATEGORIES.filter { it !in core && it !in voice }.forEach { field(it, if (it == "Backstory") 3 else 1) }
+                key(catVersion) { VicePicker(c.categories[VICES_KEY].orEmpty()) { v -> c = c.copy(categories = c.categories + (VICES_KEY to v)) } }
+                CHARACTER_CATEGORIES.filter { it !in core && it !in voice && it != VICES_KEY }.forEach { field(it, if (it == "Backstory") 3 else 1) }
             }
             if (!player) {
                 ExpandableSection(tr("Tasche & Beziehung", "Bag & relationship"), tr("${c.items.size} Gegenstände · ${c.playerFacts.size} Fakten über dich", "${c.items.size} items · ${c.playerFacts.size} facts about you")) {
@@ -230,9 +231,18 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(tr("Antwort von ${shortName(c)} holen", "Get ${shortName(c)}'s reply"))
             }
+            // Talk turned to another companion: they can drop in – a group pops up and fades again when it's quiet.
+            if (!waiting) vm.pullInCandidates(id).takeIf { it.isNotEmpty() }?.let { others ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    others.forEach { o ->
+                        AssistChip({ vm.pullIn(id, o.id)?.let { g -> go(Screen.Group(g)) } },
+                            label = { Text(tr("🔥 ${shortName(o)} dazuholen", "🔥 Bring ${shortName(o)} in")) }, shape = RoundedCornerShape(18.dp))
+                    }
+                }
+            }
             if (input.isBlank() && !waiting) IdeaChips(chat.ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 // Empty field + a conversation going: the button lets the character carry on by themselves.

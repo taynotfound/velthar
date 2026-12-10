@@ -115,6 +115,23 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             vm.character(cid)?.let { c -> GiftCard(c, text, onOpen = { vm.dismissGift(); go(Screen.Chat(c.id)) }, onDismiss = { vm.dismissGift() }) }
         }
 
+        // Back after a few days: the companions got up to things without you.
+        p.awayNews.takeIf { it.isNotBlank() }?.let { news ->
+            Surface(onClick = { vm.dismissAwayNews(); go(Screen.Chronicle(null)) }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(28.dp),
+                color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🗺️", fontSize = 26.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Ohne dich war was los", "Things happened without you"), style = MaterialTheme.typography.labelMedium)
+                        Text(news, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
+                        Text(tr("Antippen für die Chronik · frag sie selbst", "Tap for the chronicle · ask them yourself"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton({ vm.dismissAwayNews() }) { Icon(Icons.Default.Close, tr("Schließen", "Close")) }
+                }
+            }
+        }
+
         // The game can only feel personal if it knows something about this player.
         if (p.prefs.lifeNow.isBlank() && p.prefs.lifeLoves.isBlank() && p.prefs.lifeHeavy.isBlank() && p.prefs.lifeNotes.isEmpty()) {
             AttentionCard(Icons.Default.Favorite, tr("Erzähl Velthar von dir", "Tell Velthar about you"),

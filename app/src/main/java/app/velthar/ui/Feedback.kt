@@ -8,6 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -93,22 +95,30 @@ fun TypingBubble(c: Character?, label: String) {
     }
 }
 
-/** Tap-to-send reply ideas above the input; a long press puts the idea into the text field to edit it. */
+/**
+ * Reply ideas above the input. They wrap instead of being cut off, so long ones stay readable. Tapping one puts
+ * it into the text field to adjust before sending; the little arrow sends it as it is.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IdeaChips(ideas: List<String>, enabled: Boolean, onSend: (String) -> Unit, onEdit: (String) -> Unit) {
     if (ideas.isEmpty()) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val cs = MaterialTheme.colorScheme
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ideas.forEach { idea ->
-            SuggestionChip(
-                onClick = { onSend(idea) }, enabled = enabled,
-                label = { Text(renderEmphasis(idea), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge) },
-                shape = RoundedCornerShape(18.dp),
-                icon = { Text("💬", fontSize = 12.sp) },
-                modifier = Modifier.widthIn(max = 260.dp),
-            )
+            Surface(onClick = { onEdit(idea) }, enabled = enabled, shape = RoundedCornerShape(18.dp), color = cs.surfaceContainerHigh,
+                border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
+                Row(Modifier.padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(renderEmphasis(idea), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
+                    IconButton({ onSend(idea) }, Modifier.size(36.dp), enabled = enabled) {
+                        Icon(Icons.AutoMirrored.Filled.Send, tr("So senden", "Send as is"), Modifier.size(16.dp), tint = cs.primary)
+                    }
+                }
+            }
         }
-        AssistChip(onClick = { onEdit(ideas.first()) }, enabled = enabled, label = { Text(tr("✏️ Anpassen", "✏️ Edit")) }, shape = RoundedCornerShape(18.dp))
     }
+    Text(tr("Antippen zum Anpassen · ➤ sendet direkt", "Tap to adjust · ➤ sends right away"), style = MaterialTheme.typography.labelSmall,
+        color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 2.dp))
 }
 
 /** "♥ +2" / "💔 −3" under a reply: every change of heart is visible the moment it happens. */

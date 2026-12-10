@@ -170,6 +170,16 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 
 **Noch offen aus dieser Runde 💡:** Lieder als Noten + Akkorde im „Liederbuch“ und als 8-Bit-Stück in einer wachsenden Hintergrundmusik-Bibliothek; automatischer Gruppenchat pro Abenteuer, in dem Begleiter auch von sich aus schreiben; Handy-KI auf zwei getestete Modelle beschränken (sonst Cloud); sichtbares Nutzungslimit für die Cloud-KI; Pronomen-Fehler der kleinen Modelle; Gedächtnis bei sehr kleinen Kontextfenstern.
 
+**Feedback-Runde 10.12.2026 (David):**
+- **Antwortvorschläge lesbar und editierbar:** Vorschläge im Chat brechen um statt abgeschnitten zu werden; Antippen legt sie ins Textfeld zum Anpassen, ➤ sendet direkt. In Storys hat jede Option einen ✏️-Knopf („als Entwurf übernehmen“).
+- **Laster & kleine Sünden:** neue Kategorie mit Auswahlchips (nikotinabhängig, Naschkatze, flucht, Notlügen, eitel …) plus Freitext. Jede Vorlage hat welche (Pim: nikotinabhängig). Prompt: beiläufig zeigen, nie moralisieren.
+- **Dominanz getrennt:** „Dominant/Unterwürfig im Alltag“ und neuer Regler „Bei Nähe/im Bett: Hingebungsvoll ↔ Dominant“.
+- **Initiative unabhängig vom Geschlecht & Abstufung statt Schalter:** Reglerwerte gehen als Stärke in Worten in den Prompt („spürbar, aber verspielt“ / „deutlich“ / „stark“); Regel, dass Frauen nicht automatisch passiv sind und Flirt ein Hin und Her ist.
+- **Abenteuer ohne dich:** Ab 2 Tagen offline erleben bis zu 4 Begleiter je 1–3 chaotische Abenteuer (Obergrenze 3), steigen pro Abenteuer eine Stufe, bringen evtl. etwas mit; steht in der Chronik und im Eigenleben, Startbildschirm zeigt „Ohne dich war was los“.
+- **Abneigung erlaubt:** neue Stufe ABNEIGUNG (≤ −60), Figuren müssen dem Spieler nicht gefallen.
+- **Gedächtnis-Fixes:** Figur kennt ihr eigenes Geschlecht (aus Aussehen/Beschreibung) und ihr aktuelles Outfit in jedem Zug; Kleidung ändert sich per <outfit>-Tag und wird gespeichert.
+- **Pop-up-Gruppen:** Fällt im Privatchat der Name eines anderen Begleiters, erscheint „🔥 X dazuholen“ – eine Gruppe mit dem bisherigen Gesprächskontext entsteht und verschwindet nach zwei ruhigen Tagen wieder.
+
 ---
 
 ## 5. Ideen aus den ursprünglichen Notizen – noch offen

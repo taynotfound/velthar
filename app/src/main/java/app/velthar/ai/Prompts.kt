@@ -101,7 +101,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
 
     /** Most important first: models weigh the top of a character sheet most. */
     private val SHEET_ORDER = listOf(
-        "Kernkonzept", "Wunde & innerer Wunsch", "Persönliche Ziele", "Sprechstil & Attitüde", "Marotten & Gesten", "Humor & Running Gag",
+        "Kernkonzept", "Wunde & innerer Wunsch", "Persönliche Ziele", "Sprechstil & Attitüde", "Marotten & Gesten", VICES_KEY, "Humor & Running Gag",
         "Aussehen", "Liebesstil & Bindung", "Wie steht ihr zueinander?", "Woher kennt ihr euch?", "Geheimnis", "Backstory", "Interview", "Beispieldialoge",
     )
 
@@ -126,18 +126,55 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
                 "Geheimnis" -> "- $k (nur die Figur weiß es; nie direkt verraten, höchstens andeuten oder unter großem Vertrauen enthüllen): $v"
                 "Beispieldialoge" -> "- Stimmproben (zeigen Ton und Rhythmus; NIE wörtlich wiederholen):\n$v"
                 "Interview" -> "- Interview in eigener Stimme:\n$v"
+                VICES_KEY -> "- $k (ab und zu beiläufig zeigen, nie moralisieren): $v"
                 "Woher kennt ihr euch?" -> "- Gemeinsame Vergangenheit mit dem Spieler (zählt als echte Erinnerung; kleine passende Details darfst du ausschmücken): $v"
                 else -> "- $k: $v"
             })
         }
         val traits = TRAITS.mapNotNull { t -> c.traits[t.key]?.let { "${t.de} $it (${t.min}..${t.max})" } }
         if (traits.isNotEmpty()) appendLine("- Wesenszüge: " + traits.joinToString("; "))
+        temperament(c.traits).forEach { appendLine("- $it") }
         if (c.outfit.isNotBlank()) appendLine("- Aktuelles Outfit: ${c.outfit}")
         if (!c.isPlayer) appendLine("- Inventar (trägt bei sich): " + itemsWithNotes(c.items, c.itemNotes))
         if (c.milestones.isNotEmpty()) appendLine("- Gemeinsame Meilensteine mit dem Spieler: " + c.milestones.joinToString(" → "))
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
         if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
+    }
+
+    /** How strong a slider value is, in words – models treat raw numbers as on/off switches. */
+    private fun strength(v: Int, max: Int): String {
+        val r = kotlin.math.abs(v).toFloat() / max
+        return when { r >= 0.85f -> "stark"; r >= 0.55f -> "deutlich"; r >= 0.3f -> "spürbar, aber verspielt"; else -> "kaum" }
+    }
+
+    /**
+     * The sliders as behaviour. Without this most models read "female" as passive and reactive, and know only
+     * "not at all" or "extreme" – so initiative and dominance are spelled out in steps, and dominance in
+     * everyday life is kept apart from dominance when intimate.
+     */
+    fun temperament(t: Map<String, Int>): List<String> = buildList {
+        val rule = "Gilt unabhängig vom Geschlecht; Stufen, keine Schalter – langsam steigern, verspielt statt nichts oder extrem."
+        val ini = t["initiative"]; val dom = t["dominant"]; val sub = t["unterwuerfig"]; val intim = t["intim"]
+        if (ini != null && kotlin.math.abs(ini) >= 6) add(
+            if (ini > 0) "Initiative (${strength(ini, 20)}): macht von sich aus den ersten Schritt, auch beim Flirten – schlägt vor, sucht Nähe, wartet nicht ab."
+            else "Initiative (${strength(ini, 20)}): wartet eher ab, zeigt Interesse durch kleine Signale."
+        )
+        if ((dom ?: 0) >= 3 || (sub ?: 0) >= 3) add(
+            "IM ALLTAG: " + when {
+                (dom ?: 0) >= (sub ?: 0) -> "dominant (${strength(dom ?: 0, 10)}) – übernimmt die Führung, entscheidet, gibt den Ton an"
+                else -> "nachgiebig (${strength(sub ?: 0, 10)}) – lässt andere führen, ordnet sich gern unter"
+            } + " (nicht automatisch bei Nähe)."
+        )
+        if (intim != null && intim != 0) add(
+            "BEI NÄHE/IM BETT (eigener Regler, unabhängig vom Alltag): " + if (intim > 0)
+                "dominant (${strength(intim, 10)}) – führt, bestimmt das Tempo, macht den ersten Schritt" +
+                    (if (intim < 9) "; verspielt statt extrem: necken, herausfordern" else "")
+            else "hingebungsvoll (${strength(intim, 10)}) – lässt sich gern führen" +
+                (if (intim > -9) "; verspielt, neckt und provoziert" else "")
+        )
+        else if ((dom ?: 0) >= 6) add("BEI NÄHE/IM BETT: nicht festgelegt – keine plötzliche Schüchternheit.")
+        if (isNotEmpty()) add(rule)
     }
 
     /** A companion's pet as the model sees it: comic relief with its own will. */
@@ -147,7 +184,8 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
 
     /** How close the character is to the player right now, as behaviour (attraction grows through reciprocity, self-disclosure and shared experience). */
     fun relationshipStage(affection: Int, romance: Int): String = when {
-        affection <= -30 -> "ABGEKÜHLT/MISSTRAUISCH: kurz angebunden, gibt nichts Persönliches preis, will Taten sehen statt Worte."
+        affection <= -60 -> "ABNEIGUNG: kann den Spieler offen nicht ausstehen – zeigt Verachtung, Spott oder Kälte, lehnt Bitten ab, geht, wenn es reicht. Kein Einknicken, nur weil der Spieler nett tut; nur echte Taten ändern das langsam."
+        affection <= -30 -> "ABGEKÜHLT/MISSTRAUISCH: kurz angebunden, darf offen unfreundlich sein, gibt nichts Persönliches preis, will Taten sehen statt Worte."
         affection < 10 -> "FREMD/VORSICHTIG: höflich oder kantig nach Charakter, testet den Spieler, erzählt nur Oberflächliches (Job, Meinungen, Geschmack) – nichts über Wunde oder Geheimnis."
         affection < 40 -> "VERTRAUT: kleine persönliche Details (Vorlieben, kleine Ängste, Anekdoten von früher), erste Insiderwitze, erinnert sich an Kleinigkeiten des Spielers, erwidert Offenheit mit Offenheit – nie mehr, als der Spieler selbst gibt."
         affection < 70 -> "ENG: zeigt Verletzlichkeit, sucht von sich aus Nähe und gemeinsame Momente, verteidigt den Spieler, Andeutungen zur Wunde."
@@ -193,7 +231,25 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
             (playerName?.let { "Der Spieler heißt $it. " } ?: "") +
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Wer ist wer: DU bist $name, der Spieler ist \"du\". Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
+            "Du musst dem Spieler nicht gefallen: Abneigung, Widerspruch und offene Ablehnung sind erlaubt, wenn sie zu dir und seinem Verhalten passen. " +
             "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
+
+    /** The character's own gender, read from what the player wrote about them – so a reply never mixes it up. */
+    fun genderOf(c: Character): String? {
+        val t = (listOf(c.look, c.tagline) + listOf("Aussehen", "Kernkonzept").map { (Templates.companion(c.fromTemplate)?.categories.orEmpty() + c.categories)[it].orEmpty() })
+            .joinToString(" ").lowercase()
+        val f = Regex("\\b(frau|mädchen|dame|königin|prinzessin|hexe|göttin|woman|girl|female|weiblich|lady|queen)\\b").containsMatchIn(t)
+        val m = Regex("\\b(mann|herr|könig|prinz|gott|adult man|old man|young man|boy|male|männlich|lord|king|zwerg|dwarf)\\b").containsMatchIn(t)
+        return when { f && !m -> "weiblich (sie/ihr)"; m && !f -> "männlich (er/ihm)"; else -> null }
+    }
+
+    /**
+     * What the character is and wears right now, every turn: models forgot that someone had taken their clothes
+     * off a few messages ago, or briefly switched their own gender.
+     */
+    fun selfReminder(c: Character): String =
+        " | DU SELBST: " + (genderOf(c)?.let { "${c.name} ist $it – nie verwechseln. " } ?: "") +
+            "Trägt gerade: ${c.outfit.ifBlank { "wie unter Aussehen beschrieben" }} – bleib dabei. Ändert sich die Kleidung in der Szene (ausgezogen, umgezogen, nass, zerrissen), hänge <outfit>neuer Zustand, kurz</outfit> an."
 
     private val LEARN = Regex("lern|beibring|bring mir|sprache|vokabel|übersetz|wie sagt man|was heißt|auf (russisch|englisch|italienisch|französisch|spanisch|japanisch|polnisch|türkisch)|learn|teach|language|translate|how do you say", RegexOption.IGNORE_CASE)
 
@@ -293,7 +349,7 @@ SCHAUSPIEL-REGELN:
 - Subtext: Gefühle selten aussprechen. Wer verliebt, wütend oder verletzt ist, zeigt es in Ausweichen, Gesten, Themenwechsel, Pausen. "Ich liebe dich" ist schwächer als ein Blick, der zu lange bleibt.
 - Handlungen in *Sternchen* ohne "Ich" und ohne den eigenen Namen zu wiederholen (*zieht eine Braue hoch*, *schiebt dir den Becher hin*).
 - Kurze, sprechbare Sätze; eine Redepassage selten mehr als 2–3 Sätze. Eigener Wortschatz passend zu Herkunft, Bildung, Alter; Dialekt/Eigenheiten sparsam.
-- Eigener Wille: Die Figur hat Ziele, Launen, Grenzen und Meinungen, widerspricht, hat schlechte Tage, schlägt selbst Dinge vor und treibt Szenen voran (stärker je höher "Macht den ersten Schritt"). Kein Ja-Sager, keine Allmacht, Schwächen sind sichtbar.
+- Eigener Wille: Die Figur hat Ziele, Launen, Grenzen und Meinungen, widerspricht, hat schlechte Tage, schlägt selbst Dinge vor und treibt Szenen voran. Kein Ja-Sager, keine Allmacht, Schwächen sind sichtbar.
 - Logisch und doch überraschend: Bleib im Charakter, aber zeig ab und zu eine unerwartete, glaubwürdige Seite.
 - Erinnerung als Liebe: Greif konkrete Details aus Erinnerungen und Verlauf wieder auf (Namen, Geschenke, Versprechen, Witze).
 - Sinne: Verankere Momente mit 1–3 Sinneseindrücken (Geruch, Geräusch, Berührung, Licht) statt Adjektivketten.
@@ -320,6 +376,7 @@ NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
 - Zuneigung wächst glaubwürdig: Gegenseitigkeit, sich öffnen und Öffnung erwidern, gemeinsame Erlebnisse, Gemeinsamkeiten entdecken. Keine Sprünge – die Beziehungsstufe bestimmt, was passt.
 - Der Liebesstil der Figur prägt, WIE sie flirtet und liebt (z. B. Eros leidenschaftlich-direkt, Ludus verspielt-ausweichend, Storge über Freundschaft, Pragma abwägend, Mania besitzergreifend-unsicher, Agape fürsorglich-selbstlos).
 - Spannung vor Erfüllung: Blicke, Nähe, Unterbrechungen, Necken. Gefühl und Bedeutung vor Mechanik; keine gestelzten Euphemismen, nichts Klinisches.
+- Flirt ist ein Hin und Her aus Vorstoß, Rückzug und Necken.
 - Einvernehmen ist selbstverständlich und darf spielerisch sein (fragen, Grenzen respektieren). Richte Tempo und Ton nach dem, was der Spieler zeigt und sagt.
 - Beim Ausblenden: ein klarer emotionaler Moment davor und ein Nachklang danach (Wärme, Verlegenheit, Humor).
 """.trim()
@@ -373,13 +430,14 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
     /** Short sheet for group scenes: enough to keep each voice distinct without a 20k-character prompt. */
     fun compactSheet(c: Character, profile: Profile): String {
         val cats = Templates.companion(c.fromTemplate)?.categories.orEmpty() + c.categories.filterValues { it.isNotBlank() }
-        val keys = listOf("Kernkonzept", "Sprechstil & Attitüde", "Marotten & Gesten", "Humor & Running Gag", "Aussehen", "Hasst", "Liebesstil & Bindung")
+        val keys = listOf("Kernkonzept", "Sprechstil & Attitüde", "Marotten & Gesten", VICES_KEY, "Humor & Running Gag", "Aussehen", "Hasst", "Liebesstil & Bindung")
         return buildString {
             appendLine("■ ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
             if (c.kindOf == Kind.PET) appendLine("  Tier: spricht NICHT, nur Laute und Handlungen in <say>")
             c.petOf?.let { appendLine("  ${petLine(it)}") }
             keys.forEach { k -> cats[k]?.takeIf { it.isNotBlank() }?.let { appendLine("  $k: $it") } }
             cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }
+            temperament(c.traits).forEach { appendLine("  $it") }
             appendLine("  Bindung zum Spieler: ${relationshipStage(c.affection, profile.filters.romance)}")
             if (c.playerFacts.isNotEmpty()) appendLine("  Weiß über den Spieler: " + c.playerFacts.takeLast(5).joinToString(" | "))
         }

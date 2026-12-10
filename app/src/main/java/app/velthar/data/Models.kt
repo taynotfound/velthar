@@ -16,8 +16,10 @@ data class TraitDef(val key: String, val de: String, val en: String, val min: In
 val TRAITS = listOf(
     TraitDef("liebevoll", "Abweisend ↔ Liebevoll", "Cold ↔ Loving", -10, 10),
     TraitDef("fuersorge", "Ignorant ↔ Fürsorglich", "Careless ↔ Caring", -10, 10),
-    TraitDef("dominant", "Dominant", "Dominant", 0, 10),
-    TraitDef("unterwuerfig", "Unterwürfig", "Submissive", 0, 10),
+    TraitDef("dominant", "Dominant im Alltag", "Dominant in everyday life", 0, 10),
+    TraitDef("unterwuerfig", "Unterwürfig im Alltag", "Submissive in everyday life", 0, 10),
+    // Separate from everyday life: someone who runs the tavern with an iron fist can be devoted in bed, and the other way round.
+    TraitDef("intim", "Bei Nähe/im Bett: Hingebungsvoll ↔ Dominant", "When intimate: Devoted ↔ Dominant", -10, 10),
     TraitDef("initiative", "Passiv ↔ Macht den ersten Schritt", "Passive ↔ Makes the first move", -20, 20),
     TraitDef("aggression", "Friedliebend ↔ Aggressiv", "Peaceful ↔ Aggressive", -10, 10),
     TraitDef("politik", "Politisch links ↔ rechts (nur Rollenfigur)", "Politically left ↔ right (character only)", -10, 10),
@@ -31,12 +33,39 @@ val TRAITS = listOf(
 
 /** Free-text categories that "breathe life" into a character. */
 val CHARACTER_CATEGORIES = listOf(
-    "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", "Humor & Running Gag", "Liebesstil & Bindung", "Beispieldialoge", "Interview",
+    "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", VICES_KEY, "Humor & Running Gag", "Liebesstil & Bindung", "Beispieldialoge", "Interview",
     "Aussehen", "Sprechstil & Attitüde", "Vorbild-Charaktere (Buch/Film/Spiel)",
     "Freunde", "Andere Charaktere", "Job", "Hobbys", "Hasst", "Affären",
     "Persönliche Ziele", "Möchte gerne beibringen", "Wie steht ihr zueinander?", "Woher kennt ihr euch?",
     "Frühaufsteher?", "Lieblingsessen / Rezepte", "Lieblingsgetränk", "Hassessen",
     "Lieblingsbücher", "Backstory",
+)
+
+/** Small everyday sins: what makes someone human instead of a polished ideal. Stored comma-separated under [VICES_KEY]. */
+const val VICES_KEY = "Laster & kleine Sünden"
+val VICES: List<Pair<String, String>> get() = listOf(
+    "🚬" to tr("nikotinabhängig", "nicotine addict"),
+    "☕" to tr("ohne Kaffee/Tee kein Mensch", "useless before coffee/tea"),
+    "🍫" to tr("Naschkatze", "sweet tooth"),
+    "🍺" to tr("trinkt gern einen über den Durst", "drinks a bit too much"),
+    "🤬" to tr("flucht wie ein Kesselflicker", "swears like a sailor"),
+    "😴" to tr("Langschläfer", "oversleeps"),
+    "⏰" to tr("chronisch zu spät", "always late"),
+    "📅" to tr("schiebt alles auf", "procrastinates"),
+    "🗣️" to tr("lästert gern", "loves gossip"),
+    "🤥" to tr("Notlügen aus Bequemlichkeit", "white lies out of convenience"),
+    "🪞" to tr("eitel", "vain"),
+    "🎲" to tr("kann bei Wetten nicht Nein sagen", "can't turn down a bet"),
+    "🛍️" to tr("Frustkäufe", "impulse buys"),
+    "🧦" to tr("unordentlich", "messy"),
+    "👀" to tr("neugierig bis zur Schnüffelei", "nosy"),
+    "😒" to tr("ein bisschen eifersüchtig", "a little jealous"),
+    "🛋️" to tr("faul, wenn keiner hinsieht", "lazy when no one's looking"),
+    "🍟" to tr("isst von fremden Tellern", "eats off other people's plates"),
+    "💅" to tr("kaut Fingernägel", "bites their nails"),
+    "😘" to tr("flirtet mit allen", "flirts with everyone"),
+    "☝️" to tr("rechthaberisch", "always has to be right"),
+    "🫳" to tr("lässt Kleinigkeiten mitgehen", "pockets small things"),
 )
 
 @Serializable
@@ -156,6 +185,8 @@ data class GroupChat(
     val messages: List<ChatMessage> = emptyList(),   // assistant messages carry the speaking companion in `speaker`
     val summary: String = "",
     val summarizedCount: Int = 0,
+    val auto: Boolean = false,                       // popped up by itself (a companion was pulled into a chat); fades out when quiet
+    val created: Long = System.currentTimeMillis(),
 )
 
 @Serializable
@@ -280,6 +311,7 @@ data class Profile(
     val songs: List<Song> = emptyList(),     // songs musician companions composed for you
     val groups: List<GroupChat> = emptyList(),
     val itemImages: Map<String, String> = emptyMap(),  // item base name (lowercase) -> painted picture file
+    val awayNews: String = "",               // "while you were away" card on the home screen (offline adventures)
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),

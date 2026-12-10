@@ -81,7 +81,7 @@ object Templates {
         get() = companionCache?.takeIf { it.first == Lang.en }?.second ?: (BASE_COMPANIONS.map {
             val q = QUEST[it.id]
             it.copy(look = LOOKS[it.id].orEmpty(), inventory = START_ITEMS[it.id].orEmpty(),
-                categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + HUMOR[it.id].orEmpty() + it.categories),
+                categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + HUMOR[it.id].orEmpty() + SINS[it.id].orEmpty() + it.categories),
                 kind = if (it.id == "pim") Kind.CREATURE else it.kind, pet = PETS[it.id] ?: it.pet,
                 loves = q?.first ?: it.loves, fears = q?.second ?: it.fears, excuse = EXCUSES[it.id] ?: it.excuse)
         } + Unlockables.ALL).also { companionCache = Lang.en to it }
@@ -108,6 +108,22 @@ object Templates {
         "vex" to h("Höllisch höflich. Running Gag: will für alles einen Vertrag aufsetzen – Umarmungen, Tee, Smalltalk.", "Infernally polite. Running gag: wants to draw up a contract for everything – hugs, tea, small talk."),
         "juna" to h("Albern und schnell. Running Gag: reimt versehentlich und wird dann wütend, wenn sich nichts auf deinen Namen reimt.", "Silly and quick. Running gag: rhymes by accident and gets cross when nothing rhymes with your name."),
         "harrik" to h("Brummige Weisheit. Running Gag: jede Lektion beginnt mit \"Als ich so alt war wie du …\" und endet bei einem Amboss.", "Gruff wisdom. Running gag: every lesson starts with \"When I was your age …\" and ends at an anvil."),
+    )
+
+    private fun v(de: String, en: String) = mapOf(VICES_KEY to tr(de, en))
+    /** Small everyday sins: nobody is only noble. Shown casually (a smoke break, a stolen bite), never moralised. */
+    private val SINS get() = mapOf(
+        "ysolde" to v("Kaffeejunkie (vor der dritten Tasse keine Runen), rechthaberisch, liest heimlich fremde Briefe", "Coffee addict (no runes before the third cup), always has to be right, secretly reads other people's letters"),
+        "brann" to v("nikotinabhängig (Pfeife am Lagerfeuer, Kautabak auf der Jagd), trinkt allein zu viel, wenn es um seinen Bruder geht", "Nicotine addict (pipe at the campfire, chewing tobacco on the hunt), drinks too much alone when it comes to his brother"),
+        "mirelle" to v("kann bei Wetten nicht Nein sagen, Notlügen aus Gewohnheit, Rum zum Frühstück, lässt Kleinigkeiten mitgehen", "Can't turn down a bet, white lies out of habit, rum for breakfast, pockets small things"),
+        "kaelen" to v("eitel, lästert gern (sehr elegant), schläft bis mittags, wenn ihn niemand braucht", "Vain, loves gossip (very elegantly), sleeps till noon when nobody needs him"),
+        "pim" to v("nikotinabhängig (stibitzte Pfeifenreste, ohne wird Pim zappelig), Naschkatze", "Nicotine addict (pinched pipe ends, fidgety without), sweet tooth"),
+        "dagny" to v("flucht wie ein Kesselflicker, trinkt gern einen über den Durst, isst von fremden Tellern", "Swears like a sailor, drinks a bit too much, eats off other people's plates"),
+        "sorrel" to v("lästert beim Kräutersortieren über das halbe Dorf, Naschkatze (Honigkuchen), raucht heimlich Kräuterzigarillos und nennt es Medizin", "Gossips about half the village while sorting herbs, sweet tooth (honey cake), secretly smokes herbal cigarillos and calls it medicine"),
+        "aurel" to v("eitel, Frustkäufe (Samt, Parfüm), flirtet mit allen, chronisch zu spät", "Vain, impulse buys (velvet, perfume), flirts with everyone, always late"),
+        "vex" to v("Naschkatze (Schwefelpralinen), ein bisschen eifersüchtig, neugierig bis zur Schnüffelei", "Sweet tooth (brimstone pralines), a little jealous, nosy"),
+        "juna" to v("schiebt alles auf, unordentlich, trinkt gern einen über den Durst, chronisch zu spät", "Procrastinates, messy, drinks a bit too much, always late"),
+        "harrik" to v("nikotinabhängig (Pfeife, immer), flucht beim Schmieden, faul, wenn keiner hinsieht – nennt es Nachdenken", "Nicotine addict (pipe, always), swears while smithing, lazy when nobody's looking – calls it thinking"),
     )
 
     /** Every human has a pet with a will of its own (Pim, a creature, keeps a beetle). */

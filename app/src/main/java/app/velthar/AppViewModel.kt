@@ -182,7 +182,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * forgiven, and a broken streak is never rubbed in), and a companion who likes you leaves a small gift.
      */
     /** Called when the app returns to the foreground: a process kept alive overnight still gets the new day. */
-    fun onResume() = dailyLogin()
+    fun onResume() { dailyLogin(); catchUpBonds() }
+
+    /**
+     * Companions whose days crossed since the last look (Life.meetings) got to know each other a bit more:
+     * bonds move, friends pass on what they know about the player. Rule-based, no AI call, runs on resume.
+     */
+    private fun catchUpBonds(now: Long = System.currentTimeMillis()) {
+        val p = profile
+        if (now - p.bondsAt < 3_600_000L) return
+        val since = maxOf(p.bondsAt, now - 24 * 3_600_000L)
+        val people = p.characters.filter { !it.isPlayer && !it.dead && it.kindOf != app.velthar.data.Kind.PET }.associateBy { it.id }.toMutableMap()
+        val seen = mutableSetOf<String>()
+        people.values.toList().forEach { c ->
+            Life.meetings(c, people.values.toList(), Life.route(c, since, now), max = 4).filter { it.time > p.bondsAt }.forEach { m ->
+                val key = listOf(c.id, m.other.id).sorted().joinToString("|") + m.time / 3_600_000L
+                if (!seen.add(key)) return@forEach
+                val (a, b) = app.velthar.game.Bonds.meet(people.getValue(c.id), people.getValue(m.other.id), m.place.label, m.time)
+                people[a.id] = a; people[b.id] = b
+            }
+        }
+        updateProfile { pr -> pr.copy(bondsAt = now, characters = pr.characters.map { people[it.id]?.let { u -> it.copy(bonds = u.bonds) } ?: it }) }
+    }
 
     private fun dailyLogin() {
         val t = today()

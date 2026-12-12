@@ -75,7 +75,10 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                             CharacterAvatar(ch, 48.dp); Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(ch.name, style = MaterialTheme.typography.titleMedium)
-                                Text(tr("${ch.milestones.size} Meilensteine · ${ch.memories.size} Erinnerungen", "${ch.milestones.size} milestones · ${ch.memories.size} memories"),
+                                // Zero counts say nothing: show the bond, then only what is there.
+                                Text((listOf(app.velthar.ai.Prompts.stageEmoji(ch.affection) + " " + app.velthar.ai.Prompts.stageName(ch.affection, vm.profile.filters.romance)) +
+                                    listOfNotNull(ch.milestones.size.takeIf { it > 0 }?.let { tr("$it Meilensteine", "$it milestones") },
+                                        ch.memories.size.takeIf { it > 0 }?.let { tr("$it Erinnerungen", "$it memories") })).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

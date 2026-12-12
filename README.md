@@ -35,6 +35,7 @@ Velthar ist eine Android-App (Kotlin, Jetpack Compose, Material 3 Expressive). I
 
 ### Eigenleben & Karte
 - Jede Figur hat einen festen **Tagesablauf**: arbeiten, ausgehen, schlafen, Freunde treffen. Die **Karte** zeigt live, wo wer gerade ist. Es gibt drei Karten: Velthar (Grenzstadt), Halvern (Großstadt) und Aschezeit (Siedlung).
+- **Freundschaften untereinander (`game/Bonds.kt`):** Kreuzen sich die Wege zweier Begleiter auf der Karte, wächst ihre Bindung – ähnliche, warme Figuren werden Freunde, Gegensätze kühlen ab oder werden Rivalen. Freunde erzählen sich, was sie über dich wissen („Juna hat mir erzählt, dass du Schiffe hasst“). Jede Figur kennt ihre Freunde und Rivalen und kann darüber reden; die Charakterkarte zeigt sie unter **Freundschaften**. Regelbasiert, ohne zusätzlichen KI-Aufruf.
 - **Spielt ihr eine Szene an einem Ort** („wir sind auf dem Schiff“), steht die Figur auch auf der Karte dort und nicht an ihrem Plan-Ort.
 - **„Ohne dich war was los“:** Warst du länger weg, erzählen die Begleiter, was sie erlebt haben, auch kleine alltägliche Sünden (genascht, geflunkert, verschlafen).
 - **Gruppenchats ploppen auf:** Treffen sich zwei Begleiter zufällig am selben Ort, erscheint auf dem Startbildschirm „Sie sind gerade zusammen – setz dich dazu“. Die Runde hat ihre eigene Dynamik, sie necken und lästern. Sie löst sich auf, wenn der Tagesplan sie trennt, und verschwindet nach zwei Tagen ohne Besuch.
@@ -124,7 +125,7 @@ app/src/main/java/app/velthar/
 ├── MainActivity.kt      Navigation (Start · Begleiter · Storys), Bildschirm-Stapel
 ├── ai/                  Prompts, Pipeline (Drehbuch → Autor → Stil → Abgleich), Anbieter, Parser, Router
 ├── data/                Modelle, Vorlagen, Welten, Store (JSON-Datei auf dem Gerät)
-├── game/                Life (Tagesablauf & Karte), Away, Skills, Dorf-Generator, Moral
+├── game/                Life (Tagesablauf & Karte), Bonds (Freundschaften), Away, Skills, Dorf-Generator, Moral
 ├── notify/              WorkManager-Jobs, Wecker, Benachrichtigungen
 └── ui/                  Compose-Screens (Home, Companion, Story, LifeMap, Chronicle, Community …)
 server/                  Velthar-API (Node 22): KI-Proxy, Bibliothek, Community, Updates, Telegram-Bibliotheksbot

@@ -181,7 +181,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         if (n > 0) listState.animateScrollToItem(n - 1)
     }
 
-    Scaffolded(c.name, back, actions = {
+    Scaffolded(shortName(c), back, actions = {
         IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
         IconButton({ showBag = true }) {
             BadgedBox(badge = { if (c.items.isNotEmpty()) Badge { Text("${c.items.size}") } }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
@@ -242,7 +242,12 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     }
                 }
             }
-            if (input.isBlank() && !waiting) IdeaChips(chat.ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
+            // An empty chat gets three ways in, so the first line isn't a blank page.
+            val ideas = chat.ideas.ifEmpty { if (chat.messages.isEmpty()) listOf(
+                tr("*Ich setze mich zu dir.* Hi. Was machst du gerade?", "*I sit down next to you.* Hi. What are you up to?"),
+                tr("Erzähl mir was über dich, ${shortName(c)}.", "Tell me something about you, ${shortName(c)}."),
+                tr("*Ich winke dir von weitem zu.*", "*I wave at you from afar.*")) else emptyList() }
+            if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
@@ -270,6 +275,27 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(16.dp))
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth())
+                    // Their life with the others: who they meet on the map and how that's going.
+                    val bonds = c.bonds.filter { b -> vm.character(b.id)?.dead == false }.sortedByDescending { it.score }
+                    if (bonds.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(tr("Freundschaften", "Friendships"), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Wenn sich ihre Wege auf der Karte kreuzen – auch ohne dich.", "When their paths cross on the map – even without you."),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            bonds.forEach { b ->
+                                val o = vm.character(b.id) ?: return@forEach
+                                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    CharacterAvatar(o, 36.dp); Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(shortName(o), style = MaterialTheme.typography.titleSmall)
+                                        Text(app.velthar.game.Bonds.line(b), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (b.heard.isNotEmpty()) Text(tr("weiß von ${shortName(o)}: ", "heard from ${shortName(o)}: ") + b.heard.last(),
+                                            style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                 }
             }
@@ -387,7 +413,7 @@ private fun ChatOpener(c: Character) {
         Text(c.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
         if (c.tagline.isNotBlank()) Text(c.tagline, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, fontStyle = FontStyle.Italic,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-        Text(tr("Sag Hallo – oder beginn mit einer *Handlung*.", "Say hello – or start with an *action*."), style = MaterialTheme.typography.labelMedium,
+        Text(tr("Sag Hallo – oder beginn mit einer *Handlung*. Unten warten drei Ideen.", "Say hello – or start with an *action*. Three ideas wait below."), style = MaterialTheme.typography.labelMedium,
             color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
     }
 }

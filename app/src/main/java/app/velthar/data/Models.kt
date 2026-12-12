@@ -106,6 +106,19 @@ data class Character(
     val lifeLog: List<LifeEntry> = emptyList(),        // what they lived through while you were away (newest last)
     val scene: String = "",                            // where they are with you right now ("auf dem Schiff", "in »Jahrmarkt« · am Riesenrad")
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
+    val bonds: List<Bond> = emptyList(),               // friendships and rivalries with other companions (game/Bonds.kt)
+)
+
+/** How one companion stands with another – grows when their days cross on the map, both sides keep the same score. */
+@Serializable
+data class Bond(
+    val id: String,
+    val name: String,
+    val score: Int = 0,                    // -100..100
+    val met: Int = 0,
+    val place: String = "",                // where they last met ("🍺 Taverne")
+    val lastMet: Long = 0,
+    val heard: List<String> = emptyList(), // what this friend told them about the player
 )
 
 /**
@@ -296,6 +309,7 @@ data class Profile(
     val xp: Int = 0,
     val freeMessagesLeft: Int = DAILY_FREE_MESSAGES,
     val lastLoginDay: Long = 0,
+    val bondsAt: Long = 0,                 // meetings between companions are counted up to here
     val dailyAnswered: Long = 0,
     val prefs: Preferences = Preferences(),
     val filters: Filters = Filters(),

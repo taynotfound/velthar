@@ -140,6 +140,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
         if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
+        app.velthar.game.Bonds.note(c).takeIf { it.isNotBlank() }?.let { appendLine(it) }
         if (c.moments.isNotEmpty()) appendLine("- Lieblingsmomente des Spielers mit dir (darfst du ab und zu liebevoll aufgreifen): " + c.moments.takeLast(5).joinToString(" | "))
     }
 
@@ -467,7 +468,7 @@ ${contentRules(profile.filters)}
 $ACTING
 ${romanceCraft(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
-Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, Verletzlichkeit, die erwidert wird); Respektlosigkeit gegenüber Werten, Wunde oder Grenzen der Figur kostet.
+Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, erwiderte Verletzlichkeit); Nur Respektlosigkeit gegenüber Werten, Wunde oder Grenzen kostet, harmlose Fragen nie.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
 $ENCHANT_RULES
 ${profile.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->

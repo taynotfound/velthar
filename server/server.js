@@ -59,7 +59,7 @@ const CFG = {
   // App updates: the repo is private, so the server reads its releases with a read-only token and hands
   // the APK to the app. Empty token = updates off (the app just says "no update info").
   githubToken: env('GITHUB_TOKEN', ''),
-  githubRepo: env('GITHUB_REPO', 'taynotfound/chataiapp'),
+  githubRepo: env('GITHUB_REPO', 'taynotfound/velthar'),
   githubApi: env('GITHUB_API', 'https://api.github.com'),
   // Telegram library bot: send it a link or a document, it downloads the text and shelves it.
   // Without a token it stays off. TELEGRAM_OWNER_ID (or the chats in TELEGRAM_CHAT_IDS) may approve more

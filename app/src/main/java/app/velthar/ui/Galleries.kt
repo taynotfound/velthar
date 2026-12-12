@@ -395,8 +395,10 @@ private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: ()
     val tplMood = suggested.associate { it.id to Willingness.of(it.toCharacter(), tags, cast = true) }
     var pickedTpl by remember { mutableStateOf(suggested.map { it.id }.toSet()) }
     var pickedOwn by remember { mutableStateOf(own.filter { it.fromTemplate in t.companions && mood[it.id]?.level != Willingness.Level.REFUSES }.map { it.id }.toSet()) }
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge) {
-        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.extraLarge, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+      // The start button stays pinned below the scrolling details, so nobody has to hunt for it.
+      Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             Box(Modifier.fillMaxWidth().height(140.dp).clip(MaterialTheme.shapes.extraLarge).background(artBrush(visualSeed(t.id))),
                 contentAlignment = Alignment.Center) { Text(t.emoji, fontSize = 64.sp) }
             Text(t.title, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 14.dp))
@@ -431,10 +433,11 @@ private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: ()
             if (t.village != null) SwitchRow(tr("Passendes Dorf erzeugen (feste Einwohner, Händler, Quests)", "Generate a matching village (fixed residents, merchants, quests)"), village) { village = it }
             if (!vm.anyProviderReady) Text(tr("Hinweis: Noch keine KI eingerichtet – die erste Szene startet, sobald eine KI verfügbar ist.", "Note: no AI set up yet – the first scene starts as soon as an AI is available."),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+        }
             Button({ onStart(pickedTpl.toList(), pickedOwn.filter { mood[it]?.level != Willingness.Level.REFUSES }, village) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 56.dp)) {
                 Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp))
                 Text(tr("Abenteuer starten", "Start adventure"), style = MaterialTheme.typography.titleMediumEmphasized)
             }
-        }
+      }
     }
 }

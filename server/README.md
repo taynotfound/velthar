@@ -57,8 +57,27 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://velthar-api.taymaer
 curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" https://velthar-api.taymaerz.de/v1/characters/<id>
 ```
 
+## Multiplayer (`/v1/mp`, multiplayer.js)
+Accounts are a handle plus a random secret token (header `X-Velthar-Account`), no e-mail. Players get a public lobby chat,
+direct messages, friends (requests, accept, decline), blocks, and adventures for up to 6 players (invite-only or open in the
+lobby). The AI narrator runs in each player's app on their own AI quota; the server only keeps the lines and lets one narrator
+line through per turn (`after`, else 409 `already_narrated`). Rooms are polled while open; there are no push notifications.
+Limits: `DAILY_ACCOUNT_LIMIT` new accounts per IP and day (default 5), `MP_PER_MINUTE_LIMIT` requests per IP and minute (300).
+
+## Admin center
+Open `https://velthar-api.taymaerz.de/admin` and paste `ADMIN_TOKEN` (owner) or a staff key.
+- **Staff:** admins create keys for volunteers (role `mod`) or other admins; a key is shown once and stops working when removed.
+  Mods handle reports, warn, mute and ban for 1–7 days. Admins also ban for good, delete accounts, change automod and manage staff.
+- **Reports:** every report is judged by the AI at once (remove + strike, keep, or left open for a person). Staff can remove,
+  keep, or restore a line the AI removed (the strike goes too).
+- **Players:** search, filter (muted, banned, strikes), a page per player with recent lines, reports, history and a staff note.
+- **Automod:** blocked words (never posted), flag words (posted, queued), AI scan of every lobby line (on by default) and of
+  adventure lines, no links from accounts younger than N hours, repeat-spam check, 1 h mute when 3 different players report
+  someone in a day. Strikes: 1 warns, 2 mute for a day, 3 ban (all adjustable).
+- **Audit log:** every staff and automod action, searchable. Data is in `data/multiplayer.json`.
+
 ## Deploying a change
-Upload `server.js` (panel file manager or the client API `files/write`) and restart. Data lives in `data/` (characters.json, portraits/) – keep it in backups.
+Upload `server.js`, `multiplayer.js` and `admin.html` (panel file manager or the client API `files/write`) and restart. Data lives in `data/` (characters.json, portraits/) – keep it in backups.
 
 ## Tests
 `npm test` – runs the real server against a mock OpenRouter.

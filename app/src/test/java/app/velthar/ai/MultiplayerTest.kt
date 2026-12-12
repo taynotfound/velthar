@@ -1,0 +1,47 @@
+package app.velthar.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MultiplayerTest {
+    private val room = Multiplayer.Room("adv_1", "adventure", "Die Krypta", "Unter Velthar",
+        listOf(Multiplayer.Member("ana", "Ana"), Multiplayer.Member("ben", "Ben")))
+
+    @Test fun handlesAreSplitAndCleaned() {
+        assertEquals(listOf("ana", "ben", "cy_x"), Multiplayer.handles("@Ana, ben  @cy_x;ana"))
+    }
+
+    @Test fun narratorSeesNamedAlternatingTurns() {
+        val h = Multiplayer.narratorHistory(room, listOf(
+            Multiplayer.Msg(1, "ana", "system", "Ana started the adventure"),
+            Multiplayer.Msg(2, "ana", "player", "Ich öffne die Tür."),
+            Multiplayer.Msg(3, "ben", "player", "Ich halte die Fackel."),
+            Multiplayer.Msg(4, "ben", "narrator", "Die Tür knarrt."),
+        ))
+        assertEquals(listOf("user", "assistant", "user"), h.map { it.role })
+        assertEquals("Ana: Ich öffne die Tür.\nBen: Ich halte die Fackel.", h[0].text)
+        assertEquals("(Continue the story.)", h[2].text)
+        // An empty adventure still starts with a player turn
+        assertEquals(listOf("user"), Multiplayer.narratorHistory(room, emptyList()).map { it.role })
+    }
+
+    @Test fun narratorPromptNamesPlayersAndLanguage() {
+        val s = Multiplayer.narratorSystem(room, english = true)
+        assertTrue(s.contains("Ana, Ben") && s.contains("Die Krypta") && s.contains("Write in English"))
+    }
+
+    @Test fun narratorWaitsForEveryoneAndKnowsHeroes() {
+        val n = Multiplayer.Msg(4, "ana", "narrator", "Die Tür knarrt.")
+        assertEquals(emptyList<Multiplayer.Member>(), Multiplayer.waitingFor(room, listOf(Multiplayer.Msg(1, "ana", "player", "Hallo"))))   // no narration yet
+        assertEquals(listOf("ana", "ben"), Multiplayer.waitingFor(room, listOf(n)).map { it.handle })
+        assertEquals(listOf("ben"), Multiplayer.waitingFor(room, listOf(n, Multiplayer.Msg(5, "ana", "player", "Ich gehe rein."))).map { it.handle })
+        val s = Multiplayer.narratorSystem(room.copy(heroes = mapOf("ben" to "Brom, a dwarf smith")), english = true)
+        assertTrue(s.contains("Ben (plays: Brom, a dwarf smith)"))
+    }
+
+    @Test fun interestsMatchWhateverTheCase() {
+        assertEquals(listOf("Abenteuer"), Multiplayer.shared(setOf("Abenteuer", "Romantik"), listOf("abenteuer", "horror")))
+        assertEquals(setOf("abenteuer", "romantik"), Multiplayer.serverTags(listOf(" Abenteuer", "Romantik", "")))
+    }
+}

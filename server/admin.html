@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Velthar admin center</title>
+<style>
+  :root { --bg: #f4efe6; --card: #fffaf2; --ink: #2b2118; --mute: #7a6a58; --line: #e2d6c4; --accent: #8a5a00; --bad: #a3261b; --ok: #2f6b2f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1713; --card: #25201a; --ink: #efe4d4; --mute: #a8977f; --line: #3a3128; --accent: #e0a64a; --bad: #ff8a7a; --ok: #8fd18f; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
+  h1 { font: 600 20px Georgia, serif; margin: 0 12px 0 0; }
+  h2 { font: 600 17px Georgia, serif; margin: 18px 0 6px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  button, .act { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+  button[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bad { color: var(--bad); } .ok { color: var(--ok); }
+  main { max-width: 1020px; margin: 0 auto; padding: 16px 20px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 10px 0; }
+  .meta { color: var(--mute); font-size: 13px; }
+  .quote { border-left: 3px solid var(--accent); padding: 4px 10px; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ctx { color: var(--mute); font-size: 13px; white-space: pre-wrap; margin: 6px 0; overflow-wrap: anywhere; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .pill { display: inline-block; font-size: 12px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); }
+  .pill.removed, .pill.banned { color: var(--bad); border-color: var(--bad); } .pill.kept { color: var(--ok); border-color: var(--ok); }
+  .pill.open, .pill.muted { color: var(--accent); border-color: var(--accent); }
+  input, textarea, select { font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  textarea { width: 100%; min-height: 70px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .stat b { display: block; font: 600 26px Georgia, serif; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--mute); font-weight: 500; }
+  .link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; border-radius: 0; }
+  #msg { color: var(--bad); min-height: 1.2em; }
+  #who { color: var(--mute); font-size: 13px; }
+  .key { font-family: ui-monospace, monospace; user-select: all; background: var(--bg); padding: 6px 10px; border-radius: 8px; overflow-wrap: anywhere; }
+  label { display: block; margin: 10px 0 4px; }
+  label.inline { display: inline-flex; gap: 6px; align-items: center; margin: 6px 14px 6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Velthar admin center</h1>
+  <nav id="nav"></nav>
+  <span style="flex:1"></span>
+  <span id="who"></span>
+  <input id="token" type="password" placeholder="Admin token or staff key" autocomplete="off" aria-label="Admin token or staff key">
+</header>
+<main>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <div id="tools" class="row"></div>
+  <div id="list"></div>
+</main>
+<script>
+// Everything players wrote goes on the page with textContent only: names and lines may contain HTML.
+const $ = s => document.querySelector(s);
+const tokenInput = $('#token');
+tokenInput.value = sessionStorage.getItem('vt') || '';
+tokenInput.onchange = () => { sessionStorage.setItem('vt', tokenInput.value.trim()); me = null; load(); };
+let me = null, tab = 'overview', filter = 'open', query = '', accFilter = '', logQuery = '', detail = null;
+const TABS = [['overview', 'Overview'], ['reports', 'Reports'], ['accounts', 'Players'], ['characters', 'Characters'], ['log', 'Audit log'], ['automod', 'Automod', 'admin'], ['staff', 'Staff', 'admin']];
+
+async function api(method, path, body) {
+  const r = await fetch('/v1/admin/' + path, { method, headers: { Authorization: 'Bearer ' + tokenInput.value.trim(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || 'Error ' + r.status);
+  return j;
+}
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (k === 'value' || k === 'checked') e[k] = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+  return e;
+}
+const when = t => t ? new Date(t).toLocaleString() : '—';
+const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+const fail = e => { $('#msg').textContent = e.message; };
+/** A button that runs [fn] and reloads; [ask] makes it confirm first, [prompt] asks for a note. */
+const button = (label, cls, fn, opts = {}) => el('button', { class: cls, onclick: async () => {
+  try {
+    if (opts.ask && !confirm(opts.ask)) return;
+    let note;
+    if (opts.note) { note = prompt(opts.note, ''); if (note === null) return; }
+    await fn(note || ''); load();
+  } catch (e) { fail(e); }
+} }, label);
+const isAdmin = () => me?.role === 'admin';
+const pills = a => [a.banned ? el('span', { class: 'pill banned' }, 'banned' + (a.bannedUntil ? ' until ' + when(a.bannedUntil) : '') + (a.bannedWhy ? ': ' + a.bannedWhy : '')) : null,
+  a.mutedUntil ? el('span', { class: 'pill muted' }, 'muted until ' + when(a.mutedUntil)) : null,
+  a.strikes ? el('span', { class: 'pill' }, a.strikes + ' strikes') : null, a.warning ? el('span', { class: 'pill' }, 'warned') : null];
+
+function sanctions(h, a) {
+  const days = el('select', { 'aria-label': 'Ban length' }, [1, 3, 7, ...(isAdmin() ? [30, 0] : [])].map(d => el('option', { value: d }, d ? d + (d === 1 ? ' day' : ' days') : 'permanent')));
+  const hours = el('select', { 'aria-label': 'Mute length' }, [1, 6, 24, 72, 168].map(x => el('option', { value: x }, x < 24 ? x + ' h' : x / 24 + ' d')));
+  return el('div', { class: 'row' },
+    a.banned ? button('Unban', 'ok', () => api('POST', `mp/accounts/${h}/unban`, {})) : [days, button('Ban', 'bad', n => api('POST', `mp/accounts/${h}/ban`, { days: +days.value, note: n }), { note: 'Reason (the player sees it):' })],
+    a.mutedUntil ? button('Unmute', 'ok', () => api('POST', `mp/accounts/${h}/unmute`, {})) : [hours, button('Mute', 'bad', n => api('POST', `mp/accounts/${h}/mute`, { hours: +hours.value, note: n }), { note: 'Reason (optional):' })],
+    button('Warn', '', n => api('POST', `mp/accounts/${h}/warn`, { note: n }), { note: 'Warning the player sees in the app:' }),
+    a.strikes ? button('Clear strikes', '', () => api('POST', `mp/accounts/${h}/strikes`, {})) : null);
+}
+const openPlayer = h => { detail = h; tab = 'accounts'; drawNav(); load(); };
+const playerLink = h => el('button', { class: 'link', onclick: () => openPlayer(h) }, '@' + h);
+
+function drawNav() {
+  $('#nav').replaceChildren(...TABS.filter(t => !t[2] || isAdmin()).map(([id, label]) =>
+    el('button', { 'aria-pressed': String(id === tab), onclick: () => { tab = id; detail = null; drawNav(); load(); } }, label)));
+}
+
+const views = {
+  async overview(list) {
+    const o = await api('GET', 'mp/overview');
+    const stat = (n, label, go) => el(go ? 'button' : 'div', { class: 'card stat', onclick: go, style: go ? 'text-align:left' : null }, el('b', {}, n), el('span', { class: 'meta' }, label));
+    list.append(el('div', { class: 'stats' },
+      stat(o.openReports, 'open reports', () => { tab = 'reports'; filter = 'open'; drawNav(); load(); }),
+      stat(o.online, 'players online'), stat(o.accounts, 'accounts'), stat(o.newToday, 'new today'),
+      stat(o.lines24h, 'lines in 24 h'), stat(o.adventures, 'adventures'), stat(o.removedToday, 'removed today'),
+      stat(o.muted, 'muted', () => { tab = 'accounts'; accFilter = 'muted'; drawNav(); load(); }),
+      stat(o.banned, 'banned', () => { tab = 'accounts'; accFilter = 'banned'; drawNav(); load(); }),
+      stat(o.actionsToday, 'staff + automod actions today'), stat(o.automodToday, 'by automod today')),
+      el('p', { class: 'meta' }, 'Staff online: ', o.staffOnline.length ? o.staffOnline.join(', ') : 'nobody else'));
+    const { log } = await api('GET', 'mp/log');
+    list.append(el('h2', {}, 'Latest actions'), logTable(log.slice(0, 12)));
+  },
+
+  async reports(list, tools) {
+    for (const f of ['open', 'removed', 'kept', '']) tools.append(el('button', { 'aria-pressed': String(f === filter), onclick: () => { filter = f; load(); } }, f || 'all'));
+    const { reports } = await api('GET', 'mp/reports' + (filter ? '?status=' + filter : ''));
+    if (!reports.length) list.append(el('p', { class: 'meta' }, filter === 'open' ? 'No open reports. 🎉' : 'Nothing here.'));
+    for (const r of reports) list.append(el('div', { class: 'card' },
+      el('div', { class: 'meta' }, el('span', { class: 'pill ' + r.status }, r.status), ' ', when(r.at), ' · ',
+        r.by === 'automod' ? 'automod flagged ' : ['@' + r.by, ' reported '], playerLink(r.author),
+        ` · ${r.strikes} strikes`, r.authorBanned ? ' · banned' : '', r.authorMuted ? ' · muted' : '',
+        r.ai ? ' · AI: ' + r.ai : '', r.handledBy ? ` · handled by ${r.handledBy}` : ''),
+      r.context?.length ? el('div', { class: 'ctx' }, r.context.join('\n')) : null,
+      el('div', { class: 'quote' }, r.text),
+      r.reason ? el('div', { class: 'meta' }, 'Reason: ', r.reason) : null,
+      el('div', { class: 'row' },
+        r.status !== 'removed' ? button('Remove line + strike', 'bad', n => api('POST', `mp/reports/${r.id}/remove`, { note: n }), { note: 'Note for the log (optional):' }) : null,
+        r.status !== 'kept' ? button(r.status === 'removed' ? 'Restore line' : 'Keep', 'ok', n => api('POST', `mp/reports/${r.id}/keep`, { note: n })) : null,
+        button('Open player', '', async () => openPlayer(r.author)),
+        button('Room', '', async () => showRoom(r.room)))));
+  },
+
+  async accounts(list, tools) {
+    if (detail) return playerDetail(list, tools, detail);
+    const q = el('input', { type: 'search', placeholder: 'Search handle or name', value: query, 'aria-label': 'Search players' });
+    q.onchange = () => { query = q.value.trim(); load(); };
+    tools.append(q, ...['', 'muted', 'banned', 'strikes'].map(f => el('button', { 'aria-pressed': String(f === accFilter), onclick: () => { accFilter = f; load(); } }, f || 'all')));
+    const qs = new URLSearchParams(); if (query) qs.set('q', query); if (accFilter) qs.set('filter', accFilter);
+    const { accounts } = await api('GET', 'mp/accounts?' + qs);
+    if (!accounts.length) list.append(el('p', { class: 'meta' }, 'No players match.'));
+    list.append(el('table', {}, el('tr', {}, ['Player', 'Joined', 'Seen', 'Rooms', 'Reported', 'State'].map(h => el('th', {}, h))),
+      accounts.map(a => el('tr', {}, el('td', {}, el('b', {}, a.name), ' ', playerLink(a.handle)), el('td', {}, when(a.created)), el('td', {}, a.online ? 'online' : ago(a.seen)),
+        el('td', {}, a.rooms), el('td', {}, a.reports + '×'), el('td', {}, pills(a))))));
+  },
+
+  async characters(list) {
+    const { items } = await api('GET', 'queue');
+    if (!items.length) list.append(el('p', { class: 'meta' }, 'No characters waiting or reported.'));
+    for (const c of items) list.append(el('div', { class: 'card' },
+      el('div', {}, c.emoji || '', ' ', el('b', {}, c.name), ' by ', c.author, ' ', el('span', { class: 'pill ' + (c.status === 'live' ? 'kept' : 'open') }, c.status)),
+      el('div', { class: 'quote' }, c.tagline || ''),
+      c.reports.length ? el('div', { class: 'meta' }, 'Reports: ', c.reports.join(' · ')) : null,
+      el('div', { class: 'row' },
+        button('Approve', 'ok', () => api('POST', `characters/${c.id}/approve`)),
+        button('Hide', 'bad', () => api('POST', `characters/${c.id}/hide`)))));
+  },
+
+  async log(list, tools) {
+    const q = el('input', { type: 'search', placeholder: 'Search by staff, action, player, note', value: logQuery, 'aria-label': 'Search the log' });
+    q.onchange = () => { logQuery = q.value.trim(); load(); };
+    tools.append(q);
+    const { log } = await api('GET', 'mp/log' + (logQuery ? '?q=' + encodeURIComponent(logQuery) : ''));
+    list.append(log.length ? logTable(log) : el('p', { class: 'meta' }, 'Nothing logged.'));
+  },
+
+  async automod(list) {
+    const s = await api('GET', 'mp/settings');
+    const words = (id, label, v, hint) => [el('label', { for: id }, label), el('textarea', { id, value: (v || []).join(', ') }), el('div', { class: 'meta' }, hint)];
+    const check = (id, label, v) => el('label', { class: 'inline' }, el('input', { type: 'checkbox', id, checked: !!v }), label);
+    const num = (id, label, v, hint) => el('label', { class: 'inline' }, label, el('input', { type: 'number', id, value: v, min: 0, style: 'width:80px' }), el('span', { class: 'meta' }, hint));
+    const form = el('div', { class: 'card' },
+      el('h2', {}, 'Words'),
+      words('blockedWords', 'Blocked words', s.blockedWords, 'Lines with these never get posted. Comma or line separated.'),
+      words('flagWords', 'Flag words', s.flagWords, 'Lines with these get posted, then checked by the AI and put in the report queue.'),
+      el('h2', {}, 'AI scan'),
+      check('aiScanLobby', 'Check every lobby line with the AI', s.aiScanLobby),
+      check('aiScanAdventures', 'Check every player line in adventures', s.aiScanAdventures),
+      el('div', { class: 'meta' }, 'Direct messages are only checked when someone reports a line.'),
+      el('h2', {}, 'Escalation'),
+      num('muteAfterStrikes', 'Mute for 24 h at', s.muteAfterStrikes, 'strikes'), el('br'),
+      num('banAfterStrikes', 'Ban at', s.banAfterStrikes, 'strikes'), el('br'),
+      num('autoMuteReporters', 'Mute for 1 h when reported by', s.autoMuteReporters, 'different players in a day'), el('br'),
+      num('newAccountLinkHours', 'No links from accounts younger than', s.newAccountLinkHours, 'hours'),
+      el('div', { class: 'row' }, button('Save', 'ok', () => {
+        const v = id => document.getElementById(id);
+        return api('PATCH', 'mp/settings', { blockedWords: v('blockedWords').value, flagWords: v('flagWords').value,
+          aiScanLobby: v('aiScanLobby').checked, aiScanAdventures: v('aiScanAdventures').checked,
+          ...Object.fromEntries(['muteAfterStrikes', 'banAfterStrikes', 'autoMuteReporters', 'newAccountLinkHours'].map(k => [k, +v(k).value])) });
+      })));
+    list.append(form);
+  },
+
+  async staff(list) {
+    const { staff } = await api('GET', 'mp/staff');
+    const name = el('input', { placeholder: 'Name', 'aria-label': 'Staff name' });
+    const role = el('select', { 'aria-label': 'Role' }, el('option', { value: 'mod' }, 'Moderator (volunteer)'), el('option', { value: 'admin' }, 'Admin'));
+    const out = el('div');
+    list.append(el('div', { class: 'card' }, el('h2', {}, 'Add a staff member'),
+      el('p', { class: 'meta' }, 'Moderators handle reports, warn, mute and ban for up to 7 days. Admins also ban for good, delete accounts, change automod and manage staff.'),
+      el('div', { class: 'row' }, name, role, el('button', { class: 'ok', onclick: async () => {
+        try {
+          const s = await api('POST', 'mp/staff', { name: name.value, role: role.value });
+          out.replaceChildren(el('p', {}, `Key for ${s.name}. It is shown only once; send it privately:`), el('div', { class: 'key' }, s.key));
+          name.value = '';
+          drawStaff(list, (await api('GET', 'mp/staff')).staff);
+        } catch (e) { fail(e); }
+      } }, 'Create key')), out));
+    drawStaff(list, staff);
+  },
+};
+
+function drawStaff(list, staff) {
+  list.querySelector('#staffTable')?.remove();
+  list.append(el('table', { id: 'staffTable' }, el('tr', {}, ['Name', 'Role', 'Added', 'Last active', ''].map(h => el('th', {}, h))),
+    staff.map(s => el('tr', {}, el('td', {}, s.name), el('td', {}, s.role), el('td', {}, when(s.created)), el('td', {}, ago(s.seen)),
+      el('td', {}, button('Remove', 'bad', () => api('DELETE', `mp/staff/${s.id}`), { ask: `Remove ${s.name}? Their key stops working at once.` }))))));
+}
+
+function logTable(log) {
+  return el('table', {}, el('tr', {}, ['When', 'Who', 'Action', 'Player', 'Note'].map(h => el('th', {}, h))),
+    log.map(l => el('tr', {}, el('td', { class: 'meta' }, when(l.at)), el('td', {}, l.by), el('td', {}, l.action),
+      el('td', {}, !l.target ? '' : /staff/.test(l.action) ? l.target : playerLink(l.target)), el('td', { class: 'ctx' }, l.note || ''))));
+}
+
+async function playerDetail(list, tools, h) {
+  tools.append(el('button', { onclick: () => { detail = null; load(); } }, '← All players'));
+  const a = await api('GET', 'mp/accounts/' + encodeURIComponent(h));
+  const note = el('textarea', { value: a.note, 'aria-label': 'Staff note' });
+  list.append(el('div', { class: 'card' },
+    el('h2', {}, a.name, ' ', el('span', { class: 'meta' }, '@' + a.handle)),
+    el('div', { class: 'row' }, pills(a)),
+    a.bio ? el('div', { class: 'quote' }, a.bio) : null,
+    el('div', { class: 'meta' }, `joined ${when(a.created)} · seen ${a.online ? 'now' : ago(a.seen)} · ${a.rooms} rooms · ${a.friends} friends · reported ${a.reports}×`),
+    a.warning ? el('div', { class: 'meta' }, 'Current warning: ', a.warning) : null,
+    sanctions(a.handle, a),
+    el('label', {}, 'Staff note (only staff see it)'), note,
+    el('div', { class: 'row' }, button('Save note', '', () => api('POST', `mp/accounts/${a.handle}/note`, { note: note.value })),
+      isAdmin() ? button('Delete account', 'bad', () => api('DELETE', `mp/accounts/${a.handle}`).then(() => { detail = null; }), { ask: `Delete @${a.handle} for good? This cannot be undone.` }) : null)));
+  list.append(el('h2', {}, 'Recent lines'));
+  if (!a.lines.length) list.append(el('p', { class: 'meta' }, 'No lines.'));
+  list.append(el('table', {}, a.lines.map(m => el('tr', {}, el('td', { class: 'meta' }, when(m.at)),
+    el('td', {}, el('button', { class: 'link', onclick: () => showRoom(m.room) }, m.title)),
+    el('td', { class: m.removed ? 'ctx' : '' }, m.text),
+    el('td', {}, m.removed ? '' : button('Remove', 'bad', () => api('DELETE', `mp/rooms/${encodeURIComponent(m.room)}/messages/${m.seq}`), { ask: 'Remove this line?' }))))));
+  list.append(el('h2', {}, 'Reports against them'), a.reportsAgainst.length ? el('table', {}, a.reportsAgainst.map(r => el('tr', {},
+    el('td', { class: 'meta' }, when(r.at)), el('td', {}, el('span', { class: 'pill ' + r.status }, r.status)), el('td', {}, 'by ' + r.by), el('td', {}, r.text)))) : el('p', { class: 'meta' }, 'None.'));
+  list.append(el('h2', {}, 'History'), a.log.length ? logTable(a.log) : el('p', { class: 'meta' }, 'Nothing yet.'));
+}
+
+async function showRoom(id) {
+  try {
+    const r = await api('GET', 'mp/rooms/' + encodeURIComponent(id));
+    const list = $('#list'), tools = $('#tools');
+    list.replaceChildren(); tools.replaceChildren(el('button', { onclick: () => load() }, '← Back'));
+    list.append(el('h2', {}, r.kind === 'dm' ? 'Direct messages' : r.title, ' ', el('span', { class: 'meta' }, r.kind + ' · ' + r.members.join(', '))),
+      r.premise ? el('div', { class: 'quote' }, r.premise) : null,
+      el('table', {}, r.msgs.map(m => el('tr', {}, el('td', { class: 'meta' }, when(m.at)), el('td', {}, m.role === 'narrator' ? 'Narrator' : playerLink(m.from)),
+        el('td', { class: m.removed ? 'ctx' : '' }, m.text),
+        el('td', {}, m.removed || m.role === 'system' ? '' : button('Remove', 'bad', async () => { await api('DELETE', `mp/rooms/${encodeURIComponent(id)}/messages/${m.seq}`); }, { ask: 'Remove this line?' }))))));
+  } catch (e) { fail(e); }
+}
+
+async function load() {
+  $('#msg').textContent = '';
+  const list = $('#list'), tools = $('#tools');
+  list.replaceChildren(); tools.replaceChildren();
+  if (!tokenInput.value.trim()) { $('#who').textContent = ''; $('#nav').replaceChildren(); $('#msg').textContent = 'Enter the admin token (ADMIN_TOKEN) or your staff key.'; return; }
+  try {
+    if (!me) { me = await api('GET', 'mp/whoami'); $('#who').textContent = `${me.name} · ${me.role}`; drawNav(); }
+    if (!TABS.find(t => t[0] === tab && (!t[2] || isAdmin()))) tab = 'overview';
+    await views[tab](list, tools);
+  } catch (e) { fail(e); }
+}
+load();
+setInterval(() => { if (tab === 'overview' && me && !document.hidden) load(); }, 60_000);
+</script>
+</body>
+</html>

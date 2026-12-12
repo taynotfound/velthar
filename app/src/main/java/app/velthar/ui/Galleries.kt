@@ -265,6 +265,11 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own."))
+            // Multiplayer gets its own wide button: it's where people find each other.
+            Button({ go(Screen.Together) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+                Icon(Icons.Default.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(tr("Gemeinsam spielen: Lobby & Mitspieler", "Play together: lobby & players"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             // Labelled buttons: the bare globe icon was too hard to find.
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton({ go(Screen.World) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {

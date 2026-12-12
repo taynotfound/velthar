@@ -1,0 +1,142 @@
+package app.velthar.ai
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+import java.net.URLEncoder
+
+/**
+ * Talking to other Velthar players through our server (server/multiplayer.js): an account (handle + secret token,
+ * no e-mail), direct messages and shared adventures. Rooms are polled; nothing runs in the background.
+ */
+object Multiplayer {
+    /** Debug builds may point this at a local test server (MainActivity, extra "mpBase"). */
+    @Volatile var base: String = VeltharApi.V1 + "/mp"
+    @Volatile var token: String = ""
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    @Serializable data class Account(val handle: String, val name: String, val token: String = "")
+    @Serializable data class Member(val handle: String, val name: String)
+    @Serializable data class Player(val handle: String, val name: String, val bio: String = "", val lfg: Boolean = false, val online: Boolean = false, val tags: List<String> = emptyList())
+    @Serializable data class Lobby(val me: Player, val players: List<Player> = emptyList(), val adventures: List<Room> = emptyList(), val online: Int = 0, val requests: Int = 0)
+    @Serializable data class Me(val handle: String, val name: String, val blocked: List<String> = emptyList(), val warning: String = "", val strikes: Int = 0, val mutedUntil: Long = 0)
+    @Serializable data class Friends(val friends: List<Player> = emptyList(), val incoming: List<Player> = emptyList(), val outgoing: List<String> = emptyList())
+    const val LOBBY = "lobby"
+    @Serializable data class Msg(val seq: Int, val from: String, val role: String = "player", val text: String, val at: Long = 0, val removed: Boolean = false, val name: String = "")
+    @Serializable
+    data class Room(
+        val id: String, val kind: String, val title: String, val premise: String = "", val members: List<Member> = emptyList(),
+        val seq: Int = 0, val updated: Long = 0, val last: Msg? = null, val public: Boolean = false,
+        val heroes: Map<String, String> = emptyMap(),   // handle -> the character that player brings
+    ) {
+        val adventure get() = kind == "adventure"
+        fun nameOf(handle: String) = members.firstOrNull { it.handle == handle }?.name ?: handle
+    }
+    @Serializable private data class Rooms(val rooms: List<Room> = emptyList())
+    @Serializable data class RoomPage(val room: Room, val msgs: List<Msg> = emptyList())
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+    private suspend fun call(method: String, path: String, body: JsonObject? = null): String = withContext(Dispatchers.IO) {
+        VeltharApi.request(method, base + path, body?.toString(), headers = mapOf("X-Velthar-Account" to token)).decodeToString()
+    }
+
+    suspend fun register(handle: String, name: String): Account =
+        json.decodeFromString(Account.serializer(), call("POST", "/account", buildJsonObject { put("handle", handle.trim()); put("name", name.trim()) }))
+
+    suspend fun rooms(): List<Room> = json.decodeFromString(Rooms.serializer(), call("GET", "/rooms")).rooms
+
+    suspend fun room(id: String, after: Int): RoomPage = json.decodeFromString(RoomPage.serializer(), call("GET", "/rooms/${enc(id)}?after=$after"))
+
+    suspend fun dm(handle: String): Room = json.decodeFromString(Room.serializer(), call("POST", "/dm/${enc(handle.trim().removePrefix("@"))}"))
+
+    suspend fun adventure(title: String, premise: String, invite: List<String>, public: Boolean = false): Room =
+        json.decodeFromString(Room.serializer(), call("POST", "/adventures", buildJsonObject {
+            put("title", title); put("premise", premise); put("public", public); putJsonArray("invite") { invite.forEach { add(it) } }
+        }))
+
+    /** [after]: a narrator line is refused (409 already_narrated) when another narrator line came after that seq. */
+    suspend fun say(roomId: String, text: String, narrator: Boolean = false, after: Int? = null): Msg =
+        json.decodeFromString(Msg.serializer(), call("POST", "/rooms/${enc(roomId)}/messages", buildJsonObject {
+            put("text", text); if (narrator) put("role", "narrator"); after?.let { put("after", it) }
+        }))
+
+    suspend fun invite(roomId: String, handle: String): Room =
+        json.decodeFromString(Room.serializer(), call("POST", "/rooms/${enc(roomId)}/invite", buildJsonObject { put("handle", handle.trim().removePrefix("@")) }))
+
+    suspend fun deleteAccount() { call("DELETE", "/me") }
+
+    suspend fun lobby(): Lobby = json.decodeFromString(Lobby.serializer(), call("GET", "/lobby"))
+    suspend fun me(): Me = json.decodeFromString(Me.serializer(), call("GET", "/me"))
+    suspend fun updateProfile(name: String, bio: String, lfg: Boolean, tags: Collection<String>): Player =
+        json.decodeFromString(Player.serializer(), call("PATCH", "/me", buildJsonObject {
+            put("name", name); put("bio", bio); put("lfg", lfg); putJsonArray("tags") { tags.forEach { add(it) } }
+        }))
+    suspend fun ackWarning() { call("DELETE", "/me/warning") }
+
+    suspend fun friends(): Friends = json.decodeFromString(Friends.serializer(), call("GET", "/me/friends"))
+    /** Sends a friend request; returns "friends" when they had already asked you. */
+    suspend fun befriend(handle: String): String =
+        json.parseToJsonElement(call("POST", "/me/friends", buildJsonObject { put("handle", handle.trim().removePrefix("@")) })).jsonObject["status"]?.jsonPrimitive?.contentOrNull ?: ""
+    suspend fun accept(handle: String) { call("POST", "/me/friends/${enc(handle)}/accept", buildJsonObject {}) }
+    suspend fun decline(handle: String) { call("POST", "/me/friends/${enc(handle)}/decline", buildJsonObject {}) }
+    suspend fun unfriend(handle: String) { call("DELETE", "/me/friends/${enc(handle)}") }
+    /** The character this player brings into an adventure, for the narrator. */
+    suspend fun hero(roomId: String, hero: String): Room =
+        json.decodeFromString(Room.serializer(), call("POST", "/rooms/${enc(roomId)}/hero", buildJsonObject { put("hero", hero) }))
+    suspend fun join(roomId: String): Room = json.decodeFromString(Room.serializer(), call("POST", "/rooms/${enc(roomId)}/join", buildJsonObject {}))
+    /** Reports a line; the server's AI judges it at once. Returns "removed", "kept" or "open" (waits for a person). */
+    suspend fun report(roomId: String, seq: Int, reason: String, block: Boolean): String =
+        json.parseToJsonElement(call("POST", "/rooms/${enc(roomId)}/report", buildJsonObject { put("seq", seq); put("reason", reason); put("block", block) }))
+            .jsonObject["status"]?.jsonPrimitive?.contentOrNull ?: "open"
+    suspend fun block(handle: String) { call("POST", "/me/block", buildJsonObject { put("handle", handle) }) }
+    suspend fun unblock(handle: String) { call("DELETE", "/me/block/${enc(handle)}") }
+
+    suspend fun leave(roomId: String) { call("POST", "/rooms/${enc(roomId)}/leave", buildJsonObject {}) }
+
+    /** Splits "@ana, ben  cy" into handles. */
+    fun handles(s: String): List<String> = s.split(',', ' ', ';', '\n').map { it.trim().removePrefix("@").lowercase() }.filter { it.isNotBlank() }.distinct()
+
+    /**
+     * The chat history the narrator sees: its own lines as "assistant", players' lines as "user" with their name in front.
+     * Consecutive player lines are merged, so every provider gets alternating turns.
+     */
+    fun narratorHistory(room: Room, msgs: List<Msg>): List<app.velthar.data.ChatMessage> {
+        val out = mutableListOf<app.velthar.data.ChatMessage>()
+        for (m in msgs.filter { it.role != "system" }.takeLast(30)) {
+            val role = if (m.role == "narrator") "assistant" else "user"
+            val text = if (role == "user") "${room.nameOf(m.from)}: ${m.text}" else m.text
+            val prev = out.lastOrNull()
+            if (prev != null && prev.role == role) out[out.lastIndex] = prev.copy(text = prev.text + "\n" + text) else out += app.velthar.data.ChatMessage(role, text)
+        }
+        if (out.firstOrNull()?.role != "user") out.add(0, app.velthar.data.ChatMessage("user", "(The players gather. Begin.)"))
+        if (out.last().role != "user") out += app.velthar.data.ChatMessage("user", "(Continue the story.)")
+        return out
+    }
+
+    /**
+     * Members who haven't acted since the narrator last spoke: the narrator waits for them, so nobody gets skipped.
+     * Before any narration, nobody is waited for.
+     */
+    fun waitingFor(room: Room, msgs: List<Msg>): List<Member> {
+        val lastNarr = msgs.indexOfLast { it.role == "narrator" }
+        if (lastNarr < 0) return emptyList()
+        val acted = msgs.drop(lastNarr + 1).filter { it.role == "player" }.map { it.from }.toSet()
+        return room.members.filter { it.handle !in acted }
+    }
+
+    /** Shared interests (in my spelling; the server stores tags lowercased), for "you both like …" and for sorting the player list. */
+    fun shared(mine: Collection<String>, theirs: Collection<String>): List<String> = mine.filter { m -> theirs.any { it.equals(m, ignoreCase = true) } }
+
+    /** Tags as the server stores them, to tell whether the profile is up to date. */
+    fun serverTags(tags: Collection<String>): Set<String> = tags.map { it.trim().lowercase().take(24) }.filter { it.isNotEmpty() }.take(12).toSet()
+
+    fun narratorSystem(room: Room, english: Boolean): String =
+        "You are the narrator and game master of a shared fantasy adventure in the world of Velthar, played together by several real people: " +
+            room.members.joinToString { m -> m.name + (room.heroes[m.handle]?.takeIf { it.isNotBlank() }?.let { " (plays: $it)" } ?: "") } +
+            ".\nTitle: ${room.title}\n" + (if (room.premise.isNotBlank()) "Premise: ${room.premise}\n" else "") +
+            "Each player message starts with the player's name. React to what the players just did, describe the scene vividly and give every " +
+            "player something to respond to, by name. Never decide what a player does, says or feels. Keep it to 2–4 short paragraphs and end " +
+            "with an open situation. Write in ${if (english) "English" else "German"}, without headings or lists."
+}

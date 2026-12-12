@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const ROOT = __dirname;
 
 // ------------------------------------------------------------------ config
@@ -57,6 +57,8 @@ const CFG = {
   dailyImages: +env('DAILY_IMAGE_LIMIT', '20'),
   perMinute: +env('PER_MINUTE_LIMIT', '60'),                // per IP; one chat turn can take 3–4 calls (author, style, summary)
   dailyPublish: +env('DAILY_PUBLISH_LIMIT', '5'),
+  dailyAccounts: +env('DAILY_ACCOUNT_LIMIT', '5'),
+  mpPerMinute: +env('MP_PER_MINUTE_LIMIT', '300'),           // multiplayer requests per IP per minute (polling)           // new multiplayer accounts per IP per day
   hideAfterReports: +env('HIDE_AFTER_REPORTS', '3'),
   salt: env('HASH_SALT', ''),
   upstream: env('OPENROUTER_URL', 'https://openrouter.ai/api/v1/chat/completions'),
@@ -79,6 +81,7 @@ const bot = CFG.telegramToken
   ? require('./telegram').start({ token: CFG.telegramToken, chats: CFG.telegramChats, owner: CFG.telegramOwner, library, dataDir: DATA })
   : null;
 const PORTRAITS = path.join(DATA, 'portraits');
+let mp;   // multiplayer: created below, once clean() and hardBlock() exist
 fs.mkdirSync(PORTRAITS, { recursive: true });
 
 // A salt that survives restarts, so hashed device ids stay stable without storing raw ids.
@@ -114,10 +117,10 @@ function count(key, limit) {
   return true;
 }
 const minute = new Map();
-function perMinute(ip) {
+function perMinute(ip, limit = CFG.perMinute) {
   const now = Date.now();
   const list = (minute.get(ip) || []).filter(t => now - t < 60_000);
-  if (list.length >= CFG.perMinute) { minute.set(ip, list); return false; }
+  if (list.length >= limit) { minute.set(ip, list); return false; }
   list.push(now); minute.set(ip, list);
   return true;
 }
@@ -148,7 +151,14 @@ function deviceOf(req) {
   const d = String(req.headers['x-velthar-device'] || '');
   return /^[A-Za-z0-9-]{16,64}$/.test(d) ? hash(d) : null;
 }
-const isAdmin = req => CFG.adminToken && req.headers.authorization === 'Bearer ' + CFG.adminToken;
+/** Who is calling the admin API: the owner (ADMIN_TOKEN) or a staff member with their own key, else null. */
+function staffOf(req) {
+  const auth = String(req.headers.authorization || '');
+  if (!auth.startsWith('Bearer ')) return null;
+  if (CFG.adminToken && auth === 'Bearer ' + CFG.adminToken) return { name: 'owner', role: 'admin' };
+  return mp.staffFor(auth.slice(7));
+}
+const isAdmin = req => !!staffOf(req);
 
 // ------------------------------------------------------------------ AI proxy
 const allowedModels = () => [...new Set([CFG.defaultModel, CFG.helperModel, CFG.imageModel, ...CFG.fallbackModels, ...CFG.extraModels].filter(Boolean))];
@@ -390,7 +400,11 @@ const HARD = [
 // Real public figures can't be checked by a list; the AI check and reports cover them.
 function hardBlock(text) { return HARD.find(r => r.test(text)) ? 'Inhalt verstößt gegen die festen Grenzen (Minderjährige, Schule, Zwang).' : null; }
 
-async function aiModeration(text) {
+const CHARACTER_RULES = 'You review user-made characters for an 18+ fantasy roleplay app. Reply with ONLY JSON {"ok":true} or {"ok":false,"reason":"short German reason"}. Reject if: any character is or seems under 18 or the setting is a school; it depicts a real, identifiable person (celebrity, politician, private person); it contains sexual content involving coercion; hate against real groups; instructions for real weapons/crime; spam/ads/links; personal data. Flirting, romance, dark fantasy, violence in fiction and morally grey characters are fine.';
+const CHAT_RULES = 'You review a reported chat message (or a new player name) between adult players of a fantasy roleplay app. Reply with ONLY JSON {"ok":true} or {"ok":false,"reason":"short English reason"}. Reject if it: harasses, threatens or bullies a real player; is hate against real groups; sexualises minors or anyone non-consenting; shares personal data (addresses, phone numbers, real names of others); is spam, scam or an ad/link; gives instructions for real weapons or crime; is a slur or obscene name. In-story violence, dark fantasy, flirting between consenting adults and rough banter inside the story are fine.';
+mp = require('./multiplayer').createMultiplayer(DATA, { clean, hardBlock, moderate: text => aiModeration(text, CHAT_RULES) });
+
+async function aiModeration(text, rules = CHARACTER_RULES) {
   if (!hasAi()) return { ok: null };
   try {
     const r = await complete({
@@ -399,7 +413,7 @@ async function aiModeration(text) {
       max_tokens: 120, temperature: 0,
       reasoning: { enabled: false, exclude: true },
       messages: [
-        { role: 'system', content: 'You review user-made characters for an 18+ fantasy roleplay app. Reply with ONLY JSON {"ok":true} or {"ok":false,"reason":"short German reason"}. Reject if: any character is or seems under 18 or the setting is a school; it depicts a real, identifiable person (celebrity, politician, private person); it contains sexual content involving coercion; hate against real groups; instructions for real weapons/crime; spam/ads/links; personal data. Flirting, romance, dark fantasy, violence in fiction and morally grey characters are fine.' },
+        { role: 'system', content: rules },
         { role: 'user', content: text.slice(0, 12000) },
       ],
     });
@@ -529,13 +543,16 @@ function remove(req, res, id) {
 }
 
 async function admin(req, res, url, parts) {
-  if (!isAdmin(req)) return err(res, 403, 'Admin only');
+  const staff = staffOf(req);
+  if (!staff) return err(res, 403, 'Admin only');
+  if (['library', 'telegram'].includes(parts[0]) && staff.role !== 'admin') return err(res, 403, 'Admins only');
   if (req.method === 'GET' && parts[0] === 'queue') {
     const items = db.characters.filter(c => c.status !== 'live' || c.reports.length > 0)
       .map(c => ({ ...publicCard(c), status: c.status, reports: c.reports.map(r => r.reason), categories: c.categories }));
     return send(res, 200, { items });
   }
   if (req.method === 'POST' && parts[0] === 'characters' && ['approve', 'hide'].includes(parts[2])) {
+    mp.audit(staff.name, 'character ' + parts[2], parts[1]);
     const c = find(parts[1]);
     if (!c) return err(res, 404, 'Nicht gefunden');
     c.status = parts[2] === 'approve' ? 'live' : 'hidden';
@@ -544,6 +561,7 @@ async function admin(req, res, url, parts) {
     return send(res, 200, { id: c.id, status: c.status });
   }
   if (parts[0] === 'library') return libraryAdmin(req, res, parts.slice(1));
+  if (parts[0] === 'mp') { const [status, body] = await mp.admin(req.method, parts.slice(1), url, () => readBody(req, 64 * 1024), staff); return send(res, status, body); }
   if (req.method === 'GET' && parts[0] === 'telegram') return send(res, 200, { active: !!bot, chats: bot ? bot.chats() : [] });
   err(res, 404, 'Unknown admin route');
 }
@@ -656,6 +674,8 @@ const server = http.createServer(async (req, res) => {
   const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
   try {
     if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: hasAi(), characters: db.characters.filter(c => c.status === 'live').length, books: library.list().length, bot: !!bot });
+    // Moderation page: static, every action on it needs the admin token.
+    if (parts[0] === 'admin' && !parts[1] && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(ROOT, 'admin.html')), { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:" });
     if (parts[0] !== 'v1') return err(res, 404, 'Not found');
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
@@ -674,9 +694,16 @@ const server = http.createServer(async (req, res) => {
     if (a === 'app' && b === 'apk' && cc && req.method === 'GET') return await appApk(req, res, cc);
     if (a === 'library') return libraryRoute(req, res, url, b, cc, parts[4]);
     if (a === 'admin') return await admin(req, res, url, parts.slice(2));
+    if (a === 'mp') {
+      // Own budget: the app polls open rooms every few seconds, which must not eat the AI limit.
+      if (!perMinute('mp:' + clientIp(req), CFG.mpPerMinute)) return err(res, 429, 'Too many requests', 'rate_minute');
+      if (b === 'account' && req.method === 'POST' && !count('mpacc:' + clientIp(req), CFG.dailyAccounts)) return err(res, 429, 'Too many new accounts today', 'rate_day');
+      const [status, body] = await mp.route(req.method, parts.slice(2), url, req.headers['x-velthar-account'], () => readBody(req, 64 * 1024));
+      return send(res, status, body);
+    }
     err(res, 404, 'Not found');
   } catch (e) {
-    if (!res.headersSent) err(res, e.status || 500, e.status ? e.message : 'Server error');
+    if (!res.headersSent) err(res, e.status || 500, e.status ? e.message : 'Server error', e.code);
     if (!e.status) console.error(new Date().toISOString(), req.method, url.pathname, e.message);
   }
 });
@@ -686,5 +713,5 @@ server.listen(CFG.port, '0.0.0.0', () => {
 });
 // A stray rejection (a bot import, a slow upstream) is logged; it must never take the whole API down.
 process.on('unhandledRejection', e => console.error('[unhandled]', e?.stack || e));
-process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); process.exit(0); });
-module.exports = { server, hardBlock, pickModel, looksBroken, CFG, library };
+process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); mp.flush(); process.exit(0); });
+module.exports = { server, hardBlock, pickModel, looksBroken, CFG, library, mp };

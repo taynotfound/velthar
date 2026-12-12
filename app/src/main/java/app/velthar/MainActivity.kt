@@ -48,6 +48,8 @@ sealed class Screen {
     data object Community : Screen()
     data class LifeMap(val focus: String? = null) : Screen()
     data object Library : Screen()
+    data object Together : Screen()
+    data class Room(val id: String) : Screen()
 }
 
 /** Bottom-bar tabs; each is the root of its own back stack. */
@@ -81,6 +83,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         showOverLockScreen(intent)
+        // Debug builds only: point "Together" at a local test server (am start … -e mpBase http://10.0.2.2:2521/v1/mp).
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) intent?.getStringExtra("mpBase")?.let { app.velthar.ai.Multiplayer.base = it }
         if (savedInstanceState == null) vm.handleIntent(intent)
         setContent {
             VelTheme(vm.data.settings) {
@@ -195,6 +199,8 @@ fun AppNav(vm: AppViewModel) {
                     is Screen.Group -> GroupChatScreen(vm, s.id, back, go)
                     is Screen.LifeMap -> LifeMapScreen(vm, s.focus, back, go)
                     Screen.Library -> LibraryScreen(vm, back)
+                    Screen.Together -> TogetherScreen(vm, back) { go(Screen.Room(it)) }
+                    is Screen.Room -> RoomScreen(vm, s.id, back)
                     Screen.Community -> CommunityScreen(vm, back) { id -> go(Screen.Chat(id)) }
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
                 }

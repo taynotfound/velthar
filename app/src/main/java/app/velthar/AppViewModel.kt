@@ -1057,6 +1057,50 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** Takes a community character into your companions (doesn't count against your own creations). */
+    // ---------------------------------------------------------------- Together (multiplayer with other players)
+    fun mpSignIn(a: Multiplayer.Account) {
+        Multiplayer.token = a.token
+        updateSettings { it.copy(mpHandle = a.handle, mpName = a.name, mpToken = a.token) }
+    }
+    fun mpSignOut() {
+        Multiplayer.token = ""
+        updateSettings { it.copy(mpHandle = "", mpName = "", mpToken = "", mpSeen = emptyMap()) }
+    }
+    fun mpSeen(room: String, seq: Int) { if ((data.settings.mpSeen[room] ?: 0) < seq) updateSettings { it.copy(mpSeen = it.mpSeen + (room to seq)) } }
+    /** Rooms whose narrator is writing right now (on this phone). */
+    var mpNarrating by mutableStateOf(setOf<String>())
+    /**
+     * The narrator's next lines for a shared adventure, written with this player's main AI and posted to the room.
+     * Runs in the view model, so leaving the room doesn't cancel it halfway.
+     */
+    fun narrateTogether(room: Multiplayer.Room) {
+        if (room.id in mpNarrating) return
+        mpNarrating = mpNarrating + room.id
+        viewModelScope.launch {
+            try {
+                val page = Multiplayer.room(room.id, 0)   // the whole story so far, fresh from the server
+                val text = stripReasoning(router(Role.MAIN).complete(Multiplayer.narratorSystem(page.room, Lang.en),
+                    Multiplayer.narratorHistory(page.room, page.msgs), "low", 700)).trim()
+                // Two players may narrate at once: the server keeps only the first narrator line after the last seq we saw.
+                if (text.isNotBlank()) Multiplayer.say(room.id, text, narrator = true, after = page.msgs.lastOrNull()?.seq ?: 0)
+            } catch (e: Exception) {
+                if ((e as? VeltharApi.ApiException)?.code != 409) error = tr("Der Erzähler kam nicht durch: ", "The narrator couldn't get through: ") + e.message
+            } finally { mpNarrating = mpNarrating - room.id }
+        }
+    }
+
+    /** "What happened while I was away?": a short recap of a shared adventure, written by the player's own AI. */
+    suspend fun catchUp(roomId: String): String {
+        val page = Multiplayer.room(roomId, 0)
+        val story = page.msgs.filter { it.role != "system" && !it.removed }.takeLast(60)
+            .joinToString("\n") { (if (it.role == "narrator") "Narrator" else page.room.nameOf(it.from)) + ": " + it.text }
+        if (story.isBlank()) return tr("Hier ist noch nichts passiert.", "Nothing has happened here yet.")
+        return stripReasoning(router(Role.HELPER).complete(
+            "Summarize this shared adventure for a player who was away, in 3–5 short sentences: where the group is, what each player's character did, " +
+                "and what is happening right now. Write in ${if (Lang.en) "English" else "German"}, no headings.",
+            listOf(ChatMessage("user", story)), "low", 400)).trim()
+    }
+
     fun adoptCommunity(f: VeltharApi.Full, onDone: (String) -> Unit) {
         profile.characters.firstOrNull { it.fromCommunity == f.id }?.let { onDone(it.id); return }
         viewModelScope.launch {
@@ -1196,7 +1240,7 @@ ${Prompts.contentRules(profile.filters)}
     /** Whole save as one file (API keys and the PIN stay out). Images are separate files and not included. */
     fun exportBackup(uri: android.net.Uri) = viewModelScope.launch {
         try {
-            val safe = data.copy(settings = data.settings.copy(apiKey = "", pinHash = null,
+            val safe = data.copy(settings = data.settings.copy(apiKey = "", pinHash = null, mpToken = "", mpHandle = "", mpName = "",
                 providers = data.settings.providers.mapValues { it.value.copy(apiKey = "") }))
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(Json.encodeToString(AppData.serializer(), safe).toByteArray()) }
@@ -1215,6 +1259,7 @@ ${Prompts.contentRules(profile.filters)}
             if (b.profiles.isEmpty()) throw IllegalStateException()
             val keep = data.settings
             commit(b.copy(settings = b.settings.copy(apiKey = keep.apiKey, pinHash = keep.pinHash, deviceId = keep.deviceId,
+                mpHandle = keep.mpHandle, mpName = keep.mpName, mpToken = keep.mpToken,
                 providers = b.settings.providers.mapValues { (k, v) -> v.copy(apiKey = keep.providers[k]?.apiKey.orEmpty()) } + keep.providers.filterKeys { it !in b.settings.providers })))
             celebrate("📦", tr("Sicherung geladen: ${b.profiles.size} Spielstand/-stände", "Backup restored: ${b.profiles.size} save(s)"), Sfx.ITEM)
         } catch (_: Exception) { error = tr("Diese Datei ist keine Velthar-Sicherung.", "This file isn't a Velthar backup.") }
@@ -2030,6 +2075,7 @@ ${Prompts.contentRules(profile.filters)}
         // Install id for the server (random, not personal).
         if (data.settings.deviceId.isBlank()) updateSettings { it.copy(deviceId = java.util.UUID.randomUUID().toString()) }
         VeltharApi.deviceId = data.settings.deviceId
+        Multiplayer.token = data.settings.mpToken
         Embeddings.file = java.io.File(app.filesDir, "embeddings.bin")
         // Quietly look for a new version on start (at most hourly); a popup shows when there is one.
         if (data.settings.autoUpdateCheck && System.currentTimeMillis() - data.settings.lastUpdateCheck > 3_600_000L) checkForUpdate(manual = false)

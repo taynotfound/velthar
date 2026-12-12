@@ -46,11 +46,12 @@ object VeltharApi {
 
     class ApiException(msg: String, val code: Int) : Exception(msg)
 
-    fun request(method: String, url: String, body: String? = null, timeout: Int = 30_000): ByteArray {
+    fun request(method: String, url: String, body: String? = null, timeout: Int = 30_000, headers: Map<String, String> = emptyMap()): ByteArray {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = 15_000; readTimeout = timeout
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("X-Velthar-Device", deviceId)
+            headers.forEach { (k, v) -> if (v.isNotEmpty()) setRequestProperty(k, v) }
             doOutput = body != null
         }
         try {

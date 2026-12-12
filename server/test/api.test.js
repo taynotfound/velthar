@@ -48,7 +48,9 @@ const mock = http.createServer((req, res) => {
       return res.end(JSON.stringify({ error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.' } }));
     }
     const sys = body.messages[0]?.content || '';
-    const content = sys.includes('You review user-made characters') ? moderation : 'Hallo aus dem Mock.';
+    const content = sys.includes('You review user-made characters') ? moderation
+      : sys.includes('You review a reported chat message') ? (/idiot|slurname/.test(last.split('line by').at(-1)) ? '{"ok":false,"reason":"harassment"}' : /unsure/.test(last) ? 'hmm' : '{"ok":true}')
+      : 'Hallo aus dem Mock.';
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content } }] }));
   });
@@ -83,7 +85,7 @@ test.before(async () => {
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
-    DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model:free',
+    DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '20', IMAGE_MODEL: 'img/model:free',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
   });
   const { server } = require('../server.js');
@@ -302,4 +304,235 @@ test('library: a maintenance page from Gutenberg is refused, not shelved', async
     json: async () => ({ id: 1, title: 'X', authors: [], formats: { 'text/plain; charset=utf-8': 'https://gutenberg/x.txt' } }), text: async () => '<html>down</html>' });
   await assert.rejects(lib.importGutenberg({ id: 1 }, html), /unavailable/);
   assert.equal(lib.list().length, 0);
+});
+
+test('multiplayer: accounts, direct messages, shared adventure with narrator lines', async () => {
+  const J = { 'Content-Type': 'application/json' };
+  const as = t => ({ ...J, 'X-Velthar-Account': t });
+  const ana = await call('POST', '/v1/mp/account', { handle: 'Ana_1', name: 'Ana' }, J);
+  assert.equal(ana.status, 201);
+  assert.equal(ana.json.handle, 'ana_1');
+  assert.ok(ana.json.token.length > 20);
+  assert.equal((await call('POST', '/v1/mp/account', { handle: 'ana_1' }, J)).status, 409);
+  assert.equal((await call('POST', '/v1/mp/account', { handle: 'a!' }, J)).status, 400);
+  const bo = (await call('POST', '/v1/mp/account', { handle: 'bo', name: 'Bo' }, J));
+  assert.equal(bo.status, 400);   // too short
+  const ben = (await call('POST', '/v1/mp/account', { handle: 'ben', name: 'Ben' }, J)).json;
+  const A = as(ana.json.token), B = as(ben.token);
+
+  assert.equal((await call('GET', '/v1/mp/me', null, J)).status, 401);
+  assert.equal((await call('GET', '/v1/mp/me', null, as('nope'))).json.error.code, 'no_account');
+  assert.equal((await call('GET', '/v1/mp/me', null, A)).json.name, 'Ana');
+  assert.equal((await call('GET', '/v1/mp/users/BEN', null, J)).json.name, 'Ben');
+
+  // Direct messages: same room from both sides, polled with ?after=
+  const dm = (await call('POST', '/v1/mp/dm/ben', null, A)).json;
+  assert.equal(dm.title, 'ben');
+  assert.equal((await call('POST', '/v1/mp/dm/ana_1', null, B)).json.id, dm.id);
+  assert.equal((await call('POST', '/v1/mp/dm/ghost', null, A)).status, 404);
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: '  Hallo Ben ' }, A)).json.seq, 1);
+  await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'Hi Ana', role: 'narrator' }, B);
+  let got = (await call('GET', `/v1/mp/rooms/${dm.id}?after=0`, null, B)).json;
+  assert.deepEqual(got.msgs.map(m => [m.from, m.role, m.text]), [['ana_1', 'player', 'Hallo Ben'], ['ben', 'player', 'Hi Ana']]);
+  assert.equal((await call('GET', `/v1/mp/rooms/${dm.id}?after=1`, null, A)).json.msgs.length, 1);
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: '   ' }, A)).status, 400);
+
+  // A stranger can't read the room
+  const cy = (await call('POST', '/v1/mp/account', { handle: 'cy_x', name: 'Cy' }, J)).json;
+  assert.equal((await call('GET', `/v1/mp/rooms/${dm.id}`, null, as(cy.token))).status, 404);
+
+  // Adventure: unknown invite fails before anything is made; then Ana invites Ben, Ben sees it, narrator lines keep their role
+  assert.equal((await call('POST', '/v1/mp/adventures', { title: 'Die Krypta', invite: ['ghost'] }, A)).status, 404);
+  const adv = (await call('POST', '/v1/mp/adventures', { title: 'Die Krypta', premise: 'Unter Velthar', invite: ['ben'] }, A));
+  assert.equal(adv.status, 201);
+  assert.deepEqual(adv.json.members.map(m => m.handle), ['ana_1', 'ben']);
+  const rooms = (await call('GET', '/v1/mp/rooms', null, B)).json.rooms;
+  assert.equal(rooms[0].id, adv.json.id);   // newest first
+  assert.equal(rooms.length, 2);
+  await call('POST', `/v1/mp/rooms/${adv.json.id}/messages`, { text: 'Ich öffne die Tür.' }, B);
+  await call('POST', `/v1/mp/rooms/${adv.json.id}/messages`, { text: 'Die Tür knarrt.', role: 'narrator' }, B);
+  got = (await call('GET', `/v1/mp/rooms/${adv.json.id}`, null, A)).json;
+  assert.deepEqual(got.msgs.map(m => m.role), ['system', 'system', 'player', 'narrator']);
+  assert.equal((await call('POST', `/v1/mp/rooms/${adv.json.id}/invite`, { handle: 'cy_x' }, A)).json.members.length, 3);
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/invite`, { handle: 'cy_x' }, A)).status, 400);
+  await call('POST', `/v1/mp/rooms/${adv.json.id}/leave`, null, as(cy.token));
+  assert.equal((await call('GET', `/v1/mp/rooms/${adv.json.id}`, null, as(cy.token))).status, 404);
+
+  // Deleting an account leaves its rooms
+  assert.equal((await call('DELETE', '/v1/mp/me', null, B)).status, 200);
+  assert.equal((await call('GET', '/v1/mp/me', null, B)).status, 401);
+  assert.deepEqual((await call('GET', `/v1/mp/rooms/${adv.json.id}`, null, A)).json.room.members.map(m => m.handle), ['ana_1']);
+});
+
+test('multiplayer moderation: filter, reports judged by AI, strikes ban, blocks, admin page and routes', async () => {
+  const J = { 'Content-Type': 'application/json' };
+  const as = t => ({ ...J, 'X-Velthar-Account': t });
+  const ADM = { ...J, Authorization: 'Bearer admintoken' };
+  const mk = async h => (await call('POST', '/v1/mp/account', { handle: h, name: h }, J)).json.token;
+  assert.equal((await call('POST', '/v1/mp/account', { handle: 'slurname' }, J)).status, 422);   // AI judges names too
+  const T = as(await mk('troll')), V = as(await mk('vic')), W = as(await mk('wit'));
+  const dm = (await call('POST', '/v1/mp/dm/vic', null, T)).json;
+  // hard filter on every line
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'she is 15 years old' }, T)).status, 422);
+  const bad = (await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'you idiot' }, T)).json;
+  const fine = (await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'the dragon bites' }, T)).json;
+  const unsure = (await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'unsure line' }, T)).json;
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/report`, { seq: bad.seq }, T)).status, 400);   // own line
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/report`, { seq: bad.seq, reason: 'insult' }, V)).json.status, 'removed');
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/report`, { seq: fine.seq }, V)).json.status, 'kept');
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/report`, { seq: unsure.seq }, V)).json.status, 'open');
+  const msgs = (await call('GET', `/v1/mp/rooms/${dm.id}`, null, V)).json.msgs;
+  assert.equal(msgs.find(m => m.seq === bad.seq).text, '[removed by moderation]');
+
+  // admin: page served, routes need the token
+  const page = await fetch(base + '/admin');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.equal((await call('GET', '/v1/admin/mp/reports', null, J)).status, 403);
+  const open = (await call('GET', '/v1/admin/mp/reports?status=open', null, ADM)).json.reports;
+  assert.equal(open.length, 1);
+  assert.equal(open[0].author, 'troll');
+  assert.equal((await call('POST', `/v1/admin/mp/reports/${open[0].id}/remove`, null, ADM)).json.status, 'removed');
+  // second strike mutes for a day, a staff unmute lets them talk; third strike bans
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'hello' }, T)).json.error.code, 'muted');
+  assert.equal((await call('GET', '/v1/mp/me', null, T)).json.strikes, 2);
+  await call('POST', '/v1/admin/mp/accounts/troll/unmute', {}, ADM);
+  const bad2 = (await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'idiot again' }, T)).json;
+  await call('POST', `/v1/mp/rooms/${dm.id}/report`, { seq: bad2.seq }, V);
+  const me = await call('GET', '/v1/mp/me', null, T);
+  assert.equal(me.status, 403);
+  assert.equal(me.json.error.code, 'banned');
+  const acc = (await call('GET', '/v1/admin/mp/accounts?q=troll', null, ADM)).json.accounts[0];
+  assert.equal(acc.banned, true);
+  assert.equal(acc.strikes, 3);
+  await call('POST', '/v1/admin/mp/accounts/troll/unban', null, ADM);
+  assert.equal((await call('GET', '/v1/mp/me', null, T)).status, 200);
+
+  // block: the blocked player can't message or find you
+  await call('POST', '/v1/mp/me/block', { handle: 'troll' }, V);
+  assert.deepEqual((await call('GET', '/v1/mp/me', null, V)).json.blocked, ['troll']);
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'hello?' }, T)).json.error.code, 'blocked');
+  assert.equal((await call('POST', '/v1/mp/dm/vic', null, T)).status, 404);
+  assert.equal((await call('POST', '/v1/mp/adventures', { title: 'Hunt', invite: ['vic'] }, T)).status, 404);
+  await call('DELETE', '/v1/mp/me/block/troll', null, V);
+  assert.equal((await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'sorry' }, T)).status, 201);
+  assert.equal((await call('DELETE', '/v1/admin/mp/accounts/wit', null, ADM)).json.deleted, 'wit');
+  assert.equal((await call('GET', '/v1/mp/me', null, W)).status, 401);
+});
+
+test('multiplayer lobby: public chat, who is online, open adventures to join', async () => {
+  const J = { 'Content-Type': 'application/json' };
+  const as = t => ({ ...J, 'X-Velthar-Account': t });
+  const mk = async h => as((await call('POST', '/v1/mp/account', { handle: h, name: h.toUpperCase() }, J)).json.token);
+  const L1 = await mk('lob_one'), L2 = await mk('lob_two');
+  await call('PATCH', '/v1/mp/me', { bio: 'Bard, likes horror', lfg: true }, L1);
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'Anyone up for a crypt run?' }, L1)).status, 201);
+  const chat = (await call('GET', '/v1/mp/rooms/lobby?after=0', null, L2)).json;
+  assert.equal(chat.room.kind, 'lobby');
+  assert.equal(chat.msgs.at(-1).text, 'Anyone up for a crypt run?');
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/leave', null, L2)).status, 400);
+  let lob = (await call('GET', '/v1/mp/lobby', null, L2)).json;
+  const one = lob.players.find(p => p.handle === 'lob_one');
+  assert.deepEqual([one.bio, one.lfg, one.online], ['Bard, likes horror', true, true]);
+  assert.ok(!lob.players.some(p => p.handle === 'lob_two'));   // not yourself
+  assert.ok(!(await call('GET', '/v1/mp/rooms', null, L2)).json.rooms.some(r => r.kind === 'lobby'));
+
+  const priv = (await call('POST', '/v1/mp/adventures', { title: 'Secret' }, L1)).json;
+  const open = (await call('POST', '/v1/mp/adventures', { title: 'Open Crypt', public: true }, L1)).json;
+  lob = (await call('GET', '/v1/mp/lobby', null, L2)).json;
+  assert.deepEqual(lob.adventures.map(a => a.id), [open.id]);
+  assert.equal((await call('POST', `/v1/mp/rooms/${priv.id}/join`, null, L2)).status, 404);
+  assert.equal((await call('GET', `/v1/mp/rooms/${open.id}`, null, L2)).status, 200);   // peek
+  assert.equal((await call('POST', `/v1/mp/rooms/${open.id}/messages`, { text: 'hi' }, L2)).json.error.code, 'not_member');
+  assert.equal((await call('POST', `/v1/mp/rooms/${open.id}/join`, null, L2)).json.members.length, 2);
+  assert.equal((await call('POST', `/v1/mp/rooms/${open.id}/messages`, { text: 'hi' }, L2)).status, 201);
+  assert.ok(!(await call('GET', '/v1/mp/lobby', null, L2)).json.adventures.some(a => a.id === open.id));
+});
+
+test('multiplayer friends, heroes and one narrator line per turn', async () => {
+  const J = { 'Content-Type': 'application/json' };
+  const as = t => ({ ...J, 'X-Velthar-Account': t });
+  const mk = async h => as((await call('POST', '/v1/mp/account', { handle: h, name: h }, J)).json.token);
+  const F1 = await mk('fr_one'), F2 = await mk('fr_two');
+  assert.equal((await call('POST', '/v1/mp/me/friends', { handle: '@fr_two' }, F1)).json.status, 'requested');
+  assert.deepEqual((await call('GET', '/v1/mp/me/friends', null, F1)).json.outgoing, ['fr_two']);
+  assert.equal((await call('GET', '/v1/mp/lobby', null, F2)).json.requests, 1);
+  const got = (await call('POST', '/v1/mp/me/friends/fr_one/accept', null, F2)).json;
+  assert.deepEqual([got.friends.map(f => f.handle), got.incoming.length], [['fr_one'], 0]);
+  assert.equal((await call('GET', '/v1/mp/me/friends', null, F1)).json.friends[0].online, true);
+  // asking back when they already asked = friends at once
+  const F3 = await mk('fr_three');
+  await call('POST', '/v1/mp/me/friends', { handle: 'fr_one' }, F3);
+  assert.equal((await call('POST', '/v1/mp/me/friends', { handle: 'fr_three' }, F1)).json.status, 'friends');
+  await call('POST', '/v1/mp/me/block', { handle: 'fr_three' }, F1);   // blocking ends the friendship
+  assert.deepEqual((await call('GET', '/v1/mp/me/friends', null, F1)).json.friends.map(f => f.handle), ['fr_two']);
+  await call('PATCH', '/v1/mp/me', { tags: ['Horror', 'romance'] }, F1);
+  assert.deepEqual((await call('GET', '/v1/mp/users/fr_one', null, J)).json.tags, ['horror', 'romance']);
+
+  const adv = (await call('POST', '/v1/mp/adventures', { title: 'Duo', invite: ['fr_two'] }, F1)).json;
+  assert.deepEqual((await call('POST', `/v1/mp/rooms/${adv.id}/hero`, { hero: 'Kael, elf archer' }, F2)).json.heroes, { fr_two: 'Kael, elf archer' });
+  const last = (await call('POST', `/v1/mp/rooms/${adv.id}/messages`, { text: 'We go in.' }, F1)).json.seq;
+  assert.equal((await call('POST', `/v1/mp/rooms/${adv.id}/messages`, { text: 'A door.', role: 'narrator', after: last }, F1)).status, 201);
+  const second = await call('POST', `/v1/mp/rooms/${adv.id}/messages`, { text: 'A door!', role: 'narrator', after: last }, F2);
+  assert.equal(second.json.error.code, 'already_narrated');
+});
+
+test('moderation suite: staff roles, audit log, automod words, links, spam, lobby AI scan, auto-mute on reports', async () => {
+  const J = { 'Content-Type': 'application/json' };
+  const as = t => ({ ...J, 'X-Velthar-Account': t });
+  const OWN = { ...J, Authorization: 'Bearer admintoken' };
+  const mk = async h => as((await call('POST', '/v1/mp/account', { handle: h, name: h }, J)).json.token);
+  // staff: the owner adds a volunteer; the volunteer's key works but has limits
+  const mod = (await call('POST', '/v1/admin/mp/staff', { name: 'Vol', role: 'mod' }, OWN)).json;
+  assert.match(mod.key, /^vmod_/);
+  const MOD = { ...J, Authorization: 'Bearer ' + mod.key };
+  assert.deepEqual((await call('GET', '/v1/admin/mp/whoami', null, MOD)).json, { name: 'Vol', role: 'mod' });
+  assert.equal((await call('GET', '/v1/admin/mp/staff', null, MOD)).status, 403);
+  assert.equal((await call('PATCH', '/v1/admin/mp/settings', { aiScanLobby: false }, MOD)).status, 403);
+  assert.equal((await call('GET', '/v1/admin/queue', null, MOD)).status, 200);   // characters too
+  assert.equal((await call('POST', '/v1/admin/library', { title: 'x' }, MOD)).status, 403);
+  const P = await mk('pest');
+  assert.equal((await call('POST', '/v1/admin/mp/accounts/pest/ban', { days: 0 }, MOD)).status, 403);   // permanent: admins only
+  assert.equal((await call('POST', '/v1/admin/mp/accounts/pest/ban', { days: 2, note: 'test' }, MOD)).json.banned, true);
+  assert.match((await call('GET', '/v1/mp/me', null, P)).json.error.message, /banned until/);
+  await call('POST', '/v1/admin/mp/accounts/pest/unban', {}, MOD);
+  assert.equal((await call('DELETE', '/v1/admin/mp/accounts/pest', null, MOD)).status, 403);
+
+  // automod settings
+  await call('PATCH', '/v1/admin/mp/settings', { blockedWords: 'zonk, blorp', flagWords: ['shady'] }, OWN);
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'what a ZONK' }, P)).json.error.code, 'blocked_word');
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'visit https://spam.example' }, P)).json.error.code, 'new_link');
+  await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'buy now' }, P);
+  await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'buy now' }, P);
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'buy now' }, P)).json.error.code, 'spam');
+  // the lobby AI scan removes an insult on its own; a flag word lands in the queue even when the AI is fine with it
+  const ins = (await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'you idiot' }, P)).json;
+  const sh = (await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'a shady deal' }, P)).json;
+  await require('../server.js').mp.idle();
+  const lob = (await call('GET', '/v1/mp/rooms/lobby?after=0', null, P)).json.msgs;
+  assert.equal(lob.find(m => m.seq === ins.seq).text, '[removed by moderation]');
+  const reps = (await call('GET', '/v1/admin/mp/reports', null, MOD)).json.reports.filter(r => r.author === 'pest');
+  assert.deepEqual(reps.map(r => [r.by, r.status]).sort(), [['automod', 'open'], ['automod', 'removed']]);
+  assert.equal(reps.find(r => r.seq === sh.seq).reason, 'flag word: shady');
+  // staff keep an AI removal: the line comes back and the strike goes
+  const removed = reps.find(r => r.status === 'removed');
+  await call('POST', `/v1/admin/mp/reports/${removed.id}/keep`, { note: 'banter' }, MOD);
+  assert.equal((await call('GET', '/v1/mp/rooms/lobby?after=0', null, P)).json.msgs.find(m => m.seq === ins.seq).text, 'you idiot');
+  assert.equal((await call('GET', '/v1/admin/mp/accounts/pest', null, MOD)).json.strikes, 0);
+
+  // three different reporters within a day mute for an hour
+  const line = (await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'meh line' }, P)).json;
+  for (const h of ['rep_a', 'rep_b', 'rep_c']) await call('POST', '/v1/mp/rooms/lobby/report', { seq: line.seq }, await mk(h));
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'hello' }, P)).json.error.code, 'muted');
+
+  // account detail and audit log
+  const det = (await call('GET', '/v1/admin/mp/accounts/pest', null, MOD)).json;
+  assert.ok(det.lines.length >= 3 && det.mutedUntil > Date.now());
+  const log = (await call('GET', '/v1/admin/mp/log?q=pest', null, MOD)).json.log.map(l => `${l.by}:${l.action}`);
+  for (const e of ['Vol:ban', 'Vol:unban', 'automod:mute', 'Vol:keep']) assert.ok(log.includes(e), e);
+  const ov = (await call('GET', '/v1/admin/mp/overview', null, MOD)).json;
+  assert.ok(ov.accounts > 5 && ov.muted >= 1 && ov.staffOnline.includes('Vol'));
+  // the owner removes the volunteer: the key stops working
+  await call('DELETE', `/v1/admin/mp/staff/${mod.id}`, null, OWN);
+  assert.equal((await call('GET', '/v1/admin/mp/whoami', null, MOD)).status, 403);
 });

@@ -55,11 +55,17 @@ internal class HomeTown(val map: LifeMap, val residents: List<Character>, val sp
     /** The empty lot that waits for whoever or whatever comes next. */
     val lot get() = lots.getOrNull(residents.size)
 
-    /** The site resident [i] stands at: a place, their own door, or your house while they are with you. */
+    /** Where a scene you play with resident [i] is set, if it names a place on this map. */
+    private fun sceneSite(i: Int) = residents[i].scene.takeIf { spots[i].place == null && it.isNotBlank() }
+        ?.let { sc -> map.places.firstOrNull { it.id != map.home.id && it.inText(sc) }?.id }
+    /** Where you stand: at the place of the scene you're playing, else at home. */
+    val mySite: String get() = residents.indices.firstNotNullOfOrNull { sceneSite(it) } ?: ME
+
+    /** The site resident [i] stands at: a place, their own door, or wherever you are while they are with you. */
     fun siteOf(i: Int): String {
         val place = spots[i].place
         return when {
-            place == null -> ME
+            place == null -> sceneSite(i) ?: ME
             place.id == map.home.id -> if (house(i) != null) HOUSE + residents[i].id else ME
             else -> place.id
         }
@@ -128,7 +134,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }   // every few seconds another one shows what they're doing
     val giftFrom = p.lastGift.substringBefore('|', "")
     val figures = buildList {
-        add(Figure(HomeTown.ME, p.name, HomeTown.ME, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
+        add(Figure(HomeTown.ME, p.name, town.mySite, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
         town.spots.forEachIndexed { i, s ->
             add(Figure(s.c.id, shortName(s.c), town.siteOf(i), Figure.Kind.COMPANION, character = s.c, about = s.line(), pet = s.c.kindOf == Kind.PET,
                 says = if (picked == s.c.id || (picked == null && turn % (town.spots.size + 1) == i)) s.doing else null,
@@ -428,7 +434,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val figures = buildList {
-        if (site == HomeTown.ME) add(Figure(HomeTown.ME, p.name, site, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
+        if (site == town.mySite) add(Figure(HomeTown.ME, p.name, site, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
         here.forEachIndexed { n, i ->
             val s = town.spots[i]
             add(Figure(s.c.id, shortName(s.c), site, Figure.Kind.COMPANION, character = s.c, about = s.doing, pet = s.c.kindOf == Kind.PET, says = if (turn % (here.size + 1) == n) s.doing else null))

@@ -203,7 +203,7 @@ private fun NowWindow(s: Spot, onClick: () -> Unit) {
             Text(s.place?.let { "${it.emoji} ${it.name}" } ?: tr("bei dir", "with you"), style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Text(s.doing.removePrefix(tr("ist bei dir · ", "is with you · ")) + (s.company.takeIf { it.isNotEmpty() }?.joinToString(", ", tr(" · mit ", " · with ")) { shortName(it) } ?: ""),
+        Text(s.doing.removePrefix(tr("bei dir · ", "with you · ")) + (s.company.takeIf { it.isNotEmpty() }?.joinToString(", ", tr(" · mit ", " · with ")) { shortName(it) } ?: ""),
             style = MaterialTheme.typography.bodySmall, color = OnImageDim, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

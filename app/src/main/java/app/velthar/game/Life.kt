@@ -24,6 +24,8 @@ data class Place(
     /** Always German: for the prompts. */
     val atPrompt get() = atDe
     val label get() = "$emoji $name"
+    /** Whether a free-text scene ("Library, afternoon", "in der Bibliothek") is set here. */
+    fun inText(text: String) = text.lowercase().let { t -> listOf(de, en).any { it.lowercase() in t } }
 }
 
 data class LifeMap(val id: String, private val de: String, private val en: String, val places: List<Place>, private val roadIds: List<Pair<String, String>>) {

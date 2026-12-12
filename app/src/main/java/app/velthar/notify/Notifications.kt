@@ -21,7 +21,7 @@ import app.velthar.data.Store
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
-/** Whether the app UI is currently visible (reply notifications only when it isn't). */
+/** Whether the app UI is currently visible (no notifications while it is). */
 object AppVisibility { @Volatile var foreground = false }
 
 object Notify {
@@ -48,7 +48,7 @@ object Notify {
             NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
     fun show(ctx: Context, channel: String, id: Int, title: String, text: String, chatId: String? = null, storyId: String? = null) {
-        if (!permitted(ctx)) return
+        if (AppVisibility.foreground || !permitted(ctx)) return
         val intent = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             chatId?.let { putExtra(EXTRA_CHAT, it) }

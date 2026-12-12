@@ -257,6 +257,10 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             Text(tr("Alle Spielstände, Chats und Storys in einer Datei – für ein neues Handy. API-Schlüssel und PIN werden nicht gesichert, Bilder auch nicht.",
                 "All saves, chats and stories in one file – for a new phone. API keys and PIN are not included, nor are pictures."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionTitle(tr("Ansicht", "View"))
+            SwitchRow(tr("Klassische Leiste unten (Zuhause · Stadt · Begleiter · Storys) statt nur der Stadt", "Classic bar at the bottom (Home · Town · Companions · Stories) instead of the town only"), s.tabBar) { v ->
+                vm.updateSettings { it.copy(tabBar = v) }
+            }
             SectionTitle(tr("Klang", "Sound"))
             SwitchRow(tr("Hintergrundmusik, die zur Szene passt", "Background music that fits the scene"), s.music) { v ->
                 vm.updateSettings { it.copy(music = v) }

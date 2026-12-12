@@ -149,8 +149,8 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     onSite = { s ->
                         when (s.id) {
                             HomeTown.LOT -> sheet = "build"
-                            // Your town's gate opens onto the road to Velthar: through it you arrive at the city's gate.
-                            "gate", "caravan" -> { vm.enterCity(); switchTab(Tab.TOWN) }
+                            // Your town's gate: the road to Velthar, where the other players are, or out into a story.
+                            "gate", "caravan" -> sheet = "gate"
                             else -> go(Screen.Inside(mapId, s.id))
                         }
                     },
@@ -234,6 +234,18 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     when (sheet) {
         "today" -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Today(vm, { sheet = null; go(it) }) { sheet = null; switchTab(it) }
+        }
+        "gate" -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+                Text(tr("Am Stadttor", "At the town gate"), style = MaterialTheme.typography.headlineSmall)
+                Text(tr("Wohin geht's?", "Where to?"), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                NoticeRow(Icons.Default.LocationCity, tr("Nach Velthar", "To Velthar"), tr("Die Stadt aller Spieler: reden, Freunde finden, gemeinsam losziehen.", "Everyone's city: talk, find friends, set out together."), cs.primary) {
+                    sheet = null; vm.enterCity(); switchTab(Tab.TOWN) }
+                NoticeRow(Icons.Default.AutoStories, tr("In eine Story", "Into a story"), tr("Deine laufenden Abenteuer – oder ein neues beginnen.", "Your running adventures – or start a new one."), cs.tertiary) {
+                    sheet = null; switchTab(Tab.STORIES) }
+                NoticeRow(Icons.Default.Public, tr("Welten & Dörfer", "Worlds & villages"), tr("Andere Welten und die Dörfer am Fluss.", "Other worlds and the villages by the river."), cs.secondary) {
+                    sheet = null; go(Screen.World) }
+            }
         }
         "build" -> BuildSheet(vm, mapId, onClose = { sheet = null }, onBuilt = { jump = it }, go = go, switchTab = switchTab)
     }

@@ -67,6 +67,7 @@ class ScreenshotTest {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         setup(vm)
+        if (tabIndex > 0) vm.updateSettings { it.copy(tabBar = true) }   // the other tabs are shot through the classic bar
         compose.mainClock.autoAdvance = false
         compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { app.velthar.AppNav(vm) } } }
         compose.mainClock.advanceTimeBy(1_500)

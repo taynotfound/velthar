@@ -67,7 +67,9 @@ Dekadente freie Stadt, in der Vergnügen Währung ist: der Reiz der „alles geh
 ## 4. App-Aufbau (gebaut)
 
 ### Navigation ✅
-Vier Tabs: **Zuhause · Stadt · Begleiter · Storys**. Die ersten beiden sind gemalte Städte (4a, 4b), die anderen beiden die Register dazu. Welt über das Stadttor oder den Knopf bei den Storys, Profil über das eigene Haus oder den Avatar.
+**Die Stadt ist die App** (Standard): keine Leiste unten. Man kommt in der eigenen Stadt an; alles ist ein Ort darin. Das **Stadttor** fragt „Wohin?“: nach Velthar (zu den anderen Spielern), in eine Story (laufende oder neue) oder zu Welten & Dörfern. Das eigene Haus hält Profil, Tasche, Einstellungen und „Alle Bewohner“; der Bauplatz holt neue Begleiter. Storys und Begleiter öffnen sich mit Zurück-Pfeil, Zurück führt immer heim in die Stadt.
+
+**Klassischer Modus** (Einstellungen → Ansicht): die alten vier Tabs **Zuhause · Stadt · Begleiter · Storys**. Die ersten beiden sind gemalte Städte (4a, 4b), die anderen beiden die Register dazu.
 
 - **Zuhause:** deine Stadt im Vollbild. Was gerade zählt – Hinweis bei Bedarf (KI fehlt, Download läuft), Geschenk, „Weitermachen“ (letzter Chat/Story), Tagesfragen, Pip-Tipp – liegt im Blatt „Heute“.
 - **Welt:** Dörfer, Welten & Quellen, Skills, Bilder & Erinnerungen, Lernen.

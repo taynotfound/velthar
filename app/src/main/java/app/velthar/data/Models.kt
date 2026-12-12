@@ -430,6 +430,7 @@ data class AppSettings(
     val designVersion: Int = 0,
     val lastUpdateCheck: Long = 0,                     // last automatic look for a new app version
     val alarms: List<WakeAlarm> = emptyList(),         // characters who wake you up
+    val tabBar: Boolean = false,                       // the classic tab bar; off: the town is the whole app, its gate leads on
     val autoUpdateCheck: Boolean = true,               // look for updates by itself (at most twice a day)                        // 1 = music fixed & on, Velthar colours instead of wallpaper colours
 )
 

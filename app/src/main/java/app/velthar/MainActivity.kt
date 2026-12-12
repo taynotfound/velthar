@@ -114,8 +114,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppNav(vm: AppViewModel) {
-    // Whoever has an account arrives in Velthar, among the other players; everyone else at home.
-    var tab by rememberSaveable { mutableStateOf(if (vm.data.settings.mpToken.isNotBlank()) Tab.TOWN else Tab.START) }
+    // The town is the app: you arrive at home, and its gate leads to Velthar or into a story. With the classic tab bar,
+    // whoever has an account arrives in Velthar, among the other players.
+    val cityUi = !vm.data.settings.tabBar
+    var tab by rememberSaveable { mutableStateOf(if (!cityUi && vm.data.settings.mpToken.isNotBlank()) Tab.TOWN else Tab.START) }
     val stack = remember { mutableStateListOf<Screen>(tab.root) }
     val go: (Screen) -> Unit = { stack.add(it) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
@@ -140,7 +142,7 @@ fun AppNav(vm: AppViewModel) {
 
     Scaffold(
         bottomBar = {
-            AnimatedVisibility(atRoot, enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(effects),
+            AnimatedVisibility(atRoot && !cityUi, enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(effects),
                 exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(effects)) {
                 val outline = MaterialTheme.colorScheme.outlineVariant
                 ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
@@ -182,10 +184,10 @@ fun AppNav(vm: AppViewModel) {
             ) { s ->
                 when (s) {
                     Screen.Home -> HomeScreen(vm, go) { switchTab(it) }
-                    Screen.Companions -> CompanionsScreen(vm, go, null)
+                    Screen.Companions -> if (cityUi) PushedRoot({ switchTab(Tab.START) }) { CompanionsScreen(vm, go, null) } else CompanionsScreen(vm, go, null)
                     is Screen.EditCharacter -> CharacterEditor(vm, s.id, s.player, back)
                     is Screen.Chat -> ChatScreen(vm, s.id, back, go)
-                    Screen.Stories -> StoriesScreen(vm, go, null)
+                    Screen.Stories -> if (cityUi) PushedRoot({ switchTab(Tab.START) }) { StoriesScreen(vm, go, null) } else StoriesScreen(vm, go, null)
                     Screen.NewStory -> NewStoryScreen(vm, back) { id -> back(); go(Screen.Play(id)) }
                     is Screen.Play -> PlayScreen(vm, s.id, back)
                     Screen.World -> PushedRoot(back) { WorldHubScreen(go) }
@@ -224,7 +226,7 @@ private fun tabIcon(t: Tab, selected: Boolean) = when (t) {
     Tab.STORIES -> if (selected) androidx.compose.material.icons.Icons.Filled.AutoStories else androidx.compose.material.icons.Icons.Outlined.AutoStories
 }
 
-/** World and Profile used to be tabs; opened from a button now, they get a back arrow above their big title. */
+/** Screens opened from the town rather than a tab (World, Profile; Stories and Companions without the tab bar) get a back arrow above their big title. */
 @Composable
 private fun PushedRoot(back: () -> Unit, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {

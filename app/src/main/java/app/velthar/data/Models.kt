@@ -103,6 +103,7 @@ data class Character(
     val metIn: String? = null,                         // story in which you met them (story-unlocked companions)
     val dmLocked: Boolean = false,                     // met in a story, not close enough yet to text you
     val homeWorld: String = "",                        // map they live their day on (Life.MAPS id); "" = guessed from the character
+    val house: String = "",                            // how their house in your town is built (COTTAGE | STONE | HUT); "" = as their world builds
     val lifeLog: List<LifeEntry> = emptyList(),        // what they lived through while you were away (newest last)
     val scene: String = "",                            // where they are with you right now ("auf dem Schiff", "in »Jahrmarkt« · am Riesenrad")
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
@@ -348,6 +349,7 @@ data class Profile(
     val groups: List<GroupChat> = emptyList(),
     val itemImages: Map<String, String> = emptyMap(),  // item base name (lowercase) -> painted picture file
     val awayNews: String = "",               // "while you were away" card on the home screen (offline adventures)
+    val built: List<Built> = emptyList(),    // what the player has built in their own town, oldest first (game/Town.kt, Build)
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
@@ -355,6 +357,10 @@ data class Profile(
     val level: Int get() = 1 + xp / 100
     val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null }
 }
+
+/** A building the player put up in their own town on [map]; [kind] is a Blueprint id. */
+@Serializable
+data class Built(val map: String, val kind: String)
 
 /** A character wakes the player at [hour]:[minute]. [days] = Calendar.DAY_OF_WEEK values; empty = once, at [onceAt]. */
 @Serializable

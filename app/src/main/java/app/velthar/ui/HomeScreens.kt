@@ -78,11 +78,11 @@ private val MASCOT_TIPS get() = listOf(
 )
 
 /**
- * The start page is a look into the town: who is where right now and with whom, who has become friends,
- * where you left off. What needs you (setup, gifts, daily questions) sits quietly around that scene.
+ * "Today" (CONCEPT.md 4b): everything that counts right now, on one sheet over your town – what needs you
+ * (setup, a gift, daily questions), who is where, who has become friends, where you left off.
  */
 @Composable
-fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -> Unit) {
+fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -> Unit) {
     val p = vm.profile
     val cs = MaterialTheme.colorScheme
     var showDaily by remember { mutableStateOf(false) }
@@ -91,44 +91,8 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
     val people = remember(p.characters) { vm.lifeMates }
     // Not on every recomposition: each spot plays out the whole cast's day plan.
     val spots = remember(now, people, p.chats) { people.map { vm.spotOf(it, now) }.sortedByDescending { (if (it.place != null) 4 else 0) + it.company.size } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        // ---- header: greeting, the time in town, your face (profile)
-        Row(Modifier.fillMaxWidth().padding(start = Gap.page, end = Gap.page, top = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
-            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-            val greet = when (hour) {
-                in 5..10 -> tr("Guten Morgen", "Good morning")
-                in 11..17 -> tr("Hallo", "Hello")
-                in 18..22 -> tr("Guten Abend", "Good evening")
-                else -> tr("Noch wach", "Still awake")
-            }
-            Column(Modifier.weight(1f)) {
-                // A long name broke mid-word in display size: smaller type, never more than two lines.
-                Text("$greet, ${p.name}", style = if (p.name.length > 10) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.headlineMediumEmphasized,
-                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                val out = spots.count { it.place != null }
-                Text(app.velthar.game.Life.clock(now) + " · " + when {
-                    people.isEmpty() -> tr("Velthar wartet auf dich", "Velthar is waiting for you")
-                    out == 0 -> tr("alle sind bei dir", "everyone is with you")
-                    else -> tr("$out unterwegs in der Stadt", "$out out in town")
-                }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-            }
-            // Profile (player, preferences, saves, settings) lives behind your own face, not in a tab.
-            Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).border(1.5.dp, cs.primary.copy(alpha = 0.7f), androidx.compose.foundation.shape.CircleShape)
-                .clickable(onClickLabel = tr("Profil öffnen", "Open profile")) { go(Screen.Profile) }, contentAlignment = Alignment.Center) {
-                vm.playerCharacter?.let { CharacterAvatar(it, 46.dp) }
-                    ?: Text(p.name.take(1).uppercase(), style = MaterialTheme.typography.titleLargeEmphasized, color = cs.primary)
-            }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalAlignment = Alignment.CenterVertically) {
-            // Tap a number: Pip explains what it is and what it's good for.
-            var explain by remember { mutableStateOf<PipTopic?>(null) }
-            IconPill(Icons.Default.Toll, "${p.coins}", tr("Münzen", "Coins")) { explain = PipTopic.COINS }
-            IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", tr("Freinachrichten heute", "Free messages today")) { explain = PipTopic.MESSAGES }
-            IconPill(Icons.Default.Star, "Lv ${p.level}", "Level") { explain = PipTopic.LEVEL }
-            if (p.streak >= 2) IconPill(Icons.Default.LocalFireDepartment, "${p.streak}", tr("Tage in Folge – ein verpasster Tag pro Woche zählt nicht", "Days in a row – one missed day a week doesn't count")) { explain = PipTopic.STREAK }
-            explain?.let { PipExplainDialog(it) { explain = null } }
-        }
-
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Text(tr("Heute in deiner Stadt", "Today in your town"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = Gap.page))
         Column(Modifier.padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             Spacer(Modifier.height(Gap.xs))
             // Only what needs attention right now.
@@ -164,18 +128,6 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             groups.take(2).forEach { (place, together) ->
                 Gathering(place, together) { go(Screen.Play(vm.joinGathering(place, together))) }
             }
-
-            // The live map of the town most of them live in.
-            val homes = remember(people) { people.groupBy { app.velthar.game.Life.mapOf(it).id } }
-            homes.maxByOrNull { it.value.size }?.key?.let { mapId ->
-                val map = app.velthar.game.Life.map(mapId)
-                val here = spots.filter { s -> homes[mapId].orEmpty().any { it.id == s.c.id } }
-                SectionTitle(map.name.substringBefore(" –"))
-                TownMap(map, here, null, { go(Screen.LifeMap(it)) }, Modifier.fillMaxWidth().aspectRatio(1.35f), compact = true)
-            }
-            // The gate out of your own town leads to Velthar, where the other players are.
-            NoticeRow(Icons.Default.LocationCity, tr("Durchs Tor nach Velthar", "Through the gate to Velthar"),
-                tr("Die Stadt aller Spieler: Marktplatz, Taverne, gemeinsame Abenteuer.", "The town of all players: market square, tavern, shared adventures."), cs.primary) { switchTab(app.velthar.Tab.TOWN) }
 
             // Friendships among them: they meet on the map without you and tell each other things.
             val ids = people.map { it.id }.toSet()

@@ -449,6 +449,22 @@ test('multiplayer lobby: public chat, who is online, open adventures to join', a
   assert.ok(!(await call('GET', '/v1/mp/lobby', null, L2)).json.adventures.some(a => a.id === open.id));
 });
 
+test('the city: every district has its own talk, the lobby counts everyone per district', async () => {
+  const J = { 'Content-Type': 'application/json' };
+  const as = t => ({ ...J, 'X-Velthar-Account': t });
+  const mk = async h => as((await call('POST', '/v1/mp/account', { handle: h, name: h }, J)).json.token);
+  const A = await mk('city_a'), B = await mk('city_b');
+  await call('GET', '/v1/mp/lobby?at=stage', null, A);
+  const lob = (await call('GET', '/v1/mp/lobby?at=stage', null, B)).json;
+  assert.ok(lob.places.stage >= 2);
+  assert.equal(lob.players[0].at, 'stage');   // those next to you come first
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby-stage/messages', { text: 'Warm in here' }, A)).status, 201);
+  const stage = (await call('GET', '/v1/mp/rooms/lobby-stage?after=0', null, B)).json;
+  assert.deepEqual([stage.room.kind, stage.msgs.at(-1).text], ['lobby', 'Warm in here']);
+  assert.ok(!(await call('GET', '/v1/mp/rooms/lobby?after=0', null, B)).json.msgs.some(m => m.text === 'Warm in here'));   // the square did not hear it
+  assert.equal((await call('GET', '/v1/mp/rooms/lobby-made_up', null, B)).status, 404);
+});
+
 test('multiplayer friends, heroes and one narrator line per turn', async () => {
   const J = { 'Content-Type': 'application/json' };
   const as = t => ({ ...J, 'X-Velthar-Account': t });

@@ -51,6 +51,7 @@ sealed class Screen {
     data object Together : Screen()   // the town, pushed with a back arrow
     data object Town : Screen()
     data class Room(val id: String) : Screen()
+    data class Inside(val map: String, val site: String) : Screen()   // a building of the own town, from within
 }
 
 /** Bottom-bar tabs; each is the root of its own back stack. */
@@ -205,6 +206,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Town -> TownScreen(vm, go, null) { switchTab(Tab.START) }
                     Screen.Together -> TownScreen(vm, go, back) { switchTab(Tab.START) }
                     is Screen.Room -> RoomScreen(vm, s.id, back)
+                    is Screen.Inside -> InsideScreen(vm, s.map, s.site, back, go) { switchTab(it) }
                     Screen.Community -> CommunityScreen(vm, back) { id -> go(Screen.Chat(id)) }
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
                 }

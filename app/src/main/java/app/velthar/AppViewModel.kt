@@ -138,8 +138,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // Writes are debounced and run off the main thread: one reply changes the save 3–4 times,
     // and the file holds every chat, so writing synchronously each time made the UI stutter.
     private var saveJob: kotlinx.coroutines.Job? = null
+    private var builtSeen: List<Built>? = null
+    /** The companions' maps know what the player has built (Life.built). */
+    private fun syncTown() {
+        val b = profile.built
+        if (b !== builtSeen) { builtSeen = b; Life.built = app.velthar.game.Build.places(b) }
+    }
+    init { syncTown() }
     private fun commit(d: AppData) {
         data = d
+        syncTown()
         saveJob?.cancel()
         saveJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(350); store.save(d) }
     }
@@ -1087,6 +1095,26 @@ ${Prompts.contentRules(profile.filters)}
                 if ((e as? VeltharApi.ApiException)?.code != 409) error = tr("Der Erzähler kam nicht durch: ", "The narrator couldn't get through: ") + e.message
             } finally { mpNarrating = mpNarrating - room.id }
         }
+    }
+
+    /** Where the player last looked in their own town (x, y, zoom): the map is where you left it when you come back. */
+    val homeCam = floatArrayOf(Float.NaN, 0f, 1f)
+    /** Which of the own towns is on screen (a map id); null = the one most companions live in. */
+    var homeMap by mutableStateOf<String?>(null)
+    /** Velthar, the city: where you stand and where the camera looks. You come in through the gate. */
+    val cityCam = floatArrayOf(Float.NaN, 0f, 1f)
+    var cityAt by mutableStateOf("gate")
+    /** Walk out of your own town through its gate: you arrive at Velthar's gate, the camera with you. */
+    fun enterCity() { cityAt = "gate"; cityCam[0] = Float.NaN }
+
+    /** Put up a building in the own town. It costs coins, and from then on it is a place in the companions' day. */
+    fun build(map: String, kind: String): Boolean {
+        val bp = app.velthar.game.Build.blueprint(kind) ?: return false
+        val p = profile
+        val here = p.built.filter { it.map == map }
+        if (p.coins < bp.cost || here.any { it.kind == kind } || here.size >= app.velthar.game.Build.layout(Life.base(map)).buildings.size) return false
+        updateProfile { it.copy(coins = it.coins - bp.cost, built = it.built + Built(map, kind)) }
+        return true
     }
 
     /** The player just made a move in a shared adventure: their companions will know they were out with others. */

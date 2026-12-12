@@ -24,10 +24,14 @@ object Multiplayer {
     /** [at]: the place in town they stand at (game/Town.kt) · [emoji]: their face on the map. */
     @Serializable data class Player(val handle: String, val name: String, val bio: String = "", val lfg: Boolean = false, val online: Boolean = false,
                                     val tags: List<String> = emptyList(), val emoji: String = "", val at: String = "square", val buddy: Buddy? = null)
-    @Serializable data class Lobby(val me: Player, val players: List<Player> = emptyList(), val adventures: List<Room> = emptyList(), val online: Int = 0, val requests: Int = 0)
+    /** [places]: how many stand at each district of the city right now, everyone counted, also past the [players] the server sends. */
+    @Serializable data class Lobby(val me: Player, val players: List<Player> = emptyList(), val adventures: List<Room> = emptyList(), val online: Int = 0, val requests: Int = 0,
+                                   val places: Map<String, Int> = emptyMap())
     @Serializable data class Me(val handle: String, val name: String, val blocked: List<String> = emptyList(), val warning: String = "", val strikes: Int = 0, val mutedUntil: Long = 0)
     @Serializable data class Friends(val friends: List<Player> = emptyList(), val incoming: List<Player> = emptyList(), val outgoing: List<String> = emptyList())
     const val LOBBY = "lobby"
+    /** The talk at a place in the city: the market square is the town chat everyone hears, every other district has its own. */
+    fun talk(place: String) = if (place == "square") LOBBY else "$LOBBY-$place"
     @Serializable data class Msg(val seq: Int, val from: String, val role: String = "player", val text: String, val at: Long = 0, val removed: Boolean = false, val name: String = "")
     @Serializable
     data class Room(

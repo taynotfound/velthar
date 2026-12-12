@@ -67,9 +67,9 @@ Dekadente freie Stadt, in der Vergnügen Währung ist: der Reiz der „alles geh
 ## 4. App-Aufbau (gebaut)
 
 ### Navigation ✅
-Drei Tabs: **Start · Begleiter · Storys**; Welt über den Knopf bei den Storys, Profil über den Avatar auf Start.
+Vier Tabs: **Zuhause · Stadt · Begleiter · Storys**. Die ersten beiden sind gemalte Städte (4a, 4b), die anderen beiden die Register dazu. Welt über das Stadttor oder den Knopf bei den Storys, Profil über das eigene Haus oder den Avatar.
 
-- **Start:** nur was gerade zählt – Münzen/Nachrichten/Level, ein Hinweis bei Bedarf (KI fehlt, Download läuft), „Weitermachen“ (letzter Chat/Story), Tagesfragen als Dialog, Pip-Tipp.
+- **Zuhause:** deine Stadt im Vollbild. Was gerade zählt – Hinweis bei Bedarf (KI fehlt, Download läuft), Geschenk, „Weitermachen“ (letzter Chat/Story), Tagesfragen, Pip-Tipp – liegt im Blatt „Heute“.
 - **Welt:** Dörfer, Welten & Quellen, Skills, Bilder & Erinnerungen, Lernen.
 - **Profil:** Spielfigur, Vorlieben & Fragen, Spielstände, Einstellungen.
 
@@ -203,7 +203,7 @@ Beide Städte sind dieselbe gemalte Karte von oben: Wege, Häuser mit Dächern, 
    - **Stadtleute:** Wirtin, Herold, Torwache, Krämerin und der Postrabe stehen immer da und reden – für alle Spieler dieselben Sätze zur selben Zeit. Die Stadt ist nie leer.
    - **Begleiter an deiner Seite:** du nimmst eine deiner Figuren mit; alle sehen sie neben dir („Tess mit 🦉 Pip“). Mehr als Name und Emoji verlässt das Handy nicht.
    - Ohne Konto siehst du die Stadt und die Stadtleute; mitreden und sichtbar sein braucht ein Konto (Handle, kein E-Mail).
-2. **Deine Stadt** (Tab „Zuhause“) ✅
+2. **Deine Stadt** (Tab „Zuhause“) ✅ – ausgebaut in 4b
    - Dieselbe gemalte Karte, aber privat: hier leben deine Begleiter ihren Tag (Eigenleben), treffen sich, reden ohne dich, laden zum Lagerfeuer.
    - Das Stadttor führt nach Velthar („3 Spieler in der Stadt“), der Heimweg in Velthar führt zurück.
 
@@ -224,7 +224,85 @@ Beide Städte sind dieselbe gemalte Karte von oben: Wege, Häuser mit Dächern, 
 - Übersicht, Spieler, Figuren, Protokoll, Automod und Team bleiben als Seiten daneben.
 
 ### Bewusst noch nicht
-💡 Freunde in ihrer Stadt besuchen · 💡 eigene Stadt ausbauen (Häuser, Deko) · 💡 Handel zwischen Spielern · 💡 Benachrichtigung bei neuen Briefen.
+💡 Freunde in ihrer Stadt besuchen · 💡 Handel zwischen Spielern · 💡 Benachrichtigung bei neuen Briefen. (Die eigene Stadt ausbauen: siehe 4b.)
+
+---
+
+## 4b. Die Stadt ist die Oberfläche (UI-Konzept 12.12.2026)
+
+**Ein Satz:** Es gibt keine Menüs mehr, nur Orte. Alles, was die App kann, hat eine Adresse in einer der beiden Städte – man geht hin, statt zu suchen.
+
+4a hat aus der App einen Ort gemacht. 4b macht den Ort zur ganzen Bedienung: Die Städte sind nicht mehr ein Bild *auf* einer Seite, sie *sind* die Seite.
+
+### Leitregeln
+1. **Orte statt Menüs.** Jede Funktion wohnt in einem Gebäude. Wer etwas sucht, fragt sich „wo wäre das in einer Stadt?“ – Briefe im Rabenturm, Storys in der Bibliothek, Aufbruch am Tor, das Eigene im eigenen Haus.
+2. **Zwei Städte, ein Baukasten.** Zuhause und Velthar bestehen aus denselben Modellen, denselben Figuren, demselben Licht. Wer eine Stadt versteht, versteht beide.
+3. **Draußen und drinnen.** Draußen sieht man, *wer wo ist*. Drinnen sieht man, *was man dort tun kann* und wer mit im Raum steht. Ein Tipp auf ein Haus führt hinein.
+4. **Die Stadt lebt ohne Tippen.** Rauch steigt, Wasser glitzert, Vögel ziehen, nachts tanzen Glühwürmchen; Figuren gehen ihren Tag ab. Öffnen und zusehen ist schon etwas.
+5. **Nichts geht verloren.** Alles Bisherige bleibt erreichbar: über seinen Ort und zusätzlich über die Register (Begleiter, Storys) als Liste.
+6. **Bauen heißt Bedeutung.** Was der Spieler baut, ist kein Schmuck. Ein Gebäude ist ein neuer Ort im Tag der Begleiter – sie gehen hin, treffen sich dort, erzählen davon.
+
+### Bildsprache: die Modelle ✅
+- **Gebäude** sind gezeichnete Modelle, keine Symbole: Wand mit Schattenseite, Sockel, Ziegeldach mit heller und dunkler Seite, Tür mit Knauf, Fenster mit Kreuz, Schornstein. 28 Modelle: Fachwerkhaus, Steinhaus, Hütte, dein Haus mit Turm und Fahne, Laden mit Markise, Wohnblock, Gasthaus mit Schild und Fässern, Rabenturm, Tempel mit Spitzturm, Säulenhalle (Bibliothek, Uni, Kirche), Maskenhaus, Werkstatt/Stall, Stadttor mit Mauer, Brunnenplatz, Brunnen, Marktstände, Hain, Flussufer mit Steg und Boot, Gärten, Bauplatz, Badehaus, Bühne, Sternwarte, Aussichtsturm, Zeltlager, Ruinen, Glimmerkrater, Bunker.
+- **Figuren** haben einen Körper: Umhang in der eigenen Farbe, das Porträt als Kopf. Tiere liegen flach am Boden. Der Begleiter eines Spielers läuft als kleinere Figur neben ihm. Gehen wippt, Stehen atmet.
+- **Welten** haben ihren eigenen Boden: Velthar ist grün, mit Fluss und Tannen; Halvern ist gepflastert; die Aschezeit ist Staub und Schrott.
+- **Licht** folgt der echten Uhrzeit: Abends sinken die Farben ins Blaue, Fenster und Laternen glühen. Ein Fenster bleibt dunkel und der Schornstein kalt, wenn niemand zu Hause ist.
+- **Kamera:** Die eigene Stadt ist größer als der Bildschirm. Ziehen verschiebt, zwei Finger zoomen; die Stadt merkt sich, wo du zuletzt hingesehen hast.
+- **Innenräume** sind eigene Bilder: Wand, Dielen, ein Fenster mit dem Himmel der echten Uhrzeit, Möbel, die zum Ort passen (Kamin, Tresen und Fässer, Regale, Werkbank, Altar, Brieffächer, Backofen, Becken, Fernrohr). Orte unter freiem Himmel bekommen eine Ansicht statt eines Raums (Markt, Wald, Ufer, Garten, Torbogen, Lager, Ruinen).
+
+### Zuhause – deine Stadt (Tab 1) ✅
+Vollbild, keine Karten zum Scrollen. Oben: Gruß, Uhr, Münzen/Nachrichten/Level. Unten: die Bewohnerleiste (wer ist wo) und der Knopf „Heute“.
+
+- **Dein Haus** (Turm und Fahne) steht dort, wo auf der Karte „Zuhause“ ist. Drinnen: Profil & Spielfigur, Tasche, Bilder & Erinnerungen, Chronik, Vorlieben, Einstellungen. Wer gerade „bei dir“ ist, steht in deiner Halle.
+- **Ein Haus pro Begleiter.** Es entsteht mit dem Einzug. Wer „zu Hause“ ist, steht vor der eigenen Tür. Drinnen: die Stube, der Bewohner (oder ein Zettel, wo er gerade ist), Reden, Tagesplan, Chronik, Bearbeiten, „Mit nach Velthar nehmen“.
+- **Der Bauplatz.** Es gibt immer genau ein freies Grundstück mit Schild. Dort entscheidet sich, wie die Stadt wächst: *Wer zieht ein?* (Begleiter erschaffen, fertige Figur, aus dem Maskenhaus) – oder ein **Stadtgebäude** für Münzen.
+- **Stadtgebäude** (7): Brunnenplatz 40 · Bäckerei 60 · Stall 80 · Aussichtsturm 90 · Badehaus 100 · Bühne 120 · Sternwarte 150. Jedes ist ein echter Ort im Eigenleben, mit eigenen Tätigkeiten und Neigungen: Tiere mögen Stall und Brunnen, Nachteulen die Sternwarte, Gesellige das Badehaus. Münzen bekommen damit ein Ziel, das man sieht.
+- **Orte der Karte** (Markt, Taverne, Bibliothek …): drinnen steht, wer gerade da ist und was er tut. Sitzen zwei oder mehr zusammen, kann man sich **dazusetzen**. Dazu hat jeder Ort seine feste Tür (Tabelle unten).
+- **Heute:** ein Blatt von unten mit allem, was jetzt zählt – Hinweise, Geschenk, Neuigkeiten nach Abwesenheit, Treffen, Freundschaften, der Bote, Belauschtes, Weitermachen, Tagesfragen, Pip. Die Zahl am Knopf sagt, wie viel wartet.
+- Leben Begleiter in mehreren Welten (Velthar, Halvern, Aschezeit), hat jede ihre eigene Stadt; oben wechselt man zwischen ihnen.
+
+### Velthar – die Stadt aller (Tab 2) ✅
+Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gepflastert**, mit Türmen, einem Stadttor in der Südmauer und Häusern dicht an dicht zwischen den Vierteln. Die Stadt füllt den ganzen Schirm (ziehen, zoomen); das Gespräch liegt als Blatt darüber.
+
+- **Hinein geht's durchs Tor:** Wer zu Hause auf das Stadttor tippt, steht in Velthar am Tor. Wer in Velthar den Heimweg nimmt, ist zu Hause. Dein Haus zu Hause hält Profil, Einstellungen und alles Eigene.
+- **Jedes Viertel hat sein eigenes Gespräch.** Was du auf dem Marktplatz sagst, hört die ganze Stadt; in der Taverne, an der Bühne, am Hafen hören dich nur die, die dort stehen. So bleibt es auch mit vielen Leuten lesbar. Der Server kennt die Viertel (`lobby-<ort>`) und legt sonst keine Räume an.
+- **Platz für Menschenmengen:** vor jedem Viertel ein Platz, auf dem bis zu 18 Figuren in drei Reihen stehen, dahinter „+N“. Am Ortsschild steht, wie viele dort sind – gezählt über alle, nicht nur über die, die der Server mitschickt (bis zu 400, die Nächsten und Freunde zuerst).
+- **Leute finden:** „Wer ist in der Stadt“ – Suche nach Name oder @handle, nach Vierteln geordnet, dein Viertel zuerst, „Hingehen“ führt dich hin.
+- **Velthar wächst mit seinen Spielern.** Zuerst nur der Kern: Marktplatz, Taverne, Rabenturm, Gärten, Maskenhaus. Ab 20 Spielern in der Stadt rücken die Mauern hinaus und das Bühnenviertel öffnet: Bühne, Bibliothek, Hafen am Fluss. Einmal gewachsen, bleibt die Stadt so groß, solange du da bist; wer in einem Viertel steht, das dein Velthar noch nicht hat, steht bei dir auf dem Marktplatz.
+- Jeder Ort öffnet auf Wunsch („Was gibt's hier?“, oder ein zweites Tippen) sein Blatt mit **Innenbild**: die Wirtin hinter dem Tresen, der Rabe bei den Brieffächern, die Wache im Torbogen – und die Spieler, die gerade dort stehen.
+
+### Wo ist was?
+| Was | Ort | Stadt |
+|---|---|---|
+| Profil, Spielfigur, Vorlieben, Einstellungen | Dein Haus (oder Avatar oben) | Zuhause |
+| Tasche | Dein Haus · Markt | Zuhause |
+| Bilder & Erinnerungen | Dein Haus · Werkstatt | Zuhause |
+| Chronik | Dein Haus · Tempel | Zuhause |
+| Mit einem Begleiter reden | seine Figur · sein Haus · Bewohnerleiste | Zuhause |
+| Tagesplan, Bearbeiten | sein Haus | Zuhause |
+| Begleiter erschaffen oder holen | Bauplatz · Werkstatt | Zuhause |
+| Stadt ausbauen | Bauplatz | Zuhause |
+| Eigene Storys | Bibliothek · Stadttor · Register „Storys“ | Zuhause |
+| Welten & Dörfer | Stadttor | Zuhause |
+| Lernen, Quellen | Bibliothek | Zuhause |
+| Skills | Werkstatt | Zuhause |
+| Treffen der Begleiter | der Ort, an dem sie sitzen · „Heute“ | Zuhause |
+| Nach Velthar | Stadttor | Zuhause |
+| Stadtgespräch | Marktplatz (alle hören es) · jedes Viertel hat sein eigenes | Velthar |
+| Leute finden | „Wer ist in der Stadt“ oben | Velthar |
+| Tische, gemeinsame Abenteuer | Taverne · Stadttor | Velthar |
+| Briefe, Freunde | Rabenturm | Velthar |
+| Figuren der Community | Maskenhaus | Velthar |
+| Zurück nach Hause | Heimweg | Velthar |
+
+### Bedienung & Zugänglichkeit
+- Tippziele mindestens 48 dp. Jedes Gebäude und jede Figur hat einen Namen für Screenreader („Lyra · in der Bibliothek, liest“).
+- Wer keine Karte bedienen will, kommt ohne sie aus: Bewohnerleiste, „Heute“ und die beiden Register führen als Liste überallhin.
+- Bewegung bleibt sparsam: 20 Bilder pro Sekunde, nur Rauch, Wasser und Figuren; das Stehende wird einmal gemalt. Keine pulsierenden Punkte.
+- Text bleibt lesbar: Ortsnamen auf dunklem Schild, Sprechblasen auf Flächenfarbe.
+
+### Bewusst noch nicht
+💡 weitere Ringe für Velthar (Tempelberg, Badehaus, Sternwarte), wenn es voller wird · 💡 Freunde in ihrer Stadt besuchen · 💡 Häuser umgestalten und ausbauen (Stufen, Farben) · 💡 freie Deko · 💡 Jahreszeiten und Wetter · 💡 Handel zwischen Spielern.
 
 ---
 

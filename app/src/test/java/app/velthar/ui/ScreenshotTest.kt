@@ -5,8 +5,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -78,8 +85,64 @@ class ScreenshotTest {
     @Test fun world() = appShot("09_world", { it.pendingNav = app.velthar.Screen.World })
     @Test fun profile() = appShot("10_profile", { it.pendingNav = app.velthar.Screen.Profile })
 
-    @Test fun companions() = appShot("11_companions", { it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[4]) }, tabIndex = 1)
-    @Test fun stories() = appShot("12_stories", tabIndex = 2)
+    @Test fun companions() = appShot("11_companions", { it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[4]) }, tabIndex = 2)
+    @Test fun stories() = appShot("12_stories", tabIndex = 3)
+
+    // ---- The town is the interface (CONCEPT.md 4b): one picture per world, by day and by night, and what is behind the doors.
+
+    /** Five companions move to [world]; two buildings already stand, and there are coins for more. */
+    private fun settle(vm: AppViewModel, world: String): List<String> {
+        val ids = (0..4).map { vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[it]).id }
+        vm.updateProfile { p -> p.copy(coins = 300, built = listOf(app.velthar.data.Built(world, "well"), app.velthar.data.Built(world, "bakery")),
+            characters = p.characters.map { if (it.id in ids) it.copy(homeWorld = world) else it }) }
+        return ids
+    }
+    private fun lit(night: Float, shot: () -> Unit) { forcedNight = night; try { shot() } finally { forcedNight = null } }
+
+    @Test fun homeTown() = lit(0f) { screen("40_home_town", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "velthar") } }
+    @Test fun homeTownNight() = lit(1f) { screen("41_home_town_night", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "velthar") } }
+    @Test fun homeTownCity() = lit(0f) { screen("42_home_town_halvern", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "halvern") } }
+    @Test fun homeTownAsh() = lit(0.5f) { screen("43_home_town_aschezeit", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "aschezeit") } }
+    @Test fun homeTownEmpty() = lit(0f) { screen("44_home_town_empty", { vm -> HomeScreen(vm, {}) {} }) }
+
+    @Test fun insideYourHouse() = lit(0f) { screen("45_inside_your_house", { vm -> InsideScreen(vm, "velthar", "me", {}, {}) {} }) { settle(it, "velthar") } }
+    @Test fun insideTheirHouse() = lit(1f) { screen("46_inside_their_house", { vm -> InsideScreen(vm, "velthar", "house:" + vm.lifeMates.first().id, {}, {}) {} }) { settle(it, "velthar") } }
+    @Test fun insideTheGate() = lit(0f) { screen("47_inside_the_gate", { vm -> InsideScreen(vm, "velthar", "gate", {}, {}) {} }) { settle(it, "velthar") } }
+
+    /** Every model and every room on one sheet each: nothing painted off its canvas, nothing left blank, and night keeps them readable. */
+    @OptIn(ExperimentalLayoutApi::class)
+    private fun models(name: String, world: String, night: Float) = lit(night) { screen(name, {
+        FlowRow(Modifier.fillMaxSize().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Look.entries.forEach { Model(it, Modifier.size(94.dp), seed = it.ordinal, world = world) }
+        }
+    }) }
+    /** Velthar whole, at its real size: thirteen districts inside the walls and a crowd at each, as on a busy evening. */
+    private fun city(name: String, ring: Int) = lit(0.2f) { screen(name, {
+        val c = app.velthar.game.Town.city(ring)
+        val crowd = listOf(14, 10, 5, 2, 3, 2, 3, 3, 1, 6, 7, 4, 2)
+        val figures = c.plan.places.flatMapIndexed { i, p ->
+            List(crowd[i % crowd.size]) { n -> Figure("p$i-$n", "Gast $n", p.id, if (n == 0 && i == 1) Figure.Kind.ME else if (n % 5 == 1) Figure.Kind.FRIEND else Figure.Kind.PLAYER,
+                face = listOf("🦊", "🐺", "🦉", "", "🧙", "")[n % 6], says = if (n == 2 && i % 3 == 0) "Who's up for the crypt tonight?" else null) }
+        }
+        androidx.compose.foundation.layout.Box(Modifier.requiredSize(c.w.dp, c.h.dp)) {
+            TownScene(sitesOf(c.plan).map { it.copy(scale = DISTRICT) } + cityHouses(c, 34f * 1.15f), roadsOf(c.plan), figures,
+                Modifier.fillMaxSize(), framed = false, scale = 1.15f, walls = androidx.compose.ui.geometry.Rect(c.left, c.top, c.right, c.bottom))
+        }
+    }) }
+    // The city grows with its players: the core, then the stage quarter. Each shot is as large as the city.
+    @Test @org.robolectric.annotation.Config(qualifiers = "w670dp-h980dp-mdpi") fun cityCore() = city("52_city_core", 0)
+    @Test @org.robolectric.annotation.Config(qualifiers = "w1050dp-h1360dp-mdpi") fun cityTwenty() = city("53_city_twenty", 1)
+    @Test fun modelsDay() = models("48_models_day", "velthar", 0f)
+    @Test fun modelsNight() = models("49_models_night", "aschezeit", 1f)
+
+    @OptIn(ExperimentalLayoutApi::class)
+    private fun rooms(name: String, world: String, night: Float) = lit(night) { screen(name, {
+        FlowRow(Modifier.fillMaxSize().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Room.entries.forEach { RoomScene(it, listOf(Figure("x", it.name.lowercase(), "", Figure.Kind.COMPANION)), Modifier.width(131.dp).height(90.dp), seed = it.ordinal, world = world) }
+        }
+    }) }
+    @Test fun roomsDay() = rooms("50_rooms_day", "velthar", 0f)
+    @Test fun roomsNight() = rooms("51_rooms_night", "halvern", 1f)
 
     private fun wizardShot(name: String, page: Int, template: String? = null) {
         val vm = vm()

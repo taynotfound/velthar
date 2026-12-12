@@ -31,6 +31,9 @@ data class LifeMap(val id: String, private val de: String, private val en: Strin
     val home get() = places.first { "home" in it.tags }
     fun byId(id: String) = places.first { it.id == id }
     val roads by lazy { roadIds.map { (a, b) -> byId(a) to byId(b) } }
+    /** The same map with more places on it, each joined by a path to the place nearest to it. */
+    fun with(extra: List<Place>) = copy(places = places + extra,
+        roadIds = roadIds + extra.map { e -> e.id to places.minBy { (it.x - e.x) * (it.x - e.x) + (it.y - e.y) * (it.y - e.y) }.id })
 }
 
 /** Where a companion is during one stretch of time, and what they're doing there. */
@@ -154,7 +157,24 @@ object Life {
         "scrap" to "church", "scrap" to "ruins", "bunker" to "tower", "bunker" to "caravan", "caravan" to "glimmer", "ruins" to "glimmer"))
 
     val MAPS = listOf(VELTHAR, CITY, ASH)
-    fun map(id: String) = MAPS.firstOrNull { it.id == id } ?: VELTHAR
+    /** The map as it was drawn, without what the player built. */
+    fun base(id: String) = MAPS.firstOrNull { it.id == id } ?: VELTHAR
+
+    /**
+     * What the player has built in their town (game/Town.kt, Build), by map id. These are places like any other:
+     * companions go there, meet there and tell you about it. Set by the view model whenever the save changes.
+     */
+    @Volatile var built: Map<String, List<Place>> = emptyMap()
+        set(v) { field = v; grown = emptyMap() }
+    @Volatile private var grown: Map<String, LifeMap> = emptyMap()
+
+    /** The map companions live on: the drawn one plus the player's buildings. */
+    fun map(id: String): LifeMap {
+        val b = base(id)
+        val extra = built[b.id]
+        if (extra.isNullOrEmpty()) return b
+        return grown[b.id] ?: b.with(extra).also { grown = grown + (b.id to it) }
+    }
 
     // Kept for older callers and tests: the Velthar map.
     val PLACES get() = VELTHAR.places
@@ -191,9 +211,9 @@ object Life {
         if (c.homeWorld.isNotBlank()) return map(c.homeWorld)
         val t = text(c) + " " + cats(c)["Aussehen"].orEmpty().lowercase()
         return when {
-            ASHEN_SURE.containsMatchIn(t) || hints(ASHEN, t) >= 2 -> ASH
-            MODERN_SURE.containsMatchIn(t) || hints(MODERN, t) >= 2 -> CITY
-            else -> VELTHAR
+            ASHEN_SURE.containsMatchIn(t) || hints(ASHEN, t) >= 2 -> map(ASH.id)
+            MODERN_SURE.containsMatchIn(t) || hints(MODERN, t) >= 2 -> map(CITY.id)
+            else -> map(VELTHAR.id)
         }
     }
 

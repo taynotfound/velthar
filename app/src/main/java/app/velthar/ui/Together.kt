@@ -2,6 +2,7 @@ package app.velthar.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +43,9 @@ import kotlinx.coroutines.launch
 
 // Velthar, the town of all players: the multiplayer part. An account, the painted town with everyone who is online,
 // the town chat, letters (direct messages) and shared adventures with an AI narrator. Everything polls while it is on screen.
+
+/** How big the houses of Velthar are drawn, against the home town's 1.3: the city is wider, its streets narrower. */
+private const val CITY_SCALE = 1.15f
 
 /** Faces a player can wear in town. */
 private val FACES = listOf("🦊", "🐺", "🦉", "🐉", "🦄", "🐈", "🧙", "🧝", "🧛", "🧚", "🗡️", "🛡️", "🏹", "🎻", "🌙", "🔥", "🍄", "💀")
@@ -63,7 +69,10 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
     var player by remember { mutableStateOf<Multiplayer.Player?>(null) }
     var friends by remember { mutableStateOf(Multiplayer.Friends()) }
     var me by remember { mutableStateOf<Multiplayer.Me?>(null) }
-    var at by rememberSaveable { mutableStateOf(Town.SQUARE.id) }   // where I stand
+    var at by vm::cityAt                                             // where I stand: you come in through the gate
+    var jump by remember { mutableStateOf<Offset?>(null) }            // where the camera should go
+    var talkOpen by rememberSaveable { mutableStateOf(false) }
+    var people by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<String?>(null) }         // the place whose sheet is open
     val bubbles = remember { mutableStateMapOf<String, Pair<String, Long>>() }   // handle → what they just said, and when
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -99,63 +108,147 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
     val post = rooms.count { !it.adventure && unreadOf(it) } + friends.incoming.size   // letters and friend requests
     val calls = rooms.count { it.adventure && unreadOf(it) }                           // my adventures went on without me
     val friendHandles = friends.friends.map { it.handle }.toSet()
+    // Velthar grows with its players and, once grown, stays that size while you are here: nobody's district closes under their feet.
+    var ring by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(lobby?.online) { ring = maxOf(ring, Town.ring(lobby?.online ?: 0)) }
+    val city = remember(ring) { Town.city(ring) }
+    val opened = remember(city) { city.plan.places.map { it.id }.toSet() }
+    val spot = { id: String -> if (id in opened) id else Town.SQUARE.id }   // someone in a district this city doesn't have yet stands on the square
     val speaking = Town.speaking(now)
     val figures = buildList {
-        Town.FOLK.forEach { f -> add(Figure("folk:" + f.id, f.name, f.place, Figure.Kind.FOLK, face = f.emoji, about = f.job, says = speaking?.takeIf { it.first == f }?.second)) }
+        Town.FOLK.filter { it.place in opened }.forEach { f -> add(Figure("folk:" + f.id, f.name, f.place, Figure.Kind.FOLK, face = f.emoji, about = f.job, says = speaking?.takeIf { it.first == f }?.second)) }
         if (signedIn) add(Figure("me", st.mpName, at, Figure.Kind.ME, face = lobby?.me?.emoji.orEmpty(), buddy = lobby?.me?.buddy?.let { it.emoji.ifBlank { "🐾" } },
             says = bubbles[st.mpHandle]?.first, about = tr("das bist du", "that's you")))
-        lobby?.players.orEmpty().take(60).forEach { p ->
-            add(Figure(p.handle, p.name, Town.place(p.at).id, if (p.handle in friendHandles) Figure.Kind.FRIEND else Figure.Kind.PLAYER, face = p.emoji,
+        lobby?.players.orEmpty().forEach { p ->
+            add(Figure(p.handle, p.name, spot(Town.place(p.at).id), if (p.handle in friendHandles) Figure.Kind.FRIEND else Figure.Kind.PLAYER, face = p.emoji,
                 buddy = p.buddy?.let { it.emoji.ifBlank { "🐾" } }, says = bubbles[p.handle]?.first, about = Town.place(p.at).at))
         }
     }
-    /** Walk to a place: the others see it at once, and what the place is for opens. */
+    /** Walk to a place: the others see it at once, its talk is the one you hear. At the place you stand already, a tap opens what it is for. */
     fun walk(place: String) {
-        at = place; sheet = place
+        if (place == at) { sheet = place; return }
+        at = place; jump = city.plan.byId(place).let { Offset(it.x, it.y) }
         if (signedIn) scope.launch { runCatching { lobby = Multiplayer.lobby(place) } }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = if (back != null) Gap.xs else Gap.page, end = Gap.s, top = Gap.m), verticalAlignment = Alignment.CenterVertically) {
-            if (back != null) IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
-            Column(Modifier.weight(1f)) {
-                Text("Velthar", style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 1)
-                Text(when {
-                    !signedIn -> tr("Die Stadt aller Spieler", "The town of all players")
-                    lobby == null -> tr("Du gehst durchs Tor …", "Walking in through the gate …")
-                    else -> tr("${lobby?.online} in der Stadt · du bist ${Town.place(at).at}", "${lobby?.online} in town · you are ${Town.place(at).at}")
-                }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // While the keyboard is up the talk takes the screen; the city waits behind it.
+    val typing = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    val tables = lobby?.adventures?.size ?: 0
+    val counts = lobby?.places.orEmpty().entries.groupingBy { spot(it.key) }.fold(0) { n, e -> n + e.value }
+    val houses = remember(city) { cityHouses(city, 34f * CITY_SCALE) }
+    val sites = remember(city, tables, post, calls, counts) {
+        city.plan.places.map { p ->
+            val n = counts[p.id] ?: 0
+            Site(p.id, p.x, p.y, lookOf(p), if (n > 0) "${p.name} · $n" else p.name, scale = DISTRICT, badge = when (p.id) {
+                Town.TAVERN.id -> tables.takeIf { it > 0 }?.toString()
+                Town.RAVEN.id -> post.takeIf { it > 0 }?.toString()
+                Town.GATE.id -> calls.takeIf { it > 0 }?.toString()
+                else -> null
+            })
+        } + houses
+    }
+    if (at !in opened) at = Town.SQUARE.id
+    val here = city.plan.byId(at)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val talkHeight = when { !signedIn -> 0.dp; typing -> maxHeight - 88.dp; talkOpen -> maxHeight * 0.56f; else -> 214.dp }
+        key(ring) { PanZoom(DpSize(city.w.dp, city.h.dp), vm.cityCam, Offset(here.x, here.y), Modifier.fillMaxSize(), jump, top = 112.dp, bottom = talkHeight) {
+            TownScene(sites, remember(city) { roadsOf(city.plan) }, figures, Modifier.fillMaxSize(), framed = false, scale = CITY_SCALE,
+                walls = remember(city) { androidx.compose.ui.geometry.Rect(city.left, city.top, city.right, city.bottom) },
+                onSite = { walk(it.id) },
+                onFigure = { f ->
+                    when (f.kind) {
+                        Figure.Kind.FOLK -> walk(f.place)
+                        Figure.Kind.ME -> dialog = "profile"
+                        else -> player = lobby?.players?.firstOrNull { it.handle == f.id }
+                    }
+                })
+        } }
+
+        // ---- above the city: where you are, who is here
+        Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.78f), androidx.compose.ui.graphics.Color.Transparent))).padding(bottom = Gap.xl)) {
+            Row(Modifier.fillMaxWidth().padding(start = if (back != null) Gap.xs else Gap.page, end = Gap.s, top = Gap.m), verticalAlignment = Alignment.CenterVertically) {
+                if (back != null) IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
+                Column(Modifier.weight(1f)) {
+                    Text("Velthar", style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1)
+                    Text(when {
+                        !signedIn -> tr("Die Stadt aller Spieler", "The city of all players")
+                        lobby == null -> tr("Du gehst durchs Tor …", "Walking in through the gate …")
+                        else -> tr("${lobby?.online} in der Stadt · du bist ${here.at}", "${lobby?.online} in the city · you are ${here.at}")
+                    }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (signedIn) {
+                    IconButton({ people = true }) { Icon(Icons.Default.Groups, tr("Wer ist in der Stadt", "Who is in the city")) }
+                    IconButton({ walk(Town.RAVEN.id); if (at == Town.RAVEN.id) sheet = Town.RAVEN.id }) {
+                        BadgedBox({ if (post > 0) Badge { Text("$post") } }) { Icon(Icons.Default.Mail, tr("Briefe und Freunde", "Letters and friends")) }
+                    }
+                    IconButton({ dialog = "profile" }) { Icon(Icons.Default.AccountCircle, tr("Dein Auftritt", "Your look")) }
+                }
             }
-            if (signedIn) {
-                IconButton({ walk(Town.RAVEN.id) }) { BadgedBox({ if (post > 0) Badge { Text("$post") } }) { Icon(Icons.Default.Mail, tr("Briefe und Freunde", "Letters and friends")) } }
-                IconButton({ dialog = "profile" }) { Icon(Icons.Default.AccountCircle, tr("Dein Auftritt", "Your look")) }
+            failed?.let { Text("📡 $it", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = cs.error, style = MaterialTheme.typography.bodySmall) }
+            me?.let { m -> ModerationBanner(m) { scope.launch { runCatching { Multiplayer.ackWarning() }; me = m.copy(warning = "") } } }
+        }
+
+        // ---- below: the talk where you stand
+        Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (signedIn) Modifier.height(talkHeight) else Modifier.heightIn(max = maxHeight * 0.62f)),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = cs.surfaceContainer, shadowElevation = 8.dp) {
+            if (!signedIn) SignUp(vm, Modifier.fillMaxWidth())
+            else Column {
+                Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (talkOpen) tr("Kleiner", "Smaller") else tr("Größer", "Larger")) { talkOpen = !talkOpen }
+                    .padding(start = Gap.page, end = Gap.xs, top = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(here.emoji + " " + here.name + ((counts[here.id] ?: 0).takeIf { it > 1 }?.let { tr(" · $it hier", " · $it here") } ?: ""),
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (here.id == Town.SQUARE.id) tr("Was du sagst, hört die ganze Stadt.", "The whole city hears what you say.")
+                            else tr("Was du sagst, hören alle, die hier stehen.", "Everyone standing here hears what you say."),
+                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    FilledTonalButton({ sheet = here.id }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text(tr("Was gibt's hier?", "What's here?"), maxLines = 1) }
+                    Icon(if (talkOpen) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, Modifier.padding(horizontal = 8.dp))
+                }
+                RoomChat(vm, Multiplayer.talk(here.id), Modifier.weight(1f),
+                    onMessage = { h -> scope.launch { runCatching { open(Multiplayer.dm(h).id) }.onFailure { failed = it.message } } },
+                    onLine = { m -> if (m.role == "player") bubbles[m.from] = m.text to System.currentTimeMillis() })
             }
         }
-        failed?.let { Text("📡 $it", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = cs.error, style = MaterialTheme.typography.bodySmall) }
-        me?.let { m -> ModerationBanner(m) { scope.launch { runCatching { Multiplayer.ackWarning() }; me = m.copy(warning = "") } } }
-        // While the keyboard is up the town steps aside so the chat keeps its room.
-        val typing = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-        if (!typing) TownScene(Town.PLAN, figures, Modifier.fillMaxWidth().weight(if (signedIn) 1.25f else 0.9f).padding(horizontal = Gap.m, vertical = Gap.s),
-            badge = { p ->
-                when (p.id) {
-                    Town.TAVERN.id -> lobby?.adventures?.size?.takeIf { it > 0 }?.toString()
-                    Town.RAVEN.id -> post.takeIf { it > 0 }?.toString()
-                    Town.GATE.id -> calls.takeIf { it > 0 }?.toString()
-                    else -> null
+    }
+
+    // ---- who is in the city: find someone, walk over
+    if (people) ModalBottomSheet({ people = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        var q by remember { mutableStateOf("") }
+        val all = lobby?.players.orEmpty().filter { q.isBlank() || it.name.contains(q, true) || it.handle.contains(q, true) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = Gap.page)) {
+            Text(tr("${lobby?.online ?: 0} in der Stadt", "${lobby?.online ?: 0} in the city"), style = MaterialTheme.typography.headlineSmall)
+            Town.RINGS.getOrNull(ring + 1)?.let { next ->
+                Text(tr("Velthar wächst mit: ab ${next.from} Spielern öffnen ", "Velthar grows with you: at ${next.from} players ") + next.places.joinToString { it.name } + tr(".", " open up."),
+                    style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            }
+            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(vertical = Gap.s), singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) },
+                placeholder = { Text(tr("Name oder @handle", "Name or @handle")) }, shape = MaterialTheme.shapes.extraLarge)
+        }
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Gap.page, end = Gap.page, bottom = Gap.xl)) {
+            // Your district first, then the rest by how full they are.
+            val groups = all.groupBy { spot(Town.place(it.at).id) }.toList().sortedWith(compareBy({ it.first != at }, { -(counts[it.first] ?: it.second.size) }))
+            if (groups.isEmpty()) item {
+                Text(if (q.isBlank()) tr("Gerade ist außer dir niemand da. Sag auf dem Marktplatz Hallo, man hört dich in der ganzen Stadt.", "Nobody else is here right now. Say hi on the market square, the whole city hears it.")
+                    else tr("Niemand mit diesem Namen in der Stadt.", "Nobody by that name in the city."), Modifier.padding(vertical = Gap.l), color = cs.onSurfaceVariant)
+            }
+            groups.forEach { (id, list) ->
+                val p = city.plan.byId(id)
+                item(key = "h$id") {
+                    Row(Modifier.fillMaxWidth().padding(top = Gap.m), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${p.emoji} ${p.name} · ${counts[id] ?: list.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        if (id != at) TextButton({ people = false; walk(id) }) { Text(tr("Hingehen", "Go there")) }
+                    }
                 }
-            },
-            onPlace = { walk(it.id) },
-            onFigure = { f ->
-                when (f.kind) {
-                    Figure.Kind.FOLK -> walk(f.place)
-                    Figure.Kind.ME -> dialog = "profile"
-                    else -> player = lobby?.players?.firstOrNull { it.handle == f.id }
+                items(list, key = { it.handle }) { pl ->
+                    val friend = pl.handle in friendHandles
+                    ListItem(headlineContent = { Text((pl.emoji + " " + pl.name).trim(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text("@" + pl.handle + (if (pl.lfg) tr(" · sucht eine Gruppe", " · looking for a group") else "") + (pl.buddy?.let { tr(" · mit ", " · with ") + (it.emoji + " " + it.name).trim() } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingContent = if (friend) ({ Text(tr("Freund", "Friend"), color = cs.tertiary, style = MaterialTheme.typography.labelMedium) }) else null,
+                        modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable { people = false; player = pl })
                 }
-            })
-        if (signedIn) RoomChat(vm, Multiplayer.LOBBY, Modifier.weight(1f),
-            onMessage = { h -> scope.launch { runCatching { open(Multiplayer.dm(h).id) }.onFailure { failed = it.message } } },
-            onLine = { m -> if (m.role == "player") bubbles[m.from] = m.text to System.currentTimeMillis() })
-        else SignUp(vm, Modifier.weight(1f))
+            }
+        }
     }
 
     var busy by remember { mutableStateOf(false) }
@@ -170,9 +263,12 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
     // ---- what a place is for
     sheet?.let { id ->
         val place = Town.place(id)
-        val here = lobby?.players.orEmpty().filter { Town.place(it.at).id == id }
+        val here = lobby?.players.orEmpty().filter { spot(Town.place(it.at).id) == id }
         ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+                // The place from within: the townsfolk who work here and everyone who stands here right now.
+                RoomScene(if (id == Town.HOME.id) Room.WOODS else roomOf(id, lookOf(place)), figures.filter { it.place == id }.map { it.copy(says = null) },
+                    Modifier.fillMaxWidth().height(156.dp), seed = id.hashCode())
                 Text(place.label, style = MaterialTheme.typography.headlineSmall)
                 Text(Town.purpose(id), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 Town.folkAt(id).forEach { f ->
@@ -573,7 +669,8 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     Column(modifier) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (r?.kind == "lobby" && msgs.isEmpty()) item {
-                Text(tr("Noch ist es still auf dem Marktplatz. Sag Hallo – oder tipp oben auf einen Ort.", "The square is quiet so far. Say hi – or tap a place above."),
+                Text(if (r.id == Multiplayer.LOBBY) tr("Noch ist es still auf dem Marktplatz. Sag Hallo – oder geh zu einem anderen Ort der Stadt.", "The square is quiet so far. Say hi – or walk to another place in the city.")
+                    else tr("Hier ist es noch still. Fang an – wer vorbeikommt, hört dich.", "It's quiet here so far. Start – whoever comes by will hear you."),
                     Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (r?.adventure == true && r.premise.isNotBlank()) item {
@@ -601,7 +698,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) { Text(tr("Mitspielen", "Join this adventure")) }
             else Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
-                    placeholder = { Text(when { r?.adventure == true -> tr("Was tust du?", "What do you do?"); r?.kind == "lobby" -> tr("Auf dem Marktplatz etwas sagen", "Say something on the square"); else -> tr("Nachricht", "Message") }) })
+                    placeholder = { Text(when { r?.adventure == true -> tr("Was tust du?", "What do you do?"); r?.id == Multiplayer.LOBBY -> tr("Auf dem Marktplatz etwas sagen", "Say something on the square"); r?.kind == "lobby" -> tr("Hier etwas sagen", "Say something here"); else -> tr("Nachricht", "Message") }) })
                 IconButton({
                     val text = input.trim()
                     input = ""

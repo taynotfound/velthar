@@ -23,6 +23,9 @@ const PER_MINUTE = 20;           // lines per account per minute
 const REMOVED = '[removed by moderation]';
 const ONLINE_MS = 120_000;
 const LOBBY = 'lobby';
+// The districts of Velthar (app: game/Town.kt). Only these get a chat of their own, so nobody can make up rooms.
+const PLACES = ['tavern', 'gate', 'raven', 'masks', 'garden', 'home', 'library', 'stage', 'river'];
+const MAX_TOWN = 400;            // players one lobby call returns; the counts per district cover everyone
 const DAY = 86_400_000;
 // Nobody may call themselves this: lines from "staff" and "automod" must be unmistakable.
 const RESERVED = new Set(['staff', 'automod', 'narrator', 'system', 'lobby', 'admin', 'owner', 'moderator', 'velthar']);
@@ -77,7 +80,9 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     emoji: a.emoji || '', at: a.at || 'square', buddy: a.buddy || null });
   /** A line as players get it: without the text staff removed. */
   const pubMsg = ({ orig, ...m }) => m;
-  const lobby = () => room(LOBBY) || (db.rooms.push({ id: LOBBY, kind: 'lobby', title: 'Lobby', members: [], msgs: [], seq: 0, updated: Date.now() }), room(LOBBY));
+  // Every district of the city has its own talk (room "lobby-<place>"); "lobby" itself is the market square, which everyone hears.
+  const isTown = id => id === LOBBY || (typeof id === 'string' && id.startsWith('lobby-') && PLACES.includes(id.slice(6)));
+  const lobby = (id = LOBBY) => room(id) || (db.rooms.push({ id, kind: 'lobby', title: id === LOBBY ? 'Lobby' : 'Town chat · ' + id.slice(6), members: [], msgs: [], seq: 0, updated: Date.now() }), room(id));
 
   function auth(token) {
     if (!token) fail(401, 'Not signed in', 'no_account');
@@ -134,7 +139,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
   }
 
   function member(a, id) {
-    if (id === LOBBY) return lobby();
+    if (isTown(id)) return lobby(id);
     const r = room(id);
     if (r && r.kind === 'adventure' && r.public && !r.members.includes(a.handle)) return r;   // a peek before joining
     if (!r || !r.members.includes(a.handle)) fail(404, 'No such room', 'no_room');
@@ -347,13 +352,13 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     // One call for the live desk: the room's new lines, the open queue, who is in town, and the rooms worth a look.
     if (a === 'live' && method === 'GET') {
       const id = url.searchParams.get('room') || LOBBY, after = +url.searchParams.get('after') || 0, now = Date.now();
-      const r = id === LOBBY ? lobby() : room(id);
+      const r = isTown(id) ? lobby(id) : room(id);
       if (!r) fail(404, 'No such room');
       staffRoom(r);
       const open = db.reports.filter(x => x.status === 'open');
-      const view = x => ({ id: x.id, kind: x.kind, title: x.kind === 'dm' ? x.members.join(' ↔ ') : x.kind === 'lobby' ? 'Town chat' : x.title, members: x.members.length,
+      const view = x => ({ id: x.id, kind: x.kind, title: x.kind === 'dm' ? x.members.join(' ↔ ') : x.id === LOBBY ? 'Town chat' : x.title, members: x.members.length,
         updated: x.updated, public: !!x.public, open: open.filter(o => o.room === x.id).length });
-      const rooms = [lobby(), ...db.rooms.filter(x => x.kind === 'adventure').sort((x, y) => y.updated - x.updated).slice(0, 30),
+      const rooms = [lobby(), ...db.rooms.filter(x => x.kind === 'lobby' && x.id !== LOBBY && x.msgs.length), ...db.rooms.filter(x => x.kind === 'adventure').sort((x, y) => y.updated - x.updated).slice(0, 30),
         ...db.rooms.filter(x => x.kind === 'dm' && open.some(o => o.room === x.id))];
       return [200, {
         room: { ...view(r), premise: r.premise || '', memberList: r.members, heroes: r.heroes || {}, slow: cfg().slowModeSeconds },
@@ -447,13 +452,13 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       return [200, { deleted: x.handle }];
     }
     if (a === 'rooms' && b && !c && method === 'GET') {
-      const r = b === LOBBY ? lobby() : room(b);
+      const r = isTown(b) ? lobby(b) : room(b);
       if (!r) fail(404, 'No such room');
       return [200, { ...staffRoom(r), msgs: r.msgs.slice(-100) }];
     }
     // Staff speak in the town chat or an adventure as the town watch.
     if (a === 'rooms' && b && c === 'messages' && !d && method === 'POST') {
-      const r = b === LOBBY ? lobby() : room(b), text = clean((await readBody()).text, MAX_TEXT);
+      const r = isTown(b) ? lobby(b) : room(b), text = clean((await readBody()).text, MAX_TEXT);
       if (!r || r.kind === 'dm') fail(404, 'No such room');
       if (!text) fail(400, 'Empty message', 'empty');
       const m = post(r, 'staff', 'staff', text); m.name = who;
@@ -461,13 +466,13 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       return [201, m];
     }
     if (a === 'rooms' && b && c === 'messages' && d && parts[4] === 'restore' && method === 'POST') {
-      const r = b === LOBBY ? lobby() : room(b), m = r && restoreLine(staffRoom(r), +d);
+      const r = isTown(b) ? lobby(b) : room(b), m = r && restoreLine(staffRoom(r), +d);
       if (!m) fail(404, 'No such line');
       audit(who, 'restore', m.from, m.text.slice(0, 80)); save();
       return [200, m];
     }
     if (a === 'rooms' && b && c === 'messages' && d && method === 'DELETE') {
-      const r = b === LOBBY ? lobby() : room(b), m = r && staffRoom(r).msgs.find(x => x.seq === +d);
+      const r = isTown(b) ? lobby(b) : room(b), m = r && staffRoom(r).msgs.find(x => x.seq === +d);
       if (!m) fail(404, 'No such line');
       const said = m.text;
       removeLine(r, m.seq); audit(who, 'remove', m.from, said.slice(0, 80)); save();
@@ -557,11 +562,16 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       const at = url.searchParams.get('at');
       if (at && /^[a-z]{2,12}$/.test(at)) me.at = at;   // where they walked to; everyone sees it
       const blockedMe = x => blocks(x, me) || blocks(me, x);
-      const players = db.accounts.filter(x => !x.banned && x !== me && !blockedMe(x) && Date.now() - (x.seen || 0) < ONLINE_MS)
-        .sort((x, y) => (y.lfg - x.lfg) || (y.seen - x.seen)).slice(0, 100).map(card);
+      const here = me.at || 'square', friend = x => (me.friends || []).includes(x.handle);
+      const all = db.accounts.filter(x => !x.banned && x !== me && !blockedMe(x) && Date.now() - (x.seen || 0) < ONLINE_MS);
+      const places = {};
+      for (const x of [me, ...all]) places[x.at || 'square'] = (places[x.at || 'square'] || 0) + 1;
+      // A full town still sends a light answer: those near you and your friends first, then who looks for a group.
+      const players = all.sort((x, y) => ((y.at || 'square') === here) - ((x.at || 'square') === here) || friend(y) - friend(x) || (y.lfg - x.lfg) || (y.seen - x.seen))
+        .slice(0, MAX_TOWN).map(card);
       const open = db.rooms.filter(r => r.kind === 'adventure' && r.public && r.members.length < MAX_MEMBERS && !r.members.includes(me.handle))
         .sort((x, y) => y.updated - x.updated).slice(0, 50).map(r => summary(r, me.handle));
-      return [200, { me: card(me), players, adventures: open, online: players.length + 1, requests: (me.requests || []).length }];
+      return [200, { me: card(me), players, places, adventures: open, online: all.length + 1, requests: (me.requests || []).length }];
     }
     if (a === 'rooms' && !b && method === 'GET')
       return [200, { rooms: db.rooms.filter(r => r.members.includes(me.handle)).sort((x, y) => y.updated - x.updated).map(r => summary(r, me.handle)) }];

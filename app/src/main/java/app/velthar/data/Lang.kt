@@ -54,4 +54,16 @@ private val KEY_EN = mapOf(
     "Händlerin, Alchemisten" to "Merchant, alchemists", "Adlige, Diplomaten" to "Nobles, diplomats", "Kurtisanen, Höflinge" to "Courtesans, courtiers",
     "Lerneinheiten" to "Lessons",
     "Survival" to "Survival", "Piraten" to "Pirates", "Intrige & Hof" to "Intrigue & court", "Gemütlich" to "Cosy", "Humor" to "Humour", "Gemütlich" to "Cosy",
+    // village roles, places, people (keys stay German in saved villages)
+    "Händler" to "Merchant", "Wache" to "Guard", "Offizier" to "Officer", "Obdachlos" to "Homeless", "Wirt" to "Innkeeper",
+    "Zauberhändler" to "Magic dealer", "Verzauberer" to "Enchanter", "Leichte Dame" to "Courtesan", "Zunft" to "Guild member", "Adlig" to "Noble",
+    "Taschendieb" to "Pickpocket", "Hehler" to "Fence", "Schmuggler" to "Smuggler", "Einbrecher" to "Burglar", "Wilderer" to "Poacher",
+    "Dunkler Alchemist" to "Dark alchemist", "Dunkler Magier" to "Dark mage", "Wegelagerer" to "Highwayman", "Schwarzkäufer" to "Black-market buyer",
+    "Gaukler" to "Performer", "Unfreie" to "Unfree", "Private Wache" to "Private guard", "Bewohner" to "Resident",
+    "Kneipe" to "Tavern", "Gilde" to "Guild", "Kolosseum" to "Colosseum", "Öffentliche Folterkammer" to "Public torture chamber",
+    "Wanderzirkus der Totenbeschwörer" to "Necromancers' travelling circus", "Casino" to "Casino", "Burlesque-Zelt" to "Burlesque tent", "Theater" to "Theatre",
+    "Zirkus" to "Circus", "Öffentliche Heilige Messe" to "Public holy mass", "Öffentliche Kurse" to "Public classes", "Burlesque-Show" to "Burlesque show", "Sklavenmarkt" to "Slave market",
+    "weiblich" to "female", "männlich" to "male", "divers" to "non-binary", "hetero" to "straight", "homosexuell" to "gay", "bisexuell" to "bisexual", "asexuell" to "asexual",
+    "Freund" to "friend", "Rivale" to "rival", "Kollege" to "colleague", "Schuldner" to "debtor", "Gläubiger" to "creditor", "Geschwister" to "sibling",
+    "Schwarm" to "crush", "Ex" to "ex", "Nachbar" to "neighbour", "Vertrauter" to "confidant",
 )

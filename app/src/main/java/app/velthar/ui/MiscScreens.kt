@@ -34,6 +34,7 @@ fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             item {
                 Text(tr("Erzeugt ein festes Dorf mit Einwohnern, Familien, Händlerinventar, Kriminellen, Geheimnissen und Quests. Der Erzähler muss sich daran halten.", "Creates a fixed village with residents, families, merchant stock, criminals, secrets and quests. The narrator has to stick to it."), style = MaterialTheme.typography.bodySmall)
+                Text(tr("Neues Dorf erzeugen:", "Generate a new village:"), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Morality.entries.forEach { m -> FilledTonalButton({ vm.generateVillage(m) }, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) { Text(m.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) } }
                 }
@@ -75,7 +76,7 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                         line("🍲", tr("Spezialität", "Local dish"), v.specialty)
                         line("📖", tr("Legende", "Legend"), v.legend)
                         line("⚠️", tr("Aktuelle Sorge", "Current trouble"), v.trouble)
-                        v.leaderId?.let { id -> byId[id] }?.let { line("👑", tr("Dorfvorsteher", "Village head"), "${it.name} (${it.role}, ${it.age})") }
+                        v.leaderId?.let { id -> byId[id] }?.let { line("👑", tr("Dorfvorsteher", "Village head"), "${it.name} (${label(it.role)}, ${it.age})") }
                     }
                 }
                 if (v.rumors.isNotEmpty()) {
@@ -90,25 +91,25 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                         }
                     }
                 }
-                Text(tr("Orte: ", "Places: ") + v.venues.groupingBy { it }.eachCount().entries.joinToString { "${it.value}× ${it.key}" }, style = MaterialTheme.typography.bodySmall)
-                Text(tr("Rollen: ", "Roles: ") + v.counts.entries.joinToString { "${it.key} ${it.value}" }, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Orte: ", "Places: ") + v.venues.groupingBy { it }.eachCount().entries.joinToString { "${it.value}× ${label(it.key)}" }, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Rollen: ", "Roles: ") + v.counts.entries.joinToString { "${label(it.key)} ${it.value}" }, style = MaterialTheme.typography.bodySmall)
                 SectionTitle("Quests")
                 v.quests.forEach { q -> Text("• ${q.title}${if (q.secret) tr(" (geheim)", " (secret)") else ""}: ${q.description}", style = MaterialTheme.typography.bodySmall) }
                 SectionTitle(tr("Einwohner (${v.npcs.size})", "Residents (${v.npcs.size})"))
                 OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Suche nach Name oder Rolle", "Search by name or role")) }, singleLine = true)
             }
-            items(v.npcs.filter { filter.isBlank() || it.name.contains(filter, true) || it.role.contains(filter, true) }.take(300), key = { it.id }) { n ->
+            items(v.npcs.filter { filter.isBlank() || it.name.contains(filter, true) || it.role.contains(filter, true) || label(it.role).contains(filter, true) }.take(300), key = { it.id }) { n ->
                 Column(Modifier.fillMaxWidth().clickable { open = if (open == n.id) null else n.id }.padding(vertical = 6.dp)) {
-                    Text("${n.name} · ${n.role} · ${n.age}", fontWeight = FontWeight.Medium)
+                    Text("${n.name} · ${label(n.role)} · ${n.age}", fontWeight = FontWeight.Medium)
                     if (open == n.id) {
-                        Text(tr("${n.gender}, ${n.sexuality}. ${n.background}. Ziel: ${n.goal}${if (n.needsHelp) " (braucht Hilfe)" else ""}", "${n.gender}, ${n.sexuality}. ${n.background}. Goal: ${n.goal}${if (n.needsHelp) " (needs help)" else ""}"), style = MaterialTheme.typography.bodySmall)
+                        Text(tr("${n.gender}, ${n.sexuality}. ${n.background}. Ziel: ${n.goal}${if (n.needsHelp) " (braucht Hilfe)" else ""}", "${label(n.gender)}, ${label(n.sexuality)}. ${n.background}. Goal: ${n.goal}${if (n.needsHelp) " (needs help)" else ""}"), style = MaterialTheme.typography.bodySmall)
                         n.partnerId?.let { Text("Partner: ${byId[it]?.name}", style = MaterialTheme.typography.bodySmall) }
                         if (n.childrenIds.isNotEmpty()) Text(tr("Kinder: ${n.childrenIds.mapNotNull { byId[it]?.name }.joinToString()}", "Children: ${n.childrenIds.mapNotNull { byId[it]?.name }.joinToString()}"), style = MaterialTheme.typography.bodySmall)
                         n.pet?.let { Text(tr("Haustier: $it", "Pet: $it"), style = MaterialTheme.typography.bodySmall) }
                         Text("Skills: ${n.skills.joinToString()}", style = MaterialTheme.typography.bodySmall)
                         if (n.forSale.isNotEmpty()) Text(tr("Verkauft: ${n.forSale.joinToString()}", "Sells: ${n.forSale.joinToString()}"), style = MaterialTheme.typography.bodySmall)
                         n.secret?.let { Text(tr("Geheimnis: $it", "Secret: $it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
-                        Text(tr("Beziehungen: ", "Relations: ") + n.relations.take(8).joinToString { "${byId[it.targetId]?.name} (${it.kind})" }, style = MaterialTheme.typography.labelSmall)
+                        Text(tr("Beziehungen: ", "Relations: ") + n.relations.take(8).joinToString { "${byId[it.targetId]?.name} (${label(it.kind)})" }, style = MaterialTheme.typography.labelSmall)
                     }
                     HorizontalDivider(Modifier.padding(top = 6.dp))
                 }

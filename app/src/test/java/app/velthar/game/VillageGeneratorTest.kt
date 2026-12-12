@@ -30,6 +30,20 @@ class VillageGeneratorTest {
         assertTrue(VillageGenerator.summarize(a).contains("DORF"))
     }
 
+    @Test fun englishVillageKeepsKeysAndSeed() {
+        val de = VillageGenerator.generate(11, Morality.SKRUPEL, populationOverride = 150)
+        app.velthar.data.Lang.en = true
+        val en = try { VillageGenerator.generate(11, Morality.SKRUPEL, populationOverride = 150) } finally { app.velthar.data.Lang.en = false }
+        // Same dice: same people and roles (German keys), only the words differ.
+        assertEquals(de.npcs.map { it.name.substringBefore(" „") to it.role }, en.npcs.map { it.name.substringBefore(" „") to it.role })
+        assertEquals(de.counts, en.counts)
+        assertNotEquals(de.landmark, en.landmark)
+        val text = listOf(en.landmark, en.custom, en.specialty, en.legend, en.trouble) + en.rumors.map { it.text } + en.quests.map { it.title + it.description } +
+            en.npcs.flatMap { listOf(it.background, it.goal) + it.skills + it.forSale + it.inventory }
+        val german = Regex("\\b(und|der|die|das|ein|eine|nicht|mit|wird|Auftrag|Händler)\\b")
+        assertTrue(text.filter { german.containsMatchIn(it) }.toString(), text.none { german.containsMatchIn(it) })
+    }
+
     @Test fun skillsCapAt30() {
         var s = Skills.addXp(emptyList(), "Runenkunde", "velthar", 10_000)
         assertEquals(30, s.single().level)

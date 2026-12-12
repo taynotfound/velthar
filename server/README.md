@@ -26,6 +26,21 @@ Backend for the app, running on the panel as server **velthar-api** (node *black
   - `HIDE_AFTER_REPORTS` reports hide a character until an admin looks at it.
   - Own photos are never uploaded by the app (could show real people); only preset or AI-painted portraits.
 
+## Library bot (Telegram)
+`telegram.js` – a bot that takes a link or a file and shelves the text. Runs inside this server (no second panel server, no npm packages), long-polling the Bot API.
+
+- **Config:** `TELEGRAM_BOT_TOKEN` (from @BotFather) in `.env`, then restart. Without a token the bot stays off; `/health` shows `"bot": true` when it is running.
+- **Mehrere Chats:** any number of chats and groups work side by side – each is checked on its own, and the shelf is shared.
+  - `TELEGRAM_OWNER_ID` (one or more chat ids, comma-separated) names the owner; chats in `TELEGRAM_CHAT_IDS` are allowed from the start and are owners too. With neither set, the first chat that writes becomes owner, so the token alone is enough to begin.
+  - The owner approves live in Telegram, no restart: `/chats` (👑 owner · ✅ allowed · ⏳ waiting · 🚫 blocked, with name and last message), `/allow <chat-id>`, `/deny <chat-id>`, and `/allow` without an id approves the chat it is sent in. Approvals live in `data/telegram.json` and survive restarts; chats from `.env` can only be removed there.
+  - When a new chat writes, every owner gets a message with the id and the matching `/allow` line. `GET /v1/admin/telegram` lists the same chats over HTTP (`allowed`, `denied`, `owner`).
+  - **Gruppen:** add the bot, then send `/allow` in the group (group ids are negative). With BotFather's default privacy mode a bot only receives commands and replies – run `/setprivacy` → *Disable* for the bot if plain links pasted in the group should arrive, or reply to the bot with the link.
+- **Was es kann:** `archive.org/details/<id>` (free texts only, lending items are refused), `gutenberg.org/ebooks/<n>`, Wikipedia articles, any HTML page, and direct PDF/EPUB/DOCX/TXT URLs – plus files you upload in the chat (up to 19 MB). Hashtags in the message become tags (`#massage #geschichte`). `/status` shows the shelf count.
+- **Mehrere Links:** up to 10 links in one message, one after the other (the shelf index is rebuilt per book, so imports queue instead of racing).
+- **Fortschritt:** instead of one silent "Hole …", the bot edits a single message while it works – for one link as well as for ten. It shows `2/5 fertig` (or `Hole den Link …` for a single one), a line per link (⏳ waiting/running, ✅ title and passages, ❌ reason), and the current step with real numbers: `lade buch.pdf · ▰▰▰▰▱▱▱▱▱▱ 38% · 3.2 MB/8.4 MB`, `lese PDF · ▰▰▱▱▱▱▱▱▱▱ 21% · Seite 180/640`, `sortiere ins Regal …`. Silent stretches show an elapsed counter from 5 s on (`… · 24 s`). Edits are throttled to about one per 1.2 s per chat, so Telegram's flood limit is never hit and several chats can import at once. A queued import says how many are ahead of it.
+- **Grenzen:** no Scribd (paywalled), no video/social links, and a PDF whose fonts have no character table is refused ("PDF-Text nicht lesbar") instead of shelving glyph soup – send an EPUB/TXT instead. Scans without a text layer are refused too.
+- **Rights:** the bot cannot know them. It stores `Herkunft: <url> (Rechte nicht geprüft)` as the licence, and archive.org/Gutenberg/Wikipedia get their real licence. Adding a book rebuilds the full index, so one import at a time.
+
 ## Setup on the panel
 1. `.env` next to `server.js` (see `.env.example`): set `OPENROUTER_API_KEY` – until then `/health` says `"ai": false` and the app falls back to its other providers.
 2. `ADMIN_TOKEN` is already set to a random value in the live `.env`.

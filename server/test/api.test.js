@@ -8,10 +8,27 @@ const os = require('os');
 const path = require('path');
 
 const seen = [];
+let flaky = 0;
 let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
-    const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization });
+    const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
+    if (req.url === '/gemini' && body.messages.at(-1)?.content === 'quota gone') {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'Quota exceeded' } }));
+    }
+    if (req.url === '/gemini') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Hallo von Gemini.' } }] }));
+    }
+    if (body.model === 'flaky/model:free' && !(flaky++ % 2)) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'This model is currently experiencing high demand.' } }));
+    }
+    if (body.model === 'slow/model:free') return setTimeout(() => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Zu spät.' } }] }));
+    }, 1500);
     if (body.model === 'think/model:free' && body.reasoning?.enabled === false) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.' } }));
@@ -49,7 +66,8 @@ test.before(async () => {
   await new Promise(r => github.listen(0, r));
   Object.assign(process.env, {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
-    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free',
+    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free',
+    GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, HEDGE_MS: '300',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model:free',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
   });
@@ -73,6 +91,32 @@ test('chat proxy keeps the key server-side and picks the model', async () => {
   assert.equal(sent.body.model, 'free/model:free');          // unknown model → default
   assert.equal(sent.body.max_tokens, 1500);             // capped
   assert.deepEqual(sent.body.reasoning, { enabled: false, exclude: true });
+});
+
+test('a slow free model is hedged with Gemini, which answers without thinking', async () => {
+  const t = Date.now();
+  const r = await call('POST', '/v1/chat/completions', { model: 'slow/model:free', messages: [{ role: 'user', content: 'Hi' }] });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Gemini.');
+  assert.ok(Date.now() - t < 1400, 'did not wait for the slow model');
+  const g = seen.findLast(s => s.url === '/gemini');
+  assert.equal(g.body.reasoning_effort, 'none');
+  assert.equal(g.auth, 'Bearer gm-test');
+});
+
+test('a quick "high demand" 503 is retried instead of shown to the player', async () => {
+  const r = await call('POST', '/v1/chat/completions', { model: 'flaky/model:free', messages: [{ role: 'user', content: 'quota gone' }] });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.choices[0].message.content, 'Hallo aus dem Mock.');
+  assert.ok(seen.filter(s => s.body.model === 'flaky/model:free').length >= 2);
+});
+
+test('a fast OpenRouter reply never touches Gemini', async () => {
+  const before = seen.filter(s => s.url === '/gemini').length;
+  const r = await call('POST', '/v1/chat/completions', { model: 'velthar', messages: [{ role: 'user', content: 'Hi' }] });
+  assert.equal(r.json.choices[0].message.content, 'Hallo aus dem Mock.');
+  await new Promise(r => setTimeout(r, 400));
+  assert.equal(seen.filter(s => s.url === '/gemini').length, before);
 });
 
 test('image requests use the image model', async () => {

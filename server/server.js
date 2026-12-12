@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const VERSION = '1.4.0';
+const VERSION = '1.6.0';
 const ROOT = __dirname;
 
 // ------------------------------------------------------------------ config
@@ -35,6 +35,11 @@ const CFG = {
   geminiModel: env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
   geminiFallbackModel: env('GEMINI_FALLBACK_MODEL', ''),    // tried when GEMINI_MODEL's free quota is used up
   geminiUrl: env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
+  // Thinking makes Gemini Flash take 30–50 s for a chat line; "none" turns it off (retried without it if refused).
+  geminiReasoning: env('GEMINI_REASONING', 'none'),
+  // Free OpenRouter models often wait in a queue: after this long Gemini is asked too, the first good reply wins.
+  hedgeMs: +env('HEDGE_MS', '4000'),
+  quickRetries: +env('QUICK_RETRIES', '3'),
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
   adminToken: env('ADMIN_TOKEN', ''),
   dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
@@ -50,9 +55,18 @@ const CFG = {
   githubToken: env('GITHUB_TOKEN', ''),
   githubRepo: env('GITHUB_REPO', 'taynotfound/chataiapp'),
   githubApi: env('GITHUB_API', 'https://api.github.com'),
+  // Telegram library bot: send it a link or a document, it downloads the text and shelves it.
+  // Without a token it stays off. TELEGRAM_OWNER_ID (or the chats in TELEGRAM_CHAT_IDS) may approve more
+  // chats and groups at runtime with /allow <chat-id>; without either, the first chat that writes becomes owner.
+  telegramToken: env('TELEGRAM_BOT_TOKEN', ''),
+  telegramChats: env('TELEGRAM_CHAT_IDS', ''),
+  telegramOwner: env('TELEGRAM_OWNER_ID', ''),
 };
 const DATA = CFG.dataDir || path.join(ROOT, 'data');
 const library = require('./library').createLibrary(DATA);
+const bot = CFG.telegramToken
+  ? require('./telegram').start({ token: CFG.telegramToken, chats: CFG.telegramChats, owner: CFG.telegramOwner, library, dataDir: DATA })
+  : null;
 const PORTRAITS = path.join(DATA, 'portraits');
 fs.mkdirSync(PORTRAITS, { recursive: true });
 
@@ -153,14 +167,17 @@ async function openrouter(body) {
   return r;
 }
 
-async function geminiOnce(model, body) {
+async function geminiOnce(model, body, reasoning = CFG.geminiReasoning) {
   const r = await fetch(CFG.geminiUrl, {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + CFG.geminiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature }),
+    body: JSON.stringify({ model, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature, ...(reasoning ? { reasoning_effort: reasoning } : {}) }),
     signal: AbortSignal.timeout(120_000),
   });
-  return { status: r.status, text: await r.text() };
+  const out = { status: r.status, text: await r.text() };
+  // A model that can't switch thinking off refuses the field: ask again with its default.
+  if (out.status === 400 && reasoning && /reasoning|thinking/i.test(out.text)) return geminiOnce(model, body, '');
+  return out;
 }
 
 /** Gemini's free tier; the fallback model steps in when the first one's daily quota is gone. */
@@ -192,19 +209,54 @@ function looksBroken(text) {
 }
 const contentOf = r => { try { return JSON.parse(r.text).choices?.[0]?.message?.content || ''; } catch { return ''; } };
 
-/** OpenRouter first; Gemini's free tier when OpenRouter is missing, out of quota, down or talking gibberish. Text only. */
+const upstreamError = e => ({ status: 502, text: JSON.stringify({ error: { message: 'Upstream error: ' + e.message } }) });
+const goodReply = r => { const c = r && r.status === 200 ? contentOf(r) : ''; return !!c && !looksBroken(c); };
+const modelOf = r => { try { return JSON.parse(r.text).model; } catch { return '?'; } };
+
+/** Resolves with the first promise whose reply is good, or null once all have settled without one. */
+function firstGood(promises) {
+  return new Promise(resolve => {
+    let left = promises.length;
+    for (const p of promises) p.then(r => { if (goodReply(r)) resolve(r); else if (--left === 0) resolve(null); });
+  });
+}
+
+/**
+ * OpenRouter first; Gemini's free tier when OpenRouter is missing, out of quota, down, talking gibberish –
+ * or simply slow: after hedgeMs both run and the first good reply wins. Text only.
+ * shortcut: the slower request is not aborted (it only costs quota); add an AbortController if quotas get tight.
+ */
+/**
+ * Free models answer "high demand" (503) or 429 within a second when Google's pool is full; a moment later
+ * they usually work. Quick failures get retried a few times, a slow failure is returned as it is.
+ */
 async function complete(body) {
-  let r = null;
-  if (CFG.openrouterKey) {
-    try { r = await openrouter(body); } catch (e) { r = { status: 502, text: JSON.stringify({ error: { message: 'Upstream error: ' + e.message } }) }; }
-    const content = r.status === 200 ? contentOf(r) : '';
-    if (r.status === 200 && content && !looksBroken(content)) return r;
-    if (content && looksBroken(content)) console.warn(`[ai] broken reply from ${(() => { try { return JSON.parse(r.text).model; } catch { return '?'; } })()}, trying Gemini`);
-  }
-  if (CFG.geminiKey && !body.modalities) {
-    try { const g = await gemini(body); if (g.status === 200 || !r) return g; } catch (e) { if (!r) return { status: 502, text: JSON.stringify({ error: { message: 'Upstream error: ' + e.message } }) }; }
+  const t0 = Date.now();
+  let r;
+  for (let i = 0; i <= CFG.quickRetries; i++) {
+    r = await completeOnce(body, r?.trace);
+    if (r.status === 200 || ![429, 502, 503].includes(r.status) || Date.now() - t0 > 8000) break;
+    await new Promise(res => setTimeout(res, 600 * (i + 1)));
   }
   return r;
+}
+
+async function completeOnce(body, trace = []) {
+  const timed = (name, p) => { const t = Date.now(); return p.catch(upstreamError).then(r => { trace.push(`${name}=${r.status}/${modelOf(r)}/${Date.now() - t}ms`); r.trace = trace; return r; }); };
+  const useGemini = !!CFG.geminiKey && !body.modalities;
+  if (!CFG.openrouterKey) return useGemini ? timed('gemini', gemini(body)) : upstreamError(new Error('no provider'));
+  const or = timed('openrouter', openrouter(body));
+  if (!useGemini) return or;
+  let timer;
+  const first = await Promise.race([or, new Promise(r => { timer = setTimeout(r, CFG.hedgeMs, null); })]);
+  clearTimeout(timer);
+  if (first && goodReply(first)) return first;
+  if (first && first.status === 200) console.warn(`[ai] broken reply from ${modelOf(first)}, trying Gemini`);
+  const gem = timed('gemini', gemini(body));
+  const winner = await firstGood(first ? [gem] : [or, gem]);
+  if (winner) return winner;
+  const g = await gem;
+  return g.status === 200 ? g : await or;
 }
 
 async function openrouterOnce(body) {
@@ -249,11 +301,13 @@ async function chat(req, res) {
   else {
     out.reasoning = { enabled: false, exclude: true };
     out.repetition_penalty = 1.08;   // gently against loops; Gemini ignores it
+    out.provider = { sort: 'latency' };   // among a model's hosts, the one that answers first
     const chain = modelChain(model);
     if (chain.length > 1) out.models = chain;
   }
   const r = wantsImage ? await openrouter(out) : await complete(out);
-  res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  // Which upstream answered and how long each took: no content, only for tuning the speed settings.
+  res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(r.trace ? { 'X-Velthar-Trace': r.trace.join(' ') } : {}) });
   res.end(r.text);
 }
 
@@ -427,6 +481,7 @@ async function admin(req, res, url, parts) {
     return send(res, 200, { id: c.id, status: c.status });
   }
   if (parts[0] === 'library') return libraryAdmin(req, res, parts.slice(1));
+  if (req.method === 'GET' && parts[0] === 'telegram') return send(res, 200, { active: !!bot, chats: bot ? bot.chats() : [] });
   err(res, 404, 'Unknown admin route');
 }
 
@@ -537,7 +592,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
   try {
-    if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: hasAi(), characters: db.characters.filter(c => c.status === 'live').length, books: library.list().length });
+    if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: hasAi(), characters: db.characters.filter(c => c.status === 'live').length, books: library.list().length, bot: !!bot });
     if (parts[0] !== 'v1') return err(res, 404, 'Not found');
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);

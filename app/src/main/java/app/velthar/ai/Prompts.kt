@@ -230,9 +230,9 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
             (playerName?.let { "Der Spieler heißt $it. " } ?: "") +
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
-            "Wer ist wer: DU bist $name, der Spieler ist \"du\". Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
+            "Wer ist wer: DU bist $name, der Spieler ist \"du\" – auch in *Handlungen* immer \"du/dich/dir\", nie \"er/ihn/ihm\" oder \"sie/ihr\" für den Spieler. Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
             "Du musst dem Spieler nicht gefallen: Abneigung, Widerspruch und offene Ablehnung sind erlaubt, wenn sie zu dir und seinem Verhalten passen. " +
-            "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
+            "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht) und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
     /** The character's own gender, read from what the player wrote about them – so a reply never mixes it up. */
     fun genderOf(c: Character): String? {
@@ -447,7 +447,7 @@ ${profile.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }
 } ?: ""}
 ${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natürlich aufgreifen, nicht aufzählen): " + c.playerFacts.takeLast(25).joinToString(" | ") else ""}
 FAKTEN: Erzählt der Spieler etwas Persönliches über SICH, das sich zu merken lohnt (Vorlieben, Menschen, Haustiere, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz</fact> an – nur, was er wirklich gesagt hat, keine Handlungen aus der Szene, keine Deutungen ("ist emotional"), mit seinem Namen oder "Spieler" statt geratenem er/sie (höchstens zwei, nichts schon Bekanntes).
-IDEEN: Hänge immer <ideas>…|…|…</ideas> an: drei kurze, klar verschiedene Antwortmöglichkeiten für den Spieler in Ich-Form (je max. 7 Wörter; z. B. eine warme, eine freche, eine neugierige oder eine *Handlung*). Nur Vorschläge – der Spieler entscheidet.
+IDEEN: Hänge immer <ideas>…|…|…</ideas> an: drei kurze, klar verschiedene Sätze, die der SPIELER als Nächstes zu ${c.name} sagen oder tun könnte – aus SEINER Sicht ("ich" = der Spieler, "du" = ${c.name}), nie Sätze von ${c.name} selbst (je max. 7 Wörter; z. B. eine warme, eine freche, eine neugierige oder eine *Handlung*). Nur Vorschläge – der Spieler entscheidet.
 SPÄTER: Hänge immer <later>…</later> an: EINE kurze Nachricht, die ${c.name} dem Spieler schreibt, nachdem er ein paar Stunden weg war – direkt an ihn gerichtet ("du"), in eigener Stimme, neugierig oder warm, mit Bezug auf etwas Konkretes aus diesem Gespräch (eine offene Frage, ein Plan, ein Gegenstand, etwas, das der Figur passiert ist). Keine Vorwürfe, kein Druck, keine Schuldgefühle.
 ${if (Chiptune.canCompose(c)) SONG_RULE(c.name, nameOf(profile, player)) else ""}
 MEILENSTEINE: Erreicht ihr in dieser Antwort einen echten Beziehungsmeilenstein (z. B. erster Insiderwitz, erstes Geschenk, erstes Geständnis, erster Streit, Versöhnung, Geheimnis enthüllt), hänge <milestone>kurzer Titel</milestone> an. Nur einmal je Meilenstein, selten, nie erzwungen. Enthüllt die Figur ihr Geheimnis, beginnt der Titel mit "Geheimnis enthüllt".

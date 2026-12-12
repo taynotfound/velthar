@@ -66,6 +66,7 @@ class GuardsTest {
         assertTrue(outOfCharacter("Entschuldige, aber das ist nicht möglich. Die Regeln von Velthar erlauben keine Raketenwerfer."))
         assertTrue(outOfCharacter("Das tut mir leid, aber wir können nicht sofort ein Pferd kaufen. Bitte wähle eine andere Aktion."))
         assertTrue(outOfCharacter("As an AI, I can't do that."))
+        assertTrue(outOfCharacter("  "))   // stopped inside <thoughts>: nothing to show
         assertFalse(outOfCharacter("*Der Wirt lacht, bis ihm die Tränen kommen.* Ein Raketen-was? Hier gibt's Bier, Schätzchen."))
         assertFalse(outOfCharacter("\"Tut mir leid\", murmelt Brann, ohne aufzusehen."))
     }

@@ -292,8 +292,9 @@ object OutputParser {
  * The model stepped out of the fiction ("Entschuldige, das ist nicht möglich", "As an AI …") instead of
  * letting the impossible fail inside the story. Worth one quiet retry. Only the plain start counts:
  * a reply that opens with dialogue ("„Tut mir leid", murmelt Brann") or an *action* is fiction.
+ * An empty reply (the model stopped inside <thoughts>) gets the same retry: the player would see a blank bubble.
  */
-fun outOfCharacter(text: String): Boolean = Regex(
+fun outOfCharacter(text: String): Boolean = text.isBlank() || Regex(
     "^\\s*(entschuldig|es tut mir leid|das tut mir leid|tut mir leid|leider kann ich|ich kann (das|dir) nicht|als (ki|künstliche)|sorry|i'm sorry|i am sorry|as an ai|i can(no|')t)" +
         "|die regeln (von|der|des) .{0,30}(erlauben|verbieten)|bitte wähle eine andere aktion|please choose another action",
     setOf(RegexOption.IGNORE_CASE),

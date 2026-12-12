@@ -1,11 +1,8 @@
 package app.velthar.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,7 +26,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -73,14 +69,6 @@ fun PortraitWindow(c: Character, modifier: Modifier, onClick: (() -> Unit)? = nu
         Box(Modifier.matchParentSize().background(ImageScrim))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(Gap.m), content = content)
     }
-}
-
-/** "Right now": a softly breathing dot in the colour of life on the map. */
-@Composable
-fun LiveDot(color: Color = MaterialTheme.colorScheme.tertiary, size: Dp = 8.dp) {
-    val t = rememberInfiniteTransition(label = "live")
-    val a by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
-    Box(Modifier.size(size).graphicsLayer { alpha = a }.clip(CircleShape).background(color))
 }
 
 /** Overlapping round portraits: who is together. */

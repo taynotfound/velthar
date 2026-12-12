@@ -436,7 +436,6 @@ private fun CompanionRow(vm: AppViewModel, c: Character, now: Long, onOpen: () -
                 }
                 // Where they are now – the same live line as on the start page and the map.
                 spot?.let { sp -> Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LiveDot(if (sp.place == null) cs.primary else cs.tertiary, 6.dp); Spacer(Modifier.width(6.dp))
                     Text(sp.line(), style = MaterialTheme.typography.labelMedium, color = cs.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } }
                 Text(chat.messages.lastOrNull()?.text?.replace("*", "") ?: if (!c.canDm) tr("Kennt dich noch kaum – nimm ${c.name.substringBefore(' ')} auf Abenteuer mit", "Barely knows you – take ${c.name.substringBefore(' ')} on adventures") else c.tagline,

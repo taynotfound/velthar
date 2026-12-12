@@ -69,7 +69,6 @@ fun WhereaboutsStrip(vm: AppViewModel, c: Character, onMap: () -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(onClick = onMap, shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 4.dp).heightIn(min = 48.dp)) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                LiveDot(); Spacer(Modifier.width(8.dp))
                 Text(s.line(), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
             }
         }

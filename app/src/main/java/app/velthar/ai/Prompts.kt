@@ -12,7 +12,7 @@ object Prompts {
      * ("im Archiven"), anglicisms, invented names. Said once, firmly, right where the language is named.
      */
     val LANG_STYLE: String get() = if (Lang.en)
-        "SPRACHE: Natürliches, idiomatisches Englisch; deutsche Satzbauten nie wörtlich übersetzen, Eigennamen bleiben."
+        "SPRACHE: Natürliches, idiomatisches Englisch; deutsche Satzbauten nie wörtlich übersetzen, Eigennamen bleiben. ALLES auf Englisch, auch <ideas>, <later>, <thoughts> und <fact> – die deutschen Beispiele in diesen Regeln nur sinngemäß übertragen."
     else
         "SPRACHE: Denk auf Deutsch, übersetze nicht. Korrekte Fälle (\"im Archiv\", nie \"im Archiven\"), deutsche Satzstellung, keine Lehnübersetzungen (\"macht Sinn\"), Rede mit Partikeln (ja, doch, mal, halt). Namen exakt wie im Kontext."
 
@@ -230,6 +230,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
 
     fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
+            (if (Lang.en) "Antwort UND <ideas> auf Englisch. " else "") +
             (playerName?.let { "Der Spieler heißt $it. " } ?: "") +
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Wer ist wer: DU bist $name, der Spieler ist \"du\" – auch in *Handlungen* immer \"du/dich/dir\", nie \"er/ihn/ihm\" oder \"sie/ihr\" für den Spieler. Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +

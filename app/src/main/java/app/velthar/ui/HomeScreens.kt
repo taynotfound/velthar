@@ -236,8 +236,6 @@ private fun NowWindow(s: Spot, onClick: () -> Unit) {
         }
         Text(shortName(s.c), style = MaterialTheme.typography.titleMediumEmphasized, color = OnImage, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LiveDot(if (s.place == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary, 6.dp)
-            Spacer(Modifier.width(6.dp))
             Text(s.place?.let { "${it.emoji} ${it.name}" } ?: tr("bei dir", "with you"), style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }

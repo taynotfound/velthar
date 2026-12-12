@@ -38,21 +38,21 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
     val fill = remember { Animatable(0f) }
     LaunchedEffect(c.affection) { fill.animateTo((c.affection + 100) / 200f, tween(900, easing = FastOutSlowInEasing)) }
 
-    Surface(modifier, shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHigh) {
+    Surface(modifier, shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow.copy(alpha = 0.92f), border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(MaterialShapes.Heart.toShape()).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(MaterialShapes.Heart.toShape()).background(Heart.container), contentAlignment = Alignment.Center) {
                     Text(stage.emoji, fontSize = 20.sp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(name, style = MaterialTheme.typography.titleLargeEmphasized)
                     Text(tr("Zuneigung ${c.affection}", "Affection ${c.affection}") + " · " + Kind.emoji(c.kindOf) + " " + Kind.one(c.kindOf),
                         style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
                 }
             }
             // A joke instead of another number: what this stage actually looks like.
-            Text("„" + BondHumor.line(c) + "“", style = MaterialTheme.typography.bodyMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            Text("„" + BondHumor.line(c) + "“", style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                 color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(12.dp))
             // Five segments; the current one fills with a gradient.
@@ -63,7 +63,7 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                     val part = ((fill.value - start) / (end - start)).coerceIn(0f, 1f)
                     Box(Modifier.weight(end - start).fillMaxHeight().clip(RoundedCornerShape(50)).background(cs.surfaceContainerHighest)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(RoundedCornerShape(50))
-                            .background(Brush.horizontalGradient(listOf(cs.tertiary, cs.primary))))
+                            .background(Brush.horizontalGradient(listOf(Heart.color.copy(alpha = 0.6f), Heart.color))))
                     }
                 }
             }

@@ -112,13 +112,12 @@ fun SpeechBar(vm: AppViewModel) {
 }
 
 @Composable
-fun SectionTitle(t: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    // Small gilded heading with a fading rule, like a chapter mark.
-    Text(t.uppercase(), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.14f, androidx.compose.ui.unit.TextUnitType.Em)),
-        color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.width(10.dp))
+fun SectionTitle(t: String) = Row(Modifier.fillMaxWidth().padding(top = Gap.xl, bottom = Gap.s), verticalAlignment = Alignment.CenterVertically) {
+    // A chapter heading in the title face with a fading rule after it.
+    Text(t, style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onBackground)
+    Spacer(Modifier.width(Gap.m))
     Box(Modifier.weight(1f).height(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-        listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), androidx.compose.ui.graphics.Color.Transparent))))
+        listOf(MaterialTheme.colorScheme.outlineVariant, androidx.compose.ui.graphics.Color.Transparent))))
 }
 
 @Composable
@@ -184,9 +183,9 @@ fun <T> ChoiceGroup(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
 }
 
 @Composable
-fun StatPill(text: String) = Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
+fun StatPill(text: String) = Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
     Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSurface)
 }
 
 /** Expressive wavy progress bar for downloads etc. */
@@ -199,7 +198,8 @@ fun WavyProgress(progress: Float, modifier: Modifier = Modifier) =
 fun ExpandableSection(title: String, subtitle: String? = null, initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable { mutableStateOf(initiallyOpen) }
     val rot by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "chev")
-    Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
             Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

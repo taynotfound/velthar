@@ -67,7 +67,7 @@ fun shapeFor(seed: Int): RoundedPolygon = AVATAR_SHAPES[seed % AVATAR_SHAPES.siz
 fun Avatar(key: String, emoji: String, fallback: String, size: Dp = 52.dp) {
     val seed = visualSeed(key)
     val (bg, fg) = accentPair(seed)
-    Box(Modifier.size(size).clip(shapeFor(seed).toShape()).background(bg), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(bg), contentAlignment = Alignment.Center) {
         if (emoji.isNotBlank()) Text(emoji, fontSize = (size.value * 0.44f).sp)
         else Text(fallback.take(1).uppercase(), style = MaterialTheme.typography.titleLargeEmphasized, color = fg)
     }

@@ -8,10 +8,21 @@ Velthar ist eine Android-App (Kotlin, Jetpack Compose, Material 3 Expressive). I
 
 **APK:** auf GitHub unter Releases (`nightly` = neuester Stand von `main`) zum Sideloaden („Unbekannte Quellen“ erlauben). Updates kommen danach über den Update-Knopf in der App.
 
+## So sieht es aus
+
+Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht (Bernstein) für alles, was du tun kannst, Moosgrün für Leben auf der Karte, Karmesin nur für dich und die Herzen. Porträts sind Fenster in die Welt. Storys sehen aus wie Buchseiten. Hell- und Dunkelmodus funktionieren beide.
+
+| Start | Karte | Begleiter | Chat |
+|---|---|---|---|
+| <img src="docs/screenshots/start.png" width="200" alt="Startseite mit Begleitern in der Stadt und Stadtkarte"> | <img src="docs/screenshots/karte.png" width="200" alt="Karte von Velthar mit den Orten der Begleiter"> | <img src="docs/screenshots/begleiter.png" width="200" alt="Liste der Begleiter mit Porträt und aktuellem Ort"> | <img src="docs/screenshots/chat.png" width="200" alt="Chat mit Ysolde vor ihrem Porträt"> |
+| **Charakterkarte** | **Storys** | **Story** | |
+| <img src="docs/screenshots/charakterkarte.png" width="200" alt="Charakterkarte mit Porträt, Beziehung und Freundschaften"> | <img src="docs/screenshots/storys.png" width="200" alt="Storys als Buchumschläge"> | <img src="docs/screenshots/story-chat.png" width="200" alt="Story als Buchseite mit drei Antwortvorschlägen"> | |
+
 ---
 
 ## Inhalt
 
+- [So sieht es aus](#so-sieht-es-aus)
 - [Was du erleben kannst](#was-du-erleben-kannst)
 - [Grenzen & Sicherheit](#grenzen--sicherheit)
 - [KI: Server, Anbieter, Handy-Modelle](#ki-server-anbieter-handy-modelle)
@@ -127,7 +138,7 @@ app/src/main/java/app/velthar/
 ├── data/                Modelle, Vorlagen, Welten, Store (JSON-Datei auf dem Gerät)
 ├── game/                Life (Tagesablauf & Karte), Bonds (Freundschaften), Away, Skills, Dorf-Generator, Moral
 ├── notify/              WorkManager-Jobs, Wecker, Benachrichtigungen
-└── ui/                  Compose-Screens (Home, Companion, Story, LifeMap, Chronicle, Community …)
+└── ui/                  Compose-Screens (Home, Companion, Story, LifeMap, Chronicle …); Theme.kt + World.kt = Farben, Schrift, gemeinsame Bausteine
 server/                  Velthar-API (Node 22): KI-Proxy, Bibliothek, Community, Updates, Telegram-Bibliotheksbot
 ```
 

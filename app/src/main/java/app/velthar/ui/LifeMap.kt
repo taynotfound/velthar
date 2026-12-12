@@ -67,9 +67,11 @@ fun WhereaboutsStrip(vm: AppViewModel, c: Character, onMap: () -> Unit) {
     if (s.place == null) return
     val cs = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Surface(onClick = onMap, shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh, modifier = Modifier.padding(vertical = 4.dp)) {
-            Text(s.line(), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+        Surface(onClick = onMap, shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 4.dp).heightIn(min = 48.dp)) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LiveDot(); Spacer(Modifier.width(8.dp))
+                Text(s.line(), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            }
         }
     }
 }
@@ -96,34 +98,7 @@ fun LifeMapScreen(vm: AppViewModel, focus: String?, back: () -> Unit, go: (Scree
                     FilterChip(m.id == map.id, { mapId = m.id }, label = { Text(if (n > 0) "${m.name} · $n" else m.name) })
                 }
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(0.9f).clip(MaterialTheme.shapes.extraLarge).background(cs.surfaceContainerLow)) {
-                val w = maxWidth; val h = maxHeight
-                val road = cs.outlineVariant
-                Canvas(Modifier.fillMaxSize()) {
-                    map.roads.forEach { (a, b) ->
-                        drawLine(road, Offset(a.x * size.width, a.y * size.height), Offset(b.x * size.width, b.y * size.height),
-                            strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
-                    }
-                }
-                map.places.forEach { p ->
-                    val busy = spots.count { it.place == p } >= 2
-                    Column(Modifier.offset(w * p.x - 38.dp, h * p.y - 22.dp).width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(if (busy) cs.tertiaryContainer else cs.secondaryContainer), contentAlignment = Alignment.Center) { Text(p.emoji, fontSize = 20.sp) }
-                        Text(p.name, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
-                    }
-                }
-                // Companions stand next to their place (fanned out when several meet) and walk there when they move.
-                spots.filter { it.place != null }.groupBy { it.place!! }.forEach { (p, here) ->
-                    val side = if (p.x > 0.7f) -1 else 1   // near the right edge they fan out to the left
-                    here.forEachIndexed { i, s -> key(s.c.id) {   // the animation follows the person, not the slot
-                        val x by animateDpAsState(w * p.x + (side * (14 + i * 22)).dp, spring(stiffness = 60f), label = "x")
-                        val y by animateDpAsState(h * p.y - 40.dp + ((i % 2) * 10).dp, spring(stiffness = 60f), label = "y")
-                        Box(Modifier.offset(x - 17.dp, y).size(34.dp).clip(CircleShape)
-                            .border(2.dp, if (picked == s.c.id) cs.primary else cs.surface, CircleShape)
-                            .clickable { picked = s.c.id }) { CharacterAvatar(s.c, 34.dp) }
-                    } }
-                }
-            }
+            TownMap(map, spots, picked, { picked = it }, Modifier.fillMaxWidth().aspectRatio(0.9f))
             Spacer(Modifier.height(12.dp))
             if (spots.isEmpty()) Text(
                 if (people.isEmpty()) tr("Noch keine Begleiter – such dir unter „Begleiter“ jemanden aus.", "No companions yet – pick someone under \"Companions\".")
@@ -138,8 +113,9 @@ fun LifeMapScreen(vm: AppViewModel, focus: String?, back: () -> Unit, go: (Scree
 @Composable
 private fun SpotCard(vm: AppViewModel, s: Spot, open: Boolean, now: Long, onPick: () -> Unit, onWrite: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Card(onClick = onPick, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = if (open) cs.primaryContainer else cs.surfaceContainerLow)) {
+    Card(onClick = onPick, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize(), shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (open) cs.primary.copy(alpha = 0.6f) else cs.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CharacterAvatar(s.c, 40.dp)

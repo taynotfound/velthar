@@ -154,8 +154,12 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) }, vm.profile.bag)
             if (recap) RecapCard(s) { recap = false }
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState) {
-                items(visible) { m -> StoryTurn(m, vm.song(m.song)) { vm.speak(null, m.text, narrator = true) } }
+            // The story is a page: a sheet of paper (by night, dark vellum) the narrator writes on.
+            Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
+                    items(visible) { m -> StoryTurn(m, vm.song(m.song)) { vm.speak(null, m.text, narrator = true) } }
+                }
             }
         }
     }
@@ -332,7 +336,8 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act
 private fun RecapCard(s: Story, onClose: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val text = s.summary.ifBlank { s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString(" ") { it.text.replace("*", "") } }.take(420)
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(24.dp), color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) {
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh,
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.primary.copy(alpha = 0.4f))) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("📜 Bisher in „${s.title}“", "📜 Previously in “${s.title}”"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -358,7 +363,7 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onSpeak: () -
         m.image != null -> MessageBubble(m)
         m.role == "user" -> Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
             Text("— " + m.text.replace("*", ""), style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 15.sp, lineHeight = 22.sp),
-                color = cs.secondary, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                color = Heart.color, textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
         else -> Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
             Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp)

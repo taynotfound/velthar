@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,46 +26,41 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Soft Material shapes drifting slowly behind the content. */
+/** Lantern light drifting slowly behind the content: a few warm glows, like windows across the square at dusk. */
 @Composable
 fun LivingBackground(accent: Color, modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "bg")
     val phase by t.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(18_000, easing = LinearEasing)), label = "phase")
-    val color by animateColorAsState(accent.copy(alpha = 0.16f), MaterialTheme.motionScheme.slowEffectsSpec(), label = "bgc")
-    val shapes = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny, MaterialShapes.Puffy)
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val w = maxWidth; val h = maxHeight
-        shapes.forEachIndexed { i, s ->
+    val color by animateColorAsState(accent, MaterialTheme.motionScheme.slowEffectsSpec(), label = "bgc")
+    val lantern = MaterialTheme.colorScheme.primary
+    androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
+        val glows = listOf(Triple(0.18f, 0.12f, lantern), Triple(0.84f, 0.3f, color), Triple(0.3f, 0.62f, color), Triple(0.76f, 0.86f, lantern))
+        glows.forEachIndexed { i, (x, y, c) ->
             val a = phase + i * 1.7f
-            val size = (110 + i * 36).dp
-            Box(
-                Modifier
-                    .offset(
-                        x = w * (0.12f + 0.62f * ((i * 0.37f) % 1f)) + (18 * cos(a)).dp - size / 2,
-                        y = h * (0.08f + 0.24f * i) + (22 * sin(a * 0.8f)).dp - size / 2,
-                    )
-                    .size(size)
-                    .graphicsLayer { rotationZ = phase * 57.3f * (if (i % 2 == 0) 0.25f else -0.18f) }
-                    .clip(s.toShape())
-                    .background(color),
-            )
+            val center = androidx.compose.ui.geometry.Offset(size.width * x + 18.dp.toPx() * cos(a), size.height * y + 22.dp.toPx() * sin(a * 0.8f))
+            val r = (120 + i * 30).dp.toPx()
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(c.copy(alpha = 0.16f), Color.Transparent), center, r), r, center)
         }
     }
 }
 
-/** The page's hero: a Material shape that pops in, breathes and slowly turns. */
+/** The page's hero: a round lantern medallion that pops in and glows softly. [shape] is kept for callers but no longer drawn. */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun HeroShape(shape: RoundedPolygon, icon: ImageVector, container: Color, content: Color, key: Any) {
     val t = rememberInfiniteTransition(label = "hero")
-    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(24_000, easing = LinearEasing)), label = "spin")
-    val breathe by t.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1_800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
+    val breathe by t.animateFloat(0.97f, 1.03f, infiniteRepeatable(tween(1_800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
     val pop = remember(key) { Animatable(0.4f) }
     val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(key) { pop.animateTo(1f, spring) }
     val bg by animateColorAsState(container, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "heroColor")
-    Box(Modifier.size(116.dp).graphicsLayer { val s = pop.value * breathe; scaleX = s; scaleY = s }, contentAlignment = Alignment.Center) {
-        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = spin }.clip(shape.toShape()).background(bg))
-        Icon(icon, null, Modifier.size(46.dp), tint = content)
+    val glow = MaterialTheme.colorScheme.primary
+    Box(Modifier.size(132.dp).graphicsLayer { val s = pop.value * breathe; scaleX = s; scaleY = s }, contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(glow.copy(alpha = 0.28f), Color.Transparent))))
+        Box(Modifier.size(96.dp).clip(androidx.compose.foundation.shape.CircleShape).background(bg)
+            .border(1.5.dp, glow.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(42.dp), tint = content)
+        }
     }
 }
 
@@ -81,17 +77,17 @@ fun PipBubble(text: String, modifier: Modifier = Modifier) {
     val bob by t.animateFloat(-2f, 2f, infiniteRepeatable(tween(1_400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.size(44.dp).graphicsLayer { translationY = bob * density }.clip(MaterialShapes.Ghostish.toShape())
+            Modifier.size(44.dp).graphicsLayer { translationY = bob * density }.clip(androidx.compose.foundation.shape.CircleShape)
                 .background(MaterialTheme.colorScheme.tertiaryContainer),
             contentAlignment = Alignment.Center,
         ) { Text("🦉", fontSize = 22.sp) }
         Spacer(Modifier.width(8.dp))
         Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp, 22.dp, 22.dp, 22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
-            Text(text.take(shown).ifEmpty { " " }, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
+            Text(text.take(shown).ifEmpty { " " }, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp))
         }
     }
 }

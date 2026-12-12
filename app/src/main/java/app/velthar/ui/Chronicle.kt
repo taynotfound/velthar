@@ -70,11 +70,13 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
             LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
                 if (all.isEmpty()) item { Text(tr("Noch keine Geschichten. Sprich mit einem Begleiter.", "No stories yet. Talk to a companion."), Modifier.padding(24.dp)) }
                 items(all, key = { it.id }) { ch ->
-                    Card(onClick = { go(Screen.Chronicle(ch.id)) }, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), shape = MaterialTheme.shapes.large) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CharacterAvatar(ch, 48.dp); Spacer(Modifier.width(12.dp))
+                    Surface(onClick = { go(Screen.Chronicle(ch.id)) }, modifier = Modifier.fillMaxWidth().padding(vertical = Gap.xs),
+                        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                        Row(Modifier.padding(Gap.m), verticalAlignment = Alignment.CenterVertically) {
+                            CharacterAvatar(ch, 52.dp); Spacer(Modifier.width(Gap.m))
                             Column(Modifier.weight(1f)) {
-                                Text(ch.name, style = MaterialTheme.typography.titleMedium)
+                                Text(ch.name, style = MaterialTheme.typography.titleLarge)
                                 // Zero counts say nothing: show the bond, then only what is there.
                                 Text((listOf(app.velthar.ai.Prompts.stageEmoji(ch.affection) + " " + app.velthar.ai.Prompts.stageName(ch.affection, vm.profile.filters.romance)) +
                                     listOfNotNull(ch.milestones.size.takeIf { it > 0 }?.let { tr("$it Meilensteine", "$it milestones") },
@@ -93,29 +95,30 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
     Scaffolded(tr("Chronik", "Chronicle"), back, titleIcon = { CharacterAvatar(c, 38.dp) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
-                Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CharacterAvatar(c, 96.dp)
-                    Text(tr("Du & ${c.name}", "You & ${c.name}"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+                Column(Modifier.fillMaxWidth().padding(vertical = Gap.l)) {
+                    PortraitWindow(c, Modifier.fillMaxWidth().height(240.dp)) {
+                        Text(tr("Du & ${c.name}", "You & ${c.name}"), style = MaterialTheme.typography.headlineMedium, color = OnImage)
+                    }
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth().padding(top = 12.dp), details = false)
                 }
             }
             sections.forEach { (title, entries) ->
-                item(key = "h_$title") { Text(title, style = MaterialTheme.typography.titleSmall, color = cs.primary, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)) }
+                item(key = "h_$title") { SectionTitle(title) }
                 items(entries.size, key = { "${title}_$it" }) { i ->
                     val e = entries[i]
                     // Timeline row: dot on a vertical line, then the entry.
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         Box(Modifier.width(36.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.width(2.dp).fillMaxHeight().background(if (i == entries.lastIndex) Color.Transparent else cs.outlineVariant))
-                            Box(Modifier.padding(top = 6.dp).size(28.dp).clip(MaterialShapes.Cookie6Sided.toShape())
-                                .background(if (e.accent) cs.tertiaryContainer else cs.secondaryContainer), contentAlignment = Alignment.Center) {
+                            Box(Modifier.padding(top = 6.dp).size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (e.accent) Heart.container else cs.surfaceContainerHighest), contentAlignment = Alignment.Center) {
                                 Text(e.emoji, fontSize = 13.sp)
                             }
                         }
-                        Surface(Modifier.weight(1f).padding(start = 6.dp, bottom = 8.dp), shape = RoundedCornerShape(18.dp),
-                            color = if (e.accent) cs.tertiaryContainer else cs.surfaceContainerHigh) {
+                        Surface(Modifier.weight(1f).padding(start = 6.dp, bottom = 8.dp), shape = MaterialTheme.shapes.medium,
+                            color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, if (e.accent) Heart.color.copy(alpha = 0.5f) else cs.outlineVariant)) {
                             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                Text(e.title, style = MaterialTheme.typography.bodyMedium, fontWeight = if (e.accent) FontWeight.SemiBold else FontWeight.Normal)
+                                Text(e.title, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontWeight = if (e.accent) FontWeight.SemiBold else FontWeight.Normal)
                                 e.detail?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
                             }
                         }

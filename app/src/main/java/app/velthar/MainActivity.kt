@@ -134,14 +134,18 @@ fun AppNav(vm: AppViewModel) {
         bottomBar = {
             AnimatedVisibility(atRoot, enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(effects),
                 exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(effects)) {
+                val outline = MaterialTheme.colorScheme.outlineVariant
                 ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
-                    modifier = Modifier.drawBehind { drawLine(androidx.compose.ui.graphics.Color(0x55D9B36A), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }) {
+                    modifier = Modifier.drawBehind { drawLine(outline, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }) {
                     Tab.entries.forEach { t ->
                         ShortNavigationBarItem(
                             selected = tab == t,
                             onClick = { switchTab(t) },
                             icon = { Icon(tabIcon(t, tab == t), null) },
                             label = { Text(t.label) },
+                            // Lantern amber marks where you are; crimson stays for the heart.
+                            colors = ShortNavigationBarItemDefaults.colors(selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer),
                         )
                     }
                 }

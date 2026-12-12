@@ -130,7 +130,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 EMOJIS.forEach { e ->
                     val sel = c.emoji == e
-                    Box(Modifier.size(44.dp).clip(if (sel) MaterialShapes.Cookie6Sided.toShape() else MaterialTheme.shapes.medium)
+                    Box(Modifier.size(44.dp).clip(if (sel) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.medium)
                         .background(if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable { c = c.copy(emoji = e) }, contentAlignment = Alignment.Center) { Text(e, fontSize = 22.sp) }
                 }

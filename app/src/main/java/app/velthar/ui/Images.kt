@@ -57,7 +57,7 @@ fun rememberRemotePortrait(id: String?): ImageBitmap? {
 fun PortraitAvatar(key: String, portrait: String?, emoji: String, fallback: String, size: Dp) {
     val img = rememberStoredImage(portrait, (size.value * 3).toInt())
     if (img == null) { Avatar(key, emoji, fallback, size); return }
-    Image(img, fallback, Modifier.size(size).clip(shapeFor(visualSeed(key)).toShape()), contentScale = ContentScale.Crop)
+    Image(img, fallback, Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape), contentScale = ContentScale.Crop)
 }
 
 /** Floating progress card while a picture is being painted (doesn't block the app). */

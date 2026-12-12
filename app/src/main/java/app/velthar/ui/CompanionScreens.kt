@@ -22,6 +22,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 import app.velthar.Screen
 import app.velthar.data.*
@@ -181,6 +184,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         if (n > 0) listState.animateScrollToItem(n - 1)
     }
 
+    // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
+    Box(Modifier.fillMaxSize()) {
+    ChatBackdrop(c, sharp = hideChat)
     Scaffolded(shortName(c), back, actions = {
         IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
         IconButton({ showBag = true }) {
@@ -224,7 +230,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     "You met in \"${c.metIn ?: "a story"}\". Take ${shortName(c)} on adventures – from affection $DM_UNLOCK_AFFECTION on, ${shortName(c)} will text you (now: ${c.affection})."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
             }
-        } else Column {
+        } else Column(Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.92f)), endY = 120f))) {
             SpeechBar(vm)
             BusyBar(vm, compact = vm.typingFor == id)
             val waiting = vm.isWaiting(id)
@@ -250,6 +257,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f), unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 // Empty field + a conversation going: the button lets the character carry on by themselves.
@@ -263,23 +272,27 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }) { pad ->
         if (hideChat) {
-            Box(Modifier.padding(pad).fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(pad).fillMaxSize().padding(horizontal = Gap.l), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CharacterAvatar(c, 220.dp)
                     var picking by remember { mutableStateOf(false) }
-                    TextButton({ picking = true }, enabled = vm.imageJob == null) { Text(tr("🖼️ Porträt ändern", "🖼️ Change portrait")) }
+                    // The card opens on them: the portrait as a tall window, name and look written on it.
+                    PortraitWindow(c, Modifier.fillMaxWidth().height(400.dp)) {
+                        Text(c.name, style = MaterialTheme.typography.headlineMediumEmphasized, color = OnImage)
+                        Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp, fontStyle = FontStyle.Italic),
+                            color = OnImageDim, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall, color = OnImageDim, maxLines = 2)
+                    }
+                    TextButton({ picking = true }, enabled = vm.imageJob == null) { Icon(Icons.Default.AddAPhoto, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Porträt ändern", "Change portrait")) }
                     if (picking) PortraitPickerSheet(vm, vm.canPaint, onPaint = { vm.generatePortrait(c.id) },
                         onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
-                    Text(c.name, style = MaterialTheme.typography.headlineMedium)
-                    Text(c.categories["Aussehen"].orEmpty().ifBlank { c.tagline }, fontStyle = FontStyle.Italic)
-                    if (c.outfit.isNotBlank()) Text("Outfit: ${c.outfit}", style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(8.dp))
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth())
                     // Their life with the others: who they meet on the map and how that's going.
                     val bonds = c.bonds.filter { b -> vm.character(b.id)?.dead == false }.sortedByDescending { it.score }
-                    if (bonds.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    if (bonds.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(tr("Freundschaften", "Friendships"), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Freundschaften", "Friendships"), style = MaterialTheme.typography.titleLargeEmphasized)
                             Text(tr("Wenn sich ihre Wege auf der Karte kreuzen – auch ohne dich.", "When their paths cross on the map – even without you."),
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             bonds.forEach { b ->
@@ -315,6 +328,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 item { if (vm.typingFor != id && chat.messages.isNotEmpty()) WhereaboutsStrip(vm, c) { go(Screen.LifeMap(id)) } }
             }
         }
+    }
     }
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
         onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
@@ -362,24 +376,26 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                         onLongClick = onLongPress, onClick = { if (!mine) onSpeak?.invoke(m) }),
                 shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp),
                 // You write in blood-red ink; they answer on dark vellum with a gilded edge.
-                color = if (mine) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = if (mine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                // Slightly see-through, so the scene behind (the portrait backdrop) still shows at the edges.
+                color = if (mine) Heart.container.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
+                contentColor = if (mine) Heart.onContainer else MaterialTheme.colorScheme.onSurface,
             ) {
-                Text(renderEmphasis(m.text, if (mine) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant),
-                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                // Their lines are spoken: the book face. Yours stay in the plain face you type in.
+                Text(renderEmphasis(m.text, if (mine) Heart.onContainer.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant),
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = if (mine) MaterialTheme.typography.bodyLarge else StoryText.copy(fontSize = 16.sp, lineHeight = 25.sp))
             }
             if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).
                 // While this message is being read, the same button stops it.
                 if (onSpeak != null) {
                     val reading = app.velthar.ai.Speech.isReading(m.text)
-                    IconButton({ if (reading) app.velthar.ai.Speech.stop() else onSpeak(m) }, Modifier.size(36.dp)) {
+                    IconButton({ if (reading) app.velthar.ai.Speech.stop() else onSpeak(m) }, Modifier.size(40.dp)) {
                         Icon(if (reading) Icons.Default.Stop else Icons.Default.VolumeUp, if (reading) tr("Vorlesen stoppen", "Stop reading") else tr("Vorlesen", "Read aloud"),
                             Modifier.size(20.dp), tint = if (reading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 // Not quite right? Ask for another answer to the same message.
-                if (onReroll != null) IconButton(onReroll, Modifier.size(36.dp)) {
+                if (onReroll != null) IconButton(onReroll, Modifier.size(40.dp)) {
                     Icon(Icons.Default.Refresh, tr("Andere Antwort", "Another reply"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 AffectionChip(m.affection)
@@ -409,9 +425,9 @@ fun renderEmphasis(s: String, action: androidx.compose.ui.graphics.Color = andro
 private fun ChatOpener(c: Character) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        CharacterAvatar(c, 96.dp)
-        Text(c.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp))
-        if (c.tagline.isNotBlank()) Text(c.tagline, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, fontStyle = FontStyle.Italic,
+        Box(Modifier.size(120.dp).border(2.dp, cs.primary.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape).padding(4.dp)) { CharacterAvatar(c, 112.dp) }
+        Text(c.name, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 12.dp))
+        if (c.tagline.isNotBlank()) Text(c.tagline, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), color = cs.onSurfaceVariant, fontStyle = FontStyle.Italic,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         Text(tr("Sag Hallo – oder beginn mit einer *Handlung*. Unten warten drei Ideen.", "Say hello – or start with an *action*. Three ideas wait below."), style = MaterialTheme.typography.labelMedium,
             color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
@@ -430,8 +446,8 @@ fun DayHeader(t: Long) {
         else -> java.text.SimpleDateFormat(tr("EEE, d. MMM", "EEE, MMM d"), if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN).format(java.util.Date(t))
     }
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-            Text(text, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)) {
+            Text(text, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -459,5 +475,20 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
                 supportingContent = { Text(tr("Diese Nachricht und alles danach; Herzänderungen werden zurückgenommen.", "This message and everything after; heart changes are undone.")) },
                 leadingContent = { Icon(Icons.Default.DeleteSweep, null, tint = MaterialTheme.colorScheme.error) })
         }
+    }
+}
+
+/**
+ * Behind the chat: their portrait, full-bleed, blurred and washed with the page colour so the words stay
+ * readable (blur needs Android 12; older phones get the wash only). On the character card it stays sharper.
+ */
+@Composable
+fun ChatBackdrop(c: Character, sharp: Boolean = false) {
+    val bg = MaterialTheme.colorScheme.background
+    val blur by androidx.compose.animation.core.animateDpAsState(if (sharp) 40.dp else 6.dp, label = "blur")
+    Box(Modifier.fillMaxSize()) {
+        PortraitFill(c, Modifier.fillMaxSize().blur(blur), maxPx = 480)
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to bg.copy(alpha = 0.3f), 0.45f to bg.copy(alpha = 0.62f), 1f to bg.copy(alpha = 0.88f))))
     }
 }

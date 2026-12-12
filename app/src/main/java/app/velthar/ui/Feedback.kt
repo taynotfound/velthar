@@ -77,7 +77,7 @@ fun TypingBubble(c: Character?, label: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Bottom) {
         if (c != null) { CharacterAvatar(c, 34.dp); Spacer(Modifier.width(8.dp)) }
         Column {
-            Surface(shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp), color = cs.surfaceContainerHigh, modifier = Modifier.hairline(RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp))) {
+            Surface(shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.9f), modifier = Modifier.hairline(RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp))) {
                 Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(3) { i ->
                         val y by inf.animateFloat(0f, 1f, infiniteRepeatable(keyframes {
@@ -106,11 +106,11 @@ fun IdeaChips(ideas: List<String>, enabled: Boolean, onSend: (String) -> Unit, o
     val cs = MaterialTheme.colorScheme
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ideas.forEach { idea ->
-            Surface(onClick = { onEdit(idea) }, enabled = enabled, shape = RoundedCornerShape(18.dp), color = cs.surfaceContainerHigh,
+            Surface(onClick = { onEdit(idea) }, enabled = enabled, shape = RoundedCornerShape(18.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.9f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
                 Row(Modifier.padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(renderEmphasis(idea), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
-                    IconButton({ onSend(idea) }, Modifier.size(36.dp), enabled = enabled) {
+                    IconButton({ onSend(idea) }, Modifier.size(40.dp), enabled = enabled) {
                         Icon(Icons.AutoMirrored.Filled.Send, tr("So senden", "Send as is"), Modifier.size(16.dp), tint = cs.primary)
                     }
                 }
@@ -131,8 +131,8 @@ fun AffectionChip(delta: Int) {
     LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 350f)) }
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (up) cs.primaryContainer else cs.errorContainer,
-        contentColor = if (up) cs.onPrimaryContainer else cs.onErrorContainer,
+        color = if (up) Heart.container else cs.surfaceContainerHighest,
+        contentColor = if (up) Heart.onContainer else cs.onSurfaceVariant,
         modifier = Modifier.padding(top = 4.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
     ) {
         Text((if (up) "♥ +" else "💔 −") + kotlin.math.abs(delta), Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)

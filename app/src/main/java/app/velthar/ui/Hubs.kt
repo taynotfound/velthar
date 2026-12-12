@@ -24,10 +24,12 @@ import app.velthar.Screen
 /** A big tappable row with a shaped icon – the building block of the hub tabs. */
 @Composable
 fun HubItem(shape: RoundedPolygon, icon: ImageVector, title: String, subtitle: String, bg: Color, fg: Color, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), shape = MaterialTheme.shapes.large,
+    // [shape] is kept for callers; every hub row now uses the same round icon so the list reads as one system.
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(vertical = Gap.xs), shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(shape.toShape()).background(bg), contentAlignment = Alignment.Center) { Icon(icon, null, tint = fg) }
+        Row(Modifier.padding(horizontal = Gap.l, vertical = Gap.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(bg), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = fg) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
@@ -42,7 +44,7 @@ fun HubItem(shape: RoundedPolygon, icon: ImageVector, title: String, subtitle: S
 fun WorldHubScreen(go: (Screen) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Gap.xl))
         Text(tr("Welt", "World"), style = MaterialTheme.typography.displaySmallEmphasized)
         Text(tr("Alles rund um Velthar und deine Fortschritte.", "Everything about Velthar and your progress."), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 12.dp))
@@ -66,8 +68,9 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(64.dp).clip(MaterialShapes.Cookie12Sided.toShape()).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
-                Text(p.name.take(1), style = MaterialTheme.typography.headlineMediumEmphasized, color = cs.onPrimaryContainer)
+            Box(Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
+                vm.playerCharacter?.let { CharacterAvatar(it, 64.dp) }
+                    ?: Text(p.name.take(1), style = MaterialTheme.typography.headlineMediumEmphasized, color = cs.onPrimaryContainer)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

@@ -122,6 +122,12 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})", "Music off (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("story:$id", vm.moodForStory(s)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
+                // David's idea: one call that brings the whole crew over – whether each one follows is theirs to decide.
+                if (s.companionIds.isNotEmpty()) DropdownMenuItem({ Text(tr("Signal an die Crew", "Signal the crew")) }, {
+                    menu = false
+                    vm.storyAction(id, tr("*Ich gebe das Signal der Crew und rufe alle zu mir.* (Jeder Begleiter entscheidet selbst nach Bindung, Laune und Lage, ob und wie schnell er folgt – manche vielleicht gar nicht.)",
+                        "*I give the crew signal and call everyone to me.* (Each companion decides by bond, mood and situation whether and how fast to follow – some maybe not at all.)"))
+                }, leadingIcon = { Icon(Icons.Default.Campaign, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
                     menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")

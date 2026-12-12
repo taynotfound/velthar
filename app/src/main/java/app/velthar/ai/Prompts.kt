@@ -250,8 +250,12 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     fun selfReminder(c: Character): String =
         " | DU SELBST: " + (genderOf(c)?.let { "${c.name} ist $it – nie verwechseln. " } ?: "") +
             "Trägt gerade: ${c.outfit.ifBlank { "wie unter Aussehen beschrieben" }} – bleib dabei. Ändert sich die Kleidung in der Szene (ausgezogen, umgezogen, nass, zerrissen), hänge <outfit>neuer Zustand, kurz</outfit> an. " +
-            (if (c.scene.isNotBlank() && !c.scene.startsWith(app.velthar.game.Life.STORY_SCENE)) "Ihr seid gerade: ${c.scene}. " else "") +
-            "Geht ihr gemeinsam woanders hin, hänge <where>Ort, kurz</where> an; trennt ihr euch, <where>getrennt</where>." +
+            (if (c.scene.isNotBlank() && !c.scene.startsWith(app.velthar.game.Life.STORY_SCENE)) "Ihr seid gerade: ${c.scene}. "
+            // A scene the player simply starts somewhere ("we're on the ship") never "went" anywhere: the map kept the day plan.
+            else "Spielt ihr an einem bestimmten Ort (auch wenn der Spieler die Szene dort einfach beginnt), hänge einmal <where>Ort, kurz</where> an. ") +
+            "Geht ihr gemeinsam woanders hin, hänge <where>Ort, kurz</where> an; trennt ihr euch, <where>getrennt</where>. " +
+            "Den Spieler sprichst du immer mit »du« an, nie »er/ihm«. " +
+            "Kleine alltägliche Sünden machen ${c.name} menschlich – ab und zu beiläufig zeigen (naschen, flunkern, lästern, trödeln, ein Blick zu viel), passend zur Figur." +
             leadReminder(c)
 
     /**
@@ -586,7 +590,7 @@ ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllun
 FORMAT JEDER ANTWORT:
 1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
 2) Danach GENAU 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG): drei klar verschiedene nächste Handlungen in Ich-Form, je max. 12 Wörter – z. B. eine mutige, eine vorsichtige/kluge und eine soziale oder überraschende (gern mit einem Begleiter oder einem offenen Faden). Jede Option hat einen erkennbaren Einsatz (was kann man gewinnen oder verlieren?). Keine Option wiederholt eine der letzten Runden.
-3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: rep, bond, milestones, conflict, threads (komplette Liste), act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests, knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
+3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: rep, bond, milestones, conflict, threads (komplette Liste), act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests (komplette Liste: bestehende wortgleich übernehmen, nur Erledigtes streichen oder Neues anhängen – nie neu formulieren), knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()
 
     // ---------------- Multi-agent pipeline prompts ----------------

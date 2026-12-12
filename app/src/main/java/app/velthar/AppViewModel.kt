@@ -1061,6 +1061,36 @@ ${Prompts.contentRules(profile.filters)}
     val lifeMates: List<Character> get() = profile.characters.filter { !it.isPlayer && !it.dead }
 
     /**
+     * Group chats that pop up on their own: two or more companions who are awake at the same place on their map right
+     * now (not with you, not at home). They vanish again once the day plan splits them up.
+     */
+    fun gatherings(now: Long = System.currentTimeMillis()): List<Pair<app.velthar.game.Place, List<Character>>> {
+        val free = lifeMates.filter { c -> !c.dmLocked && !Life.inScene(c, now) &&
+            !Life.together(chatFor(c.id).messages.lastOrNull { it.role != "image" }?.time, now) }
+        return free.map { it to Life.at(it, now) }
+            .filter { (_, w) -> !w.asleep && "home" !in w.place.tags }
+            .groupBy({ it.second.place }, { it.first })
+            .filterValues { it.size >= 2 }.toList()
+    }
+
+    /** Joins a gathering: the open group scene for the same people if there is one from today, else a new one. */
+    fun joinGathering(place: app.velthar.game.Place, people: List<Character>): String {
+        val ids = people.map { it.id }.toSet()
+        val names = people.joinToString(" & ") { it.name.substringBefore(' ') }
+        profile.stories.firstOrNull { it.tags.contains(GROUP_TAG) && it.companionIds.toSet() == ids && System.currentTimeMillis() - it.lastPlayed < 12 * 3_600_000L }
+            ?.let { return it.id }
+        val map = Life.mapOf(people.first())
+        val s = Story(title = "${place.name} · $names", worldId = if (map.id == "velthar") "velthar" else "frei", genre = tr("Alltag", "Slice of life"),
+            companionIds = people.map { it.id }, tags = listOf(GROUP_TAG),
+            hook = "GRUPPENCHAT, kein Abenteuer-Plot: $names sind gerade ${place.atPrompt} (${map.name}) und reden miteinander, als der Spieler dazukommt. " +
+                "Zeig die Gruppendynamik: sie reden auch untereinander, necken, lästern, sind sich uneins, jeder nach eigenem Charakter und eigener Bindung zum Spieler. " +
+                "Wer keine Lust mehr hat, geht; zerfällt die Runde, endet die Szene natürlich.")
+        createStory(s)
+        storyAction(s.id, tr("*Ich komme ${place.atPrompt} dazu und setze mich zu euch.*", "*I join you ${place.at} and sit down.*"), charge = false)
+        return s.id
+    }
+
+    /**
      * What the reply said happened during the pause goes into the life log – for this character and for everyone
      * they met, so Brann knows about the evening at the tavern when you talk to him next. Keyed by [at] (the
      * message it answers): "another answer" replaces the entry instead of adding a second one.

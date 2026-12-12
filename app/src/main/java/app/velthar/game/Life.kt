@@ -382,7 +382,7 @@ object Life {
             "Antworte von dort aus und lass die Zeit spürbar sein: erwähne beiläufig etwas Konkretes, das inzwischen passiert ist. " +
             "Knüpft der Spieler direkt an die alte Szene an, reagiere glaubwürdig darauf (z. B. ist $name längst woanders, hat gewartet und ist ungeduldig geworden, oder holt den Spieler dort ab) – " +
             "tu nicht so, als sei keine Zeit vergangen. " +
-            "Hänge außerdem <lived>EIN Satz in der dritten Person: was $name in der Zwischenzeit wirklich erlebt hat (Ort, Ereignis, ggf. mit wem)</lived> an – genau das, was du andeutest, damit es sich gemerkt wird."
+            "Hänge außerdem <lived>EIN Satz in der dritten Person: was $name in der Zwischenzeit wirklich erlebt hat (Ort, Ereignis, ggf. mit wem; gern mit einer kleinen alltäglichen Sünde: genascht, geflunkert, gelästert, verschlafen)</lived> an – genau das, was du andeutest, damit es sich gemerkt wird."
         return Pause(note, r, met, cur)
     }
 

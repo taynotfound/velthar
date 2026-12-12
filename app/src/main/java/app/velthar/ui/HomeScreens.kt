@@ -168,6 +168,17 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             ContinueCard(MaterialShapes.Clover4Leaf, "📖", st.title, hook.ifBlank { st.state.location.ifBlank { st.genre } }, cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Play(st.id)) }
         }
 
+        // Group chats pop up when companions happen to meet on the map, and vanish once they part.
+        val now = rememberNow()
+        val groups = remember(now, p.characters, p.chats) { vm.gatherings(now) }
+        groups.take(2).forEach { (place, people) ->
+            val names = people.joinToString(" & ") { it.name.substringBefore(' ') }
+            ContinueCard(MaterialShapes.Clover4Leaf, place.emoji, tr("$names · ${place.at}", "$names · ${place.at}"),
+                tr("Sie sind gerade zusammen – setz dich dazu.", "They're together right now – join them."), cs.primaryContainer, cs.onPrimaryContainer) {
+                go(Screen.Play(vm.joinGathering(place, people)))
+            }
+        }
+
         if (vm.dailyQuestionsPending) {
             AttentionCard(Icons.Default.QuestionAnswer, tr("2 Tagesfragen warten", "2 daily questions waiting"), tr("Eine Minute, +20 Münzen.", "One minute, +20 coins."), cs.primaryContainer, cs.onPrimaryContainer) { showDaily = true }
         }

@@ -189,3 +189,6 @@ object Origins {
         isPartner = c.isPartner || RELATIONS.firstOrNull { it.de == "Partner*in" }?.let { relation == it.de || relation == it.en } == true,
     )
 }
+
+/** Tag of a group chat that popped up on the map (companions met somewhere; you joined). */
+const val GROUP_TAG = "gruppe"

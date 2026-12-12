@@ -49,6 +49,9 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 ### A life of their own & the map
 - Every character has a fixed **daily routine**: work, going out, sleep, meeting friends. The **map** shows live where everyone is. There are three maps: Velthar (border town), Halvern (the city) and Aschezeit (settlement).
 - **Friendships among themselves (`game/Bonds.kt`):** when two companions' paths cross on the map, their bond grows. Similar, warm characters become friends; opposites cool off or become rivals. Friends tell each other what they know about you ("Juna told me you hate ships"). Every character knows its friends and rivals and can talk about them; the character card lists them under **Friendships**. Rule-based, no extra AI call.
+- **Overheard:** when two companions meet, a helper call writes their short conversation (4–6 lines, in character). It shows on the home screen under "Among them", and both remember it, so they can bring it up with you. At most one every six hours.
+- **Drama:** a companion gets pointed about it when you spend a lot of time with someone it can't stand, defends its friends when you talk badly about them, and bristles when a rival comes up.
+- **The Velthar Gazette:** the week in town on the home screen – new friendships and falling-outs, who was seen together, overheard talks, adventures, and what people say about you. Put together from stored data, no AI call.
 - **Play a scene somewhere** ("we're on the ship") and the character shows up there on the map, not at its scheduled place.
 - **"Things happened without you":** if you were away for a while, companions tell you what they did, small everyday sins included (snacked, fibbed, overslept).
 - **Group chats pop up:** when two companions happen to be at the same place, the home screen says "They're together right now – join them". The group has its own dynamic: they tease and gossip. It breaks up when their schedules part, and disappears after two days without a visit.
@@ -65,7 +68,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 
 ### Everyday app life
 - **Home screen:** greeting, coins, free messages, level, streak, "continue", groups that popped up, daily questions. **Pip** the owl explains whatever you tap.
-- **Daily questions** (+20 coins): one about you, one about the game world. Answers feed into every character.
+- **Daily questions** (+20 coins): one about you, one about the game world. Every other day the first one is a profile question you haven't answered yet, so the first start needs only 8 short pages. Answers feed into every character.
 - **Coins:** 40 free messages a day, then 2 coins per message. Coins come from logging in, streaks, daily questions, lessons and gifts from companions. There is no real money.
 - **Multiple saves** (Profile → Saves; deleting asks first), PIN lock, German/English, an alarm clock with a companion's voice.
 
@@ -117,7 +120,7 @@ Before downloading, the app asks about the network: Wi-Fi only, mobile too, or l
 
 - **Task routing:** main replies go to the cloud. Summaries and helpers run on the phone where possible.
 - **Rolling summary:** each request carries a summary plus the last 10 messages, so it stays small however long the chat gets.
-- **Long-term memory by search (`ai/Recall.kt`):** before each reply the phone searches everything that is no longer sent: older chat turns, memories and the companion's own life. The 2–3 best-fitting moments go along as a note, with a time label ("3 weeks ago"). Mention the ship today, and Ysolde remembers your brother drowned. The search runs offline in a few milliseconds: BM25 with German stemming. Only words that appear in at most a tenth of the chat count, so "tavern" doesn't trigger something every time. A neural embedding model can be swapped in later; there is no small on-device model that handles German well yet.
+- **Long-term memory by search (`ai/Recall.kt`):** before each reply the phone searches everything that is no longer sent: older chat turns, memories and the companion's own life. The 2–3 best-fitting moments go along as a note, with a time label ("3 weeks ago"). Mention the ship today, and Ysolde remembers your brother drowned. The search runs offline in a few milliseconds: BM25 with German stemming. Only words that appear in at most a tenth of the chat count, so "tavern" doesn't trigger something every time. On top of that, a meaning search (`ai/Embeddings.kt`) finds paraphrases: "boat" also finds the turn about the ship. The Velthar server turns texts into vectors (Gemini embeddings, 768 numbers); the phone caches them, so each old message is sent only once. It only runs while the Velthar server is switched on, and the word search keeps working offline. Group chats and stories use the same memory.
 - **Compact prompt:** the fixed part of the companion prompt stays under 13,000 characters. A test fails if it grows. State is sent only as changes. Claude caches the fixed part.
 - **Library by search, not in the prompt:** before each reply the server searches (BM25) for the book passages that best fit the message. Only good hits go into the prompt.
 
@@ -153,7 +156,7 @@ server/                  Velthar API (Node 22): AI proxy, library, community, up
 # Android SDK (platforms;android-37.0, build-tools;36.0.0) · Gradle 9, AGP 9.5, Kotlin 2.4
 export ANDROID_HOME=$HOME/Android/Sdk
 ./gradlew assembleDebug          # → app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest      # ~220 unit tests + screenshots (Roborazzi)
+./gradlew testDebugUnitTest      # ~230 unit tests + screenshots (Roborazzi)
 ```
 
 **Live tests of the role-play AI** against the real server: boundaries, logic, flirting, romance, jailbreaks, long-term memory. They don't run in CI because they cost quota. Reports land in `app/build/live-ai/`.

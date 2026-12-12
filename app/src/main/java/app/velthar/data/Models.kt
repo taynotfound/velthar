@@ -119,7 +119,24 @@ data class Bond(
     val place: String = "",                // where they last met ("🍺 Taverne")
     val lastMet: Long = 0,
     val heard: List<String> = emptyList(), // what this friend told them about the player
+    val friendsSince: Long = 0,            // when they became friends (for the weekly gazette)
+    val rivalsSince: Long = 0,             // when they became rivals
 )
+
+/** A conversation two companions had without the player – written by the helper model, read on the home screen. */
+@Serializable
+data class Talk(
+    val a: String,                         // character ids
+    val b: String,
+    val place: String,
+    val time: Long,
+    val topic: String = "",
+    val lines: List<TalkLine> = emptyList(),
+    val seen: Boolean = false,
+)
+
+@Serializable
+data class TalkLine(val who: String, val text: String)
 
 /**
  * A song a musician companion composed. Only the recipe is stored – the 8-bit audio is rendered from it on
@@ -309,7 +326,8 @@ data class Profile(
     val xp: Int = 0,
     val freeMessagesLeft: Int = DAILY_FREE_MESSAGES,
     val lastLoginDay: Long = 0,
-    val bondsAt: Long = 0,                 // meetings between companions are counted up to here
+    val bondsAt: Long = 0,
+    val talks: List<Talk> = emptyList(),   // overheard conversations among companions (newest last)                 // meetings between companions are counted up to here
     val dailyAnswered: Long = 0,
     val prefs: Preferences = Preferences(),
     val filters: Filters = Filters(),

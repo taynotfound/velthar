@@ -36,6 +36,11 @@ const CFG = {
   geminiFallbackModel: env('GEMINI_FALLBACK_MODEL', ''),    // tried when GEMINI_MODEL's free quota is used up
   geminiUrl: env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
   // Thinking makes Gemini Flash take 30–50 s for a chat line; "none" turns it off (retried without it if refused).
+  // Embeddings for the app's long-term memory search (Recall): Gemini's free embedding model, cut to embedDim.
+  geminiEmbedUrl: env('GEMINI_EMBED_URL', env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions').replace(/chat\/completions$/, 'embeddings')),
+  embedModel: env('EMBED_MODEL', 'gemini-embedding-001'),
+  embedDim: +env('EMBED_DIM', '768'),
+  dailyEmbed: +env('DAILY_EMBED_LIMIT', '400'),             // embedding requests per device per day (up to 100 texts each)
   geminiReasoning: env('GEMINI_REASONING', 'none'),
   // Free OpenRouter models often wait in a queue: after this long Gemini is asked too, the first good reply wins.
   hedgeMs: +env('HEDGE_MS', '4000'),
@@ -50,7 +55,7 @@ const CFG = {
   adminToken: env('ADMIN_TOKEN', ''),
   dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
   dailyImages: +env('DAILY_IMAGE_LIMIT', '20'),
-  perMinute: +env('PER_MINUTE_LIMIT', '30'),                // per IP
+  perMinute: +env('PER_MINUTE_LIMIT', '60'),                // per IP; one chat turn can take 3–4 calls (author, style, summary)
   dailyPublish: +env('DAILY_PUBLISH_LIMIT', '5'),
   hideAfterReports: +env('HIDE_AFTER_REPORTS', '3'),
   salt: env('HASH_SALT', ''),
@@ -194,6 +199,39 @@ async function gemini(body) {
     if (f && f.status === 200) return f;
   }
   return r;
+}
+
+/**
+ * POST /v1/embeddings {input: [strings]} → {data: [{index, embedding}]}. Vectors are cut to embedDim and
+ * re-normalised (the model is trained for that), so the phone stores 768 numbers per memory, not 3072.
+ * Not counted against the per-minute chat limit: the app sends at most one before each chat reply.
+ */
+async function embeddings(req, res) {
+  if (!CFG.geminiKey) return err(res, 503, 'Embeddings are not configured on this server', 'no_key');
+  const device = deviceOf(req);
+  if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
+  const body = await readBody(req, 512 * 1024);
+  const input = Array.isArray(body.input) ? body.input : [];
+  if (!input.length || input.length > 100 || input.some(s => typeof s !== 'string' || !s.trim() || s.length > 2000))
+    return err(res, 400, 'input: 1–100 non-empty strings, up to 2000 chars each');
+  if (!count('emb:' + device, CFG.dailyEmbed)) return err(res, 429, 'Daily embedding limit reached', 'rate_day');
+  const r = await fetch(CFG.geminiEmbedUrl, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + CFG.geminiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: CFG.embedModel, input }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!r.ok) return err(res, r.status === 429 ? 429 : 502, 'Embedding upstream ' + r.status, r.status === 429 ? 'rate_upstream' : 'upstream');
+  const j = await r.json();
+  const dim = [256, 768, 1536].includes(body.dimensions) ? body.dimensions : CFG.embedDim;
+  const shrink = v => {
+    const cut = v.slice(0, dim);
+    const n = Math.hypot(...cut) || 1;
+    return cut.map(x => Math.round(x / n * 1e4) / 1e4);
+  };
+  const data = (j.data || []).map((d, i) => ({ index: d.index ?? i, embedding: shrink(d.embedding || []) }));
+  if (data.length !== input.length) return err(res, 502, 'Embedding upstream returned ' + data.length + ' of ' + input.length);
+  send(res, 200, { object: 'list', model: 'velthar-embed', dim, data });
 }
 
 async function pollinations(body) {
@@ -621,6 +659,7 @@ const server = http.createServer(async (req, res) => {
     if (parts[0] !== 'v1') return err(res, 404, 'Not found');
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
+    if (a === 'embeddings' && req.method === 'POST') return await embeddings(req, res);
     if (a === 'models' && req.method === 'GET') return send(res, 200, { object: 'list', data: [{ id: 'velthar' }, { id: 'velthar-helper' }] });
     if (a === 'characters') {
       if (!b && req.method === 'GET') return list(req, res, url);

@@ -9,8 +9,8 @@ import kotlin.math.ln
  * searched (BM25 over stemmed words, on the phone, offline, a few ms) against everything older – conversation
  * turns, memories, the life log – and the two or three best matches go into the turn as background.
  *
- * shortcut: word search, no neural embeddings – there is no small on-device embedder that handles German well;
- * swap [score] for embeddings (server or on-device) if recall misses too many paraphrases.
+ * Word search runs offline; meaning search (Embeddings, via the Velthar server) adds paraphrases on top when the
+ * server is switched on.
  */
 object Recall {
     data class Doc(val text: String, val time: Long, val kind: String = "chat")
@@ -101,9 +101,10 @@ object Recall {
     }
 
     /** Prompt note with what fits the current message from long ago, or "". */
-    fun note(query: String, docs: List<Doc>, now: Long = System.currentTimeMillis(), header: String = "FRÜHER ZWISCHEN EUCH"): String {
-        if (docs.size < 3 || terms(query).isEmpty()) return ""
-        val hits = best(query, docs)
+    fun note(query: String, docs: List<Doc>, now: Long = System.currentTimeMillis(), header: String = "FRÜHER ZWISCHEN EUCH", also: List<Doc> = emptyList()): String {
+        if (docs.size < 3) return ""
+        // Word hits first, then what the meaning search found (Embeddings) – "Boot" finds the turn about the ship.
+        val hits = ((if (terms(query).isEmpty()) emptyList() else best(query, docs)) + also).distinct().take(3)
         if (hits.isEmpty()) return ""
         return " | $header (ältere Momente, die zum Thema passen – darauf darfst du dich beziehen, wenn es natürlich passt, " +
             "nicht wörtlich wiederholen, nichts dazuerfinden; was der Spieler über sich sagte, gilt für IHN, nicht für dich): " +

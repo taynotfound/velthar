@@ -197,7 +197,7 @@ object OutputParser {
         s = s.replace(Regex("<song>.*?</song>", RegexOption.DOT_MATCHES_ALL), "")
         val ideas = Regex("<ideas>(.*?)</ideas>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)
             ?.split('|', '\n')?.map { it.trim().trim('-', '"', '„', '“', ' ').removePrefix("1.").removePrefix("2.").removePrefix("3.").trim() }
-            ?.filter { it.isNotEmpty() && it.length <= 80 }?.distinct()?.take(3).orEmpty()
+            ?.filter { it.isNotEmpty() && it.length <= 80 && (it.length >= 4 || it.any { c -> c in ".!?*…" }) }?.distinct()?.take(3).orEmpty()   // "Ent": a cut-off fragment, not an idea
         s = s.replace(Regex("<ideas>.*?</ideas>", RegexOption.DOT_MATCHES_ALL), "")
         val facts = Regex("<fact>(.*?)</fact>", RegexOption.DOT_MATCHES_ALL).findAll(s).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.toList()
         s = s.replace(Regex("<(milestone|fact)>.*?</\\1>", RegexOption.DOT_MATCHES_ALL), "")

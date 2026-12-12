@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.velthar.ai.*
 import app.velthar.data.*
+import app.velthar.ai.Embeddings
 import app.velthar.game.Morality
 import app.velthar.game.Skills
 import app.velthar.game.VillageGenerator
@@ -146,7 +147,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun flush() { saveJob?.cancel(); store.save(data) }
     override fun onCleared() { flush(); super.onCleared() }
     fun updateSettings(f: (AppSettings) -> AppSettings) = commit(data.copy(settings = f(data.settings)))
-    fun setLanguage(en: Boolean) { Lang.en = en; updateSettings { it.copy(language = if (en) "en" else "de") } }
+    fun setLanguage(en: Boolean) {
+        // Template characters switch language with the app (names, taglines, descriptions) unless the player edited them.
+        if (Lang.en != en) {
+            val was = profile.characters.mapNotNull { c -> Templates.companion(c.fromTemplate)?.let { c.id to it } }.toMap()
+            Lang.en = en
+            updateProfile { p -> p.copy(characters = p.characters.map { c ->
+                val w = was[c.id]; val n = Templates.companion(c.fromTemplate)
+                if (w != null && n != null) Templates.relocalize(c, w, n) else c }) }
+        }
+        Lang.en = en; updateSettings { it.copy(language = if (en) "en" else "de") }
+    }
     fun updateProfile(f: (Profile) -> Profile) {
         val p = f(profile)
         commit(data.copy(profiles = data.profiles.map { if (it.id == p.id) p else it }, activeProfileId = p.id))
@@ -194,16 +205,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val since = maxOf(p.bondsAt, now - 24 * 3_600_000L)
         val people = p.characters.filter { !it.isPlayer && !it.dead && it.kindOf != app.velthar.data.Kind.PET }.associateBy { it.id }.toMutableMap()
         val seen = mutableSetOf<String>()
+        var latest: Triple<String, String, Pair<String, Long>>? = null
         people.values.toList().forEach { c ->
             Life.meetings(c, people.values.toList(), Life.route(c, since, now), max = 4).filter { it.time > p.bondsAt }.forEach { m ->
                 val key = listOf(c.id, m.other.id).sorted().joinToString("|") + m.time / 3_600_000L
                 if (!seen.add(key)) return@forEach
                 val (a, b) = app.velthar.game.Bonds.meet(people.getValue(c.id), people.getValue(m.other.id), m.place.label, m.time)
                 people[a.id] = a; people[b.id] = b
+                if (m.time > (latest?.third?.second ?: 0L)) latest = Triple(a.id, b.id, m.place.label to m.time)
             }
         }
         updateProfile { pr -> pr.copy(bondsAt = now, characters = pr.characters.map { people[it.id]?.let { u -> it.copy(bonds = u.bonds) } ?: it }) }
+        latest?.let { (a, b, at) -> overhear(a, b, at.first, at.second) }
     }
+
+    /** What two companions said when they met (one helper call, at most every few hours); on failure nothing happens. */
+    private fun overhear(aId: String, bId: String, place: String, time: Long) {
+        if (time - (profile.talks.lastOrNull()?.time ?: 0L) < app.velthar.ai.Overheard.MIN_GAP_MS) return
+        val a = character(aId) ?: return; val b = character(bId) ?: return
+        val ab = a.bonds.firstOrNull { it.id == b.id } ?: return; val ba = b.bonds.firstOrNull { it.id == a.id } ?: return
+        viewModelScope.launch {
+            val (topic, lines) = try {
+                jsonTask(Role.HELPER, app.velthar.ai.Overheard.system(a, b, ab, ba, place, Prompts.nameOf(profile, playerCharacter) ?: tr("der Spieler", "the player"), profile.filters),
+                    tr("Was sagen sie?", "What do they say?"), 900) { raw -> app.velthar.ai.Overheard.parse(stripReasoning(raw), a, b) ?: error("no talk") }
+            } catch (e: Exception) { return@launch }
+            // Both remember the talk, so they can bring it up with the player ("Brann und ich haben über dich geredet …").
+            val entry = { me: Character, other: Character -> LifeEntry(time, place, tr("Mit ${other.name.substringBefore(' ')} geredet: $topic", "Talked with ${other.name.substringBefore(' ')}: $topic"), me.name.substringBefore(' '), listOf(other.name)) }
+            updateProfile { p -> p.copy(
+                talks = (p.talks + Talk(aId, bId, place, time, topic, lines)).takeLast(app.velthar.ai.Overheard.KEEP),
+                characters = p.characters.map { c -> when (c.id) {
+                    aId -> c.copy(lifeLog = (c.lifeLog + entry(c, b)).takeLast(30))
+                    bId -> c.copy(lifeLog = (c.lifeLog + entry(c, a)).takeLast(30))
+                    else -> c
+                } },
+            ) }
+        }
+    }
+    /** Player messages per character id in the last 48 h – who the player spends time with. */
+    private fun recentPlayerMessages(now: Long = System.currentTimeMillis()) =
+        profile.chats.associate { ch -> ch.characterId to ch.messages.count { it.role == "user" && now - it.time < 48 * 3_600_000L } }
+    fun markTalkSeen(t: Talk) = updateProfile { p -> p.copy(talks = p.talks.map { if (it == t) it.copy(seen = true) else it }) }
 
     private fun dailyLogin() {
         val t = today()
@@ -282,16 +323,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The first question is about the player as a person (its answer becomes a life note), the second about the world. */
     fun dailyQuestions(): Pair<String, String> {
         val t = today().toInt()
-        return Prompts.dailyLifeQuestion(profile, t) to Prompts.DAILY_RPG_QUESTIONS[t % Prompts.DAILY_RPG_QUESTIONS.size]
+        return (openProfileQuestion(t) ?: Prompts.dailyLifeQuestion(profile, t)) to Prompts.DAILY_RPG_QUESTIONS[t % Prompts.DAILY_RPG_QUESTIONS.size]
     }
+    /** Every other day one of the profile questions nobody answered yet – they used to be 13 onboarding pages. */
+    private fun openProfileQuestion(day: Int) =
+        if (day % 2 == 1) Prompts.ONBOARDING_QUESTIONS.firstOrNull { profile.prefs.answers[it].isNullOrBlank() } else null
     fun answerDaily(a1: String, a2: String) {
-        val (_, q2) = dailyQuestions()
+        val (q1, q2) = dailyQuestions()
+        val profileQ = q1 in Prompts.ONBOARDING_QUESTIONS
         updateProfile {
             it.copy(
                 dailyAnswered = today(), coins = it.coins + 20, xp = it.xp + 10,
                 prefs = it.prefs.copy(
-                    answers = it.prefs.answers + mapOf(q2 to a2).filterValues { v -> v.isNotBlank() },
-                    lifeNotes = (it.prefs.lifeNotes + a1.trim()).filter { n -> n.isNotBlank() }.takeLast(10),
+                    answers = it.prefs.answers + mapOf(q2 to a2).filterValues { v -> v.isNotBlank() } +
+                        (if (profileQ && a1.isNotBlank()) mapOf(q1 to a1.trim()) else emptyMap()),
+                    lifeNotes = if (profileQ) it.prefs.lifeNotes else (it.prefs.lifeNotes + a1.trim()).filter { n -> n.isNotBlank() }.takeLast(10),
                 ),
             )
         }
@@ -1255,7 +1301,10 @@ ${Prompts.contentRules(profile.filters)}
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
                 val start = ContextWindow.windowStart(history.size, summarized, historyWindow)
-                app.velthar.ai.Recall.note(query, app.velthar.ai.Recall.turns(history, start) { if (it.role == "user") "Spieler" else it.speaker ?: speaker } + extra, header = header)
+                val docs = app.velthar.ai.Recall.turns(history, start) { if (it.role == "user") "Spieler" else it.speaker ?: speaker } + extra
+                // Meaning search only goes through our server if the player hasn't switched it off.
+                val also = if (providerConfig("velthar").enabled) app.velthar.ai.Embeddings.similar(query, docs) else emptyList()
+                app.velthar.ai.Recall.note(query, docs, header = header, also = also)
             }.getOrDefault("")
         }
 
@@ -1275,12 +1324,13 @@ ${Prompts.contentRules(profile.filters)}
                 val (pause, pauseAt) = lifePause(c, history, nudge != null)
                 val lib = if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
                 val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
+                val drama = if (nudge == null) app.velthar.game.Bonds.drama(c, userText, recentPlayerMessages()) else ""
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
                 // plus a note when the message claims things that aren't there.
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + recall + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + recall + drama + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1498,7 +1548,9 @@ ${Prompts.contentRules(profile.filters)}
                 // The model needs to know who said what: speaker names go into the transcript.
                 val transcript = ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }
                     .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
-                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, Prompts.safetyNote(text, profile.filters.safeword).ifBlank { null }), transcript, maxTokens)
+                // Long-term memory works around the fire too: older rounds of this group, recalled by the current line.
+                val recall = if (isSafety(text)) "" else recallNote(history, g.summarizedCount, text, members.first().name, header = "FRÜHER IN DIESER RUNDE")
+                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + recall).ifBlank { null }), transcript, maxTokens)
                 val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name)
                 noteProvider()
                 val now = System.currentTimeMillis()
@@ -1978,6 +2030,7 @@ ${Prompts.contentRules(profile.filters)}
         // Install id for the server (random, not personal).
         if (data.settings.deviceId.isBlank()) updateSettings { it.copy(deviceId = java.util.UUID.randomUUID().toString()) }
         VeltharApi.deviceId = data.settings.deviceId
+        Embeddings.file = java.io.File(app.filesDir, "embeddings.bin")
         // Quietly look for a new version on start (at most hourly); a popup shows when there is one.
         if (data.settings.autoUpdateCheck && System.currentTimeMillis() - data.settings.lastUpdateCheck > 3_600_000L) checkForUpdate(manual = false)
         SfxPlayer.enabled = data.settings.sfx

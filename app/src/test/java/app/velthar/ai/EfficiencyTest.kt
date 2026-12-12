@@ -100,6 +100,19 @@ class EfficiencyTest {
         ProviderRouter.cooldowns.clear()
     }
 
+    /** A per-minute "slow down" is waited out once, not shown as an error. */
+    @Test fun shortRateLimitIsWaitedOutOnce() = runBlocking {
+        ProviderRouter.cooldowns.clear()
+        val server = object : LlmProvider {
+            override val id = "srv"; override val label = id; var calls = 0
+            override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String {
+                if (calls++ == 0) throw LlmException("429 slow down", retryable = true, cooldownMs = 20_000, waitMs = 10); return "ok"
+            }
+        }
+        assertEquals("ok", ProviderRouter(listOf(server), fallback = true).complete("s", emptyList()))
+        ProviderRouter.cooldowns.clear()
+    }
+
     @Test fun nonRetryableErrorStops() = runBlocking {
         ProviderRouter.cooldowns.clear()
         val r = ProviderRouter(listOf(Fake("a", LlmException("bad", retryable = false)), Fake("b")), fallback = true)

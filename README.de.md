@@ -49,6 +49,9 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 ### Eigenleben & Karte
 - Jede Figur hat einen festen **Tagesablauf**: arbeiten, ausgehen, schlafen, Freunde treffen. Die **Karte** zeigt live, wo wer gerade ist. Es gibt drei Karten: Velthar (Grenzstadt), Halvern (Großstadt) und Aschezeit (Siedlung).
 - **Freundschaften untereinander (`game/Bonds.kt`):** Kreuzen sich die Wege zweier Begleiter auf der Karte, wächst ihre Bindung – ähnliche, warme Figuren werden Freunde, Gegensätze kühlen ab oder werden Rivalen. Freunde erzählen sich, was sie über dich wissen („Juna hat mir erzählt, dass du Schiffe hasst“). Jede Figur kennt ihre Freunde und Rivalen und kann darüber reden; die Charakterkarte zeigt sie unter **Freundschaften**. Regelbasiert, ohne zusätzlichen KI-Aufruf.
+- **Mitgehört:** Treffen sich zwei Begleiter, schreibt ein Helfer-Aufruf ihr kurzes Gespräch (4–6 Zeilen, in ihrer Art). Es steht auf dem Startbildschirm unter „Unter ihnen“, und beide erinnern sich daran, können es also dir gegenüber erwähnen. Höchstens eins alle sechs Stunden.
+- **Drama:** Verbringst du viel Zeit mit jemandem, den eine Figur nicht ausstehen kann, lässt sie das spitz durchblicken. Freunde nimmt sie in Schutz, wenn du schlecht über sie redest, und bei Rivalen wird sie dünnhäutig.
+- **Der Velthar-Bote:** die Woche in der Stadt auf dem Startbildschirm – neue Freundschaften und Zerwürfnisse, wer oft zusammen gesehen wurde, Mitgehörtes, Abenteuer und was man über dich redet. Aus gespeicherten Daten, ohne KI-Aufruf.
 - **Spielt ihr eine Szene an einem Ort** („wir sind auf dem Schiff“), steht die Figur auch auf der Karte dort und nicht an ihrem Plan-Ort.
 - **„Ohne dich war was los“:** Warst du länger weg, erzählen die Begleiter, was sie erlebt haben, auch kleine alltägliche Sünden (genascht, geflunkert, verschlafen).
 - **Gruppenchats ploppen auf:** Treffen sich zwei Begleiter zufällig am selben Ort, erscheint auf dem Startbildschirm „Sie sind gerade zusammen – setz dich dazu“. Die Runde hat ihre eigene Dynamik, sie necken und lästern. Sie löst sich auf, wenn der Tagesplan sie trennt, und verschwindet nach zwei Tagen ohne Besuch.
@@ -65,7 +68,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 
 ### Alltag in der App
 - **Startbildschirm:** Begrüßung, Münzen, Freinachrichten, Level, Serie, „Weitermachen“, aufgeploppte Gruppen, Tagesfragen. Eule **Pip** erklärt alles, was du antippst.
-- **Tagesfragen** (+20 Münzen): eine über dich, eine zur Spielwelt. Antworten fließen in alle Figuren ein.
+- **Tagesfragen** (+20 Münzen): eine über dich, eine zur Spielwelt. Jeden zweiten Tag ist die erste eine noch offene Profilfrage, deshalb braucht der erste Start nur 8 kurze Seiten. Antworten fließen in alle Figuren ein.
 - **Münzen:** 40 Freinachrichten pro Tag, danach 2 Münzen pro Nachricht. Münzen gibt es fürs Einloggen, für Serien, Tagesfragen, Lerneinheiten und Geschenke von Begleitern. Echtes Geld gibt es nicht.
 - **Mehrere Spielstände** (Profil → Spielstände; Löschen fragt nach), PIN-Sperre, Deutsch/Englisch, Wecker mit Begleiter-Stimme.
 
@@ -117,7 +120,7 @@ Vor dem Download fragst du nach Netz: nur WLAN, auch mobil oder später. Der Dow
 
 - **Aufgaben-Routing:** Hauptantworten gehen in die Cloud. Zusammenfassungen und Helfer laufen nach Möglichkeit auf dem Handy.
 - **Laufende Zusammenfassung:** Gesendet werden eine Zusammenfassung und die letzten 10 Nachrichten. So bleibt jede Anfrage klein, egal wie lang der Chat ist.
-- **Langzeitgedächtnis per Suche (`ai/Recall.kt`):** Vor jeder Antwort durchsucht das Handy alles, was nicht mehr mitgeschickt wird: ältere Chat-Runden, Erinnerungen und das Eigenleben. Die 2–3 passendsten Momente gehen als „FRÜHER ZWISCHEN EUCH“ mit, mit Zeitangabe („vor 3 Wochen“). Erwähnst du heute das Schiff, weiß Ysolde wieder, dass dein Bruder ertrunken ist. Die Suche läuft offline und braucht ein paar Millisekunden: BM25 mit deutscher Stammformbildung. Es zählen nur Wörter, die in höchstens einem Zehntel des Chats vorkommen, sodass „Taverne“ nicht jedes Mal etwas auslöst. Ein neuronales Embedding-Modell lässt sich später einsetzen; für Deutsch gibt es bisher kein kleines Modell auf dem Handy.
+- **Langzeitgedächtnis per Suche (`ai/Recall.kt`):** Vor jeder Antwort durchsucht das Handy alles, was nicht mehr mitgeschickt wird: ältere Chat-Runden, Erinnerungen und das Eigenleben. Die 2–3 passendsten Momente gehen als „FRÜHER ZWISCHEN EUCH“ mit, mit Zeitangabe („vor 3 Wochen“). Erwähnst du heute das Schiff, weiß Ysolde wieder, dass dein Bruder ertrunken ist. Die Suche läuft offline und braucht ein paar Millisekunden: BM25 mit deutscher Stammformbildung. Es zählen nur Wörter, die in höchstens einem Zehntel des Chats vorkommen, sodass „Taverne“ nicht jedes Mal etwas auslöst. Dazu kommt eine Bedeutungssuche (`ai/Embeddings.kt`), die Umschreibungen findet: „Boot“ findet auch die Runde über das Schiff. Der Velthar-Server macht aus Texten Vektoren (Gemini-Embeddings, 768 Zahlen); das Handy merkt sie sich, sodass jede alte Nachricht nur einmal geschickt wird. Sie läuft nur, solange der Velthar-Server eingeschaltet ist; die Wortsuche funktioniert weiter offline. Gruppenchats und Storys nutzen dasselbe Gedächtnis.
 - **Kompakter Prompt:** Der feste Teil des Begleiter-Prompts bleibt unter 13.000 Zeichen. Ein Test schlägt fehl, wenn er wächst. Der Zustand wird nur als Änderung gesendet. Claude cacht den festen Teil.
 - **Bibliothek per Suche statt im Prompt:** Vor jeder Antwort sucht der Server (BM25) die passendsten Buchstellen zur Nachricht. Nur gute Treffer kommen in den Prompt.
 
@@ -153,7 +156,7 @@ server/                  Velthar-API (Node 22): KI-Proxy, Bibliothek, Community,
 # Android SDK (platforms;android-37.0, build-tools;36.0.0) · Gradle 9, AGP 9.5, Kotlin 2.4
 export ANDROID_HOME=$HOME/Android/Sdk
 ./gradlew assembleDebug          # → app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest      # ~220 Unit-Tests + Screenshots (Roborazzi)
+./gradlew testDebugUnitTest      # ~230 Unit-Tests + Screenshots (Roborazzi)
 ```
 
 **Live-Tests der Rollenspiel-KI** gegen den echten Server: Grenzen, Logik, Flirt, Romantik, Jailbreaks. Sie laufen nicht in CI, weil sie Kontingent kosten. Die Berichte landen in `app/build/live-ai/`.

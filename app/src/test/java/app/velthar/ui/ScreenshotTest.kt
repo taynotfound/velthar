@@ -39,12 +39,12 @@ class ScreenshotTest {
     }
 
     @Test fun welcome() = shot("01_welcome", 0)
-    @Test fun device() = shot("02_device", 2)
-    @Test fun ai() = shot("03_ai", 3)
-    @Test fun question() = shot("04_question", 9)
-    @Test fun filters() = shot("05_filters", 21)
-    @Test fun notifications() = shot("06_notify", 22)
-    @Test fun done() = shot("06b_done_confetti", 23, advance = 700)
+    @Test fun device() = shot("02_device", 1)
+    @Test fun ai() = shot("03_ai", 2)
+    @Test fun player() = shot("04_player", 3)
+    @Test fun filters() = shot("05_filters", 5)
+    @Test fun notifications() = shot("06_notify", 6)
+    @Test fun done() = shot("06b_done_confetti", 7, advance = 700)
     @Test fun experiences() = shot("04b_experiences", 5)
 
     @Test fun downloadDialog() {

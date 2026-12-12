@@ -13,6 +13,10 @@ let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
     const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
+    if (req.url === '/embed') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ data: body.input.map((s, index) => ({ index, embedding: Array.from({ length: 3072 }, (_, k) => (k === s.length % 8 ? 3 : 0) + (k < 8 ? 1 : 0)) })) }));
+    }
     const last = body.messages.at(-1)?.content;
     if (req.url === '/poll') {
       if (last === 'quota gone') { res.writeHead(402, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"no pollen"}}'); }
@@ -77,7 +81,7 @@ test.before(async () => {
   Object.assign(process.env, {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
-    GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`,
+    GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model:free',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
@@ -87,6 +91,20 @@ test.before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(() => { mock.close(); github.close(); require('../server.js').server.close(); });
+
+test('embeddings: cut to 768 dims, unit length, key stays on the server', async () => {
+  const r = await call('POST', '/v1/embeddings', { input: ['Schiff', 'Taverne'] });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.data.length, 2);
+  const v = r.json.data[0].embedding;
+  assert.equal(v.length, 768);
+  assert.ok(Math.abs(Math.hypot(...v) - 1) < 1e-3);
+  const sent = seen.findLast(s => s.url === '/embed');
+  assert.equal(sent.auth, 'Bearer gm-test');
+  assert.equal(sent.body.model, 'gemini-embedding-001');
+  assert.equal((await call('POST', '/v1/embeddings', { input: [] })).status, 400);
+  assert.equal((await call('POST', '/v1/embeddings', { input: ['x'] }, { 'Content-Type': 'application/json' })).status, 400);
+});
 
 test('health', async () => {
   const r = await call('GET', '/health');

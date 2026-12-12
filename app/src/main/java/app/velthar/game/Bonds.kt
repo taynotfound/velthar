@@ -52,8 +52,10 @@ object Bonds {
             val news = from.playerFacts.lastOrNull { f -> known.none { it.equals(f, true) } } ?: return bond.heard
             return (bond.heard + news).takeLast(MAX_HEARD)
         }
-        val newAb = ab.copy(name = b.name, score = score, met = ab.met + 1, place = place, lastMet = time, heard = gossip(b, a, ab))
-        val newBa = ba.copy(name = a.name, score = score, met = ba.met + 1, place = place, lastMet = time, heard = gossip(a, b, ba))
+        fun since(old: Long, was: Boolean, now: Boolean) = if (!now) 0L else if (was) old else time
+        fun mark(x: Bond) = x.copy(friendsSince = since(x.friendsSince, x.score >= 25, score >= 25), rivalsSince = since(x.rivalsSince, x.score <= -30, score <= -30))
+        val newAb = mark(ab).copy(name = b.name, score = score, met = ab.met + 1, place = place, lastMet = time, heard = gossip(b, a, ab))
+        val newBa = mark(ba).copy(name = a.name, score = score, met = ba.met + 1, place = place, lastMet = time, heard = gossip(a, b, ba))
         return a.copy(bonds = a.bonds.filter { it.id != b.id } + newAb) to b.copy(bonds = b.bonds.filter { it.id != a.id } + newBa)
     }
 
@@ -67,6 +69,26 @@ object Bonds {
             val heard = bs.flatMap { b -> b.heard.map { "von ${b.name.substringBefore(' ')}: $it" } }
             if (heard.isNotEmpty()) append("\n- Über den Spieler gehört (nicht von ihm selbst – darfst du verraten, woher du es weißt): " + heard.joinToString(" | "))
         }
+    }
+
+    /**
+     * Per-turn drama: jealous when the player spends a lot of time with someone this character can't stand, loyal when
+     * a friend comes up, prickly when a rival does. [recentWith] = player messages per character id in the last 48 h.
+     */
+    fun drama(c: Character, userText: String, recentWith: Map<String, Int>): String {
+        val words = app.velthar.ai.Recall.terms(userText).toSet()
+        fun named(b: Bond) = app.velthar.ai.Recall.terms(b.name.substringBefore(' ')).any { it in words }
+        val out = mutableListOf<String>()
+        c.bonds.forEach { b ->
+            val n = b.name.substringBefore(' ')
+            when {
+                b.score >= 25 && named(b) -> out += "$n und du seid ${label(b.score)}: redet der Spieler schlecht über $n, nimmst du $n in Schutz; redet er gut, freut es dich."
+                b.score < 0 && named(b) -> out += "Du und $n seid ${label(b.score)} – das darf man merken, wenn $n erwähnt wird."
+                b.score < 0 && (recentWith[b.id] ?: 0) >= 6 -> out += "Der Spieler hat zuletzt viel Zeit mit $n verbracht, mit dem/der du ${label(b.score)} bist. " +
+                    "Lass es höchstens einmal spitz durchscheinen, wenn es passt – nie besitzergreifend, keine Szene erzwingen."
+            }
+        }
+        return if (out.isEmpty()) "" else " | ANDERE BEGLEITER: " + out.take(2).joinToString(" ")
     }
 
     /** One line for the UI, e.g. "🤝 befreundet · 4× getroffen, zuletzt 🍺 Taverne". */

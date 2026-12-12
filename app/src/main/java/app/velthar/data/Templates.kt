@@ -667,4 +667,12 @@ object Templates {
     val GENERIC_GIFTS get() = listOf(tr("Getrocknete Blume", "Dried flower"), tr("Apfel", "Apple"), tr("Glatter Flussstein", "Smooth river stone"), tr("Honigkuchen", "Honey cake"), tr("Kleine Kerze", "Small candle"))
 
     fun companion(id: String?) = id?.let { i -> COMPANIONS.firstOrNull { it.id == i } }
+
+    /** A template character's texts in the other language – only what the player never changed ([was] = the old language's template). */
+    fun relocalize(c: Character, was: CompanionTemplate, now: CompanionTemplate) = c.copy(
+        name = if (c.name == was.name) now.name else c.name,
+        tagline = if (c.tagline == was.tagline) now.tagline else c.tagline,
+        outfit = if (c.outfit == was.outfit) now.outfit else c.outfit,
+        categories = c.categories.mapValues { (k, v) -> if (v == was.categories[k]) now.categories[k] ?: v else v },
+    )
 }

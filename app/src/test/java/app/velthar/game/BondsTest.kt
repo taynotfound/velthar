@@ -24,4 +24,37 @@ class BondsTest {
         assertTrue("${b.bonds.single().score}", b.bonds.single().score < 25)
         assertTrue(b.bonds.single().heard.isEmpty())
     }
+
+    @Test fun dramaFollowsTheBond() {
+        val brann = c("brann", 0).copy(bonds = listOf(app.velthar.data.Bond("juna", "Juna Weber", score = 40), app.velthar.data.Bond("vex", "Vex", score = -40)))
+        assertTrue(Bonds.drama(brann, "Juna ist echt nervig", emptyMap()).contains("in Schutz"))
+        assertTrue(Bonds.drama(brann, "Was hältst du von Vex?", emptyMap()).contains("Rivalen"))
+        assertTrue(Bonds.drama(brann, "Hallo", mapOf("vex" to 9)).contains("viel Zeit mit Vex"))
+        assertEquals("", Bonds.drama(brann, "Hallo", mapOf("vex" to 2)))
+    }
+
+    @Test fun friendshipDateIsKept() {
+        var a = c("juna", 8); var b = c("brann", 7)
+        repeat(15) { i -> val (x, y) = Bonds.meet(a, b, "Taverne", 1000L + i); a = x; b = y }
+        val since = a.bonds.single().friendsSince
+        assertTrue("$since", since in 1001L..1014L)                      // set when they crossed the line, then kept
+    }
+
+    @Test fun overheardNeedsTwoVoices() {
+        val a = c("juna", 5); val b = c("brann", 5)
+        val ok = app.velthar.ai.Overheard.parse("""{"topic":"Schiffe","lines":[{"who":"Juna","text":"Hallo."},{"who":"Brann","text":"Na?"},{"who":"Juna","text":"*grinst* Nichts."}]}""", a, b)
+        assertEquals(3, ok!!.second.size)
+        assertEquals("brann", ok.second[1].who)
+        assertNull(app.velthar.ai.Overheard.parse("""{"lines":[{"who":"Juna","text":"a b"},{"who":"Juna","text":"c d"},{"who":"Juna","text":"e f"}]}""", a, b))
+    }
+
+    @Test fun gazettePrintsTheWeek() {
+        val now = 100L * 86_400_000L
+        var a = c("juna", 8, listOf("hasst Schiffe")); var b = c("brann", 7)
+        repeat(15) { i -> val (x, y) = Bonds.meet(a, b, "Taverne", now - 86_400_000L + i); a = x; b = y }
+        val talk = app.velthar.data.Talk("juna", "brann", "Taverne", now - 1000, "Schiffe")
+        val items = Gazette.week(listOf(a, b), listOf(talk), now)
+        assertTrue(items.joinToString { it.title }, items.any { it.emoji == "🤝" } && items.any { it.emoji == "👂" } && items.any { it.emoji == "🗞️" })
+        assertTrue(Gazette.week(listOf(a, b), emptyList(), now + 30 * 86_400_000L).none { it.emoji == "🤝" })   // old news is not printed
+    }
 }

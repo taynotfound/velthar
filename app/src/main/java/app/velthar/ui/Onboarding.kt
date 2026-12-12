@@ -45,15 +45,12 @@ private class Page(
     val shape: RoundedPolygon,
     val title: String,
     val subtitle: String,
-    val isQuestion: Boolean = false,
     val content: @Composable () -> Unit,
 )
 
-private class Question(val text: String, val hint: String, val get: (Preferences) -> String, val set: (Preferences, String) -> Preferences)
-
 /**
- * Guided first-start walk-through: one topic per screen, everything optional,
- * personal questions one at a time with "skip" and "skip the rest".
+ * Guided first-start walk-through: one topic per screen, everything optional, 8 pages to the first chat.
+ * The personal questions come later, one at a time, as daily questions (AppViewModel.dailyQuestions).
  */
 @Composable
 fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
@@ -67,7 +64,6 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
         forward = to > index; index = to.coerceIn(0, pages.lastIndex)
     }
-    val firstAfterQuestions = pages.indexOfLast { it.isQuestion } + 1
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
@@ -122,11 +118,6 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
 
         // Navigation
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            if (page.isQuestion) {
-                TextButton({ go(firstAfterQuestions) }, Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(tr("Restliche Fragen überspringen – später im Profil", "Skip the remaining questions – later in your profile"))
-                }
-            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (index > 0) {
                     FilledTonalIconButton({ go(index - 1) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
@@ -148,7 +139,6 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
                         when {
                             isLast -> tr("Los geht's", "Let's go")
                             index == 0 -> tr("Starten", "Start")
-                            page.isQuestion && page.key.let { k -> questionEmpty(vm, k) } -> tr("Überspringen", "Skip")
                             else -> tr("Weiter", "Next")
                         },
                         style = MaterialTheme.typography.titleMediumEmphasized,
@@ -160,39 +150,18 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
     }
 }
 
-private val QUESTIONS: List<Question> get() =
-    Prompts.ONBOARDING_QUESTIONS.map { q -> Question(q, "", { it.answers[q].orEmpty() }, { p, v -> p.copy(answers = p.answers + (q to v)) }) } + listOf(
-        Question(tr("Welche Charaktere aus Büchern, Filmen oder Spielen magst du am meisten?", "Which characters from books, films or games do you like most?"), tr("Sprechstil & Attitüde dienen als Inspiration", "Their speech & attitude serve as inspiration"),
-            { it.favCharacters }, { p, v -> p.copy(favCharacters = v) }),
-        Question(tr("Welche fiktiven Charaktere findest du heiß?", "Which fictional characters do you find hot?"), tr("Hilft beim Gestalten deiner Begleiter", "Helps shape your companions"),
-            { it.hotCharacters }, { p, v -> p.copy(hotCharacters = v) }),
-        Question(tr("Welche Charaktere hättest du gern als Freunde?", "Which characters would you like as friends?"), "", { it.friendCharacters }, { p, v -> p.copy(friendCharacters = v) }),
-    )
-
-private fun questionEmpty(vm: AppViewModel, key: String): Boolean {
-    val i = key.removePrefix("q").toIntOrNull() ?: return false
-    return QUESTIONS[i].get(vm.profile.prefs).isBlank()
-}
-
 private fun buildPages(vm: AppViewModel): List<Page> {
     fun updPrefs(f: (Preferences) -> Preferences) = vm.updateProfile { it.copy(prefs = f(it.prefs)) }
     val pages = mutableListOf<Page>()
 
     pages += Page("welcome", Icons.Default.AutoAwesome, MaterialShapes.SoftBurst, tr("Willkommen in Velthar", "Welcome to Velthar"),
-        tr("Begleiter, Geschichten und eine Welt, in der die Schönheit Zähne hat.\n\nWir richten alles Schritt für Schritt ein – ein Thema pro Seite, alles optional, alles bleibt auf deinem Handy.", "Companions, stories and a world where beauty has teeth.\n\nWe'll set everything up step by step – one topic per page, all optional, everything stays on your phone.")) {
+        tr("Begleiter, Geschichten und eine Welt, in der die Schönheit Zähne hat.\n\nAcht kurze Seiten, alles optional, alles bleibt auf deinem Handy.", "Companions, stories and a world where beauty has teeth.\n\nEight short pages, all optional, everything stays on your phone.")) {
         ChoiceGroup(listOf(false to "Deutsch", true to "English"), Lang.en, { vm.setLanguage(it) })
-    }
-
-    pages += Page("name", Icons.Default.Bookmark, MaterialShapes.Cookie9Sided, tr("Wie heißt dein Spielstand?", "What should your save be called?"),
-        tr("Du kannst später weitere Spielstände anlegen.", "You can create more saves later.")) {
         var name by remember { mutableStateOf(vm.profile.name) }
         OutlinedTextField(name, { name = it; vm.updateProfile { p -> p.copy(name = it.ifBlank { "Spieler" }) } },
-            Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text("Name") },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-        AnimatedContent(name.isNotBlank(), label = "greet") { has ->
-            if (has) Text(tr("Schön, dich kennenzulernen, ${name.trim()} ✨", "Nice to meet you, ${name.trim()} ✨"), style = MaterialTheme.typography.titleMediumEmphasized,
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
-        }
+            Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true, shape = MaterialTheme.shapes.large,
+            label = { Text(tr("Name deines Spielstands (optional)", "Name of your save (optional)")) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
     }
 
     pages += Page("device", Icons.Default.PhoneAndroid, MaterialShapes.Gem, tr("Dein Handy", "Your phone"),
@@ -294,29 +263,6 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         }
     }
 
-    pages += Page("style", Icons.Default.TheaterComedy, MaterialShapes.Flower, tr("Wie soll erzählt werden?", "How should stories be told?"), "") {
-        val p = vm.profile.prefs
-        Text(tr("Einstieg in Szenen", "Scene entry"), style = MaterialTheme.typography.titleMedium)
-        ChoiceGroup(listOf(2 to tr("Sanft", "Gentle"), 5 to tr("Mittel", "Medium"), 8 to tr("Direkt", "Direct")), listOf(2, 5, 8).minBy { kotlin.math.abs(it - p.entrySoftness) },
-            { v -> updPrefs { it.copy(entrySoftness = v) } })
-        SwitchRow(tr("Harte, direkte Sprache", "Harsh, direct language"), p.hardLanguage) { v -> updPrefs { it.copy(hardLanguage = v) } }
-        var dialect by remember { mutableStateOf(p.dialect) }
-        OutlinedTextField(dialect, { dialect = it; updPrefs { pr -> pr.copy(dialect = it) } }, Modifier.fillMaxWidth(),
-            singleLine = true, shape = MaterialTheme.shapes.large, label = { Text(tr("Dialekt (optional)", "Dialect (optional)")) })
-    }
-
-    pages += Page("aboutyou", Icons.Default.Psychology, MaterialShapes.Sunny, tr("Ein paar Fragen über dich", "A few questions about you"),
-        tr("Damit Figuren dich dort abholen, wo du stehst. Eine Frage pro Seite – jede lässt sich überspringen, und mit einem Tipp unten überspringst du den Rest.", "So characters can meet you where you are. One question per page – each can be skipped, and one tap at the bottom skips the rest.")) {}
-
-    QUESTIONS.forEachIndexed { i, q ->
-        pages += Page("q$i", Icons.Default.ChatBubble, if (i % 2 == 0) MaterialShapes.Cookie6Sided else MaterialShapes.Pill,
-            q.text, q.hint, isQuestion = true) {
-            var a by remember { mutableStateOf(q.get(vm.profile.prefs)) }
-            OutlinedTextField(a, { a = it; updPrefs { p -> q.set(p, it) } }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
-                shape = MaterialTheme.shapes.large, placeholder = { Text(tr("Deine Antwort …", "Your answer …")) })
-        }
-    }
-
     pages += Page("filters", Icons.Default.Tune, MaterialShapes.Arch, tr("Deine Grenzen", "Your limits"), tr("Kannst du jederzeit unter System ändern.", "You can change this any time under System.")) {
         val f = vm.profile.filters
         fun filt(t: (app.velthar.data.Filters) -> app.velthar.data.Filters) = vm.updateProfile { it.copy(filters = t(it.filters)) }
@@ -341,7 +287,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         DoneRow(local, if (vm.localReady) tr("Modell auf dem Handy bereit", "Model ready on the phone") else if (vm.downloads.isNotEmpty()) tr("Modell lädt im Hintergrund", "Model downloading in the background") else tr("Kein Handy-Modell", "No phone model"))
         DoneRow(vm.notificationsAllowed, if (vm.notificationsAllowed) tr("Benachrichtigungen an (${vm.data.settings.notifyHour} Uhr)", "Notifications on (${vm.data.settings.notifyHour}:00)") else tr("Benachrichtigungen aus", "Notifications off"))
         DoneRow(vm.playerCharacter != null, vm.playerCharacter?.let { tr("Spielfigur: ${it.name}", "Player character: ${it.name}") } ?: tr("Keine Spielfigur – später unter Begleiter", "No player character – later under Companions"))
-        Text(tr("Tipp: Jeden Tag gibt es zwei kurze Fragen auf dem Startbildschirm – für Münzen und bessere Geschichten.", "Tip: every day there are two short questions on the home screen – for coins and better stories."),
+        Text(tr("Tipp: Jeden Tag gibt es zwei kurze Fragen auf dem Startbildschirm – für Münzen und bessere Geschichten. Erzählstil und mehr über dich: Profil.", "Tip: every day there are two short questions on the home screen – for coins and better stories. Story style and more about you: Profile."),
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
     }
     return pages

@@ -222,7 +222,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         // Profile picture: tap to flip between the chat and the character card.
         Box(Modifier.clickable { hideChat = !hideChat }) { CharacterAvatar(c, 38.dp) }
     }, bottom = {
-        if (!c.canDm) Surface(Modifier.fillMaxWidth().padding(12.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        // The character card is for looking, not typing: the chat bar only belongs to the chat.
+        if (hideChat) Unit else if (!c.canDm) Surface(Modifier.fillMaxWidth().padding(12.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             // Met in a story: no texting strangers. The way in is adventures together.
             Column(Modifier.padding(16.dp)) {
                 Text(tr("🌫️ ${shortName(c)} kennt dich noch kaum", "🌫️ ${shortName(c)} barely knows you yet"), style = MaterialTheme.typography.titleMedium)

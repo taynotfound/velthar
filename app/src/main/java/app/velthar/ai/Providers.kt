@@ -29,7 +29,8 @@ interface LlmProvider {
  * retryable = another provider may succeed (rate limit, outage, missing setup).
  * cooldownMs > 0 = skip this provider for a while instead of hitting it again on every message.
  */
-class LlmException(msg: String, val retryable: Boolean = false, val cooldownMs: Long = 0) : Exception(msg)
+/** waitMs > 0 = a short per-minute limit: worth waiting that long and trying again instead of failing. */
+class LlmException(msg: String, val retryable: Boolean = false, val cooldownMs: Long = 0, val waitMs: Long = 0) : Exception(msg)
 
 /** Cooldown for a failed HTTP status. */
 fun cooldownFor(code: Int): Long = when (code) {
@@ -194,7 +195,9 @@ class OpenAiCompatProvider(
                     }
                 }.getOrNull() ?: text.take(200)
                 val retry = code == 429 || code >= 500 || code == 401 || code == 402 || code == 403 || code == 404
-                throw LlmException("${def.label} ($code): $msg", retryable = retry, cooldownMs = cooldownFor(code))
+                // The Velthar server's per-minute limit ("rate_minute") clears in seconds – not a 5-minute ban.
+                val minute = code == 429 && "rate_minute" in text
+                throw LlmException("${def.label} ($code): $msg", retryable = retry, cooldownMs = if (minute) 20_000L else cooldownFor(code), waitMs = if (minute) 20_000L else 0L)
             }
             return text
         } catch (e: IOException) {
@@ -235,7 +238,10 @@ class ProviderRouter(
     /** Called before each provider is tried (the busy bar says when the slow on-phone model takes over). */
     var onTry: (LlmProvider) -> Unit = {}
 
-    override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String {
+    override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String =
+        attempt(system, history, effort, maxTokens, dynamicContext, retried = false)
+
+    private suspend fun attempt(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?, retried: Boolean): String {
         if (providers.isEmpty()) throw LlmException(tr("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).", "No AI provider set up. Open System → AI providers (free: OpenRouter or download a model to the phone)."))
         val now = clock()
         // Cooling-down providers go last instead of being dropped: one 503 from the main server must not leave
@@ -244,6 +250,7 @@ class ProviderRouter(
         val ordered = ready + cooling
         val errors = mutableListOf<String>()
         var salvaged: String? = null
+        var wait = 0L
         for (p in ordered) {
             try {
                 onTry(p)
@@ -264,6 +271,7 @@ class ProviderRouter(
             } catch (e: LlmException) {
                 errors += e.message.orEmpty()
                 if (e.cooldownMs > 0) cooldowns[p.id] = clock() + e.cooldownMs
+                if (e.waitMs > 0) wait = if (wait == 0L) e.waitMs else minOf(wait, e.waitMs)
                 if (!fallback || !e.retryable) throw LlmException(errors.joinToString("\n"))
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) {
@@ -274,7 +282,14 @@ class ProviderRouter(
         }
         // Nothing clean came back: the readable start of a broken reply is better than an error.
         salvaged?.let { return it }
-        throw LlmException(tr("Alle Anbieter fehlgeschlagen:\n", "All providers failed:\n") + errors.joinToString("\n"))
+        // Only a short "slow down": wait it out once and try again, the player just sees a slower reply.
+        if (wait > 0 && !retried) {
+            kotlinx.coroutines.delay(wait); cooldowns.clear()
+            return attempt(system, history, effort, maxTokens, dynamicContext, retried = true)
+        }
+        val head = if (wait > 0) tr("Gerade zu viele Nachrichten auf einmal – warte eine Minute und tipp dann auf ↻.\n\nDetails:\n", "Too many messages at once – wait a minute, then tap ↻.\n\nDetails:\n")
+            else tr("Alle Anbieter fehlgeschlagen:\n", "All providers failed:\n")
+        throw LlmException(head + errors.joinToString("\n"))
     }
 
     companion object {

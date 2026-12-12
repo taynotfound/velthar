@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -85,6 +86,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
     val p = vm.profile
     val cs = MaterialTheme.colorScheme
     var showDaily by remember { mutableStateOf(false) }
+    var showGazette by remember { mutableStateOf(false) }
     val now = rememberNow()
     val people = remember(p.characters) { vm.lifeMates }
     // Not on every recomposition: each spot plays out the whole cast's day plan.
@@ -177,8 +179,14 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
             val bonds = remember(people) {
                 people.flatMap { a -> a.bonds.filter { it.id in ids && a.id < it.id }.map { a to it } }.sortedByDescending { it.second.lastMet }.take(3)
             }
+            val gazette = remember(people, p.talks) { app.velthar.game.Gazette.week(people, p.talks) }
+            if (gazette.isNotEmpty()) NoticeRow(Icons.Default.Newspaper, tr("Der Velthar-Bote", "The Velthar Gazette"),
+                tr("Die Woche in der Stadt · ${gazette.size} Meldungen", "The week in town · ${gazette.size} stories"), cs.secondary) { showGazette = true }
+            // What two of them said when they met without you – the latest one you haven't read.
+            val talk = p.talks.lastOrNull { !it.seen && System.currentTimeMillis() - it.time < 3 * 86_400_000L }
+            if (bonds.isNotEmpty() || talk != null) SectionTitle(tr("Unter ihnen", "Among them"))
+            talk?.let { t -> OverheardCard(t, vm::character, onDismiss = { vm.markTalkSeen(t) }) }
             if (bonds.isNotEmpty()) {
-                SectionTitle(tr("Unter ihnen", "Among them"))
                 bonds.forEach { (a, b) -> vm.character(b.id)?.let { o -> BondRow(a, o, b) { go(Screen.Chat(a.id)) } } }
             }
 
@@ -215,6 +223,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
         }
     }
     if (showDaily) DailyQuestionsDialog(vm) { showDaily = false }
+    if (showGazette) GazetteDialog(app.velthar.game.Gazette.week(vm.profile.characters.filter { !it.isPlayer && !it.dead }, vm.profile.talks)) { showGazette = false }
 }
 
 /** A section title with a text action on the right ("Karte"). */
@@ -327,6 +336,59 @@ private fun AwayNews(news: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
                     color = cs.onSurfaceVariant, modifier = Modifier.padding(top = Gap.xs))
             }
             IconButton(onDismiss) { Icon(Icons.Default.Close, tr("Schließen", "Close")) }
+        }
+    }
+}
+
+@Composable
+private fun GazetteDialog(items: List<app.velthar.game.Gazette.Item>, onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Text(tr("Der Velthar-Bote", "The Velthar Gazette"), style = StoryText.copy(fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                Text(tr("Die Woche in der Stadt", "The week in town"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                HorizontalDivider(Modifier.padding(top = Gap.s), thickness = 2.dp, color = cs.outline)
+            }
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
+                items.forEach { i ->
+                    Column {
+                        Text("${i.emoji} ${i.title}", style = StoryText.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+                        Text(i.text, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), color = cs.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(tr("Zusammenfalten", "Fold it up")) } },
+    )
+}
+
+@Composable
+fun OverheardCard(t: app.velthar.data.Talk, character: (String) -> app.velthar.data.Character?, onDismiss: (() -> Unit)? = null) {
+    val cs = MaterialTheme.colorScheme
+    val a = character(t.a); val b = character(t.b)
+    fun short(id: String) = character(id)?.name?.substringBefore(' ') ?: "?"
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.secondary.copy(alpha = 0.45f))) {
+        Column(Modifier.padding(start = Gap.l, top = Gap.m, bottom = Gap.m, end = if (onDismiss == null) Gap.l else 0.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (a != null) CharacterAvatar(a, 28.dp)
+                if (b != null) Box(Modifier.offset(x = (-8).dp)) { CharacterAvatar(b, 28.dp) }
+                Column(Modifier.weight(1f).padding(start = Gap.xs)) {
+                    Text(tr("Mitgehört", "Overheard") + " · ${short(t.a)} & ${short(t.b)}", style = MaterialTheme.typography.titleSmall, color = cs.secondary)
+                    Text(listOf(t.place, t.topic).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                }
+                onDismiss?.let { IconButton(it) { Icon(Icons.Default.Close, tr("Gelesen", "Read")) } }
+            }
+            t.lines.forEach { l ->
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(short(l.who) + ": ") }
+                    append(l.text)
+                }, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), modifier = Modifier.padding(top = Gap.xs, end = Gap.l))
+            }
         }
     }
 }

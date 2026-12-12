@@ -204,7 +204,8 @@ object Life {
         val early = cat(c, "Frühaufsteher?")
         return when {
             early.isBlank() -> 8 to 23
-            Regex("\\b(nein|no|never|nie|nachteule|night)").containsMatchIn(early) -> 10 to 26
+            // closing \b: "noch vor sechs" is no "no"
+            Regex("\\b(nein|no|never|nie|nachteule|night\\w*)\\b").containsMatchIn(early) -> 10 to 26
             Regex("\\b(ja|yes|früh|early|immer|always)").containsMatchIn(early) -> 6 to 22
             else -> 8 to 23
         }

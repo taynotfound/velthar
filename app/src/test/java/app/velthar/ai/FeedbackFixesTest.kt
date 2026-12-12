@@ -60,3 +60,15 @@ class FeedbackFixesTest {
         assertEquals("", Prompts.learningHint(listOf(app.velthar.data.ChatMessage("user", "Wie war dein Tag?")), emptyList()))
     }
 }
+
+/** Tester round 12.12.2026: pinned favourite moments reach the character's prompt. */
+class MomentsTest {
+    @Test fun pinnedMomentsReachThePromptNewestFive() {
+        val c = app.velthar.data.Character(name = "Ysolde Rabenhain", moments = (1..7).map { "Spieler: Moment $it" })
+        val sheet = Prompts.characterSheet(c)
+        assertTrue(sheet.contains("Lieblingsmomente"))
+        assertTrue(sheet.contains("Moment 7") && sheet.contains("Moment 3"))
+        assertFalse(sheet.contains("Moment 2 "))
+        assertFalse(Prompts.characterSheet(c.copy(moments = emptyList())).contains("Lieblingsmomente"))
+    }
+}

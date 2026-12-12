@@ -82,6 +82,7 @@ data class Character(
     val level: Int = 1,
     val outfit: String = "",
     val memories: List<String> = emptyList(),
+    val moments: List<String> = emptyList(),   // lines the player pinned as favourite moments ("Spieler: …" / "Name: …")
     val emoji: String = "",
     val fromTemplate: String? = null,      // adopted from Templates.COMPANIONS (doesn't count as a creation)
     val portrait: String? = null,          // generated image file in filesDir/images

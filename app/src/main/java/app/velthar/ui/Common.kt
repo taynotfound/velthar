@@ -175,8 +175,9 @@ fun <T> ChoiceGroup(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
             ) {
-                if (value == selected) { Icon(Icons.Default.Check, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)) }
-                Text(label, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                // With three or more options the check ate the label ("🔥 Angesagt" showed as "🔥"); the fill marks the choice.
+                if (value == selected && options.size <= 2) { Icon(Icons.Default.Check, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)) }
+                Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

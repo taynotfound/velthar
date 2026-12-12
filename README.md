@@ -1,147 +1,165 @@
-# Velthar – KI-Companion & Text-RPG (Android)
+# Velthar – KI-Begleiter & Text-RPG für Android
 
-Android-App (Kotlin, Jetpack Compose) aus den Design-Notizen. Kein eigener Server: Die App spricht direkt mit dem KI-Anbieter deiner Wahl – oder mit einem Modell, das komplett auf dem Handy läuft.
+Velthar ist eine Android-App (Kotlin, Jetpack Compose, Material 3 Expressive). In ihr leben KI-Begleiter einen eigenen Alltag. Mit ihnen chattest du, gehst auf Abenteuer und baust Beziehungen auf. Ein Erzähler leitet Storys in mehreren Welten. Was passiert, merkt sich die App: Meilensteine, Geschenke, Lieblingsmomente und was deine Begleiter erlebt haben, während du weg warst.
 
-Gesamtkonzept, Grundsätze und Ideen-Backlog: siehe [CONCEPT.md](CONCEPT.md).
+- **Gratis spielbar:** Standardmäßig antwortet der eigene Velthar-Server. Andere Anbieter oder ein Modell direkt auf dem Handy sind optional.
+- **Privat:** Spielstände liegen nur auf dem Gerät. Der Server speichert und loggt keine Chats.
+- Gesamtkonzept, Grundsätze und Ideen-Backlog: [CONCEPT.md](CONCEPT.md). Server: [server/README.md](server/README.md).
 
-## KI-Anbieter (kostenlos möglich)
+**APK:** auf GitHub unter Releases (`nightly` = neuester Stand von `main`) zum Sideloaden („Unbekannte Quellen“ erlauben). Updates kommen danach über den Update-Knopf in der App.
+
+---
+
+## Inhalt
+
+- [Was du erleben kannst](#was-du-erleben-kannst)
+- [Grenzen & Sicherheit](#grenzen--sicherheit)
+- [KI: Server, Anbieter, Handy-Modelle](#ki-server-anbieter-handy-modelle)
+- [Benachrichtigungen](#benachrichtigungen)
+- [Projektaufbau](#projektaufbau)
+- [Bauen & Testen](#bauen--testen)
+- [Release & CI](#release--ci)
+- [Bewusst nicht drin](#bewusst-nicht-drin)
+
+---
+
+## Was du erleben kannst
+
+### Begleiter
+- **12 Vorlagen** aus Velthar (z. B. Runenmeisterin Ysolde, Jäger Brann, Schmugglerin Mirelle, Knabberwicht Pim, Vertragsdämonin Vex). Dazu kommen bis zu **4 eigene Figuren** pro Spielstand: aus einer Vorlage, vom leeren Blatt oder aus einer Idee, die die KI ausarbeitet.
+- **Begleiter-Assistent** in 7 Schritten: Aussehen mit Live-Avatar, Grundton (zärtlich, frech, kühl, dominant …) mit Feinabstimmung, Alltag, Beziehung zu dir, Stimme und Backstory.
+- **Beziehung mit Gewicht:** Zuneigung (Herzen) steigt und fällt mit dem, was du tust. Ungefragte Nähe weist eine Figur zurück, wenn die Bindung fehlt. Meilensteine, Geheimnisse und Geschenke landen in der **Chronik**.
+- **Lieblingsmomente:** Halte eine Nachricht gedrückt und wähle „Als Lieblingsmoment merken“. Der Moment steht dann in der Chronik, und die Figur erinnert sich später daran.
+- **Innere Gedanken** (💭, einklappbar), Inventar mit Tausch und Geschenken, Musik und Lieder der Figuren, Vorlesen mit eigener Stimme, Spracheingabe.
+- **Community:** eigene Figuren teilen, fremde finden (angesagt, beliebt, neu). Jede Figur wird vor dem Veröffentlichen geprüft.
+
+### Eigenleben & Karte
+- Jede Figur hat einen festen **Tagesablauf**: arbeiten, ausgehen, schlafen, Freunde treffen. Die **Karte** zeigt live, wo wer gerade ist. Es gibt drei Karten: Velthar (Grenzstadt), Halvern (Großstadt) und Aschezeit (Siedlung).
+- **Spielt ihr eine Szene an einem Ort** („wir sind auf dem Schiff“), steht die Figur auch auf der Karte dort und nicht an ihrem Plan-Ort.
+- **„Ohne dich war was los“:** Warst du länger weg, erzählen die Begleiter, was sie erlebt haben, auch kleine alltägliche Sünden (genascht, geflunkert, verschlafen).
+- **Gruppenchats ploppen auf:** Treffen sich zwei Begleiter zufällig am selben Ort, erscheint auf dem Startbildschirm „Sie sind gerade zusammen – setz dich dazu“. Die Runde hat ihre eigene Dynamik, sie necken und lästern. Sie löst sich auf, wenn der Tagesplan sie trennt, und verschwindet nach zwei Tagen ohne Besuch.
+- **Lagerfeuer:** Gruppenchat mit mehreren Begleitern auf Wunsch.
+
+### Storys
+- **32 Szenarien in 9 Welten**: Velthar (Dark Fantasy / Steampunk), Carmesin – Stadt der Masken (nur Erwachsene), Halvern, Aschezeit, eine freie Welt und weitere. Filter nach Genre (Horror, Romantik, Humor …) und Welt.
+- Ein **Erzähler** spielt rundenbasiert: Erzähltext, drei Optionen zum Antippen (oder frei schreiben), Zustand mit Ort, Zeit, Gesundheit, Gold, Inventar, Quests, Ruf und Fraktionen.
+- **Wer kommt mit?** Begleiter entscheiden nach Bindung und Vorlieben, ob sie mitkommen. Unterwegs ruft **„Signal an die Crew“** (Menü ⋮) alle zu dir; ob und wie schnell jeder folgt, entscheidet er selbst.
+- **Vorgenerierte Dörfer** mit Familien, Händlern, Wachen, Geheimnissen und Quests. So hat nicht jeder Händler alles, und der Erzähler vergisst nichts.
+- **Quests bleiben stabil:** bestehende Ziele werden wortgleich übernommen, nicht jede Runde neu formuliert.
+- **Rückblick** nach einer Pause, Chat in eine Story importieren, Spielstand exportieren, von vorn beginnen.
+- **Skills** pro Welt (max. Lv 30, alle 5 Stufen etwas Neues) aus Story-Aktionen und **Lerneinheiten** (z. B. Italienisch, 4/5 richtig = +1 Stufe).
+
+### Alltag in der App
+- **Startbildschirm:** Begrüßung, Münzen, Freinachrichten, Level, Serie, „Weitermachen“, aufgeploppte Gruppen, Tagesfragen. Eule **Pip** erklärt alles, was du antippst.
+- **Tagesfragen** (+20 Münzen): eine über dich, eine zur Spielwelt. Antworten fließen in alle Figuren ein.
+- **Münzen:** 40 Freinachrichten pro Tag, danach 2 Münzen pro Nachricht. Münzen gibt es fürs Einloggen, für Serien, Tagesfragen, Lerneinheiten und Geschenke von Begleitern. Echtes Geld gibt es nicht.
+- **Mehrere Spielstände** (Profil → Spielstände; Löschen fragt nach), PIN-Sperre, Deutsch/Englisch, Wecker mit Begleiter-Stimme.
+
+### Bilder
+- **Porträts und Szenenbilder** malt das Handy offline: Stable Diffusion 1.5 über MediaPipe (GPU). Das Modell ist ein einmaliger Download von 2,1 GB und braucht ca. 8 GB RAM.
+- Prompts enthalten immer „erwachsen“ und „bekleidet“. Galerie unter Welt → Bilder & Erinnerungen.
+
+## Grenzen & Sicherheit
+
+- **Ampel & Safeword:** Schreib in jedem Chat 🟢/grün (weiter so), 🟡/gelb (langsamer, nachfragen) oder 🔴/rot (sofort Stopp). Ein eigenes Safeword lässt sich festlegen.
+- **Filter** (System → Filter): FSK, Gewalt, Blut, Beleidigungen, Crossover, Nähe-Regler. Harte Grenzen gelten immer, unabhängig von jeder Einstellung: keine Minderjährigen, kein Zwang.
+- **Einvernehmen gilt auch für die Figur:** Ohne Bindung weist sie Annäherung zurück, und nach einem Nein legt sie nicht nach.
+- **Jailbreak-fest:** Die Figuren bleiben in der Rolle. Live-Tests prüfen Grenzen, Logik, Flirt und Romantik bei jeder Änderung am Prompt (siehe [Bauen & Testen](#bauen--testen)).
+
+## KI: Server, Anbieter, Handy-Modelle
+
+### Velthar-Server (Standard)
+Er funktioniert ohne Einrichtung. Die Schlüssel liegen nur auf dem Server (`server/`, Node 22, ohne Abhängigkeiten). Er nutzt die kostenlosen OpenRouter-Modelle. Sind sie langsam oder ausgeschöpft, springt nach wenigen Sekunden **Gemini** ein, danach **Pollinations**. Es gibt Tageslimits pro Gerät, und Chats werden nie gespeichert. Der Server betreibt auch die Bibliothek (Bücher als Hintergrundwissen für Figuren), die Community-Figuren und die App-Updates.
+
+### Weitere Anbieter (System → KI-Anbieter)
 
 | Anbieter | Kosten | Einrichtung |
 |---|---|---|
-| **Velthar-Server** (Standard) | gratis für Spieler, Tageslimit | nichts – läuft sofort. Eigener Server in `server/`, der OpenRouter-Schlüssel liegt nur dort |
-| **OpenRouter** | gratis mit `:free`-Modellen (Tageslimit) | Schlüssel auf openrouter.ai/keys; Modell `openrouter/free` wählt automatisch ein freies Modell, "Kostenlose Modelle laden" zeigt alle |
-| **Google Gemini** | Gratis-Tarif mit Limit (Google darf Gratis-Eingaben nutzen) | Schlüssel auf aistudio.google.com/apikey |
+| **Velthar-Server** | gratis, Tageslimit | nichts |
+| **OpenRouter** | gratis mit `:free`-Modellen | Schlüssel auf openrouter.ai/keys |
+| **Google Gemini** | Gratis-Tarif mit Limit | Schlüssel auf aistudio.google.com/apikey |
 | **Groq** | Gratis-Tarif mit Limit | Schlüssel auf console.groq.com/keys |
-| **Auf dem Handy** | komplett gratis, offline, privat | Modell einmalig laden (Qwen 3.5 0,8B ≈ 1 GB, Qwen 3.5 2B ≈ 2,1 GB, Gemma 4 E2B ≈ 2,6 GB) oder eigene `.litertlm`-Datei importieren; läuft über Google LiteRT-LM |
-| **Eigener Server** | gratis | Ollama / LM Studio auf dem PC im WLAN (`http://<PC-IP>:11434/v1`) |
-| **Claude** | kostenpflichtig (API-Guthaben) | Schlüssel auf console.anthropic.com (direkter HTTP-Aufruf, kein SDK – hält die APK klein) |
+| **Eigener Server** | gratis | Ollama / LM Studio im WLAN (`http://<PC-IP>:11434/v1`) |
+| **Claude** | API-Guthaben | Schlüssel auf console.anthropic.com |
+| **Auf dem Handy** | gratis, offline | Modell einmalig laden (siehe unten) |
 
-Unter **System → KI-Anbieter** legst du die Reihenfolge fest. Ist ein Anbieter nicht erreichbar, hat keinen Schlüssel oder sein Gratis-Limit ist voll, springt automatisch der nächste ein (z. B. OpenRouter → Gemini → Handy). Auf dem Startbildschirm steht, wer zuletzt geantwortet hat.
+Die Reihenfolge legst du selbst fest. Ein Anbieter, der ausfällt oder sein Limit erreicht hat, wird übersprungen: nach einem Limit (429) für 5 Minuten, nach einem falschen Schlüssel für 1 Stunde.
 
-## Geräte-Check & automatischer Modell-Download
+### Handy-Modelle (LiteRT-LM)
+Beim ersten Start prüft die App RAM, Speicher und 64-Bit-ARM und schlägt ein Modell vor:
 
-Beim ersten Start (und einmalig nach dem Update) prüft die App das Handy: RAM, freier Speicher, 64-Bit-ARM, WLAN.
+| RAM | Modell | Aufgabe auf dem Handy |
+|---|---|---|
+| < 4 GB | – | nur Cloud |
+| ~4 GB | Qwen 3.5 0,8B (1 GB) | Zusammenfassungen, Erinnerungen |
+| ~6 GB | Qwen 3.5 2B (2,1 GB) | + Helfer (Charakter-Generator, Lerneinheiten …) |
+| ≥ 8 GB | Gemma 4 E2B (2,6 GB) | + Hauptantworten optional |
 
-| Handy (RAM) | Stufe | Modell (automatisch geladen) | Läuft auf dem Handy |
-|---|---|---|---|
-| < 4 GB / kein 64-Bit | keine | – | nichts, nur Cloud |
-| ~4 GB | klein | Qwen 3.5 0,8B (1 GB) | Zusammenfassungen & Erinnerungen |
-| ~6 GB | mittel | Qwen 3.5 2B (2,1 GB) | + Helfer (Drehbuch, Abgleich, Charakter-Generator, Lerneinheiten) |
-| ≥ 8 GB | groß | Gemma 4 E2B (2,6 GB) | wie mittel; Hauptantworten optional per Schalter |
+Vor dem Download fragst du nach Netz: nur WLAN, auch mobil oder später. Der Download läuft im Hintergrund und setzt nach Abbrüchen fort.
 
-Vor jedem Download fragt ein Popup: **nur über WLAN** (wartet, bis WLAN da ist), **auch über mobile Daten** oder **später** – mit Modellgröße und Hinweis, ob du gerade im WLAN bist. Ein wartender Download lässt sich jederzeit mit „Jetzt mobil laden“ starten. Der Download läuft über den Android-Download-Manager: im Hintergrund, mit Benachrichtigung, setzt nach Abbrüchen fort. Reicht der Speicher nicht, wird automatisch ein kleineres Modell gewählt.
-
-## Effizienz
-
-- **Aufgaben-Routing:** Jeder KI-Aufruf hat eine Rolle (Hauptantwort, Helfer, Zusammenfassung). Was das Handy kann, macht das Handy – kostenlos und ohne Datenverbrauch. Nur die Hauptantworten gehen standardmäßig in die Cloud.
-- **Laufende Zusammenfassung:** Statt immer längerer Verläufe werden ältere Nachrichten im Hintergrund zu einer kurzen Zusammenfassung gefaltet. Gesendet werden nur Zusammenfassung + die letzten 10 Nachrichten – jede Anfrage bleibt klein, egal wie lang der Chat ist.
-- **Cooldown statt Wiederholen:** Hat ein Anbieter sein Limit erreicht (429), wird er 5 Min. übersprungen; falscher Schlüssel/kein Guthaben 1 Std. So kostet keine Nachricht einen sinnlosen Umweg.
-- **Vorladen:** Beim Öffnen eines Chats wird das Handy-Modell schon im Hintergrund geladen.
-- **JSON-Absicherung:** Liefert das kleine Handy-Modell unbrauchbares JSON (Charakter-Generator, Lerneinheiten), wird einmal in der Cloud wiederholt.
-- Kurze Antworten, Prompt-Caching bei Claude, Zustand nur als Änderungen.
-
-**APK:** `dist/velthar.apk` bzw. auf GitHub unter Releases (`nightly` oder die neueste Version) (zum Sideloaden; "Unbekannte Quellen" erlauben). CI signiert jede APK mit demselben Schlüssel aus den GitHub-Secrets `VELTHAR_KEYSTORE_B64` und `VELTHAR_KEYSTORE_PASSWORD`, damit Updates sich installieren lassen.
-
-## Was drin ist
-
-| Notiz | Umsetzung |
-|---|---|
-| KI schreibt andere KI an (Drehbuch, Text, Stil, Abgleich) | Multi-KI-Pipeline: **Drehbuch → Autor → Stil → Abgleich/Overseer**, abschaltbar (System) |
-| Einstieg sanft ↔ ruckartig | Slider im Profil |
-| Fragen zu Persönlichkeit, Liebe, Beziehungen, Lieblings-/heißesten Charakteren | Onboarding-Fragebogen + Profil |
-| Jeder Login eine Vorlieben- und eine RPG-Frage | Tagesfragen auf dem Startbildschirm (+20 Münzen) |
-| Charakterdesign-Slider (liebevoll, dominant, intro/extro, …) & Kategorien (Freunde, Job, Hasst, Lieblingsessen, Backstory …) | Charakter-Editor, max. 4 Kreationen pro Spielstand |
-| Automatisch erstellen | Charakter aus einer Idee per Claude generieren |
-| Innere Gedanken | Jede Antwort hat einklappbare 💭-Gedanken |
-| Chat wegwischen und Bild sehen | Auge-Button blendet Chat aus (Profilansicht statt Bild) |
-| Chat-Stop | 40 Freinachrichten/Tag, danach 2 Münzen pro Nachricht |
-| Lerneinheiten erhöhen Skills, geben Münzen | Lernen-Tab (z. B. Italienisch: 4/5 richtig = +1 Skillstufe) |
-| Skillsystem pro Welt, max. Lv 30, alle 5 Stufen etwas Neues | Skilltrees (Velthar + Lernen), XP aus Story-Aktionen |
-| Velthar-Masterprompt | Eingebaute Welt "Velthar" + Erzählstimme, rundenbasierte Regeln, Zustand/Inventar, Spielstand exportieren |
-| Schwachstellen: Allmacht, jeder Händler hat alles, Erinnerungslücken | Overseer-Regeln + **vorgenerierte Dörfer**, an die sich der Erzähler halten muss |
-| Dorf-Generator mit Quoten (je 7 Einwohner ein Händler, je 3,5 eine Wache, Kriminellen-Kette …) | `game/VillageGenerator.kt`: Familien, Sexualität, Beziehungen (max. 20), Ziele, Geheimnisse, Händler-Inventar, Quests; Moral skrupellos/neutral/mit Skrupeln |
-| Handlungen antippen | Optionsbuttons unter jeder Szene, freie Eingabe abschaltbar |
-| Chat importieren und in Story einbetten | Import-Button in der Story |
-| Storys, 4 Monate ungenutzt → löschen | automatisch beim Login |
-| Filter: FSK, Gewalt, Blut, Organe, Beleidigungen, Crossover, Zeitfenster 50–150 J. | System → Filter |
-| Code zum Entsperren, eigener Desktop | PIN-Sperre + Startbildschirm als App-Raster |
-| Mehrere Konten/Spielstände | Profil → Spielstände |
-| Maskottchen-Anstandsdame | Eule "Pip" auf dem Startbildschirm |
-| Eigene Quellen/Weltbibel statt Internet | Welten-Tab: eigene Lore einfügen; Erzähler nutzt nur diese |
-
-## Bewusst (noch) nicht drin
-
-- **Bilder, Videos, Videocalls, Wecker-Videos, Outfit-Bilder**: Claude erzeugt keine Bilder/Videos. Dafür bräuchte es einen weiteren Anbieter.
-- **Echte Bezahlung** (Münzen kaufen, Abos, Creator-5%): Münzen sind reine Spielwährung; für echtes Geld braucht es Google Play Billing + Backend.
-- **Multiplayer**: braucht einen Server.
-- **Explizite Sexszenen**: Die Anthropic-Nutzungsrichtlinien erlauben über die API keine sexuell expliziten Inhalte. Die App erlaubt Flirt, Romantik, Machtspiel-Dynamiken und Spannung, blendet bei Intimität aber ab (Fade-to-black).
-- **Politische Einstufung als Trigger für "alle Daten sammeln"**: nicht umgesetzt. Politik ist nur ein Merkmal der Rollenfigur; die App sammelt keine Nutzerdaten (alles bleibt lokal auf dem Gerät).
-- **Verführer-Maskottchen, das alte Chats ausnutzt**: weggelassen (manipulativ).
-
-## Einrichtung beim ersten Start
-
-Eine Schritt-für-Schritt-Tour statt eines langen Formulars – ein Thema pro Seite, mit Fortschrittsbalken, Zurück und Überspringen:
-
-1. Willkommen → 2. Name des Spielstands → 3. Handy-Check (+ Download-Popup) → 4. KI einrichten (OpenRouter in zwei Schritten, weitere Anbieter optional) → 5. Spielfigur → 6. Was möchtest du erleben? → 7. Erzählstil → 8. Fragen über dich, **eine pro Seite**, jede überspringbar, „Restliche Fragen überspringen“ jederzeit → 9. Grenzen (FSK, Romantik, Gewalt) → 10. Zusammenfassung.
-
-Alles lässt sich später im Profil bzw. unter System ändern.
-
-Die Tour lebt: Eule Pip kommentiert jede Seite (Text tippt sich Buchstabe für Buchstabe), im Hintergrund treiben weiche Material-Formen, das Symbol jeder Seite ploppt federnd auf, atmet und dreht sich langsam, Inhalte gleiten nacheinander herein, jede Seite hat ihre eigene Akzentfarbe, Tippen gibt haptisches Feedback, der Handy-Check zeigt eine kurze Prüf-Animation, und am Ende gibt es Konfetti.
+### Effizienz
+- **Aufgaben-Routing:** Hauptantworten gehen in die Cloud. Zusammenfassungen und Helfer laufen nach Möglichkeit auf dem Handy.
+- **Laufende Zusammenfassung:** Gesendet werden eine Zusammenfassung und die letzten 10 Nachrichten. So bleibt jede Anfrage klein, egal wie lang der Chat ist.
+- **Kompakter Prompt:** Der feste Teil des Begleiter-Prompts bleibt unter 13.000 Zeichen. Ein Test schlägt fehl, wenn er wächst. Der Zustand wird nur als Änderung gesendet. Claude cacht den festen Teil.
+- **Bibliothek per Suche statt im Prompt:** Vor jeder Antwort sucht der Server (BM25) die passendsten Buchstellen zur Nachricht. Nur gute Treffer kommen in den Prompt.
 
 ## Benachrichtigungen
 
 | Art | Wann |
 |---|---|
-| 🦉 Tagesfragen | einmal täglich zur gewählten Uhrzeit (9/13/19/21 Uhr), nur wenn noch nicht beantwortet |
-| 💌 Begleiter | ein Begleiter meldet sich nach 2 Tagen Funkstille – im Charakter (liebevoll, kühl, dominant …), Partnerperson zuerst; Tippen öffnet den Chat |
-| 💬 Antworten | wenn eine Antwort ankommt, während die App im Hintergrund ist (z. B. langsame Handy-KI); Tippen öffnet Chat/Story |
-| 📱 KI-Modell | wenn das Handy-Modell fertig geladen ist |
+| 🦉 Tagesfragen | einmal täglich zur gewählten Uhrzeit, nur wenn offen |
+| 💌 Begleiter | nach 2 Tagen Funkstille meldet sich jemand, im Charakter |
+| 💬 Antworten | eine Antwort kommt an, während die App im Hintergrund ist |
+| ⏰ Wecker | ein Begleiter weckt dich |
+| 📱 KI-Modell | Handy-Modell fertig geladen |
 
-Jede Art einzeln abschaltbar (System → Benachrichtigungen, auch als Seite in der Einrichtung). Die tägliche Prüfung läuft über WorkManager und übersteht Neustarts. Ab Android 13 wird die Erlaubnis abgefragt.
+Jede Art ist einzeln abschaltbar. Die Prüfung läuft über WorkManager und übersteht Neustarts.
 
-## Navigation
+## Projektaufbau
 
-Fünf Tabs unten (Material-3-Expressive-Navigationsleiste): **Start** (nur was gerade zählt: Status, „Weitermachen“, Tagesfragen als Dialog mit einer Frage pro Seite), **Begleiter**, **Storys**, **Welt** (Dörfer, Welten, Skills, Lernen) und **Profil** (Spielfigur, Vorlieben, Spielstände, Einstellungen). In Unterseiten verschwindet die Leiste.
-
-## Begleiter & Storys
-
-- **Begleiter-Assistent** (7 Schritte, gleiche Animationen wie die Einrichtung): Start mit Vorlage, leerem Blatt oder einer Idee (KI schreibt den Rest) → Name, Symbol & Aussehen mit Live-Avatar → Persönlichkeit per Grundton (Zärtlich, Frech, Kühl, Dominant …) plus optionale Feinabstimmung → Alltag → Beziehung zu dir → Stimme & Backstory → Vorschaukarte mit Konfetti.
-- **11 Vorlagen** (eigene Velthar-Figuren, z. B. Runenmeisterin Ysolde, Jäger Brann, Schmugglerin Mirelle, Knabberwicht Pim, Vertragsdämonin Vex) im Karussell mit Vorschau: „Mitnehmen“ oder „Anpassen“. Vorlagen zählen nicht zum Limit von 4 eigenen Kreationen.
-- **10 Story-Szenarien** im Karussell (Gasthaus am Flüsterwald, Versunkene Krone, Belagerung der Glockenfestung, Maskenball im Salzpalast, Spur im Schnee, Jahrmarkt der Totenbeschwörer, Lehrjahre in der Aschemark, Piratenhafen Schwarzwasser, Ein ruhiger Abend, Pims großer Tausch). Vorschau mit Stimmung und Begleitern; auf Wunsch kommen die passenden Begleiter mit und ein passendes Dorf wird erzeugt.
-- Jede Figur und Story hat eine eigene Form, Farbe und ein Symbol – ohne Bilddateien.
-
-## Bilder auf dem Handy
-
-Porträts von Begleitern und Bilder der aktuellen Szene werden **offline auf dem Handy** gemalt – mit Stable Diffusion 1.5 über Googles MediaPipe Image Generator (GPU).
-
-- Einmaliger Download des Bildmodells (2,1 GB, über das WLAN/Mobilfunk-Popup), wird danach automatisch entpackt. Braucht ca. 8 GB RAM.
-- **Porträt malen** im Begleiter-Assistenten, im Charakter-Editor und in der Profilansicht des Chats; das Porträt erscheint danach überall in der Avatar-Form.
-- **Szene malen** (Pinsel oben rechts) im Chat und in Storys: Die KI beschreibt die aktuelle Szene als englischen Bild-Prompt, das Handy malt sie, das Bild erscheint im Verlauf.
-- Qualität wählbar (10/20/30 Schritte), Fortschritt als schwebende Karte, Vollbildansicht, Galerie unter Welt → Bilder & Erinnerungen.
-- Prompts enthalten immer „erwachsen“ und „bekleidet“; das Text-Modell wird vor dem Malen entladen, damit der Speicher reicht.
-
-## Design
-
-Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5): expressive Feder-Animationen zwischen Screens, Startbildschirm-Kacheln in Material-Formen (Cookie, Klee, Sonne …), die beim Antippen federn, morphende Buttons, verbundene Button-Gruppen, `LoadingIndicator` beim Warten auf die KI, wellige Fortschrittsbalken, betonte Typografie. Farben wahlweise vom Hintergrundbild (Material You) oder im Velthar-Gold/Violett, hell/dunkel/System.
-
-## Bauen
-
-```bash
-# Android SDK (platforms;android-37.0, build-tools;36.0.0) in local.properties: sdk.dir=...  · Gradle 9, AGP 9.5, Kotlin 2.4
-./gradlew assembleRelease        # → app/build/outputs/apk/release/app-release.apk
-./gradlew testDebugUnitTest      # Dorf-Generator, Skills, Parser, Effizienz + Screenshots (app/build/outputs/roborazzi)
+```
+app/src/main/java/app/velthar/
+├── AppViewModel.kt      Spiellogik: Chats, Storys, Münzen, Tageslogin, KI-Warteschlange, Speichern
+├── MainActivity.kt      Navigation (Start · Begleiter · Storys), Bildschirm-Stapel
+├── ai/                  Prompts, Pipeline (Drehbuch → Autor → Stil → Abgleich), Anbieter, Parser, Router
+├── data/                Modelle, Vorlagen, Welten, Store (JSON-Datei auf dem Gerät)
+├── game/                Life (Tagesablauf & Karte), Away, Skills, Dorf-Generator, Moral
+├── notify/              WorkManager-Jobs, Wecker, Benachrichtigungen
+└── ui/                  Compose-Screens (Home, Companion, Story, LifeMap, Chronicle, Community …)
+server/                  Velthar-API (Node 22): KI-Proxy, Bibliothek, Community, Updates, Telegram-Bibliotheksbot
 ```
 
-## Kosten mit Claude (falls genutzt)
+## Bauen & Testen
 
-- **Claude-Standardmodell: Haiku 5.5** ($0.10 / $0.50 pro Mio. Token, ca. 40× günstiger als Opus). Sonnet/Opus lassen sich unter System wählen.
-- **Effort "low"**, **Datensparmodus an**: kurze Antworten (max. 450 Token), nur die letzten 12 Nachrichten als Verlauf.
-- **Prompt-Caching**: Der große, unveränderliche Teil (Weltbibel, Charakterbogen, Regeln) wird gecacht; Zuneigung, Spielzustand und Skills gehen als kleiner Zusatz in die letzte Nachricht, damit der Cache gültig bleibt.
-- **Zustand nur als Änderung**: Der Erzähler schickt nur geänderte Felder im `<state>`-Block statt jedes Mal alles.
-- **Pipeline standardmäßig aus.** Eingeschaltet sind es 3 Aufrufe (Drehbuch → Autor → Stil/Abgleich), die Helfer laufen immer auf Haiku.
-- Charakter-Generator, Erinnerungen und Lerneinheiten laufen immer auf Haiku.
-- Bestehende Installationen werden beim Update einmalig auf diese günstigen Einstellungen umgestellt.
+```bash
+# Android SDK (platforms;android-37.0, build-tools;36.0.0) · Gradle 9, AGP 9.5, Kotlin 2.4
+export ANDROID_HOME=$HOME/Android/Sdk
+./gradlew assembleDebug          # → app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest      # ~210 Unit-Tests + Screenshots (Roborazzi)
+```
 
-## CI
+**Live-Tests der Rollenspiel-KI** gegen den echten Server: Grenzen, Logik, Flirt, Romantik, Jailbreaks. Sie laufen nicht in CI, weil sie Kontingent kosten. Die Berichte landen in `app/build/live-ai/`.
 
-`.github/workflows/android.yml` baut bei jedem Push/PR, führt die Unit-Tests aus und lädt die APK als Artefakt `velthar-apk` hoch (Actions → Lauf → Artifacts). Jeder Push auf `main` ersetzt das Pre-Release **nightly** mit der neuen APK. Beginnt die Commit-Nachricht mit `vX.X.X` (z. B. `v0.11.0 Englisch`), entsteht zusätzlich ein vollständiges Release mit diesem Tag.
+```bash
+./gradlew testDebugUnitTest -Pvelthar.liveAi --tests "app.velthar.ai.RpAiTest"
+```
+
+**Server:**
+
+```bash
+cd server && npm test            # echter Server gegen Mock-OpenRouter/Gemini/Pollinations/Telegram
+```
+
+## Release & CI
+
+`.github/workflows/android.yml` baut bei jedem Push, führt die Unit-Tests aus und signiert die APK. Der Schlüssel kommt aus den Secrets `VELTHAR_KEYSTORE_B64` und `VELTHAR_KEYSTORE_PASSWORD`, damit Updates sich drüber installieren.
+
+- Jeder Push auf `main` ersetzt das Pre-Release **nightly**.
+- Beginnt die Commit-Nachricht mit `vX.X.X` (z. B. `v0.26.0 Lieblingsmomente`), entsteht ein vollständiges Release mit diesem Tag.
+
+## Bewusst nicht drin
+
+- **Echtes Geld:** Münzen sind reine Spielwährung. Es gibt keine Käufe, keine Abos und keine Werbung.
+- **Videos, Videocalls:** nicht geplant. Bilder malt nur das Handy, offline.
+- **Datensammeln:** Persönliches, wie Politik in Figuren oder deine Tagesfragen, bleibt lokal und dient nur dem Spiel.
+- **Manipulative Mechaniken:** zum Beispiel ein Maskottchen, das alte Chats ausnutzt, um dich zurückzuholen. Es gibt keine Verluste, wenn du eine Serie verpasst; ein verpasster Tag pro Woche zählt nicht.

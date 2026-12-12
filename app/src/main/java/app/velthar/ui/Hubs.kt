@@ -94,7 +94,14 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(pr.id == p.id, { vm.switchProfile(pr.id) })
                             Text("${pr.name} · Lv ${pr.level}", Modifier.weight(1f))
-                            if (vm.data.profiles.size > 1) IconButton({ vm.deleteProfile(pr.id) }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
+                            // One tap used to wipe a whole save; ask first.
+                            var ask by remember { mutableStateOf(false) }
+                            if (vm.data.profiles.size > 1) IconButton({ ask = true }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
+                            if (ask) AlertDialog(onDismissRequest = { ask = false },
+                                title = { Text(tr("„${pr.name}“ löschen?", "Delete “${pr.name}”?")) },
+                                text = { Text(tr("Alle Begleiter, Chats und Storys dieses Spielstands sind dann weg. Das lässt sich nicht rückgängig machen.", "Every companion, chat and story in this save will be gone. This can't be undone.")) },
+                                confirmButton = { TextButton({ ask = false; vm.deleteProfile(pr.id) }) { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) } },
+                                dismissButton = { TextButton({ ask = false }) { Text(tr("Abbrechen", "Cancel")) } })
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {

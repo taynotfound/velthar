@@ -124,7 +124,7 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
     var topic by remember { mutableStateOf(tr("Italienisch – Vokabeln", "Italian – vocabulary")) }
     var skill by remember { mutableStateOf("Sprachkenntnisse") }
     var answers by remember { mutableStateOf(listOf<String>()) }
-    var result by remember { mutableStateOf<Int?>(null) }
+    val result = vm.quizResult
     val q = vm.quiz
     Scaffolded(tr("Lerneinheiten", "Lessons"), back) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
@@ -135,7 +135,7 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ChoiceGroup(Skills.trees.getValue("lernen").map { it.name to label(it.name) }, skill, { skill = it })
                 }
-                Button({ result = null; answers = List(5) { "" }; vm.startQuiz(topic, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
+                Button({ answers = List(5) { "" }; vm.startQuiz(topic, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text(tr("Einheit starten", "Start lesson"), style = MaterialTheme.typography.titleMedium) }
                 result?.let { Text(tr("Ergebnis: $it/5 richtig (+${it * 6} Münzen)", "Result: $it/5 correct (+${it * 6} coins)"), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
             } else {
@@ -146,7 +146,7 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
                     OutlinedTextField(answers[i], { v -> answers = answers.toMutableList().also { it[i] = v } }, Modifier.fillMaxWidth(), singleLine = true)
                     if (result != null) Text(tr("Lösung: ${item.second}", "Answer: ${item.second}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
-                if (result == null) Button({ result = vm.finishQuiz(skill, answers) }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) { Text(tr("Abgeben", "Submit")) }
+                if (result == null) Button({ vm.finishQuiz(skill, answers) }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) { Text(tr("Abgeben", "Submit")) }
                 else {
                     Text(tr("Ergebnis: $result/${q.items.size}", "Result: $result/${q.items.size}"), fontWeight = FontWeight.SemiBold)
                     TextButton({ vm.quiz = null }) { Text(tr("Neue Einheit", "New lesson")) }

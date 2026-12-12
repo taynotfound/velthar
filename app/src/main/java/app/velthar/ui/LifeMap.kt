@@ -83,7 +83,8 @@ fun LifeMapScreen(vm: AppViewModel, focus: String?, back: () -> Unit, go: (Scree
     var picked by remember { mutableStateOf(focus) }
     var mapId by remember { mutableStateOf(focus?.let { vm.character(it) }?.let { Life.mapOf(it).id } ?: homes.maxByOrNull { it.value.size }?.key ?: Life.VELTHAR.id) }
     val map = Life.map(mapId)
-    val spots = homes[map.id].orEmpty().map { vm.spotOf(it, now) }
+    // Not on every tap: each spot plays out the whole cast's day plan.
+    val spots = remember(now, map.id, people) { homes[map.id].orEmpty().map { vm.spotOf(it, now) } }
     Scaffolded(tr("Karte", "Map"), back) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text(tr("Deine Begleiter leben ihren eigenen Tag – auch wenn du nicht schreibst. Sie arbeiten, gehen aus, treffen sich und erzählen dir davon.",
@@ -114,13 +115,13 @@ fun LifeMapScreen(vm: AppViewModel, focus: String?, back: () -> Unit, go: (Scree
                 // Companions stand next to their place (fanned out when several meet) and walk there when they move.
                 spots.filter { it.place != null }.groupBy { it.place!! }.forEach { (p, here) ->
                     val side = if (p.x > 0.7f) -1 else 1   // near the right edge they fan out to the left
-                    here.forEachIndexed { i, s ->
+                    here.forEachIndexed { i, s -> key(s.c.id) {   // the animation follows the person, not the slot
                         val x by animateDpAsState(w * p.x + (side * (14 + i * 22)).dp, spring(stiffness = 60f), label = "x")
                         val y by animateDpAsState(h * p.y - 40.dp + ((i % 2) * 10).dp, spring(stiffness = 60f), label = "y")
                         Box(Modifier.offset(x - 17.dp, y).size(34.dp).clip(CircleShape)
                             .border(2.dp, if (picked == s.c.id) cs.primary else cs.surface, CircleShape)
                             .clickable { picked = s.c.id }) { CharacterAvatar(s.c, 34.dp) }
-                    }
+                    } }
                 }
             }
             Spacer(Modifier.height(12.dp))

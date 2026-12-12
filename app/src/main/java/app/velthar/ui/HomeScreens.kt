@@ -91,7 +91,9 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
                 in 18..22 -> tr("Guten Abend", "Good evening")
                 else -> tr("Noch wach", "Still awake")
             }
-            Text("$greet, ${p.name}", style = MaterialTheme.typography.displaySmallEmphasized, modifier = Modifier.weight(1f))
+            // A long name broke mid-word in display size ("Teste/r"): smaller type, never more than two lines.
+            Text("$greet, ${p.name}", style = if (p.name.length > 10) MaterialTheme.typography.headlineMediumEmphasized else MaterialTheme.typography.displaySmallEmphasized,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             // Profile (player, preferences, saves, settings) lives behind your own face now, not in a tab.
             Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).hairline(androidx.compose.foundation.shape.CircleShape, strong = true)
                 .clickable { go(Screen.Profile) }, contentAlignment = Alignment.Center) {

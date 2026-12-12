@@ -291,7 +291,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
-        onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) }) } }
+        onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
+        pinned = vm.momentOf(c, m) in c.moments, onPin = { vm.toggleMoment(c.id, m) }) } }
     if (showBag) InventorySheet(listOf(
         BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes),
         BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes),
@@ -411,7 +412,8 @@ fun DayHeader(t: Long) {
 
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
-fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit) {
+fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
+                pinned: Boolean = false, onPin: (() -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -420,6 +422,10 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
             ListItem({ Text(tr("Kopieren", "Copy")) }, Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(m.text)); onCopied(); onDismiss() },
                 leadingContent = { Icon(Icons.Default.ContentCopy, null) })
+            if (onPin != null && m.role != "image") ListItem({ Text(if (pinned) tr("Kein Lieblingsmoment mehr", "Unpin favourite moment") else tr("Als Lieblingsmoment merken", "Save as favourite moment")) },
+                Modifier.clickable { onPin(); onDismiss() },
+                supportingContent = { if (!pinned) Text(tr("Steht dann in der Chronik – und die Figur erinnert sich daran.", "Shows in the chronicle – and the character remembers it.")) },
+                leadingContent = { Icon(if (pinned) Icons.Default.StarOutline else Icons.Default.Star, null) })
             if (onSpeak != null && m.role != "user") ListItem({ Text(tr("Vorlesen", "Read aloud")) }, Modifier.clickable { onSpeak(); onDismiss() },
                 leadingContent = { Icon(Icons.Default.VolumeUp, null) })
             if (onDelete != null) ListItem({ Text(if (confirm) tr("Wirklich? Tippen zum Löschen", "Sure? Tap to delete") else tr("Ab hier löschen", "Delete from here")) },

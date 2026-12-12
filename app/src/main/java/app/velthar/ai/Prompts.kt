@@ -140,6 +140,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
         if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
+        if (c.moments.isNotEmpty()) appendLine("- Lieblingsmomente des Spielers mit dir (darfst du ab und zu liebevoll aufgreifen): " + c.moments.takeLast(5).joinToString(" | "))
     }
 
     /** How strong a slider value is, in words – models treat raw numbers as on/off switches. */
@@ -589,7 +590,7 @@ ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllun
 - Stirbt ein Begleiter, bleiben seine Erinnerungen, die Story geht weiter.
 FORMAT JEDER ANTWORT:
 1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
-2) Danach GENAU 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG): drei klar verschiedene nächste Handlungen in Ich-Form, je max. 12 Wörter – z. B. eine mutige, eine vorsichtige/kluge und eine soziale oder überraschende (gern mit einem Begleiter oder einem offenen Faden). Jede Option hat einen erkennbaren Einsatz (was kann man gewinnen oder verlieren?). Keine Option wiederholt eine der letzten Runden.
+2) Danach GENAU 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG): drei klar verschiedene nächste Handlungen in Ich-Form, je max. 12 Wörter – z. B. eine mutige, eine vorsichtige/kluge und eine soziale oder überraschende (gern mit einem Begleiter oder einem offenen Faden). Jede Option hat einen erkennbaren Einsatz (was kann man gewinnen oder verlieren?). Keine Option wiederholt eine der letzten Runden. Die Spielerfigur steht fest: nie Optionen wie »Ich bin ein …«, immer Handlungen in der Szene.
 3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: rep, bond, milestones, conflict, threads (komplette Liste), act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold, inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests (komplette Liste: bestehende wortgleich übernehmen, nur Erledigtes streichen oder Neues anhängen – nie neu formulieren), knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()
 

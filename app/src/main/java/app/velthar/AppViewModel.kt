@@ -160,7 +160,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setPin(pin: String?) = updateSettings { it.copy(pinHash = pin?.takeIf { p -> p.length >= 4 }?.let(::sha256)) }
 
-    fun switchProfile(id: String) { commit(data.copy(activeProfileId = id)); dailyLogin() }
+    // A reply still running or queued would land in the other save (chats for characters it doesn't have).
+    private fun dropAiWork() { aiQueue.clear(); waitingFor = emptyList(); cancelAi() }
+    fun switchProfile(id: String) { if (id != data.activeProfileId) dropAiWork(); commit(data.copy(activeProfileId = id)); dailyLogin() }
     fun addProfile(name: String) {
         val p = Profile(name = name.ifBlank { tr("Spielstand", "Save") + " ${data.profiles.size + 1}" })
         commit(data.copy(profiles = data.profiles + p, activeProfileId = p.id))
@@ -168,7 +170,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteProfile(id: String) {
         if (data.profiles.size <= 1) return
         val rest = data.profiles.filterNot { it.id == id }
-        commit(data.copy(profiles = rest, activeProfileId = rest.first().id))
+        val active = data.activeProfileId.takeIf { a -> rest.any { it.id == a } }
+        if (active == null) dropAiWork()
+        commit(data.copy(profiles = rest, activeProfileId = active ?: rest.first().id))
     }
 
     private fun today() = localDay()
@@ -196,6 +200,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         updateProfile {
             it.copy(
                 lastLoginDay = t, streak = streak, graceWeek = graceWeek, groups = fadeAutoGroups(it),
+                // Map gatherings vanish like auto group chats once nobody has been back for a while.
+                stories = it.stories.filterNot { s -> GROUP_TAG in s.tags && System.currentTimeMillis() - s.lastPlayed > AUTO_GROUP_FADE_MS },
                 freeMessagesLeft = DAILY_FREE_MESSAGES,
                 coins = it.coins + 10 + bonus,
                 inventory = gift?.let { g -> it.bag + g.second } ?: it.inventory,
@@ -223,7 +229,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     Away.parse(stripReasoning(raw), cast, perHead).also { if (it.isEmpty()) error("no adventures") }
                 }
             } catch (e: Exception) { return@launch }
-            val from = sinceDay * 86_400_000L; val span = System.currentTimeMillis() - from
+            val from = sinceDay * 86_400_000L - java.util.TimeZone.getDefault().getOffset(sinceDay * 86_400_000L); val span = System.currentTimeMillis() - from
             val byWho = list.groupBy { it.who.id }
             updateProfile { p -> p.copy(
                 characters = p.characters.map { ch ->
@@ -282,6 +288,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Chat-Stop": free daily messages, then 2 coins per message. Returns false if blocked. */
     private fun spendMessage(): Boolean {
+        dailyLogin()   // app left open past midnight: the new day's free messages first
         val p = profile
         return when {
             p.freeMessagesLeft > 0 -> { updateProfile { it.copy(freeMessagesLeft = it.freeMessagesLeft - 1) }; true }
@@ -1065,7 +1072,8 @@ ${Prompts.contentRules(profile.filters)}
      * now (not with you, not at home). They vanish again once the day plan splits them up.
      */
     fun gatherings(now: Long = System.currentTimeMillis()): List<Pair<app.velthar.game.Place, List<Character>>> {
-        val free = lifeMates.filter { c -> !c.dmLocked && !Life.inScene(c, now) &&
+        // Pets don't gossip at the market: a group needs two people.
+        val free = lifeMates.filter { c -> c.kindOf != Kind.PET && !c.dmLocked && !Life.inScene(c, now) &&
             !Life.together(chatFor(c.id).messages.lastOrNull { it.role != "image" }?.time, now) }
         return free.map { it to Life.at(it, now) }
             .filter { (_, w) -> !w.asleep && "home" !in w.place.tags }
@@ -1080,7 +1088,7 @@ ${Prompts.contentRules(profile.filters)}
         profile.stories.firstOrNull { it.tags.contains(GROUP_TAG) && it.companionIds.toSet() == ids && System.currentTimeMillis() - it.lastPlayed < 12 * 3_600_000L }
             ?.let { return it.id }
         val map = Life.mapOf(people.first())
-        val s = Story(title = "${place.name} · $names", worldId = if (map.id == "velthar") "velthar" else "frei", genre = tr("Alltag", "Slice of life"),
+        val s = Story(title = "${place.name} · $names", worldId = map.id.takeIf { id -> worlds.any { it.id == id } } ?: "frei", genre = tr("Alltag", "Slice of life"),
             companionIds = people.map { it.id }, tags = listOf(GROUP_TAG),
             hook = "GRUPPENCHAT, kein Abenteuer-Plot: $names sind gerade ${place.atPrompt} (${map.name}) und reden miteinander, als der Spieler dazukommt. " +
                 "Zeig die Gruppendynamik: sie reden auch untereinander, necken, lästern, sind sich uneins, jeder nach eigenem Charakter und eigener Bindung zum Spieler. " +
@@ -1334,7 +1342,7 @@ ${Prompts.contentRules(profile.filters)}
             itemNotes = p.itemNotes - gifts,
             characters = p.characters.map { ch ->
                 if (ch.id == charId) ch.copy(
-                    affection = start, memories = emptyList(), playerFacts = emptyList(), lifeLog = emptyList(), nextNudge = "",
+                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), lifeLog = emptyList(), nextNudge = "",
                     milestones = ch.milestones.filter { c.metIn != null && it.startsWith(tr("Kennengelernt", "Met in")) },
                     inventory = if (resetBag) null else ch.inventory, itemNotes = if (resetBag) emptyMap() else ch.itemNotes,
                 ) else ch.copy(lifeLog = ch.lifeLog.filterNot { it.by.equals(first, true) })
@@ -1569,6 +1577,19 @@ ${Prompts.contentRules(profile.filters)}
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (_: Exception) { }   // a missed greeting is not worth an error dialog
         }
+    }
+
+    /** Line of a pinned favourite moment, as the character's prompt and the chronicle show it. */
+    fun momentOf(c: Character, m: ChatMessage): String =
+        (if (m.role == "user") tr("Spieler", "Player") else c.name.substringBefore(' ')) + ": " + m.text.replace("*", "").replace(Regex("\\s+"), " ").trim().take(160)
+
+    /** Long-press → "Lieblingsmoment": pinned lines go into the chronicle and the character remembers them (last 12 kept). */
+    fun toggleMoment(charId: String, m: ChatMessage) {
+        val c = character(charId) ?: return
+        val line = momentOf(c, m)
+        val pinned = line in c.moments
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(moments = if (pinned) it.moments - line else (it.moments + line).takeLast(12)) else it }) }
+        if (!pinned) celebrate("⭐", tr("Lieblingsmoment gemerkt", "Favourite moment saved"))
     }
 
     /** Store a chat summary as a memory on the character ("Erinnerungen"). */
@@ -1818,8 +1839,11 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- learning units
     data class Quiz(val topic: String, val items: List<Pair<String, String>>)
     var quiz by mutableStateOf<Quiz?>(null)
+    /** Score of the current [quiz] once handed in; lives here so leaving the screen can't hand it in (and pay) twice. */
+    var quizResult by mutableStateOf<Int?>(null)
 
     fun startQuiz(topic: String, skill: String) = viewModelScope.launch {
+        quizResult = null
         busy = tr("Lerneinheit wird vorbereitet…", "Preparing lesson…")
         try {
             val items = jsonTask(
@@ -1839,6 +1863,7 @@ ${Prompts.contentRules(profile.filters)}
     /** Returns number of correct answers; rewards coins, XP and skill progress. */
     fun finishQuiz(skill: String, answers: List<String>): Int {
         val q = quiz ?: return 0
+        quizResult?.let { return it }
         fun norm(s: String) = s.lowercase().trim().replace(Regex("[^\\p{L}\\p{N} ]"), "")
         val correct = q.items.zip(answers).count { (item, a) -> norm(a).isNotEmpty() && (norm(a) == norm(item.second) || norm(item.second).contains(norm(a)) && norm(a).length > 3) }
         updateProfile {
@@ -1848,6 +1873,7 @@ ${Prompts.contentRules(profile.filters)}
             ).let { p -> gainXp(p, correct * 4) }
         }
         if (correct > 0) sfx(Sfx.COIN)
+        quizResult = correct
         return correct
     }
 

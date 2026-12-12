@@ -85,7 +85,7 @@ test.before(async () => {
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
-    DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '20', IMAGE_MODEL: 'img/model:free',
+    DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
   });
   const { server } = require('../server.js');
@@ -535,4 +535,55 @@ test('moderation suite: staff roles, audit log, automod words, links, spam, lobb
   // the owner removes the volunteer: the key stops working
   await call('DELETE', `/v1/admin/mp/staff/${mod.id}`, null, OWN);
   assert.equal((await call('GET', '/v1/admin/mp/whoami', null, MOD)).status, 403);
+});
+
+test('town: where players stand, companion at their side, staff voice, slow mode, live desk, private DMs', async () => {
+  const J = { 'Content-Type': 'application/json' };
+  const as = t => ({ ...J, 'X-Velthar-Account': t });
+  const OWN = { ...J, Authorization: 'Bearer admintoken' };
+  const mk = async h => as((await call('POST', '/v1/mp/account', { handle: h, name: h }, J)).json.token);
+  const A = await mk('towna'), B = await mk('townb');
+  // nobody may pose as staff
+  assert.equal((await call('POST', '/v1/mp/account', { handle: 'staff', name: 'x' }, J)).status, 409);
+  assert.equal((await call('POST', '/v1/mp/account', { handle: 'fakemod', name: 'Moderator Tom' }, J)).status, 422);
+  // a face on the map and a companion at their side
+  const p = (await call('PATCH', '/v1/mp/me', { emoji: '🦊', buddy: { name: 'Pip', emoji: '🦉' } }, A)).json;
+  assert.deepEqual([p.emoji, p.buddy], ['🦊', { name: 'Pip', emoji: '🦉' }]);
+  assert.equal((await call('PATCH', '/v1/mp/me', { emoji: 'abc' }, A)).json.emoji, '');
+  assert.equal((await call('PATCH', '/v1/mp/me', { buddy: { name: 'Moderator' } }, A)).status, 422);
+  // walking to the tavern: the other player sees it
+  await call('GET', '/v1/mp/lobby?at=tavern', null, A);
+  const seenByB = (await call('GET', '/v1/mp/lobby', null, B)).json.players.find(x => x.handle === 'towna');
+  assert.deepEqual([seenByB.at, seenByB.buddy.name, seenByB.emoji], ['tavern', 'Pip', '']);
+  assert.equal((await call('GET', '/v1/mp/lobby?at=<script>', null, A)).json.me.at, 'tavern');
+  // staff speak as the town watch; their line can't be reported
+  const st = (await call('POST', '/v1/admin/mp/rooms/lobby/messages', { text: 'Be kind, everyone.' }, OWN)).json;
+  assert.deepEqual([st.role, st.from, st.name], ['staff', 'staff', 'owner']);
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/report', { seq: st.seq }, A)).status, 404);
+  // slow mode
+  await call('POST', '/v1/admin/mp/slow', { seconds: 30 }, OWN);
+  const l1 = (await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'first line here' }, A)).json;
+  assert.equal((await call('POST', '/v1/mp/rooms/lobby/messages', { text: 'second line here' }, A)).json.error.code, 'slow_mode');
+  await call('POST', '/v1/admin/mp/slow', { seconds: 0 }, OWN);
+  // a removed line: players lose the text, staff keep it and can put it back
+  await call('DELETE', `/v1/admin/mp/rooms/lobby/messages/${l1.seq}`, null, OWN);
+  const pl = (await call('GET', '/v1/mp/rooms/lobby?after=0', null, B)).json.msgs.find(m => m.seq === l1.seq);
+  assert.deepEqual([pl.text, pl.orig], ['[removed by moderation]', undefined]);
+  const live = (await call('GET', '/v1/admin/mp/live', null, OWN)).json;
+  assert.equal(live.msgs.find(m => m.seq === l1.seq).orig, 'first line here');
+  assert.ok(live.removed.includes(l1.seq) && live.online.some(x => x.handle === 'towna' && x.at === 'tavern') && live.rooms[0].id === 'lobby');
+  assert.ok((await call('GET', `/v1/admin/mp/live?after=${l1.seq}`, null, OWN)).json.msgs.every(m => m.seq > l1.seq));
+  await call('POST', `/v1/admin/mp/rooms/lobby/messages/${l1.seq}/restore`, {}, OWN);
+  assert.equal((await call('GET', '/v1/mp/rooms/lobby?after=0', null, B)).json.msgs.find(m => m.seq === l1.seq).text, 'first line here');
+  // direct messages stay private until someone reports a line in them
+  const dm = (await call('POST', '/v1/mp/dm/townb', null, A)).json;
+  const d1 = (await call('POST', `/v1/mp/rooms/${dm.id}/messages`, { text: 'psst unsure' }, A)).json;
+  assert.equal((await call('GET', `/v1/admin/mp/rooms/${dm.id}`, null, OWN)).status, 403);
+  assert.equal((await call('GET', '/v1/admin/mp/accounts/towna', null, OWN)).json.lines.some(l => l.room === dm.id), false);
+  await call('POST', `/v1/mp/rooms/${dm.id}/report`, { seq: d1.seq }, B);
+  assert.equal((await call('GET', `/v1/admin/mp/rooms/${dm.id}`, null, OWN)).status, 200);
+  assert.ok((await call('GET', '/v1/admin/mp/live', null, OWN)).json.rooms.some(r => r.id === dm.id && r.open === 1));
+  // a bad profile goes back to the bare handle
+  const reset = (await call('POST', '/v1/admin/mp/accounts/towna/reset', {}, OWN)).json;
+  assert.deepEqual([reset.name, reset.buddy, reset.emoji], ['towna', null, '']);
 });

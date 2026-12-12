@@ -148,7 +148,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
         if (people.isEmpty()) {
             Column(Modifier.padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
                 SectionTitle(tr("Velthar ist noch still", "Velthar is still quiet"))
-                NoticeRow(Icons.Default.PersonAdd, tr("Begleiter erschaffen", "Create companion"), tr("Oder nimm eine fertige Figur aus Velthar.", "Or take a ready-made character from Velthar."), cs.tertiary) { switchTab(app.velthar.Tab.entries[1]) }
+                NoticeRow(Icons.Default.PersonAdd, tr("Begleiter erschaffen", "Create companion"), tr("Oder nimm eine fertige Figur aus Velthar.", "Or take a ready-made character from Velthar."), cs.tertiary) { switchTab(app.velthar.Tab.COMPANIONS) }
                 NoticeRow(Icons.Default.AutoStories, tr("Story starten", "Start story"), tr("Ein Abenteuer mit Erzähler.", "An adventure with a narrator."), cs.primary) { go(Screen.NewStory) }
             }
         } else {
@@ -173,6 +173,9 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.T
                 SectionTitle(map.name.substringBefore(" –"))
                 TownMap(map, here, null, { go(Screen.LifeMap(it)) }, Modifier.fillMaxWidth().aspectRatio(1.35f), compact = true)
             }
+            // The gate out of your own town leads to Velthar, where the other players are.
+            NoticeRow(Icons.Default.LocationCity, tr("Durchs Tor nach Velthar", "Through the gate to Velthar"),
+                tr("Die Stadt aller Spieler: Marktplatz, Taverne, gemeinsame Abenteuer.", "The town of all players: market square, tavern, shared adventures."), cs.primary) { switchTab(app.velthar.Tab.TOWN) }
 
             // Friendships among them: they meet on the map without you and tell each other things.
             val ids = people.map { it.id }.toSet()

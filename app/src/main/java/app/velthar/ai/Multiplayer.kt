@@ -19,7 +19,11 @@ object Multiplayer {
 
     @Serializable data class Account(val handle: String, val name: String, val token: String = "")
     @Serializable data class Member(val handle: String, val name: String)
-    @Serializable data class Player(val handle: String, val name: String, val bio: String = "", val lfg: Boolean = false, val online: Boolean = false, val tags: List<String> = emptyList())
+    /** The companion walking with a player in town: only this name and emoji leave the phone. */
+    @Serializable data class Buddy(val name: String, val emoji: String = "")
+    /** [at]: the place in town they stand at (game/Town.kt) · [emoji]: their face on the map. */
+    @Serializable data class Player(val handle: String, val name: String, val bio: String = "", val lfg: Boolean = false, val online: Boolean = false,
+                                    val tags: List<String> = emptyList(), val emoji: String = "", val at: String = "square", val buddy: Buddy? = null)
     @Serializable data class Lobby(val me: Player, val players: List<Player> = emptyList(), val adventures: List<Room> = emptyList(), val online: Int = 0, val requests: Int = 0)
     @Serializable data class Me(val handle: String, val name: String, val blocked: List<String> = emptyList(), val warning: String = "", val strikes: Int = 0, val mutedUntil: Long = 0)
     @Serializable data class Friends(val friends: List<Player> = emptyList(), val incoming: List<Player> = emptyList(), val outgoing: List<String> = emptyList())
@@ -67,11 +71,15 @@ object Multiplayer {
 
     suspend fun deleteAccount() { call("DELETE", "/me") }
 
-    suspend fun lobby(): Lobby = json.decodeFromString(Lobby.serializer(), call("GET", "/lobby"))
+    /** Who is in town. [at] tells the server which place I walked to, so the others see me there. */
+    suspend fun lobby(at: String? = null): Lobby = json.decodeFromString(Lobby.serializer(), call("GET", "/lobby" + (at?.let { "?at=" + enc(it) } ?: "")))
     suspend fun me(): Me = json.decodeFromString(Me.serializer(), call("GET", "/me"))
-    suspend fun updateProfile(name: String, bio: String, lfg: Boolean, tags: Collection<String>): Player =
+    /** Face and companion change only when given; [noBuddy] sends the companion home. */
+    suspend fun updateProfile(name: String, bio: String, lfg: Boolean, tags: Collection<String>, emoji: String? = null, buddy: Buddy? = null, noBuddy: Boolean = false): Player =
         json.decodeFromString(Player.serializer(), call("PATCH", "/me", buildJsonObject {
             put("name", name); put("bio", bio); put("lfg", lfg); putJsonArray("tags") { tags.forEach { add(it) } }
+            emoji?.let { put("emoji", it) }
+            if (buddy != null) putJsonObject("buddy") { put("name", buddy.name); put("emoji", buddy.emoji) } else if (noBuddy) put("buddy", JsonNull)
         }))
     suspend fun ackWarning() { call("DELETE", "/me/warning") }
 
@@ -104,7 +112,7 @@ object Multiplayer {
      */
     fun narratorHistory(room: Room, msgs: List<Msg>): List<app.velthar.data.ChatMessage> {
         val out = mutableListOf<app.velthar.data.ChatMessage>()
-        for (m in msgs.filter { it.role != "system" }.takeLast(30)) {
+        for (m in msgs.filter { it.role != "system" && it.role != "staff" }.takeLast(30)) {
             val role = if (m.role == "narrator") "assistant" else "user"
             val text = if (role == "user") "${room.nameOf(m.from)}: ${m.text}" else m.text
             val prev = out.lastOrNull()
@@ -124,6 +132,20 @@ object Multiplayer {
         if (lastNarr < 0) return emptyList()
         val acted = msgs.drop(lastNarr + 1).filter { it.role == "player" }.map { it.from }.toSet()
         return room.members.filter { it.handle !in acted }
+    }
+
+    /**
+     * For the companions' prompt: the shared adventure the player was on lately ([last] is "title|names", saved when they
+     * played), so they can ask about it. Other players wrote those words, so only plain letters get through.
+     */
+    fun townNote(last: String, at: Long, now: Long = System.currentTimeMillis()): String {
+        if (last.isBlank() || now - at > 2 * 86_400_000L) return ""
+        fun plain(s: String, max: Int) = s.filter { it.isLetterOrDigit() || it in " ,.-'" }.trim().take(max)
+        val title = plain(last.substringBefore('|'), 60)
+        val names = plain(last.substringAfter('|', ""), 80)
+        if (title.isBlank()) return ""
+        return " | Der Spieler war vor Kurzem in der Stadt Velthar mit anderen Reisenden" + (if (names.isNotBlank()) " ($names)" else "") +
+            " auf einem gemeinsamen Abenteuer namens „$title“. Du warst nicht dabei und weißt nur, dass es stattfand; du darfst neugierig danach fragen."
     }
 
     /** Shared interests (in my spelling; the server stores tags lowercased), for "you both like …" and for sorting the player list. */

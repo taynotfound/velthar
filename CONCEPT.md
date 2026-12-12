@@ -185,6 +185,49 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 
 ---
 
+## 4a. Velthar ist eine Stadt (Konzept 12.12.2026)
+
+**Ein Satz:** Die App ist kein Menü mehr, sondern ein Ort. Du stehst in einer Stadt. Deine Begleiter leben darin. Andere Spieler laufen durch dieselben Gassen. Storys beginnen am Stadttor.
+
+Die drei Hauptsachen der App – **Mitspieler, Storys, lebendige Figuren** – sind keine getrennten Funktionen mehr, sondern drei Dinge, die am selben Ort passieren.
+
+### Zwei Städte, ein Bild
+Beide Städte sind dieselbe gemalte Karte von oben: Wege, Häuser mit Dächern, Bäume, Wasser, am Abend leuchten die Fenster (echte Uhrzeit). Figuren sind runde Porträts, die zu ihrem Ort **laufen**.
+
+1. **Velthar – die Stadt aller Spieler** (Tab „Stadt“) ✅
+   - Jeder, der online ist, steht als Figur an einem Ort. Tippst du auf einen Ort, läufst du hin – die anderen sehen es.
+   - **Stadtgespräch:** der Chat unter der Karte. Was jemand sagt, erscheint als Sprechblase über seiner Figur.
+   - **Jeder Ort kann etwas:**
+     ⛲ Marktplatz – reden, Leute treffen · 🍺 Taverne – Tische (offene Abenteuer), „suche Gruppe“ · 🏰 Stadttor – aufbrechen: gemeinsames Abenteuer oder eigene Story ·
+     🕊️ Rabenturm – Briefe (Direktnachrichten) und Freunde · 🎭 Maskenhaus – Figuren der Community · 🌿 Gärten – einfach da sein · 🏠 Heimweg – in deine eigene Stadt.
+   - **Stadtleute:** Wirtin, Herold, Torwache, Krämerin und der Postrabe stehen immer da und reden – für alle Spieler dieselben Sätze zur selben Zeit. Die Stadt ist nie leer.
+   - **Begleiter an deiner Seite:** du nimmst eine deiner Figuren mit; alle sehen sie neben dir („Tess mit 🦉 Pip“). Mehr als Name und Emoji verlässt das Handy nicht.
+   - Ohne Konto siehst du die Stadt und die Stadtleute; mitreden und sichtbar sein braucht ein Konto (Handle, kein E-Mail).
+2. **Deine Stadt** (Tab „Zuhause“) ✅
+   - Dieselbe gemalte Karte, aber privat: hier leben deine Begleiter ihren Tag (Eigenleben), treffen sich, reden ohne dich, laden zum Lagerfeuer.
+   - Das Stadttor führt nach Velthar („3 Spieler in der Stadt“), der Heimweg in Velthar führt zurück.
+
+### Wie alles zusammenhängt
+- **Wer du bist:** deine Spielfigur ist dein Held in gemeinsamen Abenteuern (vorausgefüllt).
+- **Wer bei dir ist:** dein Begleiter läuft in Velthar neben dir.
+- **Was du erlebt hast:** nach einem gemeinsamen Abenteuer wissen deine Begleiter davon und fragen nach („Du warst mit Bob am Nebelhafen?“).
+- **Storys:** im Story-Regal stehen eigene Storys und gemeinsame Abenteuer nebeneinander; der Erzähler wartet, bis alle gezogen haben.
+- **Start der App:** wer ein Konto hat, steht beim Öffnen in Velthar; sonst zu Hause.
+- Navigation: **Zuhause · Stadt · Begleiter · Storys**.
+
+### Die Stadtwache (Moderation) ✅
+`/admin` ist ein Arbeitsplatz, kein Formular: **in der Mitte läuft das Stadtgespräch live**, links die Meldungen und alle Räume, rechts der Mensch, um den es geht.
+- Jede Zeile hat ihre Knöpfe direkt daneben: entfernen, verwarnen, stumm, sperren – mit Grund aus einer Liste statt Tipparbeit.
+- Gemeldete Zeilen leuchten im Gespräch auf; die Meldung wird dort entschieden, wo man den Zusammenhang sieht.
+- Die Wache kann **als Stadtwache sprechen** (Ansage im Chat) und den **Langsam-Modus** schalten.
+- Direktnachrichten sieht die Wache nur, wenn darin eine Zeile gemeldet wurde.
+- Übersicht, Spieler, Figuren, Protokoll, Automod und Team bleiben als Seiten daneben.
+
+### Bewusst noch nicht
+💡 Freunde in ihrer Stadt besuchen · 💡 eigene Stadt ausbauen (Häuser, Deko) · 💡 Handel zwischen Spielern · 💡 Benachrichtigung bei neuen Briefen.
+
+---
+
 ## 5. Ideen aus den ursprünglichen Notizen – noch offen
 
 | Idee | Status | Kommentar |

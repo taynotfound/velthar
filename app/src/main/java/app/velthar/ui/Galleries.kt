@@ -258,6 +258,9 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     val mine = vm.profile.stories.sortedByDescending { it.lastPlayed }
     var mood by remember { mutableStateOf<String?>(null) }
     var world by remember { mutableStateOf<String?>(null) }
+    val st = vm.data.settings
+    var shared by remember { mutableStateOf<List<app.velthar.ai.Multiplayer.Room>>(emptyList()) }
+    LaunchedEffect(st.mpToken) { if (st.mpToken.isNotBlank()) runCatching { shared = app.velthar.ai.Multiplayer.rooms().filter { it.adventure } } }
     // Filtered by mood; what fits the player's "I want to experience …" comes first.
     val wants = vm.profile.prefs.experiences
     val shown = Templates.STORIES.filter { t -> (mood == null || storyMoodMatches(t, mood!!)) && (world == null || t.worldId == world) }
@@ -265,10 +268,15 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own."))
-            // Multiplayer gets its own wide button: it's where people find each other.
+            // Stories with other players start in Velthar, the town of all players; the ones you're in stand on this shelf too.
             Button({ go(Screen.Together) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
-                Icon(Icons.Default.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(tr("Gemeinsam spielen: Lobby & Mitspieler", "Play together: lobby & players"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.Default.LocationCity, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(tr("Nach Velthar: Mitspieler & gemeinsame Abenteuer", "To Velthar: players & shared adventures"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            shared.take(3).forEach { r ->
+                Box(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp)) {
+                    RoomRow(r, unread = r.seq > (st.mpSeen[r.id] ?: 0) && r.last?.from != st.mpHandle, subtitle = tr("Gemeinsames Abenteuer · ", "Shared adventure · ") + r.members.joinToString { it.name }) { go(Screen.Room(r.id)) }
+                }
             }
             // Labelled buttons: the bare globe icon was too hard to find.
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

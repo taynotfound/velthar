@@ -48,16 +48,18 @@ sealed class Screen {
     data object Community : Screen()
     data class LifeMap(val focus: String? = null) : Screen()
     data object Library : Screen()
-    data object Together : Screen()
+    data object Together : Screen()   // the town, pushed with a back arrow
+    data object Town : Screen()
     data class Room(val id: String) : Screen()
 }
 
 /** Bottom-bar tabs; each is the root of its own back stack. */
 enum class Tab(private val de: String, private val en: String, val root: Screen) {
-    START("Start", "Home", Screen.Home),
+    START("Zuhause", "Home", Screen.Home),
+    TOWN("Stadt", "Town", Screen.Town),
     COMPANIONS("Begleiter", "Companions", Screen.Companions),
     STORIES("Storys", "Stories", Screen.Stories);
-    // World now lives in Stories (header button), Profile behind the avatar on Start: three tabs are enough.
+    // Home is your own town, Town is Velthar where the other players are. World lives in Stories (header button), Profile behind the avatar on Home.
     val label: String get() = tr(de, en)
 }
 
@@ -111,8 +113,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppNav(vm: AppViewModel) {
-    var tab by rememberSaveable { mutableStateOf(Tab.START) }
-    val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+    // Whoever has an account arrives in Velthar, among the other players; everyone else at home.
+    var tab by rememberSaveable { mutableStateOf(if (vm.data.settings.mpToken.isNotBlank()) Tab.TOWN else Tab.START) }
+    val stack = remember { mutableStateListOf<Screen>(tab.root) }
     val go: (Screen) -> Unit = { stack.add(it) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun switchTab(t: Tab) {
@@ -199,7 +202,8 @@ fun AppNav(vm: AppViewModel) {
                     is Screen.Group -> GroupChatScreen(vm, s.id, back, go)
                     is Screen.LifeMap -> LifeMapScreen(vm, s.focus, back, go)
                     Screen.Library -> LibraryScreen(vm, back)
-                    Screen.Together -> TogetherScreen(vm, back) { go(Screen.Room(it)) }
+                    Screen.Town -> TownScreen(vm, go, null) { switchTab(Tab.START) }
+                    Screen.Together -> TownScreen(vm, go, back) { switchTab(Tab.START) }
                     is Screen.Room -> RoomScreen(vm, s.id, back)
                     Screen.Community -> CommunityScreen(vm, back) { id -> go(Screen.Chat(id)) }
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
@@ -213,6 +217,7 @@ fun AppNav(vm: AppViewModel) {
 
 private fun tabIcon(t: Tab, selected: Boolean) = when (t) {
     Tab.START -> if (selected) androidx.compose.material.icons.Icons.Filled.Home else androidx.compose.material.icons.Icons.Outlined.Home
+    Tab.TOWN -> if (selected) androidx.compose.material.icons.Icons.Filled.LocationCity else androidx.compose.material.icons.Icons.Outlined.LocationCity
     Tab.COMPANIONS -> if (selected) androidx.compose.material.icons.Icons.Filled.Favorite else androidx.compose.material.icons.Icons.Outlined.FavoriteBorder
     Tab.STORIES -> if (selected) androidx.compose.material.icons.Icons.Filled.AutoStories else androidx.compose.material.icons.Icons.Outlined.AutoStories
 }

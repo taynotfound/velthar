@@ -4,65 +4,133 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Velthar admin center</title>
+<title>Velthar town watch</title>
 <style>
-  :root { --bg: #f4efe6; --card: #fffaf2; --ink: #2b2118; --mute: #7a6a58; --line: #e2d6c4; --accent: #8a5a00; --bad: #a3261b; --ok: #2f6b2f; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1b1713; --card: #25201a; --ink: #efe4d4; --mute: #a8977f; --line: #3a3128; --accent: #e0a64a; --bad: #ff8a7a; --ok: #8fd18f; } }
+  :root { --bg: #f4efe6; --card: #fffaf2; --ink: #2b2118; --mute: #7a6a58; --line: #e2d6c4; --accent: #8a5a00; --accent-soft: #f6e6c4; --bad: #a3261b; --ok: #2f6b2f; --staff: #1f5a7a; --staff-soft: #dcecf4; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1713; --card: #25201a; --ink: #efe4d4; --mute: #a8977f; --line: #3a3128; --accent: #e0a64a; --accent-soft: #3a2c12; --bad: #ff8a7a; --ok: #8fd18f; --staff: #8cc8e8; --staff-soft: #17303d; } }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-  header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
-  h1 { font: 600 20px Georgia, serif; margin: 0 12px 0 0; }
-  h2 { font: 600 17px Georgia, serif; margin: 18px 0 6px; }
-  nav { display: flex; gap: 6px; flex-wrap: wrap; }
-  button, .act { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
+  header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  h1 { font: 600 18px Georgia, serif; margin: 0 8px 0 0; }
+  h2 { font: 600 12px system-ui; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); margin: 0; padding: 12px 12px 6px; display: flex; gap: 6px; align-items: center; }
+  h3 { font: 600 17px Georgia, serif; margin: 16px 0 6px; }
+  nav, #panes { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
   button[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.mini { padding: 2px 9px; font-size: 12px; }
   .bad { color: var(--bad); } .ok { color: var(--ok); }
-  main { max-width: 1020px; margin: 0 auto; padding: 16px 20px 60px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 10px 0; }
-  .meta { color: var(--mute); font-size: 13px; }
-  .quote { border-left: 3px solid var(--accent); padding: 4px 10px; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .ctx { color: var(--mute); font-size: 13px; white-space: pre-wrap; margin: 6px 0; overflow-wrap: anywhere; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-  .pill { display: inline-block; font-size: 12px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); }
-  .pill.removed, .pill.banned { color: var(--bad); border-color: var(--bad); } .pill.kept { color: var(--ok); border-color: var(--ok); }
-  .pill.open, .pill.muted { color: var(--accent); border-color: var(--accent); }
+  .link { background: none; border: none; padding: 0; color: inherit; font-weight: 600; cursor: pointer; border-radius: 4px; text-align: left; }
+  .link:hover { text-decoration: underline; }
   input, textarea, select { font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
-  textarea { width: 100%; min-height: 70px; }
+  textarea { width: 100%; min-height: 64px; }
+  .meta { color: var(--mute); font-size: 12px; }
+  .pill { display: inline-block; font-size: 11px; border-radius: 999px; padding: 0 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .pill.removed, .pill.banned { color: var(--bad); border-color: var(--bad); } .pill.kept { color: var(--ok); border-color: var(--ok); }
+  .pill.open, .pill.muted, .pill.count { color: var(--accent); border-color: var(--accent); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #who, #status { color: var(--mute); font-size: 12px; }
+  #status.live::before { content: "● "; color: var(--ok); }
+  #msg { color: var(--bad); padding: 0 16px; }
+  #msg:empty { display: none; }
+
+  /* ---- the live desk: queue and rooms · the chat · the person */
+  #live { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; }
+  #live > * { min-height: 0; overflow-y: auto; }
+  #left { border-right: 1px solid var(--line); } #right { border-left: 1px solid var(--line); padding-bottom: 24px; }
+  #center { display: flex; flex-direction: column; overflow: hidden; }
+  #roomhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  #roomhead b { font: 600 16px Georgia, serif; }
+  #chat { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
+  #newlines { align-self: center; margin: -40px 0 8px; position: relative; display: none; }
+  #composer { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+  #composer input { flex: 1; }
+  #panes { display: none; padding: 6px 12px 0; }
+  .item { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid transparent; border-radius: 0; background: none; padding: 7px 12px; }
+  .item:hover { background: var(--card); } .item[aria-current="true"] { background: var(--card); border-left-color: var(--accent); }
+  .item .snip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 0 8px; padding: 4px 12px; border-left: 3px solid transparent; position: relative; }
+  .line:hover, .line:focus-within { background: var(--card); }
+  .line .t { color: var(--mute); font-size: 11px; padding-top: 3px; }
+  .line .h { color: var(--mute); font-size: 12px; }
+  .line .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .line.removed .text { text-decoration: line-through; color: var(--mute); }
+  .line.narrator .text { font-style: italic; } .line.system .text { color: var(--mute); font-size: 12px; }
+  .line.staff { background: var(--staff-soft); border-left-color: var(--staff); } .line.staff .link { color: var(--staff); }
+  .line.reported { background: var(--accent-soft); border-left-color: var(--accent); }
+  .line.flash { animation: flash 1.8s; }
+  @keyframes flash { 0%, 60% { box-shadow: inset 0 0 0 2px var(--accent); } 100% { box-shadow: none; } }
+  @media (prefers-reduced-motion: reduce) { .line.flash { animation: none; box-shadow: inset 0 0 0 2px var(--accent); } }
+  .line .acts { position: absolute; right: 10px; top: 1px; display: none; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .line:hover .acts, .line:focus-within .acts { display: flex; }
+  .line .rep { grid-column: 2; margin-top: 4px; }
+  @media (hover: none) { .line .acts { position: static; display: flex; grid-column: 2; width: max-content; margin-top: 4px; } }
+  .side { padding: 0 12px; }
+  .side .quote, .quote { border-left: 3px solid var(--accent); padding: 2px 8px; margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .log { font-size: 12px; padding: 3px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  @media (max-width: 1000px) {
+    #live { grid-template-columns: 1fr; } #panes { display: flex; }
+    #live > * { display: none; border: 0; }
+    #live[data-pane="queue"] > #left, #live[data-pane="chat"] > #center, #live[data-pane="player"] > #right { display: block; }
+    #live[data-pane="chat"] > #center { display: flex; }
+  }
+
+  /* ---- the other pages */
+  #page { flex: 1; overflow-y: auto; }
+  #page > div { max-width: 1020px; margin: 0 auto; padding: 14px 20px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 10px 0; }
   .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .stat b { display: block; font: 600 26px Georgia, serif; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .stat { text-align: left; border-radius: 14px; } .stat b { display: block; font: 600 26px Georgia, serif; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
   th { color: var(--mute); font-weight: 500; }
-  .link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; border-radius: 0; }
-  #msg { color: var(--bad); min-height: 1.2em; }
-  #who { color: var(--mute); font-size: 13px; }
   .key { font-family: ui-monospace, monospace; user-select: all; background: var(--bg); padding: 6px 10px; border-radius: 8px; overflow-wrap: anywhere; }
   label { display: block; margin: 10px 0 4px; }
   label.inline { display: inline-flex; gap: 6px; align-items: center; margin: 6px 14px 6px 0; }
+  dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); width: min(440px, 92vw); padding: 18px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog h3 { margin-top: 0; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Velthar admin center</h1>
+  <h1>Velthar town watch</h1>
   <nav id="nav"></nav>
   <span style="flex:1"></span>
+  <span id="status" role="status"></span>
   <span id="who"></span>
   <input id="token" type="password" placeholder="Admin token or staff key" autocomplete="off" aria-label="Admin token or staff key">
 </header>
-<main>
-  <div id="msg" role="status" aria-live="polite"></div>
-  <div id="tools" class="row"></div>
-  <div id="list"></div>
+<div id="msg" role="alert"></div>
+<div id="panes"></div>
+<main id="live" data-pane="chat" hidden>
+  <aside id="left" aria-label="Reports and rooms"></aside>
+  <section id="center" aria-label="Chat">
+    <div id="roomhead"></div>
+    <div id="chat" tabindex="0" aria-label="Lines"></div>
+    <button id="newlines" class="mini">↓ New lines</button>
+    <form id="composer">
+      <input id="say" maxlength="2000" placeholder="Say something as the town watch…" aria-label="Staff message" autocomplete="off">
+      <button class="ok">Send</button>
+    </form>
+  </section>
+  <aside id="right" aria-label="Player"></aside>
 </main>
+<main id="page" hidden><div><div id="tools" class="row"></div><div id="list"></div></div></main>
+<dialog id="dlg"></dialog>
 <script>
 // Everything players wrote goes on the page with textContent only: names and lines may contain HTML.
 const $ = s => document.querySelector(s);
 const tokenInput = $('#token');
 tokenInput.value = sessionStorage.getItem('vt') || '';
-tokenInput.onchange = () => { sessionStorage.setItem('vt', tokenInput.value.trim()); me = null; load(); };
-let me = null, tab = 'overview', filter = 'open', query = '', accFilter = '', logQuery = '', detail = null;
-const TABS = [['overview', 'Overview'], ['reports', 'Reports'], ['accounts', 'Players'], ['characters', 'Characters'], ['log', 'Audit log'], ['automod', 'Automod', 'admin'], ['staff', 'Staff', 'admin']];
+tokenInput.onchange = () => { sessionStorage.setItem('vt', tokenInput.value.trim()); me = null; start(); };
+let me = null, tab = 'live', filter = 'open', query = '', accFilter = '', logQuery = '';
+const TABS = [['live', 'Live'], ['overview', 'Overview'], ['reports', 'Reports'], ['accounts', 'Players'], ['characters', 'Characters'], ['log', 'Audit log'], ['automod', 'Automod', 'admin'], ['staff', 'Team', 'admin']];
+const REASONS = ['Harassment', 'Hate or slurs', 'Sexual content', 'Spam or ads', 'Threats', 'Disrupting the chat'];
+const PLACES = { square: 'Market square', tavern: 'Tavern', gate: 'Town gate', raven: 'Raven tower', masks: 'House of Masks', garden: 'Gardens', home: 'On the way home' };
+const L = { room: 'lobby', msgs: [], removed: new Set(), reports: [], rooms: [], online: [], info: null, sig: '', player: null, data: null, picked: null, flash: 0, busy: false };
 
 async function api(method, path, body) {
   const r = await fetch('/v1/admin/' + path, { method, headers: { Authorization: 'Bearer ' + tokenInput.value.trim(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -76,221 +144,351 @@ function el(tag, props = {}, ...kids) {
     if (v == null || v === false) continue;
     if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (k === 'value' || k === 'checked') e[k] = v; else e.setAttribute(k, v);
   }
-  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+  for (const k of kids.flat(3)) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
   return e;
 }
+/** replaceChildren that takes what el() takes: nested lists, and null for "nothing here". */
+const fill = (node, ...kids) => node.replaceChildren(...kids.flat(3).filter(k => k != null && k !== false));
 const when = t => t ? new Date(t).toLocaleString() : '—';
+const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
-const fail = e => { $('#msg').textContent = e.message; };
-/** A button that runs [fn] and reloads; [ask] makes it confirm first, [prompt] asks for a note. */
-const button = (label, cls, fn, opts = {}) => el('button', { class: cls, onclick: async () => {
-  try {
-    if (opts.ask && !confirm(opts.ask)) return;
-    let note;
-    if (opts.note) { note = prompt(opts.note, ''); if (note === null) return; }
-    await fn(note || ''); load();
-  } catch (e) { fail(e); }
-} }, label);
+const fail = e => { $('#msg').textContent = e.message; setTimeout(() => { if ($('#msg').textContent === e.message) $('#msg').textContent = ''; }, 6000); };
 const isAdmin = () => me?.role === 'admin';
-const pills = a => [a.banned ? el('span', { class: 'pill banned' }, 'banned' + (a.bannedUntil ? ' until ' + when(a.bannedUntil) : '') + (a.bannedWhy ? ': ' + a.bannedWhy : '')) : null,
-  a.mutedUntil ? el('span', { class: 'pill muted' }, 'muted until ' + when(a.mutedUntil)) : null,
-  a.strikes ? el('span', { class: 'pill' }, a.strikes + ' strikes') : null, a.warning ? el('span', { class: 'pill' }, 'warned') : null];
+const isPlayer = h => h && h !== 'staff' && h !== 'automod';
+/** Runs an action, then refreshes whatever is on screen. */
+async function act(fn) { try { await fn(); await refresh(); } catch (e) { fail(e); } }
+const btn = (label, cls, fn) => el('button', { class: cls, type: 'button', onclick: fn }, label);
 
-function sanctions(h, a) {
-  const days = el('select', { 'aria-label': 'Ban length' }, [1, 3, 7, ...(isAdmin() ? [30, 0] : [])].map(d => el('option', { value: d }, d ? d + (d === 1 ? ' day' : ' days') : 'permanent')));
-  const hours = el('select', { 'aria-label': 'Mute length' }, [1, 6, 24, 72, 168].map(x => el('option', { value: x }, x < 24 ? x + ' h' : x / 24 + ' d')));
-  return el('div', { class: 'row' },
-    a.banned ? button('Unban', 'ok', () => api('POST', `mp/accounts/${h}/unban`, {})) : [days, button('Ban', 'bad', n => api('POST', `mp/accounts/${h}/ban`, { days: +days.value, note: n }), { note: 'Reason (the player sees it):' })],
-    a.mutedUntil ? button('Unmute', 'ok', () => api('POST', `mp/accounts/${h}/unmute`, {})) : [hours, button('Mute', 'bad', n => api('POST', `mp/accounts/${h}/mute`, { hours: +hours.value, note: n }), { note: 'Reason (optional):' })],
-    button('Warn', '', n => api('POST', `mp/accounts/${h}/warn`, { note: n }), { note: 'Warning the player sees in the app:' }),
-    a.strikes ? button('Clear strikes', '', () => api('POST', `mp/accounts/${h}/strikes`, {})) : null);
+/** A small dialog instead of browser prompts: reasons to pick, a length to choose, a note. Resolves to {note, choice} or null. */
+function ask({ title, text, confirm = 'Confirm', danger = false, reasons = false, choices = null, noteLabel = 'Note' }) {
+  return new Promise(done => {
+    const dlg = $('#dlg'), note = el('textarea', { 'aria-label': noteLabel, placeholder: noteLabel });
+    const pick = choices && el('select', { 'aria-label': 'Length' }, choices.map(([v, label]) => el('option', { value: v }, label)));
+    let result = null;
+    fill(dlg, el('h3', {}, title), text ? el('p', { class: 'meta' }, text) : null,
+      reasons ? el('div', { class: 'row', style: 'margin-bottom:8px' }, REASONS.map(r => btn(r, 'mini', () => { note.value = r; note.focus(); }))) : null,
+      pick ? el('div', { class: 'row', style: 'margin-bottom:8px' }, 'For ', pick) : null, note,
+      el('div', { class: 'row', style: 'justify-content:flex-end;margin-top:12px' }, btn('Cancel', '', () => dlg.close()),
+        btn(confirm, danger ? 'bad' : 'ok', () => { result = { note: note.value.trim(), choice: pick ? +pick.value : null }; dlg.close(); })));
+    dlg.onclose = () => done(result);
+    dlg.showModal();
+  });
 }
-const openPlayer = h => { detail = h; tab = 'accounts'; drawNav(); load(); };
-const playerLink = h => el('button', { class: 'link', onclick: () => openPlayer(h) }, '@' + h);
 
-function drawNav() {
-  $('#nav').replaceChildren(...TABS.filter(t => !t[2] || isAdmin()).map(([id, label]) =>
-    el('button', { 'aria-pressed': String(id === tab), onclick: () => { tab = id; detail = null; drawNav(); load(); } }, label)));
+// ------------------------------------------------------------ actions on a player or a line
+const MUTES = [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']];
+const bans = () => [[1, '1 day'], [3, '3 days'], [7, '7 days'], ...(isAdmin() ? [[30, '30 days'], [0, 'for good']] : [])];
+async function warn(h) { const a = await ask({ title: `Warn @${h}`, text: 'They see this in the app.', reasons: true, confirm: 'Warn', noteLabel: 'What they should stop doing' }); if (a) act(() => api('POST', `mp/accounts/${h}/warn`, { note: a.note })); }
+async function mute(h) { const a = await ask({ title: `Mute @${h}`, reasons: true, choices: MUTES, confirm: 'Mute', danger: true }); if (a) act(() => api('POST', `mp/accounts/${h}/mute`, { hours: a.choice, note: a.note })); }
+async function ban(h) { const a = await ask({ title: `Ban @${h}`, text: 'The reason is shown to the player.', reasons: true, choices: bans(), confirm: 'Ban', danger: true }); if (a) act(() => api('POST', `mp/accounts/${h}/ban`, { days: a.choice, note: a.note })); }
+async function removeLine(room, seq) { act(() => api('DELETE', `mp/rooms/${encodeURIComponent(room)}/messages/${seq}`)); }
+async function decide(rep, verdict) {
+  const a = verdict === 'keep' ? { note: '' } : await ask({ title: 'Remove the line and give a strike', text: `@${rep.author}: “${rep.text.slice(0, 140)}”`, reasons: true, confirm: 'Remove + strike', danger: true });
+  if (a) act(() => api('POST', `mp/reports/${rep.id}/${verdict}`, { note: a.note }));
 }
 
+// ------------------------------------------------------------ live desk
+function setPane(p) { $('#live').dataset.pane = p; drawPanes(); }
+function drawPanes() {
+  const cur = $('#live').dataset.pane;
+  $('#panes').replaceChildren(...[['queue', `Queue ${L.reports.length || ''}`], ['chat', 'Chat'], ['player', 'Player']].map(([id, label]) =>
+    el('button', { class: 'mini', 'aria-pressed': String(id === cur), onclick: () => setPane(id) }, label)));
+  $('#panes').hidden = tab !== 'live';
+}
+function switchRoom(id, seq) { L.room = id; L.msgs = []; L.sig = ''; L.flash = seq || 0; $('#chat').replaceChildren(); drawQueue(); poll(true); }
+async function selectPlayer(h) {
+  if (!isPlayer(h)) return;
+  L.player = h; L.data = null; drawSide(); setPane('player');
+  try { const d = await api('GET', 'mp/accounts/' + encodeURIComponent(h)); if (L.player === h) { L.data = d; drawSide(); } } catch (e) { fail(e); L.player = null; drawSide(); }
+}
+function pickReport(r) {
+  L.picked = r.id;
+  if (r.room !== L.room) switchRoom(r.room, r.seq); else { flash(r.seq); drawQueue(); }
+  selectPlayer(r.author); setPane('chat');
+}
+function flash(seq) {
+  const e = document.getElementById('m' + seq);
+  if (!e) return fail(new Error('That line is older than what is loaded here.'));
+  e.scrollIntoView({ block: 'center' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash');
+}
+
+function drawQueue() {
+  const q = L.reports;
+  fill($('#left'), 
+    el('h2', {}, 'Reports', q.length ? el('span', { class: 'pill count' }, q.length) : null),
+    q.length ? null : el('p', { class: 'meta', style: 'padding:0 12px' }, 'Nothing waiting. 🎉'),
+    q.map(r => el('button', { class: 'item', 'aria-current': String(r.id === L.picked), onclick: () => pickReport(r) },
+      el('span', { class: 'meta' }, r.by === 'automod' ? 'automod' : '@' + r.by, ' → @', r.author, ' · ', ago(r.at), r.strikes ? ` · ${r.strikes} strikes` : ''),
+      el('span', { class: 'snip' }, r.text), r.reason ? el('span', { class: 'meta snip' }, r.reason) : null)),
+    el('h2', {}, 'Rooms'),
+    L.rooms.map(r => el('button', { class: 'item', 'aria-current': String(r.id === L.room), onclick: () => { switchRoom(r.id); setPane('chat'); } },
+      el('span', { class: 'snip' }, r.kind === 'lobby' ? '⛲ ' : r.kind === 'dm' ? '✉️ ' : '⚔️ ', r.title, ' ', r.open ? el('span', { class: 'pill count' }, r.open) : null),
+      el('span', { class: 'meta' }, r.kind === 'lobby' ? `${L.online.length} in town` : `${r.members} players · ${ago(r.updated)}`))),
+    el('p', { class: 'meta', style: 'padding:8px 12px' }, 'Direct messages show up here only after someone reported a line in them.'));
+}
+function drawRoomHead() {
+  const r = L.info; if (!r) return;
+  const slow = el('select', { 'aria-label': 'Slow mode', onchange: e => act(() => api('POST', 'mp/slow', { seconds: +e.target.value })) },
+    [[0, 'Slow mode off'], [5, 'One line per 5 s'], [15, 'per 15 s'], [60, 'per minute'], [300, 'per 5 min']].map(([v, t]) => el('option', { value: v }, t)));
+  slow.value = String(r.slow || 0);
+  fill($('#roomhead'), el('b', {}, r.title), el('span', { class: 'meta' }, r.kind === 'lobby' ? `${L.online.length} in town` : r.memberList.map(h => '@' + h).join(', ')),
+    el('span', { style: 'flex:1' }), r.kind === 'lobby' ? slow : null);
+  $('#composer').hidden = r.kind === 'dm';
+}
+function lineEl(m) {
+  const removed = L.removed.has(m.seq), rep = L.reports.find(r => r.room === L.room && r.seq === m.seq), player = isPlayer(m.from) && m.role !== 'system';
+  const room = encodeURIComponent(L.room);
+  return el('div', { id: 'm' + m.seq, class: `line ${m.role}${removed ? ' removed' : ''}${rep ? ' reported' : ''}` },
+    el('span', { class: 't' }, clock(m.at)),
+    el('div', {},
+      m.role === 'system' ? null : m.role === 'narrator' ? el('span', { class: 'meta' }, `📜 Narrator (from @${m.from}) `)
+        : m.role === 'staff' ? el('span', { class: 'link' }, `🛡 ${m.name} `)
+        : [el('button', { class: 'link', onclick: () => selectPlayer(m.from) }, m.name || m.from), ' ', el('span', { class: 'h' }, '@' + m.from + ' ')],
+      el('span', { class: 'text' }, m.orig ?? m.text)),
+    m.role === 'system' ? null : el('span', { class: 'acts' },
+      removed ? btn('Restore', 'mini ok', () => act(() => api('POST', `mp/rooms/${room}/messages/${m.seq}/restore`, {}))) : btn('Remove', 'mini bad', () => removeLine(L.room, m.seq)),
+      player ? [btn('Warn', 'mini', () => warn(m.from)), btn('Mute', 'mini', () => mute(m.from)), btn('Ban', 'mini bad', () => ban(m.from))] : null),
+    rep ? el('div', { class: 'rep row' }, el('span', { class: 'meta' }, rep.by === 'automod' ? 'Automod: ' : `Reported by @${rep.by}: `, rep.reason || 'no reason given', rep.ai ? ` · ${rep.ai}` : ''),
+      btn('Remove + strike', 'mini bad', () => decide(rep, 'remove')), btn('Keep', 'mini ok', () => decide(rep, 'keep'))) : null);
+}
+function drawChat(full, fresh) {
+  const chat = $('#chat'), atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
+  if (full) { const top = chat.scrollTop; chat.replaceChildren(...L.msgs.map(lineEl)); chat.scrollTop = top; }
+  else chat.append(...fresh.map(lineEl));
+  if (!L.msgs.length) chat.replaceChildren(el('p', { class: 'meta', style: 'padding:12px' }, 'Nobody has said anything here yet.'));
+  if (L.flash) { const s = L.flash; L.flash = 0; flash(s); }
+  else if (atBottom || full && !chat.dataset.seen) chat.scrollTop = chat.scrollHeight;
+  else if (fresh.length) $('#newlines').style.display = 'block';
+  chat.dataset.seen = '1';
+}
+$('#newlines').onclick = () => { $('#chat').scrollTop = $('#chat').scrollHeight; $('#newlines').style.display = 'none'; };
+$('#chat').onscroll = e => { if (e.target.scrollHeight - e.target.scrollTop - e.target.clientHeight < 80) $('#newlines').style.display = 'none'; };
+$('#composer').onsubmit = e => {
+  e.preventDefault();
+  const text = $('#say').value.trim(); if (!text) return;
+  $('#say').value = '';
+  act(() => api('POST', `mp/rooms/${encodeURIComponent(L.room)}/messages`, { text }));
+};
+
+function pills(a) {
+  return [a.banned ? el('span', { class: 'pill banned' }, 'banned' + (a.bannedUntil ? ' until ' + when(a.bannedUntil) : ' for good')) : null,
+    a.mutedUntil || a.muted ? el('span', { class: 'pill muted' }, a.mutedUntil ? 'muted until ' + when(a.mutedUntil) : 'muted') : null,
+    a.strikes ? el('span', { class: 'pill' }, a.strikes + (a.strikes === 1 ? ' strike' : ' strikes')) : null, a.warning ? el('span', { class: 'pill' }, 'warned') : null];
+}
+function drawSide() {
+  const side = $('#right');
+  if (!L.player) {
+    fill(side, el('h2', {}, 'In town now', el('span', { class: 'pill' }, L.online.length)),
+      L.online.length ? null : el('p', { class: 'meta', style: 'padding:0 12px' }, 'Nobody is online.'),
+      L.online.map(p => el('button', { class: 'item', onclick: () => selectPlayer(p.handle) },
+        el('span', { class: 'snip' }, p.emoji ? p.emoji + ' ' : '', el('b', {}, p.name), ' ', el('span', { class: 'meta' }, '@' + p.handle), ' ', pills(p)),
+        el('span', { class: 'meta snip' }, PLACES[p.at] || p.at, p.buddy ? ` · with ${p.buddy.emoji} ${p.buddy.name}` : '', p.lfg ? ' · looking for a group' : ''))));
+    return;
+  }
+  const a = L.data, h = L.player;
+  if (!a) return side.replaceChildren(el('p', { class: 'meta', style: 'padding:12px' }, 'Loading @' + h + ' …'));
+  const note = el('textarea', { value: a.note, 'aria-label': 'Staff note', placeholder: 'Only staff see this' });
+  side.replaceChildren(el('div', { class: 'side' },
+    el('div', { class: 'row', style: 'padding-top:10px' }, btn('← In town', 'mini', () => { L.player = null; drawn.online = ''; drawSide(); }), el('span', { class: 'meta' }, a.online ? 'online' : 'seen ' + ago(a.seen))),
+    el('h3', {}, a.emoji ? a.emoji + ' ' : '', a.name, ' ', el('span', { class: 'meta' }, '@' + a.handle)),
+    el('div', { class: 'row' }, pills(a)),
+    a.bio ? el('div', { class: 'quote' }, a.bio) : null,
+    el('p', { class: 'meta' }, `Joined ${when(a.created)} · ${a.rooms} rooms · ${a.friends} friends · reported ${a.reports}×`,
+      a.online ? ` · at: ${PLACES[a.at] || a.at}` : '', a.buddy ? ` · walks with ${a.buddy.emoji} ${a.buddy.name}` : ''),
+    a.warning ? el('p', { class: 'meta' }, 'Current warning: ', a.warning) : null, a.banned && a.bannedWhy ? el('p', { class: 'meta' }, 'Ban reason: ', a.bannedWhy) : null,
+    el('div', { class: 'row' },
+      btn('Warn', '', () => warn(h)),
+      a.mutedUntil ? btn('Unmute', 'ok', () => act(() => api('POST', `mp/accounts/${h}/unmute`, {}))) : btn('Mute', 'bad', () => mute(h)),
+      a.banned ? btn('Unban', 'ok', () => act(() => api('POST', `mp/accounts/${h}/unban`, {}))) : btn('Ban', 'bad', () => ban(h)),
+      a.strikes ? btn('Clear strikes', '', () => act(() => api('POST', `mp/accounts/${h}/strikes`, {}))) : null,
+      btn('Reset profile', '', async () => { if (await ask({ title: `Reset @${h}'s profile`, text: 'Name goes back to the handle; bio, face and companion are cleared.', confirm: 'Reset', noteLabel: 'Why (for the log)' })) act(() => api('POST', `mp/accounts/${h}/reset`, {})); }),
+      isAdmin() ? btn('Delete', 'bad', async () => { if (await ask({ title: `Delete @${h} for good`, text: 'This cannot be undone.', confirm: 'Delete account', danger: true })) act(async () => { await api('DELETE', `mp/accounts/${h}`); L.player = null; }); }) : null),
+    el('h2', { style: 'padding-left:0' }, 'Staff note'), note, btn('Save note', 'mini', () => act(() => api('POST', `mp/accounts/${h}/note`, { note: note.value }))),
+    el('h2', { style: 'padding-left:0' }, 'Recent lines'),
+    a.lines.length ? a.lines.map(m => el('div', { class: 'log' }, el('button', { class: 'link meta', onclick: () => { if (m.room !== L.room) switchRoom(m.room, m.seq); else flash(m.seq); setPane('chat'); } },
+      `${clock(m.at)} · ${m.kind === 'lobby' ? 'Town chat' : m.title}`), el('div', { style: m.removed ? 'text-decoration:line-through' : null }, m.orig ?? m.text))) : el('p', { class: 'meta' }, 'None in public rooms.'),
+    el('h2', { style: 'padding-left:0' }, 'Reports against them'),
+    a.reportsAgainst.length ? a.reportsAgainst.map(r => el('div', { class: 'log' }, el('span', { class: 'pill ' + r.status }, r.status), ' ', el('span', { class: 'meta' }, `${ago(r.at)} by ${r.by}`), el('div', {}, r.text))) : el('p', { class: 'meta' }, 'None.'),
+    el('h2', { style: 'padding-left:0' }, 'History'),
+    a.log.length ? a.log.map(l => el('div', { class: 'log' }, el('span', { class: 'meta' }, `${when(l.at)} · ${l.by}`), ` ${l.action} `, l.note || '')) : el('p', { class: 'meta' }, 'Nothing yet.')));
+}
+
+// The lists are rebuilt only when their data changed, so a click or the keyboard focus isn't lost to the next poll.
+const drawn = {};
+function changed(key, value) { const v = JSON.stringify(value); if (drawn[key] === v) return false; drawn[key] = v; return true; }
+async function poll(reset) {
+  if (L.busy || !me) return;
+  L.busy = true;
+  try {
+    const last = reset ? 0 : L.msgs.at(-1)?.seq ?? 0;
+    const d = await api('GET', `mp/live?room=${encodeURIComponent(L.room)}&after=${last}`);
+    if (d.room.id !== L.room) return;   // the room was switched while this was on its way
+    const fresh = d.msgs.filter(m => m.seq > (L.msgs.at(-1)?.seq ?? 0));
+    L.msgs.push(...fresh);
+    if (L.msgs.length > 500) L.msgs.splice(0, L.msgs.length - 400);
+    const sig = d.removed.join() + '|' + d.reports.filter(r => r.room === L.room).map(r => r.id).join();
+    const full = reset || sig !== L.sig || L.msgs.length !== $('#chat').querySelectorAll('.line').length;
+    L.sig = sig; L.removed = new Set(d.removed); L.reports = d.reports; L.rooms = d.rooms; L.online = d.online; L.info = d.room;
+    if (changed('queue', [d.reports.map(r => [r.id, r.strikes]), d.rooms.map(r => [r.id, r.open, r.members]), d.online.length])) { drawQueue(); drawNav(); }
+    if (changed('head', [d.room.id, d.room.slow, d.room.memberList, d.online.length])) drawRoomHead();
+    drawChat(full, fresh);
+    if (changed('panes', d.reports.length)) drawPanes();
+    if (!L.player && changed('online', d.online.map(p => [p.handle, p.name, p.at, p.muted, p.strikes, p.lfg, p.buddy]))) drawSide();
+    $('#status').textContent = 'live'; $('#status').className = 'live';
+  } catch (e) {
+    $('#status').textContent = e.message; $('#status').className = '';
+    if (/private|No such room/.test(e.message) && L.room !== 'lobby') switchRoom('lobby');
+  } finally { L.busy = false; }
+}
+/** After an action: the chat, the queue and the open player. */
+async function refresh() {
+  if (tab !== 'live') return show();
+  await poll(false);
+  if (!L.player) drawSide();
+  if (L.player) { const h = L.player; try { const d = await api('GET', 'mp/accounts/' + encodeURIComponent(h)); if (L.player === h) { L.data = d; drawSide(); } } catch { L.player = null; drawSide(); } }
+}
+setInterval(() => { if (tab === 'live' && !document.hidden && !$('#dlg').open) poll(false); }, 2500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'live') poll(false); });
+// Queue by keyboard: ↑ ↓ pick a report, R removes (with a strike), K keeps.
+document.addEventListener('keydown', e => {
+  if (tab !== 'live' || $('#dlg').open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const q = L.reports, i = q.findIndex(r => r.id === L.picked);
+  if (e.key === 'ArrowDown' && q.length) { e.preventDefault(); pickReport(q[Math.min(q.length - 1, i + 1)]); }
+  else if (e.key === 'ArrowUp' && q.length) { e.preventDefault(); pickReport(q[Math.max(0, i - 1)]); }
+  else if (e.key.toLowerCase() === 'r' && i >= 0) decide(q[i], 'remove');
+  else if (e.key.toLowerCase() === 'k' && i >= 0) decide(q[i], 'keep');
+});
+
+// ------------------------------------------------------------ the other pages
+const openPlayer = h => { tab = 'live'; drawNav(); show(); selectPlayer(h); };
+const playerLink = h => isPlayer(h) ? el('button', { class: 'link', onclick: () => openPlayer(h) }, '@' + h) : h;
+function logTable(log) {
+  return el('table', {}, el('tr', {}, ['When', 'Who', 'Action', 'Player', 'Note'].map(h => el('th', {}, h))),
+    log.map(l => el('tr', {}, el('td', { class: 'meta' }, when(l.at)), el('td', {}, l.by), el('td', {}, l.action),
+      el('td', {}, !l.target ? '' : /staff/.test(l.action) ? l.target : playerLink(l.target)), el('td', {}, l.note || ''))));
+}
 const views = {
   async overview(list) {
     const o = await api('GET', 'mp/overview');
-    const stat = (n, label, go) => el(go ? 'button' : 'div', { class: 'card stat', onclick: go, style: go ? 'text-align:left' : null }, el('b', {}, n), el('span', { class: 'meta' }, label));
+    const stat = (n, label, go) => el(go ? 'button' : 'div', { class: 'card stat', onclick: go }, el('b', {}, n), el('span', { class: 'meta' }, label));
+    const to = (t, f) => () => { tab = t; if (f !== undefined) accFilter = f; drawNav(); show(); };
     list.append(el('div', { class: 'stats' },
-      stat(o.openReports, 'open reports', () => { tab = 'reports'; filter = 'open'; drawNav(); load(); }),
-      stat(o.online, 'players online'), stat(o.accounts, 'accounts'), stat(o.newToday, 'new today'),
-      stat(o.lines24h, 'lines in 24 h'), stat(o.adventures, 'adventures'), stat(o.removedToday, 'removed today'),
-      stat(o.muted, 'muted', () => { tab = 'accounts'; accFilter = 'muted'; drawNav(); load(); }),
-      stat(o.banned, 'banned', () => { tab = 'accounts'; accFilter = 'banned'; drawNav(); load(); }),
-      stat(o.actionsToday, 'staff + automod actions today'), stat(o.automodToday, 'by automod today')),
+      stat(o.openReports, 'open reports', to('live')), stat(o.online, 'players in town', to('accounts', 'online')), stat(o.accounts, 'accounts'), stat(o.newToday, 'new today'),
+      stat(o.lines24h, 'lines in 24 h'), stat(o.adventures, 'adventures'), stat(o.removedToday, 'lines removed today'),
+      stat(o.muted, 'muted', to('accounts', 'muted')), stat(o.banned, 'banned', to('accounts', 'banned')),
+      stat(o.actionsToday, 'actions today'), stat(o.automodToday, 'of them by automod')),
       el('p', { class: 'meta' }, 'Staff online: ', o.staffOnline.length ? o.staffOnline.join(', ') : 'nobody else'));
-    const { log } = await api('GET', 'mp/log');
-    list.append(el('h2', {}, 'Latest actions'), logTable(log.slice(0, 12)));
+    list.append(el('h3', {}, 'Latest actions'), logTable((await api('GET', 'mp/log')).log.slice(0, 15)));
   },
-
   async reports(list, tools) {
-    for (const f of ['open', 'removed', 'kept', '']) tools.append(el('button', { 'aria-pressed': String(f === filter), onclick: () => { filter = f; load(); } }, f || 'all'));
+    for (const f of ['open', 'removed', 'kept', '']) tools.append(el('button', { 'aria-pressed': String(f === filter), onclick: () => { filter = f; show(); } }, f || 'all'));
     const { reports } = await api('GET', 'mp/reports' + (filter ? '?status=' + filter : ''));
-    if (!reports.length) list.append(el('p', { class: 'meta' }, filter === 'open' ? 'No open reports. 🎉' : 'Nothing here.'));
+    if (!reports.length) list.append(el('p', { class: 'meta' }, 'Nothing here.'));
     for (const r of reports) list.append(el('div', { class: 'card' },
-      el('div', { class: 'meta' }, el('span', { class: 'pill ' + r.status }, r.status), ' ', when(r.at), ' · ',
-        r.by === 'automod' ? 'automod flagged ' : ['@' + r.by, ' reported '], playerLink(r.author),
-        ` · ${r.strikes} strikes`, r.authorBanned ? ' · banned' : '', r.authorMuted ? ' · muted' : '',
-        r.ai ? ' · AI: ' + r.ai : '', r.handledBy ? ` · handled by ${r.handledBy}` : ''),
-      r.context?.length ? el('div', { class: 'ctx' }, r.context.join('\n')) : null,
-      el('div', { class: 'quote' }, r.text),
-      r.reason ? el('div', { class: 'meta' }, 'Reason: ', r.reason) : null,
+      el('div', { class: 'meta' }, el('span', { class: 'pill ' + r.status }, r.status), ' ', when(r.at), ' · ', r.by === 'automod' ? 'automod flagged ' : ['@' + r.by, ' reported '], playerLink(r.author),
+        ` · ${r.strikes} strikes`, r.ai ? ' · ' + r.ai : '', r.handledBy ? ` · handled by ${r.handledBy}` : ''),
+      r.context?.length ? el('div', { class: 'meta', style: 'white-space:pre-wrap' }, r.context.join('\n')) : null,
+      el('div', { class: 'quote' }, r.text), r.reason ? el('div', { class: 'meta' }, 'Reason: ', r.reason) : null,
       el('div', { class: 'row' },
-        r.status !== 'removed' ? button('Remove line + strike', 'bad', n => api('POST', `mp/reports/${r.id}/remove`, { note: n }), { note: 'Note for the log (optional):' }) : null,
-        r.status !== 'kept' ? button(r.status === 'removed' ? 'Restore line' : 'Keep', 'ok', n => api('POST', `mp/reports/${r.id}/keep`, { note: n })) : null,
-        button('Open player', '', async () => openPlayer(r.author)),
-        button('Room', '', async () => showRoom(r.room)))));
+        r.status !== 'removed' ? btn('Remove + strike', 'bad', () => decide(r, 'remove')) : null,
+        r.status !== 'kept' ? btn(r.status === 'removed' ? 'Restore line, take the strike back' : 'Keep', 'ok', () => decide(r, 'keep')) : null,
+        btn('Show in chat', '', () => { tab = 'live'; drawNav(); show(); pickReport(r); }))));
   },
-
   async accounts(list, tools) {
-    if (detail) return playerDetail(list, tools, detail);
     const q = el('input', { type: 'search', placeholder: 'Search handle or name', value: query, 'aria-label': 'Search players' });
-    q.onchange = () => { query = q.value.trim(); load(); };
-    tools.append(q, ...['', 'muted', 'banned', 'strikes'].map(f => el('button', { 'aria-pressed': String(f === accFilter), onclick: () => { accFilter = f; load(); } }, f || 'all')));
+    q.onchange = () => { query = q.value.trim(); show(); };
+    tools.append(q, ...['', 'online', 'muted', 'banned', 'strikes'].map(f => el('button', { 'aria-pressed': String(f === accFilter), onclick: () => { accFilter = f; show(); } }, f || 'all')));
     const qs = new URLSearchParams(); if (query) qs.set('q', query); if (accFilter) qs.set('filter', accFilter);
     const { accounts } = await api('GET', 'mp/accounts?' + qs);
-    if (!accounts.length) list.append(el('p', { class: 'meta' }, 'No players match.'));
+    if (!accounts.length) return list.append(el('p', { class: 'meta' }, 'No players match.'));
     list.append(el('table', {}, el('tr', {}, ['Player', 'Joined', 'Seen', 'Rooms', 'Reported', 'State'].map(h => el('th', {}, h))),
-      accounts.map(a => el('tr', {}, el('td', {}, el('b', {}, a.name), ' ', playerLink(a.handle)), el('td', {}, when(a.created)), el('td', {}, a.online ? 'online' : ago(a.seen)),
+      accounts.map(a => el('tr', {}, el('td', {}, a.emoji ? a.emoji + ' ' : '', el('b', {}, a.name), ' ', playerLink(a.handle)), el('td', {}, when(a.created)), el('td', {}, a.online ? 'online' : ago(a.seen)),
         el('td', {}, a.rooms), el('td', {}, a.reports + '×'), el('td', {}, pills(a))))));
   },
-
   async characters(list) {
     const { items } = await api('GET', 'queue');
     if (!items.length) list.append(el('p', { class: 'meta' }, 'No characters waiting or reported.'));
     for (const c of items) list.append(el('div', { class: 'card' },
       el('div', {}, c.emoji || '', ' ', el('b', {}, c.name), ' by ', c.author, ' ', el('span', { class: 'pill ' + (c.status === 'live' ? 'kept' : 'open') }, c.status)),
-      el('div', { class: 'quote' }, c.tagline || ''),
-      c.reports.length ? el('div', { class: 'meta' }, 'Reports: ', c.reports.join(' · ')) : null,
-      el('div', { class: 'row' },
-        button('Approve', 'ok', () => api('POST', `characters/${c.id}/approve`)),
-        button('Hide', 'bad', () => api('POST', `characters/${c.id}/hide`)))));
+      el('div', { class: 'quote' }, c.tagline || ''), c.reports.length ? el('div', { class: 'meta' }, 'Reports: ', c.reports.join(' · ')) : null,
+      el('div', { class: 'row' }, btn('Approve', 'ok', () => act(() => api('POST', `characters/${c.id}/approve`))), btn('Hide', 'bad', () => act(() => api('POST', `characters/${c.id}/hide`))))));
   },
-
   async log(list, tools) {
     const q = el('input', { type: 'search', placeholder: 'Search by staff, action, player, note', value: logQuery, 'aria-label': 'Search the log' });
-    q.onchange = () => { logQuery = q.value.trim(); load(); };
+    q.onchange = () => { logQuery = q.value.trim(); show(); };
     tools.append(q);
     const { log } = await api('GET', 'mp/log' + (logQuery ? '?q=' + encodeURIComponent(logQuery) : ''));
     list.append(log.length ? logTable(log) : el('p', { class: 'meta' }, 'Nothing logged.'));
   },
-
   async automod(list) {
     const s = await api('GET', 'mp/settings');
     const words = (id, label, v, hint) => [el('label', { for: id }, label), el('textarea', { id, value: (v || []).join(', ') }), el('div', { class: 'meta' }, hint)];
     const check = (id, label, v) => el('label', { class: 'inline' }, el('input', { type: 'checkbox', id, checked: !!v }), label);
     const num = (id, label, v, hint) => el('label', { class: 'inline' }, label, el('input', { type: 'number', id, value: v, min: 0, style: 'width:80px' }), el('span', { class: 'meta' }, hint));
-    const form = el('div', { class: 'card' },
-      el('h2', {}, 'Words'),
+    const nums = ['muteAfterStrikes', 'banAfterStrikes', 'autoMuteReporters', 'newAccountLinkHours', 'slowModeSeconds'];
+    list.append(el('div', { class: 'card' },
+      el('h3', {}, 'Words'),
       words('blockedWords', 'Blocked words', s.blockedWords, 'Lines with these never get posted. Comma or line separated.'),
-      words('flagWords', 'Flag words', s.flagWords, 'Lines with these get posted, then checked by the AI and put in the report queue.'),
-      el('h2', {}, 'AI scan'),
-      check('aiScanLobby', 'Check every lobby line with the AI', s.aiScanLobby),
-      check('aiScanAdventures', 'Check every player line in adventures', s.aiScanAdventures),
+      words('flagWords', 'Flag words', s.flagWords, 'Lines with these get posted, then checked by the AI and put in the queue.'),
+      el('h3', {}, 'AI scan'),
+      check('aiScanLobby', 'Check every town-chat line with the AI', s.aiScanLobby), check('aiScanAdventures', 'Check every player line in adventures', s.aiScanAdventures),
       el('div', { class: 'meta' }, 'Direct messages are only checked when someone reports a line.'),
-      el('h2', {}, 'Escalation'),
-      num('muteAfterStrikes', 'Mute for 24 h at', s.muteAfterStrikes, 'strikes'), el('br'),
-      num('banAfterStrikes', 'Ban at', s.banAfterStrikes, 'strikes'), el('br'),
+      el('h3', {}, 'Escalation'),
+      num('muteAfterStrikes', 'Mute for 24 h at', s.muteAfterStrikes, 'strikes'), el('br'), num('banAfterStrikes', 'Ban at', s.banAfterStrikes, 'strikes'), el('br'),
       num('autoMuteReporters', 'Mute for 1 h when reported by', s.autoMuteReporters, 'different players in a day'), el('br'),
-      num('newAccountLinkHours', 'No links from accounts younger than', s.newAccountLinkHours, 'hours'),
-      el('div', { class: 'row' }, button('Save', 'ok', () => {
+      num('newAccountLinkHours', 'No links from accounts younger than', s.newAccountLinkHours, 'hours'), el('br'),
+      num('slowModeSeconds', 'Town chat slow mode: one line per', s.slowModeSeconds, 'seconds (0 = off)'),
+      el('div', { class: 'row', style: 'margin-top:10px' }, btn('Save', 'ok', () => act(() => {
         const v = id => document.getElementById(id);
-        return api('PATCH', 'mp/settings', { blockedWords: v('blockedWords').value, flagWords: v('flagWords').value,
-          aiScanLobby: v('aiScanLobby').checked, aiScanAdventures: v('aiScanAdventures').checked,
-          ...Object.fromEntries(['muteAfterStrikes', 'banAfterStrikes', 'autoMuteReporters', 'newAccountLinkHours'].map(k => [k, +v(k).value])) });
-      })));
-    list.append(form);
+        return api('PATCH', 'mp/settings', { blockedWords: v('blockedWords').value, flagWords: v('flagWords').value, aiScanLobby: v('aiScanLobby').checked,
+          aiScanAdventures: v('aiScanAdventures').checked, ...Object.fromEntries(nums.map(k => [k, +v(k).value])) });
+      })))));
   },
-
   async staff(list) {
     const { staff } = await api('GET', 'mp/staff');
     const name = el('input', { placeholder: 'Name', 'aria-label': 'Staff name' });
     const role = el('select', { 'aria-label': 'Role' }, el('option', { value: 'mod' }, 'Moderator (volunteer)'), el('option', { value: 'admin' }, 'Admin'));
     const out = el('div');
-    list.append(el('div', { class: 'card' }, el('h2', {}, 'Add a staff member'),
-      el('p', { class: 'meta' }, 'Moderators handle reports, warn, mute and ban for up to 7 days. Admins also ban for good, delete accounts, change automod and manage staff.'),
-      el('div', { class: 'row' }, name, role, el('button', { class: 'ok', onclick: async () => {
+    list.append(el('div', { class: 'card' }, el('h3', { style: 'margin-top:0' }, 'Add someone to the team'),
+      el('p', { class: 'meta' }, 'Moderators work the live desk: reports, warnings, mutes, bans up to 7 days, slow mode. Admins also ban for good, delete accounts, change automod and manage the team.'),
+      el('div', { class: 'row' }, name, role, btn('Create key', 'ok', async () => {
         try {
           const s = await api('POST', 'mp/staff', { name: name.value, role: role.value });
           out.replaceChildren(el('p', {}, `Key for ${s.name}. It is shown only once; send it privately:`), el('div', { class: 'key' }, s.key));
-          name.value = '';
-          drawStaff(list, (await api('GET', 'mp/staff')).staff);
+          name.value = ''; table.replaceWith(table = staffTable((await api('GET', 'mp/staff')).staff));
         } catch (e) { fail(e); }
-      } }, 'Create key')), out));
-    drawStaff(list, staff);
+      })), out));
+    let table = staffTable(staff);
+    list.append(table);
   },
 };
-
-function drawStaff(list, staff) {
-  list.querySelector('#staffTable')?.remove();
-  list.append(el('table', { id: 'staffTable' }, el('tr', {}, ['Name', 'Role', 'Added', 'Last active', ''].map(h => el('th', {}, h))),
+function staffTable(staff) {
+  return el('table', {}, el('tr', {}, ['Name', 'Role', 'Added', 'Last active', ''].map(h => el('th', {}, h))),
     staff.map(s => el('tr', {}, el('td', {}, s.name), el('td', {}, s.role), el('td', {}, when(s.created)), el('td', {}, ago(s.seen)),
-      el('td', {}, button('Remove', 'bad', () => api('DELETE', `mp/staff/${s.id}`), { ask: `Remove ${s.name}? Their key stops working at once.` }))))));
+      el('td', {}, btn('Remove', 'mini bad', async () => { if (await ask({ title: `Remove ${s.name}`, text: 'Their key stops working at once.', confirm: 'Remove', danger: true })) act(() => api('DELETE', `mp/staff/${s.id}`)); })))));
 }
 
-function logTable(log) {
-  return el('table', {}, el('tr', {}, ['When', 'Who', 'Action', 'Player', 'Note'].map(h => el('th', {}, h))),
-    log.map(l => el('tr', {}, el('td', { class: 'meta' }, when(l.at)), el('td', {}, l.by), el('td', {}, l.action),
-      el('td', {}, !l.target ? '' : /staff/.test(l.action) ? l.target : playerLink(l.target)), el('td', { class: 'ctx' }, l.note || ''))));
+function drawNav() {
+  $('#nav').replaceChildren(...TABS.filter(t => !t[2] || isAdmin()).map(([id, label]) =>
+    el('button', { 'aria-pressed': String(id === tab), onclick: () => { tab = id; drawNav(); show(); } }, label, id === 'live' && L.reports.length ? ` ${L.reports.length}` : '')));
 }
-
-async function playerDetail(list, tools, h) {
-  tools.append(el('button', { onclick: () => { detail = null; load(); } }, '← All players'));
-  const a = await api('GET', 'mp/accounts/' + encodeURIComponent(h));
-  const note = el('textarea', { value: a.note, 'aria-label': 'Staff note' });
-  list.append(el('div', { class: 'card' },
-    el('h2', {}, a.name, ' ', el('span', { class: 'meta' }, '@' + a.handle)),
-    el('div', { class: 'row' }, pills(a)),
-    a.bio ? el('div', { class: 'quote' }, a.bio) : null,
-    el('div', { class: 'meta' }, `joined ${when(a.created)} · seen ${a.online ? 'now' : ago(a.seen)} · ${a.rooms} rooms · ${a.friends} friends · reported ${a.reports}×`),
-    a.warning ? el('div', { class: 'meta' }, 'Current warning: ', a.warning) : null,
-    sanctions(a.handle, a),
-    el('label', {}, 'Staff note (only staff see it)'), note,
-    el('div', { class: 'row' }, button('Save note', '', () => api('POST', `mp/accounts/${a.handle}/note`, { note: note.value })),
-      isAdmin() ? button('Delete account', 'bad', () => api('DELETE', `mp/accounts/${a.handle}`).then(() => { detail = null; }), { ask: `Delete @${a.handle} for good? This cannot be undone.` }) : null)));
-  list.append(el('h2', {}, 'Recent lines'));
-  if (!a.lines.length) list.append(el('p', { class: 'meta' }, 'No lines.'));
-  list.append(el('table', {}, a.lines.map(m => el('tr', {}, el('td', { class: 'meta' }, when(m.at)),
-    el('td', {}, el('button', { class: 'link', onclick: () => showRoom(m.room) }, m.title)),
-    el('td', { class: m.removed ? 'ctx' : '' }, m.text),
-    el('td', {}, m.removed ? '' : button('Remove', 'bad', () => api('DELETE', `mp/rooms/${encodeURIComponent(m.room)}/messages/${m.seq}`), { ask: 'Remove this line?' }))))));
-  list.append(el('h2', {}, 'Reports against them'), a.reportsAgainst.length ? el('table', {}, a.reportsAgainst.map(r => el('tr', {},
-    el('td', { class: 'meta' }, when(r.at)), el('td', {}, el('span', { class: 'pill ' + r.status }, r.status)), el('td', {}, 'by ' + r.by), el('td', {}, r.text)))) : el('p', { class: 'meta' }, 'None.'));
-  list.append(el('h2', {}, 'History'), a.log.length ? logTable(a.log) : el('p', { class: 'meta' }, 'Nothing yet.'));
-}
-
-async function showRoom(id) {
-  try {
-    const r = await api('GET', 'mp/rooms/' + encodeURIComponent(id));
-    const list = $('#list'), tools = $('#tools');
-    list.replaceChildren(); tools.replaceChildren(el('button', { onclick: () => load() }, '← Back'));
-    list.append(el('h2', {}, r.kind === 'dm' ? 'Direct messages' : r.title, ' ', el('span', { class: 'meta' }, r.kind + ' · ' + r.members.join(', '))),
-      r.premise ? el('div', { class: 'quote' }, r.premise) : null,
-      el('table', {}, r.msgs.map(m => el('tr', {}, el('td', { class: 'meta' }, when(m.at)), el('td', {}, m.role === 'narrator' ? 'Narrator' : playerLink(m.from)),
-        el('td', { class: m.removed ? 'ctx' : '' }, m.text),
-        el('td', {}, m.removed || m.role === 'system' ? '' : button('Remove', 'bad', async () => { await api('DELETE', `mp/rooms/${encodeURIComponent(id)}/messages/${m.seq}`); }, { ask: 'Remove this line?' }))))));
-  } catch (e) { fail(e); }
-}
-
-async function load() {
-  $('#msg').textContent = '';
+async function show() {
+  $('#live').hidden = tab !== 'live'; $('#page').hidden = tab === 'live'; drawPanes();
+  if (tab === 'live') return poll(!L.msgs.length);
   const list = $('#list'), tools = $('#tools');
   list.replaceChildren(); tools.replaceChildren();
-  if (!tokenInput.value.trim()) { $('#who').textContent = ''; $('#nav').replaceChildren(); $('#msg').textContent = 'Enter the admin token (ADMIN_TOKEN) or your staff key.'; return; }
+  try { await views[tab](list, tools); } catch (e) { fail(e); }
+}
+async function start() {
+  $('#msg').textContent = '';
+  if (!tokenInput.value.trim()) { $('#who').textContent = ''; $('#nav').replaceChildren(); $('#live').hidden = $('#page').hidden = true; $('#msg').textContent = 'Enter the admin token (ADMIN_TOKEN) or your staff key.'; return; }
   try {
-    if (!me) { me = await api('GET', 'mp/whoami'); $('#who').textContent = `${me.name} · ${me.role}`; drawNav(); }
-    if (!TABS.find(t => t[0] === tab && (!t[2] || isAdmin()))) tab = 'overview';
-    await views[tab](list, tools);
+    me = await api('GET', 'mp/whoami'); $('#who').textContent = `${me.name} · ${me.role}`;
+    if (!TABS.find(t => t[0] === tab && (!t[2] || isAdmin()))) tab = 'live';
+    drawNav(); show();
   } catch (e) { fail(e); }
 }
-load();
-setInterval(() => { if (tab === 'overview' && me && !document.hidden) load(); }, 60_000);
+start();
 </script>
 </body>
 </html>

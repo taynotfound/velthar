@@ -24,6 +24,10 @@ const REMOVED = '[removed by moderation]';
 const ONLINE_MS = 120_000;
 const LOBBY = 'lobby';
 const DAY = 86_400_000;
+// Nobody may call themselves this: lines from "staff" and "automod" must be unmistakable.
+const RESERVED = new Set(['staff', 'automod', 'narrator', 'system', 'lobby', 'admin', 'owner', 'moderator', 'velthar']);
+const OFFICIAL = /\b(staff|moderator|admin|stadtwache|town watch)\b/i;
+const NOT_EMOJI = /[\p{L}\p{N}<>]/u;   // an avatar is a picture, not a word
 // Auto-moderation settings, editable in the admin center (admins only).
 const DEFAULT_SETTINGS = {
   blockedWords: [],          // a line containing one is refused
@@ -34,6 +38,7 @@ const DEFAULT_SETTINGS = {
   autoMuteReporters: 3,      // this many different players reporting someone within a day mutes them for an hour
   muteAfterStrikes: 2,       // strike 1 is a warning, this one mutes for a day …
   banAfterStrikes: 3,        // … and this one bans
+  slowModeSeconds: 0,        // town chat: one line per player in this many seconds (0 = off); staff switch it in the live view
 };
 const MOD_MAX_BAN_DAYS = 7;  // volunteers may ban for at most a week; permanent bans are for admins
 
@@ -43,6 +48,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
   try { db = { ...db, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { /* first start */ }
   const cfg = () => ({ ...DEFAULT_SETTINGS, ...db.settings });
   const lastLines = new Map();   // handle → [{text, at}] for the repeat check
+  const lastLobby = new Map();   // handle → time of their last town-chat line, for slow mode
   /** Audit log: every staff and automod action, newest last. */
   function audit(by, action, target, note) {
     db.log.push({ at: Date.now(), by, action, target, note: note ? String(note).slice(0, 300) : '' });
@@ -66,7 +72,11 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
   const room = id => db.rooms.find(r => r.id === id);
   const fail = (status, message, code) => { throw Object.assign(new Error(message), { status, code }); };
   const pub = a => ({ handle: a.handle, name: a.name });
-  const card = a => ({ ...pub(a), bio: a.bio || '', lfg: !!a.lfg, tags: a.tags || [], online: Date.now() - (a.seen || 0) < ONLINE_MS });
+  // at: the place in town they stand at · emoji: their face on the map · buddy: the companion walking with them ({name, emoji})
+  const card = a => ({ ...pub(a), bio: a.bio || '', lfg: !!a.lfg, tags: a.tags || [], online: Date.now() - (a.seen || 0) < ONLINE_MS,
+    emoji: a.emoji || '', at: a.at || 'square', buddy: a.buddy || null });
+  /** A line as players get it: without the text staff removed. */
+  const pubMsg = ({ orig, ...m }) => m;
   const lobby = () => room(LOBBY) || (db.rooms.push({ id: LOBBY, kind: 'lobby', title: 'Lobby', members: [], msgs: [], seq: 0, updated: Date.now() }), room(LOBBY));
 
   function auth(token) {
@@ -95,15 +105,20 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
   const muted = a => (a.mutedUntil || 0) > Date.now();
   function removeLine(r, seq) {
     const m = r && r.msgs.find(x => x.seq === seq);
-    if (m) { m.text = REMOVED; m.removed = true; }
+    if (m && !m.removed) { m.orig = m.text; m.text = REMOVED; m.removed = true; }   // staff still see the original and can put it back
+  }
+  function restoreLine(r, seq, text) {
+    const m = r && r.msgs.find(x => x.seq === seq);
+    if (m && m.removed) { m.text = m.orig ?? text ?? m.text; delete m.orig; m.removed = false; }
+    return m;
   }
 
   async function register(body) {
     const handle = String(body.handle || '').trim().toLowerCase();
     if (!HANDLE.test(handle)) fail(400, 'Handle: 3–20 letters a–z, digits or _', 'bad_handle');
     const name = clean(body.name, 40) || handle;
-    if (hardBlock(handle + ' ' + name)) fail(422, 'Name not allowed', 'rejected');
-    if (byHandle(handle)) fail(409, 'Handle already taken', 'taken');
+    if (hardBlock(handle + ' ' + name) || OFFICIAL.test(name)) fail(422, 'Name not allowed', 'rejected');
+    if (byHandle(handle) || RESERVED.has(handle)) fail(409, 'Handle already taken', 'taken');
     if ((await moderate(handle + ' / ' + name)).ok === false) fail(422, 'Name not allowed', 'rejected');
     if (byHandle(handle)) fail(409, 'Handle already taken', 'taken');   // taken while the AI looked
     const token = crypto.randomBytes(24).toString('base64url');
@@ -115,7 +130,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
   function summary(r, me) {
     const last = r.msgs.at(-1) || null;
     return { id: r.id, kind: r.kind, public: !!r.public, heroes: r.heroes || {}, title: r.kind === 'dm' ? (r.members.find(m => m !== me) || me) : r.title,
-      premise: r.premise || '', members: r.members.map(h => pub(byHandle(h) || { handle: h, name: h })), seq: r.seq, updated: r.updated, last };
+      premise: r.premise || '', members: r.members.map(h => pub(byHandle(h) || { handle: h, name: h })), seq: r.seq, updated: r.updated, last: last && pubMsg(last) };
   }
 
   function member(a, id) {
@@ -182,6 +197,10 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     if (muted(a) && role === 'player') fail(403, `You're muted until ${new Date(a.mutedUntil).toISOString().slice(11, 16)} UTC`, 'muted');
     const c = cfg(), low = text.toLowerCase();
     const hit = ws => ws.find(w => w && low.includes(String(w).toLowerCase()));
+    if (r.kind === 'lobby' && role === 'player' && c.slowModeSeconds > 0) {
+      const wait = c.slowModeSeconds * 1000 - (Date.now() - (lastLobby.get(a.handle) || 0));
+      if (wait > 0) fail(429, `Slow mode: wait ${Math.ceil(wait / 1000)} s`, 'slow_mode');
+    }
     if (role === 'player' && hit(c.blockedWords)) fail(422, "That word isn't allowed here", 'blocked_word');
     if (r.kind !== 'dm' && /https?:\/\/|www\.|\.(com|net|org|gg|io|ru)\b/i.test(text) && Date.now() - (a.created || 0) < c.newAccountLinkHours * 3_600_000)
       fail(422, "New accounts can't post links yet", 'new_link');
@@ -195,6 +214,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     if (role === 'narrator' && body.after !== undefined && r.msgs.some(m => m.seq > +body.after && m.role === 'narrator'))
       fail(409, 'Another player\'s narrator was quicker', 'already_narrated');
     const m = post(r, a.handle, role, text);
+    if (r.kind === 'lobby') lastLobby.set(a.handle, m.at);
     const flagged = hit(c.flagWords);
     if (flagged || (r.kind === 'lobby' && c.aiScanLobby) || (r.kind === 'adventure' && role === 'player' && c.aiScanAdventures)) autoCheck(r, m, flagged);
     return m;
@@ -245,7 +265,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
 
   async function report(a, r, body) {
     const m = r.msgs.find(x => x.seq === +body.seq);
-    if (!m || m.role === 'system' || m.removed) fail(404, 'No such message', 'no_msg');
+    if (!m || m.role === 'system' || m.role === 'staff' || m.removed) fail(404, 'No such message', 'no_msg');
     if (m.from === a.handle) fail(400, "That's your own message", 'self');
     if (db.reports.some(x => x.room === r.id && x.seq === m.seq && x.by === a.handle)) return { status: 'duplicate' };
     const rep = addReport(r, m, a.handle, body.reason);
@@ -321,6 +341,35 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     const adminOnly = () => { if (staff.role !== 'admin') fail(403, 'Admins only', 'admin_only'); };
     const who = staff.name;
     if (a === 'whoami') return [200, staff];
+    // Direct messages are private: staff open one only when a line in it was reported.
+    const staffRoom = r => { if (r.kind === 'dm' && !db.reports.some(x => x.room === r.id)) fail(403, 'Direct messages open only after a report in them', 'private'); return r; };
+    const decorate = r => ({ ...r, authorBanned: !!byHandle(r.author)?.banned, authorMuted: !!byHandle(r.author) && muted(byHandle(r.author)), strikes: byHandle(r.author)?.strikes || 0 });
+    // One call for the live desk: the room's new lines, the open queue, who is in town, and the rooms worth a look.
+    if (a === 'live' && method === 'GET') {
+      const id = url.searchParams.get('room') || LOBBY, after = +url.searchParams.get('after') || 0, now = Date.now();
+      const r = id === LOBBY ? lobby() : room(id);
+      if (!r) fail(404, 'No such room');
+      staffRoom(r);
+      const open = db.reports.filter(x => x.status === 'open');
+      const view = x => ({ id: x.id, kind: x.kind, title: x.kind === 'dm' ? x.members.join(' ↔ ') : x.kind === 'lobby' ? 'Town chat' : x.title, members: x.members.length,
+        updated: x.updated, public: !!x.public, open: open.filter(o => o.room === x.id).length });
+      const rooms = [lobby(), ...db.rooms.filter(x => x.kind === 'adventure').sort((x, y) => y.updated - x.updated).slice(0, 30),
+        ...db.rooms.filter(x => x.kind === 'dm' && open.some(o => o.room === x.id))];
+      return [200, {
+        room: { ...view(r), premise: r.premise || '', memberList: r.members, heroes: r.heroes || {}, slow: cfg().slowModeSeconds },
+        msgs: after ? r.msgs.filter(m => m.seq > after) : r.msgs.slice(-150),
+        removed: r.msgs.filter(m => m.removed).map(m => m.seq),
+        reports: open.slice().reverse().slice(0, 100).map(decorate),
+        online: db.accounts.filter(x => !x.banned && now - (x.seen || 0) < ONLINE_MS).sort((x, y) => y.seen - x.seen).slice(0, 150)
+          .map(x => ({ ...card(x), strikes: x.strikes || 0, muted: muted(x) })),
+        rooms: rooms.map(view),
+      }];
+    }
+    if (a === 'slow' && method === 'POST') {
+      const seconds = Math.max(0, Math.min(600, Math.round(+(await readBody()).seconds || 0)));
+      db.settings = { ...db.settings, slowModeSeconds: seconds }; audit(who, 'slow mode', '', seconds ? `${seconds} s` : 'off'); save();
+      return [200, { slow: seconds }];
+    }
     if (a === 'overview' && method === 'GET') {
       const now = Date.now(), today = db.log.filter(l => now - l.at < DAY);
       return [200, {
@@ -338,7 +387,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     if (a === 'reports' && !b && method === 'GET') {
       const status = url.searchParams.get('status') || '';
       return [200, { reports: db.reports.filter(r => !status || r.status === status).slice().reverse().slice(0, 200)
-        .map(r => ({ ...r, authorBanned: !!byHandle(r.author)?.banned, authorMuted: !!byHandle(r.author) && muted(byHandle(r.author)), strikes: byHandle(r.author)?.strikes || 0 })) }];
+        .map(decorate) }];
     }
     if (a === 'reports' && b && ['remove', 'keep'].includes(c) && method === 'POST') {
       const rep = db.reports.find(r => r.id === b);
@@ -347,8 +396,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       if (c === 'remove' && rep.status !== 'removed') { removeLine(room(rep.room), rep.seq); strike(rep.author, note || 'removed by staff', who); }
       // A line the AI removed but staff keep comes back, and its strike is taken away.
       if (c === 'keep' && rep.status === 'removed') {
-        const m = room(rep.room)?.msgs.find(x => x.seq === rep.seq);
-        if (m) { m.text = rep.text; m.removed = false; }
+        restoreLine(room(rep.room), rep.seq, rep.text);
         const x = byHandle(rep.author); if (x && x.strikes) x.strikes -= 1;
       }
       rep.status = c === 'remove' ? 'removed' : 'kept'; rep.handledBy = who; rep.handledAt = Date.now();
@@ -358,12 +406,13 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     if (a === 'accounts' && !b && method === 'GET') {
       const q = (url.searchParams.get('q') || '').toLowerCase(), f = url.searchParams.get('filter') || '';
       return [200, { accounts: db.accounts.filter(x => (!q || x.handle.includes(q) || x.name.toLowerCase().includes(q))
-        && (f !== 'banned' || x.banned) && (f !== 'muted' || muted(x)) && (f !== 'strikes' || x.strikes > 0)).slice(-200).reverse().map(accountView) }];
+        && (f !== 'banned' || x.banned) && (f !== 'muted' || muted(x)) && (f !== 'strikes' || x.strikes > 0)
+        && (f !== 'online' || Date.now() - (x.seen || 0) < ONLINE_MS)).slice(-200).reverse().map(accountView) }];
     }
     if (a === 'accounts' && b && !c && method === 'GET') {
       const x = byHandle(b);
       if (!x) fail(404, 'No such account');
-      const lines = db.rooms.flatMap(r => r.msgs.filter(m => m.from === x.handle && m.role === 'player').map(m => ({ room: r.id, kind: r.kind, title: r.kind === 'dm' ? 'DM' : r.title, ...m })))
+      const lines = db.rooms.filter(r => r.kind !== 'dm' || db.reports.some(rep => rep.room === r.id)).flatMap(r => r.msgs.filter(m => m.from === x.handle && m.role === 'player').map(m => ({ room: r.id, kind: r.kind, title: r.kind === 'dm' ? 'DM' : r.title, ...m })))
         .sort((p, q) => q.at - p.at).slice(0, 40);
       return [200, { ...accountView(x), lines, reportsAgainst: db.reports.filter(r => r.author === x.handle).slice(-20).reverse(),
         log: db.log.filter(l => l.target === x.handle).slice(-30).reverse() }];
@@ -383,6 +432,8 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       else if (c === 'warn') { x.warning = note || 'Please keep to the rules'; audit(who, 'warn', x.handle, note); }
       else if (c === 'strikes') { x.strikes = 0; audit(who, 'clear strikes', x.handle, note); }
       else if (c === 'note') { x.staffNote = note; audit(who, 'note', x.handle, note); }
+      // A bad name, bio or companion name: back to the bare handle.
+      else if (c === 'reset') { x.name = x.handle; x.bio = ''; x.buddy = null; x.emoji = ''; audit(who, 'reset profile', x.handle, note); }
       else fail(404, 'Unknown action');
       save();
       return [200, accountView(x)];
@@ -396,14 +447,30 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       return [200, { deleted: x.handle }];
     }
     if (a === 'rooms' && b && !c && method === 'GET') {
-      const r = room(b);
+      const r = b === LOBBY ? lobby() : room(b);
       if (!r) fail(404, 'No such room');
-      return [200, { ...r, msgs: r.msgs.slice(-100) }];
+      return [200, { ...staffRoom(r), msgs: r.msgs.slice(-100) }];
+    }
+    // Staff speak in the town chat or an adventure as the town watch.
+    if (a === 'rooms' && b && c === 'messages' && !d && method === 'POST') {
+      const r = b === LOBBY ? lobby() : room(b), text = clean((await readBody()).text, MAX_TEXT);
+      if (!r || r.kind === 'dm') fail(404, 'No such room');
+      if (!text) fail(400, 'Empty message', 'empty');
+      const m = post(r, 'staff', 'staff', text); m.name = who;
+      audit(who, 'announce', '', `${r.kind === 'lobby' ? 'town chat' : r.title}: ${text.slice(0, 80)}`); save();
+      return [201, m];
+    }
+    if (a === 'rooms' && b && c === 'messages' && d && parts[4] === 'restore' && method === 'POST') {
+      const r = b === LOBBY ? lobby() : room(b), m = r && restoreLine(staffRoom(r), +d);
+      if (!m) fail(404, 'No such line');
+      audit(who, 'restore', m.from, m.text.slice(0, 80)); save();
+      return [200, m];
     }
     if (a === 'rooms' && b && c === 'messages' && d && method === 'DELETE') {
-      const r = room(b), m = r?.msgs.find(x => x.seq === +d);
+      const r = b === LOBBY ? lobby() : room(b), m = r && staffRoom(r).msgs.find(x => x.seq === +d);
       if (!m) fail(404, 'No such line');
-      removeLine(r, m.seq); audit(who, 'remove', m.from, m.text.slice(0, 80)); save();
+      const said = m.text;
+      removeLine(r, m.seq); audit(who, 'remove', m.from, said.slice(0, 80)); save();
       return [200, { ok: true }];
     }
     if (a === 'log' && method === 'GET') {
@@ -418,7 +485,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       if (body.blockedWords !== undefined) next.blockedWords = words(body.blockedWords);
       if (body.flagWords !== undefined) next.flagWords = words(body.flagWords);
       for (const k of ['aiScanLobby', 'aiScanAdventures']) if (body[k] !== undefined) next[k] = !!body[k];
-      for (const k of ['newAccountLinkHours', 'autoMuteReporters', 'muteAfterStrikes', 'banAfterStrikes']) if (body[k] !== undefined) next[k] = Math.max(0, Math.min(1000, Math.round(+body[k] || 0)));
+      for (const k of ['newAccountLinkHours', 'autoMuteReporters', 'muteAfterStrikes', 'banAfterStrikes', 'slowModeSeconds']) if (body[k] !== undefined) next[k] = Math.max(0, Math.min(1000, Math.round(+body[k] || 0)));
       db.settings = next; audit(who, 'settings', '', Object.keys(body).join(', ')); save();
       return [200, next];
     }
@@ -467,7 +534,14 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     if (a === 'me' && !b && method === 'PATCH') {
       const body = await readBody();
       const name = clean(body.name, 40), bio = clean(body.bio, 160);
-      if (name && !hardBlock(name)) me.name = name;
+      if (name && !hardBlock(name) && !OFFICIAL.test(name)) me.name = name;
+      if (body.emoji !== undefined) { const e = clean(body.emoji, 8); me.emoji = NOT_EMOJI.test(e) ? '' : e; }
+      if (body.buddy !== undefined) {
+        const bn = clean(body.buddy?.name, 30), be = clean(body.buddy?.emoji, 8), low = bn.toLowerCase();
+        if (!bn) me.buddy = null;
+        else if (hardBlock(bn) || OFFICIAL.test(bn) || cfg().blockedWords.some(w => w && low.includes(w))) fail(422, 'Name not allowed', 'rejected');
+        else me.buddy = { name: bn, emoji: NOT_EMOJI.test(be) ? '' : be };
+      }
       if (body.bio !== undefined && !hardBlock(bio)) me.bio = bio;
       if (body.lfg !== undefined) me.lfg = !!body.lfg;
       if (Array.isArray(body.tags)) me.tags = body.tags.map(t => clean(t, 24).toLowerCase()).filter(Boolean).slice(0, 12);
@@ -480,6 +554,8 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       return [200, { ok: true }];
     }
     if (a === 'lobby' && !b && method === 'GET') {
+      const at = url.searchParams.get('at');
+      if (at && /^[a-z]{2,12}$/.test(at)) me.at = at;   // where they walked to; everyone sees it
       const blockedMe = x => blocks(x, me) || blocks(me, x);
       const players = db.accounts.filter(x => !x.banned && x !== me && !blockedMe(x) && Date.now() - (x.seen || 0) < ONLINE_MS)
         .sort((x, y) => (y.lfg - x.lfg) || (y.seen - x.seen)).slice(0, 100).map(card);
@@ -495,7 +571,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
       const r = member(me, b);
       if (!c && method === 'GET') {
         const after = +url.searchParams.get('after') || 0;
-        return [200, { room: summary(r, me.handle), msgs: r.msgs.filter(m => m.seq > after) }];
+        return [200, { room: summary(r, me.handle), msgs: r.msgs.filter(m => m.seq > after).map(pubMsg) }];
       }
       if (c === 'messages' && method === 'POST') return [201, say(me, r, await readBody())];
       if (c === 'invite' && method === 'POST') { invite(me, r, (await readBody()).handle); return [200, summary(r, me.handle)]; }

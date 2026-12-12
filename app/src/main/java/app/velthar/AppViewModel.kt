@@ -1089,6 +1089,13 @@ ${Prompts.contentRules(profile.filters)}
         }
     }
 
+    /** The player just made a move in a shared adventure: their companions will know they were out with others. */
+    fun mpPlayed(room: Multiplayer.Room) {
+        val st = data.settings
+        val v = room.title + "|" + room.members.filter { it.handle != st.mpHandle }.joinToString { it.name }
+        if (st.mpLastAdventure != v || System.currentTimeMillis() - st.mpLastAt > 3_600_000L) updateSettings { it.copy(mpLastAdventure = v, mpLastAt = System.currentTimeMillis()) }
+    }
+
     /** "What happened while I was away?": a short recap of a shared adventure, written by the player's own AI. */
     suspend fun catchUp(roomId: String): String {
         val page = Multiplayer.room(roomId, 0)
@@ -1703,7 +1710,7 @@ ${Prompts.contentRules(profile.filters)}
                     "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" } + ChatMessage("user", cue)
-                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c))
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt))
                 val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 500, dyn)))
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)

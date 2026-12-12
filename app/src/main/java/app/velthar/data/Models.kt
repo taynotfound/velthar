@@ -414,7 +414,9 @@ data class AppSettings(
     val mpHandle: String = "",                         // multiplayer account (Together): handle and secret token from the server
     val mpName: String = "",
     val mpToken: String = "",
-    val mpSeen: Map<String, Int> = emptyMap(),         // room id → last message seq read, for unread dots
+    val mpSeen: Map<String, Int> = emptyMap(),
+    val mpLastAdventure: String = "",     // "title|other players": the companions hear about it
+    val mpLastAt: Long = 0,         // room id → last message seq read, for unread dots
     val serverVersion: Int = 0,                        // 1 = moved to the Velthar server as first provider
     val textScale: Float = 1f,                         // 0.9 small · 1 normal · 1.15 large · 1.3 huge
     val showMature: Boolean = false,                   // community: also show characters marked 18+

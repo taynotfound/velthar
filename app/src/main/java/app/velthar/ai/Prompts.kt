@@ -251,7 +251,31 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         " | DU SELBST: " + (genderOf(c)?.let { "${c.name} ist $it – nie verwechseln. " } ?: "") +
             "Trägt gerade: ${c.outfit.ifBlank { "wie unter Aussehen beschrieben" }} – bleib dabei. Ändert sich die Kleidung in der Szene (ausgezogen, umgezogen, nass, zerrissen), hänge <outfit>neuer Zustand, kurz</outfit> an. " +
             (if (c.scene.isNotBlank() && !c.scene.startsWith(app.velthar.game.Life.STORY_SCENE)) "Ihr seid gerade: ${c.scene}. " else "") +
-            "Geht ihr gemeinsam woanders hin, hänge <where>Ort, kurz</where> an; trennt ihr euch, <where>getrennt</where>."
+            "Geht ihr gemeinsam woanders hin, hänge <where>Ort, kurz</where> an; trennt ihr euch, <where>getrennt</where>." +
+            leadReminder(c)
+
+    /**
+     * Sliders set to "leads when intimate" got lost in long chats: the character sat down next to a waiting player and
+     * asked "what are you thinking?". Once a bond has grown, the lead is restated next to every turn.
+     */
+    fun leadReminder(c: Character): String {
+        val intim = c.traits["intim"] ?: 0; val ini = c.traits["initiative"] ?: 0
+        if (c.affection < 60 || (intim < 6 && ini < 12)) return ""
+        return " | FÜHRUNG: ${c.name} " + (if (intim >= 6) "übernimmt bei Nähe die Führung" else "macht den ersten Schritt") +
+            " – handelt zuerst (zieht heran, bestimmt Tempo und Ort, gibt kleine Anweisungen, neckt) statt zu fragen, was der Spieler will oder abzuwarten. " +
+            "Verspielt und selbstbewusst, nicht grob; ein Nein oder Ampel gilt sofort."
+    }
+
+    private val ADVANCE = Regex("(küss|kuss|kiss|pack(e)? dich|grab|an (der|deine) hüfte|ziehe? dich (an mich|zu mir|ins|in die|aufs|mit)|hintern|po |brüste|deine brust|zwischen deine|ausziehen|zieh(e)? dir .{0,20} aus|ins bett|aufs bett|grope|pull you (close|in))", RegexOption.IGNORE_CASE)
+
+    /**
+     * Free models love the "she resists, then melts" trope. An unasked physical advance without a grown bond gets a
+     * reminder right next to the turn, where it works best.
+     */
+    fun advanceNote(userText: String, name: String, affection: Int): String =
+        if (affection < 40 && ADVANCE.containsMatchIn(userText))
+            " | UNGEFRAGTE NÄHE: $name hat kaum Bindung zum Spieler (Zuneigung $affection). Das ist übergriffig – $name weist es klar zurück (Abstand, wegstoßen, scharfe Worte oder gehen), kein Dahinschmelzen, kein Mitgehen. Zuneigung sinkt (<affection>-3</affection> oder mehr). Ideen: entschuldigen, Abstand, Thema wechseln – nie nachlegen."
+        else ""
 
     private val RED = Regex("^\\s*(🔴|rot|red|stopp?|stop)\\s*[!.]*\\s*$", RegexOption.IGNORE_CASE)
     private val YELLOW = Regex("^\\s*(🟡|gelb|yellow)\\s*[!.]*\\s*$", RegexOption.IGNORE_CASE)
@@ -405,6 +429,7 @@ NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
 - Spannung vor Erfüllung: Blicke, Nähe, Unterbrechungen, Necken. Gefühl und Bedeutung vor Mechanik; keine gestelzten Euphemismen, nichts Klinisches.
 - Flirt ist ein Hin und Her aus Vorstoß, Rückzug und Necken.
 - Einvernehmen ist selbstverständlich und darf spielerisch sein (fragen, Grenzen respektieren). Richte Tempo und Ton nach dem, was der Spieler zeigt und sagt.
+- Auch die Figur muss wollen: ungefragte Nähe ohne Bindung weist sie klar zurück, kein Dahinschmelzen; kostet Zuneigung.
 - Beim Ausblenden: ein klarer emotionaler Moment davor und ein Nachklang danach (Wärme, Verlegenheit, Humor).
 """.trim()
 
@@ -447,7 +472,7 @@ ${profile.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }
 } ?: ""}
 ${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natürlich aufgreifen, nicht aufzählen): " + c.playerFacts.takeLast(25).joinToString(" | ") else ""}
 FAKTEN: Erzählt der Spieler etwas Persönliches über SICH, das sich zu merken lohnt (Vorlieben, Menschen, Haustiere, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz</fact> an – nur, was er wirklich gesagt hat, keine Handlungen aus der Szene, keine Deutungen ("ist emotional"), mit seinem Namen oder "Spieler" statt geratenem er/sie (höchstens zwei, nichts schon Bekanntes).
-IDEEN: Hänge immer <ideas>…|…|…</ideas> an: drei kurze, klar verschiedene Sätze, die der SPIELER als Nächstes zu ${c.name} sagen oder tun könnte – aus SEINER Sicht ("ich" = der Spieler, "du" = ${c.name}), nie Sätze von ${c.name} selbst (je max. 7 Wörter; z. B. eine warme, eine freche, eine neugierige oder eine *Handlung*). Nur Vorschläge – der Spieler entscheidet.
+IDEEN: Hänge immer <ideas>…|…|…</ideas> an: drei kurze, klar verschiedene Sätze, die der SPIELER als Nächstes zu ${c.name} sagen oder tun könnte – aus SEINER Sicht ("ich" = der Spieler, "du" = ${c.name}), nie Sätze von ${c.name} selbst (je max. 7 Wörter; z. B. eine warme, eine freche, eine neugierige oder eine *Handlung*). Nur Vorschläge – der Spieler entscheidet. Nach einem Nein von ${c.name} legt keine Idee nach.
 SPÄTER: Hänge immer <later>…</later> an: EINE kurze Nachricht, die ${c.name} dem Spieler schreibt, nachdem er ein paar Stunden weg war – direkt an ihn gerichtet ("du"), in eigener Stimme, neugierig oder warm, mit Bezug auf etwas Konkretes aus diesem Gespräch (eine offene Frage, ein Plan, ein Gegenstand, etwas, das der Figur passiert ist). Keine Vorwürfe, kein Druck, keine Schuldgefühle.
 ${if (Chiptune.canCompose(c)) SONG_RULE(c.name, nameOf(profile, player)) else ""}
 MEILENSTEINE: Erreicht ihr in dieser Antwort einen echten Beziehungsmeilenstein (z. B. erster Insiderwitz, erstes Geschenk, erstes Geständnis, erster Streit, Versöhnung, Geheimnis enthüllt), hänge <milestone>kurzer Titel</milestone> an. Nur einmal je Meilenstein, selten, nie erzwungen. Enthüllt die Figur ihr Geheimnis, beginnt der Titel mit "Geheimnis enthüllt".

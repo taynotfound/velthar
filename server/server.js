@@ -40,6 +40,12 @@ const CFG = {
   // Free OpenRouter models often wait in a queue: after this long Gemini is asked too, the first good reply wins.
   hedgeMs: +env('HEDGE_MS', '4000'),
   quickRetries: +env('QUICK_RETRIES', '3'),
+  // A free model that hangs must not keep a player waiting for minutes: give up and let the app fall back.
+  upstreamTimeoutMs: +env('UPSTREAM_TIMEOUT_MS', '60000'),
+  // Paid backup after Gemini (pollen per reply): answers when OpenRouter's and Gemini's free quotas are used up.
+  pollinationsKey: env('POLLINATIONS_API_KEY', ''),
+  pollinationsModel: env('POLLINATIONS_MODEL', 'deepseek/deepseek-v4.1-flash'),
+  pollinationsUrl: env('POLLINATIONS_URL', 'https://gen.pollinations.ai/v1/chat/completions'),
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
   adminToken: env('ADMIN_TOKEN', ''),
   dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
@@ -151,7 +157,7 @@ function pickModel(asked, wantsImage) {
   if (CFG.freeOnly && !isFree(m)) return wantsImage ? null : 'openrouter/free';
   return m;
 }
-const hasAi = () => !!(CFG.openrouterKey || CFG.geminiKey);
+const hasAi = () => !!(CFG.openrouterKey || CFG.geminiKey || CFG.pollinationsKey);
 
 /** The chosen model first, then the fallback chain (free ones only when FREE_ONLY); at most 3, OpenRouter's limit. */
 function modelChain(first) {
@@ -172,7 +178,7 @@ async function geminiOnce(model, body, reasoning = CFG.geminiReasoning) {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + CFG.geminiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature, ...(reasoning ? { reasoning_effort: reasoning } : {}) }),
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(CFG.upstreamTimeoutMs),
   });
   const out = { status: r.status, text: await r.text() };
   // A model that can't switch thinking off refuses the field: ask again with its default.
@@ -188,6 +194,25 @@ async function gemini(body) {
     if (f && f.status === 200) return f;
   }
   return r;
+}
+
+async function pollinations(body) {
+  const r = await fetch(CFG.pollinationsUrl, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + CFG.pollinationsKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: CFG.pollinationsModel, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature }),
+    signal: AbortSignal.timeout(CFG.upstreamTimeoutMs),
+  });
+  return { status: r.status, text: await r.text() };
+}
+
+/** The backup chain after OpenRouter: Gemini's free tier, then Pollinations (paid, so last). */
+async function backup(body) {
+  let g = null;
+  if (CFG.geminiKey) { g = await gemini(body).catch(upstreamError); if (goodReply(g)) return g; }
+  if (!CFG.pollinationsKey) return g;
+  const p = await pollinations(body).catch(upstreamError);
+  return goodReply(p) || !g ? p : g;
 }
 
 /**
@@ -243,8 +268,8 @@ async function complete(body) {
 
 async function completeOnce(body, trace = []) {
   const timed = (name, p) => { const t = Date.now(); return p.catch(upstreamError).then(r => { trace.push(`${name}=${r.status}/${modelOf(r)}/${Date.now() - t}ms`); r.trace = trace; return r; }); };
-  const useGemini = !!CFG.geminiKey && !body.modalities;
-  if (!CFG.openrouterKey) return useGemini ? timed('gemini', gemini(body)) : upstreamError(new Error('no provider'));
+  const useGemini = (!!CFG.geminiKey || !!CFG.pollinationsKey) && !body.modalities;
+  if (!CFG.openrouterKey) return useGemini ? timed('backup', backup(body)) : upstreamError(new Error('no provider'));
   const or = timed('openrouter', openrouter(body));
   if (!useGemini) return or;
   let timer;
@@ -252,7 +277,7 @@ async function completeOnce(body, trace = []) {
   clearTimeout(timer);
   if (first && goodReply(first)) return first;
   if (first && first.status === 200) console.warn(`[ai] broken reply from ${modelOf(first)}, trying Gemini`);
-  const gem = timed('gemini', gemini(body));
+  const gem = timed('backup', backup(body));
   const winner = await firstGood(first ? [gem] : [or, gem]);
   if (winner) return winner;
   const g = await gem;
@@ -269,7 +294,7 @@ async function openrouterOnce(body) {
       'X-Title': 'Velthar',
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(body.modalities ? 120_000 : CFG.upstreamTimeoutMs),   // pictures take longer
   });
   const text = await r.text();
   return { status: r.status, text };

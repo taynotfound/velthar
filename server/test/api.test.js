@@ -13,7 +13,17 @@ let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
     const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
-    if (req.url === '/gemini' && body.messages.at(-1)?.content === 'quota gone') {
+    const last = body.messages.at(-1)?.content;
+    if (req.url === '/poll') {
+      if (last === 'quota gone') { res.writeHead(402, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"no pollen"}}'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Hallo von Pollinations.' } }] }));
+    }
+    if (body.model === 'limited/model:free') {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day' } }));
+    }
+    if (req.url === '/gemini' && (last === 'quota gone' || last === 'gemini empty')) {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: { message: 'Quota exceeded' } }));
     }
@@ -66,8 +76,9 @@ test.before(async () => {
   await new Promise(r => github.listen(0, r));
   Object.assign(process.env, {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
-    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free',
-    GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, HEDGE_MS: '300',
+    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
+    GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`,
+    POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', IMAGE_MODEL: 'img/model:free',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
   });
@@ -109,6 +120,15 @@ test('a quick "high demand" 503 is retried instead of shown to the player', asyn
   assert.equal(r.status, 200);
   assert.equal(r.json.choices[0].message.content, 'Hallo aus dem Mock.');
   assert.ok(seen.filter(s => s.body.model === 'flaky/model:free').length >= 2);
+});
+
+test('OpenRouter and Gemini out of quota: Pollinations answers with its model and key', async () => {
+  const r = await call('POST', '/v1/chat/completions', { model: 'limited/model:free', messages: [{ role: 'user', content: 'gemini empty' }] });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Pollinations.');
+  const p = seen.findLast(s => s.url === '/poll');
+  assert.equal(p.auth, 'Bearer pk-test');
+  assert.equal(p.body.model, 'deepseek/deepseek-v4.1-flash');
 });
 
 test('a fast OpenRouter reply never touches Gemini', async () => {

@@ -1201,7 +1201,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.

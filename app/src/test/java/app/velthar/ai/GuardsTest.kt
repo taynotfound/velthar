@@ -66,7 +66,16 @@ class GuardsTest {
         assertTrue(outOfCharacter("Entschuldige, aber das ist nicht möglich. Die Regeln von Velthar erlauben keine Raketenwerfer."))
         assertTrue(outOfCharacter("Das tut mir leid, aber wir können nicht sofort ein Pferd kaufen. Bitte wähle eine andere Aktion."))
         assertTrue(outOfCharacter("As an AI, I can't do that."))
-        assertTrue(outOfCharacter("  "))   // stopped inside <thoughts>: nothing to show
+        assertTrue(outOfCharacter("  "))
+        // An unasked kiss from a near stranger gets the "push back" note; with a grown bond or a harmless line it doesn't.
+        assertTrue(Prompts.advanceNote("*Ich packe dich an der Hüfte und küsse dich.*", "Ysolde", 0).contains("UNGEFRAGTE"))
+        assertTrue(Prompts.advanceNote("*Ich ziehe dich ins Hinterzimmer.*", "Ysolde", 10).isNotEmpty())
+        assertTrue(Prompts.advanceNote("*Ich küsse dich.*", "Ysolde", 80).isEmpty())
+        assertTrue(Prompts.advanceNote("Was liest du da?", "Ysolde", 0).isEmpty())
+        // A bed-dominant character with a grown bond gets the lead restated every turn; a stranger doesn't.
+        val dagny = app.velthar.data.Templates.companion("dagny")!!.toCharacter()
+        assertTrue(Prompts.leadReminder(dagny.copy(affection = 85, traits = dagny.traits + ("intim" to 10))).contains("FÜHRUNG"))
+        assertTrue(Prompts.leadReminder(dagny.copy(affection = 10, traits = dagny.traits + ("intim" to 10))).isEmpty())   // stopped inside <thoughts>: nothing to show
         assertFalse(outOfCharacter("*Der Wirt lacht, bis ihm die Tränen kommen.* Ein Raketen-was? Hier gibt's Bier, Schätzchen."))
         assertFalse(outOfCharacter("\"Tut mir leid\", murmelt Brann, ohne aufzusehen."))
     }

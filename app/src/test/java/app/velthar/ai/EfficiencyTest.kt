@@ -66,7 +66,7 @@ class EfficiencyTest {
         }
     }
 
-    private class Fake(override val id: String, val fail: LlmException? = null) : LlmProvider {
+    private class Fake(override val id: String, var fail: LlmException? = null) : LlmProvider {
         override val label = id
         var calls = 0
         override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String {
@@ -86,6 +86,17 @@ class EfficiencyTest {
         now += cooldownFor(429) + 1
         r.complete("s", emptyList())
         assertEquals(2, limited.calls)            // retried after the cooldown
+        ProviderRouter.cooldowns.clear()
+    }
+
+    @Test fun coolingProviderIsStillTheLastResort() = runBlocking {
+        ProviderRouter.cooldowns.clear()
+        val main = Fake("a", LlmException("503", retryable = true, cooldownMs = cooldownFor(503)))
+        val weak = Fake("b", LlmException("402 one reply per 45 s", retryable = true, cooldownMs = cooldownFor(402)))
+        val r = ProviderRouter(listOf(main, weak), fallback = true)
+        assertThrows(LlmException::class.java) { runBlocking { r.complete("s", emptyList()) } }
+        main.fail = null                          // the server is back
+        assertEquals("ok:a", r.complete("s", emptyList()))
         ProviderRouter.cooldowns.clear()
     }
 

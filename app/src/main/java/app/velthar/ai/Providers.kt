@@ -238,9 +238,10 @@ class ProviderRouter(
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String {
         if (providers.isEmpty()) throw LlmException(tr("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).", "No AI provider set up. Open System → AI providers (free: OpenRouter or download a model to the phone)."))
         val now = clock()
-        val ready = providers.filter { (cooldowns[it.id] ?: 0) <= now }
-        // If everything is cooling down, try anyway rather than failing outright.
-        val ordered = ready.ifEmpty { providers }
+        // Cooling-down providers go last instead of being dropped: one 503 from the main server must not leave
+        // only a weak fallback (Pollinations: one reply per 45 s) for the next minutes.
+        val (ready, cooling) = providers.partition { (cooldowns[it.id] ?: 0) <= now }
+        val ordered = ready + cooling
         val errors = mutableListOf<String>()
         var salvaged: String? = null
         for (p in ordered) {

@@ -1225,6 +1225,25 @@ ${Prompts.contentRules(profile.filters)}
     fun requestSong(charId: String) = sendToCompanion(charId, tr("*setzt sich zu dir* Spielst du mir ein neues Lied? Eins über das, was uns gerade beschäftigt.",
         "*sits down next to you* Will you play me a new song? One about what's on our minds right now."))
 
+    /**
+     * Long-term memory for a turn: what fits the player's message from the part of the chat that is no longer sent
+     * (plus memories and the life log). Searched on the phone, see [app.velthar.ai.Recall].
+     */
+    private suspend fun recallNote(history: List<ChatMessage>, summarized: Int, query: String, speaker: String,
+                                   extra: List<app.velthar.ai.Recall.Doc> = emptyList(), header: String = "FRÜHER ZWISCHEN EUCH"): String =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                val start = ContextWindow.windowStart(history.size, summarized, historyWindow)
+                app.velthar.ai.Recall.note(query, app.velthar.ai.Recall.turns(history, start) { if (it.role == "user") "Spieler" else it.speaker ?: speaker } + extra, header = header)
+            }.getOrDefault("")
+        }
+
+    private fun companionMemories(c: Character): List<app.velthar.ai.Recall.Doc> {
+        val first = c.name.substringBefore(' ')
+        return c.memories.dropLast(8).map { app.velthar.ai.Recall.Doc("$first erinnert sich: $it", 0L) } +   // the last 8 are in the sheet already
+            c.lifeLog.map { app.velthar.ai.Recall.Doc("$first (${it.place}): ${it.text}", it.time) }
+    }
+
     private fun replyAsCompanion(c: Character, history: List<ChatMessage>, userText: String, nudge: ChatMessage? = null) {
         val charId = c.id
         val chat = chatFor(charId)
@@ -1234,12 +1253,13 @@ ${Prompts.contentRules(profile.filters)}
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val (pause, pauseAt) = lifePause(c, history, nudge != null)
                 val lib = if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
+                val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
                 // plus a note when the message claims things that aren't there.
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + recall + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1649,6 +1669,7 @@ ${Prompts.contentRules(profile.filters)}
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
                 val (loreBlock, given) = loreExcerpts(world, s, action)
                 val lib = if (data.settings.useLibrary && !action.startsWith("(")) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(action, s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
+                val recall = if (action.startsWith("(")) "" else recallNote(history, s.summarizedCount, action, "Erzähler", header = "FRÜHER IN DIESER GESCHICHTE")
                 val myBag = profile.bag
                 val stateNow = s.state.copy(inventory = myBag)
                 val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + Json.encodeToString(GameState.serializer(), stateNow.copy(
@@ -1660,7 +1681,7 @@ ${Prompts.contentRules(profile.filters)}
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
-                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + lib + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)

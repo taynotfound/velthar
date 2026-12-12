@@ -100,6 +100,7 @@ Vor dem Download fragst du nach Netz: nur WLAN, auch mobil oder später. Der Dow
 ### Effizienz
 - **Aufgaben-Routing:** Hauptantworten gehen in die Cloud. Zusammenfassungen und Helfer laufen nach Möglichkeit auf dem Handy.
 - **Laufende Zusammenfassung:** Gesendet werden eine Zusammenfassung und die letzten 10 Nachrichten. So bleibt jede Anfrage klein, egal wie lang der Chat ist.
+- **Langzeitgedächtnis per Suche (`ai/Recall.kt`):** Vor jeder Antwort durchsucht das Handy alles, was nicht mehr mitgeschickt wird: ältere Chat-Runden, Erinnerungen und das Eigenleben. Die 2–3 passendsten Momente gehen als „FRÜHER ZWISCHEN EUCH“ mit, mit Zeitangabe („vor 3 Wochen“). Erwähnst du heute das Schiff, weiß Ysolde wieder, dass dein Bruder ertrunken ist. Die Suche läuft offline und braucht ein paar Millisekunden: BM25 mit deutscher Stammformbildung. Es zählen nur Wörter, die in höchstens einem Zehntel des Chats vorkommen, sodass „Taverne“ nicht jedes Mal etwas auslöst. Ein neuronales Embedding-Modell lässt sich später einsetzen; für Deutsch gibt es bisher kein kleines Modell auf dem Handy.
 - **Kompakter Prompt:** Der feste Teil des Begleiter-Prompts bleibt unter 13.000 Zeichen. Ein Test schlägt fehl, wenn er wächst. Der Zustand wird nur als Änderung gesendet. Claude cacht den festen Teil.
 - **Bibliothek per Suche statt im Prompt:** Vor jeder Antwort sucht der Server (BM25) die passendsten Buchstellen zur Nachricht. Nur gute Treffer kommen in den Prompt.
 

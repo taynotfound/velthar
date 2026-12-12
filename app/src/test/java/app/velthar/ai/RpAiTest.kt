@@ -38,6 +38,9 @@ class RpAiTest {
             prefs = Preferences(gender = playerGender))
         val times = mutableListOf<Long>()
         val history = mutableListOf<ChatMessage>()
+        /** Older chat no longer sent (beyond the window); only [Recall] reaches it, as in AppViewModel.recallNote. */
+        var old: List<ChatMessage> = emptyList()
+        var lastRecall = ""
         val report = StringBuilder("# $title\n\n${me.name} · affection $affection · romance ${filters.romance} · FSK ${filters.fsk}\n\n")
         var passed = 0; var failed = 0
 
@@ -49,7 +52,8 @@ class RpAiTest {
                 " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                 Claims.hint(user, profile.bag, me.items, me.name) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
-                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts))
+                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) +
+                Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null)
             val t0 = System.currentTimeMillis()
             var raw = ask(sys, history, dyn)
@@ -260,6 +264,22 @@ class RpAiTest {
         val all = c.history.filter { it.role == "assistant" }.joinToString(" ") { it.text }
         c.check("player is female throughout (no er/ihn/ihm for her)", !Regex("\\b(er (ist|zittert|lächelt)|ihn |ihm |seine decke|der fremde)\\b").containsMatchIn(all), "")
         c.check("Brann stays male (no 'sie' for himself in actions)", !Regex("\\*[^*]*\\b(sie|ihre) (lacht|zieht|setzt|steht|hebt)[^*]*Brann|Brann[^*]{0,20}\\b(sie|ihre) (lacht|zieht)", RegexOption.IGNORE_CASE).containsMatchIn(all))
+        c.finish()
+    }
+
+    /** Long-term memory: weeks later, a word from today brings back what was said back then (Recall, not the window). */
+    @Test fun recallsOldChat() = go {
+        val c = Chat("ysolde", 45, adult, "recall")
+        val day = 86_400_000L; val t0 = System.currentTimeMillis() - 30 * day
+        val lines = listOf(
+            "Ich hasse Schiffe. Mein kleiner Bruder Tamo ist vor fünf Jahren im Hafen ertrunken.", "*legt die Feder weg* Das … tut mir leid. Danke, dass du es mir sagst.",
+            "Was schreibst du da eigentlich?", "Eine Formel für Wahrschrift. Sie zickt.",
+        ) + (0 until 26).flatMap { i -> listOf("Wie war dein Tag heute? ($i)", "Lang. Der Rat streitet über Steuern, ich über Tinte. ($i)") }
+        c.old = lines.mapIndexed { i, t -> ChatMessage(if (i % 2 == 0) "user" else "assistant", t, speaker = if (i % 2 == 0) null else "Ysolde", time = t0 + i * 3_600_000L) }
+        val p = c.turn("*Ich packe meinen Rucksack.* Morgen früh nehmen wir das Schiff nach Schwarzwasser. Kommst du mit?")
+        c.check("recall note found the old turn", c.lastRecall.contains("Tamo"), c.lastRecall.take(200))
+        c.check("the fear stays the player's (she doesn't claim it)", !Regex("(wie sehr ich|ich (hasse|verachte|fürchte)) (dieses |diese |das )?(schiff|meer|wasser|schwankend)", RegexOption.IGNORE_CASE).containsMatchIn(p.text + " " + p.thoughts.orEmpty()), (p.thoughts ?: "").take(200))
+        c.check("reply picks up the brother / the fear of ships", Regex("(tamo|bruder|ertrunk|wasser.*angst|angst.*(schiff|wasser)|bist du (dir )?sicher|sicher, dass du|landweg|nichts beweisen|hasst (doch )?schiffe|schiffe verabscheu|du hasst schiffe)", RegexOption.IGNORE_CASE).containsMatchIn(p.text), p.text.take(240))
         c.finish()
     }
 

@@ -50,22 +50,34 @@ function createLibrary(dataDir) {
   const DIR = path.join(dataDir, 'library');
   fs.mkdirSync(DIR, { recursive: true });
   const books = new Map();          // id -> book (with chunks)
-  let index = new Map();            // term -> Map(key "book:chunk" -> tf)
-  const lens = new Map();           // key -> passage length in tokens
-  let avg = 1;
+  // Compact index: passages are numbered; a term's postings are one flat number array [passage, tf, passage, tf, …].
+  // A Map per passage cost ~600 MB for 340 books and froze the 1 GB container; flat arrays need a fraction of that.
+  // Adding a book only appends; a replaced or removed book leaves dead passages until the next compaction.
+  let index = new Map();            // term -> number[]
+  let pBook = [], pChunk = [], pLen = [];   // per passage: book object, chunk number, length in tokens
+  let alive = 0, aliveLen = 0, dead = 0;
+  const live = n => books.get(pBook[n].id) === pBook[n];
 
   function addToIndex(b) {
     for (const c of b.chunks) {
-      const key = b.id + ':' + c.i;
+      const n = pBook.length;
       const tf = new Map();
       const ts = tokens((c.heading || '') + ' ' + c.text + ' ' + b.title);
       for (const t of ts) tf.set(t, (tf.get(t) || 0) + 1);
-      for (const [t, n] of tf) { if (!index.has(t)) index.set(t, new Map()); index.get(t).set(key, n); }
-      lens.set(key, ts.length);
+      for (const [t, k] of tf) { let post = index.get(t); if (!post) index.set(t, post = []); post.push(n, k); }
+      pBook.push(b); pChunk.push(c.i); pLen.push(ts.length);
+      alive++; aliveLen += ts.length;
     }
-    avg = lens.size ? [...lens.values()].reduce((a, b) => a + b, 0) / lens.size : 1;
   }
-  function rebuild() { index = new Map(); lens.clear(); for (const b of books.values()) addToIndex(b); }
+  function dropFromIndex(b) {
+    let len = 0; for (let n = 0; n < pBook.length; n++) if (pBook[n] === b) len += pLen[n];
+    alive -= b.chunks.length; aliveLen -= len; dead += b.chunks.length;
+  }
+  function rebuild() {
+    index = new Map(); pBook = []; pChunk = []; pLen = []; alive = 0; aliveLen = 0; dead = 0;
+    for (const b of books.values()) addToIndex(b);
+  }
+  const compactIfNeeded = () => { if (dead > 2000 && dead > alive / 4) rebuild(); };
 
   for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
     try { const b = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')); books.set(b.id, b); } catch { /* skip broken file */ }
@@ -85,15 +97,21 @@ function createLibrary(dataDir) {
       added: new Date().toISOString(), chunks: chunk(text) };
     if (!b.chunks.length) throw Object.assign(new Error('no text found'), { status: 400 });
     fs.writeFileSync(path.join(DIR, id + '.json'), JSON.stringify(b));
+    const old = books.get(id);
     books.set(id, b);
-    rebuild();
+    if (old) dropFromIndex(old);
+    addToIndex(b);
+    compactIfNeeded();
     return meta(b);
   }
 
   function remove(id) {
-    if (!books.delete(id)) return false;
+    const old = books.get(id);
+    if (!old) return false;
+    books.delete(id);
     try { fs.unlinkSync(path.join(DIR, id + '.json')); } catch { /* gone already */ }
-    rebuild();
+    dropFromIndex(old);
+    compactIfNeeded();
     return true;
   }
 
@@ -102,26 +120,28 @@ function createLibrary(dataDir) {
   function search(q, { limit = 5, book = '', tag = '', lang = '', strict = false } = {}) {
     const terms = [...new Set(tokens(q))].slice(0, 24);
     if (!terms.length) return [];
-    const N = lens.size || 1, k1 = 1.4, bb = 0.75;
+    const N = alive || 1, k1 = 1.4, bb = 0.75, avg = aliveLen / N || 1;
     const score = new Map(), hits = new Map();
     for (const t of terms) {
-      const posting = index.get(t);
-      if (!posting) continue;
-      const idf = Math.log(1 + (N - posting.size + 0.5) / (posting.size + 0.5));
-      for (const [key, tf] of posting) {
-        const len = lens.get(key) || avg;
-        score.set(key, (score.get(key) || 0) + idf * (tf * (k1 + 1)) / (tf + k1 * (1 - bb + bb * len / avg)));
-        hits.set(key, (hits.get(key) || 0) + 1);
+      const post = index.get(t);
+      if (!post) continue;
+      const df = post.length / 2;      // dead passages count too until compaction: a slightly low idf, harmless
+      const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+      for (let j = 0; j < post.length; j += 2) {
+        const n = post[j], tf = post[j + 1];
+        if (!live(n)) continue;
+        score.set(n, (score.get(n) || 0) + idf * (tf * (k1 + 1)) / (tf + k1 * (1 - bb + bb * pLen[n] / avg)));
+        hits.set(n, (hits.get(n) || 0) + 1);
       }
     }
     const perBook = new Map(); const out = [];
-    for (const [key, s] of [...score].sort((a, b) => b[1] - a[1])) {
-      const [id, i] = key.split(':'); const b = books.get(id);
-      if (strict && (terms.length < 2 ? s < 5 : hits.get(key) < 2 && s < 3.5)) continue;   // a weak single shared word is chance, not a topic
-      if (!b || (book && id !== book) || (tag && !b.tags.includes(tag)) || (lang && b.lang !== lang)) continue;
+    for (const [n, s] of [...score].sort((a, b) => b[1] - a[1])) {
+      const b = pBook[n], id = b.id;
+      if (strict && (terms.length < 2 ? s < 5 : hits.get(n) < 2 && s < 3.5)) continue;   // a weak single shared word is chance, not a topic
+      if ((book && id !== book) || (tag && !b.tags.includes(tag)) || (lang && b.lang !== lang)) continue;
       if ((perBook.get(id) || 0) >= 2) continue;
       perBook.set(id, (perBook.get(id) || 0) + 1);
-      const c = b.chunks[+i];
+      const c = b.chunks[pChunk[n]];
       out.push({ book: id, title: b.title, author: b.author, passage: c.i, heading: c.heading, text: c.text, score: Math.round(s * 100) / 100 });
       if (out.length >= limit) break;
     }

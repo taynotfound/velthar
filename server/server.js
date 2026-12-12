@@ -620,5 +620,7 @@ server.requestTimeout = 150_000;
 server.listen(CFG.port, '0.0.0.0', () => {
   console.log(`velthar-api ${VERSION} on :${CFG.port} · AI ${hasAi() ? 'on (' + [CFG.openrouterKey && CFG.defaultModel, CFG.geminiKey && CFG.geminiModel].filter(Boolean).join(' → ') + ')' : 'OFF – set OPENROUTER_API_KEY or GEMINI_API_KEY in .env'} · admin ${CFG.adminToken ? 'on' : 'off'}`);
 });
+// A stray rejection (a bot import, a slow upstream) is logged; it must never take the whole API down.
+process.on('unhandledRejection', e => console.error('[unhandled]', e?.stack || e));
 process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); process.exit(0); });
 module.exports = { server, hardBlock, pickModel, looksBroken, CFG, library };

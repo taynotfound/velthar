@@ -642,7 +642,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     imageJob = ImageJob(title, tr("Malt in der Cloud …", "Painting in the cloud …"), 0.5f)
                     // The character's portrait goes along as a reference, so scenes keep their look.
                     val ref = reference?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Portraits.load(getApplication(), it, 512) } }
-                    CloudImage.generate(openRouterKey, data.settings.cloudImageModel, CloudImage.brief(prompt, portrait, ref != null), ref)
+                    try { CloudImage.generate(openRouterKey, data.settings.cloudImageModel, CloudImage.brief(prompt, portrait, ref != null), ref) }
+                    catch (_: CloudImage.NoServerPictures) {
+                        imageJob = ImageJob(title, tr("Malt (Gratis-Cloud) …", "Painting (free cloud) …"), 0.5f)
+                        FreeImage.generate(prompt, seed ?: (System.nanoTime() and 0x7fffffff).toInt())
+                    }
                 } else {
                     imageJob = ImageJob(title, tr("Malt …", "Painting …"), 0f)
                     ImageGen.generate(getApplication(), prompt, data.settings.imageSteps, seed ?: (System.nanoTime() and 0x7fffffff).toInt()) { p ->

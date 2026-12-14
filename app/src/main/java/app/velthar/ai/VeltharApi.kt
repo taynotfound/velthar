@@ -63,6 +63,10 @@ object VeltharApi {
                 throw ApiException(m ?: tr("Server-Fehler $code", "Server error $code"), code)
             }
             return bytes
+        } catch (e: java.net.UnknownHostException) {
+            // The name resolves on every public DNS; failing here means the phone's DNS blocks it.
+            throw ApiException(tr("Dein Handy findet den Velthar-Server nicht. Prüfe privates DNS (Einstellungen → Netzwerk), Werbeblocker oder VPN, oder wechsle zwischen WLAN und mobilen Daten.",
+                "Your phone can't find the Velthar server. Check Private DNS (Settings → Network), ad blocker or VPN, or switch between Wi-Fi and mobile data."), 0)
         } catch (e: IOException) {
             throw ApiException(tr("Keine Verbindung zum Velthar-Server", "Can't reach the Velthar server") + " (${e.message})", 0)
         } finally { c.disconnect() }

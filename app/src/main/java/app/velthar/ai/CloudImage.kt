@@ -69,10 +69,13 @@ object CloudImage {
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
+    /** The Velthar server paints no pictures right now (free-only mode or no key there). */
+    class NoServerPictures : IllegalStateException("Velthar server paints no pictures")
+
     /** Without an own key the picture is painted through the Velthar server (it picks the image model). */
     private fun post(apiKey: String, body: String): String {
         if (apiKey.isBlank()) return try { VeltharApi.request("POST", VeltharApi.V1 + "/chat/completions", body, 180_000).decodeToString() }
-            catch (e: VeltharApi.ApiException) { throw IllegalStateException("Velthar-Server: " + e.message) }
+            catch (e: VeltharApi.ApiException) { throw if (e.code == 503) NoServerPictures() else IllegalStateException("Velthar-Server: " + e.message) }
         val c = (URL(URL_CHAT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 180_000; doOutput = true
             setRequestProperty("Content-Type", "application/json")

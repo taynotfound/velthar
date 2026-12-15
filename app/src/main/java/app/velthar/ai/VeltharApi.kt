@@ -93,6 +93,11 @@ object VeltharApi {
         (o["likes"]?.jsonPrimitive?.intOrNull ?: 0) to (o["liked"]?.jsonPrimitive?.booleanOrNull ?: false)
     }
 
+    /** Closed-testing feedback: the server forwards it to the team's Discord; the webhook never ships in the app. */
+    suspend fun feedback(fields: Map<String, String>) = withContext(Dispatchers.IO) {
+        request("POST", "$V1/feedback", buildJsonObject { fields.forEach { (k, v) -> put(k, v) } }.toString())
+    }
+
     suspend fun report(id: String, reason: String) = withContext(Dispatchers.IO) {
         request("POST", "$V1/characters/${enc(id)}/report", buildJsonObject { put("reason", reason) }.toString())
     }

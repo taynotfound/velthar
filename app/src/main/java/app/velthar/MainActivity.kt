@@ -93,12 +93,13 @@ class MainActivity : ComponentActivity() {
             VelTheme(vm.data.settings) {
                 AppSurface {
                     if (!vm.unlocked) LockScreen(vm)
-                    else if (!vm.profile.onboarded) OnboardingScreen(vm)
+                    else if (!vm.profile.onboarded) { vm.screenName = "Onboarding"; OnboardingScreen(vm) }
                     else AppNav(vm)
                 }
                 DownloadChoiceDialog(vm)
                 if (vm.unlocked && vm.profile.onboarded) app.velthar.ui.UpdateDialog(vm)
                 CelebrationToast(vm)
+                if (vm.unlocked) app.velthar.ui.FeedbackButton(vm)
                 vm.error?.let { msg ->
                     AlertDialog(
                         onDismissRequest = { vm.error = null },
@@ -135,7 +136,7 @@ fun AppNav(vm: AppViewModel) {
     }
     var lastDepth by remember { mutableIntStateOf(1) }
     val forward = stack.size >= lastDepth
-    SideEffect { lastDepth = stack.size }
+    SideEffect { lastDepth = stack.size; vm.screenName = stack.last()::class.simpleName ?: "" }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val atRoot = stack.size == 1

@@ -13,6 +13,7 @@ let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
     const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
+    if (req.url === '/discord') { res.writeHead(204); return res.end(); }
     if (req.url === '/embed') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ data: body.input.map((s, index) => ({ index, embedding: Array.from({ length: 3072 }, (_, k) => (k === s.length % 8 ? 3 : 0) + (k < 8 ? 1 : 0)) })) }));
@@ -86,6 +87,7 @@ test.before(async () => {
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
+    FEEDBACK_WEBHOOK: `http://127.0.0.1:${mock.address().port}/discord`, DAILY_FEEDBACK_LIMIT: '2',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
   });
   const { server } = require('../server.js');
@@ -93,6 +95,19 @@ test.before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(() => { mock.close(); github.close(); require('../server.js').server.close(); });
+
+test('feedback: forwarded to the Discord webhook, no pings, daily limit', async () => {
+  const r = await call('POST', '/v1/feedback', { text: 'Button broken @everyone', kind: 'Bug', screen: 'Chat', app: '0.26.2' });
+  assert.equal(r.status, 200);
+  const sent = seen.findLast(s => s.url === '/discord').body;
+  assert.deepEqual(sent.allowed_mentions, { parse: [] });
+  assert.equal(sent.embeds[0].title, 'Bug');
+  assert.ok(sent.embeds[0].description.startsWith('Button broken') && !sent.embeds[0].description.includes('@everyone'));
+  assert.ok(sent.embeds[0].fields.some(f => f.name === 'Screen' && f.value === 'Chat'));
+  assert.equal((await call('POST', '/v1/feedback', { text: '  ' })).status, 400);
+  assert.equal((await call('POST', '/v1/feedback', { text: 'second' })).status, 200);
+  assert.equal((await call('POST', '/v1/feedback', { text: 'third' })).status, 429);
+});
 
 test('embeddings: cut to 768 dims, unit length, key stays on the server', async () => {
   const r = await call('POST', '/v1/embeddings', { input: ['Schiff', 'Taverne'] });

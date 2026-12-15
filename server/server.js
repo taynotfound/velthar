@@ -74,6 +74,9 @@ const CFG = {
   telegramToken: env('TELEGRAM_BOT_TOKEN', ''),
   telegramChats: env('TELEGRAM_CHAT_IDS', ''),
   telegramOwner: env('TELEGRAM_OWNER_ID', ''),
+  // Closed-testing feedback from the app's feedback button goes to this Discord webhook. Empty = feedback off.
+  feedbackWebhook: env('FEEDBACK_WEBHOOK', ''),
+  dailyFeedback: +env('DAILY_FEEDBACK_LIMIT', '20'),
 };
 const DATA = CFG.dataDir || path.join(ROOT, 'data');
 const library = require('./library').createLibrary(DATA);
@@ -668,6 +671,30 @@ async function appApk(req, res, tag) {
   fs.createReadStream(file).pipe(res);
 }
 
+// ------------------------------------------------------------------ feedback (closed testing → Discord)
+async function feedback(req, res) {
+  if (!CFG.feedbackWebhook) return err(res, 503, 'Feedback is off', 'feedback_off');
+  const dev = deviceOf(req) || 'ip:' + hash(clientIp(req));
+  if (!perMinute('fb:' + clientIp(req), 5)) return err(res, 429, 'Too many requests', 'rate_minute');
+  const b = await readBody(req, 16 * 1024);
+  const cut = (v, n) => String(v ?? '').replace(/@(everyone|here)/g, '@\u200b$1').trim().slice(0, n);
+  const text = cut(b.text, 3500);
+  if (!text) return err(res, 400, 'Empty feedback');
+  if (!count('fb:' + dev, CFG.dailyFeedback)) return err(res, 429, 'Too much feedback today', 'rate_day');
+  const fields = [['Screen', b.screen], ['App', b.app], ['Device', b.device], ['Android', b.android], ['Language', b.lang]]
+    .filter(([, v]) => v).map(([name, v]) => ({ name, value: cut(v, 200), inline: true }));
+  fields.push({ name: 'Tester', value: dev, inline: true });
+  const r = await fetch(CFG.feedbackWebhook, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    // allowed_mentions: none, so a tester can never ping roles or users.
+    body: JSON.stringify({ username: 'Velthar Feedback', allowed_mentions: { parse: [] },
+      embeds: [{ title: cut(b.kind, 40) || 'Feedback', description: text, color: 0xE0A040, fields, timestamp: new Date().toISOString() }] }),
+    signal: AbortSignal.timeout(15_000),
+  }).catch(e => ({ ok: false, status: 0, text: async () => e.message }));
+  if (!r.ok) { console.error('feedback webhook', r.status, (await r.text()).slice(0, 200)); return err(res, 502, 'Could not deliver feedback'); }
+  send(res, 200, { ok: true });
+}
+
 // ------------------------------------------------------------------ router
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -690,6 +717,7 @@ const server = http.createServer(async (req, res) => {
       if (b && cc === 'like' && req.method === 'POST') return like(req, res, b);
       if (b && cc === 'report' && req.method === 'POST') return await report(req, res, b);
     }
+    if (a === 'feedback' && !b && req.method === 'POST') return await feedback(req, res);
     if (a === 'app' && b === 'latest' && req.method === 'GET') return await appLatest(req, res);
     if (a === 'app' && b === 'apk' && cc && req.method === 'GET') return await appApk(req, res, cc);
     if (a === 'library') return libraryRoute(req, res, url, b, cc, parts[4]);

@@ -36,6 +36,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var unlocked by mutableStateOf(data.settings.pinHash == null)
     var busy by mutableStateOf<String?>(null)
     var error by mutableStateOf<String?>(null)
+    /** Name of the screen on top, sent along with feedback so we know where it came from. */
+    var screenName = ""
+
 
     /** Good news (streaks, level-ups, a new closeness) slides in from the top instead of an alert. */
     data class Toast(val emoji: String, val text: String, val big: Boolean = false, val id: Long = System.nanoTime())

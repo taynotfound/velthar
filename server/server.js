@@ -676,19 +676,28 @@ async function feedback(req, res) {
   if (!CFG.feedbackWebhook) return err(res, 503, 'Feedback is off', 'feedback_off');
   const dev = deviceOf(req) || 'ip:' + hash(clientIp(req));
   if (!perMinute('fb:' + clientIp(req), 5)) return err(res, 429, 'Too many requests', 'rate_minute');
-  const b = await readBody(req, 16 * 1024);
+  // No page limit: long feedback is shown in part in the embed and sent whole as a text file.
+  const b = await readBody(req, 2 * 1024 * 1024);
   const cut = (v, n) => String(v ?? '').replace(/@(everyone|here)/g, '@\u200b$1').trim().slice(0, n);
-  const text = cut(b.text, 3500);
+  const text = cut(b.text, 1_000_000);
   if (!text) return err(res, 400, 'Empty feedback');
   if (!count('fb:' + dev, CFG.dailyFeedback)) return err(res, 429, 'Too much feedback today', 'rate_day');
   const fields = [['Screen', b.screen], ['App', b.app], ['Device', b.device], ['Android', b.android], ['Language', b.lang]]
     .filter(([, v]) => v).map(([name, v]) => ({ name, value: cut(v, 200), inline: true }));
   fields.push({ name: 'Tester', value: dev, inline: true });
+  const long = text.length > 4000;
+  if (long) fields.push({ name: 'Length', value: `${text.length} characters, full text in feedback.txt`, inline: false });
+  // allowed_mentions: none, so a tester can never ping roles or users.
+  const payload = { username: 'Velthar Feedback', allowed_mentions: { parse: [] },
+    embeds: [{ title: cut(b.kind, 40) || 'Feedback', description: long ? text.slice(0, 3900) + ' …' : text, color: 0xE0A040, fields, timestamp: new Date().toISOString() }] };
+  let body = JSON.stringify(payload), headers = { 'Content-Type': 'application/json' };
+  if (long) {
+    body = new FormData(); headers = {};
+    body.append('payload_json', JSON.stringify(payload));
+    body.append('files[0]', new Blob([text], { type: 'text/plain; charset=utf-8' }), 'feedback.txt');
+  }
   const r = await fetch(CFG.feedbackWebhook, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    // allowed_mentions: none, so a tester can never ping roles or users.
-    body: JSON.stringify({ username: 'Velthar Feedback', allowed_mentions: { parse: [] },
-      embeds: [{ title: cut(b.kind, 40) || 'Feedback', description: text, color: 0xE0A040, fields, timestamp: new Date().toISOString() }] }),
+    method: 'POST', headers, body,
     signal: AbortSignal.timeout(15_000),
   }).catch(e => ({ ok: false, status: 0, text: async () => e.message }));
   if (!r.ok) { console.error('feedback webhook', r.status, (await r.text()).slice(0, 200)); return err(res, 502, 'Could not deliver feedback'); }

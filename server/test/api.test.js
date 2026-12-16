@@ -12,7 +12,7 @@ let flaky = 0;
 let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
-    const body = JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
+    const body = (req.headers['content-type'] || '').startsWith('multipart/') ? { raw: b } : JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
     if (req.url === '/discord') { res.writeHead(204); return res.end(); }
     if (req.url === '/embed') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -105,6 +105,11 @@ test('feedback: forwarded to the Discord webhook, no pings, daily limit', async 
   assert.ok(sent.embeds[0].description.startsWith('Button broken') && !sent.embeds[0].description.includes('@everyone'));
   assert.ok(sent.embeds[0].fields.some(f => f.name === 'Screen' && f.value === 'Chat'));
   assert.equal((await call('POST', '/v1/feedback', { text: '  ' })).status, 400);
+  // No page limit: eight pages and more arrive whole, as a file next to the embed.
+  const pages = 'Seite voller Feedback. '.repeat(2000);
+  assert.equal((await call('POST', '/v1/feedback', { text: pages }, DEV2)).status, 200);
+  const raw = seen.findLast(s => s.url === '/discord').body.raw;
+  assert.ok(raw.includes('feedback.txt') && raw.includes(pages.trim()));
   assert.equal((await call('POST', '/v1/feedback', { text: 'second' })).status, 200);
   assert.equal((await call('POST', '/v1/feedback', { text: 'third' })).status, 429);
 });

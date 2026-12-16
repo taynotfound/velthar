@@ -10,7 +10,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.ai.VeltharApi
@@ -50,8 +53,15 @@ private fun FeedbackDialog(vm: AppViewModel, close: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     kinds.forEach { (k, label) -> FilterChip(kind == k, { kind = k }, { Text(label) }) }
                 }
-                OutlinedTextField(text, { text = it.take(3500) }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
-                    placeholder = { Text(tr("Was ist passiert, was wünschst du dir?", "What happened, what would you like?")) })
+                // No page limit. The watermark behind the field says so.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(tr("(Nein, sie können nicht nur acht Seiten Feedback geben.)", "(No, you can't give only eight pages of feedback.)"),
+                        Modifier.padding(horizontal = 12.dp).rotate(-12f).alpha(0.13f),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 320.dp),
+                        placeholder = { Text(tr("Was ist passiert, was wünschst du dir?", "What happened, what would you like?")) })
+                }
                 Text(tr("Mitgeschickt: Bildschirm, App-Version, Gerät. Keine Chats.", "Sent along: screen, app version, device. No chats."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

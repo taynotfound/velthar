@@ -22,13 +22,14 @@ const mock = http.createServer((req, res) => {
     if (req.url === '/poll') {
       if (last === 'quota gone') { res.writeHead(402, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"no pollen"}}'); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (last === 'balance gone') return res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'This request needs about $0.0011 available. That is more than your balance. [Complete a Quest](<https://enter.pollinations.ai/quests>) or [top up](<https://enter.pollinations.ai/top-up>).' } }] }));
       return res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Hallo von Pollinations.' } }] }));
     }
     if (body.model === 'limited/model:free') {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day' } }));
     }
-    if (req.url === '/gemini' && (last === 'quota gone' || last === 'gemini empty')) {
+    if (req.url === '/gemini' && (['quota gone', 'gemini empty', 'balance gone'].includes(last))) {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: { message: 'Quota exceeded' } }));
     }
@@ -169,6 +170,12 @@ test('OpenRouter and Gemini out of quota: Pollinations answers with its model an
   const p = seen.findLast(s => s.url === '/poll');
   assert.equal(p.auth, 'Bearer pk-test');
   assert.equal(p.body.model, 'deepseek/deepseek-v4.1-flash');
+});
+
+test('Pollinations out of balance: its "top up" notice never reaches the player as a reply', async () => {
+  const r = await call('POST', '/v1/chat/completions', { model: 'limited/model:free', messages: [{ role: 'user', content: 'balance gone' }] });
+  assert.notEqual(r.status, 200);
+  assert.ok(!JSON.stringify(r.json).includes('pollinations.ai'));
 });
 
 test('a fast OpenRouter reply never touches Gemini', async () => {

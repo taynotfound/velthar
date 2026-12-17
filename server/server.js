@@ -254,8 +254,15 @@ async function pollinations(body) {
     body: JSON.stringify({ model: CFG.pollinationsModel, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature }),
     signal: AbortSignal.timeout(CFG.upstreamTimeoutMs),
   });
-  return { status: r.status, text: await r.text() };
+  const out = { status: r.status, text: await r.text() };
+  // An empty balance comes back as a normal reply ("more than your balance … top up"): an error, not story text.
+  if (out.status === 200 && isBillingNotice(contentOf(out))) {
+    console.warn('[ai] Pollinations balance is empty');
+    return { status: 402, text: JSON.stringify({ error: { message: 'Pollinations balance is empty', code: 'no_credit' } }) };
+  }
+  return out;
 }
+const isBillingNotice = t => t.length < 1500 && /enter\.pollinations\.ai|more than your balance|isn.t your Pollinations account/i.test(t);
 
 /** The backup chain after OpenRouter: Gemini's free tier, then Pollinations (paid, so last). */
 async function backup(body) {

@@ -2018,7 +2018,8 @@ ${Prompts.contentRules(profile.filters)}
     fun saveWorld(w: World) = updateProfile { p -> p.copy(worlds = p.worlds.filterNot { it.id == w.id } + w) }
 
     // ---------------------------------------------------------------- learning units
-    data class Quiz(val topic: String, val items: List<Pair<String, String>>)
+    /** [alts] = per question, further answers that count as right (synonyms, technical terms). */
+    data class Quiz(val topic: String, val items: List<Pair<String, String>>, val alts: List<List<String>> = emptyList())
     var quiz by mutableStateOf<Quiz?>(null)
     /** Score of the current [quiz] once handed in; lives here so leaving the screen can't hand it in (and pay) twice. */
     var quizResult by mutableStateOf<Int?>(null)
@@ -2029,15 +2030,13 @@ ${Prompts.contentRules(profile.filters)}
         try {
             val items = jsonTask(
                 Role.HELPER,
-                "Erstelle eine Lerneinheit mit genau 5 kurzen Fragen zum Thema. Fragen und Antworten auf ${Prompts.LANG}. Antworten sind ein Wort oder eine kurze Phrase. Antworte NUR mit JSON: [{\"q\":\"\",\"a\":\"\"}]",
+                "Erstelle eine Lerneinheit mit genau 5 kurzen Fragen zum Thema. Fragen und Antworten auf ${Prompts.LANG}. Jede Frage hat eine eindeutige Antwort aus einem Wort oder einer kurzen Phrase. \"alt\" nennt alle weiteren Antworten, die ebenfalls richtig sind: Synonyme, Fachbegriffe, andere Schreibweisen (z. B. a \"Blätter\", alt [\"Laub\"]). Antworte NUR mit JSON: [{\"q\":\"\",\"a\":\"\",\"alt\":[\"\"]}]",
                 "Thema: $topic (Fähigkeit: $skill). Niveau passend zu Stufe ${profile.skills.firstOrNull { it.skill == skill }?.level ?: 0} von 30.",
-                500,
-            ) { raw ->
-                val arr = Json.parseToJsonElement(raw.substring(raw.indexOf('['), raw.lastIndexOf(']') + 1)).jsonArray
-                arr.map { it.jsonObject["q"]!!.jsonPrimitive.content to it.jsonObject["a"]!!.jsonPrimitive.content }.also { require(it.size >= 3) }
-            }
-            quiz = Quiz("$skill: $topic", items)
-        } catch (e: Exception) { error = e.message ?: tr("Lerneinheit fehlgeschlagen", "Lesson failed") }
+                900,
+            ) { raw -> Skills.parseQuiz(raw).also { require(it.size >= 3) } }
+            quiz = Quiz("$skill: $topic", items.map { it.first to it.second }, items.map { it.third })
+        } catch (e: LlmException) { error = e.message
+        } catch (e: Exception) { error = tr("Die Lerneinheit kam unvollständig an. Tipp noch einmal auf „Einheit starten“.", "The lesson arrived incomplete. Tap “Start lesson” once more.") }
         busy = null
     }
 
@@ -2045,8 +2044,7 @@ ${Prompts.contentRules(profile.filters)}
     fun finishQuiz(skill: String, answers: List<String>): Int {
         val q = quiz ?: return 0
         quizResult?.let { return it }
-        fun norm(s: String) = s.lowercase().trim().replace(Regex("[^\\p{L}\\p{N} ]"), "")
-        val correct = q.items.zip(answers).count { (item, a) -> norm(a).isNotEmpty() && (norm(a) == norm(item.second) || norm(item.second).contains(norm(a)) && norm(a).length > 3) }
+        val correct = q.items.indices.count { i -> Skills.answerMatches(answers.getOrElse(i) { "" }, listOf(q.items[i].second) + q.alts.getOrElse(i) { emptyList() }) }
         updateProfile {
             it.copy(
                 coins = it.coins + correct * 6,

@@ -108,6 +108,23 @@ fun stripReasoning(text: String): String {
     return s.trim()
 }
 
+/**
+ * A provider's billing notice that arrives as a normal reply (Pollinations: "more than your balance … top up").
+ * It is an outage, not story text: the next provider must answer instead.
+ */
+fun isProviderNotice(text: String): Boolean =
+    text.length < 1500 && Regex("enter\\.pollinations\\.ai|more than your balance|isn.t your Pollinations account", RegexOption.IGNORE_CASE).containsMatchIn(text)
+
+/** The readable part of a failed HTTP body: the API's error message, or a proxy's HTML error page cut to its title. */
+fun errorText(body: String): String =
+    runCatching {
+        Json.parseToJsonElement(body).jsonObject["error"]?.let { e ->
+            (e as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull ?: e.toString()
+        }
+    }.getOrNull()
+        ?: Regex("<title>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(body)?.groupValues?.get(1)?.trim()
+        ?: body.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim().take(200)
+
 /** Characters the keyless Pollinations API accepts per request (system + messages), with a margin. */
 const val FREE_LIMIT = 15_000
 
@@ -152,6 +169,7 @@ class OpenAiCompatProvider(
             val choice = o["choices"]?.jsonArray?.firstOrNull()?.jsonObject
                 ?: throw LlmException("${def.label}: " + tr("leere Antwort", "empty reply"), retryable = true)
             val content = choice["message"]?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (isProviderNotice(content)) throw LlmException("${def.label}: " + tr("Guthaben des Anbieters ist aufgebraucht", "the provider is out of credit"), retryable = true, cooldownMs = cooldownFor(402))
             stripReasoning(content)
                 .ifBlank { throw LlmException("${def.label}: " + tr("leere Antwort", "empty reply"), retryable = true) }
         }
@@ -189,12 +207,9 @@ class OpenAiCompatProvider(
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val msg = runCatching {
-                    Json.parseToJsonElement(text).jsonObject["error"]?.let { e ->
-                        (e as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull ?: e.toString()
-                    }
-                }.getOrNull() ?: text.take(200)
-                val retry = code == 429 || code >= 500 || code == 401 || code == 402 || code == 403 || code == 404
+                val msg = errorText(text)
+                // 400 too: a model alias the service itself broke ("Invalid model") must not end the whole chain.
+                val retry = code == 429 || code >= 500 || code in 400..404
                 // The Velthar server's per-minute limit ("rate_minute") clears in seconds – not a 5-minute ban.
                 val minute = code == 429 && "rate_minute" in text
                 throw LlmException("${def.label} ($code): $msg", retryable = retry, cooldownMs = if (minute) 20_000L else cooldownFor(code), waitMs = if (minute) 20_000L else 0L)

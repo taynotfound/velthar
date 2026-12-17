@@ -94,11 +94,16 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 Text(tr("Orte: ", "Places: ") + v.venues.groupingBy { it }.eachCount().entries.joinToString { "${it.value}× ${label(it.key)}" }, style = MaterialTheme.typography.bodySmall)
                 Text(tr("Rollen: ", "Roles: ") + v.counts.entries.joinToString { "${label(it.key)} ${it.value}" }, style = MaterialTheme.typography.bodySmall)
                 SectionTitle("Quests")
-                v.quests.forEach { q -> Text("• ${q.title}${if (q.secret) tr(" (geheim)", " (secret)") else ""}: ${q.description}", style = MaterialTheme.typography.bodySmall) }
+                // Numbered and selectable: a name from quest 13 can be copied into the search below.
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Column { v.quests.forEachIndexed { i, q -> Text("${i + 1}. ${q.title}${if (q.secret) tr(" (geheim)", " (secret)") else ""}: ${q.description}", style = MaterialTheme.typography.bodySmall) } }
+                }
                 SectionTitle(tr("Einwohner (${v.npcs.size})", "Residents (${v.npcs.size})"))
                 OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Suche nach Name oder Rolle", "Search by name or role")) }, singleLine = true)
             }
-            items(v.npcs.filter { filter.isBlank() || it.name.contains(filter, true) || it.role.contains(filter, true) || label(it.role).contains(filter, true) }.take(300), key = { it.id }) { n ->
+            // Every word must fit somewhere: "Lifis Laternenschmied" finds the lantern smith called Lifis.
+            val words = filter.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            items(v.npcs.filter { n -> words.all { w -> n.name.contains(w, true) || n.role.contains(w, true) || label(n.role).contains(w, true) } }.take(300), key = { it.id }) { n ->
                 Column(Modifier.fillMaxWidth().clickable { open = if (open == n.id) null else n.id }.padding(vertical = 6.dp)) {
                     Text("${n.name} · ${label(n.role)} · ${n.age}", fontWeight = FontWeight.Medium)
                     if (open == n.id) {
@@ -122,7 +127,7 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
 
 @Composable
 fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
-    var topic by remember { mutableStateOf(tr("Italienisch – Vokabeln", "Italian – vocabulary")) }
+    var topic by remember { mutableStateOf("") }
     var skill by remember { mutableStateOf("Sprachkenntnisse") }
     var answers by remember { mutableStateOf(listOf<String>()) }
     val result = vm.quizResult
@@ -131,12 +136,14 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             BusyBar(vm)
             Text(tr("Lerneinheiten erhöhen deinen Skill und bringen Münzen und XP. 4/5 richtig = +1 Skillstufe.", "Lessons raise your skill and earn coins and XP. 4/5 correct = +1 skill level."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("Der Fortschritt geht an die unten gewählte Fähigkeit, egal welches Thema du eingibst.", "Progress goes to the skill chosen below, whatever topic you type."), style = MaterialTheme.typography.bodySmall)
             if (q == null) {
-                OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth(), label = { Text(tr("Thema", "Topic")) })
+                OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth(), label = { Text(tr("Thema", "Topic")) },
+                    placeholder = { Text(tr("z. B. Italienisch – Vokabeln. Leer = die gewählte Fähigkeit", "e.g. Italian – vocabulary. Empty = the chosen skill")) })
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ChoiceGroup(Skills.trees.getValue("lernen").map { it.name to label(it.name) }, skill, { skill = it })
                 }
-                Button({ answers = List(5) { "" }; vm.startQuiz(topic, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
+                Button({ answers = List(5) { "" }; vm.startQuiz(topic.trim().ifBlank { label(skill) }, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text(tr("Einheit starten", "Start lesson"), style = MaterialTheme.typography.titleMedium) }
                 result?.let { Text(tr("Ergebnis: $it/5 richtig (+${it * 6} Münzen)", "Result: $it/5 correct (+${it * 6} coins)"), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
             } else {

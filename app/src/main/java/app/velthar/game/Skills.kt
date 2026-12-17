@@ -1,6 +1,7 @@
 package app.velthar.game
 
 import app.velthar.data.SkillProgress
+import kotlinx.serialization.json.*
 
 /**
  * Per-world skill trees. Max level 30; every 5 levels a new ability unlocks.
@@ -26,6 +27,32 @@ object Skills {
             SkillDef("Allgemeinwissen", "lernen", listOf("Neugierig", "Belesen", "Gelehrt", "Weise", "Universalgelehrt", "Orakel"), "Lerneinheiten"),
         ),
     )
+
+    private val filler = setOf("und", "oder", "der", "die", "das", "ein", "eine", "and", "the")
+    private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+    /**
+     * Lenient on purpose, a lesson is no exam: "Wurzelwerk" counts for "Wurzel", "gelbe Korbblüten" for "gelb",
+     * and a longer answer that names everything asked for ("Wärme, Wasser, Sonnenlicht" for "Wasser und Licht").
+     */
+    fun answerMatches(given: String, accepted: List<String>): Boolean {
+        val g = norm(given)
+        if (g.isEmpty()) return false
+        return accepted.map(::norm).filter { it.isNotEmpty() }.any { e ->
+            val words = e.split(' ').filter { it.length >= 3 && it !in filler }
+            g == e || (g.length > 3 && e.contains(g)) || (words.isNotEmpty() && words.all { g.contains(it) })
+        }
+    }
+
+    /** Question, answer, further accepted answers. A reply cut off mid-array still yields its complete items. */
+    fun parseQuiz(raw: String): List<Triple<String, String, List<String>>> =
+        Regex("\\{[^{}]*\\}").findAll(raw).mapNotNull { m ->
+            runCatching {
+                val o = Json.parseToJsonElement(m.value).jsonObject
+                Triple(o.getValue("q").jsonPrimitive.content.trim(), o.getValue("a").jsonPrimitive.content.trim(),
+                    (o["alt"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.trim() }.orEmpty())
+            }.getOrNull()
+        }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() }.take(5).toList()
 
     fun def(name: String): SkillDef? = trees.values.flatten().firstOrNull { it.name.equals(name, true) }
 

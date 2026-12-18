@@ -52,6 +52,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: velthar-apk
+          retention-days: 3
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
@@ -60,6 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
+          retention-days: 3
           path: app/build/reports/tests/
 
       # Every push to main replaces the "nightly" pre-release with the fresh APK.

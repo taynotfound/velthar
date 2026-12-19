@@ -1,11 +1,24 @@
 package app.velthar.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import app.velthar.AppViewModel
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import app.velthar.data.DAILY_FREE_MESSAGES
@@ -82,4 +95,63 @@ fun PipExplainDialog(topic: PipTopic, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onDismiss) { Text(tr("Danke, Pip", "Thanks, Pip")) } },
     )
+}
+
+// ---------------------------------------------------------------------------------------------- Pip's treehouse
+
+/** The questions Pip knows by heart: answered at once, without AI, also offline. Together they are the tutorial. */
+private fun pipFaq(): List<Pair<String, String>> = listOf(
+    tr("Wo finde ich was?", "Where is what?") to tr(
+        "Deine Stadt ist das Menü: Gebäude antippen heißt hineingehen. Dein Haus: Profil, Spielfigur, Einstellungen. Bibliothek: Storys, Bücher, Lernen. Werkstatt: Begleiter erschaffen, Bilder, Skills. Markt: deine Tasche. Tempel: die Chronik. Stadttor: nach Velthar, in andere Welten, in eine neue Story.",
+        "Your town is the menu: tap a building to step inside. Your house: profile, character, settings. Library: stories, books, learning. Workshop: create companions, pictures, skills. Market: your bag. Temple: the chronicle. Town gate: to Velthar, other worlds, a new story."),
+    tr("Wie rede ich mit jemandem?", "How do I talk to someone?") to tr(
+        "Tippe auf die Figur in der Stadt oder unten in der Leiste, dann auf „Reden“. In ihrem Haus findest du ihren Tagesplan und kannst sie bearbeiten.",
+        "Tap the character in town or in the strip at the bottom, then \"Talk\". In their house you find their day plan and can edit them."),
+    tr("Wie bekomme ich einen Begleiter?", "How do I get a companion?") to tr(
+        "Tippe auf den Bauplatz oder unten auf „Bauen“: Dort erschaffst du jemanden in sieben Schritten, lädst eine fertige Figur ein oder holst eine aus dem Maskenhaus. Wer einzieht, bekommt ein Haus.",
+        "Tap the building lot or \"Build\" at the bottom: there you create someone in seven steps, invite a ready-made character or fetch one from the House of Masks. Whoever moves in gets a house."),
+    tr("Wie baue ich meine Stadt aus?", "How do I build up my town?") to tr(
+        "Unten auf „Bauen“, dann unter „Für die Stadt bauen“ ein Gebäude wählen. Es kostet Münzen und ist danach ein neuer Ort im Tag deiner Begleiter: Sie gehen hin, treffen sich dort und erzählen dir davon.",
+        "\"Build\" at the bottom, then pick a building under \"Build for the town\". It costs coins and is then a new place in your companions' day: they go there, meet there and tell you about it."),
+    tr("Wofür sind Münzen und Freinachrichten?", "What are coins and free messages for?") to tr(
+        "Jeden Tag sind $DAILY_FREE_MESSAGES Nachrichten gratis, danach kostet jede 2 Münzen. Münzen gibt es fürs tägliche Öffnen, die Tagesfragen, Lerneinheiten und neue Stufen – und man baut damit. Echtes Geld gibt es hier nicht. Tippe oben auf eine Zahl, dann erkläre ich sie genauer.",
+        "Every day $DAILY_FREE_MESSAGES messages are free, after that each costs 2 coins. You get coins for opening the app daily, the daily questions, lessons and new levels – and you build with them. No real money here. Tap a number at the top and I'll explain it in detail."),
+    tr("Es kommt keine Antwort – was nun?", "No reply is coming – what now?") to tr(
+        "Tippe im Chat auf „Antwort holen“: Das ist gratis, deine Nachricht war schon bezahlt. Hilft das nicht, schau unter System → KI-Anbieter nach. Und der Feedback-Knopf auf jedem Bildschirm bringt es zu den Leuten, die mich gebaut haben.",
+        "Tap \"Get reply\" in the chat: it's free, your message was already paid for. If that doesn't help, check System → AI providers. And the feedback button on every screen takes it to the people who built me."),
+)
+
+/** Pip's treehouse: where is what, how does it work. The questions below she knows by heart; anything else she looks up. */
+@Composable
+fun PipHelp(vm: AppViewModel) {
+    val cs = MaterialTheme.colorScheme
+    var input by remember { mutableStateOf("") }
+    val scroll = rememberScrollState()
+    LaunchedEffect(vm.pipChat.size, vm.pipBusy) { scroll.animateScrollTo(scroll.maxValue) }
+    fun send() { vm.askPip(input); input = "" }
+    Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = Gap.page).padding(bottom = Gap.l), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Text(tr("🦉 Pips Baumhaus", "🦉 Pip's treehouse"), style = MaterialTheme.typography.headlineSmall)
+        Text(tr("»Du suchst etwas? Frag. Ich weiß, wo in dieser Stadt alles ist – und ich beiße nur selten.«", "“Looking for something? Ask. I know where everything is in this town – and I rarely bite.”"),
+            fontStyle = FontStyle.Italic, color = cs.secondary, style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+            vm.pipChat.forEach { m ->
+                val mine = m.role == "user"
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                    Surface(shape = MaterialTheme.shapes.large, color = if (mine) cs.primaryContainer else cs.surfaceContainerHigh, modifier = Modifier.widthIn(max = 320.dp)) {
+                        Text(if (mine) m.text else "🦉 " + m.text, Modifier.padding(horizontal = Gap.m, vertical = Gap.s), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            if (vm.pipBusy) Text(tr("Pip blättert in ihren Büchern …", "Pip is leafing through her books …"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+            pipFaq().forEach { (q, a) -> AssistChip(onClick = { vm.pipSays(q, a) }, label = { Text(q) }) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(input, { input = it.take(300) }, Modifier.weight(1f), placeholder = { Text(tr("Frag Pip etwas zur App …", "Ask Pip about the app …")) },
+                maxLines = 3, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }))
+            IconButton({ send() }, enabled = input.isNotBlank() && !vm.pipBusy) { Icon(Icons.AutoMirrored.Filled.Send, tr("Fragen", "Ask")) }
+        }
+        Text(tr("Fragen an Pip kosten keine Freinachricht.", "Questions to Pip cost no free message."), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+    }
 }

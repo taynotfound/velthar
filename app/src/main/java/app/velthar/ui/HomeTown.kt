@@ -83,11 +83,14 @@ internal class HomeTown(val map: LifeMap, val residents: List<Character>, val sp
             house(i)?.let { (x, y) -> add(Site(HOUSE + c.id, x, y, houseLook(map.id, c), shortName(c), seed = c.id.hashCode(), scale = 0.92f, lit = spots[i].place?.id == map.home.id)) }
         }
         lot?.let { (x, y) -> add(Site(LOT, x, y, Look.LOT, tr("Bauplatz", "Building lot"))) }
+        // Pip's treehouse stands in every town of yours: the place to ask where things are.
+        Build.layout(map).pip?.let { (x, y) -> add(Site(PIP, x, y, Look.TREEHOUSE, tr("Pips Baumhaus", "Pip's treehouse"), scale = 1.1f, badge = "❓")) }
     }
 
     companion object {
         const val ME = "me"
         const val LOT = "lot"
+        const val PIP = "pip"
         const val HOUSE = "house:"
     }
 }
@@ -127,7 +130,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     val town = remember(now, people, p.chats, p.built, mapId) { vm.homeTown(mapId, now) }
     val sites = remember(town) { town.sites() }
     val roads = remember(town.map) { roadsOf(town.map) }
-    var sheet by remember { mutableStateOf<String?>(null) }      // "today" | "build"
+    var sheet by remember { mutableStateOf<String?>(null) }      // "today" | "build" | "gate" | "pip"
     var picked by remember { mutableStateOf<String?>(null) }
     var jump by remember { mutableStateOf<Offset?>(null) }
     var turn by remember { mutableIntStateOf(0) }
@@ -155,6 +158,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     onSite = { s ->
                         when (s.id) {
                             HomeTown.LOT -> sheet = "build"
+                            HomeTown.PIP -> sheet = "pip"
                             // Your town's gate: the road to Velthar, where the other players are, or out into a story.
                             "gate", "caravan" -> sheet = "gate"
                             else -> go(Screen.Inside(mapId, s.id))
@@ -254,6 +258,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
             }
         }
         "build" -> BuildSheet(vm, mapId, onClose = { sheet = null }, onBuilt = { jump = it }, go = go, switchTab = switchTab)
+        "pip" -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { PipHelp(vm) }
     }
 }
 
@@ -421,6 +426,7 @@ private fun Present(s: Spot, onClick: () -> Unit) {
  * Inside a building of your town: the room as a picture with whoever is there, and under it what this place is for.
  * [site] is "me" (your house), "house:<id>" (a companion's house) or the id of a place on the map.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit, go: (Screen) -> Unit, switchTab: (Tab) -> Unit) {
     val p = vm.profile
@@ -432,6 +438,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
     val place = town.map.places.firstOrNull { it.id == site }
     val model = remember(town, site) { town.sites().firstOrNull { it.id == site } }
     var turn by remember { mutableIntStateOf(0) }
+    var wardrobe by remember { mutableStateOf<String?>(null) }   // whose wardrobe is open
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val figures = buildList {
         if (site == town.mySite) add(Figure(HomeTown.ME, p.name, site, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
@@ -440,6 +447,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
             add(Figure(s.c.id, shortName(s.c), site, Figure.Kind.COMPANION, character = s.c, about = s.doing, pet = s.c.kindOf == Kind.PET, says = if (turn % (here.size + 1) == n) s.doing else null))
         }
     }
+    wardrobe?.let { id -> ModalBottomSheet(onDismissRequest = { wardrobe = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { WardrobeSheet(vm, id) } }
     val title = when {
         site == HomeTown.ME -> tr("Dein Haus", "Your house")
         owner >= 0 -> shortName(town.residents[owner]).let { n -> tr(if (n.endsWith("s") || n.endsWith("x") || n.endsWith("z")) "$n’ Haus" else "${n}s Haus", "$n's house") }
@@ -471,8 +479,9 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
             when {
                 site == HomeTown.ME -> {
                     here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }
-                    Doors(listOf(
+                    Doors(listOfNotNull(
                         Door(Icons.Default.Person, tr("Profil & Spielfigur", "Profile & player character")) { go(Screen.Profile) },
+                        vm.playerCharacter?.let { me -> Door(Icons.Default.Checkroom, tr("Kleiderschrank", "Wardrobe")) { wardrobe = me.id } },
                         Door(Icons.Default.Backpack, tr("Tasche", "Bag")) { go(Screen.Bag) },
                         Door(Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories")) { go(Screen.Gallery) },
                         Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle()) },
@@ -497,6 +506,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
                     Doors(buildList {
                         add(Door(Icons.Default.WbSunny, tr("Tagesplan", "Day plan")) { go(Screen.LifeMap(c.id)) })
                         add(Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle(c.id)) })
+                        add(Door(Icons.Default.Checkroom, tr("Kleiderschrank", "Wardrobe")) { wardrobe = c.id })
                         add(Door(Icons.Default.Edit, tr("Bearbeiten", "Edit")) { go(Screen.EditCharacter(c.id)) })
                         // Only first name and emoji leave the phone (CONCEPT.md 4a).
                         if (vm.data.settings.mpToken.isNotBlank()) add(Door(Icons.Default.Hiking, tr("Mit nach Velthar nehmen", "Take along to Velthar")) {

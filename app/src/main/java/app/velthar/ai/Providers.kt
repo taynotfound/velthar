@@ -75,7 +75,7 @@ object ProviderDefs {
         "free", tr("Gratis-Cloud (ohne Konto)", "Free cloud (no account)"),
         tr("Sofort loslegen ohne Schlüssel über Pollinations. Schwächeres Modell, Tageslimits möglich, und deine Nachrichten gehen an einen öffentlichen Gratis-Dienst – für Privates lieber OpenRouter oder die Handy-KI.",
             "Start right away without a key via Pollinations. Weaker model, possible limits, and your messages go to a public free service – for private chats prefer OpenRouter or the on-phone AI."),
-        "https://text.pollinations.ai/openai", "openai", needsKey = false,
+        "https://text.pollinations.ai/openai", "openai-fast", needsKey = false,
     )
     val GEMINI get() = ProviderDef(
         "gemini", "Google Gemini", tr("Kostenloser Tarif mit Tageslimit. Achtung: Im Gratis-Tarif darf Google Eingaben zur Verbesserung nutzen.", "Free tier with a daily limit. Note: on the free tier Google may use your inputs to improve its models."),
@@ -113,7 +113,9 @@ fun stripReasoning(text: String): String {
  * It is an outage, not story text: the next provider must answer instead.
  */
 fun isProviderNotice(text: String): Boolean =
-    text.length < 1500 && Regex("enter\\.pollinations\\.ai|more than your balance|isn.t your Pollinations account", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    // The billing link never belongs in a story, however long the reply around it is (hidden reasoning, tags).
+    text.contains("enter.pollinations.ai", ignoreCase = true) ||
+        text.length < 1500 && Regex("more than your balance|isn.t your Pollinations account", RegexOption.IGNORE_CASE).containsMatchIn(text)
 
 /** The readable part of a failed HTTP body: the API's error message, or a proxy's HTML error page cut to its title. */
 fun errorText(body: String): String =
@@ -136,7 +138,8 @@ class OpenAiCompatProvider(
     override val id = def.id
     override val label = def.label
     private val base get() = cfg.baseUrl.ifBlank { def.baseUrl }.trimEnd('/')
-    private val model get() = cfg.model.ifBlank { def.defaultModel }
+    // Pollinations broke its own "openai" alias (400 "Invalid model"); a saved "openai" means the default.
+    private val model get() = cfg.model.ifBlank { def.defaultModel }.let { if (def.id == "free" && it == "openai") def.defaultModel else it }
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String =
         withContext(Dispatchers.IO) {
@@ -212,7 +215,9 @@ class OpenAiCompatProvider(
                 val retry = code == 429 || code >= 500 || code in 400..404
                 // The Velthar server's per-minute limit ("rate_minute") clears in seconds – not a 5-minute ban.
                 val minute = code == 429 && "rate_minute" in text
-                throw LlmException("${def.label} ($code): $msg", retryable = retry, cooldownMs = if (minute) 20_000L else cooldownFor(code), waitMs = if (minute) 20_000L else 0L)
+                // The keyless cloud's "1 reply every 45 seconds" comes as 402: a short pause, not an hour without credit.
+                val freeLimit = code == 402 && "FREE_LIMIT" in text
+                throw LlmException("${def.label} ($code): $msg", retryable = retry, cooldownMs = if (minute) 20_000L else if (freeLimit) 45_000L else cooldownFor(code), waitMs = if (minute) 20_000L else 0L)
             }
             return text
         } catch (e: IOException) {

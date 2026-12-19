@@ -51,6 +51,14 @@ const CFG = {
   pollinationsKey: env('POLLINATIONS_API_KEY', ''),
   pollinationsModel: env('POLLINATIONS_MODEL', 'deepseek/deepseek-v4.1-flash'),
   pollinationsUrl: env('POLLINATIONS_URL', 'https://gen.pollinations.ai/v1/chat/completions'),
+  // Claude as the paid backup after the free ones: the cheapest model, no thinking, a hard spend cap.
+  anthropicKey: env('ANTHROPIC_API_KEY', ''),
+  claudeModel: env('CLAUDE_MODEL', 'claude-haiku-5-5'),
+  claudeUrl: env('ANTHROPIC_URL', 'https://api.anthropic.com/v1/messages'),
+  claudeBudgetUsd: +env('CLAUDE_BUDGET_USD', '90'),         // all-time ceiling in $ (kept in data/claude-spend.json); then Claude is skipped
+  claudeDailyUsd: +env('CLAUDE_DAILY_USD', '3'),            // per-day ceiling in $, so one busy day can't eat the budget
+  claudeMain: env('CLAUDE_MAIN', '0') === '1',              // 1 = Claude writes the main replies, the free chain is its fallback
+  backupHedgeMs: +env('BACKUP_HEDGE_MS', '4000'),           // how long Gemini (free) gets alone before Claude (paid) is asked too
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
   adminToken: env('ADMIN_TOKEN', ''),
   dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
@@ -175,7 +183,7 @@ function pickModel(asked, wantsImage) {
   if (CFG.freeOnly && !isFree(m)) return wantsImage ? null : 'openrouter/free';
   return m;
 }
-const hasAi = () => !!(CFG.openrouterKey || CFG.geminiKey || CFG.pollinationsKey);
+const hasAi = () => !!(CFG.openrouterKey || CFG.geminiKey || CFG.anthropicKey || CFG.pollinationsKey);
 
 /** The chosen model first, then the fallback chain (free ones only when FREE_ONLY); at most 3, OpenRouter's limit. */
 function modelChain(first) {
@@ -262,12 +270,78 @@ async function pollinations(body) {
   }
   return out;
 }
-const isBillingNotice = t => t.length < 1500 && /enter\.pollinations\.ai|more than your balance|isn.t your Pollinations account/i.test(t);
+const isBillingNotice = t => /enter\.pollinations\.ai/i.test(t) || (t.length < 1500 && /more than your balance|isn.t your Pollinations account/i.test(t));
 
-/** The backup chain after OpenRouter: Gemini's free tier, then Pollinations (paid, so last). */
-async function backup(body) {
+// ------------------------------------------------------------------ Claude (paid backup, as cheap as it gets)
+// $ per million tokens for Claude Haiku 5.5; a cache write costs 1.25×, a cache read 0.1× of the input price.
+// shortcut: these prices are Haiku 5.5's; set CLAUDE_MODEL to another model and the spend cap undercounts.
+const CLAUDE_PRICE = { in: 0.10, out: 0.50 };
+const SPEND_FILE = path.join(DATA, 'claude-spend.json');
+let spend = { total: 0, day: day(), today: 0 };
+try { spend = { ...spend, ...JSON.parse(fs.readFileSync(SPEND_FILE, 'utf8')) }; } catch { /* nothing spent yet */ }
+function claudeAllowed() {
+  if (spend.day !== day()) { spend.day = day(); spend.today = 0; }
+  return spend.total < CFG.claudeBudgetUsd && spend.today < CFG.claudeDailyUsd;
+}
+function claudeSpent(u) {
+  const usd = (((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1) * CLAUDE_PRICE.in
+    + (u.output_tokens || 0) * CLAUDE_PRICE.out) / 1e6;
+  claudeAllowed();   // rolls the day over
+  if (Math.floor(spend.total + usd) > Math.floor(spend.total)) console.log(`[ai] Claude spend passed $${Math.floor(spend.total + usd)} of $${CFG.claudeBudgetUsd}`);
+  spend.total += usd; spend.today += usd;
+  fs.writeFile(SPEND_FILE, JSON.stringify(spend), () => {});
+}
+
+/** One reply from Claude over the Messages API, handed back in the OpenAI shape the rest of the chain speaks. */
+async function claude(body) {
+  if (!claudeAllowed()) return { status: 402, text: JSON.stringify({ error: { message: 'Claude budget is used up', code: 'no_credit' } }) };
+  const text = m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');
+  const system = body.messages.filter(m => m.role === 'system').map(text).join('\n\n');
+  const messages = body.messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: text(m) })).filter(m => m.content.trim());
+  // The Messages API wants a user turn first and last (no prefill).
+  if (messages[0]?.role !== 'user') messages.unshift({ role: 'user', content: '(Beginne.)' });
+  if (messages.at(-1).role !== 'user') messages.push({ role: 'user', content: '(Fahre fort.)' });
+  const r = await fetch(CFG.claudeUrl, {
+    method: 'POST',
+    headers: { 'x-api-key': CFG.anthropicKey, 'anthropic-version': '2026-10-21', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: CFG.claudeModel, max_tokens: body.max_tokens || 800,
+      // The character sheet is the same for every turn of a chat: cached, it costs a tenth on the next turns.
+      ...(system ? { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] } : {}),
+      thinking: { type: 'disabled' }, output_config: { effort: 'low' },   // no thinking tokens to pay for
+      messages,
+    }),
+    signal: AbortSignal.timeout(CFG.upstreamTimeoutMs),
+  });
+  const raw = await r.text();
+  if (r.status !== 200) return { status: r.status, text: raw };
+  const j = JSON.parse(raw);
+  claudeSpent(j.usage || {});
+  const content = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  return { status: 200, text: JSON.stringify({ model: j.model, choices: [{ message: { role: 'assistant', content }, finish_reason: j.stop_reason }] }) };
+}
+
+/** The backup chain after OpenRouter: Gemini's free tier, then Claude (cheap), then Pollinations (paid, so last). */
+async function backup(body, noClaude = false) {
+  const useClaude = !!CFG.anthropicKey && !noClaude;   // noClaude: it was asked first and failed just now
+  const gp = CFG.geminiKey ? gemini(body).catch(upstreamError) : null;
   let g = null;
-  if (CFG.geminiKey) { g = await gemini(body).catch(upstreamError); if (goodReply(g)) return g; }
+  if (gp) {
+    // Gemini's free tier sometimes thinks for a minute over one chat line: with Claude at hand it only gets
+    // backupHedgeMs alone, then both run and the first good reply wins. Without Claude it is waited for.
+    let timer;
+    g = await (useClaude && claudeAllowed() ? Promise.race([gp, new Promise(r => { timer = setTimeout(r, CFG.backupHedgeMs, null); })]) : gp);
+    clearTimeout(timer);
+    if (g && goodReply(g)) return g;
+  }
+  if (useClaude) {
+    const cp = claude(body).catch(upstreamError);
+    const winner = await firstGood(gp && !g ? [gp, cp] : [cp]);
+    if (winner) return winner;
+    const c = await cp;
+    if (c.status !== 402) console.warn(`[ai] Claude failed: ${c.status} ${c.text.slice(0, 200)}`);
+    g = g || (gp ? await gp : c);
+  }
   if (!CFG.pollinationsKey) return g;
   const p = await pollinations(body).catch(upstreamError);
   return goodReply(p) || !g ? p : g;
@@ -313,21 +387,31 @@ function firstGood(promises) {
  * Free models answer "high demand" (503) or 429 within a second when Google's pool is full; a moment later
  * they usually work. Quick failures get retried a few times, a slow failure is returned as it is.
  */
-async function complete(body) {
+async function complete(body, main = false) {
   const t0 = Date.now();
   let r;
+  // CLAUDE_MAIN: Claude writes the main replies (chat, stories); the free chain is the fallback when Claude is
+  // down or its budget is spent. Summaries, tags and moderation stay on the free models.
+  const claudeFirst = main && CFG.claudeMain && !!CFG.anthropicKey && claudeAllowed();
+  if (claudeFirst) {
+    const c = await claude(body).catch(upstreamError);
+    c.trace = [`claude=${c.status}/${modelOf(c)}/${Date.now() - t0}ms`];
+    if (goodReply(c)) return c;
+    console.warn(`[ai] Claude failed: ${c.status} ${c.text.slice(0, 200)}`);
+    r = c;
+  }
   for (let i = 0; i <= CFG.quickRetries; i++) {
-    r = await completeOnce(body, r?.trace);
+    r = await completeOnce(body, r?.trace, claudeFirst);
     if (r.status === 200 || ![429, 502, 503].includes(r.status) || Date.now() - t0 > 8000) break;
     await new Promise(res => setTimeout(res, 600 * (i + 1)));
   }
   return r;
 }
 
-async function completeOnce(body, trace = []) {
+async function completeOnce(body, trace = [], noClaude = false) {
   const timed = (name, p) => { const t = Date.now(); return p.catch(upstreamError).then(r => { trace.push(`${name}=${r.status}/${modelOf(r)}/${Date.now() - t}ms`); r.trace = trace; return r; }); };
-  const useGemini = (!!CFG.geminiKey || !!CFG.pollinationsKey) && !body.modalities;
-  if (!CFG.openrouterKey) return useGemini ? timed('backup', backup(body)) : upstreamError(new Error('no provider'));
+  const useGemini = (!!CFG.geminiKey || (!!CFG.anthropicKey && !noClaude) || !!CFG.pollinationsKey) && !body.modalities;
+  if (!CFG.openrouterKey) return useGemini ? timed('backup', backup(body, noClaude)) : upstreamError(new Error('no provider'));
   const or = timed('openrouter', openrouter(body));
   if (!useGemini) return or;
   let timer;
@@ -335,7 +419,7 @@ async function completeOnce(body, trace = []) {
   clearTimeout(timer);
   if (first && goodReply(first)) return first;
   if (first && first.status === 200) console.warn(`[ai] broken reply from ${modelOf(first)}, trying Gemini`);
-  const gem = timed('backup', backup(body));
+  const gem = timed('backup', backup(body, noClaude));
   const winner = await firstGood(first ? [gem] : [or, gem]);
   if (winner) return winner;
   const g = await gem;
@@ -388,7 +472,7 @@ async function chat(req, res) {
     const chain = modelChain(model);
     if (chain.length > 1) out.models = chain;
   }
-  const r = wantsImage ? await openrouter(out) : await complete(out);
+  const r = wantsImage ? await openrouter(out) : await complete(out, body.model !== 'velthar-helper');
   // Which upstream answered and how long each took: no content, only for tuning the speed settings.
   res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(r.trace ? { 'X-Velthar-Trace': r.trace.join(' ') } : {}) });
   res.end(r.text);

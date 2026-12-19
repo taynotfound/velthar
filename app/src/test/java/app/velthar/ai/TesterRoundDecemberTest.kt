@@ -34,4 +34,48 @@ class TesterRoundDecemberTest {
         assertEquals(listOf("Laub"), items[1].third)
         assertTrue(Skills.parseQuiz("[").isEmpty())
     }
+
+    // ---- Ambereye Test-Protokoll #11–#13 (18.12.2026)
+
+    @Test fun aBillingNoticeIsCaughtHoweverLongTheReplyAroundIt() {
+        val notice = "This request needs about \$0.0016 available. That is more than your balance. [top up](https://enter.pollinations.ai/top-up?ref=agent_low_balance_topup)."
+        assertTrue(isProviderNotice("<think>" + "x".repeat(3000) + "</think>" + notice))
+    }
+
+    @Test fun theKeylessCloudUsesAModelNameThatStillExists() {
+        assertEquals("openai-fast", ProviderDefs.FREE.defaultModel)
+    }
+
+    @Test fun onlyQuotedSpeechWasSaidAloud() {
+        val note = Prompts.speechNote("Ich frage mich, ob sie mir die Sache mit der Säge noch übel nimmt. »Schöner Abend, oder?«", "Dagny")
+        assertTrue("NUR das hat er laut gesagt" in note)
+        assertEquals("", Prompts.speechNote("Schöner Abend, oder?", "Dagny"))                       // plain message: spoken as always
+        assertEquals("", Prompts.speechNote("*setzt sich* »Schöner Abend, oder?«", "Dagny"))        // action + speech: nothing hidden
+    }
+
+    @Test fun aBuildingIsNewsForAWeek() {
+        val day = 86_400_000L; val now = 100 * day
+        val built = listOf(app.velthar.data.Built("m", "well", now - 2 * day), app.velthar.data.Built("m", "bath", now - 9 * day), app.velthar.data.Built("m", "well"))
+        val note = app.velthar.game.Build.freshNote(built, "m", now)
+        assertTrue("Brunnenplatz (vor 2 Tagen)" in note || "Well square (vor 2 Tagen)" in note)
+        assertFalse("Badehaus" in note || "Bathhouse" in note)
+        assertEquals("", app.velthar.game.Build.freshNote(built, "other", now))
+    }
+
+    // ---- Pip's treehouse (19.12.2026)
+
+    @Test fun pipsTreehouseStandsOnEveryMapAndTakesNoOtherLot() {
+        for (m in app.velthar.game.Life.MAPS) {
+            val l = app.velthar.game.Build.layout(m)
+            assertNotNull("${m.id} has no treehouse", l.pip)
+            assertFalse(l.pip in l.buildings)
+            assertFalse(l.pip in app.velthar.game.Build.houses(m, 0, 60))
+        }
+    }
+
+    @Test fun pipAnswersFromHerSheetAndStaysOutOfRoleplay() {
+        val sys = Prompts.pipHelp("Tay")
+        assertTrue("Kein Rollenspiel" in sys && "Erfinde keine Knöpfe" in sys)
+        assertTrue("Bauplatz" in sys && "Stadttor" in sys && "Antwort holen" in sys)
+    }
 }

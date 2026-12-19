@@ -193,7 +193,8 @@ object Build {
     fun blueprint(id: String) = CATALOGUE.firstOrNull { it.id == id }
 
     /** [houses]: every free spot, nearest to home first · [buildings]: the spots new buildings take, most central first. */
-    class Layout(val houses: List<Pair<Float, Float>>, val buildings: List<Pair<Float, Float>>)
+    /** [pip]: where Pip's treehouse stands; no house and no building ever takes that spot. */
+    class Layout(val houses: List<Pair<Float, Float>>, val buildings: List<Pair<Float, Float>>, val pip: Pair<Float, Float>? = null)
 
     private val layouts = java.util.concurrent.ConcurrentHashMap<String, Layout>()
 
@@ -230,7 +231,9 @@ object Build {
         val byHome = spots.sortedBy { dp(it.first, it.second, home.x, home.y) }
         val cx = base.places.map { it.x }.average().toFloat(); val cy = base.places.map { it.y }.average().toFloat()
         val kept = (byHome.size - CATALOGUE.size).coerceIn(0, 8)
-        Layout(byHome, byHome.drop(kept).sortedBy { dp(it.first, it.second, cx, cy) }.take(CATALOGUE.size))
+        val buildings = byHome.drop(kept).sortedBy { dp(it.first, it.second, cx, cy) }.take(CATALOGUE.size)
+        // Close to home, where you see it when the town opens: the last of the spots kept for houses. Only a town with seven or more residents moves a house for it.
+        Layout(byHome, buildings, byHome.getOrNull(kept - 1) ?: byHome.lastOrNull { it !in buildings })
     }
 
     /** What stands where on a map: the buildings as places, in the order they were built. */
@@ -239,10 +242,22 @@ object Build {
         list.mapIndexedNotNull { i, b -> val s = spots.getOrNull(i); val bp = blueprint(b.kind); if (s == null || bp == null) null else bp.place(s.first, s.second) }
     }
 
+    /**
+     * For a week a building is news: the companions on that map speak of the NEW well, so the player sees
+     * that what they paid for arrived in the world.
+     */
+    fun freshNote(built: List<Built>, map: String, now: Long = System.currentTimeMillis()): String {
+        val fresh = built.filter { it.map == map && now - it.at in 0 until 7 * 86_400_000L }.mapNotNull { b ->
+            blueprint(b.kind)?.let { "${it.name} (${((now - b.at) / 86_400_000L).let { d -> if (d == 0L) "heute" else if (d == 1L) "gestern" else "vor $d Tagen" }})" }
+        }
+        return if (fresh.isEmpty()) "" else " | NEU IM ORT (der Spieler hat es gerade erst bauen lassen): ${fresh.joinToString()}. " +
+            "Kommt es vor, dann als NEU – noch ungewohnt, man redet darüber, gern ein Wort der Anerkennung. Nie so, als stünde es schon immer da; nicht in jeder Antwort erwähnen."
+    }
+
     /** Where [n] houses stand on a map that already has [built] buildings, plus the next free lot (if there is room). */
     fun houses(map: LifeMap, built: Int, n: Int): List<Pair<Float, Float>> {
         val l = layout(map)
         val taken = l.buildings.take(built).toSet()
-        return l.houses.filter { it !in taken }.take(n + 1)
+        return l.houses.filter { it !in taken && it != l.pip }.take(n + 1)
     }
 }

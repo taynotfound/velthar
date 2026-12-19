@@ -372,6 +372,20 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
+    // ---- David's ideas (December 2026): learning, the wardrobe, and the popup that announces them.
+    @Test fun whatsNew() = screen("54_whats_new", { vm -> WhatsNewDialog(vm) }) { it.showWhatsNew = true }
+    @Test fun learn() = screen("55_learn", { vm -> LearnScreen(vm, {}) {} }) { vm ->
+        val ids = settle(vm, "velthar")
+        vm.updateProfile { p -> p.copy(lesson = app.velthar.data.Lesson(ids[0], "Italienisch", "romantisch"), learnDay = app.velthar.data.localDay(), learnStreak = 3, learnWords = 2,
+            filters = p.filters.copy(fsk = 18, romance = 2), vocab = listOf(app.velthar.data.Vocab("Italienisch", "ciao", "hallo"), app.velthar.data.Vocab("Italienisch", "il vino", "der Wein"))) }
+    }
+    @Test fun wardrobe() = screen("56_wardrobe", { vm -> WardrobeSheet(vm, vm.lifeMates.first().id) }) { vm ->
+        val id = settle(vm, "velthar")[0]
+        vm.addOutfit(id, "dunkelgrüner Samtmantel, hohe Stiefel, silberne Brosche")
+        vm.addOutfit(id, "leichtes Sommerkleid, bauchfrei, Sandalen")
+        vm.wearOutfit(id, vm.character(id)!!.wardrobe.first().id)
+    }
+
     @Test fun storyChoices() = screen("21_story_choices", { vm ->
         val s = vm.profile.stories.first()
         PlayScreen(vm, s.id) {}

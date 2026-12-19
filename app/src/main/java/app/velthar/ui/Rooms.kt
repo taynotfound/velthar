@@ -68,7 +68,7 @@ fun roomOf(id: String, look: Look): Room = when (id) {
         Look.GATE -> Room.GATEWAY
         Look.FOUNTAIN, Look.WELL -> Room.PLAZA
         Look.STALLS -> Room.MARKET
-        Look.GROVE -> Room.WOODS
+        Look.GROVE, Look.TREEHOUSE -> Room.WOODS
         Look.WATERSIDE -> Room.WATERSIDE
         Look.GARDEN, Look.LOT -> Room.GARDEN
         Look.BATH -> Room.BATH

@@ -42,7 +42,7 @@ object ContextWindow {
     /** Structured, cumulative memory instead of free prose: models keep lists far better than stories. */
     val SUMMARY_SYSTEM get() = "Du führst das Gedächtnis eines Rollenspiels. Schreibe auf ${Prompts.LANG}, höchstens 220 Wörter, als knappe Stichpunkte unter genau diesen Überschriften:\n" +
         "FAKTEN: Namen (exakt geschrieben), Orte, Gegenstände, wer was weiß.\n" +
-        "VERSPRECHEN: Abmachungen, Schulden, Verabredungen.\n" +
+        "VERSPRECHEN: Abmachungen, Schulden, Verabredungen – nur wirklich Zugesagtes; eine Absage (\"kann ich nicht\") bleibt eine Absage.\n" +
         "BEZIEHUNG: Stand, Spitznamen, Insiderwitze, Streit.\n" +
         "OFFEN: ungelöste Fragen, Pläne, Gefahren.\n" +
         "ZULETZT: 1–2 Sätze, wo und wie die Szene gerade steht.\n" +

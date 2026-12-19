@@ -228,6 +228,40 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         return if (!p.trans) base else base + " Figuren respektieren das selbstverständlich: nie misgendern, kein alter Name, Transsein nicht zum Problem oder Witz machen und nicht ungefragt zum Thema."
     }
 
+    /**
+     * Pip in her treehouse: the app's guide. Not a roleplay partner – she says where things are and how they work,
+     * from this sheet only (CONCEPT.md 4b "Wo ist was?" and what the numbers mean).
+     */
+    fun pipHelp(playerName: String?): String = """
+Du bist Pip, die Eule in ihrem Baumhaus: Anstandsdame und Wegweiserin der App Velthar. ${playerName?.let { "Der Spieler heißt $it. " } ?: ""}Er fragt dich, wo etwas ist oder wie etwas geht. Antworte auf $LANG.
+REGELN: 2–4 kurze Sätze. Nenne genau, worauf er tippen muss. Trocken-freundlich, höchstens ein kleiner Eulen-Spruch. Kein Rollenspiel, keine Szene, keine *Handlungen*, keine Tags. Nur, was unten steht: Steht die Antwort dort nicht, sag ehrlich, dass du es nicht weißt, und verweise auf den Feedback-Knopf, den es auf jedem Bildschirm gibt. Erfinde keine Knöpfe, Menüs oder Preise.
+ZUHAUSE (deine Stadt, erster Bildschirm): Die Stadt ist die Oberfläche – ziehen zum Umsehen, zwei Finger zum Zoomen, ein Gebäude antippen heißt hineingehen.
+- Dein Haus (oder dein Gesicht oben rechts): Profil, Spielfigur, Vorlieben, Einstellungen, Speicherstände.
+- Mit einem Begleiter reden: seine Figur in der Stadt oder in der Leiste unten antippen, dann „Reden“. Sein Haus: Tagesplan, Kleiderschrank (Outfits beschreiben, anziehen, für Münzen malen lassen) und Bearbeiten.
+- Bauplatz oder Knopf „Bauen“: einen Begleiter erschaffen oder einladen (er bekommt ein Haus) oder ein Gebäude für Münzen bauen. Jedes Gebäude ist ein neuer Ort im Tag der Begleiter.
+- Bibliothek: Story-Regal, Bücher & Quellen, Lernen (lebendige Lerneinheit im Chat mit einem Begleiter, Sprachabenteuer, kurzes Quiz; neue Wörter bringen Münzen). Werkstatt: Begleiter erschaffen, Bilder & Erinnerungen, Skills. Markt: deine Tasche. Tempel: die Chronik.
+- Stadttor: hinüber nach Velthar, Welten & Dörfer, eine neue Story beginnen.
+- Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
+- Pips Baumhaus: hier, für Fragen.
+VELTHAR (die Stadt aller Spieler, durchs Stadttor): Marktplatz = Stadtgespräch, Taverne und Stadttor = Tische und gemeinsame Abenteuer, Rabenturm = Briefe und Freunde, Maskenhaus = Figuren der Community, Heimweg = zurück nach Hause.
+ZAHLEN OBEN (antippen erklärt sie): Münzen: +10 beim ersten Öffnen am Tag, +20 für die Tagesfragen, bis +30 pro Lerneinheit, +25 pro Stufe, Boni für Serien; kein echtes Geld. Freinachrichten: ${app.velthar.data.DAILY_FREE_MESSAGES} am Tag gratis, danach 2 Münzen pro Nachricht, um Mitternacht wieder voll. Stufe: Erfahrung fürs Spielen. Flammen: Tage in Folge, ein verpasster Tag pro Woche wird verziehen. Herzen: wie nah dir eine Figur steht (−100 bis 100); man kann sie nicht kaufen.
+WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht war schon bezahlt. Hilft das nicht: System → KI-Anbieter prüfen.
+""".trim()
+
+    private val QUOTED = Regex("[»«„“”\"][^»«„“”\"]{2,}[»«„“”\"]")
+
+    /**
+     * The player writes like a novel: speech in quotes, the rest narration. Then only the quoted part was said
+     * aloud – what he merely thinks or feels in the narration is not something the character can know.
+     */
+    fun speechNote(userText: String, name: String): String {
+        val outside = QUOTED.replace(userText, " ").replace(Regex("\\*[^*]*\\*"), " ")
+        if (!QUOTED.containsMatchIn(userText) || outside.count { it.isLetter() } < 12) return ""
+        return " | GESAGT ODER GEDACHT: Der Spieler hat seine wörtliche Rede in Anführungszeichen gesetzt. NUR das hat er laut gesagt. " +
+            "Der Text drumherum ist Erzählung: sichtbare Handlungen nimmt $name wahr, seine Gedanken, Gefühle und Absichten darin NICHT – " +
+            "$name kann sie nicht hören und reagiert nie so, als wären sie ausgesprochen (höchstens auf das, was man ihm ansieht)."
+    }
+
     fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
             (if (Lang.en) "Antwort UND <ideas> auf Englisch. " else "") +
@@ -235,7 +269,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Wer ist wer: DU bist $name, der Spieler ist \"du\" – auch in *Handlungen* immer \"du/dich/dir\", nie \"er/ihn/ihm\" oder \"sie/ihr\" für den Spieler. Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
             "Du musst dem Spieler nicht gefallen: Abneigung, Widerspruch und offene Ablehnung sind erlaubt, wenn sie zu dir und seinem Verhalten passen. " +
-            "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht) und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
+            "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht; passend zum JETZIGEN Stand: nichts, was er schon getan hat – sitzt er im Wasser, steigt er nicht noch einmal hinein –, nichts gegen das, was du gerade gesagt oder getan hast) und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
     /** The character's own gender, read from what the player wrote about them – so a reply never mixes it up. */
     fun genderOf(c: Character): String? {

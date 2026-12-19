@@ -123,47 +123,6 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     }
 }
 
-// ------------------------------------------------------------------ learning
-
-@Composable
-fun LearnScreen(vm: AppViewModel, back: () -> Unit) {
-    var topic by remember { mutableStateOf("") }
-    var skill by remember { mutableStateOf("Sprachkenntnisse") }
-    var answers by remember { mutableStateOf(listOf<String>()) }
-    val result = vm.quizResult
-    val q = vm.quiz
-    Scaffolded(tr("Lerneinheiten", "Lessons"), back) { pad ->
-        Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            BusyBar(vm)
-            Text(tr("Lerneinheiten erhöhen deinen Skill und bringen Münzen und XP. 4/5 richtig = +1 Skillstufe.", "Lessons raise your skill and earn coins and XP. 4/5 correct = +1 skill level."), style = MaterialTheme.typography.bodySmall)
-            Text(tr("Der Fortschritt geht an die unten gewählte Fähigkeit, egal welches Thema du eingibst.", "Progress goes to the skill chosen below, whatever topic you type."), style = MaterialTheme.typography.bodySmall)
-            if (q == null) {
-                OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth(), label = { Text(tr("Thema", "Topic")) },
-                    placeholder = { Text(tr("z. B. Italienisch – Vokabeln. Leer = die gewählte Fähigkeit", "e.g. Italian – vocabulary. Empty = the chosen skill")) })
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ChoiceGroup(Skills.trees.getValue("lernen").map { it.name to label(it.name) }, skill, { skill = it })
-                }
-                Button({ answers = List(5) { "" }; vm.startQuiz(topic.trim().ifBlank { label(skill) }, skill) }, enabled = vm.busy == null, shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text(tr("Einheit starten", "Start lesson"), style = MaterialTheme.typography.titleMedium) }
-                result?.let { Text(tr("Ergebnis: $it/5 richtig (+${it * 6} Münzen)", "Result: $it/5 correct (+${it * 6} coins)"), Modifier.padding(top = 12.dp), fontWeight = FontWeight.SemiBold) }
-            } else {
-                SectionTitle(q.topic)
-                if (answers.size != q.items.size) answers = List(q.items.size) { "" }
-                q.items.forEachIndexed { i, item ->
-                    Text("${i + 1}. ${item.first}", Modifier.padding(top = 8.dp))
-                    OutlinedTextField(answers[i], { v -> answers = answers.toMutableList().also { it[i] = v } }, Modifier.fillMaxWidth(), singleLine = true)
-                    if (result != null) Text(tr("Lösung: ${item.second}", "Answer: ${item.second}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                }
-                if (result == null) Button({ vm.finishQuiz(skill, answers) }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) { Text(tr("Abgeben", "Submit")) }
-                else {
-                    Text(tr("Ergebnis: $result/${q.items.size}", "Result: $result/${q.items.size}"), fontWeight = FontWeight.SemiBold)
-                    TextButton({ vm.quiz = null }) { Text(tr("Neue Einheit", "New lesson")) }
-                }
-            }
-        }
-    }
-}
-
 // ------------------------------------------------------------------ skills
 
 @Composable

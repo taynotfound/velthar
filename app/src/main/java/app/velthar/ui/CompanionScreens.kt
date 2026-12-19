@@ -235,6 +235,13 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.92f)), endY = 120f))) {
             SpeechBar(vm)
             BusyBar(vm, compact = vm.typingFor == id)
+            // A live lesson runs in this chat: say so, and offer the way out.
+            vm.profile.lesson?.takeIf { it.charId == id }?.let { l ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("📚 Lerneinheit: ${l.topic}", "📚 Lesson: ${l.topic}"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                    TextButton({ vm.endLesson() }) { Text(tr("Beenden", "End")) }
+                }
+            }
             val waiting = vm.isWaiting(id)
             // The last message got no answer (error, cancel, app closed): fetch it – free, and gone once it's there.
             if (vm.missingReply(id)) FilledTonalButton({ vm.fetchMissingReply(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {

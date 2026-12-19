@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
                 }
                 DownloadChoiceDialog(vm)
                 if (vm.unlocked && vm.profile.onboarded) app.velthar.ui.UpdateDialog(vm)
+                if (vm.unlocked) app.velthar.ui.WhatsNewDialog(vm)
                 CelebrationToast(vm)
                 if (vm.unlocked) app.velthar.ui.FeedbackButton(vm)
                 vm.error?.let { msg ->
@@ -194,7 +195,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.World -> PushedRoot(back) { WorldHubScreen(go) }
                     Screen.Villages -> VillagesScreen(vm, go, back)
                     is Screen.VillageDetail -> VillageDetailScreen(vm, s.id, back)
-                    Screen.Learn -> LearnScreen(vm, back)
+                    Screen.Learn -> LearnScreen(vm, back, go)
                     Screen.SkillsScreen -> SkillsScreen(vm, back)
                     Screen.Worlds -> WorldsScreen(vm, back)
                     Screen.Profile -> PushedRoot(back) { ProfileScreen(vm, null, go) }

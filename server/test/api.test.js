@@ -19,6 +19,17 @@ const mock = http.createServer((req, res) => {
       return res.end(JSON.stringify({ data: body.input.map((s, index) => ({ index, embedding: Array.from({ length: 3072 }, (_, k) => (k === s.length % 8 ? 3 : 0) + (k < 8 ? 1 : 0)) })) }));
     }
     const last = body.messages.at(-1)?.content;
+    if (req.url === '/claude') {
+      // Claude only answers the test that asks for it; everywhere else it is down and the chain goes on as before.
+      if (!['claude please', 'slow gemini'].includes(last)) { res.writeHead(529, { 'Content-Type': 'application/json' }); return res.end('{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      const tokens = last === 'claude please' ? 1_000_000 : 100;
+      return res.end(JSON.stringify({ model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hallo von Claude.' }], usage: { input_tokens: tokens, output_tokens: 2 * tokens } }));
+    }
+    if (req.url === '/gemini' && last === 'slow gemini') return setTimeout(() => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Gemini, viel zu spät.' } }] }));
+    }, 1500);
     if (req.url === '/poll') {
       if (last === 'quota gone') { res.writeHead(402, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"no pollen"}}'); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -29,7 +40,7 @@ const mock = http.createServer((req, res) => {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day' } }));
     }
-    if (req.url === '/gemini' && (['quota gone', 'gemini empty', 'balance gone'].includes(last))) {
+    if (req.url === '/gemini' && (['quota gone', 'gemini empty', 'balance gone', 'claude please'].includes(last))) {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: { message: 'Quota exceeded' } }));
     }
@@ -87,6 +98,7 @@ test.before(async () => {
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
+    ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '1', BACKUP_HEDGE_MS: '250', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
     FEEDBACK_WEBHOOK: `http://127.0.0.1:${mock.address().port}/discord`, DAILY_FEEDBACK_LIMIT: '2',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
@@ -176,6 +188,42 @@ test('Pollinations out of balance: its "top up" notice never reaches the player 
   const r = await call('POST', '/v1/chat/completions', { model: 'limited/model:free', messages: [{ role: 'user', content: 'balance gone' }] });
   assert.notEqual(r.status, 200);
   assert.ok(!JSON.stringify(r.json).includes('pollinations.ai'));
+});
+
+test('a Gemini that thinks for ages does not keep the player waiting: Claude answers meanwhile', async () => {
+  const t = Date.now();
+  const r = await call('POST', '/v1/chat/completions', { model: 'velthar-helper', messages: [{ role: 'user', content: 'slow gemini' }] });
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Claude.');
+  assert.ok(Date.now() - t < 1300, 'answered before the slow Gemini reply');
+});
+
+test('CLAUDE_MAIN: Claude writes main replies first; helper jobs stay on the free model', async () => {
+  const before = seen.filter(s => s.url === '/claude').length;
+  const main = await call('POST', '/v1/chat/completions', { model: 'velthar', messages: [{ role: 'user', content: 'hallo' }] });
+  assert.equal(main.json.choices[0].message.content, 'Hallo aus dem Mock.');           // Claude is down in the mock: the free chain answers
+  assert.equal(seen.filter(s => s.url === '/claude').length, before + 1);                // … but it was asked first
+  await call('POST', '/v1/chat/completions', { model: 'velthar-helper', messages: [{ role: 'user', content: 'fasse zusammen' }] });
+  assert.equal(seen.filter(s => s.url === '/claude').length, before + 1);                // helper: never asked first
+});
+
+test('free tiers out of quota: Claude Haiku answers cheaply, and stops once its budget is spent', async () => {
+  const ask = () => call('POST', '/v1/chat/completions', { model: 'limited/model:free', max_tokens: 300, messages: [{ role: 'system', content: 'Du bist Dagny.' }, { role: 'user', content: 'claude please' }] });
+  const r = await ask();
+  assert.equal(r.status, 200);
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Claude.');
+  const c = seen.findLast(s => s.url === '/claude').body;
+  assert.equal(c.model, 'claude-haiku-5-5');
+  assert.deepEqual(c.thinking, { type: 'disabled' });
+  assert.equal(c.output_config.effort, 'low');
+  assert.equal(c.max_tokens, 300);
+  assert.equal(c.temperature, undefined);                       // current API versions reject sampling parameters
+  assert.deepEqual(c.system[0].cache_control, { type: 'ephemeral' });
+  assert.deepEqual(c.messages, [{ role: 'user', content: 'claude please' }]);
+  // The mock billed 1M input + 2M output tokens = $1.10, over the $1 test budget: Claude is skipped from now on.
+  const calls = seen.filter(s => s.url === '/claude').length;
+  const again = await ask();
+  assert.equal(again.json.choices[0].message.content, 'Hallo von Pollinations.');
+  assert.equal(seen.filter(s => s.url === '/claude').length, calls);
 });
 
 test('a fast OpenRouter reply never touches Gemini', async () => {

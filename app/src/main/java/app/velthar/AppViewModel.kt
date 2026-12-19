@@ -439,6 +439,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val anyProviderReady: Boolean get() = providerOrder.any { buildProvider(it, false) != null }
 
     var lastProvider by mutableStateOf<String?>(null)
+
+    // ---------------------------------------------------------------- Pip's treehouse: questions about the app
+    /** Not saved and no free message spent: asking where things are must never cost anything. */
+    var pipChat by mutableStateOf<List<ChatMessage>>(emptyList())
+        private set
+    var pipBusy by mutableStateOf(false)
+        private set
+    /** A question Pip answers from her own notes, at once and without AI. */
+    fun pipSays(question: String, answer: String) { pipChat = pipChat + ChatMessage("user", question) + ChatMessage("assistant", answer) }
+    fun askPip(question: String) {
+        val q = question.trim()
+        if (q.isEmpty() || pipBusy) return
+        if (!anyProviderReady) return pipSays(q, tr("Dafür müsste ich nachschlagen – und ohne KI-Anbieter bleiben meine Bücher zu. Richte unter System → KI-Anbieter einen ein, oder tippe auf eine der Fragen unten: Die weiß ich auswendig.",
+            "I'd have to look that up – and without an AI provider my books stay shut. Set one up under System → AI providers, or tap one of the questions below: those I know by heart."))
+        pipChat = pipChat + ChatMessage("user", q)
+        pipBusy = true
+        viewModelScope.launch {
+            try {
+                val a = try { OutputParser.parse(stripReasoning(router(Role.MAIN, skipLocal = true).complete(Prompts.pipHelp(playerName), pipChat.takeLast(8), "low", 300))).text }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { "" }
+                pipChat = pipChat + ChatMessage("assistant", a.ifBlank { tr("Hm. Meine Bücher klemmen gerade. Frag mich gleich noch einmal – oder tippe auf eine der Fragen unten.", "Hm. My books are stuck right now. Ask me again in a moment – or tap one of the questions below.") })
+            } finally { pipBusy = false }
+        }
+    }
     private fun pipeline(): Pipeline {
         val main = router(Role.MAIN); val helper = router(Role.HELPER)
         lastRouter = main
@@ -1120,7 +1145,7 @@ ${Prompts.contentRules(profile.filters)}
         val p = profile
         val here = p.built.filter { it.map == map }
         if (p.coins < bp.cost || here.any { it.kind == kind } || here.size >= app.velthar.game.Build.layout(Life.base(map)).buildings.size) return false
-        updateProfile { it.copy(coins = it.coins - bp.cost, built = it.built + Built(map, kind)) }
+        updateProfile { it.copy(coins = it.coins - bp.cost, built = it.built + Built(map, kind, System.currentTimeMillis())) }
         return true
     }
 
@@ -1417,7 +1442,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + pause.note + Life.recent(c) + recall + drama + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1484,6 +1509,7 @@ ${Prompts.contentRules(profile.filters)}
                         },
                     )
                 }
+                profile.lesson?.takeIf { it.charId == charId }?.let { bookWords(it.topic, parsed.words) }
                 // Feedback: one sound per reply, the most meaningful one wins.
                 val stageUp = Prompts.stageOf(newAffection) > Prompts.stageOf(oldAffection)
                 val stageDown = Prompts.stageOf(newAffection) < Prompts.stageOf(oldAffection)
@@ -1745,7 +1771,7 @@ ${Prompts.contentRules(profile.filters)}
                     "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" } + ChatMessage("user", cue)
-                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt))
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt))
                 val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 500, dyn)))
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
@@ -1841,6 +1867,7 @@ ${Prompts.contentRules(profile.filters)}
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
+                    (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
                     Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
@@ -1853,6 +1880,7 @@ ${Prompts.contentRules(profile.filters)}
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
+                if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words)
                 // XP with diminishing returns: practising the same skill turn after turn teaches less and less.
                 val recent = s.state.recentXp.takeLast(6)
                 val (granted, stale) = Skills.damp(parsed.xp, recent)
@@ -2045,6 +2073,7 @@ ${Prompts.contentRules(profile.filters)}
         val q = quiz ?: return 0
         quizResult?.let { return it }
         val correct = q.items.indices.count { i -> Skills.answerMatches(answers.getOrElse(i) { "" }, listOf(q.items[i].second) + q.alts.getOrElse(i) { emptyList() }) }
+        if (correct > 0) updateProfile { app.velthar.game.Lessons.countDay(it, today()).first }
         updateProfile {
             it.copy(
                 coins = it.coins + correct * 6,
@@ -2055,6 +2084,71 @@ ${Prompts.contentRules(profile.filters)}
         quizResult = correct
         return correct
     }
+
+    // ---------------------------------------------------------------- live lessons and language adventures (game/Lessons.kt)
+    /** New words a reply taught: into the vocabulary, with coins and a word of praise. */
+    private fun bookWords(topic: String, words: List<Pair<String, String>>) {
+        if (words.isEmpty()) return
+        val before = profile
+        val (after, coins) = app.velthar.game.Lessons.learn(before, topic, words, today())
+        val fresh = after.vocab.drop(before.vocab.size).map { it.word }
+        if (fresh.isEmpty()) return
+        updateProfile { app.velthar.game.Lessons.learn(it, topic, words, today()).first }
+        celebrate("📚", tr("Gelernt: ${fresh.joinToString()}", "Learned: ${fresh.joinToString()}") + if (coins > 0) tr(" · +$coins Münzen", " · +$coins coins") else "", Sfx.COIN)
+    }
+
+    /** [charId] teaches [topic] in their chat from now on; if the chat is running, they open the lesson themselves. */
+    fun startLesson(charId: String, topic: String, tone: String) {
+        val c = character(charId) ?: return
+        val t = topic.trim().take(40).ifBlank { return }
+        updateProfile { it.copy(lesson = Lesson(charId, t, tone)) }
+        if (chatFor(charId).messages.isNotEmpty() && !isWaiting(charId) && (profile.freeMessagesLeft > 0 || profile.coins >= 2) && spendMessage())
+            replyAsCompanion(c, chatFor(charId).messages, "", nudge = ChatMessage("user", "(Der Spieler möchte jetzt mit dir $t lernen. Fang in eurer Szene damit an, ohne es wie eine Schulstunde anzukündigen.)"))
+    }
+    fun endLesson() = updateProfile { it.copy(lesson = null) }
+    val learnedToday: Boolean get() = profile.learnDay == today()
+    /** Days in a row with something learned; a streak that broke shows as none. */
+    val learnStreakNow: Int get() = if (profile.learnDay >= today() - 1) profile.learnStreak else 0
+
+    /** A story in a place where everyone speaks [lang]; the teacher comes along if one is given. Returns the story's id. */
+    fun startLanguageStory(lang: String, teacherId: String?): String {
+        val s = Story(title = tr("Sprachreise: $lang", "Language journey: $lang"), genre = "Abenteuer", learn = lang, companionIds = listOfNotNull(teacherId),
+            hook = tr("Ein Hafen fern der Heimat: Hier spricht jeder nur $lang. Du brauchst ein Bett, etwas zu essen und jemanden, der dir zeigt, wie man hier Freunde findet. " +
+                "Ein Schankwirt, eine Marktfrau und ein Kind mit einem frechen Hund sind die Ersten, die mit dir reden – langsam, mit Händen und Füßen.",
+                "A harbour far from home: everyone here speaks only $lang. You need a bed, something to eat and someone who shows you how to make friends here. " +
+                "An innkeeper, a market woman and a child with a cheeky dog are the first to talk to you – slowly, with hands and feet."))
+        createStory(s)
+        storyAction(s.id, tr("(Starte die erste Szene.)", "(Start the first scene.)"))
+        return s.id
+    }
+
+    // ---------------------------------------------------------------- wardrobe (game/Lessons.kt, Wardrobe)
+    private fun editCharacter(charId: String, f: (Character) -> Character) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) f(it) else it }) }
+    fun addOutfit(charId: String, text: String) {
+        val t = text.trim().take(200)
+        if (t.length >= 3) editCharacter(charId) { c -> if (c.wardrobe.any { it.text.equals(t, true) }) c else c.copy(wardrobe = c.wardrobe + Outfit(text = t)) }
+    }
+    fun removeOutfit(charId: String, id: String) = editCharacter(charId) { c -> c.copy(wardrobe = c.wardrobe.filterNot { it.id == id }) }
+    fun wearOutfit(charId: String, id: String) = editCharacter(charId) { c -> c.wardrobe.firstOrNull { it.id == id }?.let { c.copy(outfit = it.text) } ?: c }
+    /** A picture of the character in that outfit. Coins leave the purse only when the picture has really come. */
+    fun paintOutfit(charId: String, id: String) {
+        val c = character(charId) ?: return
+        val o = c.wardrobe.firstOrNull { it.id == id } ?: return
+        val cost = app.velthar.game.Wardrobe.cost(o.text)
+        if (profile.coins < cost) { error = tr("Dafür fehlen dir Münzen: Das Bild kostet $cost.", "You're short of coins: the picture costs $cost."); return }
+        runImageJob(tr("Outfit von ", "Outfit of ") + c.name, portrait = true, seed = seedFor(charId), reference = c.portrait,
+            describe = { ImagePrompt.compose(lookTags(c.copy(outfit = o.text, look = "", lookSource = ""), save = false), cues = listOf("full body", "standing", "simple background")) }) { name ->
+            updateProfile { p -> p.copy(coins = (p.coins - cost).coerceAtLeast(0),
+                characters = p.characters.map { ch -> if (ch.id == charId) ch.copy(wardrobe = ch.wardrobe.map { if (it.id == id) it.copy(image = name) else it }) else ch }) }
+            sfx(Sfx.COIN)
+        }
+    }
+
+    // ---------------------------------------------------------------- what's new (data/Changelog.kt)
+    /** Opened by hand from the settings; after an update the popup comes by itself, once. */
+    var showWhatsNew by mutableStateOf(false)
+    val whatsNewPending: Boolean get() = profile.onboarded && data.settings.seenVersion != appVersion && app.velthar.data.Changelog.entry(appVersion) != null
+    fun whatsNewSeen() { showWhatsNew = false; if (data.settings.seenVersion != appVersion) updateSettings { it.copy(seenVersion = appVersion) } }
 
     // Runs last so every property above is initialised.
     // ---------------------------------------------------------------- app updates
@@ -2115,6 +2209,8 @@ ${Prompts.contentRules(profile.filters)}
         // Install id for the server (random, not personal).
         if (data.settings.deviceId.isBlank()) updateSettings { it.copy(deviceId = java.util.UUID.randomUUID().toString()) }
         VeltharApi.deviceId = data.settings.deviceId
+        // Who installs the app fresh has nothing to catch up on: "what's new" is for those who update.
+        if (!profile.onboarded && data.settings.seenVersion != appVersion) updateSettings { it.copy(seenVersion = appVersion) }
         Multiplayer.token = data.settings.mpToken
         Embeddings.file = java.io.File(app.filesDir, "embeddings.bin")
         // Quietly look for a new version on start (at most hourly); a popup shows when there is one.

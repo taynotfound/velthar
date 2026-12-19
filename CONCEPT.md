@@ -276,6 +276,8 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 ### Wo ist was?
 | Was | Ort | Stadt |
 |---|---|---|
+| Hilfe: wo ist was, wie geht was | Pips Baumhaus | Zuhause |
+| Kleiderschrank | Dein Haus · Haus des Begleiters | Zuhause |
 | Profil, Spielfigur, Vorlieben, Einstellungen | Dein Haus (oder Avatar oben) | Zuhause |
 | Tasche | Dein Haus · Markt | Zuhause |
 | Bilder & Erinnerungen | Dein Haus · Werkstatt | Zuhause |
@@ -395,6 +397,23 @@ Gesammelt von David (KI-Recherche), Tays erste Einschätzung: „Bis auf Wearabl
 
 ---
 
+## 8b. Neue Ideen vom 14.–19.12.2026 (David) – offen, noch nicht gebaut
+
+Aus Davids Nachrichten (aus Tippfehlern entziffert; bei „Ein einzelner Charakter …“ bitte gegenlesen, ob es so gemeint war).
+
+| Idee | Was schon da ist | Einschätzung |
+|---|---|---|
+| **Kleiderschrank:** jeder lagert Outfits, die er beschreibt, und lässt sie für ein paar Münzen als Bild erzeugen. Mehr Worte = mehr Münzen, freizügiger = mehr Münzen. | Begleiter haben ein Outfit-Feld, die KI ändert es in der Szene (`<outfit>`); Bilder über Handy-SD, Pollinations, OpenRouter. | Gut machbar: Liste gespeicherter Outfits pro Figur + „anziehen“ + Bild. Preis nach Textlänge ist einfach. „Freizügiger kostet mehr“ braucht eine Einstufung des Textes und bleibt an die Inhaltsfilter und Store-Regeln gebunden. ✅ Gebaut (v0.27.0): Kleiderschrank im eigenen Haus und im Haus jedes Begleiters (`WardrobeSheet`, `game/Lessons.kt` → `Wardrobe`). Anziehen gratis; Bild = 4 Münzen + 1 je vier Wörter (bis 40) + 4 je freizügigem Detail (bis 3, Stichwortliste). Bezahlt wird erst, wenn das Bild da ist. Bilder bleiben wie alle Bilder ohne Nacktheit. |
+| **Neue Lernthemen:** Konsens, BDSM-Basics, Sprache, Mathe, Chemie, Statik, Zeichnen, technisches Zeichnen, Kochen. | Lerneinheiten mit Quiz und großzügiger Bewertung (seit 0.26.5), Skilltree pro Welt. | Themenliste erweitern ist wenig Arbeit. Konsens/BDSM-Basics als Sachwissen (Sicherheit, Absprachen, Safeword) – passt zu Ampel & Safeword. ✅ Gebaut (v0.27.0): Themen als Chips auf „Lernen“ (`Lessons.TOPICS`), BDSM-Grundlagen nur ab FSK 18. Sprachen zählen auf „Sprachkenntnisse“, alles andere auf „Allgemeinwissen“ (keine eigenen Skills pro Thema). |
+| **Lerneinheiten nach Vera F. Birkenbihl:** lebendig im Chat, Ton wählbar (freundschaftlich, romantisch, erotisch); Belohnung in Münzen, Daily Rewards, Daily Streak; Wörter, die im Text Stück für Stück durch die Fremdsprache ersetzt werden; dazu gemeinsame Abenteuer zum Sprachenlernen. | Sprachlern-Hinweis im Chat (echte Wörter mit Aussprache, Fortschritt als Fakt), Tagesflamme, Münzen. | Das schrittweise Ersetzen von Wörtern ist der neue Kern: pro Sprache eine Wortliste mit Stufe, der Erzähler ersetzt nur freigeschaltete Wörter. Sprachabenteuer = Story-Szenario mit dieser Regel. Belohnungen nie mit Schuldgefühl koppeln (Leitregel). ✅ Gebaut (v0.27.0): lebendige Lerneinheit im Chat eines Begleiters (`Profile.lesson`, `Lessons.note`): De-kodieren Wort für Wort, bekannte Wörter ersetzen die deutschen, 1–2 neue pro Antwort, gemeldet als `<word>Wort = Bedeutung</word>` → `Profile.vocab`. Ton nach Filtern (romantisch ab Romantik 1, erotisch ab FSK 18 + Romantik 2). 3 Münzen pro neuem Wort (die ersten 10 am Tag), Tagesbonus 10 + 2 × Serientage (bis 10), Lernserie. Sprachabenteuer = Story mit `Story.learn`. Nicht-Sprachen laufen gleich, nur ohne De-kodieren. |
+| **Ein einzelner Charakter, der angepasst werden muss und optisch etwas kann** (Lernbegleiter als feste Figur?). | Charakter-Editor, Porträts. | Vorerst so gelöst (v0.27.0): Der Lehrer ist ein eigener Begleiter, den man auf „Lernen“ auswählt – also anpassbar und mit Porträt. Mit David klären, ob er etwas anderes meinte. |
+| **Tutorial**, damit Leute wissen, wo sie was machen können. **Pip im Haus** als Bot nur für Fragen zur App. | Onboarding-Tour, „Wo ist was?“ im Konzept (4b), Pip erklärt Münzen, Freinachrichten, Stufe, Flammen, Herzen. | Pip als Hilfe-Chat: eigener Systemprompt mit der „Wo ist was?“-Tabelle als Wissen, keine Rollenspiel-Antworten, kostet keine Freinachricht. ✅ Gebaut (19.12.): sechs feste Fragen beantwortet Pip sofort und ohne KI (das ist das Tutorial), freie Fragen gehen an die KI (`Prompts.pipHelp`). Der Verlauf wird nicht gespeichert. |
+| **Pips eigenes Haus, das heraussticht** (19.12.): ein Baumhaus in der eigenen Stadt, Richtung „Haus der Eule aus Pu der Bär“. Antippen öffnet Pips Hilfe-Chat. | Jeder Begleiter hat ein Haus (COTTAGE, STONE, HUT); Pip ist schon die Eule 🦉. | Passt gut zusammen mit dem Hilfe-Chat: ein fester, auffälliger Ort für „Ich weiß nicht weiter“. Eigene Gestaltung (alter Baum, schiefe Tür, Laterne, Leiter, Briefkasten, warmes Licht), nur die Idee „Eule wohnt im Baum“ – die Disney-/Shepard-Zeichnung nicht nachbauen. Steht immer da, kostet keinen Bauplatz. ✅ Gebaut (19.12.): `Look.TREEHOUSE`, steht in jeder eigenen Stadt nahe am eigenen Haus, Antippen öffnet Pips Hilfe. |
+| **Welche KI nutzen und bezahlen wir** für Antworten und Abenteuer? | Server: OpenRouter (gratis) → Gemini (gratis) → Claude Haiku 5.5 (bezahlt, seit 19.12.) → Pollinations. | Entschieden (19.12.): Claude Haiku 5.5 ist das Hauptmodell für Chat und Abenteuer (`CLAUDE_MAIN=1`, rund 2 s und grob 0,05 Cent pro Antwort, Deckel 90 $ gesamt und 3 $ pro Tag). Hilfsaufgaben (Zusammenfassen, Prüfen) bleiben auf den Gratis-Modellen; ist der Deckel erreicht oder Claude gestört, übernehmen sie auch die Antworten. |
+| **Neue Gebäude gelten eine Weile als „neu“** (Tester Ambereye, 18.12.). | ✅ gebaut: sieben Tage lang wissen die Begleiter, dass das Gebäude neu ist. | – |
+
+---
+
 ## 9. Offene Fragen
 
 1. **Nutzer umgehen Sperren durch Formulierungen** (Weltkreation, Charaktere, Multiplayer). Vorschlag:
@@ -415,5 +434,6 @@ Gesammelt von David (KI-Recherche), Tays erste Einschätzung: „Bis auf Wearabl
 - Android, Kotlin, Jetpack Compose, Material 3 Expressive · minSdk 26, 64-Bit-ARM · APK ca. 29 MB.
 - KI: OpenRouter, Gemini, Groq, eigener Server, Claude (Haiku 5.5 standard, wenn bezahlt), LiteRT-LM auf dem Handy; Bilder: Stable Diffusion 1.5 (MediaPipe), Pollinations, OpenRouter-Bildmodelle; Stimmen: Piper über sherpa-onnx; Musik: auf dem Handy erzeugt.
 - Daten lokal (JSON), keine eigenen Server.
+- Velthar-Server (KI-Proxy): Antworten in Chat und Abenteuer schreibt Claude Haiku 5.5 (`CLAUDE_MAIN=1`); Hilfsaufgaben und der Rückfall laufen über OpenRouter gratis → Gemini gratis → Claude Haiku (ohne Thinking, Prompt-Cache, Ausgabendeckel `CLAUDE_BUDGET_USD`/`CLAUDE_DAILY_USD`, Stand in `data/claude-spend.json`) → Pollinations.
 - GitHub-CI: Tests (inkl. Screenshot-Tests) und APK bei jedem Push; Release-APK bei Tags `v*`.
 - Kosten: mit Gratis-Anbietern oder Handy-KI 0 €; mit Claude Haiku grob 0,05 Cent pro Nachricht.

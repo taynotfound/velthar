@@ -1,6 +1,8 @@
 package app.velthar.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
@@ -34,6 +36,7 @@ fun UpdateSection(vm: AppViewModel) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton({ vm.checkForUpdate() }, enabled = vm.updateProgress == null, shapes = ButtonDefaults.shapes()) { Text(tr("Nach Updates suchen", "Check for updates")) }
+        if (app.velthar.data.Changelog.ENTRIES.isNotEmpty()) TextButton({ vm.showWhatsNew = true }) { Text(tr("Was ist neu?", "What's new?")) }
     }
     if (vm.updateStatus.isNotBlank()) Text(vm.updateStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
     SwitchRow(tr("Automatisch nach Updates suchen", "Look for updates automatically"), vm.data.settings.autoUpdateCheck) { v -> vm.updateSettings { it.copy(autoUpdateCheck = v) } }
@@ -84,5 +87,47 @@ fun UpdateDialog(vm: AppViewModel) {
             Button({ close(); vm.installUpdate() }, shapes = ButtonDefaults.shapes()) { Text(tr("Jetzt aktualisieren", "Update now")) }
         },
         dismissButton = { TextButton(close) { Text(tr("Später", "Later")) } },
+    )
+}
+
+/**
+ * "What's new": once after an update, and any time from System → Updates. What the version brought, in sections,
+ * and under it what is good to know before you run into it.
+ */
+@Composable
+fun WhatsNewDialog(vm: AppViewModel) {
+    if (!vm.showWhatsNew && !vm.whatsNewPending) return
+    val e = app.velthar.data.Changelog.entry(vm.appVersion) ?: app.velthar.data.Changelog.ENTRIES.firstOrNull() ?: return
+    val cs = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = { vm.whatsNewSeen() },
+        icon = { Text("🦉", style = MaterialTheme.typography.displaySmall) },
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(tr("Neu in Velthar ${e.version}", "New in Velthar ${e.version}"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                Text(e.title, style = MaterialTheme.typography.headlineSmall)
+            }
+        },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                Text(e.intro, style = MaterialTheme.typography.bodyMedium)
+                e.sections.forEach { s ->
+                    Text(s.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+                    s.points.forEach {
+                        Row(Modifier.padding(top = 4.dp)) {
+                            Text("•", Modifier.width(14.dp), style = MaterialTheme.typography.bodyMedium, color = cs.primary)
+                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                if (e.notes.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(top = 16.dp), shape = MaterialTheme.shapes.large, color = cs.secondaryContainer) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(tr("Gut zu wissen", "Good to know"), style = MaterialTheme.typography.titleSmall)
+                        e.notes.forEach { Text("– $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button({ vm.whatsNewSeen() }, shapes = ButtonDefaults.shapes()) { Text(tr("Los geht's", "Let's go")) } },
     )
 }

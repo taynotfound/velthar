@@ -80,14 +80,14 @@ data class Figure(
 /** What a building looks like from outside. */
 enum class Look {
     COTTAGE, STONE, HUT, MANOR, SHOP, BLOCK, INN, TOWER, SPIRE, HALL, THEATRE, BARN, GATE, FOUNTAIN, WELL, STALLS, GROVE, WATERSIDE,
-    GARDEN, LOT, BATH, STAGE, DOME, LOOKOUT, TENTS, RUINS, CRATER, BUNKER;
+    GARDEN, LOT, BATH, STAGE, DOME, LOOKOUT, TENTS, RUINS, CRATER, BUNKER, TREEHOUSE;
     /** Wide things get a wide tap target and room for a longer name. */
     val wide get() = this in setOf(GATE, FOUNTAIN, STALLS, GARDEN, GROVE, WATERSIDE, HALL, THEATRE, INN, MANOR, BATH, STAGE)
     /** How many house sizes the model needs to be seen whole. */
     val span get() = when (this) {
         FOUNTAIN, STALLS -> 4.3f; GATE -> 3.8f
         MANOR, WATERSIDE, CRATER, BATH -> 3.4f
-        WELL, GARDEN, TENTS, RUINS -> 3.2f
+        WELL, GARDEN, TENTS, RUINS, TREEHOUSE -> 3.2f
         INN, GROVE, TOWER, SPIRE, LOOKOUT, STAGE, BUNKER -> 2.8f
         else -> 2.3f
     }
@@ -340,6 +340,38 @@ private class Pen(val d: DrawScope, val s: Float, val t: Float, val land: Land) 
             Look.COTTAGE -> { house(cx, by, k * 0.95f, k * 0.9f, roof, lit = lit, timber = true); bush(cx - k * 0.66f, by, k * 0.15f) }
             Look.STONE -> { house(cx, by, k * 0.9f, k * 1.08f, roof, STONEWALL, lit, floors = 2); bush(cx + k * 0.62f, by, k * 0.14f) }
             Look.HUT -> house(cx, by, k * 0.8f, k * 0.72f, THATCH, MUD, lit, chimney = false)
+            Look.TREEHOUSE -> {
+                // Pip's home, the one house that is not like the others: an old tree with a crooked little house in
+                // its crown, a ladder up, a lantern on a branch, a letterbox for questions – and the owl herself.
+                val plum = Color(0xFF7A4E8C)
+                shadow(cx, by, k * 0.95f)
+                dot(cx - k * 0.56f, by - k * 1.5f, k * 0.56f, land.leaf); dot(cx + k * 0.58f, by - k * 1.46f, k * 0.6f, shade(land.leaf, 0.12f))
+                dot(cx, by - k * 1.98f, k * 0.72f, land.leaf); dot(cx - k * 0.34f, by - k * 2.2f, k * 0.42f, land.leafLight)
+                poly(WOOD, cx - k * 0.36f, by, cx - k * 0.19f, by - k * 1.28f, cx + k * 0.19f, by - k * 1.28f, cx + k * 0.36f, by)
+                poly(shade(WOOD, 0.22f), cx + k * 0.05f, by - k * 1.28f, cx + k * 0.19f, by - k * 1.28f, cx + k * 0.36f, by, cx + k * 0.1f, by)
+                door(cx - k * 0.12f, by - k * 0.4f, k * 0.2f, k * 0.4f)
+                line(cx + k * 0.12f, by - k * 1.08f, cx + k * 0.84f, by - k * 1.3f, k * 0.09f, WOOD)
+                line(cx + k * 0.74f, by - k * 1.26f, cx + k * 0.74f, by - k * 1.1f, k * 0.025f, FRAME)
+                rect(cx + k * 0.68f, by - k * 1.1f, k * 0.12f, k * 0.15f, FRAME)
+                d.drawCircle(GLOW.copy(alpha = 0.25f + 0.2f * t), k * 0.2f, Offset(cx + k * 0.74f, by - k * 1.03f))
+                d.drawRect(GLOW, Offset(cx + k * 0.7f, by - k * 1.08f), Size(k * 0.08f, k * 0.11f))
+                rect(cx - k * 0.52f, by - k * 1.33f, k * 1.02f, k * 0.07f, shade(WOOD, 0.3f))
+                poly(WALL, cx - k * 0.36f, by - k * 1.33f, cx - k * 0.41f, by - k * 1.8f, cx + k * 0.33f, by - k * 1.85f, cx + k * 0.36f, by - k * 1.33f)
+                poly(shade(WALL), cx + k * 0.22f, by - k * 1.33f, cx + k * 0.2f, by - k * 1.84f, cx + k * 0.33f, by - k * 1.85f, cx + k * 0.36f, by - k * 1.33f)
+                window(cx - k * 0.02f, by - k * 1.7f, k * 0.17f, k * 0.17f)
+                door(cx - k * 0.3f, by - k * 1.6f, k * 0.15f, k * 0.27f, plum)
+                poly(plum, cx - k * 0.58f, by - k * 1.76f, cx - k * 0.1f, by - k * 2.42f, cx + k * 0.52f, by - k * 1.83f)
+                poly(shade(plum, 0.2f), cx - k * 0.1f, by - k * 2.42f, cx + k * 0.52f, by - k * 1.83f, cx - k * 0.04f, by - k * 1.79f)
+                line(cx - k * 0.1f, by - k * 2.42f, cx - k * 0.02f, by - k * 2.6f, k * 0.03f, FRAME)
+                for (i in 0..1) line(cx - k * (0.6f - i * 0.17f), by, cx - k * (0.47f - i * 0.17f), by - k * 1.33f, k * 0.035f, FRAME)
+                for (i in 1..6) { val f = i / 7f; line(cx - k * 0.6f + k * 0.13f * f, by - k * 1.33f * f, cx - k * 0.43f + k * 0.13f * f, by - k * 1.33f * f, k * 0.03f, FRAME) }
+                rect(cx + k * 0.66f, by - k * 0.44f, k * 0.045f, k * 0.44f, WOOD); round(cx + k * 0.56f, by - k * 0.6f, k * 0.24f, k * 0.17f, k * 0.06f, Color(0xFFB5483A))
+                rect(cx + k * 0.61f, by - k * 0.53f, k * 0.14f, k * 0.025f, shade(Color(0xFFB5483A), 0.45f))
+                oval(cx + k * 0.38f, by - k * 1.44f, k * 0.17f, k * 0.22f, Color(0xFF8B6B4A)); oval(cx + k * 0.42f, by - k * 1.36f, k * 0.09f, k * 0.12f, Color(0xFFD8C3A0))
+                for (e in listOf(0.425f, 0.505f)) { d.drawCircle(Color.White, k * 0.035f, Offset(cx + k * e, by - k * 1.39f)); d.drawCircle(Color.Black, k * 0.016f, Offset(cx + k * e, by - k * 1.39f)) }
+                dot(cx + k * 0.7f, by - k * 1.88f, k * 0.3f, land.leafLight)
+                bush(cx - k * 0.78f, by, k * 0.16f)
+            }
             Look.MANOR -> {
                 // Your own house: a tower with a flag beside a timbered hall.
                 val tx = cx + k * 0.66f

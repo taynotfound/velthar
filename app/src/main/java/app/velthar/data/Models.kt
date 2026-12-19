@@ -81,6 +81,7 @@ data class Character(
     val affection: Int = 0,          // Beliebtheit beim Char (-100..100)
     val level: Int = 1,
     val outfit: String = "",
+    val wardrobe: List<Outfit> = emptyList(),   // outfits the player described and keeps for this character (game/Lessons.kt, Wardrobe)
     val memories: List<String> = emptyList(),
     val moments: List<String> = emptyList(),   // lines the player pinned as favourite moments ("Spieler: …" / "Name: …")
     val emoji: String = "",
@@ -264,6 +265,7 @@ data class Story(
     val templateId: String? = null,                    // StoryTemplate id (older saves: matched by title)
     val tags: List<String> = emptyList(),              // genre tags; decide who likes coming along
     val sharedBag: Boolean = false,                    // the story's own old pack was merged into the player's one bag
+    val learn: String = "",                            // language adventure: the language the people here speak (game/Lessons.kt)
 )
 
 @Serializable
@@ -350,6 +352,11 @@ data class Profile(
     val itemImages: Map<String, String> = emptyMap(),  // item base name (lowercase) -> painted picture file
     val awayNews: String = "",               // "while you were away" card on the home screen (offline adventures)
     val built: List<Built> = emptyList(),    // what the player has built in their own town, oldest first (game/Town.kt, Build)
+    val lesson: Lesson? = null,              // the live lesson running in a companion's chat (game/Lessons.kt)
+    val vocab: List<Vocab> = emptyList(),    // words and terms learned in live lessons and language adventures, oldest first
+    val learnDay: Long = 0,                  // the last day something was learned
+    val learnStreak: Int = 0,                // days in a row with something learned
+    val learnWords: Int = 0,                 // words learned on learnDay (coins for the first ten)
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
@@ -358,9 +365,21 @@ data class Profile(
     val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null }
 }
 
+/** One outfit in a character's wardrobe: the description and, once painted, its picture. */
+@Serializable
+data class Outfit(val id: String = newId(), val text: String = "", val image: String? = null)
+
+/** A live lesson: [charId] teaches [topic] in their chat, in the mood [tone]. */
+@Serializable
+data class Lesson(val charId: String = "", val topic: String = "", val tone: String = "freundschaftlich")
+
+/** Something learned: a foreign [word] (or a term) of [topic] and what it means. */
+@Serializable
+data class Vocab(val topic: String = "", val word: String = "", val meaning: String = "", val at: Long = 0)
+
 /** A building the player put up in their own town on [map]; [kind] is a Blueprint id. */
 @Serializable
-data class Built(val map: String, val kind: String)
+data class Built(val map: String, val kind: String, val at: Long = 0)   // at: when it was built (0 = before this was recorded)
 
 /** A character wakes the player at [hour]:[minute]. [days] = Calendar.DAY_OF_WEEK values; empty = once, at [onceAt]. */
 @Serializable
@@ -431,6 +450,7 @@ data class AppSettings(
     val lastUpdateCheck: Long = 0,                     // last automatic look for a new app version
     val alarms: List<WakeAlarm> = emptyList(),         // characters who wake you up
     val tabBar: Boolean = false,                       // the classic tab bar; off: the town is the whole app, its gate leads on
+    val seenVersion: String = "",                      // the app version whose "what's new" the player has seen
     val autoUpdateCheck: Boolean = true,               // look for updates by itself (at most twice a day)                        // 1 = music fixed & on, Velthar colours instead of wallpaper colours
 )
 

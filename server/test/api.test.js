@@ -26,7 +26,16 @@ const mock = http.createServer((req, res) => {
       const tokens = last === 'claude please' ? 1_000_000 : 100;
       return res.end(JSON.stringify({ model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hallo von Claude.' }], usage: { input_tokens: tokens, output_tokens: 2 * tokens } }));
     }
-    if (req.url === '/gemini' && last === 'slow gemini') return setTimeout(() => {
+    if (req.url === '/gemini' && last === 'stubborn thinker' && body.reasoning_effort === 'none') {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      return res.end('[{"error":{"code":400,"message":"Thinking level MINIMAL is not supported for this model. Please retry with other thinking level."}}]');
+    }
+    if (req.url === '/gemini' && last === 'cut off') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ model: body.model, choices: [{ finish_reason: 'length', message: { role: 'assistant', content: '*Dagny schn' } }] }));
+    }
+    // 'gemini hangs': only the first model hangs, its fallback answers.
+    if (req.url === '/gemini' && (last === 'slow gemini' || (last === 'gemini hangs' && body.model !== 'gemini-lite-test'))) return setTimeout(() => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Gemini, viel zu spät.' } }] }));
     }, 1500);
@@ -98,7 +107,7 @@ test.before(async () => {
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
-    ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '1', BACKUP_HEDGE_MS: '250', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
+    ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '1', BACKUP_HEDGE_MS: '250', GEMINI_TIMEOUT_MS: '900', GEMINI_FALLBACK_MODEL: 'gemini-lite-test', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
     FEEDBACK_WEBHOOK: `http://127.0.0.1:${mock.address().port}/discord`, DAILY_FEEDBACK_LIMIT: '2',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
@@ -168,6 +177,22 @@ test('a slow free model is hedged with Gemini, which answers without thinking', 
   assert.equal(g.auth, 'Bearer gm-test');
 });
 
+test('a Gemini model that hangs is given up after GEMINI_TIMEOUT_MS; its fallback answers, and the next request skips it', async () => {
+  const ask = () => call('POST', '/v1/chat/completions', { model: 'velthar-helper', messages: [{ role: 'user', content: 'gemini hangs' }] });
+  const asked = () => seen.filter(s => s.url === '/gemini' && s.body.messages.at(-1).content === 'gemini hangs').map(s => s.body.model);
+  let t = Date.now();
+  let r = await ask();
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Gemini.');
+  assert.ok(Date.now() - t < 1400, 'gave up before the late reply of the first model');
+  assert.equal(asked().length, 2, 'the first model was asked, then its fallback');
+  assert.equal(asked()[1], 'gemini-lite-test');
+  t = Date.now();
+  r = await ask();
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Gemini.');
+  assert.ok(Date.now() - t < 500, 'the model that hung is resting: no second wait');
+  assert.deepEqual(asked().slice(2), ['gemini-lite-test']);
+});
+
 test('a quick "high demand" 503 is retried instead of shown to the player', async () => {
   const r = await call('POST', '/v1/chat/completions', { model: 'flaky/model:free', messages: [{ role: 'user', content: 'quota gone' }] });
   assert.equal(r.status, 200);
@@ -195,6 +220,24 @@ test('a Gemini that thinks for ages does not keep the player waiting: Claude ans
   const r = await call('POST', '/v1/chat/completions', { model: 'velthar-helper', messages: [{ role: 'user', content: 'slow gemini' }] });
   assert.equal(r.json.choices[0].message.content, 'Hallo von Claude.');
   assert.ok(Date.now() - t < 1300, 'answered before the slow Gemini reply');
+});
+
+test('a Gemini model that will not stop thinking is asked to think little, with room for it – and that is remembered', async () => {
+  const ask = () => call('POST', '/v1/chat/completions', { model: 'velthar-helper', max_tokens: 300, messages: [{ role: 'user', content: 'stubborn thinker' }] });
+  const r = await ask();
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Gemini.');
+  const [refused, again] = seen.filter(s => s.url === '/gemini').slice(-2);
+  assert.equal(refused.body.reasoning_effort, 'none');
+  assert.equal(again.body.reasoning_effort, 'low');
+  assert.equal(again.body.max_tokens, 1300);
+  const before = seen.filter(s => s.url === '/gemini').length;
+  await ask();
+  assert.equal(seen.filter(s => s.url === '/gemini').length, before + 1, 'no second refusal round trip');
+});
+
+test('a Gemini reply cut off by thinking is not passed on; the next provider answers', async () => {
+  const r = await call('POST', '/v1/chat/completions', { model: 'velthar-helper', max_tokens: 300, messages: [{ role: 'user', content: 'cut off' }] });
+  assert.equal(r.json.choices[0].message.content, 'Hallo von Pollinations.');
 });
 
 test('CLAUDE_MAIN: Claude writes main replies first; helper jobs stay on the free model', async () => {

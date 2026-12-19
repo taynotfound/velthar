@@ -97,7 +97,9 @@ fun UpdateDialog(vm: AppViewModel) {
 @Composable
 fun WhatsNewDialog(vm: AppViewModel) {
     if (!vm.showWhatsNew && !vm.whatsNewPending) return
-    val e = app.velthar.data.Changelog.entry(vm.appVersion) ?: app.velthar.data.Changelog.ENTRIES.firstOrNull() ?: return
+    // After an update: everything since the version you last read about. Opened by hand: all of it.
+    val entries = (if (vm.showWhatsNew) emptyList() else app.velthar.data.Changelog.since(vm.data.settings.seenVersion)).ifEmpty { app.velthar.data.Changelog.ENTRIES }
+    val e = entries.firstOrNull() ?: return
     val cs = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = { vm.whatsNewSeen() },
@@ -110,20 +112,28 @@ fun WhatsNewDialog(vm: AppViewModel) {
         },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                Text(e.intro, style = MaterialTheme.typography.bodyMedium)
-                e.sections.forEach { s ->
-                    Text(s.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
-                    s.points.forEach {
-                        Row(Modifier.padding(top = 4.dp)) {
-                            Text("•", Modifier.width(14.dp), style = MaterialTheme.typography.bodyMedium, color = cs.primary)
-                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                entries.forEachIndexed { n, v ->
+                    // A version you skipped follows under the newest one, with its own headline.
+                    if (n > 0) {
+                        HorizontalDivider(Modifier.padding(top = 20.dp, bottom = 14.dp))
+                        Text(tr("Davor: Velthar ${v.version}", "Before that: Velthar ${v.version}"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                        Text(v.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    Text(v.intro, style = MaterialTheme.typography.bodyMedium)
+                    v.sections.forEach { s ->
+                        Text(s.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+                        s.points.forEach {
+                            Row(Modifier.padding(top = 4.dp)) {
+                                Text("•", Modifier.width(14.dp), style = MaterialTheme.typography.bodyMedium, color = cs.primary)
+                                Text(it, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
-                }
-                if (e.notes.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(top = 16.dp), shape = MaterialTheme.shapes.large, color = cs.secondaryContainer) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(tr("Gut zu wissen", "Good to know"), style = MaterialTheme.typography.titleSmall)
-                        e.notes.forEach { Text("– $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                    if (v.notes.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(top = 16.dp), shape = MaterialTheme.shapes.large, color = cs.secondaryContainer) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(tr("Gut zu wissen", "Good to know"), style = MaterialTheme.typography.titleSmall)
+                            v.notes.forEach { Text("– $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                        }
                     }
                 }
             }

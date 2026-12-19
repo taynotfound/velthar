@@ -10,6 +10,26 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.27.1", tr("Keine Minute mehr warten", "No more waiting a minute"),
+            tr("Ein kleines Update für das, was im Hintergrund läuft: Der Ersatz-Dienst hinter den Antworten war träge geworden. Jetzt ist er schnell – und fällt er doch einmal aus, merkst du es kaum.",
+                "A small update for what runs in the background: the stand-in service behind the replies had become sluggish. Now it is fast – and should it fail after all, you will hardly notice."),
+            listOf(
+                Section(tr("⚡ Schneller", "⚡ Faster"), listOf(
+                    tr("Zusammenfassungen, Quizfragen und Antwortvorschläge kommen in 1–2 Sekunden, auch wenn der erste Dienst gerade ausfällt. Vorher konnte das bis zu einer Minute dauern.",
+                        "Summaries, quiz questions and reply suggestions arrive in 1–2 seconds, even when the first service is down. Before, that could take up to a minute."),
+                    tr("Hängt ein Dienst, wartet die App höchstens 20 Sekunden auf ihn – und danach eine Weile gar nicht mehr.", "If a service hangs, the app waits 20 seconds for it at most – and then not at all for a while."))),
+                Section(tr("🧵 Ganze Antworten", "🧵 Whole replies"), listOf(
+                    tr("Antworten, die nach ein paar Buchstaben abbrechen („bä“), erreichen dich nicht mehr. Stattdessen antwortet der nächste Dienst.",
+                        "Replies that break off after a few letters no longer reach you. The next service answers instead."))),
+                Section(tr("🆕 Dieses Fenster", "🆕 This window"), listOf(
+                    tr("Hast du eine Version übersprungen, zeigt „Neu in Velthar“ jetzt auch, was sie gebracht hat – weiter unten.", "If you skipped a version, \"New in Velthar\" now also shows what it brought – further down."))),
+            ),
+            listOf(
+                tr("Die Beschleunigung läuft auf dem Server und wirkt schon – auch ohne dieses Update.", "The speed-up runs on the server and already works – even without this update."),
+                tr("An deinen Chats, Münzen und Spielständen ändert sich nichts.", "Nothing changes about your chats, coins and saves."),
+            ),
+        ),
+        Entry(
             "0.27.0", tr("Pip zieht ein", "Pip moves in"),
             tr("Die Dezember-Runde: schnellere Antworten, Pips Baumhaus, lebendiges Lernen und ein Kleiderschrank. Danke an alle, die getestet und geschrieben haben.",
                 "The December round: faster replies, Pip's treehouse, learning that lives and a wardrobe. Thanks to everyone who tested and wrote in."),
@@ -49,5 +69,13 @@ object Changelog {
     )
 
     private fun plain(version: String) = version.trim().removePrefix("v").substringBefore('-').substringBefore(' ')
+    private fun parts(version: String) = plain(version).split('.').map { it.toIntOrNull() ?: 0 }
+    private fun newer(a: String, b: String): Boolean {
+        val x = parts(a); val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d > 0 }
+        return false
+    }
+    /** Everything that came after the version whose notes the player has [seen], newest first; all of it if they never saw any. */
+    fun since(seen: String): List<Entry> = if (seen.isBlank()) ENTRIES else ENTRIES.filter { newer(it.version, seen) }
     fun entry(version: String): Entry? = ENTRIES.firstOrNull { it.version == plain(version) }
 }

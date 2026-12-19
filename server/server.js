@@ -33,7 +33,10 @@ const CFG = {
   freeOnly: env('FREE_ONLY', '1') !== '0',                  // only ever forward to free models (openrouter/free, *:free)
   geminiKey: env('GEMINI_API_KEY', ''),                     // backup when OpenRouter's free quota is used up
   geminiModel: env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
-  geminiFallbackModel: env('GEMINI_FALLBACK_MODEL', ''),    // tried when GEMINI_MODEL's free quota is used up
+  geminiFallbackModel: env('GEMINI_FALLBACK_MODEL', ''),    // tried when GEMINI_MODEL is out of quota, too slow or gone
+  // A backup that takes longer than this is no backup: the fallback model or the next provider is asked instead.
+  // (Full Flash models wait 30–90 s in the free tier's queue, Flash-Lite answers in 1–2 s: measured 19.12.2026.)
+  geminiTimeoutMs: +env('GEMINI_TIMEOUT_MS', '20000'),
   geminiUrl: env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
   // Thinking makes Gemini Flash take 30–50 s for a chat line; "none" turns it off (retried without it if refused).
   // Embeddings for the app's long-term memory search (Recall): Gemini's free embedding model, cut to embedDim.
@@ -199,27 +202,60 @@ async function openrouter(body) {
   return r;
 }
 
-async function geminiOnce(model, body, reasoning = CFG.geminiReasoning) {
-  const r = await fetch(CFG.geminiUrl, {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + CFG.geminiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature, ...(reasoning ? { reasoning_effort: reasoning } : {}) }),
-    signal: AbortSignal.timeout(CFG.upstreamTimeoutMs),
-  });
-  const out = { status: r.status, text: await r.text() };
-  // A model that can't switch thinking off refuses the field: ask again with its default.
-  if (out.status === 400 && reasoning && /reasoning|thinking/i.test(out.text)) return geminiOnce(model, body, '');
+// What this server has learned about its Gemini models since it started.
+const thinksAnyway = new Set();   // models that refuse to switch thinking off
+const resting = new Map();        // model -> until when it is passed over (too slow, out of quota, gone)
+const rest = (model, ms) => resting.set(model, Date.now() + ms);
+const isResting = model => (resting.get(model) || 0) > Date.now();
+
+async function geminiOnce(model, body) {
+  // Thinking off where the model allows it. One that refuses thinks as little as it can and gets room for it:
+  // thinking counts against max_tokens, and without that room the reply is cut off after a few words.
+  const little = !!CFG.geminiReasoning && thinksAnyway.has(model);
+  const reasoning = little ? 'low' : CFG.geminiReasoning;
+  let out;
+  try {
+    const r = await fetch(CFG.geminiUrl, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + CFG.geminiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages: body.messages, max_tokens: little && body.max_tokens ? body.max_tokens + 1000 : body.max_tokens,
+        temperature: body.temperature, ...(reasoning ? { reasoning_effort: reasoning } : {}) }),
+      signal: AbortSignal.timeout(CFG.geminiTimeoutMs),
+    });
+    out = { status: r.status, text: await r.text() };
+  } catch (e) {
+    rest(model, 10 * 60_000);   // too slow (or unreachable): the next requests don't wait for it again
+    console.warn(`[ai] Gemini ${model}: ${e.name === 'TimeoutError' ? 'no reply within ' + CFG.geminiTimeoutMs + ' ms' : e.message}, resting 10 min`);
+    throw e;
+  }
+  if (out.status === 400 && !little && reasoning && /reasoning|thinking/i.test(out.text)) { thinksAnyway.add(model); return geminiOnce(model, body); }
+  if (out.status === 429) rest(model, 60_000);                // quota, per minute or per day: look again in a minute
+  else if (out.status === 404) rest(model, 6 * 3_600_000);    // the model name was retired
+  else if (out.status === 200 && body.max_tokens) {
+    // Stopped at the token limit with next to nothing to show: thinking ate the reply. Never pass that on.
+    let c = null; try { c = JSON.parse(out.text).choices?.[0]; } catch {}
+    if (c && c.finish_reason === 'length' && String(c.message?.content || '').length < body.max_tokens) {
+      rest(model, 10 * 60_000);
+      return { status: 502, text: JSON.stringify({ error: { message: `Gemini ${model} cut its reply off while thinking` } }) };
+    }
+  }
   return out;
 }
 
-/** Gemini's free tier; the fallback model steps in when the first one's daily quota is gone. */
+/**
+ * Gemini's free tier: the model first, its fallback when that one is out of quota, too slow or gone.
+ * A model that just failed rests a while, so not every request waits for it again.
+ */
 async function gemini(body) {
-  const r = await geminiOnce(CFG.geminiModel, body);
-  if (r.status !== 200 && CFG.geminiFallbackModel && CFG.geminiFallbackModel !== CFG.geminiModel) {
-    const f = await geminiOnce(CFG.geminiFallbackModel, body).catch(() => null);
-    if (f && f.status === 200) return f;
+  const models = [...new Set([CFG.geminiModel, CFG.geminiFallbackModel].filter(Boolean))];
+  const awake = models.filter(m => !isResting(m));
+  let first = null;
+  for (const m of awake.length ? awake : models.slice(0, 1)) {
+    const r = await geminiOnce(m, body).catch(upstreamError);
+    if (r.status === 200) return r;
+    first = first || r;
   }
-  return r;
+  return first;
 }
 
 /**

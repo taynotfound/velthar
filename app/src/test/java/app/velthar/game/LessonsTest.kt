@@ -81,9 +81,15 @@ class LessonsTest {
     }
 
     @Test fun theChangelogKnowsThisVersion() {
-        val e = Changelog.entry("v0.27.0-debug")!!
+        val e = Changelog.entry("v0.27.1-debug")!!
         assertEquals(Changelog.ENTRIES.first().version, e.version)
-        assertTrue(e.sections.size >= 4 && e.notes.isNotEmpty() && e.sections.all { it.points.isNotEmpty() })
+        assertTrue(Changelog.ENTRIES.all { v -> v.sections.isNotEmpty() && v.notes.isNotEmpty() && v.sections.all { it.points.isNotEmpty() } })
+        assertTrue(Changelog.entry("0.27.0")!!.sections.size >= 4)
         assertNull(Changelog.entry("0.1.0"))
+        // Whoever skipped a version reads about it too; whoever is up to date reads nothing twice.
+        assertEquals(listOf("0.27.1", "0.27.0"), Changelog.since("0.26.5").map { it.version })
+        assertEquals(listOf("0.27.1"), Changelog.since("v0.27.0").map { it.version })
+        assertEquals(Changelog.ENTRIES.size, Changelog.since("").size)
+        assertTrue(Changelog.since("0.27.1").isEmpty() && Changelog.since("0.27.10").isEmpty())
     }
 }

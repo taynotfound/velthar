@@ -60,7 +60,7 @@ class LessonsTest {
     @Test fun aLanguageIsTaughtWordForWordAndKnownWordsReplaceGermanOnes() {
         val vocab = listOf(Vocab("Italienisch", "ciao", "hallo"), Vocab("Kochen", "blanchieren", "kurz kochen"))
         val note = Lessons.note(Lesson("c1", "Italienisch", Lessons.EROTIC), vocab, "Mirelle", Filters(fsk = 16, romance = 1))
-        assertTrue("Wort für Wort" in note && "ciao (hallo)" in note && "<word>" in note)
+        assertTrue("ciao (hallo)" in note && "<word>" in note)
         assertFalse("blanchieren" in note)                       // another topic's words stay out
         assertTrue("TON: freundschaftlich" in note)               // the filters don't allow the mood that was asked for
         assertTrue("TON: erotisch" in Lessons.note(Lesson("c1", "Italienisch", Lessons.EROTIC), vocab, "Mirelle", Filters(fsk = 18, romance = 2)))

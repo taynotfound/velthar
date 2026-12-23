@@ -203,6 +203,11 @@ object Course {
     }
     /** Everything that counts as the right answer; words from a chat may carry their reading in brackets: "привет (priwjet)". */
     fun answers(book: Book?, d: Drill): List<String> = (item(book, d)?.let { listOf(it.t, it.r.joinToString(" ")) } ?: listOf(d.back, d.back.substringBefore('('))).filter { it.isNotBlank() }
+    /** Card and reply must belong together: a new sentence has to be in the reply, one that is asked for must not be. */
+    fun fits(book: Book?, d: Drill, reply: String): Boolean {
+        val there = plain(answers(book, d).firstOrNull() ?: return false, d.lang) in plain(reply, d.lang)
+        return when (d.kind) { Drill.MEET -> there; Drill.BUILD, Drill.WRITE -> !there; else -> true }
+    }
     fun item(book: Book?, d: Drill): Item? = book?.items?.firstOrNull { key(d.lang, it) == d.key }
 
     /** Tiles without the punctuation that would give the order away. */
@@ -225,19 +230,38 @@ object Course {
     fun cyrillic(w: String) = w.lowercase().map { CYR[it] ?: it.toString() }.joinToString("")
 
     // ---------------------------------------------------------------- what the companion or narrator is told
-    /** Which sentences are safe ground, what this very reply is about ([d] = the card shown under it), and the scene to play. */
-    fun chatNote(p: Profile, lang: Language, book: Book, d: Drill?): String {
+    /**
+     * Which sentences are safe ground, what this very reply is about ([d] = the card shown under it), and the scene to play.
+     * [said] = the player's message: checked sentences close to it go along, so a wrong one isn't praised by mistake.
+     */
+    fun chatNote(p: Profile, lang: Language, book: Book, d: Drill?, said: String = ""): String {
         val known = met(p, lang.code, book); val unit = unit(p, lang.code, book)
-        val sure = known.filter { (p.memory[key(lang.code, it)]?.step ?: 0) >= 1 }.takeLast(16)
         val i = d?.let { item(book, it) }; val phrase = i?.t ?: d?.back.orEmpty(); val means = i?.meaning ?: d?.front.orEmpty()
-        return " | LEHRPLAN (geprüfte Sätze von Muttersprachlern; du webst sie ein, ohne je von Kurs, Karte oder Lektion zu reden). NIVEAU: " +
-            (when { known.size < 16 -> "blutiger Anfänger – höchstens ein kurzer Satz in ${lang.de} pro Antwort"; known.size < 40 -> "Anfänger – 1–2 kurze Sätze in ${lang.de} pro Antwort"; else -> "Grundlagen sitzen – ruhig mehrere einfache Sätze in ${lang.de}" }) + ". " +
-            "ROTER FADEN, wenn es sich ergibt: ${theme(unit.id).mission} HINTERGRUND, falls er fragt: ${unit.note} " +
-            (if (sure.isNotEmpty()) "Das kennt er schon, benutze es ohne Übersetzung: ${sure.joinToString(" / ") { it.t }}. " else "") +
+        val sure = known.filter { it.t != phrase && (p.memory[key(lang.code, it)]?.step ?: 0) >= 1 }.takeLast(16)
+        val near = close(book, lang.code, said)
+        return " | LEHRPLAN ${lang.de} (geprüfte Sätze; rede nie von Kurs, Karte oder Lektion). " +
+            (if (near.isNotEmpty()) "PRÜFE ZUERST, was er geschrieben hat. So heißt es sicher richtig: ${near.joinToString(" / ") { "»${it.t}« = ${it.meaning}" }}. Meinte er so etwas und schrieb es mit einem anderen Verb oder einer anderen Form, ist sein Satz FALSCH: nicht loben, sondern beiläufig richtig sagen und mit <fix> melden. " else "") +
+            "ROTER FADEN, wenn es sich ergibt: ${theme(unit.id).mission} HINTERGRUND, nur falls er fragt: ${unit.note} " +
+            (if (sure.isNotEmpty()) "Das kennt er schon, benutze gern davon, ohne Übersetzung: ${sure.joinToString(" / ") { it.t }}. " else "") +
             when {
-                d == null -> "DIESE ANTWORT: nichts Neues. Führt einfach euer Gespräch weiter und greift auf, was er schon kennt. "
-                d.kind == Drill.MEET -> "DIESE ANTWORT: Sag in der Szene genau einmal wörtlich »$phrase« ($means), so dass die Lage den Sinn verrät. Das ist das einzige Neue. Die Übersetzung steht unter deiner Antwort, schreib sie nicht dazu. "
-                else -> "DIESE ANTWORT: Schaff eine Lage, in der er selbst »$phrase« ($means) sagen will. Verrate den Satz nicht und schreib ihn nicht hin. Nichts Neues. "
-            }
+                d == null -> "DIESE ANTWORT: Führt einfach euer Gespräch weiter, auf ${app.velthar.ai.Prompts.LANG}. "
+                d.kind == Drill.MEET -> "DIESE ANTWORT: Sag darin genau einmal wörtlich »$phrase« ($means), als Teil des Gesprächs, so dass die Lage den Sinn verrät. "
+                else -> "DIESE ANTWORT: Schaff eine Lage, in der er selbst »$phrase« ($means) sagen will. Den Satz schreibst du NICHT hin, auch nicht als Beispiel, und verrätst nicht, dass du darauf wartest. "
+            } + "Alles andere bleibt ${app.velthar.ai.Prompts.LANG}: KEINE weiteren neuen Wörter oder Sätze auf ${lang.de}, auch keine Grüße. "
     }
+
+    /** Course sentences that share a telling word with what was written, but aren't it: "Sono vent'anni" → "Ho vent'anni." */
+    fun close(book: Book, lang: String, said: String): List<Item> {
+        val t = plain(said, lang); if (t.isEmpty()) return emptyList()
+        if (book.items.any { plain(it.t, lang) == t }) return emptyList()
+        fun parts(s: String) = if (lang == "ja") s.windowed(3).toSet() else s.split(' ').filter { it.length >= 4 }.toSet()
+        val mine = parts(t); val all = book.items.map { it to parts(plain(it.t, lang)) }
+        // A rare word tells more than a common one: "vent'anni" finds its sentence, "sono" would find ten.
+        val often = all.flatMap { it.second }.groupingBy { it }.eachCount()
+        return all.map { (i, ps) -> i to ps.filter { it in mine }.sumOf { 1.0 / often.getValue(it) } }
+            .filter { (i, n) -> n >= 0.5 && plain(i.t, lang).let { it !in t } }.sortedByDescending { it.second }.take(3).map { it.first }
+    }
+    /** Does the player ask for a word? Only then may a reply add one to their vocabulary. */
+    fun asks(text: String) = ASKS.containsMatchIn(text)
+    private val ASKS = Regex("wie (heißt|heisst|sagt man|sage ich|sag ich)|was (heißt|heisst|bedeutet)|how do (i|you) say|what('s| is| does)|what .{0,20}mean", RegexOption.IGNORE_CASE)
 }

@@ -53,21 +53,28 @@ object Lessons {
 
     private fun method(topic: String, vocab: List<Vocab>): String {
         val has = known(topic, vocab)
-        val plan = Course.forTopic(topic) != null       // then Course.chatNote says what is new in this reply
+        // A language with checked sentences: Course.chatNote says what is taught, this only how. A model's own glosses and
+        // tips on pronunciation were often wrong (konnichiwa with a "long o"), so it gives none.
+        if (Course.forTopic(topic) != null) return "Er lernt aus dem Zusammenhang, nicht aus Erklärungen. " +
+            (if (has.isEmpty()) "" else "Diese Wörter kann er schon: ${has.joinToString { "${it.word} (${it.meaning})" }} – streu sie ohne Übersetzung ein. ") +
+            "Keine Grammatikregeln, keine Vokabellisten, kein Nachsprechen-Lassen, keine Wort-für-Wort-Übersetzung (die zeigt die App). Sag nichts über Aussprache oder Betonung, du hörst ihn nicht. " +
+            "Fragt er selbst nach einem Wort, gib es ihm und melde es am Ende: <word>Wort = Bedeutung auf ${Prompts.LANG}</word>. Sonst kein <word>. " + correction(topic)
         return if (isLanguage(topic))
             "1) DE-KODIEREN: Jeden Satz auf $topic übersetzt du gleich dahinter Wort für Wort in Klammern, in der Wortfolge der Fremdsprache (»Come ti chiami?« (Wie dich nennst-du?)). " +
                 "2) WÖRTER ERSETZEN: " + (if (has.isEmpty()) "Noch kann er kein Wort. " else "Diese Wörter kann er schon: ${has.joinToString { "${it.word} (${it.meaning})" }} – " +
                 "in deinen Sätzen auf ${Prompts.LANG} stehen sie ab jetzt NUR noch auf $topic, ohne Übersetzung. ") +
-                (if (plan) "3) Was neu ist, sagt dir der LEHRPLAN; endet mit einer kleinen Frage oder Geste, auf die er antworten kann. " else "3) Pro Antwort 1–2 neue Wörter oder eine kurze Wendung, die zu dem passt, was gerade geschieht, und eine kleine Frage, die er mit dem neuen Wort beantworten kann. ") +
-                "Keine Grammatikregeln, keine Vokabellisten, kein Abfragen. Macht er einen Fehler, sag es in der Szene einfach richtig vor, ohne zu tadeln. " + REPORT + (if (plan) " Den Satz aus dem LEHRPLAN meldest du nicht, nur Wörter, nach denen er selbst gefragt hat. " else " ") +
-                "KORREKTUR: Hat er selbst auf $topic geschrieben und steckt ein echter Fehler drin, melde ihn am Ende genau einmal: <fix>was er schrieb → wie es richtig heißt = warum, in einem kurzen Satz auf ${Prompts.LANG}</fix>. " +
-                "Fehlende Satzzeichen, Großschreibung und Geschmacksfragen sind keine Fehler. War alles richtig, lass <fix> weg. Bist du dir bei einem Wort nicht sicher, benutze ein einfacheres."
+                "3) Pro Antwort 1–2 neue Wörter oder eine kurze Wendung, die zu dem passt, was gerade geschieht, und eine kleine Frage, die er mit dem neuen Wort beantworten kann. " +
+                "Keine Grammatikregeln, keine Vokabellisten, kein Abfragen. Macht er einen Fehler, sag es in der Szene einfach richtig vor, ohne zu tadeln. $REPORT " + correction(topic)
         else
             "1) Ein Gedanke pro Antwort, an etwas gezeigt, das in eurer Szene gerade da ist (ein Beispiel zum Anfassen, kein Vortrag). " +
                 "2) " + (if (has.isEmpty()) "Er fängt bei null an. " else "Das kann er schon: ${has.joinToString { it.word }} – bau darauf auf, erkläre es nicht noch einmal. ") +
                 "3) Am Ende eine kleine Aufgabe oder Frage, bei der er das Neue selbst anwendet. Liegt er falsch, zeig den richtigen Weg, ohne zu tadeln. " +
                 "Jeden NEUEN Begriff meldest du am Ende der Antwort, eine Zeile pro Begriff: <word>Begriff = Erklärung in wenigen Worten</word> (höchstens 2 pro Antwort; nichts, was er schon kann)."
     }
+
+    private fun correction(topic: String) =
+        "KORREKTUR: Hat er selbst auf $topic geschrieben und steckt ein echter Fehler drin, melde ihn am Ende genau einmal: <fix>was er schrieb → wie es richtig heißt = warum, in einem kurzen Satz auf ${Prompts.LANG}</fix>. " +
+            "Fehlende Satzzeichen, Großschreibung und Geschmacksfragen sind keine Fehler. War alles richtig, lass <fix> weg. Bist du dir bei einem Wort nicht sicher, benutze ein einfacheres. "
 
     /** Goes along with every turn of the chat the lesson runs in. */
     fun note(l: Lesson, vocab: List<Vocab>, name: String, f: Filters): String =
@@ -89,7 +96,7 @@ object Lessons {
     fun parseFix(raw: String, said: String, topic: String): Fix? {
         val (was, rest) = raw.split("→", "->", limit = 2).takeIf { it.size == 2 } ?: return null
         val trim = charArrayOf('"', '„', '“', '”', '»', '«', '*', ' ', '\n')
-        val a = was.trim(*trim); val b = rest.substringBefore('=').trim(*trim); val why = rest.substringAfter('=', "").trim(*trim)
+        val a = was.trim(*trim); val b = rest.substringBefore('=').trim(*trim); val why = rest.substringAfter('=', "").trim()   // may begin with a quoted word
         if (a.length !in 1..200 || b.length !in 1..200) return null
         val lang = Course.forTopic(topic)?.code ?: ""
         if (Course.plain(a, lang) == Course.plain(b, lang) || Course.plain(a, lang) !in Course.plain(said, lang)) return null

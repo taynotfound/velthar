@@ -1444,7 +1444,7 @@ ${Prompts.contentRules(profile.filters)}
                 // In a language lesson the textbooks speak, not the novels.
                 val lib = if (data.settings.useLibrary && taught != null) courseTheme(taught)?.let { app.velthar.ai.Library.lessonNote(taught, it) }.orEmpty()
                     else if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
-                val drill = taught?.let { nextDrill(it, history) }
+                val planned = taught?.let { nextDrill(it, history) }
                 val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
                 val drama = if (nudge == null) app.velthar.game.Bonds.drama(c, userText, recentPlayerMessages()) else ""
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
@@ -1452,7 +1452,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) + courseNote(it.topic, drill) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1479,6 +1479,7 @@ ${Prompts.contentRules(profile.filters)}
                 val meLost = myAfter?.let { Items.removed(myBefore, it) }.orEmpty()
                 val known = character(charId)?.milestones.orEmpty()
                 val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
+                val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
                 val song = songFrom(c, parsed, userText)
                 val all = history.answered(chatFor(charId).messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
                     gained = gained, lost = after?.let { Items.removed(before, it) }.orEmpty(),
@@ -1521,7 +1522,7 @@ ${Prompts.contentRules(profile.filters)}
                         },
                     )
                 }
-                profile.lesson?.takeIf { it.charId == charId }?.let { bookWords(it.topic, parsed.words) }
+                profile.lesson?.takeIf { it.charId == charId }?.let { bookWords(it.topic, parsed.words, userText) }
                 // Feedback: one sound per reply, the most meaningful one wins.
                 val stageUp = Prompts.stageOf(newAffection) > Prompts.stageOf(oldAffection)
                 val stageDown = Prompts.stageOf(newAffection) < Prompts.stageOf(oldAffection)
@@ -1869,7 +1870,7 @@ ${Prompts.contentRules(profile.filters)}
                 val (loreBlock, given) = loreExcerpts(world, s, action)
                 val lib = if (data.settings.useLibrary && !action.startsWith("(")) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(action, s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
                 val spoken = app.velthar.game.Course.forTopic(s.learn).takeIf { s.learn.isNotBlank() }
-                val drill = spoken?.let { nextDrill(it, history) }
+                val planned = spoken?.let { nextDrill(it, history) }
                 val recall = if (action.startsWith("(")) "" else recallNote(history, s.summarizedCount, action, "Erzähler", header = "FRÜHER IN DIESER GESCHICHTE")
                 val myBag = profile.bag
                 val stateNow = s.state.copy(inventory = myBag)
@@ -1882,8 +1883,8 @@ ${Prompts.contentRules(profile.filters)}
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
-                    (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) + courseNote(s.learn, drill) else "") +
-                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
+                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
@@ -1895,7 +1896,8 @@ ${Prompts.contentRules(profile.filters)}
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
-                if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words)
+                if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words, action)
+                val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
                 drill?.let(::meet)
                 // XP with diminishing returns: practising the same skill turn after turn teaches less and less.
                 val recent = s.state.recentXp.takeLast(6)
@@ -2104,11 +2106,11 @@ ${Prompts.contentRules(profile.filters)}
 
     // ---------------------------------------------------------------- live lessons and language adventures (game/Lessons.kt)
     /** New words a reply taught: into the vocabulary, with coins and a word of praise. */
-    private fun bookWords(topic: String, reported: List<Pair<String, String>>) {
+    private fun bookWords(topic: String, reported: List<Pair<String, String>>, said: String) {
         // Sentences of the plan have their own card; reported as words they would come up twice.
         val l = app.velthar.game.Course.forTopic(topic)
         val own = l?.let { courseBook(it.code) }?.items.orEmpty().map { app.velthar.game.Course.plain(it.t, l!!.code) }
-        val words = if (l == null) reported else reported.filter { app.velthar.game.Course.plain(it.first, l.code) !in own }
+        val words = if (l == null) reported else if (!app.velthar.game.Course.asks(said)) emptyList() else reported.filter { app.velthar.game.Course.plain(it.first, l.code) !in own }
         if (words.isEmpty()) return
         val before = profile
         val (after, coins) = app.velthar.game.Lessons.learn(before, topic, words, today())
@@ -2131,9 +2133,9 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- the sentences behind a language lesson (game/Course.kt)
     fun courseBook(code: String) = app.velthar.game.Course.load(getApplication(), code)
     private fun courseTheme(l: app.velthar.game.Course.Language) = courseBook(l.code)?.let { app.velthar.game.Course.theme(app.velthar.game.Course.unit(profile, l.code, it).id) }
-    private fun courseNote(topic: String, drill: Drill?): String {
+    private fun courseNote(topic: String, drill: Drill?, said: String): String {
         val l = app.velthar.game.Course.forTopic(topic) ?: return ""
-        return app.velthar.game.Course.chatNote(profile, l, courseBook(l.code) ?: return "", drill)
+        return app.velthar.game.Course.chatNote(profile, l, courseBook(l.code) ?: return "", drill, said)
     }
     private fun nextDrill(l: app.velthar.game.Course.Language, history: List<ChatMessage>): Drill? = courseBook(l.code)?.let { b ->
         app.velthar.game.Course.nextDrill(profile, l, b, history.filter { it.role == "assistant" }.takeLast(2).asReversed().map { it.drill }, today())

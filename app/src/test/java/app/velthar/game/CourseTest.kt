@@ -140,19 +140,36 @@ class CourseTest {
         val f = Lessons.parseFix(raw.fix!!, "Ciao! Sono vent’anni.", "Italienisch")!!
         assertEquals("Ho vent'anni", f.right); assertEquals("Das Alter hat man.", f.why)
         assertEquals("a small model forgets the closing tag", "a → b", OutputParser.parse("Hallo.\n<fix>a → b").fix)
+        assertEquals("„soy“ ist sein.", Lessons.parseFix("Soy hambre → Tengo hambre = „soy“ ist sein.", "Soy hambre.", "Spanisch")!!.why)
         assertNull("made up", Lessons.parseFix(raw.fix!!, "Ciao, come stai?", "Italienisch"))
         assertNull("only punctuation", Lessons.parseFix("ciao → Ciao! = Satzzeichen", "ciao", "Italienisch"))
         assertNull(Lessons.parseFix("kein Pfeil", "kein Pfeil", "Italienisch"))
     }
 
+    /** From a talk with the real AI: it praised "Sono vent'anni" until the right sentence went along. */
+    @Test fun aSentenceCloseToACheckedOneIsCompared() {
+        val b = book("it")
+        assertEquals("Ho vent'anni.", Course.close(b, "it", "Sono vent’anni.").first().t)
+        assertTrue(Course.close(b, "it", "Io sono fame!").any { it.t == "Ho fame." })
+        assertTrue("right is right", Course.close(b, "it", "Ho vent'anni").isEmpty()); assertTrue(Course.close(b, "it", "Erzähl mir von dir").isEmpty())
+        assertTrue("PRÜFE ZUERST" in Course.chatNote(Profile(), it, b, null, "Sono vent'anni"))
+        assertTrue(Course.asks("Wie sagt man Tisch?") && !Course.asks("Und du?"))
+    }
+
+    @Test fun cardAndReplyBelongTogether() {
+        val b = book("it"); val k = Course.key("it", b.items[0])
+        assertTrue(Course.fits(b, Drill("it", k), "»Ciao, Tay!«")); assertFalse(Course.fits(b, Drill("it", k), "»Hallo, Tay!«"))
+        assertFalse("the answer slipped out", Course.fits(b, Drill("it", k, Drill.WRITE), "Sag ciao.")); assertTrue(Course.fits(b, Drill("it", k, Drill.PICK), "Ciao!"))
+    }
+
     @Test fun theTeacherIsToldWhatThisReplyIsAbout() {
         val b = book("it"); val i = b.units[2].items[0]; val k = Course.key("it", i)
         val meet = Course.chatNote(Profile(), it, b, Course.nextDrill(Profile(), it, b, emptyList(), 5))
-        assertTrue("Anfänger" in meet && "»${b.items[0].t}«" in meet && "einzige Neue" in meet)
-        assertTrue("Nichts Neues" in Course.chatNote(Profile(memory = mapOf(k to Memo(1, 5))), it, b, Drill("it", k, Drill.BUILD)))
-        assertTrue("nichts Neues" in Course.chatNote(Profile(), it, b, null))
+        assertTrue("»${b.items[0].t}«" in meet && "genau einmal" in meet)
+        assertTrue("NICHT hin" in Course.chatNote(Profile(memory = mapOf(k to Memo(1, 5))), it, b, Drill("it", k, Drill.BUILD)))
+        assertTrue("Gespräch weiter" in Course.chatNote(Profile(), it, b, null))
         val note = Lessons.note(Lesson("c", "Italienisch"), emptyList(), "Mirelle", Filters())
-        assertTrue("<fix>" in note && "LEHRPLAN" in note && "1–2 neue" !in note)
+        assertTrue("<fix>" in note && "Aussprache" in note && "1–2 neue" !in note)
         assertTrue("a language without a plan is taught as before", "1–2 neue" in Lessons.note(Lesson("c", "Türkisch"), emptyList(), "Mirelle", Filters()))
         assertFalse("<fix>" in Lessons.note(Lesson("c", "Kochen"), emptyList(), "Mirelle", Filters()))
     }

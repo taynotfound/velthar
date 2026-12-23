@@ -21,6 +21,7 @@ Backend for the app, running on the panel as server **velthar-api** (node *black
       -d '{"title":"…","author":"…","tags":["…"],"license":"…","text":"…"}' https://velthar-api.taymaerz.de/v1/admin/library
     curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" https://velthar-api.taymaerz.de/v1/admin/library/<id>
     ```
+  - Books tagged `sprachkurs` are language textbooks. Automatic chat searches (`strict`) skip them; lessons ask for them by tag (`lehrbuch-italienisch`, …). `tools/books/shelf.json` lists them, `tools/books/shelf.js` builds the files for `data/library/` (upload, then restart).
 - **Community characters** – publish, list (`sort=hot|top|new`, `q=`, `mature=1`), get, portrait, like, report, delete (owner or admin).
   - Hard limits checked by rule first (minors, school settings, coercion) – no setting changes them.
   - Then an AI check (real persons, hate, spam, …). With a verdict "ok" it goes live; without AI it waits for an admin.
@@ -77,7 +78,7 @@ Open `https://velthar-api.taymaerz.de/admin` and paste `ADMIN_TOKEN` (owner) or 
 - **Audit log:** every staff and automod action, searchable. Data is in `data/multiplayer.json`.
 
 ## Deploying a change
-Upload `server.js`, `multiplayer.js` and `admin.html` (panel file manager or the client API `files/write`) and restart. Data lives in `data/` (characters.json, portraits/) – keep it in backups.
+Upload `server.js`, `library.js`, `multiplayer.js` and `admin.html` (panel file manager or the client API `files/write`) and restart. Data lives in `data/` (characters.json, portraits/) – keep it in backups.
 
 ## Tests
 `npm test` – runs the real server against a mock OpenRouter.

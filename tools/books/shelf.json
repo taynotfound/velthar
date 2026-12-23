@@ -1,0 +1,27 @@
+{
+ "_": "The language shelf of the library. Only authors who died more than 70 years ago (Project Gutenberg) or CC BY-SA (Wikibooks). Tag 'sprachkurs' keeps these books out of ordinary chats (server/library.js), 'lehrbuch-<language>' is what a lesson searches.",
+ "gutenberg": [
+  {"id": 54943, "lang": "en", "title": "How to Teach a Foreign Language", "author": "Otto Jespersen", "year": "1904", "tags": ["sprachkurs", "lehrmethode", "didaktik"], "summary": "Der Klassiker der Reformmethode: ganze Sätze statt Wortlisten, Lautbild zuerst, Grammatik aus Beispielen entdecken."},
+  {"id": 46961, "lang": "en", "title": "The Principles of Language-Study", "author": "Harold E. Palmer", "year": "1921", "tags": ["sprachkurs", "lehrmethode", "didaktik"], "summary": "Wie Menschen Sprachen lernen: Gewohnheit, Reihenfolge, Genauigkeit, Interesse. Grundlage vieler späterer Methoden."},
+  {"id": 24072, "lang": "it", "title": "First Italian Readings", "author": "Benjamin Lester Bowen (Hrsg.)", "year": "1896", "tags": ["sprachkurs", "lehrbuch-italienisch", "lesebuch"], "summary": "Leichte italienische Lesestücke, darunter Collodis Gestiefelter Kater, mit englischen Anmerkungen und Wörterverzeichnis."},
+  {"id": 15353, "lang": "es", "title": "A First Spanish Reader", "author": "Erwin W. Roessler, Alfred Remy", "year": "1920", "tags": ["sprachkurs", "lehrbuch-spanisch", "lesebuch"], "summary": "Kurze spanische Texte für Anfänger: Schule, Familie, Fabeln, Gedichte; mit Fragen und Wörterverzeichnis."},
+  {"id": 59238, "lang": "en", "title": "An Easy Introduction to Spanish Conversation", "author": "Mariano Velázquez de la Cadena", "year": "1863", "tags": ["sprachkurs", "lehrbuch-spanisch", "gespräch"], "summary": "Spanische Alltagsgespräche mit englischer Übersetzung: Begrüßung, Essen, Reisen, Einkaufen."},
+  {"id": 48011, "lang": "fr", "title": "Le Premier Livre", "author": "Albert A. Méras, Baptiste Méras", "year": "1915", "tags": ["sprachkurs", "lehrbuch-französisch", "lesebuch"], "summary": "Erstes Französischbuch rund um „Sans Famille“: kurze Kapitel mit Grammatik, Fragen und Übungen."},
+  {"id": 48130, "lang": "en", "title": "French Idioms and Proverbs", "author": "de V. Payen-Payne", "year": "1900", "tags": ["sprachkurs", "lehrbuch-französisch", "redewendungen"], "summary": "Französische Redewendungen und Sprichwörter mit englischer Erklärung."},
+  {"id": 60052, "lang": "fr", "title": "Comment on prononce le français", "author": "Philippe Martinon", "year": "1913", "tags": ["sprachkurs", "lehrbuch-französisch", "aussprache"], "summary": "Vollständige Lehre der französischen Aussprache, auf Französisch."},
+  {"id": 45814, "lang": "en", "title": "An Advanced English Grammar with Exercises", "author": "George Lyman Kittredge, Frank Edgar Farley", "year": "1913", "tags": ["sprachkurs", "lehrbuch-englisch", "grammatik"], "summary": "Gründliche englische Grammatik mit Beispielen und Übungen."}
+ ],
+ "wikibooks": [
+  {"wiki": "de", "book": "Italienisch", "title": "Italienisch (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-italienisch", "grammatik"], "summary": "Italienisch-Lehrbuch auf Deutsch: Aussprache, Grammatik, Redewendungen."},
+  {"wiki": "de", "book": "Spanisch", "title": "Spanisch (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-spanisch", "grammatik"], "summary": "Spanisch-Lehrbuch auf Deutsch: Aussprache, Pronomen, Satzbau, Zeiten, Wortschatz."},
+  {"wiki": "de", "book": "Französisch", "title": "Französisch (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-französisch", "grammatik"], "summary": "Französisch-Lehrbuch auf Deutsch: Aussprache, Lektionen, Zeiten."},
+  {"wiki": "de", "book": "Englisch", "title": "Englisch (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-englisch", "grammatik"], "summary": "Englisch-Lehrbuch auf Deutsch: Lektionen, Grammatik, Wortschatz, Lautschrift."},
+  {"wiki": "de", "book": "Russisch", "title": "Russisch (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-russisch", "grammatik"], "summary": "Russisch-Lehrbuch auf Deutsch: Alphabet, Lektionen, Fälle, Verben."},
+  {"wiki": "de", "book": "Japanisch", "title": "Japanisch (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-japanisch", "grammatik"], "summary": "Japanisch-Lehrbuch auf Deutsch: Schrift, Lektionen, Partikeln, Zahlwörter."},
+  {"wiki": "en", "book": "Italian", "title": "Italian (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-italienisch", "grammatik"], "summary": "Italian course in English: lessons, pronunciation, grammar, vocabulary."},
+  {"wiki": "en", "book": "Spanish", "title": "Spanish (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-spanisch", "grammatik"], "summary": "Spanish course in English: lessons, grammar, vocabulary."},
+  {"wiki": "en", "book": "Russian", "title": "Russian (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-russisch", "grammatik"], "summary": "Russian course in English: lessons, cases, verbs, vocabulary."},
+  {"wiki": "en", "book": "Japanese", "title": "Japanese (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-japanisch", "grammatik"], "summary": "Japanese course in English: kana, lessons, particles, verbs, vocabulary."},
+  {"wiki": "en", "book": "German", "title": "German (Wikibooks)", "tags": ["sprachkurs", "lehrbuch-deutsch", "grammatik"], "summary": "German course in English: lessons, grammar, vocabulary."}
+ ]
+}

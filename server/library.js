@@ -138,6 +138,7 @@ function createLibrary(dataDir) {
     for (const [n, s] of [...score].sort((a, b) => b[1] - a[1])) {
       const b = pBook[n], id = b.id;
       if (strict && (terms.length < 2 ? s < 5 : hits.get(n) < 2 && s < 3.5)) continue;   // a weak single shared word is chance, not a topic
+      if (strict && !tag && !book && b.tags.includes('sprachkurs')) continue;   // "Guten Tag, wie geht es dir?" must not pull exercises into a chat; lessons ask by tag
       if ((book && id !== book) || (tag && !b.tags.includes(tag)) || (lang && b.lang !== lang)) continue;
       if ((perBook.get(id) || 0) >= 2) continue;
       perBook.set(id, (perBook.get(id) || 0) + 1);

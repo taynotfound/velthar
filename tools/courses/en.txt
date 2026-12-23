@@ -1,0 +1,80 @@
+# hello
+Hello!|Hallo||Hallo!|
+Good morning.|Guten Morgen||Guten Morgen.|
+How are you?|Wie bist du||Wie geht es dir?|
+I'm fine, thank you.|Ich-bin gut danke dir||Mir geht es gut, danke.|
+Nice to meet you.|Nett zu treffen dich||Schön, dich kennenzulernen.|
+Thank you very much.|Danke dir sehr viel||Vielen Dank.|
+You're welcome.|Du-bist willkommen||Gern geschehen.|
+See you tomorrow!|Sehe dich morgen||Bis morgen!|
+! „You“ ist du, ihr und Sie zugleich. „How are you?“ ist oft nur ein Gruß: Ein kurzes „I’m fine“ genügt.|
+# me
+What's your name?|Was-ist dein Name||Wie heißt du?|
+My name is Tom.|Mein Name ist Tom||Ich heiße Tom.|
+Where are you from?|Wo bist du von||Woher kommst du?|
+I'm from Berlin.|Ich-bin von Berlin||Ich bin aus Berlin.|
+How old are you?|Wie alt bist du||Wie alt bist du?|
+Where do you live?|Wo tust du leben||Wo wohnst du?|
+What do you do?|Was tust du tun||Was machst du beruflich?|
+I'm learning English.|Ich-bin lernend Englisch||Ich lerne Englisch.|
+! Fragen brauchen meist ein „do“ als Helfer: „Where do you live?“ Bei „are“ und „is“ fällt es weg: „Where are you from?“|
+# food
+I'm hungry.|Ich-bin hungrig||Ich habe Hunger.|
+I'm thirsty.|Ich-bin durstig||Ich habe Durst.|
+What would you like to drink?|Was würdest du mögen zu trinken||Was möchtest du trinken?|
+I'd like a glass of water.|Ich-würde mögen ein Glas von Wasser||Ich möchte ein Glas Wasser.|
+Would you like some tea?|Würdest du mögen etwas Tee||Möchtest du Tee?|
+I don't eat meat.|Ich tue-nicht essen Fleisch||Ich esse kein Fleisch.|
+It's delicious.|Es-ist köstlich||Es ist köstlich.|
+The bill, please.|Die Rechnung bitte||Die Rechnung, bitte.|
+! „I’d like“ (I would like) ist das höfliche „ich möchte“. „I want“ klingt im Café nach Befehl. „Become“ heißt übrigens „werden“, nicht „bekommen“.|
+# way
+Excuse me.|Entschuldige mich||Entschuldigung.|
+I'm lost.|Ich-bin verloren||Ich habe mich verlaufen.|
+Can you help me?|Kannst du helfen mir||Kannst du mir helfen?|
+Where is the station?|Wo ist der Bahnhof||Wo ist der Bahnhof?|
+Is it far from here?|Ist es weit von hier||Ist es weit von hier?|
+Go straight ahead.|Geh gerade voraus||Geh geradeaus.|
+Turn right.|Dreh rechts||Bieg rechts ab.|
+It's near here.|Es-ist nah hier||Es ist hier in der Nähe.|
+! „Excuse me“ sagst du vorher, wenn du jemanden ansprichst, „I’m sorry“ nachher, wenn dir etwas leidtut.|
+# time
+What time is it?|Welche Zeit ist es||Wie spät ist es?|
+It's three o'clock.|Es-ist drei der-Uhr||Es ist drei Uhr.|
+It's late.|Es-ist spät||Es ist spät.|
+Today is Monday.|Heute ist Montag||Heute ist Montag.|
+What time does the train leave?|Welche Zeit tut der Zug abfahren||Wann fährt der Zug ab?|
+I don't have time.|Ich tue-nicht haben Zeit||Ich habe keine Zeit.|
+Wait a moment.|Warte einen Moment||Warte einen Moment.|
+I'll be back soon.|Ich-werde sein zurück bald||Ich bin bald zurück.|
+! Bei he, she, it wird aus „do“ ein „does“: „Does the train leave?“ Das s sitzt dann im Helfer, nicht mehr im Verb.|
+# shop
+What are you looking for?|Was bist du schauend nach||Was suchst du?|
+What is this?|Was ist dies||Was ist das?|
+I like this one.|Ich mag dieses eine||Das hier gefällt mir.|
+How much is it?|Wie viel ist es||Wie viel kostet es?|
+It's too expensive.|Es-ist zu teuer||Es ist zu teuer.|
+It's too big.|Es-ist zu groß||Es ist zu groß.|
+Can I pay by credit card?|Kann ich zahlen per Kredit Karte||Kann ich mit Kreditkarte zahlen?|
+I'll take it.|Ich-werde nehmen es||Ich nehme es.|
+! Entscheidest du dich gerade eben, nimm „I’ll“: „I’ll take it.“ Das „one“ steht für das Ding, das ihr beide seht.|
+# feel
+I'm happy.|Ich-bin glücklich||Ich bin glücklich.|
+I'm scared.|Ich-bin verängstigt||Ich habe Angst.|
+I'm sorry.|Ich-bin betrübt||Es tut mir leid.|
+Don't worry.|Tu-nicht sorgen||Mach dir keine Sorgen.|
+You're right.|Du-bist richtig||Du hast recht.|
+I like you.|Ich mag dich||Ich mag dich.|
+I miss you.|Ich vermisse dich||Ich vermisse dich.|
+I'm in love.|Ich-bin in Liebe||Ich bin verliebt.|
+! Viele Gefühle „hat“ man im Deutschen, im Englischen „ist“ man sie: I’m hungry, I’m scared, you’re right.|
+# past
+I slept well.|Ich schlief gut||Ich habe gut geschlafen.|
+What did you do yesterday?|Was tatest du tun gestern||Was hast du gestern gemacht?|
+I went to the cinema.|Ich ging zu dem Kino||Ich bin ins Kino gegangen.|
+I ate too much.|Ich aß zu viel||Ich habe zu viel gegessen.|
+I forgot.|Ich vergaß||Ich habe es vergessen.|
+What do you want to do?|Was tust du wollen zu tun||Was willst du machen?|
+I have to go.|Ich habe zu gehen||Ich muss gehen.|
+Let's go!|Lass-uns gehen||Gehen wir!|
+! Steht „gestern“ dabei, nimm die einfache Vergangenheit: „I ate“, nicht „I have eaten“. In der Frage trägt „did“ die Vergangenheit.|

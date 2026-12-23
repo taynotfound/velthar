@@ -69,6 +69,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 ### Alltag in der App
 - **Startbildschirm:** Begrüßung, Münzen, Freinachrichten, Level, Serie, „Weitermachen“, aufgeploppte Gruppen, Tagesfragen. Eule **Pip** erklärt alles, was du antippst.
 - **Tagesfragen** (+20 Münzen): eine über dich, eine zur Spielwelt. Jeden zweiten Tag ist die erste eine noch offene Profilfrage, deshalb braucht der erste Start nur 8 kurze Seiten. Antworten fließen in alle Figuren ein.
+- **Sprachen lernen im Gespräch:** Einem Begleiter „Bring mir Italienisch bei“ schreiben (auch Englisch, Spanisch, Französisch, Russisch, Japanisch; auf Englisch auch Deutsch). Er webt echte Sätze aus [Tatoeba](https://tatoeba.org) in eure Szene, darunter steht die Wort-für-Wort-Übersetzung nach Vera F. Birkenbihl. Jeder Satz kommt zurück, kurz bevor man ihn vergisst; Fehler werden verbessert.
 - **Münzen:** 40 Freinachrichten pro Tag, danach 2 Münzen pro Nachricht. Münzen gibt es fürs Einloggen, für Serien, Tagesfragen, Lerneinheiten und Geschenke von Begleitern. Echtes Geld gibt es nicht.
 - **Mehrere Spielstände** (Profil → Spielstände; Löschen fragt nach), PIN-Sperre, Deutsch/Englisch, Wecker mit Begleiter-Stimme.
 
@@ -147,6 +148,7 @@ app/src/main/java/app/velthar/
 ├── game/                Life (Tagesablauf & Karte), Bonds (Freundschaften), Away, Skills, Dorf-Generator, Moral
 ├── notify/              WorkManager-Jobs, Wecker, Benachrichtigungen
 └── ui/                  Compose-Screens (Home, Companion, Story, LifeMap, Chronicle …); Theme.kt + World.kt = Farben, Schrift, gemeinsame Bausteine
+tools/                   Sprachkurse und Lehrbücher bauen (Quellen, Prüfung gegen Tatoeba)
 server/                  Velthar-API (Node 22): KI-Proxy, Bibliothek, Community, Updates, Telegram-Bibliotheksbot
 ```
 

@@ -40,6 +40,23 @@ object Library {
             "${VeltharApi.V1}/library/search?q=${enc(q.take(400))}&limit=$limit&strict=${if (strict) 1 else 0}" + (if (book.isNotBlank()) "&book=${enc(book)}" else ""), timeout = 6_000).decodeToString()).results
     }
 
+    /** Textbook passages for a theme of the course: in the player's own language if there is such a book, else whatever explains it. */
+    suspend fun textbook(l: app.velthar.game.Course.Language, theme: app.velthar.game.Course.Theme, limit: Int = 4): List<Hit> = withContext(Dispatchers.IO) {
+        fun get(lang: String) = json.decodeFromString(Hits.serializer(), VeltharApi.request("GET",
+            "${VeltharApi.V1}/library/search?q=${enc(theme.search)}&limit=$limit&strict=0&tag=${enc("lehrbuch-" + l.de.lowercase())}&lang=$lang", timeout = 6_000).decodeToString()).results
+        // An older server ignores the tag it doesn't know; nothing found is simply nothing shown.
+        get(if (app.velthar.data.Lang.en) "en" else "de").ifEmpty { get("en") }
+    }
+    private val lessonNotes = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** The same for the teaching companion; asked once per theme, never slower than ~2.5 s. */
+    suspend fun lessonNote(l: app.velthar.game.Course.Language, theme: app.velthar.game.Course.Theme): String {
+        val key = "${l.code}|${theme.id}|${app.velthar.data.Lang.en}"
+        lessonNotes[key]?.let { return it }
+        val hits = withTimeoutOrNull(2_500) { runCatching { textbook(l, theme, 2) }.getOrNull() } ?: return ""
+        return (if (hits.isEmpty()) "" else " | AUS DEM LEHRBUCH (${l.de}; damit stimmt, was du beibringst – nicht vorlesen, keine Regeln aufsagen): " +
+            hits.joinToString(" ‖ ") { h -> "„${h.title}“, ${h.heading}: " + h.text.replace("\n", " ").take(500) }).also { lessonNotes[key] = it }
+    }
+
     suspend fun read(book: String, from: Int, count: Int = 3): List<Passage> = withContext(Dispatchers.IO) {
         json.decodeFromString(Passages.serializer(), VeltharApi.request("GET", "${VeltharApi.V1}/library/books/${enc(book)}/$from?count=$count", timeout = 10_000).decodeToString()).passages
     }

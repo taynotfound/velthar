@@ -328,7 +328,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
                     MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
                         onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
-                        onLongPress = { menuFor = i }, song = vm.song(m.song))
+                        onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { DrillCard(vm, m) })
                 }
                 if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
                 else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }
@@ -349,7 +349,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 
 @Composable
 fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null,
-                  onReroll: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, song: app.velthar.data.Song? = null) {
+                  onReroll: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, song: app.velthar.data.Song? = null, drill: @Composable () -> Unit = {}) {
     if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
@@ -409,6 +409,8 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                 AffectionChip(m.affection)
             }
             song?.let { SongCard(it, Modifier.padding(top = 6.dp)) }
+            m.fix?.let { FixCard(it) }
+            drill()
             ItemChanges(m, them?.let(::shortName))
             BondChanges(m.bond)
             TurnChips(m)

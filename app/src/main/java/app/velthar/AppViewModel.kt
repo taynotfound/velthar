@@ -1342,6 +1342,12 @@ ${Prompts.contentRules(profile.filters)}
     fun sendToCompanion(charId: String, text: String) {
         val c = character(charId) ?: return
         if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage())) return
+        // "Bring mir Italienisch bei": from this message on they do.
+        app.velthar.game.Course.wish(text)?.takeIf { l -> c.kindOf != Kind.PET && profile.lesson?.let { it.charId == charId && app.velthar.game.Course.forTopic(it.topic) == l } != true }?.let { l ->
+            updateProfile { it.copy(lesson = Lesson(charId, l.name, it.lesson?.tone ?: app.velthar.game.Lessons.FRIENDLY)) }
+        }
+        // Whoever you say it to: a sentence used in a conversation is a sentence remembered.
+        profile.lesson?.let { usedInTalk(it.topic, text, chatFor(charId).messages.lastOrNull { m -> m.role == "assistant" }) }
         val chat = chatFor(charId)
         val history = chat.messages + ChatMessage("user", text)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
@@ -1434,7 +1440,11 @@ ${Prompts.contentRules(profile.filters)}
             run {
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val (pause, pauseAt) = lifePause(c, history, nudge != null)
-                val lib = if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
+                val taught = profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Course.forTopic(it.topic) }
+                // In a language lesson the textbooks speak, not the novels.
+                val lib = if (data.settings.useLibrary && taught != null) courseTheme(taught)?.let { app.velthar.ai.Library.lessonNote(taught, it) }.orEmpty()
+                    else if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
+                val drill = taught?.let { nextDrill(it, history) }
                 val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
                 val drama = if (nudge == null) app.velthar.game.Bonds.drama(c, userText, recentPlayerMessages()) else ""
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
@@ -1442,7 +1452,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) + courseNote(it.topic, drill) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1470,9 +1480,11 @@ ${Prompts.contentRules(profile.filters)}
                 val known = character(charId)?.milestones.orEmpty()
                 val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
                 val song = songFrom(c, parsed, userText)
-                val all = history + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
+                val all = history.answered(chatFor(charId).messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
                     gained = gained, lost = after?.let { Items.removed(before, it) }.orEmpty(),
-                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id)
+                    fix = parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
+                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill)
+                drill?.let(::meet)
                 // Where items came from, so gifts carry their story.
                 val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
                 val first = c.name.substringBefore(' ')
@@ -1837,8 +1849,9 @@ ${Prompts.contentRules(profile.filters)}
         else tr("(Starte die erste Szene.)", "(Start the first scene.)")
 
     fun storyAction(storyId: String, action: String, charge: Boolean = true) {
+        if (isWaiting("story:$storyId") || story(storyId) == null || (charge && !isSafety(action) && !spendMessage())) return
+        story(storyId)?.takeIf { it.learn.isNotBlank() }?.let { usedInTalk(it.learn, action, it.messages.lastOrNull { m -> m.role == "assistant" }) }
         val s = story(storyId) ?: return
-        if (isWaiting("story:$storyId") || (charge && !isSafety(action) && !spendMessage())) return
         val history = s.messages + ChatMessage("user", action)
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.
@@ -1855,6 +1868,8 @@ ${Prompts.contentRules(profile.filters)}
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
                 val (loreBlock, given) = loreExcerpts(world, s, action)
                 val lib = if (data.settings.useLibrary && !action.startsWith("(")) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(action, s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
+                val spoken = app.velthar.game.Course.forTopic(s.learn).takeIf { s.learn.isNotBlank() }
+                val drill = spoken?.let { nextDrill(it, history) }
                 val recall = if (action.startsWith("(")) "" else recallNote(history, s.summarizedCount, action, "Erzähler", header = "FRÜHER IN DIESER GESCHICHTE")
                 val myBag = profile.bag
                 val stateNow = s.state.copy(inventory = myBag)
@@ -1867,7 +1882,7 @@ ${Prompts.contentRules(profile.filters)}
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
-                    (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
+                    (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) + courseNote(s.learn, drill) else "") +
                     Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
@@ -1881,6 +1896,7 @@ ${Prompts.contentRules(profile.filters)}
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words)
+                drill?.let(::meet)
                 // XP with diminishing returns: practising the same skill turn after turn teaches less and less.
                 val recent = s.state.recentXp.takeLast(6)
                 val (granted, stale) = Skills.damp(parsed.xp, recent)
@@ -1902,10 +1918,11 @@ ${Prompts.contentRules(profile.filters)}
                 val bagGained = Items.added(myBag, newBag); val bagLost = Items.removed(myBag, newBag)
                 val cur = story(storyId) ?: return@aiLaunch
                 saveStory(cur.copy(
-                    messages = history + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost,
+                    messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost,
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
-                        milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id),
+                        milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,
+                        fix = parsed.fix?.takeIf { spoken != null }?.let { app.velthar.game.Lessons.parseFix(it, action, s.learn) }),
                     options = parsed.options.take(4),
                     state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
                 ))
@@ -2087,7 +2104,11 @@ ${Prompts.contentRules(profile.filters)}
 
     // ---------------------------------------------------------------- live lessons and language adventures (game/Lessons.kt)
     /** New words a reply taught: into the vocabulary, with coins and a word of praise. */
-    private fun bookWords(topic: String, words: List<Pair<String, String>>) {
+    private fun bookWords(topic: String, reported: List<Pair<String, String>>) {
+        // Sentences of the plan have their own card; reported as words they would come up twice.
+        val l = app.velthar.game.Course.forTopic(topic)
+        val own = l?.let { courseBook(it.code) }?.items.orEmpty().map { app.velthar.game.Course.plain(it.t, l!!.code) }
+        val words = if (l == null) reported else reported.filter { app.velthar.game.Course.plain(it.first, l.code) !in own }
         if (words.isEmpty()) return
         val before = profile
         val (after, coins) = app.velthar.game.Lessons.learn(before, topic, words, today())
@@ -2106,6 +2127,53 @@ ${Prompts.contentRules(profile.filters)}
             replyAsCompanion(c, chatFor(charId).messages, "", nudge = ChatMessage("user", "(Der Spieler möchte jetzt mit dir $t lernen. Fang in eurer Szene damit an, ohne es wie eine Schulstunde anzukündigen.)"))
     }
     fun endLesson() = updateProfile { it.copy(lesson = null) }
+
+    // ---------------------------------------------------------------- the sentences behind a language lesson (game/Course.kt)
+    fun courseBook(code: String) = app.velthar.game.Course.load(getApplication(), code)
+    private fun courseTheme(l: app.velthar.game.Course.Language) = courseBook(l.code)?.let { app.velthar.game.Course.theme(app.velthar.game.Course.unit(profile, l.code, it).id) }
+    private fun courseNote(topic: String, drill: Drill?): String {
+        val l = app.velthar.game.Course.forTopic(topic) ?: return ""
+        return app.velthar.game.Course.chatNote(profile, l, courseBook(l.code) ?: return "", drill)
+    }
+    private fun nextDrill(l: app.velthar.game.Course.Language, history: List<ChatMessage>): Drill? = courseBook(l.code)?.let { b ->
+        app.velthar.game.Course.nextDrill(profile, l, b, history.filter { it.role == "assistant" }.takeLast(2).asReversed().map { it.drill }, today())
+    }
+    /** A sentence just met is asked for the first time a reply or two later. */
+    private fun meet(d: Drill) { if (d.kind == Drill.MEET) updateProfile { p -> if (d.key in p.memory) p else p.copy(memory = p.memory + (d.key to Memo(0, today()))) } }
+
+    /** Cards answered while the reply was still being written keep their answer. */
+    private fun List<ChatMessage>.answered(now: List<ChatMessage>) = now.filter { it.drill?.right != null }.associateBy { it.time }.let { a -> if (a.isEmpty()) this else map { m -> a[m.time]?.let { m.copy(drill = it.drill) } ?: m } }
+
+    /** The card under [m] is answered: once, wherever the message lives. */
+    fun answerDrill(m: ChatMessage, right: Boolean) {
+        val d = m.drill?.takeIf { it.right == null } ?: return
+        fun List<ChatMessage>.settled() = map { if (it.time == m.time && it.drill?.key == d.key && it.drill.right == null) it.copy(drill = d.copy(right = right)) else it }
+        if (profile.chats.none { it.messages.settled() != it.messages } && profile.stories.none { it.messages.settled() != it.messages }) return
+        updateProfile { p -> p.copy(chats = p.chats.map { it.copy(messages = it.messages.settled()) }, stories = p.stories.map { it.copy(messages = it.messages.settled()) }) }
+        remembered(listOf(d.key), right)
+    }
+    private fun remembered(keys: Collection<String>, right: Boolean) {
+        var coins = 0
+        updateProfile { p -> coins = 0; keys.fold(p) { q, k -> app.velthar.game.Course.book(q, k, right, today()).let { (r, c) -> coins += c; r } } }
+        if (!right) sfx(Sfx.COOLER)
+        else if (coins > 0) celebrate("🧠", keys.joinToString { it.substringAfterLast('|') } + tr(" · +$coins Münzen", " · +$coins coins"), Sfx.COIN)
+        else sfx(Sfx.WARMER)
+    }
+    /** What the player says counts: it answers the open card of the [last] reply, and any other sentence that was due. */
+    private fun usedInTalk(topic: String, text: String, last: ChatMessage?) {
+        val l = app.velthar.game.Course.forTopic(topic) ?: return
+        val hits = app.velthar.game.Course.used(profile, l, text, today())
+        val d = last?.drill?.takeIf { it.right == null && it.kind != Drill.MEET }
+        val said = d != null && (d.key in hits || app.velthar.game.Course.mark(text, app.velthar.game.Course.answers(courseBook(d.lang), d), d.lang) != app.velthar.game.Course.Mark.WRONG)
+        if (said) answerDrill(last!!, true)
+        (hits - setOfNotNull(d?.key?.takeIf { said })).takeIf { it.isNotEmpty() }?.let { remembered(it, true) }
+    }
+    fun sayForeign(text: String, l: app.velthar.game.Course.Language, slow: Boolean = false) {
+        if (app.velthar.ai.Speech.isReading(text)) { app.velthar.ai.Speech.stop(); return }
+        app.velthar.ai.Speech.stop()
+        app.velthar.ai.Voice.init(getApplication())
+        app.velthar.ai.Voice.speakIn(text, java.util.Locale.forLanguageTag(l.locale), l.name, slow) { msg -> viewModelScope.launch { error = msg } }
+    }
     val learnedToday: Boolean get() = profile.learnDay == today()
     /** Days in a row with something learned; a streak that broke shows as none. */
     val learnStreakNow: Int get() = if (profile.learnDay >= today() - 1) profile.learnStreak else 0

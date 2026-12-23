@@ -1,0 +1,80 @@
+# hello
+¡Hola!|Hallo|Hello|Hallo!|Hello!
+Buenos días.|Gute Tage|Good days|Guten Morgen.|Good morning.
+¿Cómo estás?|Wie bist-du|How are-you|Wie geht es dir?|How are you?
+Estoy bien, gracias.|Ich-bin gut danke|I-am well thanks|Mir geht es gut, danke.|I'm fine, thank you.
+¿Y tú?|Und du|And you|Und du?|And you?
+Mucho gusto.|Viel Vergnügen|Much pleasure|Freut mich.|Nice to meet you.
+Muchas gracias.|Viele Danke|Many thanks|Vielen Dank.|Thank you very much.
+¡Hasta mañana!|Bis morgen|Until tomorrow|Bis morgen!|See you tomorrow!
+! Spanisch hat zwei Wörter für „sein“: „estoy“ für den Zustand gerade jetzt (mir geht es gut), „soy“ für das, was du bist.|Spanish has two words for "to be": "estoy" for how you are right now, "soy" for what you are.
+# me
+¿Cómo te llamas?|Wie dich nennst-du|How yourself you-call|Wie heißt du?|What's your name?
+Me llamo Tom.|Mich nenne-ich Tom|Myself I-call Tom|Ich heiße Tom.|My name is Tom.
+¿De dónde eres?|Von wo bist-du|Of where are-you|Woher kommst du?|Where are you from?
+¿Dónde vives?|Wo lebst-du|Where live-you|Wo wohnst du?|Where do you live?
+Vivo en Madrid.|Ich-lebe in Madrid|I-live in Madrid|Ich wohne in Madrid.|I live in Madrid.
+Soy estudiante.|Ich-bin Student|I-am student|Ich bin Student.|I'm a student.
+Hablo un poco de español.|Ich-spreche ein wenig von Spanisch|I-speak a little of Spanish|Ich spreche ein bisschen Spanisch.|I speak a little Spanish.
+Tengo un gato.|Ich-habe einen Kater|I-have a cat|Ich habe eine Katze.|I have a cat.
+! „Ich“ (yo) lässt man meist weg, die Endung verrät es: „vivo“ – ich lebe, „vives“ – du lebst.|"I" (yo) is usually left out, the ending tells: "vivo" – I live, "vives" – you live.
+# food
+Tengo hambre.|Ich-habe Hunger|I-have hunger|Ich habe Hunger.|I'm hungry.
+Quiero un café.|Ich-will einen Kaffee|I-want a coffee|Ich möchte einen Kaffee.|I want a coffee.
+Me gusta el chocolate.|Mir gefällt die Schokolade|To-me pleases the chocolate|Ich mag Schokolade.|I like chocolate.
+No como carne.|Nicht esse-ich Fleisch|Not I-eat meat|Ich esse kein Fleisch.|I don't eat meat.
+Me gusta el café.|Mir gefällt der Kaffee|To-me pleases the coffee|Ich mag Kaffee.|I like coffee.
+¡Buen provecho!|Guten Nutzen|Good benefit|Guten Appetit!|Enjoy your meal!
+Está delicioso.|Es-ist köstlich|It-is delicious|Es ist köstlich.|It's delicious.
+La cuenta, por favor.|Die Rechnung für Gefallen|The bill for favour|Die Rechnung, bitte.|The bill, please.
+! Was du magst, gefällt dir: „Me gusta el café“ – mir gefällt der Kaffee. Der Kaffee ist der Handelnde, nicht du.|What you like pleases you: "Me gusta el café" – to me pleases the coffee. The coffee does the acting, not you.
+# way
+¿Me puedes ayudar?|Mir kannst-du helfen|Me can-you help|Kannst du mir helfen?|Can you help me?
+¿Dónde está la estación?|Wo ist der Bahnhof|Where is the station|Wo ist der Bahnhof?|Where is the station?
+¿Está lejos de aquí?|Ist-es weit von hier|Is-it far from here|Ist es weit von hier?|Is it far from here?
+Está cerca.|Es-ist nah|It-is near|Es ist in der Nähe.|It's nearby.
+Gira a la derecha.|Dreh nach der Rechten|Turn to the right|Bieg rechts ab.|Turn right.
+Gira a la izquierda.|Dreh nach der Linken|Turn to the left|Bieg links ab.|Turn left.
+¿Dónde está el hospital?|Wo ist das Krankenhaus|Where is the hospital|Wo ist das Krankenhaus?|Where is the hospital?
+No lo sé.|Nicht es weiß-ich|Not it I-know|Ich weiß es nicht.|I don't know.
+! Orte stehen immer mit „está“, auch wenn sich ein Bahnhof nie bewegt. Die kleinen Wörter (me, lo) stehen vor dem Verb.|Places always take "está", even though a station never moves. The little words (me, lo) stand before the verb.
+# time
+¿Qué hora es?|Welche Stunde ist|What hour is|Wie spät ist es?|What time is it?
+Son las tres.|Sind die drei|Are the three|Es ist drei Uhr.|It's three o'clock.
+Es tarde.|Es-ist spät|It-is late|Es ist spät.|It's late.
+¿Qué día es hoy?|Welcher Tag ist heute|What day is today|Welcher Tag ist heute?|What day is it today?
+Mañana es domingo.|Morgen ist Sonntag|Tomorrow is Sunday|Morgen ist Sonntag.|Tomorrow is Sunday.
+Llego tarde.|Ich-komme-an spät|I-arrive late|Ich komme zu spät.|I'm late.
+Espera un momento.|Warte einen Moment|Wait a moment|Warte einen Moment.|Wait a moment.
+Nos vemos mañana.|Uns sehen-wir morgen|Each-other we-see tomorrow|Wir sehen uns morgen.|See you tomorrow.
+! Ab zwei Uhr zählt man in der Mehrzahl: „Son las tres“. Nur ein Uhr ist Einzahl: „Es la una“.|From two o'clock on, times are plural: "Son las tres". Only one o'clock is singular: "Es la una".
+# shop
+¿Qué es esto?|Was ist dieses|What is this|Was ist das?|What is this?
+¿Cuánto cuesta?|Wie-viel kostet-es|How-much costs-it|Wie viel kostet es?|How much does it cost?
+Es demasiado caro.|Es-ist zu teuer|It-is too expensive|Es ist zu teuer.|It's too expensive.
+Es muy barato.|Es-ist sehr billig|It-is very cheap|Es ist sehr billig.|It's very cheap.
+¿De qué color es?|Von welcher Farbe ist-es|Of what colour is-it|Welche Farbe hat es?|What colour is it?
+Es demasiado grande.|Es-ist zu groß|It-is too big|Es ist zu groß.|It's too big.
+No tengo dinero.|Nicht habe-ich Geld|Not I-have money|Ich habe kein Geld.|I have no money.
+¿Puedo pagar con tarjeta de crédito?|Kann-ich zahlen mit Karte von Kredit|Can-I pay with card of credit|Kann ich mit Kreditkarte zahlen?|Can I pay by credit card?
+! „Muy“ heißt „sehr“, „demasiado“ heißt „zu“. Verneint wird mit einem „no“ direkt vor dem Verb – ein „kein“ gibt es nicht.|"Muy" is "very", "demasiado" is "too". To say no, put "no" right before the verb – there is no "do not".
+# feel
+Estoy feliz.|Ich-bin glücklich|I-am happy|Ich bin glücklich.|I'm happy.
+Tengo miedo.|Ich-habe Angst|I-have fear|Ich habe Angst.|I'm scared.
+Lo siento.|Es fühle-ich|It I-feel|Es tut mir leid.|I'm sorry.
+No entiendo.|Nicht verstehe-ich|Not I-understand|Ich verstehe nicht.|I don't understand.
+Tienes razón.|Du-hast Recht|You-have reason|Du hast recht.|You're right.
+Me gustas.|Mir gefällst-du|To-me you-please|Ich mag dich.|I like you.
+Te echo de menos.|Dich werfe-ich von weniger|You I-throw of less|Ich vermisse dich.|I miss you.
+Te quiero.|Dich will-ich|You I-want|Ich hab dich lieb.|I love you.
+! „Te quiero“ passt zu Freunden, Familie und Liebsten. „Me gustas“ ist mehr als mögen: Es heißt, dass du jemanden anziehend findest.|"Te quiero" fits friends, family and lovers. "Me gustas" is more than liking: it says you find someone attractive.
+# past
+¿Qué hiciste ayer?|Was machtest-du gestern|What did-you yesterday|Was hast du gestern gemacht?|What did you do yesterday?
+Fui al cine.|Ich-ging ins Kino|I-went to-the cinema|Ich bin ins Kino gegangen.|I went to the cinema.
+Comí demasiado.|Ich-aß zu-viel|I-ate too-much|Ich habe zu viel gegessen.|I ate too much.
+Lo olvidé.|Es vergaß-ich|It I-forgot|Ich habe es vergessen.|I forgot.
+¿Dónde estabas?|Wo warst-du|Where were-you|Wo warst du?|Where were you?
+¿Qué vas a hacer mañana?|Was gehst-du zu machen morgen|What go-you to do tomorrow|Was machst du morgen?|What are you going to do tomorrow?
+Vuelvo enseguida.|Ich-kehre-zurück sofort|I-return at-once|Ich bin gleich zurück.|I'll be right back.
+¡Vámonos!|Gehen-wir-uns|Let's-go-us|Gehen wir!|Let's go!
+! Die Zukunft baust du mit „gehen zu“: „Voy a comer“ – ich gehe zu essen, also: Ich werde essen. Die Vergangenheit steckt in der Endung: „comí“ – ich aß.|You build the future with "go to": "Voy a comer" – I am going to eat. The past sits in the ending: "comí" – I ate.

@@ -1,0 +1,80 @@
+# hello
+こんにちは。@konnichiwa|Guten-Tag|Good-day|Guten Tag.|Hello.
+はじめまして。@hajimemashite|Zum-ersten-Mal|First-time|Freut mich, dich kennenzulernen.|Nice to meet you.
+お元気 です か。@o-genki desu ka|Gesund ist ?|Well is ?|Wie geht es dir?|How are you?
+元気 です。@genki desu|Gesund ist|Well is|Mir geht es gut.|I'm fine.
+ありがとう ございます。@arigatō gozaimasu|Dank vorhanden-ist|Thanks exist|Vielen Dank.|Thank you very much.
+どういたしまして。@dō-itashimashite|Was-habe-ich-schon-getan|What-have-I-done|Gern geschehen.|You're welcome.
+すみません。@sumimasen|Es-endet-nicht|It-does-not-end|Entschuldigung.|Excuse me.
+また 明日。@mata ashita|Wieder morgen|Again tomorrow|Bis morgen.|See you tomorrow.
+! Ein „か“ am Ende macht aus jedem Satz eine Frage. „です“ (gesprochen „dess“) heißt „ist“ und macht den Satz höflich.|A "か" at the end turns any sentence into a question. "です" (say "dess") means "is" and makes the sentence polite.
+# me
+お名前 は 何 です か？@o-namae wa nan desu ka|Name [Thema] was ist ?|Name [topic] what is ?|Wie heißt du?|What's your name?
+私 は トム です。@watashi wa Tomu desu|Ich [Thema] Tom ist|I [topic] Tom is|Ich bin Tom.|I'm Tom.
+どこ から 来ました か？@doko kara kimashita ka|Wo von gekommen ?|Where from came ?|Woher kommst du?|Where are you from?
+どこ に 住んで います か？@doko ni sunde imasu ka|Wo in wohnend bist ?|Where in living are ?|Wo wohnst du?|Where do you live?
+東京 に 住んで います。@Tōkyō ni sunde imasu|Tokio in wohnend bin|Tokyo in living am|Ich wohne in Tokio.|I live in Tokyo.
+おいくつ です か？@o-ikutsu desu ka|Wie-viele ist ?|How-many is ?|Wie alt bist du?|How old are you?
+私 は 学生 です。@watashi wa gakusei desu|Ich [Thema] Student ist|I [topic] student is|Ich bin Student.|I'm a student.
+日本語 を 勉強 して います。@nihongo o benkyō shite imasu|Japanisch [Objekt] Studium machend bin|Japanese [object] study doing am|Ich lerne Japanisch.|I'm studying Japanese.
+! „は“ (gesprochen „wa“) zeigt, worüber du redest: „Was mich angeht: Tom.“ Das Verb steht immer am Ende.|"は" (say "wa") marks what you are talking about: "As for me: Tom." The verb always comes last.
+# food
+お腹 が 空きました。@o-naka ga sukimashita|Bauch [Subjekt] leer-geworden|Stomach [subject] emptied|Ich habe Hunger.|I'm hungry.
+喉 が 渇きました。@nodo ga kawakimashita|Kehle [Subjekt] trocken-geworden|Throat [subject] dried|Ich habe Durst.|I'm thirsty.
+お水 を ください。@o-mizu o kudasai|Wasser [Objekt] bitte-gib|Water [object] please-give|Wasser, bitte.|Water, please.
+コーヒー を ください。@kōhii o kudasai|Kaffee [Objekt] bitte-gib|Coffee [object] please-give|Einen Kaffee, bitte.|A coffee, please.
+いただきます。@itadakimasu|Ich-empfange|I-receive|Guten Appetit. (vor dem Essen)|Let's eat. (before a meal)
+美味しい です。@oishii desu|Lecker ist|Tasty is|Es ist lecker.|It's delicious.
+ごちそうさまでした。@gochisōsama-deshita|Ein-Festmahl-war-es|A-feast-it-was|Danke für das Essen. (danach)|Thank you for the meal. (after it)
+お勘定 お願い します。@o-kanjō o-negai shimasu|Rechnung Bitte mache|Bill request do|Die Rechnung, bitte.|The bill, please.
+! Ding + „を ください“ genügt, um alles zu bestellen. Vor dem Essen sagt man „いただきます“, danach „ごちそうさまでした“ – auch allein.|Thing + "を ください" is all you need to order. Before eating say "いただきます", afterwards "ごちそうさまでした" – even when alone.
+# way
+駅 は どこ です か。@eki wa doko desu ka|Bahnhof [Thema] wo ist ?|Station [topic] where is ?|Wo ist der Bahnhof?|Where is the station?
+トイレ は どこ です か。@toire wa doko desu ka|Toilette [Thema] wo ist ?|Toilet [topic] where is ?|Wo ist die Toilette?|Where is the toilet?
+どこ に 行きます か？@doko ni ikimasu ka|Wo hin gehst ?|Where to go ?|Wohin gehst du?|Where are you going?
+右 に 曲がって ください。@migi ni magatte kudasai|Rechts nach abbiegend bitte|Right to turning please|Bitte rechts abbiegen.|Please turn right.
+助けて ください。@tasukete kudasai|Helfend bitte|Helping please|Bitte helfen Sie mir.|Please help me.
+分かりません。@wakarimasen|Verstehe-nicht|Understand-not|Ich verstehe es nicht.|I don't understand.
+知りません。@shirimasen|Weiß-nicht|Know-not|Das weiß ich nicht.|I don't know.
+大丈夫 です か？@daijōbu desu ka|In-Ordnung ist ?|All-right is ?|Ist alles in Ordnung?|Are you all right?
+! Ort + „は どこ ですか“ findet alles. Endet ein Verb auf „-ません“, ist es verneint: „分かります“ – ich verstehe, „分かりません“ – ich verstehe nicht.|Place + "は どこ ですか" finds anything. A verb ending in "-ません" is negative: "分かります" – I understand, "分かりません" – I don't.
+# time
+今日 は 何曜日 です か。@kyō wa nan'yōbi desu ka|Heute [Thema] welcher-Wochentag ist ?|Today [topic] what-weekday is ?|Welcher Tag ist heute?|What day is it today?
+今日 は 月曜日 です。@kyō wa getsuyōbi desu|Heute [Thema] Mond-Tag ist|Today [topic] moon-day is|Heute ist Montag.|Today is Monday.
+明日 は 日曜日 です。@ashita wa nichiyōbi desu|Morgen [Thema] Sonnen-Tag ist|Tomorrow [topic] sun-day is|Morgen ist Sonntag.|Tomorrow is Sunday.
+時間 が ありません。@jikan ga arimasen|Zeit [Subjekt] gibt-es-nicht|Time [subject] exists-not|Ich habe keine Zeit.|I don't have time.
+ちょっと 待って ください。@chotto matte kudasai|Ein-bisschen wartend bitte|A-little waiting please|Bitte warte einen Moment.|Please wait a moment.
+ちょっと 待って。@chotto matte|Ein-bisschen wartend|A-little waiting|Warte mal.|Wait a moment.
+遅れて すみません。@okurete sumimasen|Verspätet Entschuldigung|Being-late sorry|Entschuldige die Verspätung.|Sorry I'm late.
+すぐ 戻ります。@sugu modorimasu|Gleich kehre-zurück|Soon return|Ich bin gleich zurück.|I'll be right back.
+! Die Wochentage tragen Himmelskörper im Namen: 月 Mond – Montag, 日 Sonne – Sonntag. Ohne „ください“ ist eine Bitte freundschaftlich, mit ist sie höflich.|Weekdays carry heavenly bodies: 月 moon – Monday, 日 sun – Sunday. Without "ください" a request is casual, with it polite.
+# shop
+これ は 何 です か。@kore wa nan desu ka|Dies [Thema] was ist ?|This [topic] what is ?|Was ist das?|What is this?
+これ は いくら です か。@kore wa ikura desu ka|Dies [Thema] wie-viel ist ?|This [topic] how-much is ?|Wie viel kostet das?|How much is this?
+高すぎる。@taka-sugiru|Zu-teuer|Too-expensive|Das ist zu teuer.|It's too expensive.
+お金 が ありません。@o-kane ga arimasen|Geld [Subjekt] gibt-es-nicht|Money [subject] exists-not|Ich habe kein Geld.|I have no money.
+これ が 欲しい。@kore ga hoshii|Dies [Subjekt] begehrt|This [subject] wanted|Das möchte ich haben.|I want this.
+見て いる だけ です。@mite iru dake desu|Schauend bin nur ist|Looking am only is|Ich schaue mich nur um.|I'm just looking.
+それ を ください。@sore o kudasai|Das-bei-dir [Objekt] bitte-gib|That-by-you [object] please-give|Das da, bitte.|That one, please.
+ありがとう。@arigatō|Danke|Thanks|Danke.|Thanks.
+! „これ“ ist das bei mir, „それ“ das bei dir, „あれ“ das dort drüben. Zeigen, „これ を ください“ sagen – gekauft.|"これ" is the thing by me, "それ" the one by you, "あれ" the one over there. Point, say "これ を ください" – sold.
+# feel
+私 は 音楽 が 好き です。@watashi wa ongaku ga suki desu|Ich [Thema] Musik [Subjekt] gemocht ist|I [topic] music [subject] liked is|Ich mag Musik.|I like music.
+本 を 読む の が 好き です。@hon o yomu no ga suki desu|Buch [Objekt] lesen das [Subjekt] gemocht ist|Book [object] read the-act [subject] liked is|Ich lese gern Bücher.|I like reading books.
+私 は 幸せ です。@watashi wa shiawase desu|Ich [Thema] glücklich ist|I [topic] happy is|Ich bin glücklich.|I'm happy.
+大丈夫 です。@daijōbu desu|In-Ordnung ist|All-right is|Alles in Ordnung.|It's all right.
+心配 しないで。@shinpai shinaide|Sorge mach-nicht|Worry don't-do|Mach dir keine Sorgen.|Don't worry.
+会いたい。@aitai|Treffen-wollen|Want-to-meet|Ich möchte dich sehen.|I want to see you.
+あなた が 好き です。@anata ga suki desu|Du [Subjekt] gemocht ist|You [subject] liked is|Ich mag dich.|I like you.
+愛してる。@aishiteru|Liebend-bin|Loving-am|Ich liebe dich.|I love you.
+! Gestehen Japaner ihre Liebe, sagen sie „好きです“. „愛してる“ ist so stark, dass viele es ein Leben lang nicht aussprechen.|When Japanese people confess their love, they say "好きです". "愛してる" is so strong that many never say it in their lives.
+# past
+昨日 は 何 を しました か。@kinō wa nani o shimashita ka|Gestern [Thema] was [Objekt] gemacht ?|Yesterday [topic] what [object] did ?|Was hast du gestern gemacht?|What did you do yesterday?
+映画 を 見ました。@eiga o mimashita|Film [Objekt] gesehen|Film [object] watched|Ich habe einen Film gesehen.|I watched a film.
+昨日 は 雨 が 降った。@kinō wa ame ga futta|Gestern [Thema] Regen [Subjekt] fiel|Yesterday [topic] rain [subject] fell|Gestern hat es geregnet.|It rained yesterday.
+楽しかった。@tanoshikatta|War-vergnüglich|Was-fun|Es hat Spaß gemacht.|It was fun.
+食べ過ぎた。@tabe-sugita|Zu-viel-gegessen|Overate|Ich habe zu viel gegessen.|I ate too much.
+忘れました。@wasuremashita|Vergessen|Forgot|Ich habe es vergessen.|I forgot.
+何 を したい です か？@nani o shitai desu ka|Was [Objekt] machen-wollen ist ?|What [object] want-to-do is ?|Was möchtest du machen?|What do you want to do?
+行きましょう。@ikimashō|Lass-uns-gehen|Let's-go|Gehen wir.|Let's go.
+! Eine Endung macht die Zeit: „-ます“ jetzt oder bald, „-ました“ vorbei, „-ましょう“ lass uns, „-たい“ ich möchte. Der Rest bleibt gleich.|One ending sets the time: "-ます" now or soon, "-ました" over, "-ましょう" let's, "-たい" I want to. The rest stays the same.

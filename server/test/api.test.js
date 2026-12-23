@@ -406,6 +406,18 @@ test('library: admin adds a book, anyone searches and reads passages', async () 
   assert.equal((await call('GET', '/v1/library')).json.books.length, 0);
 });
 
+test('library: language textbooks stay out of chats and answer lessons by tag', () => {
+  const { createLibrary } = require('../library.js');
+  const lib = createLibrary(fs.mkdtempSync(path.join(os.tmpdir(), 'lib-')));
+  const text = 'Begrüßung\n\n' + 'Der Bahnhof heißt auf Italienisch stazione, die Fahrkarte biglietto. Am Bahnhof fragt man nach der Fahrkarte. '.repeat(4);
+  lib.add({ title: 'Italienisch', tags: ['sprachkurs', 'lehrbuch-italienisch'], text });
+  const q = 'Wo kaufe ich am Bahnhof eine Fahrkarte nach Italien?';
+  assert.equal(lib.search(q, { strict: true }).length, 0);
+  assert.equal(lib.search(q, { strict: true, tag: 'lehrbuch-italienisch' }).length, 1);
+  assert.equal(lib.search(q).length, 1);                                    // people searching the shelf find everything
+  assert.equal(lib.search(q, { tag: 'lehrbuch-spanisch' }).length, 0);
+});
+
 test('library: Gutenberg licence header and footer are stripped, headings travel with passages', () => {
   const { stripGutenberg, chunk, tokens } = require('../library.js');
   const t = stripGutenberg('Header blah\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\nERSTES KAPITEL\n\nText hier.\n*** END OF THE PROJECT GUTENBERG EBOOK X ***\nLicence');

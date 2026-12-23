@@ -1,6 +1,8 @@
 package app.velthar.game
 
+import app.velthar.ai.Prompts
 import app.velthar.data.Filters
+import app.velthar.data.Fix
 import app.velthar.data.Lesson
 import app.velthar.data.Profile
 import app.velthar.data.Vocab
@@ -14,10 +16,8 @@ import app.velthar.data.tr
 object Lessons {
     class Topic(val de: String, val en: String, val emoji: String, val adult: Boolean = false) { val name get() = tr(de, en) }
 
-    val LANGUAGES = listOf(
-        Topic("Englisch", "English", "🇬🇧"), Topic("Italienisch", "Italian", "🇮🇹"), Topic("Spanisch", "Spanish", "🇪🇸"),
-        Topic("Französisch", "French", "🇫🇷"), Topic("Russisch", "Russian", "🇷🇺"), Topic("Japanisch", "Japanese", "🇯🇵"),
-    )
+    /** The languages with a course (game/Course.kt), without the one the app speaks. */
+    val LANGUAGES get() = Course.offered().map { Topic(it.de, it.en, it.flag) }
     val TOPICS = listOf(
         Topic("Konsens", "Consent", "🤝"), Topic("BDSM-Grundlagen", "BDSM basics", "🖤", adult = true), Topic("Mathe", "Maths", "➗"),
         Topic("Chemie", "Chemistry", "⚗️"), Topic("Statik", "Statics", "🏗️"), Topic("Zeichnen", "Drawing", "✏️"),
@@ -49,16 +49,19 @@ object Lessons {
     }
 
     private fun known(topic: String, vocab: List<Vocab>) = vocab.filter { it.topic.equals(topic, true) }.takeLast(40)
-    private const val REPORT = "Jedes NEUE Wort meldest du am Ende der Antwort, eine Zeile pro Wort: <word>Wort = deutsche Bedeutung</word> (höchstens 2 pro Antwort; nichts, was er schon kann)."
+    private val REPORT get() = "Jedes NEUE Wort meldest du am Ende der Antwort, eine Zeile pro Wort: <word>Wort = Bedeutung auf ${Prompts.LANG}</word> (höchstens 2 pro Antwort; nichts, was er schon kann)."
 
     private fun method(topic: String, vocab: List<Vocab>): String {
         val has = known(topic, vocab)
+        val plan = Course.forTopic(topic) != null       // then Course.chatNote says what is new in this reply
         return if (isLanguage(topic))
             "1) DE-KODIEREN: Jeden Satz auf $topic übersetzt du gleich dahinter Wort für Wort in Klammern, in der Wortfolge der Fremdsprache (»Come ti chiami?« (Wie dich nennst-du?)). " +
                 "2) WÖRTER ERSETZEN: " + (if (has.isEmpty()) "Noch kann er kein Wort. " else "Diese Wörter kann er schon: ${has.joinToString { "${it.word} (${it.meaning})" }} – " +
-                "in deinen deutschen Sätzen stehen sie ab jetzt NUR noch auf $topic, ohne Übersetzung. ") +
-                "3) Pro Antwort 1–2 neue Wörter oder eine kurze Wendung, die zu dem passt, was gerade geschieht, und eine kleine Frage, die er mit dem neuen Wort beantworten kann. " +
-                "Keine Grammatikregeln, keine Vokabellisten, kein Abfragen. Macht er einen Fehler, sag es einfach richtig vor, ohne zu tadeln. $REPORT"
+                "in deinen Sätzen auf ${Prompts.LANG} stehen sie ab jetzt NUR noch auf $topic, ohne Übersetzung. ") +
+                (if (plan) "3) Was neu ist, sagt dir der LEHRPLAN; endet mit einer kleinen Frage oder Geste, auf die er antworten kann. " else "3) Pro Antwort 1–2 neue Wörter oder eine kurze Wendung, die zu dem passt, was gerade geschieht, und eine kleine Frage, die er mit dem neuen Wort beantworten kann. ") +
+                "Keine Grammatikregeln, keine Vokabellisten, kein Abfragen. Macht er einen Fehler, sag es in der Szene einfach richtig vor, ohne zu tadeln. " + REPORT + (if (plan) " Den Satz aus dem LEHRPLAN meldest du nicht, nur Wörter, nach denen er selbst gefragt hat. " else " ") +
+                "KORREKTUR: Hat er selbst auf $topic geschrieben und steckt ein echter Fehler drin, melde ihn am Ende genau einmal: <fix>was er schrieb → wie es richtig heißt = warum, in einem kurzen Satz auf ${Prompts.LANG}</fix>. " +
+                "Fehlende Satzzeichen, Großschreibung und Geschmacksfragen sind keine Fehler. War alles richtig, lass <fix> weg. Bist du dir bei einem Wort nicht sicher, benutze ein einfacheres."
         else
             "1) Ein Gedanke pro Antwort, an etwas gezeigt, das in eurer Szene gerade da ist (ein Beispiel zum Anfassen, kein Vortrag). " +
                 "2) " + (if (has.isEmpty()) "Er fängt bei null an. " else "Das kann er schon: ${has.joinToString { it.word }} – bau darauf auf, erkläre es nicht noch einmal. ") +
@@ -74,12 +77,23 @@ object Lessons {
     /** The same for a story whose people speak the language. */
     fun storyNote(topic: String, vocab: List<Vocab>): String =
         " | SPRACHABENTEUER ($topic, nach Vera F. Birkenbihl): Die Leute hier sprechen $topic. Was sie sagen, steht auf $topic da und gleich dahinter Wort für Wort übersetzt in Klammern; " +
-            "die Erzählung selbst bleibt deutsch. Der Spieler kommt nur weiter, wenn er sich verständigt – jeder Versuch zählt und wird freundlich aufgenommen. " + method(topic, vocab)
+            "die Erzählung selbst bleibt ${Prompts.LANG}. Der Spieler kommt nur weiter, wenn er sich verständigt – jeder Versuch zählt und wird freundlich aufgenommen. " + method(topic, vocab)
 
     /** "ciao = hallo" → word and meaning; anything else is no word. */
     fun parseWord(raw: String): Pair<String, String>? {
         val parts = raw.split('=', limit = 2).map { it.trim().trim('"', '„', '“', '»', '«', '*', ' ') }
         return if (parts.size == 2 && parts[0].length in 1..60 && parts[1].length in 1..120) parts[0] to parts[1] else null
+    }
+
+    /** "io sono andare → io vado = …" → a correction, but only of something the player really wrote ([said] their message). */
+    fun parseFix(raw: String, said: String, topic: String): Fix? {
+        val (was, rest) = raw.split("→", "->", limit = 2).takeIf { it.size == 2 } ?: return null
+        val trim = charArrayOf('"', '„', '“', '”', '»', '«', '*', ' ', '\n')
+        val a = was.trim(*trim); val b = rest.substringBefore('=').trim(*trim); val why = rest.substringAfter('=', "").trim(*trim)
+        if (a.length !in 1..200 || b.length !in 1..200) return null
+        val lang = Course.forTopic(topic)?.code ?: ""
+        if (Course.plain(a, lang) == Course.plain(b, lang) || Course.plain(a, lang) !in Course.plain(said, lang)) return null
+        return Fix(a, b, why.take(240))
     }
 
     const val WORD_COINS = 3

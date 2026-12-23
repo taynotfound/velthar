@@ -73,6 +73,7 @@ data class Parsed(
     val outfit: String? = null,                                       // companion chat: what the character wears now (changed in this scene)
     val where: String? = null,                                        // companion chat: where the scene moved to ("getrennt" = parted ways)
     val words: List<Pair<String, String>> = emptyList(),              // live lesson: new words the reply taught (word to meaning)
+    val fix: String? = null,                                          // live lesson: raw "wrong → right = why", checked by Lessons.parseFix
 )
 
 object OutputParser {
@@ -123,7 +124,7 @@ object OutputParser {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private val LINE_TAGS = setOf("thoughts", "affection", "fact", "later", "milestone", "src", "ideas", "lived", "outfit", "where", "word")   // thoughts: 1–2 sentences, never the whole reply
+    private val LINE_TAGS = setOf("thoughts", "affection", "fact", "later", "milestone", "src", "ideas", "lived", "outfit", "where", "word", "fix")   // thoughts: 1–2 sentences, never the whole reply
     private val BLOCK_TAGS = setOf("inventory", "player_inventory", "state", "song")
     private val ANY_OPEN = Regex("<(${(LINE_TAGS + BLOCK_TAGS).joinToString("|")})>", RegexOption.IGNORE_CASE)
 
@@ -196,6 +197,8 @@ object OutputParser {
         s = s.replace(Regex("<where>.*?</where>", RegexOption.DOT_MATCHES_ALL), "")
         val words = Regex("<word>(.*?)</word>", RegexOption.DOT_MATCHES_ALL).findAll(s).mapNotNull { app.velthar.game.Lessons.parseWord(it.groupValues[1]) }.toList()
         s = s.replace(Regex("<word>.*?</word>", RegexOption.DOT_MATCHES_ALL), "")
+        val fix = Regex("<fix>(.*?)</fix>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+        s = s.replace(Regex("<fix>.*?</fix>", RegexOption.DOT_MATCHES_ALL), "")
         val song = Regex("<song>(.*?)</song>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let(::songOf)
         s = s.replace(Regex("<song>.*?</song>", RegexOption.DOT_MATCHES_ALL), "")
         val ideas = Regex("<ideas>(.*?)</ideas>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)
@@ -287,7 +290,7 @@ object OutputParser {
                 lines = tail.dropLast(block.size) + lines.drop(tail.size)
             }
         }
-        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song, outfit, where, words)
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song, outfit, where, words, fix)
     }
 }
 

@@ -21,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.velthar.AppViewModel
 import app.velthar.ai.LocalModels
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -362,12 +363,12 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/20_relationship.png")
     }
 
-    private fun screen(name: String, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit, setup: (AppViewModel) -> Unit = {}) {
+    private fun screen(name: String, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit, mode: String = "dark", setup: (AppViewModel) -> Unit = {}) {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         setup(vm)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { content(vm) } } }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { AppSurface { content(vm) } } }
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
@@ -378,6 +379,31 @@ class ScreenshotTest {
         val ids = settle(vm, "velthar")
         vm.updateProfile { p -> p.copy(lesson = app.velthar.data.Lesson(ids[0], "Italienisch", "romantisch"), learnDay = app.velthar.data.localDay(), learnStreak = 3, learnWords = 2,
             filters = p.filters.copy(fsk = 18, romance = 2), vocab = listOf(app.velthar.data.Vocab("Italienisch", "ciao", "hallo"), app.velthar.data.Vocab("Italienisch", "il vino", "der Wein"))) }
+    }
+    // ---- a language lesson lives in the chat
+    private fun lessonChat(name: String, code: String, kind: String, right: Boolean? = null, mode: String = "dark", fix: app.velthar.data.Fix? = null) = screen(name, { vm -> ChatScreen(vm, vm.profile.chats.first().characterId, {}) {} }, mode) { vm ->
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); val l = app.velthar.game.Course.language(code)!!; val b = vm.courseBook(code)!!; val t = app.velthar.data.localDay()
+        val step = listOf("meet", "pick", "build", "say", "write").indexOf(kind) - 1
+        val p = vm.profile.copy(memory = if (step < 0) emptyMap() else mapOf(app.velthar.game.Course.key(code, b.units[2].items[0]) to app.velthar.data.Memo(step, t)))
+        val d = app.velthar.game.Course.nextDrill(p, l, b, emptyList(), t, kotlin.random.Random(1))!!.copy(right = right)
+        assertEquals(kind, d.kind)
+        vm.updateProfile { it.copy(lesson = app.velthar.data.Lesson(c.id, l.name), memory = p.memory, characters = it.characters.map { x -> if (x.id == c.id) x.copy(affection = 40) else x }, chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+            app.velthar.data.ChatMessage("user", if (kind == "meet") "Bring mir ${l.name} bei!" else "Was machen wir heute Abend?"),
+            app.velthar.data.ChatMessage("assistant", "*Sie schiebt dir einen Stuhl hin und deutet auf die Küche, aus der es nach Tomaten duftet.* Setz dich. Es dauert noch einen Moment.", speaker = c.name, fix = fix, drill = d))))) }
+    }
+    @Test fun lessonMeet() = lessonChat("60_lesson_meet", "it", "meet")
+    @Test fun lessonPick() = lessonChat("61_lesson_pick", "ru", "pick")
+    @Test fun lessonBuild() = lessonChat("62_lesson_build", "fr", "build")
+    @Test fun lessonSay() = lessonChat("63_lesson_say", "ja", "say")
+    @Test fun lessonUse() = lessonChat("64_lesson_use", "it", "write", mode = "light", fix = app.velthar.data.Fix("Sono vent'anni", "Ho vent'anni", "Das Alter hat man im Italienischen, man ist es nicht."))
+    @Test fun lessonDone() = lessonChat("65_lesson_done", "es", "build", right = true)
+    @Test fun lessonAnswerInTheChatSettlesTheCardOnce() {
+        val vm = vm(); val t = app.velthar.data.localDay(); val b = vm.courseBook("it")!!; val i = b.units[2].items[0]; val k = app.velthar.game.Course.key("it", i)
+        val m = app.velthar.data.ChatMessage("assistant", "»Hm?«", drill = app.velthar.data.Drill("it", k, "write"))
+        vm.updateProfile { it.copy(memory = mapOf(k to app.velthar.data.Memo(3, t)), chats = listOf(app.velthar.data.PrivateChat("x", listOf(m)))) }
+        val coins = vm.profile.coins
+        vm.answerDrill(m, true); vm.answerDrill(m, false)
+        assertEquals(true, vm.profile.chats[0].messages[0].drill!!.right); assertEquals(4, vm.profile.memory[k]!!.step); assertTrue(vm.profile.coins > coins)
     }
     @Test fun wardrobe() = screen("56_wardrobe", { vm -> WardrobeSheet(vm, vm.lifeMates.first().id) }) { vm ->
         val id = settle(vm, "velthar")[0]

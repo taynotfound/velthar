@@ -115,6 +115,26 @@ object Voice {
         if (ready) run() else pending = run
     }
 
+    /** A foreign sentence in its own language, for language lessons: the phone's voice for [loc], unhurried or [slow]. */
+    fun speakIn(text: String, loc: Locale, name: String, slow: Boolean, onError: (String) -> Unit = {}) {
+        onErrorCb = onError
+        val t = tts ?: return onError(tr("Sprachausgabe nicht bereit.", "Text-to-speech isn't ready."))
+        if (initFailed) return onError(tr("Dein Handy hat keine Sprachausgabe. Installiere z. B. „Sprachausgabe von Google“.", "Your phone has no text-to-speech engine. Install e.g. \"Speech Services by Google\"."))
+        val run: () -> Unit = run@{
+            val res = t.setLanguage(loc)
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                onError(tr("Auf deinem Handy fehlt die Stimme für $name. Android-Einstellungen → Sprachausgabe → Sprache installieren.",
+                    "Your phone has no voice for $name. Android settings → Text-to-speech → install the language."))
+                return@run
+            }
+            t.setPitch(1f); t.setSpeechRate(if (slow) 0.55f else 0.88f)
+            sentences = listOf(text); generation = System.nanoTime(); next = 0
+            Speech.started("phone"); Speech.current = text
+            if (speakFrom(0) != TextToSpeech.SUCCESS) { Speech.ended("phone"); onError(tr("Vorlesen fehlgeschlagen.", "Couldn't read aloud.")) }
+        }
+        if (ready) run() else pending = run
+    }
+
     @Volatile private var sentences: List<String> = emptyList()
     @Volatile private var generation = 0L
     @Volatile private var next = 0

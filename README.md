@@ -69,6 +69,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 ### Everyday app life
 - **Home screen:** greeting, coins, free messages, level, streak, "continue", groups that popped up, daily questions. **Pip** the owl explains whatever you tap.
 - **Daily questions** (+20 coins): one about you, one about the game world. Every other day the first one is a profile question you haven't answered yet, so the first start needs only 8 short pages. Answers feed into every character.
+- **Learn languages by talking:** write "Teach me Italian" to a companion (also Spanish, French, Russian, Japanese, German; in the German app English too). They weave real sentences from [Tatoeba](https://tatoeba.org) into your scene, with a word-for-word translation after Vera F. Birkenbihl below. Every sentence returns just before you would forget it, and mistakes get corrected.
 - **Coins:** 40 free messages a day, then 2 coins per message. Coins come from logging in, streaks, daily questions, lessons and gifts from companions. There is no real money.
 - **Multiple saves** (Profile → Saves; deleting asks first), PIN lock, German/English, an alarm clock with a companion's voice.
 
@@ -147,6 +148,7 @@ app/src/main/java/app/velthar/
 ├── game/                Life (daily routine & map), Bonds (friendships), Away, Skills, village generator, Morality
 ├── notify/              WorkManager jobs, alarms, notifications
 └── ui/                  Compose screens (Home, Companion, Story, LifeMap, Chronicle …); Theme.kt + World.kt = colours, type, shared building blocks
+tools/                   Builds the language courses and textbooks (sources, check against Tatoeba)
 server/                  Velthar API (Node 22): AI proxy, library, community, updates, Telegram library bot
 ```
 

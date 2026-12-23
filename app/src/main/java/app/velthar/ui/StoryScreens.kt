@@ -158,7 +158,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> StoryTurn(m, vm.song(m.song)) { vm.speak(null, m.text, narrator = true) } }
+                    items(visible) { m -> StoryTurn(m, vm.song(m.song), { m.fix?.let { FixCard(it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true) } }
                 }
             }
         }
@@ -357,7 +357,7 @@ private fun RecapCard(s: Story, onClose: () -> Unit) {
  * your moves are short italic margin notes, pictures are plates. Turns are separated by a small ornament.
  */
 @Composable
-fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onSpeak: () -> Unit) {
+fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, drill: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     when {
         m.image != null -> MessageBubble(m)
@@ -381,6 +381,7 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onSpeak: () -
             }
             Text(page, style = StoryText, color = cs.onSurface, modifier = Modifier.clickable(onClick = onSpeak))
             song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }
+            drill()
             ItemChanges(m, null)
             BondChanges(m.bond)
             TurnChips(m)

@@ -1,0 +1,80 @@
+# hello
+Ciao!|Hallo|Hi|Hallo!|Hi!
+Buongiorno.|Guten-Tag|Good-day|Guten Tag.|Good morning.
+Come va?|Wie geht-es|How goes-it|Wie geht’s?|How's it going?
+Sto bene, grazie.|Ich-stehe gut danke|I-stand well thanks|Mir geht es gut, danke.|I'm fine, thank you.
+E tu?|Und du|And you|Und du?|And you?
+Piacere di conoscerti.|Vergnügen zu kennen-dich|Pleasure of to-know-you|Schön, dich kennenzulernen.|Nice to meet you.
+Grazie mille!|Dank tausend|Thanks thousand|Tausend Dank!|Thanks a lot!
+A domani!|Bis morgen|To tomorrow|Bis morgen!|See you tomorrow!
+! Italienisch lässt „ich“ und „du“ meist weg: Die Endung sagt schon, wer gemeint ist. „Sto“ heißt allein schon „ich stehe“.|Italian usually drops "I" and "you": the ending already says who is meant. "Sto" alone means "I stand".
+# me
+Come ti chiami?|Wie dich nennst-du|How yourself you-call|Wie heißt du?|What's your name?
+Mi chiamo Tom.|Mich nenne-ich Tom|Myself I-call Tom|Ich heiße Tom.|My name is Tom.
+Di dove sei?|Von wo bist-du|Of where are-you|Woher kommst du?|Where are you from?
+Sono di Berlino.|Ich-bin von Berlin|I-am of Berlin|Ich bin aus Berlin.|I'm from Berlin.
+Quanti anni hai?|Wie-viele Jahre hast-du|How-many years have-you|Wie alt bist du?|How old are you?
+Ho vent'anni.|Ich-habe zwanzig-Jahre|I-have twenty-years|Ich bin zwanzig Jahre alt.|I'm twenty years old.
+Dove abiti?|Wo wohnst-du|Where live-you|Wo wohnst du?|Where do you live?
+Abito a Roma.|Ich-wohne in Rom|I-live at Rome|Ich wohne in Rom.|I live in Rome.
+! Das Alter „hat“ man: „Ho vent’anni“ – ich habe zwanzig Jahre. Mit „essere“ (sein) klingt es falsch.|You "have" your age: "Ho vent'anni" – I have twenty years. With "essere" (to be) it sounds wrong.
+# food
+Ho fame.|Ich-habe Hunger|I-have hunger|Ich habe Hunger.|I'm hungry.
+Ho sete.|Ich-habe Durst|I-have thirst|Ich habe Durst.|I'm thirsty.
+Cosa vuoi mangiare?|Was willst-du essen|What want-you to-eat|Was willst du essen?|What do you want to eat?
+Vorrei un bicchiere d'acqua.|Ich-möchte ein Glas von-Wasser|I'd-like a glass of-water|Ich möchte ein Glas Wasser.|I'd like a glass of water.
+Un caffè, per favore.|Einen Kaffee für Gefallen|A coffee for favour|Einen Kaffee, bitte.|A coffee, please.
+Buon appetito!|Guten Appetit|Good appetite|Guten Appetit!|Enjoy your meal!
+È delizioso.|Es-ist köstlich|It-is delicious|Es ist köstlich.|It's delicious.
+Il conto, per favore.|Die Rechnung für Gefallen|The bill for favour|Die Rechnung, bitte.|The bill, please.
+! „Vorrei“ (ich möchte) ist höflicher als „voglio“ (ich will). Wer im Café „voglio“ sagt, klingt schnell fordernd.|"Vorrei" (I would like) is more polite than "voglio" (I want). In a café, "voglio" soon sounds demanding.
+# way
+Mi sono perso.|Mich bin-ich verloren|Myself I-am lost|Ich habe mich verlaufen.|I'm lost.
+Può aiutarmi?|Können-Sie helfen-mir|Can-you help-me|Können Sie mir helfen?|Can you help me?
+Dov'è la stazione?|Wo-ist der Bahnhof|Where-is the station|Wo ist der Bahnhof?|Where is the station?
+È lontano da qui?|Ist-es weit von hier|Is-it far from here|Ist es weit von hier?|Is it far from here?
+Vai dritto.|Geh geradeaus|Go straight|Geh geradeaus.|Go straight ahead.
+Gira a destra.|Dreh nach rechts|Turn to right|Bieg rechts ab.|Turn right.
+Gira a sinistra.|Dreh nach links|Turn to left|Bieg links ab.|Turn left.
+Dov'è il bagno?|Wo-ist das Bad|Where-is the bathroom|Wo ist die Toilette?|Where is the bathroom?
+! „Può“ ist das höfliche Sie, „puoi“ das du. Ist eine Frau verloren gegangen, sagt sie „Mi sono persa“.|"Può" is the polite you, "puoi" the friendly one. A woman who is lost says "Mi sono persa".
+# time
+Che ore sono?|Welche Stunden sind|What hours are|Wie spät ist es?|What time is it?
+Sono le tre.|Sind die drei|Are the three|Es ist drei Uhr.|It's three o'clock.
+È tardi.|Es-ist spät|It-is late|Es ist spät.|It's late.
+Che giorno è oggi?|Welcher Tag ist heute|What day is today|Welcher Tag ist heute?|What day is it today?
+Oggi è lunedì.|Heute ist Montag|Today is Monday|Heute ist Montag.|Today is Monday.
+Non ho tempo.|Nicht ich-habe Zeit|Not I-have time|Ich habe keine Zeit.|I don't have time.
+Aspetta un momento.|Warte einen Moment|Wait a moment|Warte einen Moment.|Wait a moment.
+Ci vediamo domani.|Uns sehen-wir morgen|Each-other we-see tomorrow|Wir sehen uns morgen.|See you tomorrow.
+! Uhrzeiten stehen in der Mehrzahl: „Sono le tre“ – es sind die drei (Stunden). Verneint wird mit einem einzigen „non“ vor dem Verb.|Clock times are plural: "Sono le tre" – they are the three (hours). To say no, put a single "non" before the verb.
+# shop
+Cosa cerchi?|Was suchst-du|What seek-you|Was suchst du?|What are you looking for?
+Che cos'è questo?|Welche Sache-ist dieses|What thing-is this|Was ist das?|What is this?
+Mi piace questo.|Mir gefällt dieses|To-me pleases this|Das gefällt mir.|I like this one.
+Quanto costa?|Wie-viel kostet-es|How-much costs-it|Wie viel kostet es?|How much is it?
+È troppo caro.|Es-ist zu teuer|It-is too expensive|Es ist zu teuer.|It's too expensive.
+Di che colore è?|Von welcher Farbe ist-es|Of what colour is-it|Welche Farbe hat es?|What colour is it?
+È troppo grande.|Es-ist zu groß|It-is too big|Es ist zu groß.|It's too big.
+Lo prendo.|Es nehme-ich|It I-take|Ich nehme es.|I'll take it.
+! Nicht du magst etwas, sondern es gefällt dir: „Mi piace“ – mir gefällt. Bei mehreren Dingen heißt es „mi piacciono“.|You don't like a thing, it pleases you: "Mi piace" – to me it pleases. For several things it is "mi piacciono".
+# feel
+Mi piace la musica.|Mir gefällt die Musik|To-me pleases the music|Ich mag Musik.|I like music.
+Non mi piace.|Nicht mir gefällt-es|Not to-me pleases-it|Das gefällt mir nicht.|I don't like it.
+Sono felice.|Ich-bin glücklich|I-am happy|Ich bin glücklich.|I'm happy.
+Ho paura.|Ich-habe Angst|I-have fear|Ich habe Angst.|I'm scared.
+Mi dispiace.|Mir missfällt-es|To-me displeases-it|Es tut mir leid.|I'm sorry.
+Hai ragione.|Du-hast Recht|You-have reason|Du hast recht.|You're right.
+Mi manchi.|Mir fehlst-du|To-me you-lack|Du fehlst mir.|I miss you.
+Ti voglio bene.|Dir will-ich gut|To-you I-want well|Ich hab dich lieb.|I'm very fond of you.
+! „Ti voglio bene“ sagst du zu Familie und Freunden, „Ti amo“ nur zu dem Menschen, den du liebst.|"Ti voglio bene" is for family and friends, "Ti amo" only for the one you are in love with.
+# past
+Ho dormito bene.|Ich-habe geschlafen gut|I-have slept well|Ich habe gut geschlafen.|I slept well.
+Cosa hai fatto ieri?|Was hast-du gemacht gestern|What have-you done yesterday|Was hast du gestern gemacht?|What did you do yesterday?
+Sono andato al cinema.|Ich-bin gegangen ins Kino|I-am gone to-the cinema|Ich bin ins Kino gegangen.|I went to the cinema.
+Ho mangiato troppo.|Ich-habe gegessen zu-viel|I-have eaten too-much|Ich habe zu viel gegessen.|I ate too much.
+Non ho capito.|Nicht habe-ich verstanden|Not have-I understood|Ich habe nicht verstanden.|I didn't understand.
+Cosa fai domani?|Was machst-du morgen|What do-you tomorrow|Was machst du morgen?|What are you doing tomorrow?
+Devo andare.|Ich-muss gehen|I-must to-go|Ich muss gehen.|I have to go.
+Torno subito.|Ich-kehre-zurück sofort|I-return at-once|Ich bin gleich zurück.|I'll be right back.
+! Die Vergangenheit geht fast wie im Deutschen: haben oder sein plus Partizip. Mit „sein“ richtet sich die Endung nach der Person: „Sono andata“ sagt eine Frau.|The past works with "have" or "be" plus a participle. With "be", the ending follows the person: a woman says "Sono andata".

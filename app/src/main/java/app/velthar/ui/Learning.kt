@@ -123,8 +123,11 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit) {
 
                 // ---- what has stuck so far
                 SectionTitle(tr("Gelernt", "Learned"))
-                if (p.vocab.isEmpty()) Text(tr("Noch nichts. Was du in lebendigen Lerneinheiten und Sprachabenteuern lernst, sammelt sich hier.", "Nothing yet. What you learn in live lessons and language adventures gathers here."),
+                if (p.vocab.isEmpty() && p.memory.isEmpty()) Text(tr("Noch nichts. Was du in lebendigen Lerneinheiten und Sprachabenteuern lernst, sammelt sich hier.", "Nothing yet. What you learn in live lessons and language adventures gathers here."),
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                app.velthar.game.Course.offered().forEach { l -> app.velthar.game.Course.tally(p, l.code).takeIf { it.first > 0 }?.let { (met, solid) ->
+                    Text(tr("${l.flag} ${l.name} · $met Sätze, $solid sitzen", "${l.flag} ${l.name} · $met sentences, $solid sit firmly"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall)
+                } }
                 p.vocab.groupBy { it.topic }.forEach { (t, words) ->
                     Text("$t · ${words.size}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall)
                     Text(words.takeLast(12).asReversed().joinToString(" · ") { "${it.word} – ${it.meaning}" }, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)

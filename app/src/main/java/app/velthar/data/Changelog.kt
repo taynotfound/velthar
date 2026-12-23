@@ -10,6 +10,26 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.28.0", tr("Sprachen, die sitzen", "Languages that stick"),
+            tr("Sag einem Begleiter „Bring mir Italienisch bei“, und ihr lernt mitten im Gespräch: mit echten Sätzen, die wiederkommen, bevor du sie vergisst.",
+                "Tell a companion \"Teach me Italian\" and you learn right in the conversation: with real sentences that return before you forget them."),
+            listOf(
+                Section(tr("💬 Lernen im Chat", "💬 Learning in the chat"), listOf(
+                    tr("Eine Nachricht genügt: Englisch, Italienisch, Spanisch, Französisch, Russisch oder Japanisch. Beenden kannst du jederzeit über der Eingabe.", "One message is enough: Italian, Spanish, French, Russian, Japanese or German. End it any time above the input."),
+                    tr("Dein Begleiter sagt einen neuen Satz in eurer Szene. Darunter steht, was jedes Wort wörtlich heißt, zum Lesen und Anhören.", "Your companion says a new sentence in your scene. Below it you see what every word literally means, to read and to hear."),
+                    tr("Später sollst du ihn erkennen, zusammensetzen, sprechen und am Ende einfach selbst schreiben. Wer gerade nicht mag, redet weiter.", "Later you recognise it, put it together, say it and in the end simply write it yourself. Not in the mood? Just keep talking."),
+                    tr("Steckt ein Fehler in deinem Satz, steht unter der Antwort, wie man es sagt und warum.", "If there is a mistake in your sentence, the reply shows below how it's said and why."))),
+                Section(tr("🧠 Damit es bleibt", "🧠 So it stays"), listOf(
+                    tr("Jeder Satz kommt nach 1, 3, 7, 16 Tagen und so weiter wieder. Auch Wörter, die du früher im Chat gelernt hast.", "Every sentence returns after 1, 3, 7, 16 days and so on. Words you learned in chats earlier, too."),
+                    tr("Benutzt du ihn vorher selbst, egal bei welchem Begleiter oder im Sprachabenteuer, zählt das. Münzen gibt es auch.", "Use it yourself, with any companion or in a language adventure, and it counts. Coins included."),
+                    tr("Fast alle Sätze stammen von Muttersprachlern (Tatoeba), keiner von einer KI.", "Nearly all sentences come from native speakers (Tatoeba), none from an AI."))),
+            ),
+            listOf(
+                tr("Zum Anhören braucht dein Handy die Stimme der Sprache (Android-Einstellungen → Sprachausgabe).", "To listen, your phone needs a voice for the language (Android settings → Text-to-speech)."),
+                tr("Deine bisher gelernten Wörter bleiben und kommen jetzt zur Wiederholung.", "The words you have learned so far stay and now come up for review."),
+            ),
+        ),
+        Entry(
             "0.27.1", tr("Keine Minute mehr warten", "No more waiting a minute"),
             tr("Ein kleines Update für das, was im Hintergrund läuft: Der Ersatz-Dienst hinter den Antworten war träge geworden. Jetzt ist er schnell – und fällt er doch einmal aus, merkst du es kaum.",
                 "A small update for what runs in the background: the stand-in service behind the replies had become sluggish. Now it is fast – and should it fail after all, you will hardly notice."),

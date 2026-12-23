@@ -1,0 +1,80 @@
+# hello
+Bonjour !|Guten-Tag|Good-day|Guten Tag!|Hello!
+Ça va ?|Das geht|That goes|Wie geht’s?|How's it going?
+Très bien, merci.|Sehr gut danke|Very well thanks|Sehr gut, danke.|Very well, thank you.
+Et toi ?|Und du|And you|Und du?|And you?
+Enchanté.|Entzückt|Enchanted|Freut mich.|Nice to meet you.
+Merci beaucoup.|Danke viel|Thanks much|Vielen Dank.|Thank you very much.
+De rien.|Von nichts|Of nothing|Gern geschehen.|You're welcome.
+À demain !|Bis morgen|To tomorrow|Bis morgen!|See you tomorrow!
+! Die letzten Buchstaben bleiben oft stumm: „beaucoup“ klingt wie „boku“. Eine Frau schreibt „Enchantée“, gesprochen klingt es gleich.|Final letters are often silent: "beaucoup" sounds like "bo-koo". A woman writes "Enchantée", but it sounds the same.
+# me
+Comment t'appelles-tu ?|Wie dich-nennst-du|How yourself-call-you|Wie heißt du?|What's your name?
+Je m'appelle Tom.|Ich mich-nenne Tom|I myself-call Tom|Ich heiße Tom.|My name is Tom.
+D'où viens-tu ?|Von-wo kommst-du|From-where come-you|Woher kommst du?|Where are you from?
+Quel âge as-tu ?|Welches Alter hast-du|What age have-you|Wie alt bist du?|How old are you?
+J'ai vingt ans.|Ich-habe zwanzig Jahre|I-have twenty years|Ich bin zwanzig Jahre alt.|I'm twenty years old.
+J'habite à Paris.|Ich-wohne in Paris|I-live at Paris|Ich wohne in Paris.|I live in Paris.
+Je parle un peu français.|Ich spreche ein wenig Französisch|I speak a little French|Ich spreche ein bisschen Französisch.|I speak a little French.
+J'apprends le français.|Ich-lerne das Französische|I-learn the French|Ich lerne Französisch.|I'm learning French.
+! Vor einem Vokal verliert „je“ sein e: „J’ai“, „J’habite“. Und das Alter „hat“ man: „J’ai vingt ans“.|Before a vowel, "je" loses its e: "J'ai", "J'habite". And you "have" your age: "J'ai vingt ans".
+# food
+J'ai faim.|Ich-habe Hunger|I-have hunger|Ich habe Hunger.|I'm hungry.
+J'ai soif.|Ich-habe Durst|I-have thirst|Ich habe Durst.|I'm thirsty.
+Que veux-tu manger ?|Was willst-du essen|What want-you to-eat|Was willst du essen?|What do you want to eat?
+Je voudrais un café.|Ich möchte einen Kaffee|I would-like a coffee|Ich möchte einen Kaffee.|I'd like a coffee.
+Je ne mange pas de viande.|Ich nicht esse Schritt von Fleisch|I not eat step of meat|Ich esse kein Fleisch.|I don't eat meat.
+Bon appétit !|Guten Appetit|Good appetite|Guten Appetit!|Enjoy your meal!
+C'est délicieux.|Das-ist köstlich|That-is delicious|Es ist köstlich.|It's delicious.
+L'addition, s'il vous plaît.|Die-Rechnung wenn-es Ihnen gefällt|The-bill if-it you pleases|Die Rechnung, bitte.|The bill, please.
+! Nein sagt man zweimal: „ne … pas“ nimmt das Verb in die Zange. „Pas“ hieß einmal „Schritt“. Im Alltag fällt das „ne“ oft weg.|You say no twice: "ne … pas" wraps around the verb. "Pas" once meant "step". In everyday speech the "ne" often disappears.
+# way
+Pouvez-vous m'aider ?|Können-Sie mir-helfen|Can-you me-help|Können Sie mir helfen?|Can you help me?
+Où est la gare ?|Wo ist der Bahnhof|Where is the station|Wo ist der Bahnhof?|Where is the station?
+Est-ce loin d'ici ?|Ist-das weit von-hier|Is-it far from-here|Ist es weit von hier?|Is it far from here?
+Ce n'est pas loin.|Das nicht-ist Schritt weit|That not-is step far|Es ist nicht weit.|It's not far.
+Tournez à droite.|Drehen-Sie nach rechts|Turn to right|Biegen Sie rechts ab.|Turn right.
+Tournez à gauche.|Drehen-Sie nach links|Turn to left|Biegen Sie links ab.|Turn left.
+Allez tout droit !|Gehen-Sie ganz gerade|Go all straight|Gehen Sie geradeaus!|Go straight ahead!
+Où sont les toilettes ?|Wo sind die Toiletten|Where are the toilets|Wo ist die Toilette?|Where is the toilet?
+! „Droite“ (mit t gesprochen) ist rechts, „droit“ (stummes t) ist geradeaus. Ein kleiner Laut, ein ganz anderer Weg.|"Droite" (you hear the t) is right, "droit" (silent t) is straight ahead. A tiny sound, a very different road.
+# time
+Quelle heure est-il ?|Welche Stunde ist-es|What hour is-it|Wie spät ist es?|What time is it?
+Il est trois heures.|Es ist drei Stunden|It is three hours|Es ist drei Uhr.|It's three o'clock.
+Il est tard.|Es ist spät|It is late|Es ist spät.|It's late.
+Quel jour sommes-nous ?|Welchen Tag sind-wir|What day are-we|Welcher Tag ist heute?|What day is it?
+Nous sommes lundi.|Wir sind Montag|We are Monday|Heute ist Montag.|It's Monday.
+Je n'ai pas le temps.|Ich nicht-habe Schritt die Zeit|I not-have step the time|Ich habe keine Zeit.|I don't have time.
+Je suis en retard.|Ich bin in Verspätung|I am in delay|Ich bin spät dran.|I'm late.
+On se voit demain.|Man sich sieht morgen|One oneself sees tomorrow|Wir sehen uns morgen.|See you tomorrow.
+! Statt „wir“ (nous) sagt man im Alltag „on“ – wörtlich „man“. Das Verb steht dann in der Einzahl.|Instead of "we" (nous), everyday French says "on" – literally "one". The verb is then singular.
+# shop
+Que cherches-tu ?|Was suchst-du|What seek-you|Was suchst du?|What are you looking for?
+Qu'est-ce que c'est ?|Was-ist-das was das-ist|What-is-it that it-is|Was ist das?|What is it?
+C'est combien ?|Das-ist wie-viel|That-is how-much|Wie viel kostet das?|How much is it?
+C'est trop cher.|Das-ist zu teuer|That-is too expensive|Das ist zu teuer.|It's too expensive.
+De quelle couleur est-ce ?|Von welcher Farbe ist-das|Of what colour is-it|Welche Farbe hat es?|What colour is it?
+C'est trop grand.|Das-ist zu groß|That-is too big|Es ist zu groß.|It's too big.
+C'est gratuit.|Das-ist kostenlos|That-is free|Es ist kostenlos.|It's free.
+Je le prends.|Ich es nehme|I it take|Ich nehme es.|I'll take it.
+! „C’est“ trägt dich durch jeden Laden: C’est cher, c’est grand, c’est bon. Kleine Wörter wie „le“ (es) stehen vor dem Verb.|"C'est" carries you through any shop: C'est cher, c'est grand, c'est bon. Little words like "le" (it) stand before the verb.
+# feel
+J'aime la musique.|Ich-mag die Musik|I-like the music|Ich mag Musik.|I like music.
+Je n'aime pas ça.|Ich nicht-mag Schritt das|I not-like step that|Ich mag das nicht.|I don't like that.
+Je suis triste.|Ich bin traurig|I am sad|Ich bin traurig.|I'm sad.
+Tu as raison.|Du hast Recht|You have reason|Du hast recht.|You're right.
+Je suis désolé !|Ich bin untröstlich|I am desolate|Es tut mir leid!|I'm sorry!
+Je t'aime bien.|Ich dich-mag gut|I you-like well|Ich mag dich.|I like you.
+Tu me manques !|Du mir fehlst|You to-me lack|Du fehlst mir!|I miss you!
+Je t'aime.|Ich dich-liebe|I you-love|Ich liebe dich.|I love you.
+! Das „bien“ macht es kleiner: „Je t’aime bien“ heißt „Ich mag dich“, „Je t’aime“ heißt „Ich liebe dich“.|"Bien" makes it smaller: "Je t'aime bien" means "I like you", "Je t'aime" means "I love you".
+# past
+J'ai bien dormi.|Ich-habe gut geschlafen|I-have well slept|Ich habe gut geschlafen.|I slept well.
+Qu'as-tu fait hier ?|Was-hast-du gemacht gestern|What-have-you done yesterday|Was hast du gestern gemacht?|What did you do yesterday?
+Je suis allé au cinéma.|Ich bin gegangen ins Kino|I am gone to-the cinema|Ich bin ins Kino gegangen.|I went to the cinema.
+J'ai trop mangé.|Ich-habe zu-viel gegessen|I-have too-much eaten|Ich habe zu viel gegessen.|I ate too much.
+J'ai oublié.|Ich-habe vergessen|I-have forgotten|Ich habe es vergessen.|I forgot.
+Que veux-tu faire ?|Was willst-du machen|What want-you to-do|Was willst du machen?|What do you want to do?
+Je vais dormir.|Ich gehe schlafen|I go to-sleep|Ich gehe schlafen.|I'm going to sleep.
+Je dois partir.|Ich muss weggehen|I must to-leave|Ich muss gehen.|I have to go.
+! „Je vais“ plus Verb ist die nahe Zukunft: „Je vais dormir“ – ich gehe schlafen, ich werde gleich schlafen.|"Je vais" plus a verb is the near future: "Je vais dormir" – I am going to sleep.

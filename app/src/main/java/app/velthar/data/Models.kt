@@ -199,7 +199,22 @@ data class ChatMessage(
     val rep: Map<String, Int> = emptyMap(),    // story: reputation changes this turn
     val affection: Int = 0,                    // companion chat: how this reply changed affection (shown as a little heart)
     val song: String? = null,                  // companion chat: id of a song played with this reply
+    val fix: Fix? = null,                      // live lesson: how the player's last sentence is said properly
+    val drill: Drill? = null,                  // language lesson or adventure: the sentence this reply is about
 )
+
+/**
+ * The card under a reply in a language lesson (game/Course.kt). [key] = the sentence in Profile.memory, [options] = the
+ * answers or word tiles to choose from, [right] = null while open. Words learned in a chat bring their own [front]/[back].
+ */
+@Serializable
+data class Drill(val lang: String = "", val key: String = "", val kind: String = MEET, val options: List<String> = emptyList(), val right: Boolean? = null, val front: String = "", val back: String = "") {
+    companion object { const val MEET = "meet"; const val PICK = "pick"; const val BUILD = "build"; const val SAY = "say"; const val WRITE = "write" }
+}
+
+/** A correction in a live lesson: what the player wrote, how it is said, and why. */
+@Serializable
+data class Fix(val said: String = "", val right: String = "", val why: String = "")
 
 @Serializable
 data class PrivateChat(
@@ -357,6 +372,7 @@ data class Profile(
     val learnDay: Long = 0,                  // the last day something was learned
     val learnStreak: Int = 0,                // days in a row with something learned
     val learnWords: Int = 0,                 // words learned on learnDay (coins for the first ten)
+    val memory: Map<String, Memo> = emptyMap(),   // spaced repetition: card key -> how well it sits and when it is due
 ) {
     val bag: List<String> get() = inventory ?: listOf(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
@@ -372,6 +388,10 @@ data class Outfit(val id: String = newId(), val text: String = "", val image: St
 /** A live lesson: [charId] teaches [topic] in their chat, in the mood [tone]. */
 @Serializable
 data class Lesson(val charId: String = "", val topic: String = "", val tone: String = "freundschaftlich")
+
+/** How well a card sits: [step] right answers in a row, [due] = the day it comes back, [slips] = how often it was wrong. */
+@Serializable
+data class Memo(val step: Int = 0, val due: Long = 0, val slips: Int = 0)
 
 /** Something learned: a foreign [word] (or a term) of [topic] and what it means. */
 @Serializable

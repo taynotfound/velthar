@@ -40,3 +40,25 @@ fun VoiceInputButton(onText: (String) -> Unit) {
         try { launcher.launch(i) } catch (_: ActivityNotFoundException) { available = false }
     }) { Icon(Icons.Default.Mic, tr("Spracheingabe", "Voice input")) }
 }
+
+/**
+ * Speech recognition in a foreign language, for speaking exercises. Returns the function that starts listening;
+ * [onHeard] gets everything the phone thinks it heard, [onMissing] is called if it can't listen at all.
+ */
+@Composable
+fun rememberListener(locale: String, prompt: String, onMissing: () -> Unit, onHeard: (List<String>) -> Unit): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let(onHeard)
+    }
+    return {
+        app.velthar.ai.Speech.stop()
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+        }
+        try { launcher.launch(i) } catch (_: ActivityNotFoundException) { onMissing() }
+    }
+}

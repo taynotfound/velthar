@@ -1,0 +1,80 @@
+# hello
+Hallo!||Hello||Hello!
+Guten Morgen!||Good morning||Good morning!
+Wie geht es dir?||How goes it to-you||How are you?
+Mir geht es gut, danke.||To-me goes it well thanks||I'm fine, thank you.
+Freut mich.||Pleases me||Nice to meet you.
+Vielen Dank!||Many thanks||Thank you very much!
+Bitte schön!||Please pretty||You're welcome!
+Bis morgen!||Until tomorrow||See you tomorrow!
+! |You don't "are" fine in German, it "goes well to you": "Mir geht es gut." Saying "Ich bin gut" means you are good at something.
+# me
+Ich heiße Tom.||I am-called Tom||My name is Tom.
+Woher kommst du?||From-where come you||Where are you from?
+Wie alt bist du?||How old are you||How old are you?
+Ich bin zwanzig Jahre alt.||I am twenty years old||I'm twenty years old.
+Ich wohne hier.||I live here||I live here.
+Ich habe eine Katze.||I have a cat||I have a cat.
+Sprechen Sie Englisch?||Speak you English||Do you speak English?
+Ich lerne Deutsch.||I learn German||I'm learning German.
+! |"Sie" (capital S) is the polite you for strangers, "du" is for friends. Questions need no "do": just put the verb first.
+# food
+Ich habe Hunger.||I have hunger||I'm hungry.
+Ich habe Durst.||I have thirst||I'm thirsty.
+Was möchtest du trinken?||What would-like you to-drink||What would you like to drink?
+Ich möchte einen Kaffee.||I would-like a coffee||I'd like a coffee.
+Ich esse kein Fleisch.||I eat no meat||I don't eat meat.
+Guten Appetit.||Good appetite||Enjoy your meal.
+Das schmeckt gut.||That tastes good||That tastes good.
+Die Rechnung, bitte.||The bill please||The bill, please.
+! |A second verb goes to the very end: "Was möchtest du trinken?" "Kein" means "not a" or "no" and stands right before the thing.
+# way
+Kannst du mir helfen?||Can you to-me help||Can you help me?
+Wo ist der Bahnhof?||Where is the station||Where is the station?
+Es ist in der Nähe.||It is in the vicinity||It's nearby.
+Biegen Sie rechts ab.||Bend you right off||Turn right.
+Biegen Sie links ab!||Bend you left off||Turn left!
+Wo ist die Toilette?||Where is the toilet||Where is the toilet?
+Wo ist das Krankenhaus?||Where is the sick-house||Where is the hospital?
+Wo sind wir?||Where are we||Where are we?
+! |Every noun is der, die or das, so learn it together with the noun. Some verbs split: "abbiegen" (turn off) becomes "Biegen Sie … ab".
+# time
+Wie spät ist es?||How late is it||What time is it?
+Welcher Tag ist heute?||Which day is today||What day is it today?
+Heute ist Montag.||Today is Monday||Today is Monday.
+Morgen ist Sonntag.||Tomorrow is Sunday||Tomorrow is Sunday.
+Es ist Mitternacht.||It is midnight||It's midnight.
+Ich habe keine Zeit.||I have no time||I don't have time.
+Wann kommst du zurück?||When come you back||When are you coming back?
+Wir sehen uns morgen.||We see each-other tomorrow||See you tomorrow.
+! |"Morgen" is both "tomorrow" and "morning". The verb stays in second place: "Heute ist Montag", "Morgen kommt Tom".
+# shop
+Was ist das?||What is that||What is that?
+Das gefällt mir.||That pleases to-me||I like that.
+Wie viel kostet das?||How much costs that||How much does that cost?
+Das ist zu teuer.||That is too expensive||That's too expensive.
+Welche Farbe hat es?||Which colour has it||What colour is it?
+Ich mag das nicht.||I like that not||I don't like that.
+Ich habe kein Geld!||I have no money||I have no money!
+Ich nehme es.||I take it||I'll take it.
+! |"Nicht" (not) usually comes late: "Ich mag das nicht." Things you like "please" you: "Das gefällt mir."
+# feel
+Ich bin glücklich.||I am happy||I'm happy.
+Ich bin müde.||I am tired||I'm tired.
+Ich verstehe nicht.||I understand not||I don't understand.
+Es tut mir leid.||It does to-me sorrow||I'm sorry.
+Keine Sorge!||No worry||Don't worry!
+Ich mag dich.||I like you||I like you.
+Ich bin verliebt.||I am in-love||I'm in love.
+Ich liebe dich.||I love you||I love you.
+! |"Dich" is you as the one liked, "dir" is you as the one given to: "Ich mag dich", "Ich helfe dir".
+# past
+Ich habe gut geschlafen.||I have well slept||I slept well.
+Was hast du gestern gemacht?||What have you yesterday done||What did you do yesterday?
+Ich bin ins Kino gegangen.||I am into-the cinema gone||I went to the cinema.
+Ich habe zu viel gegessen.||I have too much eaten||I ate too much.
+Gestern hat es geregnet.||Yesterday has it rained||It rained yesterday.
+Ich war zu Hause.||I was at house||I was at home.
+Ich bin gleich zurück.||I am at-once back||I'll be right back.
+Ich gehe schlafen.||I go to-sleep||I'm going to sleep.
+! |To talk about the past, use "haben" plus a word at the end: "Ich habe geschlafen." For going somewhere it is "sein": "Ich bin gegangen."

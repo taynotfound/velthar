@@ -1,0 +1,80 @@
+# hello
+Привет!|Hallo|Hi|Hallo!|Hi!
+Доброе утро.|Guter Morgen|Good morning|Guten Morgen.|Good morning.
+Как дела?|Wie Angelegenheiten|How affairs|Wie geht’s?|How are you?
+Хорошо, спасибо.|Gut danke|Well thanks|Gut, danke.|Fine, thank you.
+А ты?|Und du|And you|Und du?|And you?
+Очень приятно!|Sehr angenehm|Very pleasant|Freut mich sehr!|Nice to meet you!
+Большое спасибо.|Großes Danke|Big thanks|Vielen Dank.|Thank you very much.
+До завтра!|Bis morgen|Until tomorrow|Bis morgen!|See you tomorrow!
+! Russisch hat kein „ist“ in der Gegenwart und keine Artikel: „Как дела?“ heißt wörtlich nur „Wie Angelegenheiten?“|Russian has no "is" in the present and no articles: "Как дела?" literally is just "How affairs?"
+# me
+Как тебя зовут?|Wie dich rufen-sie|How you they-call|Wie heißt du?|What's your name?
+Меня зовут Том.|Mich rufen-sie Tom|Me they-call Tom|Ich heiße Tom.|My name is Tom.
+Откуда ты?|Woher du|From-where you|Woher kommst du?|Where are you from?
+Я из Берлина.|Ich aus Berlin|I from Berlin|Ich bin aus Berlin.|I'm from Berlin.
+Сколько тебе лет?|Wie-viele dir Jahre|How-many to-you years|Wie alt bist du?|How old are you?
+Мне двадцать лет.|Mir zwanzig Jahre|To-me twenty years|Ich bin zwanzig Jahre alt.|I'm twenty years old.
+Где ты живёшь?|Wo du lebst|Where you live|Wo wohnst du?|Where do you live?
+Я живу в Москве.|Ich lebe in Moskau|I live in Moscow|Ich wohne in Moskau.|I live in Moscow.
+! Wörter wechseln die Endung nach ihrer Rolle: Москва wird nach „в“ (in) zu „Москве“. Das Alter ist einem gegeben: „Mir zwanzig Jahre“.|Words change their ending with their role: Москва becomes "Москве" after "в" (in). Age is given to you: "To me twenty years".
+# food
+Я хочу есть.|Ich will essen|I want to-eat|Ich habe Hunger.|I'm hungry.
+Я хочу пить.|Ich will trinken|I want to-drink|Ich habe Durst.|I'm thirsty.
+Что ты будешь пить?|Was du wirst trinken|What you will drink|Was trinkst du?|What will you have to drink?
+Кофе, пожалуйста.|Kaffee bitte|Coffee please|Einen Kaffee, bitte.|Coffee, please.
+Стакан воды, пожалуйста.|Glas Wassers bitte|Glass of-water please|Ein Glas Wasser, bitte.|A glass of water, please.
+Приятного аппетита!|Angenehmen Appetits|Of-pleasant appetite|Guten Appetit!|Enjoy your meal!
+Очень вкусно.|Sehr schmackhaft|Very tasty|Sehr lecker.|Very tasty.
+Счёт, пожалуйста.|Rechnung bitte|Bill please|Die Rechnung, bitte.|The bill, please.
+! „Я хочу есть“ – ich will essen – ist der normale Satz für „Ich habe Hunger“. „Пожалуйста“ heißt „bitte“ und auch „gern geschehen“.|"Я хочу есть" – I want to eat – is the normal way to say "I'm hungry". "Пожалуйста" means both "please" and "you're welcome".
+# way
+Извините.|Entschuldigen-Sie|Excuse|Entschuldigung.|Excuse me.
+Я заблудился.|Ich verirrte-mich|I got-lost|Ich habe mich verlaufen.|I'm lost.
+Вы можете мне помочь?|Sie können mir helfen|You can me help|Können Sie mir helfen?|Can you help me?
+Где вокзал?|Wo Bahnhof|Where station|Wo ist der Bahnhof?|Where is the station?
+Это далеко отсюда?|Das weit von-hier|This far from-here|Ist es weit von hier?|Is it far from here?
+Это недалеко.|Das nicht-weit|This not-far|Es ist nicht weit.|It's not far.
+Идите прямо.|Gehen-Sie gerade|Go straight|Gehen Sie geradeaus.|Go straight ahead.
+Поверни налево.|Bieg nach-links|Turn to-left|Bieg links ab.|Turn left.
+! Eine Frage braucht keine andere Wortstellung, nur die Stimme geht hoch. Eine Frau sagt „Я заблудилась“.|A question needs no new word order, only a rising voice. A woman says "Я заблудилась".
+# time
+Который час?|Welche Stunde|Which hour|Wie spät ist es?|What time is it?
+Сейчас три часа.|Jetzt drei Stunden|Now three hours|Es ist jetzt drei Uhr.|It's three o'clock now.
+Уже поздно.|Schon spät|Already late|Es ist schon spät.|It's already late.
+Какой сегодня день?|Welcher heute Tag|What today day|Welcher Tag ist heute?|What day is it today?
+Сегодня понедельник.|Heute Montag|Today Monday|Heute ist Montag.|Today is Monday.
+У меня нет времени.|Bei mir nicht-gibt-es Zeit|By me there-is-no time|Ich habe keine Zeit.|I don't have time.
+Подожди минутку.|Warte Minütchen|Wait little-minute|Warte einen Moment.|Wait a minute.
+Увидимся завтра.|Wir-sehen-uns morgen|We'll-see-each-other tomorrow|Wir sehen uns morgen.|See you tomorrow.
+! Besitz ist „bei mir“: „У меня есть“ – bei mir gibt es. Fehlt etwas, sagst du „У меня нет“ und das Ding bekommt eine neue Endung.|Having is "by me": "У меня есть" – by me there is. If you lack something, say "У меня нет", and the thing takes a new ending.
+# shop
+Что ты ищешь?|Was du suchst|What you seek|Was suchst du?|What are you looking for?
+Что это?|Was das|What this|Was ist das?|What is this?
+Мне это нравится.|Mir das gefällt|To-me this pleases|Das gefällt mir.|I like this.
+Можно посмотреть?|Möglich anschauen|Possible to-look|Darf ich mal schauen?|May I have a look?
+Сколько это стоит?|Wie-viel das kostet|How-much this costs|Wie viel kostet das?|How much does this cost?
+Это слишком дорого.|Das zu teuer|This too expensive|Das ist zu teuer.|This is too expensive.
+Это дёшево.|Das billig|This cheap|Das ist billig.|It's cheap.
+У меня нет денег.|Bei mir nicht-gibt-es Geld|By me there-is-no money|Ich habe kein Geld.|I have no money.
+! „Можно?“ – möglich? – ist das nützlichste Wort im Laden: Zeig auf etwas, sag „Можно?“, und jeder versteht dich.|"Можно?" – possible? – is the handiest word in a shop: point at something, say "Можно?", and everyone understands.
+# feel
+Я люблю музыку.|Ich liebe Musik|I love music|Ich liebe Musik.|I love music.
+Мне страшно.|Mir schrecklich|To-me scary|Ich habe Angst.|I'm scared.
+Мне грустно.|Mir traurig|To-me sad|Ich bin traurig.|I'm sad.
+Не бойся.|Nicht fürchte-dich|Not be-afraid|Hab keine Angst.|Don't be afraid.
+Я не понимаю.|Ich nicht verstehe|I not understand|Ich verstehe nicht.|I don't understand.
+Ты мне нравишься.|Du mir gefällst|You to-me please|Ich mag dich.|I like you.
+Я скучаю по тебе.|Ich langweile-mich nach dir|I am-bored for you|Ich vermisse dich.|I miss you.
+Я тебя люблю.|Ich dich liebe|I you love|Ich liebe dich.|I love you.
+! Stimmungen kommen zu dir: „Мне грустно“ – mir ist traurig. Nur „ich“ in der Form „mir“ und ein Wort dazu, fertig.|Moods come to you: "Мне грустно" – to me it is sad. Just "to me" plus one word, and you're done.
+# past
+Где ты был?|Wo du warst|Where you were|Wo warst du?|Where were you?
+Я ходил в кино.|Ich ging in Kino|I went in cinema|Ich war im Kino.|I went to the cinema.
+Вчера шёл дождь.|Gestern ging Regen|Yesterday went rain|Gestern hat es geregnet.|It rained yesterday.
+Я слишком много съел.|Ich zu viel aß|I too much ate|Ich habe zu viel gegessen.|I ate too much.
+Что ты делаешь завтра?|Was du machst morgen|What you do tomorrow|Was machst du morgen?|What are you doing tomorrow?
+Я буду дома.|Ich werde-sein zuhause|I will-be at-home|Ich werde zu Hause sein.|I'll be home.
+Мне пора идти.|Mir Zeit gehen|To-me time to-go|Ich muss los.|It's time for me to go.
+Я сейчас вернусь.|Ich jetzt kehre-zurück|I now will-return|Ich bin gleich zurück.|I'll be right back.
+! Die Vergangenheit fragt nach dem Geschlecht, nicht nach der Person: ein Mann sagt „был, ходил“, eine Frau „была, ходила“.|The past asks for gender, not person: a man says "был, ходил", a woman "была, ходила".

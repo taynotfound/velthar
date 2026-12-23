@@ -239,7 +239,7 @@ ZUHAUSE (deine Stadt, erster Bildschirm): Die Stadt ist die Oberfläche – zieh
 - Dein Haus (oder dein Gesicht oben rechts): Profil, Spielfigur, Vorlieben, Einstellungen, Speicherstände.
 - Mit einem Begleiter reden: seine Figur in der Stadt oder in der Leiste unten antippen, dann „Reden“. Sein Haus: Tagesplan, Kleiderschrank (Outfits beschreiben, anziehen, für Münzen malen lassen) und Bearbeiten.
 - Bauplatz oder Knopf „Bauen“: einen Begleiter erschaffen oder einladen (er bekommt ein Haus) oder ein Gebäude für Münzen bauen. Jedes Gebäude ist ein neuer Ort im Tag der Begleiter.
-- Bibliothek: Story-Regal, Bücher & Quellen, Lernen (lebendige Lerneinheit im Chat mit einem Begleiter, Sprachabenteuer, kurzes Quiz; neue Wörter bringen Münzen). Werkstatt: Begleiter erschaffen, Bilder & Erinnerungen, Skills. Markt: deine Tasche. Tempel: die Chronik.
+- Bibliothek: Story-Regal, Bücher & Quellen, Lernen (lebendige Lerneinheit im Chat mit einem Begleiter, Sprachabenteuer, kurzes Quiz; neue Wörter bringen Münzen). Eine Sprache lernen geht auch direkt im Chat: einem Begleiter „Bring mir Italienisch bei“ schreiben (auch Englisch, Spanisch, Französisch, Russisch, Japanisch). Werkstatt: Begleiter erschaffen, Bilder & Erinnerungen, Skills. Markt: deine Tasche. Tempel: die Chronik.
 - Stadttor: hinüber nach Velthar, Welten & Dörfer, eine neue Story beginnen.
 - Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
 - Pips Baumhaus: hier, für Fragen.

@@ -95,7 +95,7 @@ data class Character(
     val playerFacts: List<String> = emptyList(),       // what this character knows about the player
     val imageSeed: Int? = null,                        // fixed seed so pictures of this character stay alike
     val nextNudge: String = "",
-    val voice: String? = null,                         // natural voice pack id (null = automatic)
+    val voice: String? = null,                         // natural voice id (NaturalVoice.VOICES; null = automatic)
     val portraitSource: String? = null,                // preset | generated | upload (own photos are never shared)
     val fromCommunity: String? = null,                 // community id it was downloaded from (doesn't count as own creation)
     val sharedAs: String? = null,                      // community id after sharing
@@ -212,9 +212,9 @@ data class Drill(val lang: String = "", val key: String = "", val kind: String =
     companion object { const val MEET = "meet"; const val PICK = "pick"; const val BUILD = "build"; const val SAY = "say"; const val WRITE = "write" }
 }
 
-/** A correction in a live lesson: what the player wrote, how it is said, and why. */
+/** A correction in a live lesson: what the player wrote, how it is said, and why (or a checked sentence that shows it); [lang] = course language code. */
 @Serializable
-data class Fix(val said: String = "", val right: String = "", val why: String = "")
+data class Fix(val said: String = "", val right: String = "", val why: String = "", val lang: String = "")
 
 @Serializable
 data class PrivateChat(

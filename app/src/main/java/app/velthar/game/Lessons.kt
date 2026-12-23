@@ -58,7 +58,7 @@ object Lessons {
         if (Course.forTopic(topic) != null) return "Er lernt aus dem Zusammenhang, nicht aus Erklärungen. " +
             (if (has.isEmpty()) "" else "Diese Wörter kann er schon: ${has.joinToString { "${it.word} (${it.meaning})" }} – streu sie ohne Übersetzung ein. ") +
             "Keine Grammatikregeln, keine Vokabellisten, kein Nachsprechen-Lassen, keine Wort-für-Wort-Übersetzung (die zeigt die App). Sag nichts über Aussprache oder Betonung, du hörst ihn nicht. " +
-            "Fragt er selbst nach einem Wort, gib es ihm und melde es am Ende: <word>Wort = Bedeutung auf ${Prompts.LANG}</word>. Sonst kein <word>. " + correction(topic)
+            "Fragt er selbst nach einem Wort, gib es ihm und melde es am Ende: <word>Wort = Bedeutung auf ${Prompts.LANG}</word>. Sonst kein <word>. "
         return if (isLanguage(topic))
             "1) DE-KODIEREN: Jeden Satz auf $topic übersetzt du gleich dahinter Wort für Wort in Klammern, in der Wortfolge der Fremdsprache (»Come ti chiami?« (Wie dich nennst-du?)). " +
                 "2) WÖRTER ERSETZEN: " + (if (has.isEmpty()) "Noch kann er kein Wort. " else "Diese Wörter kann er schon: ${has.joinToString { "${it.word} (${it.meaning})" }} – " +
@@ -72,7 +72,7 @@ object Lessons {
                 "Jeden NEUEN Begriff meldest du am Ende der Antwort, eine Zeile pro Begriff: <word>Begriff = Erklärung in wenigen Worten</word> (höchstens 2 pro Antwort; nichts, was er schon kann)."
     }
 
-    private fun correction(topic: String) =
+    internal fun correction(topic: String) =
         "KORREKTUR: Hat er selbst auf $topic geschrieben und steckt ein echter Fehler drin, melde ihn am Ende genau einmal: <fix>was er schrieb → wie es richtig heißt = warum, in einem kurzen Satz auf ${Prompts.LANG}</fix>. " +
             "Fehlende Satzzeichen, Großschreibung und Geschmacksfragen sind keine Fehler. War alles richtig, lass <fix> weg. Bist du dir bei einem Wort nicht sicher, benutze ein einfacheres. "
 
@@ -83,8 +83,10 @@ object Lessons {
 
     /** The same for a story whose people speak the language. */
     fun storyNote(topic: String, vocab: List<Vocab>): String =
-        " | SPRACHABENTEUER ($topic, nach Vera F. Birkenbihl): Die Leute hier sprechen $topic. Was sie sagen, steht auf $topic da und gleich dahinter Wort für Wort übersetzt in Klammern; " +
-            "die Erzählung selbst bleibt ${Prompts.LANG}. Der Spieler kommt nur weiter, wenn er sich verständigt – jeder Versuch zählt und wird freundlich aufgenommen. " + method(topic, vocab)
+        " | SPRACHABENTEUER ($topic, nach Vera F. Birkenbihl): Die Leute hier sprechen nur $topic. " +
+            (if (Course.forTopic(topic) != null) "Wörtlich auf $topic sagen sie ausschließlich Sätze aus dem LEHRPLAN unten; alles andere erzählst du auf ${Prompts.LANG} (»Sie redet schnell auf dich ein und zeigt zum Hafen«). "
+            else "Was sie sagen, steht auf $topic da und gleich dahinter Wort für Wort übersetzt in Klammern; ") +
+            "Die Erzählung selbst bleibt ${Prompts.LANG}. Der Spieler kommt nur weiter, wenn er sich verständigt – jeder Versuch zählt und wird freundlich aufgenommen. " + method(topic, vocab)
 
     /** "ciao = hallo" → word and meaning; anything else is no word. */
     fun parseWord(raw: String): Pair<String, String>? {

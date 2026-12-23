@@ -126,7 +126,7 @@ private fun Tile(t: String, action: String, onClick: () -> Unit) = Surface(onCli
 
 /** Under a companion's reply: how your sentence is said properly. */
 @Composable
-fun FixCard(f: Fix) {
+fun FixCard(vm: AppViewModel, f: Fix) {
     val cs = MaterialTheme.colorScheme
     Surface(Modifier.widthIn(max = 320.dp).padding(top = 6.dp), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow, border = BorderStroke(1.dp, cs.outlineVariant)) {
         Column(Modifier.padding(Gap.m)) {
@@ -134,6 +134,7 @@ fun FixCard(f: Fix) {
             Text(f.right, style = MaterialTheme.typography.titleMedium, color = cs.primary)
             Text(tr("Du: ", "You: ") + f.said, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             if (f.why.isNotBlank()) Text(f.why, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium)
+            Course.language(f.lang)?.let { Listen(vm, it, f.right) }
         }
     }
 }

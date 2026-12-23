@@ -156,6 +156,44 @@ class CourseTest {
         assertTrue(Course.asks("Wie sagt man Tisch?") && !Course.asks("Und du?"))
     }
 
+    @Test fun onlyMessagesInTheLanguageAreProofread() {
+        for (t in listOf("Sono vent'anni.", "Sono sete, hast du Wasser?", "*Ich winke.* Buongiorno a tutti!")) assertTrue(t, Course.foreign(t, "it"))
+        for (t in listOf("Mir geht es gut.", "Ich frage nach dem Weg zum Hafen.", "*Sono stanco.* Was machst du heute?", "Bring mir Italienisch bei!", "Ciao!")) assertFalse(t, Course.foreign(t, "it"))
+        assertTrue(Course.foreign("Я не понимать", "ru")); assertFalse(Course.foreign("Was heißt das?", "ja"))
+        assertTrue(Course.certain("Ciao! Ho vent’anni.", book("it"), "it")); assertFalse(Course.certain("Sono vent'anni.", book("it"), "it"))
+    }
+
+    @Test fun theProofreaderIsOnlyBelievedWhenItCorrects() {
+        val b = book("it")
+        fun check(said: String, text: String) = Course.parseCheck("GRUND: x\nTEXT: $text", said, "it", b)
+        val f = check("Ciao! Sono vent'anni.", "Ciao! Ho vent'anni.")!!.fix!!
+        assertEquals("Sono vent'anni." to "Ho vent'anni.", f.said to f.right)                          // only the sentence that was wrong
+        assertTrue("shown with a checked sentence, not with a rule", "Ho vent" in f.why); assertEquals("it", f.lang)
+        assertNull("commas and accents are no mistakes", check("Perche no", "Perché no?")!!.fix)
+        assertNull("a checked sentence is never corrected", check("Ho vent'anni.", "Io ho vent'anni compiuti.")!!.fix)
+        assertNull("translated, not corrected", check("Sono sete, hast du Wasser?", "Ho sete, hai dell'acqua?"))
+        assertNull("something else entirely", check("Mi piace il gatto nero", "Domani andiamo tutti al mare insieme"))
+        assertNull("it found nothing wrong and only slipped while copying", Course.parseCheck("GRUND: -\nTEXT: Je suis allé au marché.", "Hier, je suis allé au marché.", "fr", book("fr"))!!.fix)
+        assertNull(Course.parseCheck("Alles gut!", "Ho fame.", "it", b))
+        assertTrue("a checked neighbour goes along", "»Ho vent'anni.«" in Course.checkPrompt(it, b, "Sono vent'anni."))
+        assertEquals("音楽が好きです。", Course.parseCheck("GRUND: x\nTEXT: 音楽が好きです。", "音楽を好きです。", "ja", book("ja"))!!.fix!!.right)
+    }
+
+    @Test fun everyPartIsReadInItsOwnLanguage() {
+        assertEquals(listOf("Sie winkt: »" to "de", "Buongiorno." to "it", "« Und du?" to "de"), Course.voices("Sie winkt: »Buongiorno.« Und du?", "it", "de", book("it")))
+        assertEquals(listOf("Ho vent'anni!" to "it"), Course.voices("Ho vent'anni!", "it", "de", book("it")))   // another apostrophe, another mark
+        assertEquals(listOf("Er ruft: " to "de", "Привет, друг! " to "ru", "Dann geht er." to "de"), Course.voices("Er ruft: Привет, друг! Dann geht er.", "ru", "de", book("ru")))
+        assertEquals("駅はどこですか。" to "ja", Course.voices("„駅はどこですか。“ fragt sie.", "ja", "de", book("ja"))[0])
+    }
+
+    @Test fun inAStoryThePeopleOnlySayCheckedSentences() {
+        val b = book("it"); val l = Course.language("it")!!; val d = Drill("it", Course.key("it", b.items[1]), Drill.WRITE)
+        val note = Course.chatNote(Profile(), l, b, d, "Ciao", Course.Checked(null), story = true)
+        assertTrue("SÄTZE FÜR DIE LEUTE HIER" in note && "»Ciao!«" in note && "ist richtig" in note)
+        assertFalse("the answer isn't handed out", "»${b.items[1].t}« (${b.items[1].meaning}) /" in note)
+        assertTrue("ist FALSCH" in Course.chatNote(Profile(), l, b, null, "x", Course.Checked(app.velthar.data.Fix("Sono fame", "Ho fame"))))
+    }
+
     @Test fun cardAndReplyBelongTogether() {
         val b = book("it"); val k = Course.key("it", b.items[0])
         assertTrue(Course.fits(b, Drill("it", k), "»Ciao, Tay!«")); assertFalse(Course.fits(b, Drill("it", k), "»Hallo, Tay!«"))
@@ -169,7 +207,8 @@ class CourseTest {
         assertTrue("NICHT hin" in Course.chatNote(Profile(memory = mapOf(k to Memo(1, 5))), it, b, Drill("it", k, Drill.BUILD)))
         assertTrue("Gespräch weiter" in Course.chatNote(Profile(), it, b, null))
         val note = Lessons.note(Lesson("c", "Italienisch"), emptyList(), "Mirelle", Filters())
-        assertTrue("<fix>" in note && "Aussprache" in note && "1–2 neue" !in note)
+        assertTrue("<fix>" !in note && "Aussprache" in note && "1–2 neue" !in note)
+        assertTrue("unchecked, the model reports mistakes itself", "<fix>was" in meet); assertFalse("<fix>was" in Course.chatNote(Profile(), it, b, null, "Ciao", Course.Checked(null)))
         assertTrue("a language without a plan is taught as before", "1–2 neue" in Lessons.note(Lesson("c", "Türkisch"), emptyList(), "Mirelle", Filters()))
         assertFalse("<fix>" in Lessons.note(Lesson("c", "Kochen"), emptyList(), "Mirelle", Filters()))
     }

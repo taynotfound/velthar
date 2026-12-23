@@ -1,4 +1,4 @@
-// Taken unchanged from k2-fsa/sherpa-onnx v1.12.21 (sherpa-onnx/kotlin-api/Tts.kt), Apache License 2.0.
+// Taken unchanged from k2-fsa/sherpa-onnx v2.0.4 (sherpa-onnx/kotlin-api/Tts.kt), Apache License 2.0.
 // Must match the bundled libsherpa-onnx-jni.so version: the native side looks fields up by name.
 // Copyright (c)  2023  Xiaomi Corporation
 package com.k2fsa.sherpa.onnx
@@ -9,7 +9,7 @@ data class OfflineTtsVitsModelConfig(
     var model: String = "",
     var lexicon: String = "",
     var tokens: String = "",
-    var dataDir: String = "",
+    var dataDir: String = "",  // deprecated, ignored; use lexicon or phonemeCodepoints
     var dictDir: String = "", // unused
     var noiseScale: Float = 0.667f,
     var noiseScaleW: Float = 0.8f,
@@ -21,7 +21,7 @@ data class OfflineTtsMatchaModelConfig(
     var vocoder: String = "",
     var lexicon: String = "",
     var tokens: String = "",
-    var dataDir: String = "",
+    var dataDir: String = "",  // deprecated, ignored; use lexicon or phonemeCodepoints
     var dictDir: String = "", // unused
     var noiseScale: Float = 1.0f,
     var lengthScale: Float = 1.0f,
@@ -31,26 +31,78 @@ data class OfflineTtsKokoroModelConfig(
     var model: String = "",
     var voices: String = "",
     var tokens: String = "",
-    var dataDir: String = "",
+    var dataDir: String = "",  // deprecated, ignored; use lexicon or phonemeCodepoints
     var lexicon: String = "",
     var lang: String = "",
     var dictDir: String = "", // unused
     var lengthScale: Float = 1.0f,
 )
 
+data class OfflineTtsZipVoiceModelConfig(
+    var tokens: String = "",
+    var encoder: String = "",
+    var decoder: String = "",
+    var vocoder: String = "",
+    var dataDir: String = "",  // deprecated, ignored; use lexicon or phonemeCodepoints
+    var lexicon: String = "",
+    var featScale: Float = 0.1f,
+    var tShift: Float = 0.5f,
+    var targetRms: Float = 0.1f,
+    var guidanceScale: Float = 1.0f,
+)
+
 data class OfflineTtsKittenModelConfig(
     var model: String = "",
     var voices: String = "",
     var tokens: String = "",
-    var dataDir: String = "",
+    var dataDir: String = "",  // deprecated, ignored; use lexicon or phonemeCodepoints
     var lengthScale: Float = 1.0f,
+    var lexicon: String = "",
+)
+
+/**
+ * Configuration for Pocket TTS models.
+ *
+ * See https://k2-fsa.github.io/sherpa/onnx/tts/pocket/index.html for details.
+ *
+ * @property lmFlow Path to the LM flow model (.onnx)
+ * @property lmMain Path to the LM main model (.onnx)
+ * @property encoder Path to the encoder model (.onnx)
+ * @property decoder Path to the decoder model (.onnx)
+ * @property textConditioner Path to the text conditioner model (.onnx)
+ * @property vocabJson Path to vocabulary JSON file
+ * @property tokenScoresJson Path to token scores JSON file
+ */
+data class OfflineTtsPocketModelConfig(
+  var lmFlow: String = "",
+  var lmMain: String = "",
+  var encoder: String = "",
+  var decoder: String = "",
+  var textConditioner: String = "",
+  var vocabJson: String = "",
+  var tokenScoresJson: String = "",
+  var voiceEmbeddingCacheCapacity: Int = 50,
+)
+
+data class OfflineTtsSupertonicModelConfig(
+  var durationPredictor: String = "",
+  var textEncoder: String = "",
+  var vectorEstimator: String = "",
+  var vocoder: String = "",
+  var ttsJson: String = "",
+  var unicodeIndexer: String = "",
+  var voiceStyle: String = "",
 )
 
 data class OfflineTtsModelConfig(
     var vits: OfflineTtsVitsModelConfig = OfflineTtsVitsModelConfig(),
     var matcha: OfflineTtsMatchaModelConfig = OfflineTtsMatchaModelConfig(),
     var kokoro: OfflineTtsKokoroModelConfig = OfflineTtsKokoroModelConfig(),
+    var zipvoice: OfflineTtsZipVoiceModelConfig = OfflineTtsZipVoiceModelConfig(),
     var kitten: OfflineTtsKittenModelConfig = OfflineTtsKittenModelConfig(),
+    var pocket: OfflineTtsPocketModelConfig = OfflineTtsPocketModelConfig(),
+    var supertonic: OfflineTtsSupertonicModelConfig = OfflineTtsSupertonicModelConfig(),
+
     var numThreads: Int = 1,
     var debug: Boolean = false,
     var provider: String = "cpu",
@@ -78,6 +130,24 @@ class GeneratedAudio(
     ): Boolean
 }
 
+data class GenerationConfig(
+    var silenceScale: Float = 0.2f,
+    var speed: Float = 1.0f,
+    var sid: Int = 0,
+    var referenceAudio: FloatArray? = null,
+    var referenceSampleRate: Int = 0,
+    var referenceText: String? = null,
+    var numSteps: Int = 5,
+    var extra: Map<String, String>? = null,
+    // Pre-phonemized input as Unicode codepoints. One inner array per
+    // sentence. When set, it is used in place of the text argument.
+    // Mutually exclusive with tokens.
+    var phonemeCodepoints: Array<IntArray>? = null,
+    // Pre-tokenized input, e.g. Chinese pinyin like "zhong1". One inner array
+    // per sentence. Mutually exclusive with phonemeCodepoints.
+    var tokens: Array<Array<String>>? = null
+)
+
 class OfflineTts(
     assetManager: AssetManager? = null,
     var config: OfflineTtsConfig,
@@ -90,22 +160,24 @@ class OfflineTts(
         } else {
             newFromFile(config)
         }
+        require(ptr != 0L) {
+            "Invalid OfflineTtsConfig: failed to create native OfflineTts"
+        }
     }
 
     fun sampleRate() = getSampleRate(ptr)
 
     fun numSpeakers() = getNumSpeakers(ptr)
 
+    // Language/voice of the model, e.g., "en-us". Empty if not available.
+    fun lang() = getLang(ptr)
+
     fun generate(
         text: String,
         sid: Int = 0,
         speed: Float = 1.0f
     ): GeneratedAudio {
-        val objArray = generateImpl(ptr, text = text, sid = sid, speed = speed)
-        return GeneratedAudio(
-            samples = objArray[0] as FloatArray,
-            sampleRate = objArray[1] as Int
-        )
+        return generateImpl(ptr, text = text, sid = sid, speed = speed)
     }
 
     fun generateWithCallback(
@@ -114,17 +186,28 @@ class OfflineTts(
         speed: Float = 1.0f,
         callback: (samples: FloatArray) -> Int
     ): GeneratedAudio {
-        val objArray = generateWithCallbackImpl(
+        return generateWithCallbackImpl(
             ptr,
             text = text,
             sid = sid,
             speed = speed,
             callback = callback
         )
-        return GeneratedAudio(
-            samples = objArray[0] as FloatArray,
-            sampleRate = objArray[1] as Int
-        )
+    }
+
+    fun generateWithConfig(
+      text: String,
+      config: GenerationConfig
+    ): GeneratedAudio {
+        return generateWithConfigImpl(ptr, text, config, null)
+    }
+
+    fun generateWithConfigAndCallback(
+        text: String,
+        config: GenerationConfig,
+        callback: (samples: FloatArray) -> Int
+    ): GeneratedAudio {
+        return generateWithConfigImpl(ptr, text, config, callback)
     }
 
     fun allocate(assetManager: AssetManager? = null) {
@@ -133,6 +216,9 @@ class OfflineTts(
                 newFromAsset(assetManager, config)
             } else {
                 newFromFile(config)
+            }
+            require(ptr != 0L) {
+                "Invalid OfflineTtsConfig: failed to create native OfflineTts"
             }
         }
     }
@@ -165,6 +251,7 @@ class OfflineTts(
     private external fun delete(ptr: Long)
     private external fun getSampleRate(ptr: Long): Int
     private external fun getNumSpeakers(ptr: Long): Int
+    private external fun getLang(ptr: Long): String
 
     // The returned array has two entries:
     //  - the first entry is an 1-D float array containing audio samples.
@@ -175,7 +262,7 @@ class OfflineTts(
         text: String,
         sid: Int = 0,
         speed: Float = 1.0f
-    ): Array<Any>
+    ): GeneratedAudio
 
     private external fun generateWithCallbackImpl(
         ptr: Long,
@@ -183,7 +270,15 @@ class OfflineTts(
         sid: Int = 0,
         speed: Float = 1.0f,
         callback: (samples: FloatArray) -> Int
-    ): Array<Any>
+    ): GeneratedAudio
+
+
+    private external fun generateWithConfigImpl(
+        ptr: Long,
+        text: String,
+        config: GenerationConfig,
+        callback: ((samples: FloatArray) -> Int)?
+    ): GeneratedAudio
 
     companion object {
         init {
@@ -197,17 +292,42 @@ class OfflineTts(
 // to download models
 fun getOfflineTtsConfig(
     modelDir: String,
-    modelName: String, // for VITS
-    acousticModelName: String, // for Matcha
-    vocoder: String, // for Matcha
-    voices: String, // for Kokoro or kitten
-    lexicon: String,
-    dataDir: String,
-    dictDir: String, // unused
-    ruleFsts: String,
-    ruleFars: String,
+    modelName: String = "", // for VITS
+    acousticModelName: String = "", // for Matcha
+    vocoder: String = "", // for Matcha
+    voices: String = "", // for Kokoro or kitten
+    lexicon: String = "",
+    dataDir: String = "", // deprecated, ignored; use lexicon or phonemeCodepoints
+    dictDir: String = "", // unused
+    ruleFsts: String = "",
+    ruleFars: String = "",
     numThreads: Int? = null,
-    isKitten: Boolean = false
+    isKitten: Boolean = false,
+    isSupertonic: Boolean = false,
+    durationPredictor: String = "", // for Supertonic
+    textEncoder: String = "", // for Supertonic
+    vectorEstimator: String = "", // for Supertonic
+    supertonicVocoder: String = "", // for Supertonic
+    ttsJson: String = "", // for Supertonic
+    unicodeIndexer: String = "", // for Supertonic
+    voiceStyle: String = "", // for Supertonic
+    isZipvoice: Boolean = false,
+    zipvoiceEncoder: String = "", // for ZipVoice
+    zipvoiceDecoder: String = "", // for ZipVoice
+    zipvoiceVocoder: String = "", // for ZipVoice
+    featScale: Float = 0.1f, // for ZipVoice
+    tShift: Float = 0.5f, // for ZipVoice
+    targetRms: Float = 0.1f, // for ZipVoice
+    guidanceScale: Float = 1.0f, // for ZipVoice
+    isPocket: Boolean = false,
+    lmFlow: String = "", // for Pocket
+    lmMain: String = "", // for Pocket
+    pocketEncoder: String = "", // for Pocket
+    pocketDecoder: String = "", // for Pocket
+    textConditioner: String = "", // for Pocket
+    vocabJson: String = "", // for Pocket
+    tokenScoresJson: String = "", // for Pocket
+    voiceEmbeddingCacheCapacity: Int = 50, // for Pocket
 ): OfflineTtsConfig {
     // For Matcha TTS, please set
     // acousticModelName, vocoder
@@ -221,6 +341,10 @@ fun getOfflineTtsConfig(
     // For VITS, please set
     // modelName
 
+    // For Supertonic TTS, please set
+    // isSupertonic, durationPredictor, textEncoder, vectorEstimator,
+    // supertonicVocoder, ttsJson, unicodeIndexer, voiceStyle
+
     val numberOfThreads = if (numThreads != null) {
         numThreads
     } else if (voices.isNotEmpty()) {
@@ -230,7 +354,9 @@ fun getOfflineTtsConfig(
         2
     }
 
-    if (modelName.isEmpty() && acousticModelName.isEmpty()) {
+    if (!isSupertonic && !isZipvoice && !isPocket && modelName.isEmpty() &&
+        acousticModelName.isEmpty()
+    ) {
         throw IllegalArgumentException("Please specify a TTS model")
     }
 
@@ -242,10 +368,31 @@ fun getOfflineTtsConfig(
         throw IllegalArgumentException("Please provide vocoder for Matcha TTS")
     }
 
-    val vits = if (modelName.isNotEmpty() && voices.isEmpty()) {
+    if (isZipvoice && zipvoiceEncoder.isEmpty()) {
+        throw IllegalArgumentException("Please provide encoder for ZipVoice")
+    }
+
+    if (isPocket && lmFlow.isEmpty()) {
+        throw IllegalArgumentException("Please provide lmFlow for Pocket TTS")
+    }
+
+    // Resolve the lexicon path(s): "" stays "" (e.g. when the text is
+    // pre-phonemized via GenerationConfig.phonemeCodepoints and no lexicon is
+    // used). Each entry of a comma-separated list is resolved on its own: a
+    // bare filename is looked up inside modelDir, while a name containing "/"
+    // is used as-is (e.g. a path relative to the assets root).
+    val lexiconPath = if (lexicon.isEmpty()) {
+        lexicon
+    } else {
+        lexicon.split(",").joinToString(",") { entry ->
+            if ('/' in entry) entry else "$modelDir/$entry"
+        }
+    }
+
+    val vits = if (modelName.isNotEmpty() && voices.isEmpty() && !isSupertonic) {
         OfflineTtsVitsModelConfig(
             model = "$modelDir/$modelName",
-            lexicon = "$modelDir/$lexicon",
+            lexicon = lexiconPath,
             tokens = "$modelDir/tokens.txt",
             dataDir = dataDir,
         )
@@ -257,7 +404,7 @@ fun getOfflineTtsConfig(
         OfflineTtsMatchaModelConfig(
             acousticModel = "$modelDir/$acousticModelName",
             vocoder = vocoder,
-            lexicon = "$modelDir/$lexicon",
+            lexicon = lexiconPath,
             tokens = "$modelDir/tokens.txt",
             dataDir = dataDir,
         )
@@ -265,17 +412,13 @@ fun getOfflineTtsConfig(
         OfflineTtsMatchaModelConfig()
     }
 
-    val kokoro = if (voices.isNotEmpty() && !isKitten) {
+    val kokoro = if (voices.isNotEmpty() && !isKitten && !isSupertonic) {
         OfflineTtsKokoroModelConfig(
             model = "$modelDir/$modelName",
             voices = "$modelDir/$voices",
             tokens = "$modelDir/tokens.txt",
             dataDir = dataDir,
-            lexicon = when {
-                lexicon == "" -> lexicon
-                "," in lexicon -> lexicon
-                else -> "$modelDir/$lexicon"
-            },
+            lexicon = lexiconPath,
         )
     } else {
         OfflineTtsKokoroModelConfig()
@@ -287,9 +430,57 @@ fun getOfflineTtsConfig(
             voices = "$modelDir/$voices",
             tokens = "$modelDir/tokens.txt",
             dataDir = dataDir,
+            lexicon = lexiconPath,
         )
     } else {
         OfflineTtsKittenModelConfig()
+    }
+
+    val supertonic = if (isSupertonic) {
+        OfflineTtsSupertonicModelConfig(
+            durationPredictor = "$modelDir/$durationPredictor",
+            textEncoder = "$modelDir/$textEncoder",
+            vectorEstimator = "$modelDir/$vectorEstimator",
+            vocoder = "$modelDir/$supertonicVocoder",
+            ttsJson = "$modelDir/$ttsJson",
+            unicodeIndexer = "$modelDir/$unicodeIndexer",
+            voiceStyle = "$modelDir/$voiceStyle",
+        )
+    } else {
+        OfflineTtsSupertonicModelConfig()
+    }
+
+    val zipvoice = if (isZipvoice) {
+        OfflineTtsZipVoiceModelConfig(
+            tokens = "$modelDir/tokens.txt",
+            encoder = "$modelDir/$zipvoiceEncoder",
+            decoder = "$modelDir/$zipvoiceDecoder",
+            // The vocoder ships separately from the model package (e.g.
+            // vocos_24khz.onnx), so it is used as given, like Matcha's.
+            vocoder = zipvoiceVocoder,
+            lexicon = lexiconPath,
+            featScale = featScale,
+            tShift = tShift,
+            targetRms = targetRms,
+            guidanceScale = guidanceScale,
+        )
+    } else {
+        OfflineTtsZipVoiceModelConfig()
+    }
+
+    val pocket = if (isPocket) {
+        OfflineTtsPocketModelConfig(
+            lmFlow = "$modelDir/$lmFlow",
+            lmMain = "$modelDir/$lmMain",
+            encoder = "$modelDir/$pocketEncoder",
+            decoder = "$modelDir/$pocketDecoder",
+            textConditioner = "$modelDir/$textConditioner",
+            vocabJson = "$modelDir/$vocabJson",
+            tokenScoresJson = "$modelDir/$tokenScoresJson",
+            voiceEmbeddingCacheCapacity = voiceEmbeddingCacheCapacity,
+        )
+    } else {
+        OfflineTtsPocketModelConfig()
     }
 
     return OfflineTtsConfig(
@@ -297,9 +488,12 @@ fun getOfflineTtsConfig(
             vits = vits,
             matcha = matcha,
             kokoro = kokoro,
+            zipvoice = zipvoice,
             kitten = kitten,
+            pocket = pocket,
+            supertonic = supertonic,
             numThreads = numberOfThreads,
-            debug = true,
+            debug = false,
             provider = "cpu",
         ),
         ruleFsts = ruleFsts,

@@ -17,47 +17,51 @@ import java.io.File
 class NaturalVoiceTest {
     private val ctx get() = ApplicationProvider.getApplicationContext<Application>()
 
-    private fun fakeInstall(vararg ids: String) {
-        val root = File(ctx.filesDir, "voices")
-        File(root, "espeak-ng-data").mkdirs(); File(root, "espeak-ng-data/.complete").writeText("ok")
-        ids.forEach { File(root, it).mkdirs(); File(root, "$it/.complete").writeText("ok") }
-    }
-
-    @Test fun pathsWithSpacesAreEncoded() {
-        assertEquals("espeak-ng-data/voices/%21v/Mr%20serious", NaturalVoice.encodePath("espeak-ng-data/voices/!v/Mr serious"))
-        assertEquals("de_DE-thorsten-medium.onnx", NaturalVoice.encodePath("de_DE-thorsten-medium.onnx"))
-    }
-
     @Test fun textIsSpokenSentenceBySentence() {
         assertEquals(listOf("Hallo!", "Pim hat einen Knopf.", "Willst du ihn sehen?"), NaturalVoice.sentences("Hallo! Pim hat einen Knopf. Willst du ihn sehen?"))
         assertEquals(emptyList<String>(), NaturalVoice.sentences(" … "))
+        val long = "Der Rabe hüpft auf die Lehne deines Stuhls, legt den Kopf schief und stiehlt dir einen Krümel vom Brot."
+        assertEquals("a long start is cut, so the voice begins sooner", listOf("Der Rabe hüpft auf die Lehne deines Stuhls,", "legt den Kopf schief und stiehlt dir einen Krümel vom Brot."), NaturalVoice.pieces(listOf(long to "de")).map { it.first })
+        assertEquals(listOf("Ciao!" to "it", "Setz dich." to "de"), NaturalVoice.pieces(listOf("Ciao!" to "it", " Setz dich." to "de")))
     }
 
     @Test fun voicesAreChosenSensibly() {
-        assertNull("nothing installed", NaturalVoice.voiceFor(ctx, null))
-        fakeInstall("thorsten", "kerstin")
-        assertEquals("thorsten", NaturalVoice.voiceFor(ctx, null)?.id)                                       // narrator
-        val ysolde = Character(id = "y", fromTemplate = "ysolde")
-        assertEquals("kerstin", NaturalVoice.voiceFor(ctx, ysolde)?.id)                                     // template voice
-        val pim = Character(id = "p", fromTemplate = "pim")                                                  // wants eva (not installed) → a female voice
-        assertEquals("kerstin", NaturalVoice.voiceFor(ctx, pim)?.id)
-        assertEquals("thorsten", NaturalVoice.voiceFor(ctx, pim.copy(voice = "thorsten"))?.id)              // explicit choice wins
+        assertEquals("f3", NaturalVoice.voiceFor(Character(id = "y", fromTemplate = "ysolde")).id)
+        val pim = Character(id = "p", fromTemplate = "pim")
+        assertEquals("m1", NaturalVoice.voiceFor(pim.copy(voice = "m1")).id)                                // explicit choice wins
+        assertEquals("a voice chosen among the old ones keeps its kind", "f1", NaturalVoice.voiceFor(pim.copy(voice = "kerstin")).id)
         val own = Character(id = "custom-123")
-        assertEquals(NaturalVoice.voiceFor(ctx, own), NaturalVoice.voiceFor(ctx, own))                      // stable
+        assertEquals(NaturalVoice.voiceFor(own), NaturalVoice.voiceFor(own))                                  // steady
+        assertEquals(NaturalVoice.VOICES.size, NaturalVoice.VOICES.map { it.sid }.toSet().size)
+        assertNotNull(NaturalVoice.voiceFor(null))
     }
 
-    /** Real download from Hugging Face with the app's own code. Opt-in: -Dvelthar.netTests=true */
-    @Test fun realDownloadOfSmallestVoice() {
-        assumeTrue(System.getProperty("velthar.netTests") == "true")
-        val eva = NaturalVoice.pack("eva")!!
-        runBlocking { NaturalVoice.install(ctx, eva) { } }
+    @Test fun theOldVoicesMakeRoom() {
         val root = File(ctx.filesDir, "voices")
-        assertTrue(File(root, "eva/model.onnx").length() > 10_000_000)
-        assertTrue(File(root, "eva/tokens.txt").length() > 100)
-        assertTrue(File(root, "espeak-ng-data/de_dict").exists())
-        assertTrue(File(root, "espeak-ng-data/voices/!v/Mr serious").exists())
-        assertTrue(NaturalVoice.installed(ctx, eva))
-        // Copy out for an end-to-end synthesis check outside the JVM.
-        System.getProperty("velthar.voiceOut")?.let { out -> root.copyRecursively(File(out), overwrite = true) }
+        listOf("thorsten", "espeak-ng-data", "supertonic3").forEach { File(root, it).mkdirs(); File(root, "$it/.complete").writeText("ok") }
+        assertTrue(NaturalVoice.dropOld(ctx)); assertFalse(NaturalVoice.dropOld(ctx))
+        assertEquals(listOf("supertonic3"), root.list()!!.toList()); assertTrue(NaturalVoice.installed(ctx))
+        assertFalse("nothing to play without the voices", File(root, "supertonic3").deleteRecursively().let { NaturalVoice.installed(ctx) })
+    }
+
+    /**
+     * The real thing: the app's own download from Hugging Face (interrupted once), then the real model through the real native
+     * interface. Opt-in: -Pvelthar.netTests -Pvelthar.voiceOut=<folder>, -Pvelthar.sherpaLinux=<folder of the Linux JNI library>.
+     */
+    @Test fun realDownloadAndRealSpeech() {
+        assumeTrue(System.getProperty("velthar.netTests") == "true")
+        val dir = File(ctx.filesDir, "voices/supertonic3")
+        runBlocking { runCatching { NaturalVoice.install(ctx) { f -> if (f > 0.1f) error("connection lost") } } }
+        assertFalse(NaturalVoice.installed(ctx))
+        assertTrue("what came is kept", dir.listFiles()!!.any { it.name.endsWith(".part") && it.length() > 1_000_000 })
+        runBlocking { NaturalVoice.install(ctx) { } }
+        assertTrue(NaturalVoice.installed(ctx))
+        val out = System.getProperty("velthar.voiceOut").orEmpty().ifEmpty { return }
+        val fr = NaturalVoice.sound(ctx, NaturalVoice.voice("f3")!!, "J'ai vingt ans.", "fr", 0.95f)
+        val de = NaturalVoice.sound(ctx, NaturalVoice.voice("m2")!!, "Der Rabe hüpft auf die Lehne und stiehlt dir einen Krümel vom Brot.", "de", 1f)
+        val slow = NaturalVoice.sound(ctx, NaturalVoice.voice("f3")!!, "J'ai vingt ans.", "fr", 0.75f)
+        assertTrue(slow.samples.size > fr.samples.size)
+        fr.save("$out/app_fr.wav"); de.save("$out/app_de.wav"); slow.save("$out/app_fr_slow.wav")
+        NaturalVoice.release()
     }
 }

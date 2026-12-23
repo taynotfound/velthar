@@ -18,14 +18,17 @@ object Changelog {
                     tr("Eine Nachricht genügt: Englisch, Italienisch, Spanisch, Französisch, Russisch oder Japanisch. Beenden kannst du jederzeit über der Eingabe.", "One message is enough: Italian, Spanish, French, Russian, Japanese or German. End it any time above the input."),
                     tr("Dein Begleiter sagt einen neuen Satz in eurer Szene. Darunter steht, was jedes Wort wörtlich heißt, zum Lesen und Anhören.", "Your companion says a new sentence in your scene. Below it you see what every word literally means, to read and to hear."),
                     tr("Später sollst du ihn erkennen, zusammensetzen, sprechen und am Ende einfach selbst schreiben. Wer gerade nicht mag, redet weiter.", "Later you recognise it, put it together, say it and in the end simply write it yourself. Not in the mood? Just keep talking."),
-                    tr("Steckt ein Fehler in deinem Satz, steht unter der Antwort, wie man es sagt und warum.", "If there is a mistake in your sentence, the reply shows below how it's said and why."))),
+                    tr("Jeder Satz von dir wird geprüft, bevor dein Begleiter antwortet. Steckt ein Fehler drin, steht unter der Antwort, wie man es sagt, oft mit einem geprüften Beispielsatz.", "Every sentence of yours is checked before your companion replies. If there is a mistake, the reply shows below how it's said, often with a checked example."))),
+                Section(tr("🔊 Neue Stimmen", "🔊 New voices"), listOf(
+                    tr("Zehn neue natürliche Stimmen ersetzen die alten vier: klarer, lebendiger, in einem einzigen Paket (${app.velthar.ai.NaturalVoice.SIZE_MB} MB).", "Ten new natural voices replace the old four: clearer, livelier, in one single package (${app.velthar.ai.NaturalVoice.SIZE_MB} MB)."),
+                    tr("Sie sprechen auch jede Sprache, die du lernen kannst. Liest dein Begleiter vor, klingt der italienische Satz italienisch und der Rest deutsch.", "They also speak every language you can learn. When your companion reads aloud, the Italian sentence sounds Italian and the rest English."))),
                 Section(tr("🧠 Damit es bleibt", "🧠 So it stays"), listOf(
                     tr("Jeder Satz kommt nach 1, 3, 7, 16 Tagen und so weiter wieder. Auch Wörter, die du früher im Chat gelernt hast.", "Every sentence returns after 1, 3, 7, 16 days and so on. Words you learned in chats earlier, too."),
                     tr("Benutzt du ihn vorher selbst, egal bei welchem Begleiter oder im Sprachabenteuer, zählt das. Münzen gibt es auch.", "Use it yourself, with any companion or in a language adventure, and it counts. Coins included."),
                     tr("Fast alle Sätze stammen von Muttersprachlern (Tatoeba), keiner von einer KI.", "Nearly all sentences come from native speakers (Tatoeba), none from an AI."))),
             ),
             listOf(
-                tr("Zum Anhören braucht dein Handy die Stimme der Sprache (Android-Einstellungen → Sprachausgabe).", "To listen, your phone needs a voice for the language (Android settings → Text-to-speech)."),
+                tr("Die alten Stimmen laufen nicht mehr und werden vom Handy gelöscht. Lade die neuen einmal unter System → Klang; bis dahin liest die Stimme deines Handys vor.", "The old voices no longer work and are removed from your phone. Download the new ones once under Settings → Sound; until then your phone's own voice reads aloud."),
                 tr("Deine bisher gelernten Wörter bleiben und kommen jetzt zur Wiederholung.", "The words you have learned so far stay and now come up for review."),
             ),
         ),

@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Is something being read aloud right now, and is it paused? Both voice engines (natural Piper voices
+ * Is something being read aloud right now, and is it paused? Both voice engines (the natural voices
  * and the phone's own TTS) report here, so the screens can show one pause / resume / stop bar.
  */
 object Speech {

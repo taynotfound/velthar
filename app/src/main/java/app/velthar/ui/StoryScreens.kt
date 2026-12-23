@@ -158,7 +158,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> StoryTurn(m, vm.song(m.song), { m.fix?.let { FixCard(it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true) } }
+                    items(visible) { m -> StoryTurn(m, vm.song(m.song), { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } }
                 }
             }
         }

@@ -123,8 +123,8 @@ object Voice {
         val run: () -> Unit = run@{
             val res = t.setLanguage(loc)
             if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                onError(tr("Auf deinem Handy fehlt die Stimme für $name. Android-Einstellungen → Sprachausgabe → Sprache installieren.",
-                    "Your phone has no voice for $name. Android settings → Text-to-speech → install the language."))
+                onError(tr("Auf deinem Handy fehlt die Stimme für $name. Lade die natürlichen Stimmen (System → Klang), die sprechen alle Lernsprachen.",
+                    "Your phone has no voice for $name. Download the natural voices (Settings → Sound): they speak every language you can learn."))
                 return@run
             }
             t.setPitch(1f); t.setSpeechRate(if (slow) 0.55f else 0.88f)

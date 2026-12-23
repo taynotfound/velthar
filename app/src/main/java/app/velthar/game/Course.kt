@@ -232,22 +232,115 @@ object Course {
     // ---------------------------------------------------------------- what the companion or narrator is told
     /**
      * Which sentences are safe ground, what this very reply is about ([d] = the card shown under it), and the scene to play.
-     * [said] = the player's message: checked sentences close to it go along, so a wrong one isn't praised by mistake.
+     * [said] = the player's message and [check] what became of it; without a check, sentences close to it go along, so a
+     * wrong one isn't praised by mistake. In a [story] the people speak the language: from a list of checked sentences.
      */
-    fun chatNote(p: Profile, lang: Language, book: Book, d: Drill?, said: String = ""): String {
+    fun chatNote(p: Profile, lang: Language, book: Book, d: Drill?, said: String = "", check: Checked? = null, story: Boolean = false): String {
+        val mine = app.velthar.ai.Prompts.LANG
         val known = met(p, lang.code, book); val unit = unit(p, lang.code, book)
         val i = d?.let { item(book, it) }; val phrase = i?.t ?: d?.back.orEmpty(); val means = i?.meaning ?: d?.front.orEmpty()
+        val open = d != null && d.kind != Drill.MEET
         val sure = known.filter { it.t != phrase && (p.memory[key(lang.code, it)]?.step ?: 0) >= 1 }.takeLast(16)
-        val near = close(book, lang.code, said)
+        val near = if (check == null) close(book, lang.code, said) else emptyList()
         return " | LEHRPLAN ${lang.de} (geprüfte Sätze; rede nie von Kurs, Karte oder Lektion). " +
-            (if (near.isNotEmpty()) "PRÜFE ZUERST, was er geschrieben hat. So heißt es sicher richtig: ${near.joinToString(" / ") { "»${it.t}« = ${it.meaning}" }}. Meinte er so etwas und schrieb es mit einem anderen Verb oder einer anderen Form, ist sein Satz FALSCH: nicht loben, sondern beiläufig richtig sagen und mit <fix> melden. " else "") +
+            when {
+                check?.fix != null -> "SEIN SATZ IST GEPRÜFT: »${check.fix.said}« ist FALSCH, richtig heißt es »${check.fix.right}«. Lobe ihn nicht dafür. Sag den Satz in deiner Antwort einmal beiläufig richtig, ohne ihn zu erklären; die Korrektur zeigt die App. Kein <fix>. "
+                check != null -> "SEIN SATZ IST GEPRÜFT: Was er auf ${lang.de} geschrieben hat, ist richtig. Verbessere nichts daran. Kein <fix>. "
+                else -> (if (near.isNotEmpty()) "PRÜFE ZUERST, was er geschrieben hat. So heißt es sicher richtig: ${near.joinToString(" / ") { "»${it.t}« = ${it.meaning}" }}. Meinte er so etwas und schrieb es mit einem anderen Verb oder einer anderen Form, ist sein Satz FALSCH: nicht loben, sondern beiläufig richtig sagen und mit <fix> melden. " else "") +
+                    Lessons.correction(lang.de)
+            } +
             "ROTER FADEN, wenn es sich ergibt: ${theme(unit.id).mission} HINTERGRUND, nur falls er fragt: ${unit.note} " +
             (if (sure.isNotEmpty()) "Das kennt er schon, benutze gern davon, ohne Übersetzung: ${sure.joinToString(" / ") { it.t }}. " else "") +
+            (if (story) "SÄTZE FÜR DIE LEUTE HIER, höchstens zwei pro Antwort, buchstabengetreu, die Übersetzung in Klammern dahinter: ${palette(p, lang, book).filter { !open || it.t != phrase }.joinToString(" / ") { "»${it.t}« (${it.meaning})" }}. " else "") +
             when {
-                d == null -> "DIESE ANTWORT: Führt einfach euer Gespräch weiter, auf ${app.velthar.ai.Prompts.LANG}. "
-                d.kind == Drill.MEET -> "DIESE ANTWORT: Sag darin genau einmal wörtlich »$phrase« ($means), als Teil des Gesprächs, so dass die Lage den Sinn verrät. "
+                d == null -> if (story) "" else "DIESE ANTWORT: Führt einfach euer Gespräch weiter, auf $mine. "
+                d.kind == Drill.MEET -> if (story) "DIESE ANTWORT: Jemand sagt darin genau einmal wörtlich »$phrase« ($means), so dass die Lage den Sinn verrät. "
+                    else "DIESE ANTWORT: Sag darin genau einmal wörtlich »$phrase« ($means), als Teil des Gesprächs, so dass die Lage den Sinn verrät. "
                 else -> "DIESE ANTWORT: Schaff eine Lage, in der er selbst »$phrase« ($means) sagen will. Den Satz schreibst du NICHT hin, auch nicht als Beispiel, und verrätst nicht, dass du darauf wartest. "
-            } + "Alles andere bleibt ${app.velthar.ai.Prompts.LANG}: KEINE weiteren neuen Wörter oder Sätze auf ${lang.de}, auch keine Grüße. "
+            } + (if (story) "Alles andere bleibt $mine: KEIN anderer Satz und kein anderes Wort auf ${lang.de}, auch wenn es passen würde. "
+                else "Alles andere bleibt $mine: KEINE weiteren neuen Wörter oder Sätze auf ${lang.de}, auch keine Grüße. ")
+    }
+
+    /** What people in a story may say: greetings, the theme they are in, food and directions – and what the player met last. */
+    private fun palette(p: Profile, lang: Language, book: Book): List<Item> {
+        fun of(id: String, n: Int) = book.units.firstOrNull { it.id == id }?.items.orEmpty().take(n)
+        return (of("hello", 5) + unit(p, lang.code, book).items + of("food", 4) + of("way", 5) + met(p, lang.code, book).takeLast(6)).distinctBy { it.t }
+    }
+
+    // ---------------------------------------------------------------- was that right?
+    /** A message that was looked at before the reply: right ([fix] = null) or wrong. */
+    data class Checked(val fix: app.velthar.data.Fix?)
+
+    private val NATIVE_DE = ("ich du er sie es wir ihr mich dich mir dir ihm ihn uns euch mein meine dein deine der die das den dem des ein eine einen einem einer und oder aber nicht kein keine ist sind bin bist war hast habe hat haben " +
+        "was wer wie wo warum wann wohin ja nein bitte danke hallo gut auch noch nur schon mal so da hier dann wenn weil dass auf in im an am zu zum zur mit von vom für aus bei nach über unter kann kannst will willst möchte muss gehe geht gehen " +
+        "heute morgen gestern jetzt sehr mehr alles etwas nichts doch denn mach machen sag sagen frage zeig komm gib ok okay").split(' ').toSet()
+    private val NATIVE_EN = ("i you he she it we they me him her us them my your his our their the a an and or but not no yes is are am was were be been have has had do does did what who how where why when to of in on at for with from by about can could will would should must " +
+        "go going want like please thanks thank hello hi ok okay good well here there then if because that this these those just also now today yesterday tomorrow very more some any all let's don't i'm it's").split(' ').toSet()
+    private fun script(code: String) = when (code) { "ru" -> Regex("\\p{IsCyrillic}"); "ja" -> Regex("[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}]"); else -> null }
+
+    /** Is there anything in [lang] in this message that is worth a look? Actions in *stars* don't count. */
+    fun foreign(text: String, lang: String): Boolean {
+        val t = text.replace(Regex("\\*[^*]*\\*"), ". ")
+        script(lang)?.let { return it.containsMatchIn(t) }
+        val native = if (Lang.en) NATIVE_EN else NATIVE_DE
+        return t.split(Regex("[.!?…,;:\n»«„“\"()]+")).map { c -> plain(c, lang).split(' ').filter { it.isNotEmpty() } }
+            .any { ws -> ws.size >= 2 && ws.count { it in native } * 10 < ws.size * 4 }
+    }
+    /** Nothing but checked sentences: right without asking anyone. */
+    fun certain(text: String, book: Book, lang: String): Boolean {
+        val own = book.items.map { plain(it.t, lang) }.toSet()
+        return lines(text).map { plain(it, lang) }.filter { it.isNotEmpty() }.let { s -> s.isNotEmpty() && s.all { it in own } }
+    }
+    private fun lines(text: String) = text.split(Regex("(?<=[.!?…。！？])\\s*|\n+")).map { it.trim() }.filter { it.isNotEmpty() }
+
+    /**
+     * What a proofreader is asked. Measured on 86 sentences in seven languages (2026-12-23): 39 of 40 mistakes found, none of
+     * the 46 right ones touched. Its reasons were often wrong, so they are asked for (it thinks better that way) but never shown.
+     */
+    fun checkPrompt(lang: Language, book: Book?, said: String): String =
+        "Du bist Muttersprachler für ${lang.de} und prüfst die Chatnachricht eines Anfängers. Teile in einer anderen Sprache und *Handlungen* bleiben unverändert stehen, auch mitten im Satz; übersetze nichts. " +
+            "Nur was auf ${lang.de} dasteht, prüfst du: Verb, Person, Zeit, Hilfsverb, „haben“ oder „sein“, Fall, Partikel, Artikel, Präposition, Verneinung, Wortstellung.\n" +
+            "Ändere nur, was wirklich falsch ist, und so wenig wie möglich. Satzzeichen, Großschreibung, fehlende Akzente, Umgangssprache, Stil und das Geschlecht der sprechenden Person sind keine Fehler.\n" +
+            "Antworte mit genau zwei Zeilen, sonst nichts:\nGRUND: ein kurzer, einfacher Satz auf Deutsch: was falsch ist und warum. Ist alles richtig: -\n" +
+            "TEXT: die ganze Nachricht, richtig geschrieben. Ist alles richtig: unverändert abgeschrieben" +
+            // "Sono vent'anni" was let through in 4 of 6 tries without its checked neighbour, in none of 6 with it.
+            (book?.let { close(it, lang.code, said) }?.takeIf { it.isNotEmpty() }?.let { n -> "\nSo heißt es sicher richtig, falls er etwas Ähnliches sagen wollte: " + n.joinToString(" / ") { "»${it.t}« = ${it.meaning}" } } ?: "")
+
+    /** The proofreader's answer: right, wrong with a correction – or null if it can't be trusted. */
+    fun parseCheck(raw: String, said: String, lang: String, book: Book?): Checked? {
+        val text = Regex("TEXT:\\s*(.+)", RegexOption.DOT_MATCHES_ALL).find(raw)?.groupValues?.get(1)?.substringBefore("\n\n")?.trim()?.ifEmpty { null } ?: return null
+        fun same(a: String, b: String) = bare(plain(a, lang)) == bare(plain(b, lang))   // accents and commas aren't worth a card
+        // "No mistake" with a changed text: it slipped while copying ("Hier, …" is French for yesterday, not a German word to drop).
+        if (same(text, said) || Regex("GRUND:\\s*[-–—]?\\s*(\n|TEXT:)").containsMatchIn(raw)) return Checked(null)
+        // Only the sentence that changed, if they still match up one by one.
+        val a = lines(said); val b = lines(text)
+        val (was, now) = if (a.size == b.size) a.zip(b).filter { (x, y) -> !same(x, y) }.let { c -> c.joinToString(" ") { it.first } to c.joinToString(" ") { it.second } } else said.trim() to text
+        val w = plain(was, lang); val n = plain(now, lang)
+        // Rewritten or translated instead of corrected: something of the sentence must be left, and so must every word of the player's own language.
+        val keep = if (lang == "ja") w.count { it in n } / w.length.toFloat() else w.split(' ').let { ws -> val left = n.split(' ').toMutableList(); ws.count { left.remove(it) } / ws.size.toFloat() }
+        val native = if (script(lang) != null) emptyList() else plain(said, lang).split(' ').filter { it.length > 3 && it in (if (Lang.en) NATIVE_EN else NATIVE_DE) }
+        val whole = plain(text, lang).split(' ')
+        if (keep < (if (w.split(' ').size <= 3) 0.3f else 0.4f) || n.length > w.length * 2 + 12 || native.any { it !in whole } || now.length > 300) return null
+        // A checked sentence is never "corrected".
+        if (book != null && certain(was, book, lang)) return Checked(null)
+        val proof = book?.let { bk -> bk.items.firstOrNull { plain(it.t, lang) in n && plain(it.t, lang) !in w && it.w.size > 1 } ?: close(bk, lang, now).firstOrNull() }
+        return Checked(app.velthar.data.Fix(was, now, proof?.let { tr("Geprüfter Satz dazu: ", "A checked sentence: ") + "${it.t} (${it.meaning})" }.orEmpty(), lang))
+    }
+
+    /** Text to read aloud, cut where the language changes: checked sentences and foreign scripts are read in [lang], the rest in [own]. */
+    fun voices(text: String, lang: String, own: String, book: Book?): List<Pair<String, String>> {
+        val gap = "[^\\p{L}\\p{N}]+"
+        val pats = listOfNotNull(when (lang) { "ru" -> "\\p{IsCyrillic}[\\p{IsCyrillic}\\s,.!?–-]*"; "ja" -> "[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}ー][\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}ー、。！？!?]*"; else -> null }) +
+            (if (script(lang) != null) emptyList() else book?.items.orEmpty().map { i -> Regex("[\\p{L}\\p{N}]+").findAll(i.t.replace('’', '\'')).map { it.value }.joinToString(gap) }.filter { it.isNotEmpty() }
+                .sortedByDescending { it.length }.map { "(?<![\\p{L}\\p{N}])$it(?![\\p{L}\\p{N}])[.!?]?" })
+        if (pats.isEmpty()) return listOf(text to own)
+        val out = mutableListOf<Pair<String, String>>(); var at = 0
+        for (m in Regex(pats.joinToString("|"), RegexOption.IGNORE_CASE).findAll(text)) {
+            if (m.range.first > at) out += text.substring(at, m.range.first) to own
+            out += m.value to lang; at = m.range.last + 1
+        }
+        if (at < text.length) out += text.substring(at) to own
+        return out.filter { (t, _) -> t.any(Char::isLetterOrDigit) }
     }
 
     /** Course sentences that share a telling word with what was written, but aren't it: "Sono vent'anni" → "Ho vent'anni." */

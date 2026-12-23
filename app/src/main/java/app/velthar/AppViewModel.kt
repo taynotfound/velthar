@@ -1445,6 +1445,7 @@ ${Prompts.contentRules(profile.filters)}
                 val lib = if (data.settings.useLibrary && taught != null) courseTheme(taught)?.let { app.velthar.ai.Library.lessonNote(taught, it) }.orEmpty()
                     else if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
                 val planned = taught?.let { nextDrill(it, history) }
+                val check = taught?.takeIf { nudge == null }?.let { proofread(it, userText) }
                 val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
                 val drama = if (nudge == null) app.velthar.game.Bonds.drama(c, userText, recentPlayerMessages()) else ""
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
@@ -1452,7 +1453,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1483,7 +1484,7 @@ ${Prompts.contentRules(profile.filters)}
                 val song = songFrom(c, parsed, userText)
                 val all = history.answered(chatFor(charId).messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
                     gained = gained, lost = after?.let { Items.removed(before, it) }.orEmpty(),
-                    fix = parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
+                    fix = if (check != null) check.fix else parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
                     meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill)
                 drill?.let(::meet)
                 // Where items came from, so gifts carry their story.
@@ -1699,42 +1700,56 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     // ---------------------------------------------------------------- voice
-    /** Speak a reply in the character's voice (narrator: whole text, characters: only spoken words). */
-    fun speak(c: Character?, text: String, narrator: Boolean = false) {
+    /**
+     * Speak a reply in the character's voice (narrator: whole text, characters: only spoken words). [learn] = the language
+     * a story teaches; in a chat it is the lesson's. Its sentences are read the way they are said there.
+     */
+    fun speak(c: Character?, text: String, narrator: Boolean = false, learn: String = "") {
         // Tapping what's being read right now stops it (speaker button, bubble, story page).
         if (Speech.isReading(text)) { stopSpeaking(); return }
-        val app = getApplication<Application>()
+        val ctx = getApplication<Application>()
         val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }
-        // Natural offline voice when one is installed (and not switched off); the phone's own TTS otherwise.
-        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(app, c, text, narrator, onError)) { Speech.current = text; return }
-        if (data.settings.voiceEngine == "natural") { error = tr("Lade zuerst eine natürliche Stimme (System → Klang).", "Download a natural voice first (Settings → Sound)."); return }
-        Voice.init(app)
+        // Natural offline voice when it is there (and not switched off); the phone's own TTS otherwise.
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.installed(ctx)) {
+            val words = if (narrator) text.replace("*", "") else Voice.spokenPart(text)
+            val own = if (Lang.en) "en" else "de"
+            val l = app.velthar.game.Course.forTopic(learn.ifBlank { profile.lesson?.takeIf { it.charId == c?.id }?.topic.orEmpty() })
+            val parts = if (l == null) listOf(words to own) else app.velthar.game.Course.voices(words, l.code, own, courseBook(l.code))
+            NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), onError)
+            Speech.current = text; return
+        }
+        if (data.settings.voiceEngine == "natural") { error = tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound)."); return }
+        Voice.init(ctx)
         Voice.speak(c, if (narrator) text.replace("*", "") else text, onError)
         Speech.current = text
     }
     fun stopSpeaking() = Speech.stop()
 
-    var voiceInstall by mutableStateOf<Pair<String, Float>?>(null)
+    /** 0..1 while the natural voices are being downloaded. */
+    var voiceInstall by mutableStateOf<Float?>(null)
         private set
     var voicesVersion by mutableIntStateOf(0)
         private set
-    fun installVoice(p: NaturalVoice.Pack) {
+    fun installVoices() {
         if (voiceInstall != null) return
-        voiceInstall = p.id to 0f
+        voiceInstall = 0f
         viewModelScope.launch {
             try {
-                NaturalVoice.install(getApplication(), p) { f -> viewModelScope.launch { voiceInstall = p.id to f } }
-                speak(null, tr("Hallo. Ich bin ${p.label.substringBefore(' ')}. Willkommen in Velthar.", "Hello. Welcome to Velthar."))
-            } catch (e: Exception) { error = tr("Stimme konnte nicht geladen werden: ", "Couldn't download the voice: ") + e.message }
-            voiceInstall = null
-            voicesVersion++
+                NaturalVoice.install(getApplication()) { f -> viewModelScope.launch { if (voiceInstall != null) voiceInstall = f } }
+                speak(null, tr("Hallo. Willkommen in Velthar.", "Hello. Welcome to Velthar."))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = tr("Stimmen konnten nicht geladen werden: ", "Couldn't download the voices: ") + e.message + tr(" – beim nächsten Versuch geht es dort weiter.", " – the next try goes on from there.") }
+            finally { voiceInstall = null; voicesVersion++ }
         }
     }
-    /** Preview one specific pack, whatever character would normally use it. */
-    fun speakWith(p: NaturalVoice.Pack, text: String) {
-        NaturalVoice.speak(getApplication(), Character(id = "preview", voice = p.id), text, narrator = false) { msg -> viewModelScope.launch { error = msg } }
+    /** Preview one voice, whatever character would normally use it. */
+    fun preview(s: NaturalVoice.Speaker) {
+        val text = tr("Hallo, ich bin ${s.name}. Pim hat einen neuen Knopf gefunden. Willst du ihn sehen?", "Hello, I'm ${s.name}. Pim has found a new button. Would you like to see it?")
+        if (Speech.isReading(text)) { stopSpeaking(); return }
+        NaturalVoice.speak(getApplication(), s, listOf(text to if (Lang.en) "en" else "de"), 1f) { msg -> viewModelScope.launch { error = msg } }
+        Speech.current = text
     }
-    fun deleteVoice(p: NaturalVoice.Pack) { NaturalVoice.delete(getApplication(), p); voicesVersion++ }
+    fun deleteVoices() { viewModelScope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NaturalVoice.delete(getApplication()) }; voicesVersion++ } }
 
     // ---------------------------------------------------------------- music
     /** Set the scene's mood; plays only if music is switched on. null = fade out. */
@@ -1871,6 +1886,7 @@ ${Prompts.contentRules(profile.filters)}
                 val lib = if (data.settings.useLibrary && !action.startsWith("(")) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(action, s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
                 val spoken = app.velthar.game.Course.forTopic(s.learn).takeIf { s.learn.isNotBlank() }
                 val planned = spoken?.let { nextDrill(it, history) }
+                val check = spoken?.takeIf { !action.startsWith("(") }?.let { proofread(it, action) }
                 val recall = if (action.startsWith("(")) "" else recallNote(history, s.summarizedCount, action, "Erzähler", header = "FRÜHER IN DIESER GESCHICHTE")
                 val myBag = profile.bag
                 val stateNow = s.state.copy(inventory = myBag)
@@ -1884,7 +1900,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
@@ -1904,7 +1920,7 @@ ${Prompts.contentRules(profile.filters)}
                 val (granted, stale) = Skills.damp(parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 val song = storySong(comps, parsed, action)
-                if (data.settings.autoRead) speak(null, parsed.text, narrator = true)
+                if (data.settings.autoRead) speak(null, parsed.text, narrator = true, learn = s.learn)
                 // The player's bag after this turn. Nothing leaves it unless someone talks about it, and what the
                 // player buys or picks up goes to the player, not to the companion the narrator happened to book it on.
                 var newBag = parsed.state?.inventory ?: myBag
@@ -1924,7 +1940,7 @@ ${Prompts.contentRules(profile.filters)}
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,
-                        fix = parsed.fix?.takeIf { spoken != null }?.let { app.velthar.game.Lessons.parseFix(it, action, s.learn) }),
+                        fix = if (check != null) check.fix else parsed.fix?.takeIf { s.learn.isNotBlank() }?.let { app.velthar.game.Lessons.parseFix(it, action, s.learn) }),
                     options = parsed.options.take(4),
                     state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
                 ))
@@ -2133,9 +2149,21 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- the sentences behind a language lesson (game/Course.kt)
     fun courseBook(code: String) = app.velthar.game.Course.load(getApplication(), code)
     private fun courseTheme(l: app.velthar.game.Course.Language) = courseBook(l.code)?.let { app.velthar.game.Course.theme(app.velthar.game.Course.unit(profile, l.code, it).id) }
-    private fun courseNote(topic: String, drill: Drill?, said: String): String {
+    private fun courseNote(topic: String, drill: Drill?, said: String, check: app.velthar.game.Course.Checked?, story: Boolean = false): String {
         val l = app.velthar.game.Course.forTopic(topic) ?: return ""
-        return app.velthar.game.Course.chatNote(profile, l, courseBook(l.code) ?: return "", drill, said)
+        return app.velthar.game.Course.chatNote(profile, l, courseBook(l.code) ?: return "", drill, said, check, story)
+    }
+    /** Is what the player wrote in the language right? Asked before the reply, so nothing wrong gets praised. Null = nothing to check, or no answer in time. */
+    private suspend fun proofread(l: app.velthar.game.Course.Language, said: String): app.velthar.game.Course.Checked? {
+        val book = courseBook(l.code)
+        if (book != null && app.velthar.game.Course.certain(said, book, l.code)) return app.velthar.game.Course.Checked(null)
+        if (said.length > 600 || !app.velthar.game.Course.foreign(said, l.code)) return null
+        return kotlinx.coroutines.withTimeoutOrNull(7_000) {
+            try {
+                val raw = router(Role.HELPER, skipLocal = true).complete(app.velthar.game.Course.checkPrompt(l, book, said), listOf(ChatMessage("user", said)), "low", 300)
+                app.velthar.game.Course.parseCheck(stripReasoning(raw), said, l.code, book)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        }
     }
     private fun nextDrill(l: app.velthar.game.Course.Language, history: List<ChatMessage>): Drill? = courseBook(l.code)?.let { b ->
         app.velthar.game.Course.nextDrill(profile, l, b, history.filter { it.role == "assistant" }.takeLast(2).asReversed().map { it.drill }, today())
@@ -2173,6 +2201,12 @@ ${Prompts.contentRules(profile.filters)}
     fun sayForeign(text: String, l: app.velthar.game.Course.Language, slow: Boolean = false) {
         if (app.velthar.ai.Speech.isReading(text)) { app.velthar.ai.Speech.stop(); return }
         app.velthar.ai.Speech.stop()
+        // The natural voices speak every course language; without them it takes the phone's voice for it.
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.installed(getApplication())) {
+            val who = profile.lesson?.let { character(it.charId) }
+            NaturalVoice.speak(getApplication(), NaturalVoice.voiceFor(who), listOf(text to l.code), if (slow) 0.8f else 0.95f) { msg -> viewModelScope.launch { error = msg } }
+            app.velthar.ai.Speech.current = text; return
+        }
         app.velthar.ai.Voice.init(getApplication())
         app.velthar.ai.Voice.speakIn(text, java.util.Locale.forLanguageTag(l.locale), l.name, slow) { msg -> viewModelScope.launch { error = msg } }
     }
@@ -2286,6 +2320,7 @@ ${Prompts.contentRules(profile.filters)}
         // Quietly look for a new version on start (at most hourly); a popup shows when there is one.
         if (data.settings.autoUpdateCheck && System.currentTimeMillis() - data.settings.lastUpdateCheck > 3_600_000L) checkForUpdate(manual = false)
         SfxPlayer.enabled = data.settings.sfx
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NaturalVoice.dropOld(app) } }
         // Existing installs: the Velthar server goes first (no key needed); their own providers stay as fallback.
         if (data.settings.serverVersion < 1) updateSettings { st ->
             st.copy(providerOrder = listOf("velthar") + (st.providerOrder + ProviderDefs.DEFAULT_ORDER).distinct().filter { it != "velthar" }, serverVersion = 1)

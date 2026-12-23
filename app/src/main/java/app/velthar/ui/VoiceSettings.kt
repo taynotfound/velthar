@@ -17,61 +17,55 @@ import app.velthar.data.Character
 import app.velthar.data.tr
 
 /** Settings → Sound: which voice engine, and the natural voices to download. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VoiceSetup(vm: AppViewModel) {
     val ctx = LocalContext.current
     val s = vm.data.settings
-    val v = vm.voicesVersion            // re-read install state after downloads/deletes
-    val installed = remember(v) { NaturalVoice.installedPacks(ctx).map { it.id }.toSet() }
+    val have = remember(vm.voicesVersion) { NaturalVoice.installed(ctx) }   // re-read after downloads/deletes
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Text(tr("Stimmen", "Voices"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
     ChoiceGroup(listOf("auto" to "Auto", "natural" to tr("Natürlich", "Natural"), "phone" to tr("Handy", "Phone")), s.voiceEngine,
         { e -> vm.updateSettings { it.copy(voiceEngine = e) } })
     Text(
-        tr("Natürliche Stimmen laufen offline auf dem Handy (Piper). Lade mindestens eine (die erste lädt zusätzlich ~30 MB Aussprache-Daten) – Begleiter bekommen automatisch eine passende, im Editor kannst du sie ändern. „Handy“ nutzt die Sprachausgabe von Android.",
-            "Natural voices run offline on the phone (Piper). Download at least one (the first also fetches ~30 MB of pronunciation data) – companions get a fitting one automatically, you can change it in the editor. \"Phone\" uses Android's text-to-speech."),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        tr("Zehn natürliche KI-Stimmen in einem Paket. Sie laufen offline auf dem Handy und sprechen auch jede Sprache, die du lernen kannst. Begleiter bekommen automatisch eine passende, im Editor kannst du sie ändern. „Handy“ nutzt die Sprachausgabe von Android.",
+            "Ten natural AI voices in one package. They run offline on the phone and also speak every language you can learn. Companions get a fitting one automatically, you can change it in the editor. \"Phone\" uses Android's text-to-speech."),
+        style = MaterialTheme.typography.bodySmall, color = muted,
     )
-    NaturalVoice.PACKS.forEach { p ->
-        val have = p.id in installed
-        val loading = vm.voiceInstall?.takeIf { it.first == p.id }
-        Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.label, style = MaterialTheme.typography.bodyLarge)
-                        Text(if (have) tr("Installiert", "Installed") else "${p.sizeMb} MB", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    when {
-                        loading != null -> {}
-                        have -> {
-                            IconButton({ vm.speakWith(p, tr("Hallo! Pim hat einen neuen Knopf gefunden. Willst du ihn sehen?", "Hello! Pim found a new button.")) }) { Icon(Icons.Default.VolumeUp, tr("Probehören", "Preview")) }
-                            TextButton({ vm.deleteVoice(p) }) { Text(tr("Löschen", "Delete")) }
-                        }
-                        else -> FilledTonalIconButton({ vm.installVoice(p) }, enabled = vm.voiceInstall == null) { Icon(Icons.Default.Download, tr("Laden", "Download")) }
-                    }
+    Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Natürliche Stimmen", "Natural voices"), style = MaterialTheme.typography.bodyLarge)
+                    Text(if (have) tr("Installiert. Tippe eine an, um sie zu hören.", "Installed. Tap one to hear it.") else "${NaturalVoice.SIZE_MB} MB", style = MaterialTheme.typography.labelMedium, color = muted)
                 }
-                if (loading != null) LinearWavyProgressIndicator({ loading.second }, Modifier.fillMaxWidth().padding(top = 6.dp))
+                if (have) TextButton({ vm.deleteVoices() }) { Text(tr("Löschen", "Delete")) }
+                else if (vm.voiceInstall == null) FilledTonalIconButton({ vm.installVoices() }) { Icon(Icons.Default.Download, tr("Laden", "Download")) }
             }
+            vm.voiceInstall?.let { f -> LinearWavyProgressIndicator({ f }, Modifier.fillMaxWidth().padding(vertical = 6.dp)) }
+            if (have) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { NaturalVoice.VOICES.forEach { v -> AssistChip({ vm.preview(v) }, label = { Text(v.name) }, leadingIcon = { Icon(Icons.Default.VolumeUp, null, Modifier.size(18.dp)) }) } }
         }
     }
+    Text("Supertonic 3 · Supertone Inc. · OpenRAIL-M", style = MaterialTheme.typography.labelSmall, color = muted)
 }
 
 /** Editor: pick a natural voice for one character. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CharacterVoicePicker(vm: AppViewModel, c: Character, onPick: (String?) -> Unit) {
     val ctx = LocalContext.current
-    val installed = remember(vm.voicesVersion) { NaturalVoice.installedPacks(ctx) }
+    val have = remember(vm.voicesVersion) { NaturalVoice.installed(ctx) }
     Text(tr("Stimme", "Voice"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-    if (installed.isEmpty()) {
-        Text(tr("Lade unter System → Klang eine natürliche Stimme, dann kannst du sie hier wählen.", "Download a natural voice under Settings → Sound to choose one here."),
+    if (!have) {
+        Text(tr("Lade unter System → Klang die natürlichen Stimmen, dann kannst du hier eine wählen.", "Download the natural voices under Settings → Sound to choose one here."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
-    @OptIn(ExperimentalLayoutApi::class)
+    val picked = NaturalVoice.voice(c.voice)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(c.voice == null, { onPick(null) }, label = { Text(tr("Automatisch", "Automatic")) })
-        installed.forEach { p -> FilterChip(c.voice == p.id, { onPick(p.id) }, label = { Text(p.label.substringBefore(" (")) },
-            leadingIcon = if (c.voice == p.id) ({ Icon(Icons.Default.CheckCircle, null) }) else null) }
+        FilterChip(picked == null, { onPick(null) }, label = { Text(tr("Automatisch", "Automatic")) })
+        NaturalVoice.VOICES.forEach { v -> FilterChip(picked == v, { onPick(v.id) }, label = { Text(v.label) },
+            leadingIcon = if (picked == v) ({ Icon(Icons.Default.CheckCircle, null) }) else null) }
     }
     TextButton({ vm.speak(c, tr("*räuspert sich* So klinge ich. Gefällt es dir?", "*clears throat* This is how I sound. Do you like it?")) }) {
         Icon(Icons.Default.VolumeUp, null); Spacer(Modifier.width(6.dp)); Text(tr("Probehören", "Preview"))

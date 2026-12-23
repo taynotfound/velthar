@@ -82,6 +82,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); app.velthar.notify.AppVisibility.foreground = true; vm.refreshNotificationPermission(); vm.onResume(); if (app.velthar.ai.SongPlayer.playing == null) app.velthar.ai.Music.resume() }
     override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; vm.flush(); app.velthar.ai.Music.pause(); app.velthar.ai.SongPlayer.pause(); super.onStop() }
 
+    /** In the background the voice model's 250 MB would only make Android close the app sooner. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN && !app.velthar.ai.Speech.speaking) Thread { app.velthar.ai.NaturalVoice.release() }.start()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

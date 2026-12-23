@@ -61,6 +61,7 @@ android {
                 if (project.hasProperty("velthar.netTests")) {
                     it.systemProperty("velthar.netTests", "true")
                     it.systemProperty("velthar.voiceOut", project.findProperty("velthar.voiceOut")?.toString() ?: "")
+                    project.findProperty("velthar.sherpaLinux")?.let { d -> it.systemProperty("java.library.path", d.toString()) }
                 }   // write screenshots to app/build/outputs/roborazzi
                 // Opt-in live AI test (real prompts against a free model): ./gradlew testDebugUnitTest -Pvelthar.liveAi --tests '*LiveAiTest*'
                 if (project.hasProperty("velthar.liveAi")) {
@@ -71,7 +72,7 @@ android {
             }
         }
     }
-    // Offline neural voices (Piper via sherpa-onnx): the official prebuilt JNI library, fetched at build time.
+    // Offline neural voices (Supertonic 3 via sherpa-onnx): the official prebuilt JNI library, fetched at build time.
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("sherpa/jniLibs").get().asFile)
     packaging {
         // Store native libraries compressed: much smaller APK (Android unpacks them once at install).
@@ -127,21 +128,20 @@ kotlin {
 
 
 // ---------------------------------------------------------------- sherpa-onnx native library
-// Official k2-fsa build (static onnxruntime), mirrored on Hugging Face by the project's maintainer.
+// Official k2-fsa release (static onnxruntime) from GitHub. Not the Hugging Face mirror: its file for 2.0.4 is a different build.
 // Pinned version + SHA-256 so the build is reproducible and a tampered download fails the build.
-val sherpaVersion = "1.12.21"
-val sherpaSha256 = "bcac3714ba9520b97553504ef540adcd582fcf3fc83e27445d76ccbed15fc4aa"
+val sherpaVersion = "2.0.4"
+val sherpaSha256 = "f2959b88ede92654116c19da10b0acc25022bbe399c289c257e080be3b15d77b"
 val fetchSherpa by tasks.registering {
     val outDir = layout.buildDirectory.dir("sherpa/jniLibs/arm64-v8a")
+    inputs.property("version", sherpaSha256)
     val archive = layout.buildDirectory.file("sherpa/sherpa-onnx-$sherpaVersion.tar.bz2")
     outputs.dir(outDir)
     doLast {
-        val so = outDir.get().file("libsherpa-onnx-jni.so").asFile
-        if (so.exists()) return@doLast
         val tar = archive.get().asFile
         if (!tar.exists() || sha256(tar) != sherpaSha256) {
             tar.parentFile.mkdirs()
-            val url = "https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/$sherpaVersion/sherpa-onnx-v$sherpaVersion-android-static-link-onnxruntime.tar.bz2"
+            val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-v$sherpaVersion-android-static-link-onnxruntime.tar.bz2"
             URI(url).toURL().openStream().use { input -> tar.outputStream().use { input.copyTo(it) } }
         }
         val got = sha256(tar)

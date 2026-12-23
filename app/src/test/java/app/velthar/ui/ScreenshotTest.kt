@@ -464,8 +464,12 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { VoiceSetup(vm) }
     }) { _ ->
         val root = java.io.File(ApplicationProvider.getApplicationContext<Application>().filesDir, "voices")
-        java.io.File(root, "supertonic3").mkdirs(); java.io.File(root, "supertonic3/.complete").writeText("ok")
+        java.io.File(root, "de-small").mkdirs(); java.io.File(root, "de-small/.complete").writeText("ok")
+        app.velthar.ai.VoicePacks.Pace.note(ApplicationProvider.getApplicationContext(), false, 0.25f)
     }
+    @Test fun settingsSoundOnline() = screen("26b_settings_sound_online", { vm ->
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { VoiceSetup(vm) }
+    }) { vm -> vm.updateSettings { it.copy(voiceEngine = "online", voiceOnline = "own-gemini") } }
 
     @Test fun bag() = appShot("19_bag", { it.updateProfile { p -> p.copy(inventory = p.bag + "Glänzender Messinglöffel") }; it.pendingNav = app.velthar.Screen.Profile })
 }

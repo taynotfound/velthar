@@ -99,7 +99,7 @@ Schritt-für-Schritt-Tour statt Fragen-Bombardement: Willkommen → Name → Han
 - **Taschen & Handel:** Begleiter und Spieler haben ein Inventar; Gegenstände wissen, woher sie kommen („von Pim · 5.11.“); Tausch im Chat mit +/- Anzeige.
 - **Lagerfeuer:** Gruppenchats mit 2–4 Begleitern, die auch miteinander reden.
 - **Chronik:** Zeitleiste der Geschichte mit jedem Begleiter (erstes Treffen, Meilensteine, Geschenke, Abenteuer, was sie über dich wissen).
-- **Stimmen:** Begleiter sprechen mit natürlichen Offline-Stimmen (Supertonic 3: zehn Stimmen in einem Paket, alle Lernsprachen), passend zur Figur; Sätze der Lernsprache werden in ihrer Aussprache gelesen (`Course.voices`); Vorlesen und Spracheingabe.
+- **Stimmen:** Begleiter sprechen mit zehn natürlichen Stimmen, passend zur Figur. Offline: Pocket TTS (klein/groß, je Sprache ein Paket; die App misst, ob das große auf dem Handy mitkommt) und Supertonic 3 (ein leichtes Paket für alle Lernsprachen). Freiwillig online: Gemini, Fish Audio, HeyGen über den Server oder Gemini/ElevenLabs mit eigenem Schlüssel; sie spielen hörbare Regieanweisungen aus, und fällt der Dienst aus, spricht das Handy; Sätze der Lernsprache werden in ihrer Aussprache gelesen (`Course.voices`); Vorlesen und Spracheingabe.
 
 ### Storys ✅
 - **10 Szenarien:** Die Schönheit hat Zähne · Die Versunkene Krone · Glockenfestung unter Belagerung · Maskenball im Salzpalast · Die Spur im Schnee · Jahrmarkt der Totenbeschwörer · Lehrjahre in der Aschemark · Piratenhafen Schwarzwasser · Ein ruhiger Abend · Pims großer Tausch. Passende Begleiter und ein Dorf werden auf Wunsch automatisch mitgenommen bzw. erzeugt.
@@ -434,7 +434,7 @@ Aus Davids Nachrichten (aus Tippfehlern entziffert; bei „Ein einzelner Charakt
 ## 10. Technik & Betrieb
 
 - Android, Kotlin, Jetpack Compose, Material 3 Expressive · minSdk 26, 64-Bit-ARM · APK ca. 29 MB.
-- KI: OpenRouter, Gemini, Groq, eigener Server, Claude (Haiku 5.5 standard, wenn bezahlt), LiteRT-LM auf dem Handy; Bilder: Stable Diffusion 1.5 (MediaPipe), Pollinations, OpenRouter-Bildmodelle; Stimmen: Supertonic 3 (OpenRAIL-M) über sherpa-onnx; Musik: auf dem Handy erzeugt.
+- KI: OpenRouter, Gemini, Groq, eigener Server, Claude (Haiku 5.5 standard, wenn bezahlt), LiteRT-LM auf dem Handy; Bilder: Stable Diffusion 1.5 (MediaPipe), Pollinations, OpenRouter-Bildmodelle; Stimmen: Pocket TTS (CC BY 4.0, eigener ONNX-Export in `tools/voices/`) und Supertonic 3 (OpenRAIL-M) über sherpa-onnx, online über `server/speech.js`; Musik: auf dem Handy erzeugt.
 - Daten lokal (JSON), keine eigenen Server.
 - Velthar-Server (KI-Proxy): Antworten in Chat und Abenteuer schreibt Claude Haiku 5.5 (`CLAUDE_MAIN=1`); Hilfsaufgaben und der Rückfall laufen über OpenRouter gratis → Gemini Flash-Lite gratis (1–2 s; die vollen Flash-Modelle warten im Gratis-Kontingent 30–90 s, darum `GEMINI_TIMEOUT_MS` und ein Ersatzmodell) → Claude Haiku (ohne Thinking, Prompt-Cache, Ausgabendeckel `CLAUDE_BUDGET_USD`/`CLAUDE_DAILY_USD`, Stand in `data/claude-spend.json`) → Pollinations.
 - GitHub-CI: Tests (inkl. Screenshot-Tests) und APK bei jedem Push; Release-APK bei Tags `v*`.

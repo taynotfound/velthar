@@ -5,6 +5,8 @@ Backend for the app, running on the panel as server **velthar-api** (node *black
 ## What it does
 - **AI proxy** – `POST /v1/chat/completions` (OpenAI format). The OpenRouter key stays on the server; the app sends `model: "velthar"` (main replies) or `"velthar-helper"` (summaries, tags), requests with `modalities: ["image"]` use `IMAGE_MODEL`. With `FREE_ONLY=1` (default) only free models are ever used (`openrouter/free`, `*:free`). When OpenRouter fails or its free quota is used up, text requests go to Gemini's free tier (`GEMINI_API_KEY`). Models that refuse "reasoning off" are retried with hidden reasoning. Per-device daily limits (`X-Velthar-Device`, a random install id, stored only hashed), per-IP limit per minute, prompt size cap, `max_tokens` cap. Chat content is never logged or stored.
 - **Embeddings** – `POST /v1/embeddings` `{input: [up to 100 strings]}` for the app's memory search. Uses Gemini's `EMBED_MODEL` (default `gemini-embedding-001`) with `GEMINI_API_KEY`, cuts vectors to `EMBED_DIM` (768) and re-normalises them. Per-device daily limit `DAILY_EMBED_LIMIT`; texts are not stored.
+- **Read-aloud voices** (`speech.js`) – `POST /v1/speech` `{text, voice: "f1"…"m5", lang, style?, provider?}` streams 16-bit mono sound (`audio/L16; rate=…`). Asks Gemini's voice models first, then the free Fish Audio and HeyGen models on OpenRouter (`FREE_ONLY` applies); one that fails or is out of quota rests for a minute up to an hour. `GET /v1/speech` lists the providers. Fish Audio copies our own offline voices from `voices/*.mp3`. Texts are neither logged nor stored. Without a free provider it answers 503 and the app speaks offline.
+- **Voice models for the phone** – `GET /v1/app/voice/<file>` serves `data/voices/` with range support. Files over the panel's 100 MB upload limit lie there in pieces (`<file>.p0`, `.p1`, …). They are built with `tools/voices/`; sizes and checksums are in the app (`assets/voices.json`).
 - **App updates** – `GET /v1/app/latest` (newest GitHub release: version, notes, size, APK path) and `GET /v1/app/apk/<tag>` (the APK, fetched from GitHub once and then served from `data/apk/`, newest three kept). The repo is private, so this needs `GITHUB_TOKEN` in `.env`: a fine-grained token with read-only **Contents** access to the repo. Without it both answer 503 and the app says updates aren't set up.
 - **Library** – books the companions and the story narrator can draw on. Public read API (rate-limited per IP):
   - `GET /v1/library` – all books (title, author, tags, licence, number of passages)
@@ -78,7 +80,7 @@ Open `https://velthar-api.taymaerz.de/admin` and paste `ADMIN_TOKEN` (owner) or 
 - **Audit log:** every staff and automod action, searchable. Data is in `data/multiplayer.json`.
 
 ## Deploying a change
-Upload `server.js`, `library.js`, `multiplayer.js` and `admin.html` (panel file manager or the client API `files/write`) and restart. Data lives in `data/` (characters.json, portraits/) – keep it in backups.
+Upload `server.js`, `speech.js`, `voices/`, `library.js`, `multiplayer.js` and `admin.html` (panel file manager or the client API `files/write`) and restart. Data lives in `data/` (characters.json, portraits/) – keep it in backups.
 
 ## Tests
 `npm test` – runs the real server against a mock OpenRouter.

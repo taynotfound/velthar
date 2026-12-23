@@ -251,8 +251,8 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
                         .onFailure { vm.error = tr("Öffne Android-Einstellungen → System → Sprache → Sprachausgabe.", "Open Android Settings → System → Language → Text-to-speech.") }
                 }, shapes = ButtonDefaults.shapes()) { Text(tr("Handy-Stimmen", "Phone voices")) }
             }
-            Text(tr("„Handy-Stimmen“ öffnet die Android-Sprachausgabe (nur für die Einstellung „Handy“).",
-                "\"Phone voices\" opens Android's text-to-speech settings (only for the \"Phone\" setting)."),
+            Text(tr("„Handy-Stimmen“ öffnet die Android-Sprachausgabe (nur für die Einstellung „Android“).",
+                "\"Phone voices\" opens Android's text-to-speech settings (only for the \"Android\" setting)."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("Die Musik entsteht live auf dem Handy – offline, ohne Download. Sie wechselt mit der Stimmung: Taverne, Wald, Nacht, Gefahr, Kampf, Trauer, Romantik, Lagerfeuer …",
                 "The music is generated live on the phone – offline, no download. It follows the mood: tavern, forest, night, danger, battle, sorrow, romance, campfire …"),

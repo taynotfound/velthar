@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.util.Log
 import app.velthar.data.Character
 import app.velthar.data.tr
@@ -11,50 +12,32 @@ import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
-import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.LinkedBlockingQueue
 import kotlin.math.abs
 
 /**
- * Natural offline voices: Supertonic 3, one model with ten voices for 31 languages, run by sherpa-onnx on the phone.
- *
- * Chosen by measurement (2026-12-23, Whisper large-v3-turbo wrote down what it heard): 92–97 % of the words of three
- * hard German sentences, and 90–100 % of the course sentences in all seven languages. The Piper voices before it reached
- * 85–95 %, dropped the "ch" of "ich", sounded flat at 16 kHz and spoke German only. Five steps are as clear as eight.
+ * Natural voices: ten speakers, each of whom can speak through any of the models on the phone ([VoicePacks]) or through a
+ * voice service on the internet ([OnlineVoice]). This object chooses the speaker, makes the sound and plays it.
  */
 object NaturalVoice {
     private const val TAG = "VeltharVoice"
-    // Pinned revision and checksums: what was measured is what players get.
-    private const val BASE = "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4"
-    internal class Part(val name: String, val size: Long, val sha: String)
-    internal val PARTS = listOf(
-        Part("duration_predictor.int8.onnx", 3_700_147, "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"),
-        Part("text_encoder.int8.onnx", 36_416_150, "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"),
-        Part("tts.json", 8_253, "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"),
-        Part("unicode_indexer.bin", 262_144, "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30"),
-        Part("vector_estimator.int8.onnx", 78_400_833, "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd"),
-        Part("vocoder.int8.onnx", 25_991_073, "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152"),
-        Part("voice.bin", 517_168, "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8"),
-    )
-    val SIZE_MB = (PARTS.sumOf { it.size } / 1_000_000).toInt()
 
-    /** One of the ten voices; [sid] is its number in the model, the words describe the measured pitch. */
-    data class Speaker(val id: String, val sid: Int, val name: String, val de: String, val en: String, val female: Boolean) {
+    /**
+     * One of the ten voices; [sid] is its number in every model, the words describe the pitch measured in the German models.
+     * [gain] evens out recordings that were made quieter than the others.
+     */
+    data class Speaker(val id: String, val sid: Int, val name: String, val de: String, val en: String, val female: Boolean, val gain: Float = 1f) {
         val label: String get() = "$name (${tr(de, en)})"
     }
     val VOICES = listOf(
         Speaker("f1", 0, "Nora", "weiblich, mittel", "female, medium", true), Speaker("f2", 1, "Lina", "weiblich, hell", "female, bright", true),
-        Speaker("f3", 2, "Vera", "weiblich, tief, ruhig", "female, low, calm", true), Speaker("f4", 3, "Mira", "weiblich, hell, zügig", "female, bright, brisk", true),
+        Speaker("f3", 2, "Vera", "weiblich, tief, ruhig", "female, low, calm", true), Speaker("f4", 3, "Mira", "weiblich, sehr hell", "female, very bright", true),
         Speaker("f5", 4, "Edda", "weiblich, tief", "female, low", true),
-        Speaker("m1", 5, "Jonas", "männlich, hell", "male, bright", false), Speaker("m2", 6, "Bruno", "männlich, tief", "male, deep", false),
-        Speaker("m3", 7, "Viktor", "männlich, tief, zügig", "male, deep, brisk", false), Speaker("m4", 8, "Emil", "männlich, mittel", "male, medium", false),
+        Speaker("m1", 5, "Jonas", "männlich, hell", "male, bright", false, 2f), Speaker("m2", 6, "Bruno", "männlich, tief", "male, deep", false),
+        Speaker("m3", 7, "Viktor", "männlich, tief, rau", "male, deep, rough", false, 1.7f), Speaker("m4", 8, "Emil", "männlich, mittel", "male, medium", false),
         Speaker("m5", 9, "Aron", "männlich, sehr tief", "male, very deep", false),
     )
     private const val NARRATOR = "m4"
@@ -68,58 +51,12 @@ object NaturalVoice {
         "dagny" to "f1", "sorrel" to "f5", "aurel" to "m4", "vex" to "f4", "juna" to "f2", "harrik" to "m5",
     )
 
-    // ---------------------------------------------------------------- storage
-    private fun root(ctx: Context) = File(ctx.filesDir, "voices")
-    private fun dir(ctx: Context) = File(root(ctx), "supertonic3")
-    fun installed(ctx: Context) = File(dir(ctx), ".complete").exists()
-
-    fun delete(ctx: Context) { release(); dir(ctx).deleteRecursively() }
+    /** Is there a model on the phone? */
+    fun installed(ctx: Context) = VoicePacks.installed(ctx).isNotEmpty()
 
     /** The Piper voices up to 0.27 (up to 240 MB) can't be played any more: their files go. True if there were any. */
     fun dropOld(ctx: Context): Boolean =
-        (OLD.keys + "espeak-ng-data").map { File(root(ctx), it) }.filter { it.exists() }.onEach { it.deleteRecursively() }.isNotEmpty()
-
-    /** Downloads the voices; an interrupted download goes on where it stopped, and nothing unchecked is ever used. */
-    suspend fun install(ctx: Context, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        val total = PARTS.sumOf { it.size }
-        var done = 0L
-        dir(ctx).mkdirs()
-        for (p in PARTS) {
-            val target = File(dir(ctx), p.name); val part = File(target.path + ".part")
-            if (target.length() == p.size) { done += p.size; continue }
-            if (part.length() > p.size) part.delete()
-            if (part.length() < p.size) {
-                val c = (URL("$BASE/${p.name}").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 20_000; readTimeout = 60_000
-                    if (part.length() > 0) setRequestProperty("Range", "bytes=${part.length()}-")
-                }
-                try {
-                    check(c.responseCode in 200..299) { "HTTP ${c.responseCode}: ${p.name}" }
-                    val goOn = c.responseCode == 206
-                    var have = if (goOn) part.length() else 0L
-                    c.inputStream.use { input -> java.io.FileOutputStream(part, goOn).use { out ->
-                        val buf = ByteArray(1 shl 16); var shown = -1
-                        while (true) {
-                            val n = input.read(buf); if (n < 0) break
-                            ensureActive()
-                            out.write(buf, 0, n); have += n
-                            val pct = ((done + have) * 100 / total).toInt(); if (pct != shown) { shown = pct; onProgress(pct / 100f) }
-                        }
-                    } }
-                } finally { c.disconnect() }
-            }
-            if (sha256(part) != p.sha) { part.delete(); error(tr("Download beschädigt, bitte noch einmal versuchen.", "The download was damaged, please try again.")) }
-            check(part.renameTo(target)) { "rename ${p.name}" }
-            done += p.size
-        }
-        File(dir(ctx), ".complete").writeText("ok")
-        onProgress(1f)
-    }
-    private fun sha256(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256"); val buf = ByteArray(1 shl 16)
-        f.inputStream().use { i -> while (true) { val n = i.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+        (OLD.keys + "espeak-ng-data").map { File(VoicePacks.root(ctx), it) }.filter { it.exists() }.onEach { it.deleteRecursively() }.isNotEmpty()
 
     // ---------------------------------------------------------------- choosing
     /** The voice of a character (null = narrator): the player's choice, the template's, or a steady one by id. */
@@ -134,26 +71,60 @@ object NaturalVoice {
         return (1.0f + extro * 0.06f - dominant * 0.05f).coerceIn(0.9f, 1.1f)
     }
 
-    // ---------------------------------------------------------------- speaking
-    private var engine: OfflineTts? = null
+    // ---------------------------------------------------------------- the models
+    private class Engine(val pack: VoicePacks.Pack, val tts: OfflineTts) { var spoke = false }
+    /** Loaded models, the one used last at the end. */
+    private val engines = LinkedHashMap<String, Engine>()
     private val lock = Any()
+
+    private fun engine(ctx: Context, p: VoicePacks.Pack): Engine {
+        engines.remove(p.id)?.let { engines[p.id] = it; return it }
+        // A lesson switches between two languages: both stay loaded if they fit into a sixth of the phone's memory.
+        val room = VoicePacks.Pace.ramMb(ctx) / 6
+        while (engines.isNotEmpty() && engines.values.sumOf { it.pack.ramMb } + p.ramMb > room) engines.remove(engines.keys.first())!!.tts.release()
+        fun f(n: String) = File(VoicePacks.dir(ctx, p), n).path
+        val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+        val model = if (p.pocket) OfflineTtsModelConfig(pocket = OfflineTtsPocketModelConfig(lmFlow = f("lm_flow.int8.onnx"), lmMain = f("lm_main.int8.onnx"), encoder = f("encoder.onnx"),
+            decoder = f("decoder.int8.onnx"), textConditioner = f("text_conditioner.onnx"), vocabJson = f("vocab.json"), tokenScoresJson = f("token_scores.json"), voiceEmbeddingCacheCapacity = 2), numThreads = threads)
+        else OfflineTtsModelConfig(supertonic = OfflineTtsSupertonicModelConfig(f("duration_predictor.int8.onnx"), f("text_encoder.int8.onnx"), f("vector_estimator.int8.onnx"),
+            f("vocoder.int8.onnx"), f("tts.json"), f("unicode_indexer.bin"), f("voice.bin")), numThreads = threads)
+        return Engine(p, OfflineTts(config = OfflineTtsConfig(model = model))).also { engines[p.id] = it }
+    }
+
+    /** A piece of sound; [tempo] is how fast it is to be played (the pitch stays). */
+    class Sound(val samples: FloatArray, val rate: Int, val tempo: Float = 1f)
+
+    /** One sentence as sound, by the model [p]. [lang] matters: the same letters are read quite differently in French and in German. */
+    internal fun sound(ctx: Context, p: VoicePacks.Pack, s: Speaker, text: String, lang: String, speed: Float): Sound = synchronized(lock) {
+        val e = engine(ctx, p)
+        if (!p.pocket) return@synchronized e.tts.generateWithConfig(text, GenerationConfig(sid = s.sid, speed = speed, numSteps = 5, extra = mapOf("lang" to lang))).let { Sound(it.samples, it.sampleRate) }
+        val start = System.nanoTime()
+        // The number of the voice is handed over as the "reference recording": tools/voices/build.py packed the voices that way.
+        // Temperature 0.3 is what the makers use for these models; sherpa-onnx would take 0.7 and slur.
+        val a = e.tts.generateWithConfig(sayable(text), GenerationConfig(referenceAudio = floatArrayOf(s.sid.toFloat()), referenceSampleRate = 24_000, numSteps = 1,
+            extra = mapOf("temperature" to "0.3", "max_reference_audio_len" to "1000")))
+        val secs = a.samples.size / a.sampleRate.toFloat()
+        if (s.gain != 1f) for (i in a.samples.indices) a.samples[i] = (a.samples[i] * s.gain).coerceIn(-0.98f, 0.98f)
+        // The first sentence warms the model up and says little about its pace.
+        if (e.spoke && secs > 1.5f) VoicePacks.Pace.note(ctx, p.big, (System.nanoTime() - start) / 1e9f / secs)
+        e.spoke = true
+        Sound(a.samples, a.sampleRate, near(speed))
+    }
+
+    /** Stretching costs a little clarity, so it is only done where one hears the difference in tempo. */
+    private fun near(speed: Float) = if (abs(speed - 1f) < 0.035f) 1f else speed
+
+    /** Pocket TTS stumbles over quotation marks, brackets and dashes, and wants a proper end to a sentence. */
+    internal fun sayable(text: String): String {
+        val t = text.replace(Regex("[„“”\"»«()\\[\\]*_#~]"), " ").replace('’', '\'').replace(Regex("\\s[–—-]+\\s|[–—]"), ", ").replace(';', ',').replace("…", "...")
+            .replace(Regex("\\s+([,.!?])"), "$1").replace(Regex(",\\s*(?=[,.!?])"), "").replace(Regex("\\s+"), " ").trim(' ', ',')
+        if (t.isEmpty()) return "."
+        return t.replaceFirstChar { it.uppercaseChar() } + if (t.last() in ".!?") "" else "."
+    }
+
+    // ---------------------------------------------------------------- speaking
     @Volatile private var worker: Thread? = null
     @Volatile private var track: AudioTrack? = null
-
-    private fun engine(ctx: Context): OfflineTts = engine ?: dir(ctx).let { d ->
-        fun f(n: String) = File(d, n).path
-        OfflineTts(config = OfflineTtsConfig(model = OfflineTtsModelConfig(
-            supertonic = OfflineTtsSupertonicModelConfig(f("duration_predictor.int8.onnx"), f("text_encoder.int8.onnx"), f("vector_estimator.int8.onnx"),
-                f("vocoder.int8.onnx"), f("tts.json"), f("unicode_indexer.bin"), f("voice.bin")),
-            numThreads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4),
-        ))).also { engine = it }
-    }
-
-    /** One sentence as sound. [lang] matters: the same letters are read quite differently in French and in German. */
-    internal fun sound(ctx: Context, s: Speaker, text: String, lang: String, speed: Float) = synchronized(lock) {
-        engine(ctx).generateWithConfig(text, GenerationConfig(sid = s.sid, speed = speed, numSteps = STEPS, extra = mapOf("lang" to lang)))
-    }
-    private const val STEPS = 5
 
     /** Sentences, so the first one plays while the next is being made. */
     fun sentences(text: String): List<String> =
@@ -167,9 +138,16 @@ object NaturalVoice {
         return if (cut < 0) all else listOf(first.take(cut) to lang, first.drop(cut).trim() to lang) + all.drop(1)
     }
 
-    /** Reads [parts] (text to language code) aloud. False if the voices aren't on the phone. */
-    fun speak(ctx: Context, s: Speaker, parts: List<Pair<String, String>>, speed: Float, onError: (String) -> Unit): Boolean {
-        if (!installed(ctx)) return false
+    /** What to use for a reading: the internet first if [online] is set, then the models on the phone in the wanted [size]. */
+    class Plan(val online: OnlineVoice.Order? = null, val style: String = "", val size: String = "auto")
+
+    /**
+     * Reads [parts] (text to language code) aloud. False if there is nothing to read them with. [onSilent] is called when only
+     * the internet could have spoken and didn't: then the phone's own voice may step in.
+     */
+    fun speak(ctx: Context, s: Speaker, parts: List<Pair<String, String>>, speed: Float, plan: Plan = Plan(), onError: (String) -> Unit, onSilent: () -> Unit = {}): Boolean {
+        val here = installed(ctx)
+        if (plan.online == null && !here) return false
         val todo = pieces(parts).ifEmpty { return true }
         stop()
         Speech.started("natural")
@@ -177,13 +155,23 @@ object NaturalVoice {
         // Each run checks it's still the current one: a stop (or a newer reply) makes an older run bow out quietly.
         fun live() = run == runs && !Thread.currentThread().isInterrupted
         worker = Thread({
-            var t: AudioTrack? = null; var maker: Thread? = null
+            val out = Output(::live); var maker: Thread? = null
+            // One thread makes the sound, this one plays it: no gaps, even though making it takes a while. A stream from the
+            // internet is taken in as fast as it comes (two minutes at most), so pausing doesn't break the connection.
+            val ready = LinkedBlockingQueue<Any>(if (plan.online == null) 3 else 600)
             try {
-                // One thread makes the sentences, this one plays them: no gaps, even though making one takes a while.
-                val ready = ArrayBlockingQueue<Any>(3)
                 maker = Thread({
                     try {
-                        for ((text, lang) in todo) { if (run != runs) break; sound(ctx, s, text, lang, speed).let { ready.put(it) } }
+                        if (plan.online == null || !fromAfar(ctx, s, parts.joinToString(" ") { it.first.trim() }, speed, plan, { run == runs }) { ready.put(it) }) {
+                            if (!here) throw Silent()
+                            val own = parts.first().second
+                            for ((text, lang) in todo) {
+                                if (run != runs) break
+                                val p = VoicePacks.best(ctx, lang, plan.size) ?: VoicePacks.best(ctx, own, plan.size) ?: VoicePacks.installed(ctx).first()
+                                val a = sound(ctx, p, s, text, lang, speed)
+                                ready.put(a); ready.put(Sound(FloatArray(a.rate / 5), a.rate, a.tempo))   // a breath between sentences
+                            }
+                        }
                         ready.put(Unit)
                     } catch (_: InterruptedException) {
                     } catch (e: Throwable) { runCatching { ready.put(e) } }
@@ -191,36 +179,81 @@ object NaturalVoice {
                 while (live()) {
                     val a = ready.take()
                     if (a is Throwable) throw a
-                    if (a !is com.k2fsa.sherpa.onnx.GeneratedAudio) break
-                    if (!live()) break
-                    val out = t ?: player(a.sampleRate).also { p ->
-                        t = p
-                        synchronized(this) { if (!live()) { p.release(); return@Thread }; track = p }
-                        while (Speech.paused && live()) Thread.sleep(120)
-                        p.play()
-                    }
-                    while (Speech.paused && live()) Thread.sleep(120)
-                    if (!live()) break
-                    out.write(a.samples, 0, a.samples.size, AudioTrack.WRITE_BLOCKING)
-                    val rest = FloatArray(a.sampleRate / 5)   // a breath between sentences
-                    out.write(rest, 0, rest.size, AudioTrack.WRITE_BLOCKING)
+                    if (a !is Sound || !live()) break
+                    out.play(a)
                 }
-                // Let the last sentence finish before releasing the track.
-                if (live()) Thread.sleep(500)
-                synchronized(this) {
-                    if (t != null && track === t) { runCatching { t!!.stop(); t!!.release() }; track = null }
-                    if (run == runs) Speech.ended("natural")
-                }
+                out.finish()
+                synchronized(this) { if (run == runs) Speech.ended("natural") }
             } catch (_: InterruptedException) {
             } catch (e: Throwable) {
                 // Stopped from outside (track released mid-write): that's the stop button, not a failure.
                 if (!live()) return@Thread
-                Log.w(TAG, "natural voice failed", e)
                 stop()
+                if (e is Silent) { onSilent(); return@Thread }
+                Log.w(TAG, "natural voice failed", e)
                 onError(tr("Natürliche Stimme fehlgeschlagen: ", "Natural voice failed: ") + (e.message ?: e.javaClass.simpleName))
             } finally { maker?.interrupt() }
         }, "velthar-voice").apply { isDaemon = true; start() }
         return true
+    }
+    private class Silent : Exception()
+
+    /** Lets a voice on the internet read [text]. False if not a single piece of sound came: then the phone does it. */
+    private fun fromAfar(ctx: Context, s: Speaker, text: String, speed: Float, plan: Plan, live: () -> Boolean, put: (Sound) -> Unit): Boolean {
+        val order = plan.online!!; var heard = false
+        try {
+            // Services limit the length of one request; long story pages go in two or three.
+            for (part in chunks(text)) {
+                if (!live()) return true
+                val name = OnlineVoice.name(s, part, plan.style, order)
+                val known = OnlineVoice.remembered(ctx, name)
+                (known ?: OnlineVoice.open(s, part, plan.style, order)).use { stream ->
+                    val rec = if (known == null) OnlineVoice.Recorder(ctx, name, stream.rate) else null
+                    try {
+                        while (true) { if (!live()) { rec?.drop(); return true }; val a = stream.next() ?: break; rec?.add(a); put(Sound(a, stream.rate, if (speed < 0.85f) speed else 1f)); heard = true }
+                        rec?.keep()
+                    } catch (e: Throwable) { rec?.drop(); throw e }
+                }
+            }
+            return heard
+        } catch (e: InterruptedException) { throw e }
+        catch (e: Exception) {
+            Log.i(TAG, "online voice: ${e.message}")
+            if (heard) throw LlmException(tr("Die Verbindung zur Online-Stimme ist abgebrochen.", "The connection to the online voice was lost."))
+            return false
+        }
+    }
+    internal fun chunks(text: String, max: Int = 3500): List<String> {
+        val out = mutableListOf<String>(); val now = StringBuilder()
+        for (t in text.split(Regex("(?<=[.!?…\n])\\s+")).flatMap { it.chunked(max) }) { if (now.isNotEmpty() && now.length + t.length >= max) { out += now.toString(); now.clear() }; if (now.isNotEmpty()) now.append(' '); now.append(t) }
+        return (out + now.toString()).filter { it.isNotBlank() }
+    }
+
+    /** The loudspeaker of one reading. Models differ in sample rate and tempo, so it may change its track in between. */
+    private class Output(private val live: () -> Boolean) {
+        private var t: AudioTrack? = null; private var rate = 0; private var tempo = 1f; private var written = 0L
+        fun play(a: Sound) {
+            if (t == null || a.rate != rate || a.tempo != tempo) { finish(); open(a) }
+            while (Speech.paused && live()) Thread.sleep(120)
+            if (live()) written += maxOf(0, t!!.write(a.samples, 0, a.samples.size, AudioTrack.WRITE_BLOCKING))
+        }
+        private fun open(a: Sound) {
+            val p = player(a.rate)
+            if (a.tempo != 1f) runCatching { p.playbackParams = PlaybackParams().allowDefaults().setSpeed(a.tempo).setPitch(1f) }
+            synchronized(NaturalVoice) { if (!live()) { p.release(); throw InterruptedException() }; track = p }
+            t = p; rate = a.rate; tempo = a.tempo; written = 0
+            while (Speech.paused && live()) Thread.sleep(120)
+            p.play()
+        }
+        /** Lets the track play to its end, then gives it back. */
+        fun finish() {
+            val p = t ?: return
+            runCatching { p.stop() }
+            var at = -1; var still = 0
+            while (live() && still < 15) { Thread.sleep(40); val h = runCatching { p.playbackHeadPosition }.getOrDefault(0); if (h >= written) break; if (h == at && !Speech.paused) still++ else still = 0; at = h }
+            synchronized(NaturalVoice) { if (track === p) { runCatching { p.release() }; track = null } }
+            t = null
+        }
     }
     private fun player(rate: Int) = AudioTrack.Builder()
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -242,6 +275,6 @@ object NaturalVoice {
     fun pause() { track?.let { runCatching { it.pause() } } }
     fun resume() { track?.let { runCatching { it.play() } } }
 
-    /** Gives the model's memory back (about 250 MB); it loads again when someone speaks. */
-    fun release() { stop(); synchronized(lock) { engine?.release(); engine = null } }
+    /** Gives the models' memory back; they load again when someone speaks. */
+    fun release() { stop(); synchronized(lock) { engines.values.forEach { it.tts.release() }; engines.clear() } }
 }

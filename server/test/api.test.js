@@ -13,6 +13,19 @@ let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
     const body = (req.headers['content-type'] || '').startsWith('multipart/') ? { raw: b } : JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
+    if (req.url === '/say-gemini') {
+      const said = body.input[0].content[0].text;
+      if (said === 'gemini full' || (said === 'lite only' && body.model === 'gem-tts')) { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"quota"}}'); }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      const pcm = Buffer.from([1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0]);   // cut in the middle of a sample
+      const ev = b => `event: step.delta\ndata: ${JSON.stringify({ event_type: 'step.delta', delta: { type: 'audio', data: b.toString('base64') } })}\n\n`;
+      const all = 'data: {"event_type":"interaction.start"}\n\n' + ev(pcm.subarray(0, 5)) + ev(pcm.subarray(5));
+      res.write(all.slice(0, 70)); return setTimeout(() => res.end(all.slice(70) + 'data: [DONE]\n\n'), 20);
+    }
+    if (req.url === '/say-openrouter') {
+      if (body.model === 'fish-audio/a:free') { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"free limit"}}'); }
+      res.writeHead(200, { 'Content-Type': 'audio/pcm;rate=44100;channels=1' }); return res.end(Buffer.alloc(40, 9));
+    }
     if (req.url === '/discord') { res.writeHead(204); return res.end(); }
     if (req.url === '/embed') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -110,6 +123,8 @@ test.before(async () => {
     ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '1', BACKUP_HEDGE_MS: '250', GEMINI_TIMEOUT_MS: '900', GEMINI_FALLBACK_MODEL: 'gemini-lite-test', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
     FEEDBACK_WEBHOOK: `http://127.0.0.1:${mock.address().port}/discord`, DAILY_FEEDBACK_LIMIT: '2',
+    GEMINI_SPEECH_URL: `http://127.0.0.1:${mock.address().port}/say-gemini`, GEMINI_SPEECH_MODELS: 'gem-tts,gem-lite-tts', DAILY_SPEECH_LIMIT: '6',
+    OPENROUTER_SPEECH_URL: `http://127.0.0.1:${mock.address().port}/say-openrouter`, OPENROUTER_SPEECH_MODELS: 'fish-audio/a:free,elevenlabs/paid,heygen/b:free',
     GITHUB_TOKEN: 'ghp-test', GITHUB_API: `http://127.0.0.1:${github.address().port}`,
   });
   const { server } = require('../server.js');
@@ -365,6 +380,54 @@ test('app update: latest release and APK come through the server, token stays th
   assert.equal((await fetch(base + r.json.apk)).status, 200);
   assert.equal(ghSeen.length, before);
   assert.equal((await call('GET', '/v1/app/apk/latest')).status, 400);
+});
+
+test('voice files: pieces are sent as one file, and a download goes on where it stopped', async () => {
+  const dir = path.join(process.env.DATA_DIR, 'voices'); fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'de-big.lm.onnx.p0'), 'abcde'); fs.writeFileSync(path.join(dir, 'de-big.lm.onnx.p1'), 'fgh'); fs.writeFileSync(path.join(dir, 'de-small.vocab.json'), '{}');
+  const get = (name, range) => fetch(base + '/v1/app/voice/' + name, { headers: range ? { Range: range } : {} });
+  let r = await get('de-big.lm.onnx');
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-length'), '8'); assert.equal(await r.text(), 'abcdefgh');
+  for (const [range, want, head] of [['bytes=3-', 'defgh', 'bytes 3-7/8'], ['bytes=6-', 'gh', 'bytes 6-7/8'], ['bytes=1-2', 'bc', 'bytes 1-2/8'], ['bytes=4-5', 'ef', 'bytes 4-5/8']]) {
+    r = await get('de-big.lm.onnx', range);
+    assert.equal(r.status, 206); assert.equal(r.headers.get('content-range'), head); assert.equal(await r.text(), want);
+  }
+  assert.equal((await get('de-big.lm.onnx', 'bytes=8-')).status, 416);
+  assert.equal(await (await get('de-small.vocab.json')).text(), '{}');
+  assert.equal((await get('nothing.onnx')).status, 404);
+  assert.equal((await get('..%2F..%2Fcharacters.json')).status, 400);
+});
+
+test('speech: Gemini streams first, the next provider steps in, paid models never', async () => {
+  const say = (body, headers = DEV) => fetch(base + '/v1/speech', { method: 'POST', headers, body: JSON.stringify({ voice: 'f3', ...body }) });
+  const last = url => seen.filter(x => x.url === url).at(-1).body;
+  let r = await say({ text: 'Siehst du, es geht doch!', style: 'leise <b> [x]  lachend' });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'audio/L16; rate=24000; channels=1');
+  assert.equal(r.headers.get('x-velthar-voice'), 'gemini');
+  assert.deepEqual([...Buffer.from(await r.arrayBuffer())], [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0]);
+  const sent = last('/say-gemini');
+  assert.equal(sent.input[0].content[0].text, 'Siehst du, es geht doch!');
+  assert.equal(sent.input[0].content[0].annotations[0].style, 'leise b x lachend');
+  assert.equal(sent.generation_config.speech_config[0].voice, 'Vindemiatrix');
+  // The first Gemini model is out of quota: its little sister speaks, and the first one is left alone for a while.
+  r = await say({ text: 'lite only' }); await r.arrayBuffer();
+  assert.equal(r.headers.get('x-velthar-voice-model'), 'gem-lite-tts');
+  // Both are: OpenRouter's free models follow. The paid one is never asked while FREE_ONLY is on.
+  r = await say({ text: 'gemini full' });
+  assert.equal(r.headers.get('content-type'), 'audio/L16; rate=44100; channels=1');
+  assert.equal((await r.arrayBuffer()).byteLength, 40);
+  assert.equal(r.headers.get('x-velthar-voice'), 'heygen');
+  assert.ok(!seen.some(x => x.url === '/say-openrouter' && x.body.model === 'elevenlabs/paid'));
+  assert.ok(seen.some(x => x.url === '/say-openrouter' && x.body.model === 'fish-audio/a:free' && x.body.input_references[0].input_audio.data.length > 1000), 'Fish Audio gets the recording of the voice');
+  assert.equal((await say({ text: 'Hallo', provider: 'gemini' })).status, 503, 'a chosen provider that rests says so at once');
+  const info = await call('GET', '/v1/speech');
+  assert.deepEqual(info.json.providers.map(p => [p.id, p.ready]), [['gemini', false], ['fish', false], ['heygen', true]]);
+  assert.equal((await say({ text: 'Hallo', voice: 'zz' })).status, 400);
+  assert.equal((await say({ text: ' ' })).status, 400);
+  assert.equal((await say({ text: 'Hallo' }, { 'Content-Type': 'application/json' })).status, 400);
+  await (await say({ text: 'fünf' })).arrayBuffer(); await (await say({ text: 'sechs' })).arrayBuffer();
+  assert.equal((await say({ text: 'sieben' })).status, 429);
 });
 
 test('broken (looping) replies are recognised, normal German is not', () => {

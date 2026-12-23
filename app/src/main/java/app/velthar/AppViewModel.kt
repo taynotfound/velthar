@@ -1709,47 +1709,55 @@ ${Prompts.contentRules(profile.filters)}
         if (Speech.isReading(text)) { stopSpeaking(); return }
         val ctx = getApplication<Application>()
         val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }
-        // Natural offline voice when it is there (and not switched off); the phone's own TTS otherwise.
-        if (data.settings.voiceEngine != "phone" && NaturalVoice.installed(ctx)) {
-            val words = if (narrator) text.replace("*", "") else Voice.spokenPart(text)
-            val own = if (Lang.en) "en" else "de"
-            val l = app.velthar.game.Course.forTopic(learn.ifBlank { profile.lesson?.takeIf { it.charId == c?.id }?.topic.orEmpty() })
-            val parts = if (l == null) listOf(words to own) else app.velthar.game.Course.voices(words, l.code, own, courseBook(l.code))
-            NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), onError)
+        val phone = { Voice.init(ctx); Voice.speak(c, if (narrator) text.replace("*", "") else text, onError); Speech.current = text }
+        // Internet voice if chosen, natural voice on the phone when it is there, the phone's own TTS otherwise.
+        val words = (if (narrator) text.replace("*", "") else Voice.spokenPart(text)).ifBlank { return }
+        val own = if (Lang.en) "en" else "de"
+        val l = app.velthar.game.Course.forTopic(learn.ifBlank { profile.lesson?.takeIf { it.charId == c?.id }?.topic.orEmpty() })
+        val parts = if (l == null) listOf(words to own) else app.velthar.game.Course.voices(words, l.code, own, courseBook(l.code))
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, text, narrator)), onError) { viewModelScope.launch { phone() } }) {
             Speech.current = text; return
         }
         if (data.settings.voiceEngine == "natural") { error = tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound)."); return }
-        Voice.init(ctx)
-        Voice.speak(c, if (narrator) text.replace("*", "") else text, onError)
-        Speech.current = text
+        phone()
     }
+    /** Internet voices only when the player chose them: then the text leaves the phone. */
+    private fun voicePlan(style: String = "", online: String? = data.settings.voiceOnline.takeIf { data.settings.voiceEngine == "online" }) = NaturalVoice.Plan(
+        online?.let { app.velthar.ai.OnlineVoice.Order(it, listOf("gemini", "openrouter").associateWith { k -> data.settings.providers[k]?.apiKey.orEmpty() }) }, style, data.settings.voiceSize)
     fun stopSpeaking() = Speech.stop()
 
-    /** 0..1 while the natural voices are being downloaded. */
-    var voiceInstall by mutableStateOf<Float?>(null)
+    /** The voice package being downloaded and how far it is (0..1). */
+    var voiceInstall by mutableStateOf<Pair<String, Float>?>(null)
         private set
     var voicesVersion by mutableIntStateOf(0)
         private set
-    fun installVoices() {
+    fun installVoices(p: app.velthar.ai.VoicePacks.Pack) {
         if (voiceInstall != null) return
-        voiceInstall = 0f
+        voiceInstall = p.id to 0f
         viewModelScope.launch {
             try {
-                NaturalVoice.install(getApplication()) { f -> viewModelScope.launch { if (voiceInstall != null) voiceInstall = f } }
-                speak(null, tr("Hallo. Willkommen in Velthar.", "Hello. Welcome to Velthar."))
+                app.velthar.ai.VoicePacks.install(getApplication(), p) { f -> viewModelScope.launch { if (voiceInstall != null) voiceInstall = p.id to f } }
+                // Three sentences: the first warms the model up, the others show how fast this phone is.
+                val own = if (Lang.en) "en" else "de"
+                if (p.lang == null || p.lang == own) hear(NaturalVoice.voiceFor(null), tr("Hallo. Willkommen in Velthar, wo die Schönheit Zähne hat. Möchtest du wissen, was hinter dem Nebelwald liegt?", "Hello. Welcome to Velthar, where beauty has teeth. Would you like to know what lies behind the misty forest?"), own, null, if (p.big) "big" else "small") 
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { error = tr("Stimmen konnten nicht geladen werden: ", "Couldn't download the voices: ") + e.message + tr(" – beim nächsten Versuch geht es dort weiter.", " – the next try goes on from there.") }
             finally { voiceInstall = null; voicesVersion++ }
         }
     }
-    /** Preview one voice, whatever character would normally use it. */
-    fun preview(s: NaturalVoice.Speaker) {
-        val text = tr("Hallo, ich bin ${s.name}. Pim hat einen neuen Knopf gefunden. Willst du ihn sehen?", "Hello, I'm ${s.name}. Pim has found a new button. Would you like to see it?")
+    /** Preview one voice, whatever character would normally use it: through the internet if that is what is set. */
+    fun preview(s: NaturalVoice.Speaker) = hear(s, tr("Hallo, ich bin ${s.name}. Pim hat einen neuen Knopf gefunden. Willst du ihn sehen?", "Hello, I'm ${s.name}. Pim has found a new button. Would you like to see it?"),
+        if (Lang.en) "en" else "de", data.settings.voiceOnline.takeIf { data.settings.voiceEngine == "online" }, data.settings.voiceSize)
+    private fun hear(s: NaturalVoice.Speaker, text: String, lang: String, online: String?, size: String) {
         if (Speech.isReading(text)) { stopSpeaking(); return }
-        NaturalVoice.speak(getApplication(), s, listOf(text to if (Lang.en) "en" else "de"), 1f) { msg -> viewModelScope.launch { error = msg } }
+        val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }
+        NaturalVoice.speak(getApplication(), s, listOf(text to lang), 1f, NaturalVoice.Plan(voicePlan("", online).online, size = size), onError) {
+            onError(tr("Die Online-Stimme antwortet gerade nicht. Versuch es später noch einmal oder wähle eine andere.", "The online voice isn't answering right now. Try again later or choose another one."))
+        }
         Speech.current = text
+        viewModelScope.launch { while (Speech.isReading(text)) kotlinx.coroutines.delay(500); voicesVersion++ }   // the pace is known now
     }
-    fun deleteVoices() { viewModelScope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NaturalVoice.delete(getApplication()) }; voicesVersion++ } }
+    fun deleteVoices(p: app.velthar.ai.VoicePacks.Pack) { viewModelScope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.VoicePacks.delete(getApplication(), p) }; voicesVersion++ } }
 
     // ---------------------------------------------------------------- music
     /** Set the scene's mood; plays only if music is switched on. null = fade out. */
@@ -2201,14 +2209,17 @@ ${Prompts.contentRules(profile.filters)}
     fun sayForeign(text: String, l: app.velthar.game.Course.Language, slow: Boolean = false) {
         if (app.velthar.ai.Speech.isReading(text)) { app.velthar.ai.Speech.stop(); return }
         app.velthar.ai.Speech.stop()
-        // The natural voices speak every course language; without them it takes the phone's voice for it.
-        if (data.settings.voiceEngine != "phone" && NaturalVoice.installed(getApplication())) {
+        // Single sentences come from the phone if it has a model for the language, from the internet if the player set that,
+        // else from Android's voice for it. A model for another language would read them wrong.
+        val phone = { app.velthar.ai.Voice.init(getApplication()); app.velthar.ai.Voice.speakIn(text, java.util.Locale.forLanguageTag(l.locale), l.name, slow) { msg -> viewModelScope.launch { error = msg } } }
+        val here = app.velthar.ai.VoicePacks.best(getApplication(), l.code, data.settings.voiceSize) != null
+        if (data.settings.voiceEngine != "phone" && (here || data.settings.voiceEngine == "online")) {
             val who = profile.lesson?.let { character(it.charId) }
-            NaturalVoice.speak(getApplication(), NaturalVoice.voiceFor(who), listOf(text to l.code), if (slow) 0.8f else 0.95f) { msg -> viewModelScope.launch { error = msg } }
+            NaturalVoice.speak(getApplication(), NaturalVoice.voiceFor(who), listOf(text to l.code), if (slow) 0.8f else 0.95f, if (here) NaturalVoice.Plan(size = data.settings.voiceSize) else voicePlan(),
+                { msg -> viewModelScope.launch { error = msg } }) { viewModelScope.launch { phone() } }
             app.velthar.ai.Speech.current = text; return
         }
-        app.velthar.ai.Voice.init(getApplication())
-        app.velthar.ai.Voice.speakIn(text, java.util.Locale.forLanguageTag(l.locale), l.name, slow) { msg -> viewModelScope.launch { error = msg } }
+        phone()
     }
     val learnedToday: Boolean get() = profile.learnDay == today()
     /** Days in a row with something learned; a streak that broke shows as none. */

@@ -44,24 +44,86 @@ class NaturalVoiceTest {
         assertFalse("nothing to play without the voices", File(root, "supertonic3").deleteRecursively().let { NaturalVoice.installed(ctx) })
     }
 
+    private fun have(vararg ids: String) { VoicePacks.root(ctx).deleteRecursively(); ids.forEach { File(VoicePacks.root(ctx), it).mkdirs(); File(VoicePacks.root(ctx), "$it/.complete").writeText("ok") } }
+
+    @Test fun theBestModelForALanguageAndThisPhone() {
+        have(); assertNull(VoicePacks.best(ctx, "de", "auto"))
+        have("supertonic3"); assertEquals("supertonic3", VoicePacks.best(ctx, "ja", "auto")!!.id)
+        have("de-small", "supertonic3")
+        assertEquals("de-small", VoicePacks.best(ctx, "de", "big")!!.id)
+        assertEquals("a German model can't read Italian", "supertonic3", VoicePacks.best(ctx, "it", "auto")!!.id)
+        have("de-small", "de-big")
+        assertEquals("de-big", VoicePacks.best(ctx, "de", "auto")!!.id); assertEquals("de-small", VoicePacks.best(ctx, "de", "small")!!.id)
+        assertNull(VoicePacks.best(ctx, "it", "auto"))
+        VoicePacks.Pace.note(ctx, true, 1.2f)
+        assertEquals("too slow here: the small one speaks", "de-small", VoicePacks.best(ctx, "de", "auto")!!.id)
+        assertEquals("unless the player insists", "de-big", VoicePacks.best(ctx, "de", "big")!!.id)
+    }
+
+    @Test fun everyListedModelIsComplete() {
+        val all = VoicePacks.all(ctx)
+        for (l in listOf("de", "en", "fr", "es", "it")) assertNotNull(l, VoicePacks.of(ctx, l, false))
+        for (l in listOf("de", "en")) assertNotNull(l, VoicePacks.of(ctx, l, true))
+        for (p in all) { assertEquals(p.id, 7, p.parts.size); assertTrue(p.parts.all { it.sha.length == 64 && it.size > 0 && p.url(it).startsWith("https://") }) }
+    }
+
+    @Test fun textIsMadeSayable() {
+        fun say(a: String, b: String) = assertEquals(b, NaturalVoice.sayable(a))
+        say("„Komm“, sagt sie – leise", "Komm, sagt sie, leise.")
+        say("wirklich?", "Wirklich?"); say("Hm…", "Hm..."); say("Ich (und du) gehen; jetzt!", "Ich und du gehen, jetzt!"); say("Pim’s Knopf", "Pim's Knopf."); say("**", ".")
+        say("Ein Bernstein-Ring", "Ein Bernstein-Ring.")
+    }
+
+    @Test fun longPagesGoOnlineInPieces() {
+        val text = List(400) { "Der Rabe Nummer $it hüpft." }.joinToString(" ")
+        val c = NaturalVoice.chunks(text)
+        assertTrue(c.size > 1 && c.all { it.length <= 3500 }); assertEquals(text, c.joinToString(" "))
+        assertTrue(NaturalVoice.chunks("a".repeat(8000)).all { it.length <= 3500 })
+    }
+
+    @Test fun onlyWhatOneCanHearBecomesTheStyle() {
+        val c = Character(id = "x")
+        assertEquals("flüstert dir ins Ohr", OnlineVoice.style(c, "*nickt* Ja. *flüstert dir ins Ohr* Komm mit.", false))
+        assertEquals("", OnlineVoice.style(c, "*geht zum Fenster* Es regnet.", false))
+    }
+
+    @Test fun geminisStreamBecomesSound() {
+        fun ev(b: ByteArray) = "event: step.delta\ndata: {\"event_type\":\"step.delta\",\"delta\":{\"type\":\"audio\",\"data\":\"${java.util.Base64.getEncoder().encodeToString(b)}\"}}\n\n"
+        val all = "data: {\"event_type\":\"start\"}\n\n" + ev(byteArrayOf(0, 64, 0)) + ev(byteArrayOf(-64)) + "data: [DONE]\n"
+        val s = OnlineVoice.Stream(24_000, "gemini", OnlineVoice.Events(all.byteInputStream()).buffered()) {}
+        assertArrayEquals(floatArrayOf(0.5f, -0.5f), s.next()!!, 1e-4f); assertNull(s.next())
+        assertThrows(java.io.IOException::class.java) { OnlineVoice.Events("data: {\"error\":{\"message\":\"quota\"}}\n".byteInputStream()).read() }
+    }
+
+    @Test fun aLineHeardOnceIsRemembered() {
+        val v = NaturalVoice.voice("f3")!!; val o = OnlineVoice.Order("auto", emptyMap())
+        val n = OnlineVoice.name(v, "Hallo.", "", o)
+        assertNull(OnlineVoice.remembered(ctx, n)); assertNotEquals(n, OnlineVoice.name(v, "Hallo.", "flüstert", o))
+        OnlineVoice.Recorder(ctx, n, 24_000).apply { add(floatArrayOf(0.25f)); drop() }; assertNull(OnlineVoice.remembered(ctx, n))
+        OnlineVoice.Recorder(ctx, n, 24_000).apply { add(floatArrayOf(0.25f, -1f)); keep() }
+        OnlineVoice.remembered(ctx, n)!!.use { assertEquals(24_000, it.rate); assertArrayEquals(floatArrayOf(0.25f, -1f), it.next()!!, 1e-4f) }
+    }
+
     /**
-     * The real thing: the app's own download from Hugging Face (interrupted once), then the real model through the real native
-     * interface. Opt-in: -Pvelthar.netTests -Pvelthar.voiceOut=<folder>, -Pvelthar.sherpaLinux=<folder of the Linux JNI library>.
+     * The real thing: the app's own download (interrupted once), then the real models through the real native interface, and a
+     * real voice from the internet. Opt-in: -Pvelthar.netTests -Pvelthar.voiceOut=<folder>, -Pvelthar.sherpaLinux=<folder of the Linux JNI library>.
      */
     @Test fun realDownloadAndRealSpeech() {
         assumeTrue(System.getProperty("velthar.netTests") == "true")
-        val dir = File(ctx.filesDir, "voices/supertonic3")
-        runBlocking { runCatching { NaturalVoice.install(ctx) { f -> if (f > 0.1f) error("connection lost") } } }
+        val small = VoicePacks.of(ctx, "de", false)!!
+        runBlocking { runCatching { VoicePacks.install(ctx, small) { f -> if (f > 0.1f) error("connection lost") } } }
         assertFalse(NaturalVoice.installed(ctx))
-        assertTrue("what came is kept", dir.listFiles()!!.any { it.name.endsWith(".part") && it.length() > 1_000_000 })
-        runBlocking { NaturalVoice.install(ctx) { } }
+        assertTrue("what came is kept", VoicePacks.dir(ctx, small).listFiles()!!.any { it.name.endsWith(".part") && it.length() > 1_000_000 })
+        runBlocking { VoicePacks.install(ctx, small) { } }
         assertTrue(NaturalVoice.installed(ctx))
+        VeltharApi.deviceId = "test-" + java.util.UUID.randomUUID()
         val out = System.getProperty("velthar.voiceOut").orEmpty().ifEmpty { return }
-        val fr = NaturalVoice.sound(ctx, NaturalVoice.voice("f3")!!, "J'ai vingt ans.", "fr", 0.95f)
-        val de = NaturalVoice.sound(ctx, NaturalVoice.voice("m2")!!, "Der Rabe hüpft auf die Lehne und stiehlt dir einen Krümel vom Brot.", "de", 1f)
-        val slow = NaturalVoice.sound(ctx, NaturalVoice.voice("f3")!!, "J'ai vingt ans.", "fr", 0.75f)
-        assertTrue(slow.samples.size > fr.samples.size)
-        fr.save("$out/app_fr.wav"); de.save("$out/app_de.wav"); slow.save("$out/app_fr_slow.wav")
+        fun save(name: String, a: List<NaturalVoice.Sound>) = com.k2fsa.sherpa.onnx.GeneratedAudio(a.flatMap { it.samples.toList() }.toFloatArray(), a[0].rate).save("$out/$name.wav")
+        val text = "Hast du Angst, dass der Rabe dir die Kreide klaut?"
+        for (id in listOf("f3", "m1", "m5")) save("app_klein_$id", listOf(NaturalVoice.sound(ctx, small, NaturalVoice.voice(id)!!, text, "de", 1f)))
+        assertTrue(NaturalVoice.sound(ctx, small, NaturalVoice.voice("m4")!!, text, "de", 1f).samples.size > 24_000)
+        assertNotNull("the pace of this machine is known now", VoicePacks.Pace.of(ctx, false))
         NaturalVoice.release()
+        OnlineVoice.open(NaturalVoice.voice("f3")!!, text, "flüstert", OnlineVoice.Order("gemini", emptyMap())).use { s -> save("app_gemini_f3", generateSequence { s.next() }.map { NaturalVoice.Sound(it, s.rate) }.toList()) }
     }
 }

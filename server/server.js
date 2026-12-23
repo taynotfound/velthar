@@ -5,8 +5,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { pipeline } = require('stream/promises');
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const ROOT = __dirname;
 
 // ------------------------------------------------------------------ config
@@ -45,6 +46,15 @@ const CFG = {
   embedDim: +env('EMBED_DIM', '768'),
   dailyEmbed: +env('DAILY_EMBED_LIMIT', '400'),             // embedding requests per device per day (up to 100 texts each)
   geminiReasoning: env('GEMINI_REASONING', 'none'),
+  // Read-aloud voices (speech.js). Every Gemini voice model has a free quota of its own; the free OpenRouter models share
+  // one daily quota with the chats, so voices may only take a small part of it. Limits are for all players together.
+  geminiSpeechUrl: env('GEMINI_SPEECH_URL', 'https://generativelanguage.googleapis.com/v1beta/interactions'),
+  geminiSpeechModels: env('GEMINI_SPEECH_MODELS', 'gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts').split(',').map(s => s.trim()).filter(Boolean),
+  openrouterSpeechUrl: env('OPENROUTER_SPEECH_URL', 'https://openrouter.ai/api/v1/audio/speech'),
+  openrouterSpeechModels: env('OPENROUTER_SPEECH_MODELS', 'fish-audio/s3-pro:free,fish-audio/s2.1-pro-free:free,heygen/heygen-voice-1-turbo:free').split(',').map(s => s.trim()).filter(Boolean),
+  dailySpeech: +env('DAILY_SPEECH_LIMIT', '40'),            // replies read aloud per device per day
+  dailySpeechGemini: +env('DAILY_SPEECH_GEMINI', '200'),
+  dailySpeechOpenrouter: +env('DAILY_SPEECH_OPENROUTER', '10'),
   // Free OpenRouter models often wait in a queue: after this long Gemini is asked too, the first good reply wins.
   hedgeMs: +env('HEDGE_MS', '4000'),
   quickRetries: +env('QUICK_RETRIES', '3'),
@@ -177,6 +187,11 @@ const isAdmin = req => !!staffOf(req);
 // ------------------------------------------------------------------ AI proxy
 const allowedModels = () => [...new Set([CFG.defaultModel, CFG.helperModel, CFG.imageModel, ...CFG.fallbackModels, ...CFG.extraModels].filter(Boolean))];
 const isFree = m => m === 'openrouter/free' || /:free$/.test(m || '');
+const speech = require('./speech').createSpeech({
+  geminiKey: CFG.geminiKey, geminiUrl: CFG.geminiSpeechUrl, geminiModels: CFG.geminiSpeechModels, dailyGemini: CFG.dailySpeechGemini,
+  openrouterKey: CFG.openrouterKey, openrouterUrl: CFG.openrouterSpeechUrl, openrouterModels: CFG.openrouterSpeechModels.filter(m => !CFG.freeOnly || isFree(m)),
+  dailyOpenrouter: CFG.dailySpeechOpenrouter, count, timeoutMs: CFG.geminiTimeoutMs,
+});
 function pickModel(asked, wantsImage) {
   let m;
   if (wantsImage) m = CFG.imageModel;
@@ -762,6 +777,36 @@ async function latestRelease() {
   return info;
 }
 
+const VOICES = path.join(DATA, 'voices');
+/**
+ * GET /v1/app/voice/<file> – the voice models for the phone, from data/voices/. The panel takes at most 100 MB per upload,
+ * so a big file lies there in pieces (<file>.p0, <file>.p1, …) and is sent as one. Downloads can go on where they stopped.
+ */
+async function appVoice(req, res, name) {
+  if (!/^[a-z0-9][a-z0-9._-]{2,80}$/.test(name || '')) return err(res, 400, 'Bad file name');
+  if (!perMinute('voice:' + clientIp(req), 120)) return err(res, 429, 'Too many requests', 'rate_minute');
+  const parts = [];
+  for (const f of fs.existsSync(path.join(VOICES, name)) ? [name] : Array.from({ length: 20 }, (_, i) => `${name}.p${i}`)) {
+    const p = path.join(VOICES, f); if (!fs.existsSync(p)) break;
+    parts.push({ p, size: fs.statSync(p).size });
+  }
+  if (!parts.length) return err(res, 404, 'No such voice file');
+  const size = parts.reduce((n, x) => n + x.size, 0);
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  const from = m ? +m[1] : 0, to = m && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+  if (from > to) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+  res.writeHead(m ? 206 : 200, { 'Content-Type': 'application/octet-stream', 'Content-Length': to - from + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable',
+    ...(m ? { 'Content-Range': `bytes ${from}-${to}/${size}` } : {}) });
+  if (req.method === 'HEAD') return res.end();
+  let at = 0;
+  for (const { p, size: n } of parts) {
+    const start = Math.max(0, from - at), end = Math.min(n - 1, to - at); at += n;
+    if (start > end) continue;
+    try { await pipeline(fs.createReadStream(p, { start, end }), res, { end: false }); } catch { return; }   // the phone hung up
+  }
+  res.end();
+}
+
 async function appLatest(req, res) {
   if (!CFG.githubToken) return err(res, 503, 'Updates are not configured on this server', 'updates_off');
   if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests', 'rate_minute');
@@ -796,6 +841,26 @@ async function appApk(req, res, tag) {
   res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Length': size,
     'Content-Disposition': `attachment; filename="velthar-${tag}.apk"`, 'Cache-Control': 'public, max-age=86400' });
   fs.createReadStream(file).pipe(res);
+}
+
+// ------------------------------------------------------------------ voices from the internet
+/** POST /v1/speech {text, voice: f1…m5, lang?: de|en, style?, provider?} → a stream of 16-bit mono sound. */
+async function say(req, res) {
+  const device = deviceOf(req);
+  if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
+  if (!perMinute('speech:' + clientIp(req), 20)) return err(res, 429, 'Too many requests', 'rate_minute');
+  const body = await readBody(req, 32 * 1024);
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (!text || text.length > 4000) return err(res, 400, 'text: 1–4000 characters');
+  if (!/^[fm][1-5]$/.test(body.voice || '')) return err(res, 400, 'Unknown voice');
+  const style = typeof body.style === 'string' ? body.style.replace(/[\[\]<>\s]+/g, ' ').trim().slice(0, 160) : '';
+  if (!count('say:' + device, CFG.dailySpeech)) return err(res, 429, 'Daily voice limit reached', 'rate_day');
+  const gone = new AbortController(); res.on('close', () => gone.abort());   // the player pressed stop
+  const s = await speech.speak({ text, voice: body.voice, style, provider: body.provider, lang: body.lang }, gone.signal);
+  if (!s) return err(res, 503, 'No online voice is free right now', 'speech_busy');
+  res.writeHead(200, { 'Content-Type': `audio/L16; rate=${s.rate}; channels=1`, 'X-Velthar-Voice': s.id, 'X-Velthar-Voice-Model': s.model, 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+  for await (const p of s.pieces) if (!res.write(p)) await new Promise(ok => { res.once('drain', ok); res.once('close', ok); });
+  res.end();
 }
 
 // ------------------------------------------------------------------ feedback (closed testing → Discord)
@@ -843,6 +908,8 @@ const server = http.createServer(async (req, res) => {
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
     if (a === 'embeddings' && req.method === 'POST') return await embeddings(req, res);
+    if (a === 'speech' && !b && req.method === 'POST') return await say(req, res);
+    if (a === 'speech' && !b && req.method === 'GET') return send(res, 200, { providers: speech.list(), limit: CFG.dailySpeech });
     if (a === 'models' && req.method === 'GET') return send(res, 200, { object: 'list', data: [{ id: 'velthar' }, { id: 'velthar-helper' }] });
     if (a === 'characters') {
       if (!b && req.method === 'GET') return list(req, res, url);
@@ -856,6 +923,7 @@ const server = http.createServer(async (req, res) => {
     if (a === 'feedback' && !b && req.method === 'POST') return await feedback(req, res);
     if (a === 'app' && b === 'latest' && req.method === 'GET') return await appLatest(req, res);
     if (a === 'app' && b === 'apk' && cc && req.method === 'GET') return await appApk(req, res, cc);
+    if (a === 'app' && b === 'voice' && cc && (req.method === 'GET' || req.method === 'HEAD')) return await appVoice(req, res, cc);
     if (a === 'library') return libraryRoute(req, res, url, b, cc, parts[4]);
     if (a === 'admin') return await admin(req, res, url, parts.slice(2));
     if (a === 'mp') {
@@ -868,7 +936,8 @@ const server = http.createServer(async (req, res) => {
     err(res, 404, 'Not found');
   } catch (e) {
     if (!res.headersSent) err(res, e.status || 500, e.status ? e.message : 'Server error', e.code);
-    if (!e.status) console.error(new Date().toISOString(), req.method, url.pathname, e.message);
+    else if (!res.writableEnded) res.destroy();   // broke off in the middle of a stream: the app must notice
+    if (!e.status && e.name !== 'AbortError') console.error(new Date().toISOString(), req.method, url.pathname, e.message);
   }
 });
 server.requestTimeout = 150_000;

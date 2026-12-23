@@ -439,7 +439,9 @@ data class AppSettings(
     val autoRead: Boolean = false,
     val autoPlaySongs: Boolean = true,
     val useLibrary: Boolean = true,          // companions and the narrator may draw on books in the Velthar library       // a new song starts playing when it arrives in the open chat
-    val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | natural | phone
+    val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | online | natural | phone
+    val voiceOnline: String = "auto",                  // OnlineVoice.CHOICES; only used with voiceEngine "online"
+    val voiceSize: String = "auto",                    // auto (big model if the phone keeps up) | small | big
     val music: Boolean = true,                         // generative background music that follows the scene (menus too)
     val sfx: Boolean = true,                           // little sounds for sending, replies, hearts, coins, milestones
     val haptics: Boolean = true,                       // a light tap with those moments

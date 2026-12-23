@@ -1,6 +1,6 @@
 """Pocket TTS (Kyutai, CC BY 4.0) -> ONNX files for an unmodified sherpa-onnx 2.x.
  * attention cache grows with the sentence instead of 1000 fixed slots
- * voices are ready-made caches: `reference_audio` carries the cache, nothing is computed before the first word
+ * voices are ready-made caches inside encoder.onnx: `reference_audio` is one sample, the number of the voice
 usage: build.py <language> <out dir> <voice> [voice ...]"""
 import sys,os,json,math,numpy as np,torch,onnx
 from onnx import helper as h,numpy_helper as nh,TensorProto as T
@@ -123,16 +123,23 @@ def rest(m,out):
     g=G(); w=m.flow_lm.conditioner.embed.weight.detach().float().numpy(); sc=np.abs(w).max(1,keepdims=True)/127; q=np.round(w/np.maximum(sc,1e-9)).astype('int8')
     a=g.op('Cast',g.op('Gather',g.c(q),'token_ids',axis=0),to=T.FLOAT); g.op('Mul',a,g.op('Gather',g.c(sc,'float32'),'token_ids',axis=0),out=['embeddings'])
     save(g,'text',[V('token_ids',T.INT64,[1,'n'])],[V('embeddings',T.FLOAT,[1,'n',w.shape[1]])],out+'/text_conditioner.onnx')
-    g=G(); g.op('Reshape','audio',g.i64(1,-1,w.shape[1]),out=['latents']); save(g,'ready_voice',[V('audio',T.FLOAT,[1,1,'n'])],[V('latents',T.FLOAT,[1,'t',w.shape[1]])],out+'/encoder.onnx')
-def voice(m,name,out):
-    s=m.get_state_for_audio_prompt(name); L=len(m.flow_lm.transformer.layers); o=[]
-    for i in range(L):
+def voices(m,names,out):
+    """All voices in encoder.onnx as int8 caches; the first sample of `audio` is the number of the voice."""
+    A=[cache(m,n) for n in names]; L2,H,_,D=A[0].shape; g=G(); W=[];S=[]
+    for a in A: sc=np.maximum(np.abs(a).max(2,keepdims=True),1e-9)/127; W.append(np.round(a/sc).astype('int8')); S.append(sc)
+    at=np.cumsum([0]+[a.shape[2] for a in A]).astype('int64'); k=g.op('Cast',g.op('Round',g.op('Reshape',g.op('Slice','audio',g.i64(0),g.i64(1),g.i64(2)),g.i64(1))),to=T.INT64)
+    t=g.c(at); w=g.op('Slice',g.c(np.concatenate(W,2)),g.op('Gather',t,k,axis=0),g.op('Gather',t,g.op('Add',k,g.i64(1)),axis=0),g.i64(2))
+    y=g.op('Mul',g.op('Cast',w,to=T.FLOAT),g.op('Squeeze',g.op('Gather',g.c(np.stack(S),'float32'),k,axis=0),g.i64(0))); d=m.flow_lm.dim
+    g.op('Reshape',y,g.i64(1,-1,d),out=['latents']); save(g,'voices',[V('audio',T.FLOAT,[1,1,'n'])],[V('latents',T.FLOAT,[1,'t',d])],out+'/encoder.onnx')
+def cache(m,name):
+    s=m.get_state_for_audio_prompt(name); o=[]
+    for i in range(len(m.flow_lm.transformer.layers)):
         d=s[f'transformer.layers.{i}.self_attn']; k=d['cache'][:,0,:int(d['offset'][0])]; o+=[k[0],k[1]]
-    a=torch.stack(o).permute(0,2,1,3).float().numpy(); assert np.isfinite(a).all(); a.astype('float16').tofile(f'{out}/{name}.f16'); return a.shape
+    a=torch.stack(o).permute(0,2,1,3).float().numpy(); assert np.isfinite(a).all(); return a
 if __name__=='__main__':
     L,out,*vs=sys.argv[1:]; os.makedirs(out,exist_ok=True); m=TTSModel.load_model(language=L)
-    with torch.no_grad(): lm(m.flow_lm,out); flow(m.flow_lm,out); decoder(m,out); rest(m,out)
-    for v in vs: print(v,voice(m,v,out))
-    tk=json.load(open([p for p in __import__('glob').glob(os.path.expanduser('~/.cache/huggingface/hub/models--kyutai--pocket-tts-without-voice-cloning/snapshots/*/languages/'+L+'/tokenizer.json'))][0]))
+    with torch.no_grad(): lm(m.flow_lm,out); flow(m.flow_lm,out); decoder(m,out); rest(m,out); voices(m,vs,out)
+    from pocket_tts.utils.utils import download_if_necessary; import pocket_tts
+    cf=open(os.path.dirname(pocket_tts.__file__)+f'/config/{L}.yaml').read(); tk=json.load(open(download_if_necessary([w for w in cf.split() if 'tokenizer' in w and 'hf://' in w][0].strip('"'))))
     v=tk['model']['vocab']; json.dump({p:i for i,(p,_) in enumerate(v)},open(out+'/vocab.json','w'),ensure_ascii=False); json.dump({p:s for p,s in v},open(out+'/token_scores.json','w'),ensure_ascii=False); print('tokens',len(v),tk['model']['type'])
     print({f:round(os.path.getsize(out+'/'+f)/1e6,1) for f in sorted(os.listdir(out))})

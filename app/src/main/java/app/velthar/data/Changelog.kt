@@ -10,6 +10,21 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.28.1", tr("Jedes neue Wort kommt an", "Every new word gets through"),
+            tr("Ein kleines Update fürs Sprachenlernen: Neue Wörter verschwinden nicht mehr zwischen den Handlungen.",
+                "A small update for learning languages: new words no longer disappear among the actions."),
+            listOf(
+                Section(tr("💬 Lernen im Chat", "💬 Learning in the chat"), listOf(
+                    tr("Dein Begleiter schreibt neue Wörter jetzt in Anführungszeichen: „gracias“ heißt „danke“. Vorher standen sie oft grau und schräg da, als wären sie eine Handlung.",
+                        "Your companion now puts new words in quotation marks: “gracias” means “thanks”. Before, they often appeared grey and slanted, as if they were an action."),
+                    tr("Beim Vorlesen hörst du sie jetzt auch. Bisher wurden sie dann übersprungen.", "You now hear them when a reply is read aloud, too. Until now they were skipped."),
+                    tr("Das gilt auch in Sprachabenteuern.", "The same goes for language adventures."))),
+            ),
+            listOf(
+                tr("Ältere Nachrichten sehen aus wie vorher, werden aber richtig vorgelesen. Neue Antworten im selben Chat sind schon sauber.", "Older messages look the way they did, but are read aloud properly. New replies in the same chat come out right."),
+            ),
+        ),
+        Entry(
             "0.28.0", tr("Sprachen, die sitzen", "Languages that stick"),
             tr("Sag einem Begleiter „Bring mir Italienisch bei“, und ihr lernt mitten im Gespräch: mit echten Sätzen, die wiederkommen, bevor du sie vergisst. Und beim Vorlesen klingt jetzt niemand mehr eintönig.",
                 "Tell a companion \"Teach me Italian\" and you learn right in the conversation: with real sentences that return before you forget them. And nobody sounds monotonous any more when reading aloud."),

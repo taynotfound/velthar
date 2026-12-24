@@ -212,4 +212,122 @@ class CourseTest {
         assertTrue("a language without a plan is taught as before", "1–2 neue" in Lessons.note(Lesson("c", "Türkisch"), emptyList(), "Mirelle", Filters()))
         assertFalse("<fix>" in Lessons.note(Lesson("c", "Kochen"), emptyList(), "Mirelle", Filters()))
     }
+
+    /** Real replies: what a companion does stays an action, what it says is said (and read aloud). */
+    @Test fun starsAreForActionsOnly() {
+        val it = book("it"); val es = book("es")
+        fun u(t: String, l: String? = "it", b: Course.Book? = it) = Course.unstar(t, l, b)
+        assertEquals("*grinst* Das ist „sì“. Und nein ist no. Sag mal „sì, certo“, das heißt „ja, sicher“.", u("*grinst* Das ist *sì*. Und nein ist *no*. Sag mal *sì, certo*, das heißt *ja, sicher*."))
+        assertEquals("„grazie“ heißt „danke“.", u("*grazie* heißt *danke*."))
+        assertEquals("Ciao! Come va? *schiebt dir den Becher hin*", u("*Ciao! Come va?* *schiebt dir den Becher hin*"))
+        assertEquals("Das ist wirklich gut. Du kannst das vielleicht.", u("Das ist *wirklich* gut. Du kannst das *vielleicht*."))
+        assertEquals("„soy“ heißt „ich bin“, also „guten Morgen“.", u("*soy* heißt *ich bin*, also „*guten Morgen*“.", "es", es))
+        assertEquals("¿Cómo estás? *lacht*", u("*¿Cómo estás?* *lacht*", "es", es))
+        assertEquals("Привет, друг! *hebt das Horn*", u("*Привет, друг!* *hebt das Horn*", "ru", book("ru")))
+        assertEquals("the new word is heard", "„grazie“ heißt „danke“.", app.velthar.ai.Voice.spokenPart(u("*nickt* *grazie* heißt *danke*.")))
+        assertEquals("a language without a course", "„Merhaba“ heißt „hallo“. *nickt*", u("*Merhaba* heißt *hallo*. *nickt*", null, null))
+        val lost = mutableListOf<String>()
+        for (a in ACTIONS) for (t in listOf("*$a*", "*$a* Na gut.", "Ciao, Tay. *$a* Und du?", "Hm, *$a* ich weiß nicht.", "Komm her *$a*")) {
+            for (l in listOf("it", "es", "fr", "en", "ru", null)) if (u(t, l, l?.let(::book)) != t) lost += "$l: $t"
+        }
+        assertEquals(emptyList<String>(), lost)
+        Lang.en = true
+        assertEquals("“grazie” means “thanks”. *nods slowly* Ciao!", u("*grazie* means *thanks*. *nods slowly* *Ciao!*"))
+        for (a in listOf("laughs", "leans back and taps the table", "pushes the mug over", "quietly pours you some tea")) assertEquals("*$a* Well.", u("*$a* Well."))
+    }
+
+    private val ACTIONS = listOf(
+        "boxt dir gegen die Schulter, so dass dein Met überschwappt",
+        "deutet mit dem Kinn zur Feuerstelle",
+        "grinst",
+        "grinst breit und lehnt sich an den Pfosten, Kettenhemd klirrt leise",
+        "grinst schief",
+        "grinst schief und tippt mit dem Horn gegen deine Brust",
+        "grinst schief, die Narbe zieht sich über die Lippe",
+        "hebt den Blick vom Holz, und für einen Moment ist da ein Lächeln, das schnell wieder verschwindet",
+        "hebt den Blick von einer halb verschmierten Rune und mustert dich über den Rand des Notizbuchs",
+        "hebt den Kopf vom Holz, und ein Mundwinkel zuckt",
+        "hebt den Kopf vom Horn, grinst breit und schiebt dir den Becher über den Tisch",
+        "hebt den Kopf von den Notizen und zieht die Tinte von den Fingern",
+        "hebt den Kopf, die Schnitzerei ruht auf dem Knie",
+        "hebt die Augenbrauen und lehnt sich mit verschränkten Armen zurück, eine Spur Belustigung im Blick",
+        "hebt eine Braue und sieht dich über den Feuerrand an",
+        "klopft die kalte Pfeife am Stiefel aus und grinst",
+        "klopft mit dem Messer gegen das Holz",
+        "kratzt sich am Bart und zieht die Stirn in Falten, als hätte er gerade eine Fährte verloren",
+        "kratzt sich am Kinn",
+        "kratzt sich am Ohr",
+        "lacht laut und schlägt dir gegen die Schulter, dass der Met im Horn schwappt",
+        "lacht laut und wischt sich einen Tropfen aus dem Bart",
+        "lacht und haut dir auf den Rücken",
+        "lacht und schlägt dir auf die Schulter",
+        "legt das Schnitzmesser beiseite und hebt den Kopf",
+        "legt den Federkiel weg und lehnt sich über den Tisch, die Hand am Kinn",
+        "legt den Kopf schief und lacht leise",
+        "legt den Schnitzkram beiseite und mustert dich kurz über den Rand der Pfeife hinweg",
+        "legt die Feder quer über das Notizbuch und schiebt es dir hin, ohne den Blick von deinem Gesicht zu nehmen",
+        "legt die Laute beiseite und beugt sich grinsend über den Tisch",
+        "lehnt den Kopf zurück an die Wand, Pfeife im Mundwinkel, die nicht brennt",
+        "lehnt sich mit dem Rücken an den Stamm und sieht dich an, als hättest du gerade etwas Dummes gefragt",
+        "lehnt sich mit dem Rücken an die Wand und kaut langsam",
+        "lehnt sich mit verschränkten Armen zurück und beobachtet, wie du den Becher anstarrst",
+        "lehnt sich vor, stützt das Kinn auf die Faust und grinst breit",
+        "lehnt sich zurück und hebt das Horn, ohne zu trinken",
+        "lehnt sich zurück und klopft mit dem Finger auf den Tisch",
+        "lehnt sich zurück, Brunhild schnappt sich einen Banner-Zipfel vom Nebentisch und du tust, als hättest du es nicht gesehen",
+        "lehnt sich zurück, Kettenhemd klirrt",
+        "lässt die Laute kurz einen schiefen Akkord spielen, dann grinst du breit an",
+        "nickt zum Feuer hin, als wäre das Teil des Plans",
+        "nimmt die Feder vom Ohr und tippt damit auf dein Notizbuch, wo du eben gar nichts geschrieben hast",
+        "reicht dir lachend den Krug",
+        "schiebt die Maronen ein Stück zu dir hinüber, als wäre das die Belohnung",
+        "schiebt die Tintenflasche beiseite und stützt das Kinn auf die Hand",
+        "schiebt dir das Horn hin",
+        "schiebt dir das Horn hin, grinst schief",
+        "schiebt dir den Becher mit dem heißen Kaffee hin, bevor sie weiterredet",
+        "schiebt dir den Becher rüber, ein kurzer Blick",
+        "schiebt dir den Brotkanten zurück, den du beinahe vergessen hast",
+        "schiebt dir den Krug hin",
+        "schiebt dir den Krug hin und stützt das Kinn auf die Hand",
+        "schiebt dir den Wasserschlauch rüber",
+        "schiebt dir die Maronen wieder näher, als müsste sie auf dich aufpassen",
+        "schiebt dir ein Stück Dörrfleisch hin",
+        "schiebt dir ein Stück Dörrfleisch hin, ohne aufzublicken",
+        "schiebt dir ein Stück Maronen über den Tisch",
+        "schiebt dir einen Blick zu, der sagt, dass sie gerade lieber etwas anderes fragen würde",
+        "schiebt dir einen Brotkanten hin, den sie halb angeknabbert hat",
+        "schiebt dir grinsend den Krug rüber, bevor du überhaupt Danke sagen kannst",
+        "sieht von der Karte auf, auf der sie gerade mit Kreide Runen nachzieht, und legt den Kopf schief",
+        "stemmt die Ellbogen auf den Tisch und sieht dich von unten herauf an, Brunhild knabbert derweil an deinem Stiefel",
+        "stochert mit dem Messer in der Glut, bis ein Funke hochsteigt",
+        "tippt auf den Becher",
+        "tippt auf die Tischplatte",
+        "tippt dir mit dem Finger auf die Nase",
+        "tippt dir mit dem Horn gegen die Brust",
+        "tippt dir mit dem Plektrum gegen die Brust",
+        "tippt mit dem Federkiel auf die Tischkante",
+        "tippt mit dem Finger auf den Holzspan in deiner Hand",
+        "tippt mit dem Finger auf den Tintenfleck an deiner Manschette",
+        "tippt mit dem Finger auf den Tisch, grinst schief",
+        "tippt mit dem Horn auf den Tisch",
+        "tippt mit der Feder gegen den Becher",
+        "tippt mit der Kreide an dein Notizbuch",
+        "verschränkt die Arme über den Tintenflecken und hebt eine Braue",
+        "wirft ein Scheit in die Glut, der Rauch zieht schräg über deine Schulter",
+        "wischt sich einen Tintenfleck vom Daumen",
+        "zeigt auf den Krug",
+        "zeigt mit dem Horn zur Tür",
+        "zeigt mit dem Messer auf dich, dann auf den Feuerkreis",
+        "zieht Brunhild vom Banner weg, die natürlich sofort wieder zurückwill",
+        "zieht an der kalten Pfeife",
+        "zieht den Mantel enger, Asche hebt im Schatten den Kopf",
+        "zieht die Pfeife aus dem Mund, deutet damit auf dich",
+        "zieht eine Braue hoch",
+        "zieht eine Braue hoch und trinkt einen großen Schluck Met",
+        "zieht eine Braue hoch, als wolle sie prüfen, ob du es ernst meinst",
+        "zupft an der Laute",
+        "zupft an der Laute, die falsch quakt",
+        "zupft grinsend an der Laute, ohne den Blick von dir zu nehmen",
+        "zwinkert",
+        "nickt", "seufzt leise", "leise, fast zärtlich", "ein kurzes Grinsen", "Schweigt eine Weile.", "Brann hebt den Kopf.", "Sie lehnt sich zurück.")
 }

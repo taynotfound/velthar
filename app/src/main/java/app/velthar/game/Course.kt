@@ -327,6 +327,43 @@ object Course {
         return Checked(app.velthar.data.Fix(was, now, proof?.let { tr("Geprüfter Satz dazu: ", "A checked sentence: ") + "${it.t} (${it.meaning})" }.orEmpty(), lang))
     }
 
+    private val SPAN = Regex("\\*([^*\n]+)\\*")
+    private val BEFORE = Regex("(hei(ß|ss)t|bedeutet|sagt man|sagst du|sag|sage ich|sagen|wort|wörter|means?|say|says|words?|=)\\s*[:=]?\\s*$", RegexOption.IGNORE_CASE)
+    private val AFTER = Regex("^\\s*(hei(ß|ss)t|bedeutet|ist|sind|sagt man|sagst du|klingt|spricht man|means?|is|are|sounds|=)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val NO_VERB = setOf("vielleicht", "nacht", "echt", "sofort", "wort", "recht", "this", "yes", "always", "perhaps", "words", "thanks")
+
+    /**
+     * *Stars* mean an action: grey, slanted, and never read aloud. Models love them for emphasis too, most of all when they teach
+     * ("*grazie* heißt *danke*"), and copy themselves once it is in the chat. So words that are said lose their stars, a word
+     * that is talked about gets quotes instead, and actions stay as they are. [lang] and [book] = null for a language without a course.
+     */
+    fun unstar(text: String, lang: String?, book: Book?): String {
+        if ('*' !in text) return text
+        val code = lang.orEmpty(); val native = if (Lang.en) NATIVE_EN else NATIVE_DE
+        val known = book?.items.orEmpty().flatMap { plain(it.t, code).split(' ') }.toSet()
+        return SPAN.replace(text) { m ->
+            val said = m.groupValues[1].trim(); val ws = plain(said, "").split(' ').filter { it.isNotEmpty() }
+            if (ws.isEmpty()) return@replace m.value
+            val before = text.substring(0, m.range.first).trimEnd(' '); val after = text.substring(m.range.last + 1)
+            val letters = said.filter { it.isLetter() }
+            // "nickt langsam", "nods slowly": what an action begins with.
+            val acts = ws[0].let { it.length > 3 && it.endsWith(if (Lang.en) "s" else "t") && it !in native && it !in known && it !in NO_VERB }
+            val foreign = letters.count { Character.UnicodeScript.of(it.code) != Character.UnicodeScript.LATIN } * 2 > letters.length ||
+                (!acts && ws.size <= 12 && (ws.count { it in known && it !in native } * 2 >= ws.size.coerceAtLeast(2) || (ws.size == 1 && ws[0] in known && ws[0] !in native) || said.any { it in "¿¡" } ||
+                    (ws.size <= 6 && letters.any { it.lowercaseChar() !in 'a'..'z' && it.lowercaseChar() !in "äöüß" })))
+            val named = ws.size <= 5 && (BEFORE.containsMatchIn(before) || AFTER.containsMatchIn(after))
+            // Stressed in the middle of a sentence: a letter right before it, and the sentence goes on or ends after it.
+            val inside = ws.size <= 5 && !acts && before.lastOrNull()?.isLetter() == true && (after.isBlank() || after.trimStart(' ').first().let { it in ".,;:!?)–\n" || it.isLowerCase() })
+            val quoted = !acts && before.lastOrNull()?.let { it in "„“\"»‚" } == true && after.firstOrNull()?.let { it in "“”\"«‘" } == true
+            val called = !acts && ws.size <= 5 && said.last() in "!?"
+            when {
+                !foreign && !named && !(inside && ws.size <= 2) && !called && !quoted -> m.value
+                quoted || before.endsWith("(") || !(named || (foreign && inside)) -> said
+                else -> { val end = said.takeLastWhile { it in ".,;:" }; (if (Lang.en) "“" else "„") + said.dropLast(end.length) + (if (Lang.en) "”" else "“") + end }
+            }
+        }
+    }
+
     /** Text to read aloud, cut where the language changes: checked sentences and foreign scripts are read in [lang], the rest in [own]. */
     fun voices(text: String, lang: String, own: String, book: Book?): List<Pair<String, String>> {
         val gap = "[^\\p{L}\\p{N}]+"

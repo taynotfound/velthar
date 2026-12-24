@@ -1454,12 +1454,17 @@ ${Prompts.contentRules(profile.filters)}
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
                     Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
-                val window = Prompts.plainStops(ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword) + listOfNotNull(nudge)
+                // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
+                val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
+                fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
+                val window = Prompts.plainStops(ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
+                    .map { if (it.role == "assistant") it.copy(text = said(it.text)) else it } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                parsed = parsed.copy(text = said(parsed.text))
                 noteProvider()
                 recordLived(c, pause, parsed.lived, pauseAt)
                 notifyReply(c.name, parsed.text, chatId = charId)
@@ -1709,13 +1714,15 @@ ${Prompts.contentRules(profile.filters)}
         if (Speech.isReading(text)) { stopSpeaking(); return }
         val ctx = getApplication<Application>()
         val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }
-        val phone = { Voice.init(ctx); Voice.speak(c, if (narrator) text.replace("*", "") else text, onError); Speech.current = text }
-        // Internet voice if chosen, natural voice on the phone when it is there, the phone's own TTS otherwise.
-        val words = (if (narrator) text.replace("*", "") else Voice.spokenPart(text)).ifBlank { return }
-        val own = if (Lang.en) "en" else "de"
         val l = app.velthar.game.Course.forTopic(learn.ifBlank { profile.lesson?.takeIf { it.charId == c?.id }?.topic.orEmpty() })
+        // Older lesson replies may still have a foreign word in *stars*, which would be left out as an action.
+        val clean = if (l == null) text else app.velthar.game.Course.unstar(text, l.code, courseBook(l.code))
+        val phone = { Voice.init(ctx); Voice.speak(c, if (narrator) clean.replace("*", "") else clean, onError); Speech.current = text }
+        // Internet voice if chosen, natural voice on the phone when it is there, the phone's own TTS otherwise.
+        val words = (if (narrator) clean.replace("*", "") else Voice.spokenPart(clean)).ifBlank { return }
+        val own = if (Lang.en) "en" else "de"
         val parts = if (l == null) listOf(words to own) else app.velthar.game.Course.voices(words, l.code, own, courseBook(l.code))
-        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, text, narrator)), onError) { viewModelScope.launch { phone() } }) {
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, clean, narrator)), onError) { viewModelScope.launch { phone() } }) {
             Speech.current = text; return
         }
         if (data.settings.voiceEngine == "natural") { error = tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound)."); return }
@@ -1912,12 +1919,15 @@ ${Prompts.contentRules(profile.filters)}
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
+                fun said(t: String) = if (s.learn.isNotBlank()) app.velthar.game.Course.unstar(t, spoken?.code, spoken?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
+                    .map { if (it.role == "assistant") it.copy(text = said(it.text)) else it }
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens), stateNow)
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                parsed = parsed.copy(text = said(parsed.text))
                 noteProvider()
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words, action)

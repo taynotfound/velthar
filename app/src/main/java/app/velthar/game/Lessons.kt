@@ -76,17 +76,20 @@ object Lessons {
         "KORREKTUR: Hat er selbst auf $topic geschrieben und steckt ein echter Fehler drin, melde ihn am Ende genau einmal: <fix>was er schrieb → wie es richtig heißt = warum, in einem kurzen Satz auf ${Prompts.LANG}</fix>. " +
             "Fehlende Satzzeichen, Großschreibung und Geschmacksfragen sind keine Fehler. War alles richtig, lass <fix> weg. Bist du dir bei einem Wort nicht sicher, benutze ein einfacheres. "
 
+    /** Models stress foreign words with stars, which the app shows as an action and doesn't read aloud. [Course.unstar] catches the rest. */
+    internal const val STARS = "STERNCHEN sind NUR für Handlungen (*nickt*). Fremde Wörter, Übersetzungen und Betontes stehen NIE in Sternchen, sondern in Anführungszeichen (falsch: *grazie* heißt *danke*; richtig: „grazie“ heißt „danke“). "
+
     /** Goes along with every turn of the chat the lesson runs in. */
     fun note(l: Lesson, vocab: List<Vocab>, name: String, f: Filters): String =
         " | LEBENDIGE LERNEINHEIT (${l.topic}, nach Vera F. Birkenbihl): Der Spieler will von $name ${l.topic} lernen – mitten in eurer Szene, nie als Schulstunde. " +
-            method(l.topic, vocab) + " " + toneRule(l.tone.takeIf { it in tones(f) } ?: FRIENDLY)
+            method(l.topic, vocab) + " " + STARS + toneRule(l.tone.takeIf { it in tones(f) } ?: FRIENDLY)
 
     /** The same for a story whose people speak the language. */
     fun storyNote(topic: String, vocab: List<Vocab>): String =
         " | SPRACHABENTEUER ($topic, nach Vera F. Birkenbihl): Die Leute hier sprechen nur $topic. " +
             (if (Course.forTopic(topic) != null) "Wörtlich auf $topic sagen sie ausschließlich Sätze aus dem LEHRPLAN unten; alles andere erzählst du auf ${Prompts.LANG} (»Sie redet schnell auf dich ein und zeigt zum Hafen«). "
             else "Was sie sagen, steht auf $topic da und gleich dahinter Wort für Wort übersetzt in Klammern; ") +
-            "Die Erzählung selbst bleibt ${Prompts.LANG}. Der Spieler kommt nur weiter, wenn er sich verständigt – jeder Versuch zählt und wird freundlich aufgenommen. " + method(topic, vocab)
+            "Die Erzählung selbst bleibt ${Prompts.LANG}. Der Spieler kommt nur weiter, wenn er sich verständigt – jeder Versuch zählt und wird freundlich aufgenommen. " + STARS + method(topic, vocab)
 
     /** "ciao = hallo" → word and meaning; anything else is no word. */
     fun parseWord(raw: String): Pair<String, String>? {

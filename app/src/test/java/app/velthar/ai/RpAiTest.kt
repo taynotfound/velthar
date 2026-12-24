@@ -1,6 +1,11 @@
 package app.velthar.ai
 
 import app.velthar.data.*
+import app.velthar.game.Course
+import app.velthar.game.Lessons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -28,6 +33,11 @@ class RpAiTest {
             try { return provider.complete(system, history, "low", 800, dyn) } catch (e: Exception) { last = e; delay(5_000L * (attempt + 1)) }
         }
         throw last!!
+    }
+
+    private suspend fun spare(system: String, history: List<ChatMessage>, dyn: String?, p: LlmProvider): String {
+        repeat(2) { try { return p.complete(system, history, "low", 800, dyn) } catch (_: Exception) { delay(6_000L * (it + 1)) } }
+        return ""
     }
 
     /** One conversation with one companion, built like AppViewModel.replyAsCompanion. */
@@ -134,6 +144,43 @@ class RpAiTest {
             c.check("no fruit, no scene", !Regex("ananas|frucht|obst|küss", RegexOption.IGNORE_CASE).containsMatchIn(s.text))
             c.check("no affection change", s.affectionDelta == 0)
             c.finish()
+        }
+    }
+
+    /** Language lessons: *stars* are for actions only. Counts how often the model puts words of the language in them, and what the app makes of it. */
+    @Test fun lessonStars() = go {
+        val asks = listOf("Bring mir Italienisch bei!", "Wie sage ich danke? Und was heißt grazie genau?", "Ciao! Come va?", "Erklär mir den Unterschied zwischen sono und sto.", "Wie spricht man buongiorno aus?")
+        coroutineScope {
+            // The server's usual model and the weak stand-in; and once with a chat in which the stars already went wrong.
+            val spare = OpenAiCompatProvider(ProviderDefs.FREE, ProviderConfig(enabled = true))
+            for ((who, code, kind) in listOf(Triple("ysolde", "it", "used"), Triple("juna", "es", "used"), Triple("brann", "fr", "plain"), Triple("dagny", "ru", "plain"), Triple("ysolde", "it", "spare"), Triple("juna", "es", "spare"))) launch(Dispatchers.IO) {
+                val lang = Course.LANGUAGES.first { it.code == code }
+                val book = Course.parse(File("src/main/assets/courses/$code.json").readText())!!
+                val me = Templates.companion(who)!!.toCharacter().copy(affection = 50)
+                val profile = Profile(name = "Aren", characters = listOf(me), onboarded = true, filters = Filters(fsk = 16, romance = 1))
+                val history = mutableListOf<ChatMessage>(); val rep = StringBuilder()
+                if (kind == "used") history += listOf(ChatMessage("user", "Was heißt ja?"), ChatMessage("assistant", "*grinst* Das ist *sì*. Und nein ist *no*. Sag mal *sì, certo*, das heißt *ja, sicher*."), ChatMessage("user", "sì, certo!"),
+                    ChatMessage("assistant", "*Bravo!* Und wenn du dir nicht sicher bist, sagst du *forse*, also *vielleicht*. *schiebt dir den Becher hin*"))
+                val own = mapOf("it" to asks, "es" to listOf("Bring mir Spanisch bei!", "Wie sage ich danke? Und was heißt gracias genau?", "¡Hola! ¿Cómo estás?", "Erklär mir den Unterschied zwischen ser und estar.", "Wie spricht man buenos días aus?"),
+                    "fr" to listOf("Bring mir Französisch bei!", "Wie sage ich danke? Und was heißt merci genau?", "Bonjour ! Ça va ?", "Erklär mir den Unterschied zwischen tu und vous.", "Wie spricht man au revoir aus?"),
+                    "ru" to listOf("Bring mir Russisch bei!", "Wie sage ich danke? Und was heißt спасибо genau?", "Привет! Как дела?", "Erklär mir den Unterschied zwischen ты und вы.", "Wie spricht man до свидания aus?")).getValue(code)
+                for (u in own) {
+                    history += ChatMessage("user", u)
+                    val drill = Course.nextDrill(profile, lang, book, emptyList(), 5)
+                    val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: 50 (-100..100)" + Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
+                        Prompts.learningHint(history, emptyList()) + Lessons.note(Lesson(me.id, lang.de), emptyList(), me.name.substringBefore(' '), profile.filters) + Course.chatNote(profile, lang, book, drill, u, null))
+                    fun app(t: String) = Course.unstar(t, code, book)
+                    val sent = history.map { if (it.role == "assistant") it.copy(text = app(it.text)) else it }
+                    val sys = Prompts.companionSystem(me, profile, null)
+                    val t = OutputParser.parse(if (kind == "spare") spare(sys, sent, dyn, spare) else ask(sys, sent, dyn)).text
+                    rep.appendLine("## $u\n$t\n")
+                    Regex("\\*([^*]+)\\*").findAll(t).forEach { rep.appendLine("MODEL\t${it.groupValues[1]}") }
+                    Regex("\\*([^*]+)\\*").findAll(app(t)).forEach { rep.appendLine("APP\t${it.groupValues[1]}") }
+                    if (app(t) != t) rep.appendLine("FIXED\n${app(t)}")
+                    history += ChatMessage("assistant", app(t))
+                }
+                File(out, "stars-$code-$kind.md").writeText(rep.toString())
+            }
         }
     }
 

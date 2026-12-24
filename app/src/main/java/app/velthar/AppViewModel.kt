@@ -1454,7 +1454,7 @@ ${Prompts.contentRules(profile.filters)}
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
                     Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
-                val window = ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" } + listOfNotNull(nudge)
+                val window = Prompts.plainStops(ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword) + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
                 if (outOfCharacter(parsed.text)) attempt {
@@ -1673,7 +1673,7 @@ ${Prompts.contentRules(profile.filters)}
             run {
                 val sys = Prompts.groupSystem(members, profile, playerCharacter)
                 // The model needs to know who said what: speaker names go into the transcript.
-                val transcript = ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }
+                val transcript = Prompts.plainStops(ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
                     .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
                 // Long-term memory works around the fire too: older rounds of this group, recalled by the current line.
                 val recall = if (isSafety(text)) "" else recallNote(history, g.summarizedCount, text, members.first().name, header = "FRÜHER IN DIESER RUNDE")
@@ -1912,7 +1912,7 @@ ${Prompts.contentRules(profile.filters)}
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
-                val window = ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }
+                val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {

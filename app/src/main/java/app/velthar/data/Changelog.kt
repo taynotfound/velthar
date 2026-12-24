@@ -11,8 +11,8 @@ object Changelog {
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
             "0.28.0", tr("Sprachen, die sitzen", "Languages that stick"),
-            tr("Sag einem Begleiter „Bring mir Italienisch bei“, und ihr lernt mitten im Gespräch: mit echten Sätzen, die wiederkommen, bevor du sie vergisst.",
-                "Tell a companion \"Teach me Italian\" and you learn right in the conversation: with real sentences that return before you forget them."),
+            tr("Sag einem Begleiter „Bring mir Italienisch bei“, und ihr lernt mitten im Gespräch: mit echten Sätzen, die wiederkommen, bevor du sie vergisst. Und beim Vorlesen klingt jetzt niemand mehr eintönig.",
+                "Tell a companion \"Teach me Italian\" and you learn right in the conversation: with real sentences that return before you forget them. And nobody sounds monotonous any more when reading aloud."),
             listOf(
                 Section(tr("💬 Lernen im Chat", "💬 Learning in the chat"), listOf(
                     tr("Eine Nachricht genügt: Englisch, Italienisch, Spanisch, Französisch, Russisch oder Japanisch. Beenden kannst du jederzeit über der Eingabe.", "One message is enough: Italian, Spanish, French, Russian, Japanese or German. End it any time above the input."),
@@ -22,15 +22,18 @@ object Changelog {
                 Section(tr("🔊 Neue Stimmen", "🔊 New voices"), listOf(
                     tr("Die Stimmen haben jetzt eine echte Satzmelodie: Eine Frage klingt nach Frage, ein Punkt nach Punkt. Zehn Stimmen, offline auf dem Handy.", "The voices now have a real melody of speech: a question sounds like a question, a full stop like a full stop. Ten voices, offline on your phone."),
                     tr("Es gibt ein kleines Modell für die meisten Handys und ein großes für starke. Velthar misst, ob deins mitkommt.", "There is a small model for most phones and a big one for strong ones. Velthar measures whether yours keeps up."),
-                    tr("Neu und freiwillig: Online-Stimmen von Google Gemini, Fish Audio, HeyGen oder mit eigenem Schlüssel ElevenLabs. Sie spielen auch „flüstert“ oder „lacht“ aus.", "New and optional: online voices by Google Gemini, Fish Audio, HeyGen or, with your own key, ElevenLabs. They also act out \"whispers\" or \"laughs\"."),
+                    tr("Neu und freiwillig: Online-Stimmen von Google Gemini, Fish Audio, HeyGen oder, über deinen OpenRouter-Schlüssel, ElevenLabs. Gemini und Fish Audio flüstern sogar, wenn dein Begleiter flüstert. Ist nichts frei, spricht dein Handy.", "New and optional: online voices by Google Gemini, Fish Audio, HeyGen or, through your OpenRouter key, ElevenLabs. Gemini and Fish Audio even whisper when your companion whispers. When none is free, your phone speaks."),
                     tr("Auch Lernsprachen haben eigene Stimmen. Liest dein Begleiter vor, klingt der italienische Satz italienisch und der Rest deutsch.", "Languages you learn have voices of their own, too. When your companion reads aloud, the Italian sentence sounds Italian and the rest English."))),
                 Section(tr("🧠 Damit es bleibt", "🧠 So it stays"), listOf(
                     tr("Jeder Satz kommt nach 1, 3, 7, 16 Tagen und so weiter wieder. Auch Wörter, die du früher im Chat gelernt hast.", "Every sentence returns after 1, 3, 7, 16 days and so on. Words you learned in chats earlier, too."),
                     tr("Benutzt du ihn vorher selbst, egal bei welchem Begleiter oder im Sprachabenteuer, zählt das. Münzen gibt es auch.", "Use it yourself, with any companion or in a language adventure, and it counts. Coins included."),
                     tr("Fast alle Sätze stammen von Muttersprachlern (Tatoeba), keiner von einer KI.", "Nearly all sentences come from native speakers (Tatoeba), none from an AI."))),
+                Section(tr("🚦 Dein Safeword", "🚦 Your safeword"), listOf(
+                    tr("Dein eigenes Safeword stoppt jetzt zuverlässig. Vorher konnte es passieren, dass ein Begleiter „Ananas“ für Obst hielt und weiterredete.", "Your own safeword now stops things reliably. Before, a companion could take \"pineapple\" for fruit and keep talking."))),
             ),
             listOf(
                 tr("Die alten Stimmen laufen nicht mehr und werden vom Handy gelöscht. Lade die neuen einmal unter System → Klang; bis dahin liest die Stimme deines Handys vor.", "The old voices no longer work and are removed from your phone. Download the new ones once under Settings → Sound; until then your phone's own voice reads aloud."),
+                tr("Online-Stimmen sind aus, bis du sie einschaltest: Dabei verlässt der vorgelesene Text dein Handy. Das Gratis-Kontingent teilen sich alle, mit eigenem Gemini-Schlüssel hast du deins.", "Online voices are off until you switch them on: the text read aloud leaves your phone for them. The free quota is shared by everyone, with your own Gemini key you have your own."),
                 tr("Deine bisher gelernten Wörter bleiben und kommen jetzt zur Wiederholung.", "The words you have learned so far stay and now come up for review."),
             ),
         ),

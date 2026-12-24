@@ -44,6 +44,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Relationships with weight:** affection (hearts) rises and falls with what you do. Without a bond, a character turns down unasked-for advances. Milestones, secrets and gifts end up in the **Chronicle**.
 - **Favourite moments:** long-press a message and pick "Remember as favourite moment". It shows up in the Chronicle, and the character brings it up later.
 - **Inner thoughts** (💭, collapsible), an inventory with trading and gifts, music and the characters' own songs, read-aloud with their own voice, voice input.
+- **Natural voices**: ten voices with real intonation run offline on the phone ([Pocket TTS](https://github.com/kyutai-labs/pocket-tts), small or big; Supertonic for Russian and Japanese). Optional online voices by Google Gemini, Fish Audio and HeyGen, or with your own Gemini key, and ElevenLabs through your OpenRouter key.
 - **Community:** share your characters, find other people's (trending, popular, new). Every character is checked before it is published.
 
 ### A life of their own & the map

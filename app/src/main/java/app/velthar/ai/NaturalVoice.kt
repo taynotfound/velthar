@@ -7,6 +7,7 @@ import android.media.AudioTrack
 import android.media.PlaybackParams
 import android.util.Log
 import app.velthar.data.Character
+import app.velthar.data.Lang
 import app.velthar.data.tr
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
@@ -146,7 +147,10 @@ object NaturalVoice {
      * the internet could have spoken and didn't: then the phone's own voice may step in.
      */
     fun speak(ctx: Context, s: Speaker, parts: List<Pair<String, String>>, speed: Float, plan: Plan = Plan(), onError: (String) -> Unit, onSilent: () -> Unit = {}): Boolean {
-        val here = installed(ctx)
+        // Every part needs a model: its own language's, or at least the app language's (a German voice reading an Italian word).
+        val spare = VoicePacks.best(ctx, if (Lang.en) "en" else "de", plan.size)
+        val models = parts.associate { (_, l) -> l to (VoicePacks.best(ctx, l, plan.size) ?: spare) }
+        val here = models.values.all { it != null }
         if (plan.online == null && !here) return false
         val todo = pieces(parts).ifEmpty { return true }
         stop()
@@ -164,11 +168,9 @@ object NaturalVoice {
                     try {
                         if (plan.online == null || !fromAfar(ctx, s, parts.joinToString(" ") { it.first.trim() }, speed, plan, { run == runs }) { ready.put(it) }) {
                             if (!here) throw Silent()
-                            val own = parts.first().second
                             for ((text, lang) in todo) {
                                 if (run != runs) break
-                                val p = VoicePacks.best(ctx, lang, plan.size) ?: VoicePacks.best(ctx, own, plan.size) ?: VoicePacks.installed(ctx).first()
-                                val a = sound(ctx, p, s, text, lang, speed)
+                                val a = sound(ctx, models[lang]!!, s, text, lang, speed)
                                 ready.put(a); ready.put(Sound(FloatArray(a.rate / 5), a.rate, a.tempo))   // a breath between sentences
                             }
                         }
@@ -245,13 +247,17 @@ object NaturalVoice {
             while (Speech.paused && live()) Thread.sleep(120)
             p.play()
         }
-        /** Lets the track play to its end, then gives it back. */
+        /**
+         * Lets the track play to its end, then gives it back. A track only starts once its buffer is full and says "position 0" as
+         * soon as it is stopped, so silence pushes the last words through and the position tells when they have been heard.
+         */
         fun finish() {
             val p = t ?: return
-            runCatching { p.stop() }
-            var at = -1; var still = 0
-            while (live() && still < 15) { Thread.sleep(40); val h = runCatching { p.playbackHeadPosition }.getOrDefault(0); if (h >= written) break; if (h == at && !Speech.paused) still++ else still = 0; at = h }
-            synchronized(NaturalVoice) { if (track === p) { runCatching { p.release() }; track = null } }
+            while (Speech.paused && live()) Thread.sleep(120)
+            if (live()) runCatching { p.write(FloatArray(p.bufferSizeInFrames + rate / 4), 0, p.bufferSizeInFrames + rate / 4, AudioTrack.WRITE_BLOCKING) }
+            var at = -1; var still = 0   // a second without moving on: it has nothing left to play (or never will)
+            while (live() && still < 25) { val h = runCatching { p.playbackHeadPosition }.getOrDefault(0); if (h >= written + rate / 10) break; if (h == at && !Speech.paused) still++ else still = 0; at = h; Thread.sleep(40) }
+            synchronized(NaturalVoice) { if (track === p) { runCatching { p.pause(); p.flush(); p.release() }; track = null } }
             t = null
         }
     }

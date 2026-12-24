@@ -324,11 +324,21 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
 
     /** 0 nothing · 1 green · 2 yellow · 3 red (the player's own safeword counts as red anywhere in the message). */
     fun signal(text: String, safeword: String = ""): Int = when {
-        safeword.isNotBlank() && Regex("(?<!\\p{L})" + Regex.escape(safeword.trim()) + "(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(text) -> 3
+        safeword.isNotBlank() && ownWord(safeword).containsMatchIn(text) -> 3
         RED.matches(text) -> 3
         YELLOW.matches(text) -> 2
         GREEN.matches(text) -> 1
         else -> 0
+    }
+
+    private fun ownWord(safeword: String) = Regex("(?<!\\p{L})" + Regex.escape(safeword.trim()) + "(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+    /**
+     * What the model gets to read. It can't know that "pineapple" is no fruit but a stop, and once chatted on about fruit:
+     * so the player's own safeword goes out as a plain red stop. The chat on the phone keeps the player's words.
+     */
+    fun plainStops(sent: List<ChatMessage>, safeword: String): List<ChatMessage> = if (safeword.isBlank()) sent else sent.map {
+        if (it.role == "user" && ownWord(safeword).containsMatchIn(it.text)) it.copy(text = ownWord(safeword).replace(it.text, "🔴 STOPP")) else it
     }
 
     /**

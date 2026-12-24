@@ -60,6 +60,7 @@ android {
                 // Opt-in network tests (real voice download): ./gradlew testDebugUnitTest -Pvelthar.netTests
                 if (project.hasProperty("velthar.netTests")) {
                     it.systemProperty("velthar.netTests", "true")
+                    it.systemProperty("velthar.voicePacks", (project.findProperty("velthar.voicePacks") ?: "").toString())   // e.g. de-big,fr-small
                     it.systemProperty("velthar.voiceOut", project.findProperty("velthar.voiceOut")?.toString() ?: "")
                     project.findProperty("velthar.sherpaLinux")?.let { d -> it.systemProperty("java.library.path", d.toString()) }
                 }   // write screenshots to app/build/outputs/roborazzi

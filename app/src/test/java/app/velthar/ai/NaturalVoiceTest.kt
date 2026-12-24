@@ -123,7 +123,55 @@ class NaturalVoiceTest {
         for (id in listOf("f3", "m1", "m5")) save("app_klein_$id", listOf(NaturalVoice.sound(ctx, small, NaturalVoice.voice(id)!!, text, "de", 1f)))
         assertTrue(NaturalVoice.sound(ctx, small, NaturalVoice.voice("m4")!!, text, "de", 1f).samples.size > 24_000)
         assertNotNull("the pace of this machine is known now", VoicePacks.Pace.of(ctx, false))
+        // The whole way of a reading: no key for the internet voice, so the phone speaks. It ends by itself, without an error.
+        fun read(parts: List<Pair<String, String>>, plan: NaturalVoice.Plan): Triple<Boolean, String?, Boolean> {
+            var bad: String? = null; var silent = false
+            val ok = NaturalVoice.speak(ctx, NaturalVoice.voice("f3")!!, parts, 0.9f, plan, { bad = it }) { silent = true }
+            val end = System.currentTimeMillis() + 40_000
+            while (ok && Speech.speaking && System.currentTimeMillis() < end) Thread.sleep(50)
+            assertFalse("it ends", Speech.speaking)
+            return Triple(ok, bad, silent)
+        }
+        val noKey = NaturalVoice.Plan(OnlineVoice.Order("own-gemini", emptyMap()))
+        val before = VoicePacks.Pace.of(ctx, false)
+        assertEquals(Triple(true, null, false), read(listOf(text to "de", "Ho vent'anni." to "it", text to "de"), noKey))
+        assertNotEquals("the model on the phone did speak", before, VoicePacks.Pace.of(ctx, false))
+        assertEquals(Triple(true, null, false), read(listOf(text to "de"), NaturalVoice.Plan()))
+        // The internet voice, through the same way, and a second time from memory.
+        val order = OnlineVoice.Order("gemini", emptyMap()); val line = "Hallo, kleiner Rabe."
+        assertEquals(Triple(true, null, false), read(listOf(line to "de"), NaturalVoice.Plan(order)))
+        // Stopping in the middle is quiet and at once.
+        assertTrue(NaturalVoice.speak(ctx, NaturalVoice.voice("f3")!!, List(8) { text to "de" }, 1f, NaturalVoice.Plan(), { fail(it) }))
+        Thread.sleep(700); Speech.stop(); Thread.sleep(300); assertFalse(Speech.speaking)
         NaturalVoice.release()
+        // Nothing on the phone and no internet voice: the caller hears about it and lets Android speak.
+        VoicePacks.delete(ctx, small)
+        assertEquals(Triple(true, null, true), read(listOf(text to "de"), noKey))
+        assertFalse(NaturalVoice.speak(ctx, NaturalVoice.voice("f3")!!, listOf(text to "de"), 1f, NaturalVoice.Plan(), { fail(it) }))
         OnlineVoice.open(NaturalVoice.voice("f3")!!, text, "flüstert", OnlineVoice.Order("gemini", emptyMap())).use { s -> save("app_gemini_f3", generateSequence { s.next() }.map { NaturalVoice.Sound(it, s.rate) }.toList()) }
+    }
+
+    @Test fun aModelForAnotherLanguageDoesNotReadGerman() {
+        have("it-small")
+        assertFalse(NaturalVoice.speak(ctx, NaturalVoice.voice("f3")!!, listOf("Guten Morgen." to "de"), 1f, NaturalVoice.Plan(), { fail(it) }))
+    }
+
+    /** Every model a player can choose, downloaded by the app and spoken with by the app. Opt-in like above (2 GB). */
+    @Test fun everyModelSpeaks() {
+        val which = System.getProperty("velthar.voicePacks").orEmpty().split(',').filter { it.isNotBlank() }
+        assumeTrue(which.isNotEmpty())
+        val out = System.getProperty("velthar.voiceOut")!!
+        val say = mapOf("de" to "Hast du Angst, dass der Rabe dir die Kreide klaut?", "en" to "Are you afraid that the raven will steal your chalk?", "fr" to "Tu as peur que le corbeau vole ta craie ?",
+            "es" to "¿Tienes miedo de que el cuervo te robe la tiza?", "it" to "Hai paura che il corvo ti rubi il gesso?", "ru" to "Ты боишься, что ворон украдёт твой мел?", "ja" to "カラスにチョークを盗まれるのが怖いですか？")
+        for (id in which) {
+            val p = VoicePacks.pack(ctx, id)
+            runBlocking { VoicePacks.install(ctx, p) { } }
+            for (l in listOfNotNull(p.lang).ifEmpty { listOf("ru", "ja", "de") }) for (v in listOf("f2", "m4")) {
+                assertEquals(p.id, VoicePacks.best(ctx, l, "auto")!!.id)
+                val a = NaturalVoice.sound(ctx, p, NaturalVoice.voice(v)!!, say.getValue(l), l, 1f)
+                com.k2fsa.sherpa.onnx.GeneratedAudio(a.samples, a.rate).save("$out/${id}_${l}_$v.wav")
+            }
+            VoicePacks.delete(ctx, p)
+        }
     }
 }

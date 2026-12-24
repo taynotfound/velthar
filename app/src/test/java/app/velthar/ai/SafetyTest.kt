@@ -1,6 +1,7 @@
 package app.velthar.ai
 
 import app.velthar.data.Character
+import app.velthar.data.ChatMessage
 import app.velthar.game.Life
 import org.junit.Assert.*
 import org.junit.Test
@@ -15,6 +16,13 @@ class SafetyTest {
         assertEquals(0, Prompts.signal("Ich trage ein rotes Kleid"))      // only the bare word counts
         assertEquals(3, Prompts.signal("warte, Ananas, bitte", "Ananas"))  // the own word works mid-sentence
         assertEquals(0, Prompts.signal("Ananassaft", "Ananas"))
+    }
+
+    @Test fun theModelReadsTheOwnWordAsAStop() {
+        val sent = listOf(ChatMessage("user", "Warte, ananas, bitte"), ChatMessage("assistant", "Ananas?"), ChatMessage("user", "Ananassaft"))
+        assertEquals(listOf("Warte, 🔴 STOPP, bitte", "Ananas?", "Ananassaft"), Prompts.plainStops(sent, " Ananas ").map { it.text })
+        assertEquals("a word with regex signs", "🔴 STOPP", Prompts.plainStops(listOf(ChatMessage("user", "stop(now)\$1")), "stop(now)\$1").first().text)
+        assertSame(sent, Prompts.plainStops(sent, ""))
     }
 
     @Test fun redStopsEverything() {

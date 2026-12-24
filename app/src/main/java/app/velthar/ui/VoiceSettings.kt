@@ -35,8 +35,8 @@ fun VoiceSetup(vm: AppViewModel) {
     Text(tr("Stimmen", "Voices"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
     ChoiceGroup(listOf("auto" to "Auto", "online" to "Online", "natural" to "Offline", "phone" to "Android"), s.voiceEngine, { e -> vm.stopSpeaking(); vm.updateSettings { it.copy(voiceEngine = e) } })
     Text(when (s.voiceEngine) {
-        "online" -> tr("Die ausdrucksstärksten Stimmen, sie spielen auch „flüstert“ oder „lacht“ aus. Der vorgelesene Text geht dafür über den Velthar-Server an den gewählten Dienst, mit eigenem Schlüssel direkt dorthin. Gratis-Dienste dürfen ihn teils zur Verbesserung nutzen, wir speichern ihn nicht. Ist gerade nichts frei, spricht die Stimme auf dem Handy.",
-            "The most expressive voices, they also act out \"whispers\" or \"laughs\". For that the text read aloud goes through the Velthar server to the chosen service, with your own key straight there. Free services may partly use it to improve, we don't store it. When none is free, the voice on the phone speaks.")
+        "online" -> tr("Die ausdrucksstärksten Stimmen, Gemini und Fish Audio flüstern sogar, wenn dein Begleiter flüstert. Der vorgelesene Text geht dafür über den Velthar-Server an den gewählten Dienst, mit eigenem Schlüssel direkt dorthin. Gratis-Dienste dürfen ihn teils zur Verbesserung nutzen, wir speichern ihn nicht. Ist gerade nichts frei, spricht die Stimme auf dem Handy.",
+            "The most expressive voices, Gemini and Fish Audio even whisper when your companion whispers. For that the text read aloud goes through the Velthar server to the chosen service, with your own key straight there. Free services may partly use it to improve, we don't store it. When none is free, the voice on the phone speaks.")
         "natural" -> tr("Nur die natürlichen Stimmen auf dem Handy. Nichts verlässt dein Handy.", "Only the natural voices on the phone. Nothing leaves your phone.")
         "phone" -> tr("Die Sprachausgabe von Android.", "Android's own text-to-speech.")
         else -> tr("Die natürlichen Stimmen auf dem Handy, sobald sie geladen sind, sonst die von Android. Nichts verlässt dein Handy.", "The natural voices on the phone once they are downloaded, Android's until then. Nothing leaves your phone.")
@@ -77,7 +77,7 @@ fun VoiceSetup(vm: AppViewModel) {
                 tr("Ein kleines Modell für alles, auch Russisch und Japanisch. Klingt flacher.", "One small model for everything, Russian and Japanese too. Sounds flatter."))
         }
     }
-    if (s.voiceEngine == "online" || (s.voiceEngine != "phone" && have.isNotEmpty())) {
+    if (s.voiceEngine == "online" || (s.voiceEngine != "phone" && have.any { it == VoicePacks.LIGHT || it.startsWith(own) })) {
         Text(tr("Tippe eine Stimme an, um sie zu hören. Begleiter bekommen automatisch eine passende, im Editor kannst du sie ändern.", "Tap a voice to hear it. Companions get a fitting one automatically, you can change it in the editor."), style = MaterialTheme.typography.bodySmall, color = muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { NaturalVoice.VOICES.forEach { v -> AssistChip({ vm.preview(v) }, label = { Text(v.name) }, leadingIcon = { Icon(Icons.Default.VolumeUp, null, Modifier.size(18.dp)) }) } }
     }
@@ -108,7 +108,7 @@ private fun PackRow(vm: AppViewModel, p: VoicePacks.Pack, have: Boolean, title: 
 @Composable
 fun CharacterVoicePicker(vm: AppViewModel, c: Character, onPick: (String?) -> Unit) {
     val ctx = LocalContext.current
-    val have = remember(vm.voicesVersion) { NaturalVoice.installed(ctx) } || vm.data.settings.voiceEngine == "online"
+    val have = remember(vm.voicesVersion) { VoicePacks.best(ctx, if (Lang.en) "en" else "de", "auto") != null } || vm.data.settings.voiceEngine == "online"
     Text(tr("Stimme", "Voice"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
     if (!have) {
         Text(tr("Lade unter System → Klang die natürlichen Stimmen oder schalte dort „Online“ ein, dann kannst du hier eine wählen.", "Download the natural voices under Settings → Sound or switch on \"Online\" there to choose one here."),

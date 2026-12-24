@@ -44,6 +44,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Beziehung mit Gewicht:** Zuneigung (Herzen) steigt und fällt mit dem, was du tust. Ungefragte Nähe weist eine Figur zurück, wenn die Bindung fehlt. Meilensteine, Geheimnisse und Geschenke landen in der **Chronik**.
 - **Lieblingsmomente:** Halte eine Nachricht gedrückt und wähle „Als Lieblingsmoment merken“. Der Moment steht dann in der Chronik, und die Figur erinnert sich später daran.
 - **Innere Gedanken** (💭, einklappbar), Inventar mit Tausch und Geschenken, Musik und Lieder der Figuren, Vorlesen mit eigener Stimme, Spracheingabe.
+- **Natürliche Stimmen**: Zehn Stimmen mit echter Satzmelodie laufen offline auf dem Handy ([Pocket TTS](https://github.com/kyutai-labs/pocket-tts), klein oder groß; Supertonic für Russisch und Japanisch). Auf Wunsch Online-Stimmen von Google Gemini, Fish Audio und HeyGen oder mit eigenem Gemini-Schlüssel, dazu ElevenLabs über deinen OpenRouter-Schlüssel.
 - **Community:** eigene Figuren teilen, fremde finden (angesagt, beliebt, neu). Jede Figur wird vor dem Veröffentlichen geprüft.
 
 ### Eigenleben & Karte

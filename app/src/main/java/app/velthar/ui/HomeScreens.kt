@@ -334,7 +334,7 @@ fun OverheardCard(t: app.velthar.data.Talk, character: (String) -> app.velthar.d
                 if (b != null) Box(Modifier.offset(x = (-8).dp)) { CharacterAvatar(b, 28.dp) }
                 Column(Modifier.weight(1f).padding(start = Gap.xs)) {
                     Text(tr("Mitgehört", "Overheard") + " · ${short(t.a)} & ${short(t.b)}", style = MaterialTheme.typography.titleSmall, color = cs.secondary)
-                    Text(listOf(t.place, t.topic).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                    Text(listOf(java.text.SimpleDateFormat("EEE HH:mm", if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN).format(java.util.Date(t.time)), t.place, t.topic).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
                 }
                 onDismiss?.let { IconButton(it) { Icon(Icons.Default.Close, tr("Gelesen", "Read")) } }
             }

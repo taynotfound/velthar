@@ -457,7 +457,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pipBusy = true
         viewModelScope.launch {
             try {
-                val a = try { OutputParser.parse(stripReasoning(router(Role.MAIN, skipLocal = true).complete(Prompts.pipHelp(playerName), pipChat.takeLast(8), "low", 300))).text }
+                val a = try { OutputParser.parse(stripReasoning(router(Role.MAIN, skipLocal = true).complete(Prompts.pipHelp(playerName, profile.built), pipChat.takeLast(8), "low", 300))).text }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (_: Exception) { "" }
                 pipChat = pipChat + ChatMessage("assistant", a.ifBlank { tr("Hm. Meine Bücher klemmen gerade. Frag mich gleich noch einmal – oder tippe auf eine der Fragen unten.", "Hm. My books are stuck right now. Ask me again in a moment – or tap one of the questions below.") })
@@ -1448,17 +1448,20 @@ ${Prompts.contentRules(profile.filters)}
                 val check = taught?.takeIf { nudge == null }?.let { proofread(it, userText) }
                 val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
                 val drama = if (nudge == null) app.velthar.game.Bonds.drama(c, userText, recentPlayerMessages()) else ""
+                // A talk among companions the player listened in on: who said what, so nobody mistakes the player for one of them.
+                val overheard = app.velthar.ai.Overheard.note(c, history, profile.talks, lifeMates, Prompts.nameOf(profile, playerCharacter))
+                val names = lifeMates.map { it.name }
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
                 // plus a note when the message claims things that aren't there.
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
-                    .map { if (it.role == "assistant") it.copy(text = said(it.text)) else it } + listOfNotNull(nudge)
+                    .map { if (it.role == "assistant") it.copy(text = said(it.text)) else app.velthar.ai.Overheard.frame(it, profile.talks, names) } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
                 if (outOfCharacter(parsed.text)) attempt {
@@ -1469,7 +1472,7 @@ ${Prompts.contentRules(profile.filters)}
                 recordLived(c, pause, parsed.lived, pauseAt)
                 notifyReply(c.name, parsed.text, chatId = charId)
                 egg?.let(::foundEgg)
-                if (data.settings.autoRead) speak(c, parsed.text)
+                if (data.settings.autoRead) speak(c, parsed.text, auto = true)
                 val before = character(charId)?.items.orEmpty()
                 val myBefore = profile.bag
                 // The model's bookkeeping is checked before anything is saved (phantom gifts, items in two bags).
@@ -1691,7 +1694,7 @@ ${Prompts.contentRules(profile.filters)}
                 val all = cur.messages + replies
                 saveGroup(cur.copy(messages = all))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.substringBefore(' ')}: ${it.text}") }
-                if (data.settings.autoRead) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text) }
+                if (data.settings.autoRead) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
                 sfx(Sfx.RECEIVE)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
                 updateProfile { p ->
@@ -1708,12 +1711,13 @@ ${Prompts.contentRules(profile.filters)}
     /**
      * Speak a reply in the character's voice (narrator: whole text, characters: only spoken words). [learn] = the language
      * a story teaches; in a chat it is the lesson's. Its sentences are read the way they are said there.
+     * [auto]: nobody tapped, the reply is read because the setting says so. What keeps it from working is then said once.
      */
-    fun speak(c: Character?, text: String, narrator: Boolean = false, learn: String = "") {
+    fun speak(c: Character?, text: String, narrator: Boolean = false, learn: String = "", auto: Boolean = false) {
         // Tapping what's being read right now stops it (speaker button, bubble, story page).
         if (Speech.isReading(text)) { stopSpeaking(); return }
         val ctx = getApplication<Application>()
-        val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }
+        val onError: (String) -> Unit = { msg -> viewModelScope.launch { if (!auto || autoReadTold.add(msg)) error = msg } }
         val l = app.velthar.game.Course.forTopic(learn.ifBlank { profile.lesson?.takeIf { it.charId == c?.id }?.topic.orEmpty() })
         // Older lesson replies may still have a foreign word in *stars*, which would be left out as an action.
         val clean = if (l == null) text else app.velthar.game.Course.unstar(text, l.code, courseBook(l.code))
@@ -1725,9 +1729,11 @@ ${Prompts.contentRules(profile.filters)}
         if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, clean, narrator)), onError) { viewModelScope.launch { phone() } }) {
             Speech.current = text; return
         }
-        if (data.settings.voiceEngine == "natural") { error = tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound)."); return }
+        if (data.settings.voiceEngine == "natural") { onError(tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound).")); return }
         phone()
     }
+    /** Problems already reported while reading automatically (until the app restarts): a missing voice is news once, not with every message. */
+    private val autoReadTold = mutableSetOf<String>()
     /** Internet voices only when the player chose them: then the text leaves the phone. */
     private fun voicePlan(style: String = "", online: String? = data.settings.voiceOnline.takeIf { data.settings.voiceEngine == "online" }) = NaturalVoice.Plan(
         online?.let { app.velthar.ai.OnlineVoice.Order(it, listOf("gemini", "openrouter").associateWith { k -> data.settings.providers[k]?.apiKey.orEmpty() }) }, style, data.settings.voiceSize)
@@ -1938,7 +1944,7 @@ ${Prompts.contentRules(profile.filters)}
                 val (granted, stale) = Skills.damp(parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 val song = storySong(comps, parsed, action)
-                if (data.settings.autoRead) speak(null, parsed.text, narrator = true, learn = s.learn)
+                if (data.settings.autoRead) speak(null, parsed.text, narrator = true, learn = s.learn, auto = true)
                 // The player's bag after this turn. Nothing leaves it unless someone talks about it, and what the
                 // player buys or picks up goes to the player, not to the companion the narrator happened to book it on.
                 var newBag = parsed.state?.inventory ?: myBag

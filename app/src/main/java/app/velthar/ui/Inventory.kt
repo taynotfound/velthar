@@ -6,7 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backpack
 import androidx.compose.material3.*
@@ -250,15 +252,18 @@ data class BagPage(val tab: String, val title: String, val items: List<String>, 
 @Composable
 fun InventorySheet(pages: List<BagPage>, onDismiss: () -> Unit) {
     var index by remember { mutableIntStateOf(0) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    // Opens in full: half open, the list has nothing to scroll and a mouse wheel does nothing (the rest just hangs below the screen).
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
             if (pages.size > 1) {
                 ChoiceGroup(pages.indices.map { it to pages[it].tab }, index, { index = it }, Modifier.fillMaxWidth().padding(bottom = 16.dp))
             }
             val p = pages[index.coerceIn(0, pages.lastIndex)]
-            androidx.compose.animation.AnimatedContent(p, label = "bag") { page ->
-                if (page.character != null) InventoryGrid(page.title, page.items, notes = page.notes, icon = { CharacterAvatar(page.character, 40.dp) })
-                else InventoryGrid(page.title, page.items, notes = page.notes)
+            // Only the items scroll; the switch between the bags stays in reach.
+            androidx.compose.animation.AnimatedContent(p, Modifier.weight(1f, fill = false), label = "bag") { page ->
+                val scrolling = Modifier.verticalScroll(rememberScrollState())
+                if (page.character != null) InventoryGrid(page.title, page.items, scrolling, notes = page.notes, icon = { CharacterAvatar(page.character, 40.dp) })
+                else InventoryGrid(page.title, page.items, scrolling, notes = page.notes)
             }
         }
     }

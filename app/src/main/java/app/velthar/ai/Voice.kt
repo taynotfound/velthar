@@ -28,6 +28,9 @@ object Voice {
     @Volatile private var initFailed = false
     private var pending: (() -> Unit)? = null
     private var onErrorCb: (String) -> Unit = {}
+    /** Also on tablets and PCs, so no "phone" here – and first the way out that needs no other app. */
+    private val NO_ENGINE get() = tr("Dieses Gerät hat keine eigene Sprachausgabe. Lade die natürlichen Stimmen (System → Klang) oder installiere z. B. „Sprachausgabe von Google“.",
+        "This device has no text-to-speech engine of its own. Download the natural voices (Settings → Sound) or install e.g. \"Speech Services by Google\".")
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
     fun init(ctx: Context) {
@@ -62,7 +65,7 @@ object Voice {
                     }
                 })
                 pending?.invoke()
-            } else main.post { onErrorCb(tr("Dein Handy hat keine Sprachausgabe. Installiere z. B. „Sprachausgabe von Google“.", "Your phone has no text-to-speech engine. Install e.g. \"Speech Services by Google\".")) }
+            } else main.post { onErrorCb(NO_ENGINE) }
             pending = null
         }
     }
@@ -92,7 +95,7 @@ object Voice {
         val words = spokenPart(text).ifBlank { return }
         onErrorCb = onError
         val t = tts ?: return onError(tr("Sprachausgabe nicht bereit.", "Text-to-speech isn't ready."))
-        if (initFailed) return onError(tr("Dein Handy hat keine Sprachausgabe. Installiere z. B. „Sprachausgabe von Google“.", "Your phone has no text-to-speech engine. Install e.g. \"Speech Services by Google\"."))
+        if (initFailed) return onError(NO_ENGINE)
         val run: () -> Unit = run@{
             val loc = if (Lang.en) Locale.US else Locale.GERMANY
             val res = t.setLanguage(loc)       // also selects the engine's default voice for that language
@@ -119,7 +122,7 @@ object Voice {
     fun speakIn(text: String, loc: Locale, name: String, slow: Boolean, onError: (String) -> Unit = {}) {
         onErrorCb = onError
         val t = tts ?: return onError(tr("Sprachausgabe nicht bereit.", "Text-to-speech isn't ready."))
-        if (initFailed) return onError(tr("Dein Handy hat keine Sprachausgabe. Installiere z. B. „Sprachausgabe von Google“.", "Your phone has no text-to-speech engine. Install e.g. \"Speech Services by Google\"."))
+        if (initFailed) return onError(NO_ENGINE)
         val run: () -> Unit = run@{
             val res = t.setLanguage(loc)
             if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {

@@ -10,6 +10,31 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.28.2", tr("Eine Juna reicht", "One Juna is enough"),
+            tr("Dieses Feedback war ein Fest zu lesen, danke dafür! Vor allem die Stelle, an der es plötzlich drei Junas gab und du eine davon warst. Wir haben nachgezählt und aufgeräumt.",
+                "This feedback was a joy to read, thank you! Especially the part where there were suddenly three Junas and you were one of them. We did a headcount and tidied up."),
+            listOf(
+                Section(tr("👂 Belauschte Gespräche", "👂 Overheard talks"), listOf(
+                    tr("Überzählige Junas ausgerottet. Zeigst du jemandem ein mitgehörtes Gespräch, weiß die Figur jetzt, welche Zeilen von ihr sind, und hält dich nicht mehr für sich selbst.",
+                        "Eradicated the extra Junas. Show someone a talk you overheard, and they now know which lines were theirs and no longer mistake you for themselves."),
+                    tr("Gedächtnislücken gestopft: Begleiter wissen noch, mit wem sie wann und wo was besprochen haben. „Das hab ich nie gesagt“ zieht nicht mehr.",
+                        "Plugged the memory gaps: companions remember who they talked to, when, where and about what. “I never said that” no longer works."),
+                    tr("Mitgehörtes hat jetzt Tag und Uhrzeit. Fürs Protokoll. Oder fürs Kreuzverhör.", "Overheard talks now show day and time. For the record. Or the cross-examination."))),
+                Section(tr("🦉 Pip", "🦉 Pip"), listOf(
+                    tr("Pip hat den Aussichtsturm gefunden. Er stand die ganze Zeit neben ihr. Sie kennt jetzt jedes Gebäude, das du bauen kannst, samt Preis und Zweck, und weiß, was bei dir schon steht.",
+                        "Pip has found the lookout. It was standing next to her all along. She now knows every building you can build, its price and what it's for, and what you've already put up."))),
+                Section(tr("🎒 Kleinkram", "🎒 Odds and ends"), listOf(
+                    tr("Zwei Gegenstände aus der Geiselhaft am unteren Bildschirmrand befreit: Die Tasche im Chat lässt sich jetzt scrollen, auch mit dem Mausrad.",
+                        "Freed two items held hostage below the edge of the screen: the bag in a chat now scrolls, with the mouse wheel too."),
+                    tr("Deinem PC wird nicht mehr bei jeder Nachricht vorgeworfen, dass er ein Handy ohne Stimme ist. Fehlt beim automatischen Vorlesen die Sprachausgabe, sagt Velthar das einmal pro Start und schweigt dann würdevoll.",
+                        "Your PC is no longer accused of being a voiceless phone with every message. If there is no voice for reading replies aloud, Velthar says so once per launch, then keeps a dignified silence."))),
+            ),
+            listOf(
+                tr("Vorlesen auf dem PC: Lade unter System → Klang die natürlichen Stimmen, oder schalte dort das automatische Vorlesen aus.", "Reading aloud on a PC: download the natural voices under Settings → Sound, or turn automatic reading off there."),
+                tr("Hat eine Figur sich schon in den Junas verheddert, lösch die wirren Nachrichten (lange drücken) und zeig ihr das Gespräch noch einmal.", "If a character is already tangled up in Junas, delete the muddled messages (long press) and show them the talk again."),
+            ),
+        ),
+        Entry(
             "0.28.1", tr("Jedes neue Wort kommt an", "Every new word gets through"),
             tr("Ein kleines Update fürs Sprachenlernen: Neue Wörter verschwinden nicht mehr zwischen den Handlungen.",
                 "A small update for learning languages: new words no longer disappear among the actions."),

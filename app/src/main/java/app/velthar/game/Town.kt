@@ -155,6 +155,8 @@ class Blueprint(val id: String, private val de: String, private val en: String, 
     val name get() = tr(de, en)
     /** What it changes in town, in one line. */
     val why get() = tr(whyDe, whyEn)
+    /** What companions do there, in the app's language. */
+    val doing get() = acts.map { tr(it.first, it.second) }
     fun place(x: Float, y: Float) = Place(id, de, en, emoji, atDe, atEn, x, y, tags.split(' ').toSet(), emptyList(), acts)
 }
 

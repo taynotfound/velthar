@@ -48,7 +48,9 @@ jobs:
           VELTHAR_KEYSTORE_PASSWORD: ${{ secrets.VELTHAR_KEYSTORE_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
 
+      # Only a copy for looking at: a full artifact storage must not stop the releases below.
       - name: Upload APK
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: velthar-apk

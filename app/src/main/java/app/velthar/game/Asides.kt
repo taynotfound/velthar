@@ -9,7 +9,8 @@ object Asides {
     fun key(storyId: String, charId: String) = "aside:$storyId:$charId"
     fun mates(s: Story, p: Profile): List<Character> = s.companionIds.mapNotNull { id -> p.characters.firstOrNull { it.id == id } }.filter { !it.dead && !it.isPlayer }
     /** Between two turns only: while the narrator is writing, nobody knows yet where you stand. */
-    fun may(s: Story, p: Profile) = s.ending == null && s.messages.lastOrNull { it.role != "image" }?.role == "assistant" && mates(s, p).isNotEmpty()
+    fun between(s: Story) = s.ending == null && s.messages.lastOrNull { it.role != "image" }?.role == "assistant"
+    fun may(s: Story, p: Profile) = between(s) && mates(s, p).isNotEmpty()
     fun with(s: Story, charId: String) = s.asides.filter { it.who == charId }
 
     /** What you and [c] whispered here so far, as a chat ending in [asked]. */

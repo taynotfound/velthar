@@ -86,13 +86,13 @@ internal fun presentIn(told: String, npcs: Collection<String>, others: List<Stri
 }
 
 @Composable
-fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap()) {
+fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onFigure: ((Figure) -> Unit)? = null) {
     val room = remember(state.location) { roomFor(state.location) } ?: return
     val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
         presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { Figure("npc:$it", it.substringBefore(' '), "", Figure.Kind.FOLK, face = faces[it].orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
     Box(modifier) {
         Crossfade(room to state.location, label = "scene") { (r, where) ->
-            RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, night = nightFor(state.time), weather = weatherFor(state.weather), names = false)
+            RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, night = nightFor(state.time), weather = weatherFor(state.weather), names = false, onFigure = onFigure)
         }
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.5f), Color.Transparent)), MaterialTheme.shapes.large).padding(horizontal = Gap.m).padding(top = Gap.s, bottom = Gap.l)) {
             Text(state.location, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)

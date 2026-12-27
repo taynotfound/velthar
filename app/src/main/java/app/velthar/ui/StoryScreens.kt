@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -178,7 +179,12 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             // Where the scene plays; out of the way while you type.
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
                 SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp),
-                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces)
+                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces,
+                    // Everyone in the picture can be spoken to: those at your side quietly, the others out loud.
+                    onFigure = { f -> when { f.kind == Figure.Kind.ME -> showState = true
+                        vm.isWaiting("story:$id") || !app.velthar.game.Asides.between(s) -> {}
+                        f.kind == Figure.Kind.COMPANION -> aside = f.id
+                        vm.profile.filters.freeText -> follow = tr("Ich spreche ${f.name} an: ", "I speak to ${f.name}: ") } })
             // The story is a page: a sheet of paper (by night, dark vellum) the narrator writes on.
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -242,9 +248,11 @@ private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = F
 @Composable
 fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onAside: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit) {
     var writing by remember { mutableStateOf(false) }
-    var input by remember { mutableStateOf("") }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
+    var input by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
     // Something picked up elsewhere (an open thread in the journal) lands here as a draft, behind what is already written.
-    LaunchedEffect(draft) { if (draft != null) { input = (input.trimEnd() + " " + draft).trim(); drafted = null; writing = true; onDraft() } }
+    fun put(t: String) { input = androidx.compose.ui.text.input.TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)) }   // the cursor waits at the end
+    val field = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(draft) { if (draft != null) { put((input.text.trimEnd() + " " + draft).trimStart()); drafted = null; writing = true; onDraft(); withFrameNanos {}; runCatching { field.requestFocus() } } }
     val cs = MaterialTheme.colorScheme
     val numerals = listOf("I", "II", "III", "IV")
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
@@ -260,7 +268,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                         Text(numerals[i % numerals.size], Modifier.width(30.dp), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
                         Column(Modifier.weight(1f)) { Text(o, style = MaterialTheme.typography.bodyMedium); check?.let { Odds(it, skills.orEmpty(), Modifier.padding(top = 4.dp)) } }
                         // Take a move as a draft: it lands in the text field to be changed before it is sent.
-                        if (freeText) IconButton({ input = o; drafted = check; writing = true }, Modifier.size(36.dp), enabled = enabled) {
+                        if (freeText) IconButton({ put(o); drafted = check; writing = true }, Modifier.size(36.dp), enabled = enabled) {
                             Icon(Icons.Default.Edit, tr("Anpassen", "Adjust"), Modifier.size(18.dp), tint = cs.onSurfaceVariant)
                         }
                     }
@@ -281,12 +289,12 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
             drafted?.let { Odds(it, skills.orEmpty(), Modifier.padding(start = 52.dp, bottom = 4.dp)) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
-                OutlinedTextField(input, { input = it; if (it.isBlank()) drafted = null }, Modifier.weight(1f), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
+                OutlinedTextField(input, { input = it; if (it.text.isBlank()) drafted = null }, Modifier.weight(1f).focusRequester(field), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
                     maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
-                    trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
+                    trailingIcon = { VoiceInputButton { said -> put((input.text.trimEnd() + " " + said).trim()) } })
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton({ act(input.trim(), drafted); input = ""; drafted = null; writing = false }, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && enabled) {
+                FilledIconButton({ act(input.text.trim(), drafted); put(""); drafted = null; writing = false }, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(56.dp), enabled = input.text.isNotBlank() && enabled) {
                     Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
             }

@@ -1272,7 +1272,7 @@ fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean
     }
     val own = remember(f.id) { Color.hsv(Math.floorMod(f.id.hashCode(), 360).toFloat(), 0.42f, 0.74f) }
     val cloak = when (f.kind) { Figure.Kind.ME -> cs.primary; Figure.Kind.FOLK -> FOLK_CLOTH[Math.floorMod(f.id.hashCode(), FOLK_CLOTH.size)]; else -> own }
-    Box(modifier.size(head * 1.2f, head * 1.62f).semantics(mergeDescendants = true) { contentDescription = f.name + if (f.about.isNotBlank()) " · " + f.about else "" }.drawBehind {
+    Box(modifier.size(head * 1.2f, head * 1.62f).then(if (onClick != null) Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, androidx.compose.material3.ripple(bounded = false, radius = head * 0.8f), onClick = onClick) else Modifier).semantics(mergeDescendants = true) { contentDescription = f.name + if (f.about.isNotBlank()) " · " + f.about else "" }.drawBehind {
         val hd = head.toPx(); val cx = size.width / 2; val foot = size.height
         drawOval(Color.Black.copy(alpha = 0.2f), Offset(cx - hd * 0.42f, foot - hd * 0.16f), Size(hd * 0.84f, hd * 0.18f))
         val dark = lerp(cloak, Color.Black, 0.36f); val bright = lerp(cloak, Color.White, 0.22f); val gold = Color(0xFFE3BE6A)
@@ -1293,8 +1293,7 @@ fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean
             drawCircle(gold, hd * 0.05f, Offset(cx, top + hd * 0.25f))
         }
     }) {
-        Box(Modifier.align(Alignment.TopCenter).size(head).clip(CircleShape).background(fill).border(if (me || picked) 2.5.dp else 1.5.dp, ring, CircleShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.TopCenter).size(head).clip(CircleShape).background(fill).border(if (me || picked) 2.5.dp else 1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
             if (f.character != null) CharacterAvatar(f.character, head) else Text(f.face.ifBlank { f.name.take(1).uppercase() }, fontSize = (head.value * 0.5f).sp)
         }
         if (!f.buddy.isNullOrBlank()) Box(Modifier.align(Alignment.BottomEnd).offset(head * 0.2f, 0.dp).size(head * 0.62f).clip(CircleShape)

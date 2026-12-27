@@ -266,7 +266,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).hairline(RoundedCornerShape(14.dp), strong = i == 0),
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(numerals[i % numerals.size], Modifier.width(30.dp), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
+                        Text(numerals[i % numerals.size], Modifier.width(with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(30.dp, 26.sp.toDp() + 10.dp) }), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
                         Column(Modifier.weight(1f)) { Text(o, style = MaterialTheme.typography.bodyMedium); check?.let { Odds(it, skills.orEmpty(), Modifier.padding(top = 4.dp)) } }
                         // Take a move as a draft: it lands in the text field to be changed before it is sent.
                         if (freeText) IconButton({ put(o); drafted = check; writing = true }, Modifier.size(36.dp), enabled = enabled) {

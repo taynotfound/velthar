@@ -4,6 +4,7 @@ import app.velthar.data.Lang
 import app.velthar.data.label
 import app.velthar.data.tr
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,30 +31,38 @@ import app.velthar.game.Skills
 
 @Composable
 fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
-    Scaffolded(tr("Dorf-Generator", "Village generator"), back) { pad ->
-        LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
+    var wipe by remember { mutableStateOf<app.velthar.game.Village?>(null) }
+    wipe?.let { v -> SureDialog(tr("${v.name} löschen?", "Delete ${v.name}?"), tr("Das Dorf verschwindet mit allen Leuten und Geheimnissen. Geschichten, die dort spielen, bleiben, aber der Erzähler kennt den Ort dann nicht mehr.", "The village goes, with everyone and every secret in it. Stories set there stay, but the narrator will no longer know the place."), tr("Löschen", "Delete"), { wipe = null }) { vm.deleteVillage(v.id) } }
+    Scaffolded(tr("Dörfer", "Villages"), back) { pad ->
+        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(horizontal = Gap.page, vertical = Gap.s), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
             item {
-                Text(tr("Erzeugt ein festes Dorf mit Einwohnern, Familien, Händlerinventar, Kriminellen, Geheimnissen und Quests. Der Erzähler muss sich daran halten.", "Creates a fixed village with residents, families, merchant stock, criminals, secrets and quests. The narrator has to stick to it."), style = MaterialTheme.typography.bodySmall)
-                Text(tr("Neues Dorf erzeugen:", "Generate a new village:"), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Morality.entries.forEach { m -> FilledTonalButton({ vm.generateVillage(m) }, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes()) { Text(m.label, style = MaterialTheme.typography.labelMedium, maxLines = 1) } }
+                Text(tr("Jedes Dorf hat eigene Leute, Familien, Läden, Geheimnisse und Aufträge, und der Erzähler hält sich daran. Welche Sorte soll es sein?", "Every village has its own people, families, shops, secrets and errands, and the narrator sticks to them. Which kind shall it be?"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.padding(top = Gap.m), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Morality.entries.forEach { m -> FilledTonalButton({ vm.generateVillage(m) }, modifier = Modifier.weight(1f), shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 8.dp)) { FitText(m.label, MaterialTheme.typography.labelMedium) } }
                 }
             }
-            items(vm.profile.villages, key = { it.id }) { v ->
-                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Visit(v.id)) }) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(v.name, fontWeight = FontWeight.SemiBold)
-                            Text(tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label} · ${v.quests.size} Quests", "${v.population} residents · ${Morality.valueOf(v.morality).label} · ${v.quests.size} quests"), style = MaterialTheme.typography.bodySmall)
-                            if (v.landmark.isNotBlank()) Text("🏛️ " + v.landmark, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        }
-                        IconButton({ vm.deleteVillage(v.id) }) { Icon(Icons.Default.Delete, tr("Löschen", "Delete")) }
-                    }
-                }
-            }
+            // The newest on top: that is where you look after pressing the button.
+            items(vm.profile.villages.asReversed(), key = { it.id }) { v -> VillageCard(v, Modifier.animateItem(), { go(Screen.Visit(v.id)) }) { wipe = v } }
         }
     }
+}
+
+/** A village as you see it from the road: a painting of what it is known for, in the light that suits its people. */
+@Composable
+private fun VillageCard(v: app.velthar.game.Village, modifier: Modifier, onOpen: () -> Unit, onWipe: () -> Unit) { val m = Morality.valueOf(v.morality)
+    val view = remember(v.id) { val seed = visualSeed(v.id); View(roomFor(v.landmark)?.takeIf { r -> r != Room.WATERSIDE || !Regex("weit weg|far from").containsMatchIn(v.landmark) }?.takeIf { it.ordinal >= Room.MARKET.ordinal } ?: listOf(Room.PLAZA, Room.GATEWAY, Room.MARKET, Room.WATERSIDE, Room.LOOKOUT)[seed.mod(5)],
+        when (m) { Morality.SKRUPEL -> 0.1f; Morality.NEUTRAL -> 0.28f; Morality.SKRUPELLOS -> 0.9f }, if (m == Morality.SKRUPELLOS) Weather.FOG else Weather.CLEAR, "velthar", seed) }
+    Surface(onOpen, modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Column {
+        Box(Modifier.fillMaxWidth().height(132.dp)) { ScenePainting(view, Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f))))
+            Text(v.name, Modifier.align(Alignment.BottomStart).padding(horizontal = Gap.l, vertical = Gap.m), style = MaterialTheme.typography.headlineSmallEmphasized, color = OnImage, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+        Row(Modifier.padding(start = Gap.l, top = Gap.s, bottom = Gap.s, end = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("${v.population} Einwohner · ${m.label} · ${v.quests.size} Aufträge", "${v.population} residents · ${m.label} · ${v.quests.size} errands"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (v.landmark.isNotBlank()) Text(v.landmark, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            IconButton(onWipe) { Icon(Icons.Default.DeleteOutline, tr("Löschen", "Delete"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } } }
 }
 
 @Composable

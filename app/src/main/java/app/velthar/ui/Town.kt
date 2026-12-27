@@ -998,7 +998,8 @@ fun TownScene(
             Box(Modifier.offset(w * site.x - bw / 2, h * site.y - lot * 1.5f).size(bw, lot * 1.5f + 15.dp)
                 .then(if (enter != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = site.name) { enter(site) } else Modifier)) {
                 if (site.name.isNotBlank() && (!compact || here > 0)) Text(site.sign, Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 5.dp),
-                    style = MaterialTheme.typography.labelSmall, color = OnImage, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    style = MaterialTheme.typography.labelSmall, color = OnImage, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = if (' ' in site.sign) 2 else 1, softWrap = ' ' in site.sign,   // one long name gets smaller instead of breaking apart
+                    autoSize = if (' ' in site.sign) null else androidx.compose.foundation.text.TextAutoSize.StepBased(7.sp, MaterialTheme.typography.labelSmall.fontSize, 0.5.sp), overflow = TextOverflow.Ellipsis)
                 site.badge?.let { b ->
                     Text(b, Modifier.align(Alignment.TopEnd).clip(CircleShape).background(cs.primary).padding(horizontal = 6.dp), style = MaterialTheme.typography.labelSmall, color = cs.onPrimary)
                 }

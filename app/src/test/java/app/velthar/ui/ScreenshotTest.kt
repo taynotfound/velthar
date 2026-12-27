@@ -562,12 +562,19 @@ open class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/20_relationship.png")
     }
 
+    /** How large the phone sets its type; the screens where that once broke something are kept in both sizes. */
+    private var big = 1f
+    @Test fun largeTypeMap() { big = 1.5f; lit(0f) { screen("99a_large_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } } }
+    @Test fun largeTypeVillages() { big = 1.5f; villageCards("99b_large_villages") }
+    @Test fun largeTypeBook() { big = 1.5f; screen("99d_large_book", { vm -> LifeBookScreen(vm, {}, {}, november) }) { vm -> lived(vm, false) } }
+    @Test fun largeTypeVoices() { big = 1.5f; settingsSound("99e_large_voices") }
+    @Test fun largeTypeStory() { big = 1.5f; screen("99c_large_story", { vm -> PlayScreen(vm, "s2") {} }) { vm -> diced(vm) } }
     private fun screen(name: String, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit, mode: String = "dark", setup: (AppViewModel) -> Unit = {}) {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         setup(vm)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { AppSurface { content(vm) } } }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { val d = androidx.compose.ui.platform.LocalDensity.current; androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, big)) { AppSurface { content(vm) } } } }
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
@@ -711,6 +718,8 @@ open class ScreenshotTest {
         compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { if (there.value) PlayScreen(vm, "s5") {} } } }; compose.mainClock.advanceTimeBy(1500)
         compose.onNodeWithText("Ich pfeife den Gänsen").assertExists(); compose.onNode(androidx.compose.ui.test.hasContentDescription("Senden")).performClick(); compose.mainClock.advanceTimeBy(1500)
         assertEquals("nothing was sent", s.messages.size, vm.story("s5")!!.messages.size); compose.onNodeWithText("Ich pfeife den Gänsen").assertExists(); there.value = false; compose.mainClock.advanceTimeBy(500); assertEquals("Ich pfeife den Gänsen", vm.drafts["story:s5"]) }
+    @Test fun villageCards() = villageCards("31a_villages")
+    private fun villageCards(name: String) = screen(name, { vm -> VillagesScreen(vm, {}) {} }) { vm -> vm.updateProfile { it.copy(villages = emptyList()) }; app.velthar.game.Morality.entries.forEachIndexed { i, m -> vm.generateVillage(m, 7L + i) } }
     @Test fun clocksAreRead() { assertEquals("will den Zoll verdoppeln" to (2 to 6), clockOf("will den Zoll verdoppeln · 2/6")); assertEquals("wartet" to null, clockOf("wartet")); assertEquals("plant" to (6 to 6), clockOf("plant (9/6)")); assertEquals("halb 1/1" to null, clockOf("halb 1/1")) }
     @Test fun peopleYouMet() = screen("21k_met", { vm -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { MetPeople(vm, vm.story("s2")!!, 4, {}) } }) { vm -> met(vm) }
     @Test fun peopleOnTheLastPage() = screen("21l_met_end", { vm -> PlayScreen(vm, "s2") {} }) { vm -> met(vm) }
@@ -830,7 +839,8 @@ open class ScreenshotTest {
         ) }
     }
 
-    @Test fun settingsSound() = screen("26_settings_sound", { vm ->
+    @Test fun settingsSound() = settingsSound("26_settings_sound")
+    private fun settingsSound(name: String) = screen(name, { vm ->
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { VoiceSetup(vm) }
     }) { _ ->
         val root = java.io.File(ApplicationProvider.getApplicationContext<Application>().filesDir, "voices")

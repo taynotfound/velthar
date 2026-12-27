@@ -148,7 +148,7 @@ private fun NoteLine(vm: AppViewModel, onHand: () -> Unit) {
             Spacer(Modifier.width(Gap.s))
             FilledIconButton({ vm.noteDown(text); text = "" }, Modifier.size(56.dp), enabled = text.isNotBlank() && !vm.lifeBookBusy) { if (vm.lifeBookBusy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.AutoMirrored.Filled.Send, tr("Eintragen", "Enter")) }
         }
-        Row(Modifier.padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+        FlowRow(Modifier.padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (vm.canShowPhotos) AssistChip({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { Text(tr("Kassenbon · ${app.velthar.data.PHOTO_MESSAGES} Nachrichten", "Receipt · ${app.velthar.data.PHOTO_MESSAGES} messages")) }, enabled = !vm.lifeBookBusy, leadingIcon = { Icon(Icons.Default.Receipt, null, Modifier.size(18.dp)) })
             AssistChip(onHand, { Text(tr("Von Hand", "By hand")) }, leadingIcon = { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)) })
         }
@@ -205,15 +205,15 @@ private fun Money(m: LifeMonth) = BookPanel {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth()) {
         listOf(Triple(tr("Einnahmen", "Income"), m.income, GOOD), Triple(tr("Ausgaben", "Spent"), m.spent, cs.onSurface), Triple(tr("Übrig", "Left"), m.left, if (m.left < 0) HARD else cs.primary)).filter { it.first != tr("Übrig", "Left") || m.income > 0 }.forEach { (l, v, c) ->
-            Column(Modifier.weight(1f)) { Text(l, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant); Text(LifeBooks.money(v), style = MaterialTheme.typography.titleMediumEmphasized, color = c, maxLines = 1) }
+            Column(Modifier.weight(1f)) { Text(l, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant); CompositionLocalProvider(LocalContentColor provides c) { FitText(LifeBooks.money(v), MaterialTheme.typography.titleMediumEmphasized) } }
         }
     }
     val most = m.byCategory.firstOrNull()?.second ?: 0
     m.byCategory.take(6).forEach { (c, v) ->
         Row(Modifier.fillMaxWidth().padding(top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
-            Text("${c.emoji} ${c.label}", Modifier.width(128.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            FitText("${c.emoji} ${c.label}", MaterialTheme.typography.bodyMedium, Modifier.width(128.dp))
             Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(cs.surfaceContainerHighest)) { Box(Modifier.fillMaxHeight().fillMaxWidth((v.toFloat() / most).coerceIn(0.02f, 1f)).clip(CircleShape).background(cs.primary)) }
-            Text(LifeBooks.money(v), Modifier.width(88.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End, maxLines = 1)
+            FitText(LifeBooks.money(v), MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.End), Modifier.width(88.dp))
         }
     }
 }

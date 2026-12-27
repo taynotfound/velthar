@@ -145,7 +145,7 @@ internal fun TravelBoard(vm: AppViewModel, mapId: String, go: (Screen) -> Unit, 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
         Morality.entries.forEach { m ->
             FilledTonalButton({ go(Screen.Visit(vm.generateVillage(m))) }, Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
-                Text(m.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(m.label, MaterialTheme.typography.labelMedium)
             }
         }
     }

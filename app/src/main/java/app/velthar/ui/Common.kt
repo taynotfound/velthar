@@ -179,10 +179,11 @@ fun <T> ChoiceGroup(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                contentPadding = PaddingValues(horizontal = 6.dp),
             ) {
                 // With three or more options the check ate the label ("🔥 Angesagt" showed as "🔥"); the fill marks the choice.
                 if (value == selected && options.size <= 2) { Icon(Icons.Default.Check, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)) }
-                Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                FitText(label, MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -219,3 +220,8 @@ fun ExpandableSection(title: String, subtitle: String? = null, initiallyOpen: Bo
         }
     }
 }
+
+/** One line that rather gets smaller than loses its end: for buttons side by side when the phone's type is set large. */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) = Text(text, modifier, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = style,
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp))

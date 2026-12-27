@@ -50,7 +50,7 @@ fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
 /** A village as you see it from the road: a painting of what it is known for, in the light that suits its people. */
 @Composable
 private fun VillageCard(v: app.velthar.game.Village, modifier: Modifier, onOpen: () -> Unit, onWipe: () -> Unit) { val m = Morality.valueOf(v.morality)
-    val view = remember(v.id) { val seed = visualSeed(v.id); View(roomFor(v.landmark)?.takeIf { r -> r != Room.WATERSIDE && r != Room.SHIP || !Regex("weit weg|far from").containsMatchIn(v.landmark) }?.takeIf { it.ordinal >= Room.MARKET.ordinal } ?: listOf(Room.PLAZA, Room.GATEWAY, Room.MARKET, Room.WATERSIDE, Room.LOOKOUT)[seed.mod(5)],
+    val view = remember(v.id) { val seed = visualSeed(v.id); View(roomFor(v.landmark)?.takeIf { r -> r !in setOf(Room.WATERSIDE, Room.SHIP, Room.HARBOUR) || !Regex("weit weg|far from").containsMatchIn(v.landmark) }?.takeIf { it.ordinal >= Room.MARKET.ordinal && it != Room.DUNGEON } ?: listOf(Room.PLAZA, Room.GATEWAY, Room.MARKET, Room.WATERSIDE, Room.LOOKOUT)[seed.mod(5)],
         when (m) { Morality.SKRUPEL -> 0.1f; Morality.NEUTRAL -> 0.28f; Morality.SKRUPELLOS -> 0.9f }, if (m == Morality.SKRUPELLOS) Weather.FOG else Weather.CLEAR, "velthar", seed) }
     Surface(onOpen, modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Column {
         Box(Modifier.fillMaxWidth().height(132.dp)) { ScenePainting(view, Modifier.matchParentSize())

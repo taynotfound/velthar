@@ -59,7 +59,7 @@ import kotlin.random.Random
 enum class Room {
     HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER, COUNCIL,
     MARKET, WOODS, WATERSIDE, GARDEN, GATEWAY, PLAZA, CAMP, RUINS, STAGE, LOOKOUT,
-    CAVE, SHIP, DESERT, PASS,   // only adventures lead here
+    CAVE, SHIP, DESERT, PASS, HARBOUR, BRIDGE, ALLEY, GRAVEYARD, DUNGEON,   // only adventures lead here
 }
 
 /** The inside that belongs to a place: by what it is, and failing that by the model it is built from. */
@@ -657,6 +657,106 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
         for (i in 1..9) { val q = i / 10f; val x = (1 - q) * (1 - q) * a.x + 2 * q * (1 - q) * mid.x + q * q * b.x; val y = (1 - q) * (1 - q) * a.y + 2 * q * (1 - q) * mid.y + q * q * b.y; val wind = sin(clock * 3f + i) * u * 0.09f; poly(DYES[i % DYES.size], x - u * 0.15f, y, x + u * 0.17f, y, x + u * 0.17f + wind, y + u * 0.36f, x - u * 0.15f + wind, y + u * 0.36f) }
     }
 
+    /** Quay, crane and a ship at her ropes; the lighthouse turns out there. */
+    fun harbour() {
+        open(0.4f, hills = false); val quay = h - u * 2.4f; val rnd = Random(seed + 51)
+        for (i in 0..5) farHouse(w * (0.03f + i * 0.085f), u * 0.95f, u * (0.8f + (i % 3) * 0.3f), listOf(BRICK, Color(0xFF5E7184), Color(0xFF9A6A4A))[i % 3])
+        d.drawRect(Brush.verticalGradient(listOf(c(lerp(AQUA, sky, 0.5f)), c(lerp(AQUA, Color(0xFF1D4E70), 0.55f))), fl, quay), Offset(0f, fl - u * 0.1f), Size(w, quay - fl + u * 0.2f))
+        for (i in 0..13) { val x = rnd.nextFloat() * w; val y = fl + (quay - fl) * rnd.nextFloat(); val s = sin(clock * 1.1f + i) * u * 0.15f; d.drawLine(Color.White.copy(alpha = 0.22f * (1f - t * 0.5f)), Offset(x + s, y), Offset(x + s + u * (0.5f + (y - fl) / u * 0.2f), y), u * 0.045f, StrokeCap.Round) }
+        // The mole with its light.
+        val mx = w * 0.9f; poly(sh(STONEWORK, 0.18f), w * 0.72f, fl + u * 0.24f, w * 0.75f, fl - u * 0.08f, w, fl - u * 0.12f, w, fl + u * 0.24f); val lt = fl - u * 2.5f
+        for (i in 0..4) { val a = i / 5f; val b = (i + 1) / 5f; val half = { q: Float -> u * (0.26f + 0.16f * q) }; val y0 = lt + (fl - lt) * a; val y1 = lt + (fl - lt) * b; poly(if (i % 2 == 0) LINEN else DYES[0], mx - half(a), y0, mx + half(a), y0, mx + half(b), y1, mx - half(b), y1) }
+        rect(mx - u * 0.36f, lt - u * 0.08f, u * 0.72f, u * 0.1f, IRON); d.drawRect(lerp(Color(0xFFDCEFF5), FLAME, t), Offset(mx - u * 0.2f, lt - u * 0.46f), Size(u * 0.4f, u * 0.4f)); poly(DYES[0], mx - u * 0.32f, lt - u * 0.46f, mx, lt - u * 0.82f, mx + u * 0.32f, lt - u * 0.46f)
+        if (t > 0.4f) { val a = clock * 0.35f; val o = Offset(mx, lt - u * 0.26f); val far = cos(a) * w; if (abs(far) > w * 0.2f) d.drawPath(Path().apply { moveTo(o.x, o.y); lineTo(o.x + far, o.y - u * 0.9f); lineTo(o.x + far, o.y + u * 0.9f); close() }, Brush.horizontalGradient(listOf(FLAME.copy(alpha = 0.34f * t), Color.Transparent), o.x, o.x + far)); d.drawCircle(Brush.radialGradient(listOf(FLAME.copy(alpha = 0.6f * t), Color.Transparent), o, u * 1.1f), u * 1.1f, o) }
+        // The ship: hull, masts, furled sails, a row of lit windows.
+        val bob = sin(clock * 0.8f) * u * 0.05f; val sx = w * 0.56f; val wl = quay - u * 0.28f + bob; val hull = Color(0xFF6B4630); val dye = DYES[Math.floorMod(seed, DYES.size)]
+        for (mast in listOf(-0.95f to 3.7f, 0.55f to 4.3f)) { val x = sx + mast.first * u; val top = wl - u * mast.second; line(x, wl - u * 0.9f, x, top, u * 0.13f, TIMBER); for (q in listOf(0.28f, 0.58f)) { val y = top + u * mast.second * q; val half = u * (0.75f + q * 0.35f); line(x - half, y, x + half, y, u * 0.08f, TIMBER); for (k in -2..2) oval(x + k * half * 0.38f - half * 0.22f, y - u * 0.02f, half * 0.44f, u * 0.25f, LINEN) }
+            line(x, top, sx - u * 2.3f, wl - u * 1.0f, u * 0.02f, sh(STRAW, 0.45f)); line(x, top, sx + u * 2.3f, wl - u * 1.1f, u * 0.02f, sh(STRAW, 0.45f)); val fw = sin(clock * 2.4f + mast.first) * u * 0.08f; poly(dye, x, top, x + u * 0.55f, top + u * 0.12f + fw, x, top + u * 0.26f) }
+        d.drawPath(Path().apply { moveTo(sx - u * 2.5f, wl - u * 1.15f); quadraticTo(sx, wl - u * 0.62f, sx + u * 2.2f, wl - u * 1.35f); lineTo(sx + u * 2.6f, wl - u * 1.4f); quadraticTo(sx + u * 2.3f, wl - u * 0.1f, sx + u * 1.6f, wl); lineTo(sx - u * 1.8f, wl); quadraticTo(sx - u * 2.3f, wl - u * 0.3f, sx - u * 2.5f, wl - u * 1.15f); close() }, down(hull, wl - u * 1.3f, wl))
+        d.drawPath(Path().apply { moveTo(sx - u * 2.42f, wl - u * 0.92f); quadraticTo(sx, wl - u * 0.38f, sx + u * 2.46f, wl - u * 1.08f) }, c(GOLD), style = Stroke(u * 0.06f)); for (i in 0..4) { val x = sx - u * 1.5f + i * u * 0.75f; d.drawCircle(lerp(c(Color(0xFF2B2A33)), FLAME, (t - 0.2f).coerceIn(0f, 1f)), u * 0.09f, Offset(x, wl - u * (0.36f + abs(i - 2) * 0.05f))) }
+        line(sx - u * 2.4f, wl - u * 0.9f, w * 0.3f, quay + u * 0.1f, u * 0.045f, sh(STRAW, 0.3f))
+        // The quay.
+        d.drawRect(down(FLAGSTONE, quay, h), Offset(0f, quay), Size(w, h - quay)); rect(0f, quay - u * 0.08f, w, u * 0.24f, li(STONEWORK, 0.1f)); var x = u * 0.2f; while (x < w) { line(x, quay - u * 0.06f, x, quay + u * 0.14f, u * 0.03f, sh(STONEWORK, 0.3f)); x += u * 1.1f }
+        repeat(30) { val y = quay + u * 0.35f + rnd.nextFloat() * (h - quay - u * 0.3f); val k = 0.5f + (y - quay) / (h - quay) * 0.7f; oval(rnd.nextFloat() * w, y, u * 0.62f * k, u * 0.2f * k, if (it % 2 == 0) sh(FLAGSTONE, 0.1f) else li(FLAGSTONE, 0.07f)) }
+        for (q in listOf(0.3f, 0.7f)) { round(w * q - u * 0.15f, quay - u * 0.36f, u * 0.3f, u * 0.55f, u * 0.08f, IRON); round(w * q - u * 0.22f, quay - u * 0.44f, u * 0.44f, u * 0.16f, u * 0.07f, li(IRON, 0.12f)) }
+        // The crane with a bale on its hook.
+        val kx = w * 0.12f; val foot = quay + u * 0.75f; shadow(kx, foot, u * 1.0f); val load = sin(clock * 0.6f) * u * 0.12f; val tip = Offset(kx + u * 2.0f, foot - u * 4.1f); line(kx, foot, kx, foot - u * 3.3f, u * 0.3f, TIMBER); line(kx - u * 0.7f, foot, kx, foot - u * 1.3f, u * 0.16f, TIMBER); line(kx + u * 0.7f, foot, kx, foot - u * 1.3f, u * 0.16f, TIMBER)
+        line(kx - u * 0.8f, foot - u * 2.4f, tip.x, tip.y, u * 0.2f, OAK); line(kx, foot - u * 1.7f, kx + u * 1.05f, foot - u * 3.45f, u * 0.13f, OAK); line(tip.x, tip.y, tip.x + load, tip.y + u * 1.6f, u * 0.035f, sh(STRAW, 0.35f)); round(tip.x + load - u * 0.42f, tip.y + u * 1.6f, u * 0.84f, u * 0.6f, u * 0.16f, li(STRAW, 0.05f)); for (q in listOf(-0.16f, 0.16f)) line(tip.x + load + q * u, tip.y + u * 1.62f, tip.x + load + q * u, tip.y + u * 2.18f, u * 0.035f, TIMBER); round(kx - u * 1.15f, foot - u * 2.7f, u * 0.55f, u * 0.6f, u * 0.06f, STONEWORK)
+        crate(w * 0.86f, quay + u * 1.05f, u * 0.5f); crate(w * 0.92f, quay + u * 1.35f, u * 0.44f); keg(w * 0.79f, quay + u * 1.4f, u * 0.42f); for (i in 0..2) oval(w * 0.44f - u * (0.55f - i * 0.12f), quay + u * (1.1f - i * 0.09f), u * (1.1f - i * 0.24f), u * 0.32f, sh(STRAW, 0.1f + (i % 2) * 0.16f)); lamppost(w * 0.96f, quay + u * 0.6f)
+    }
+
+    /** An old bridge over a river that comes towards you. */
+    fun bridge() {
+        open(0.44f); for (i in 0..5) if (i !in 2..3) tree(w * (0.04f + i * 0.185f), fl + u * 0.35f, u * 0.75f, land.pines && i % 2 == 1)
+        val top = fl + u * 0.15f; val low = fl + u * 2.1f; val bank = h - u * 1.75f; val stone = lerp(STONEWORK, PLASTER, 0.2f); water(fl + u * 0.2f, bank + u * 0.3f); val rnd = Random(seed + 61)
+        fun deck(x: Float) = top - u * 0.7f * sin((x / w).coerceIn(0f, 1f) * 3.1416f)
+        val arches = listOf(0.17f to 0.11f, 0.5f to 0.155f, 0.83f to 0.11f); fun holes(p: Path) = arches.forEach { (q, r) -> val x = w * q; val a = w * r; val y = deck(x) + u * 0.62f; p.moveTo(x - a, low + u); p.lineTo(x - a, low - u * 0.4f); p.cubicTo(x - a, y, x + a, y, x + a, low - u * 0.4f); p.lineTo(x + a, low + u); p.close() }
+        val body = Path().apply { fillType = PathFillType.EvenOdd; moveTo(0f, low); lineTo(0f, deck(0f)); for (i in 1..20) lineTo(w * i / 20f, deck(w * i / 20f)); lineTo(w, low); close(); holes(this) }
+        d.clipPath(Path().apply { addRect(Rect(0f, 0f, w, low)) }) { d.drawPath(body, down(stone, top - u, low))
+            d.clipPath(body) { repeat(46) { round(rnd.nextFloat() * w, top - u * 0.7f + rnd.nextFloat() * (low - top + u * 0.7f), u * 0.62f, u * 0.28f, u * 0.07f, if (it % 3 == 0) li(stone, 0.1f) else sh(stone, 0.1f)) } } }
+        for ((q, r) in arches) { val x = w * q; val a = w * r; val y = deck(x) + u * 0.62f; d.drawPath(Path().apply { moveTo(x - a, low); lineTo(x - a, low - u * 0.4f); cubicTo(x - a, y, x + a, y, x + a, low - u * 0.4f); lineTo(x + a, low) }, c(sh(stone, 0.28f)), style = Stroke(u * 0.13f)); d.drawOval(Color.Black.copy(alpha = 0.16f), Offset(x - a, low - u * 0.12f), Size(a * 2, u * 0.5f)) }
+        for (i in 0..2) { val x = listOf(0.31f, 0.69f)[i.coerceAtMost(1)] * w; poly(sh(stone, 0.12f), x - u * 0.34f, low + u * 0.12f, x - u * 0.24f, deck(x) + u * 0.7f, x + u * 0.24f, deck(x) + u * 0.7f, x + u * 0.34f, low + u * 0.12f) }
+        d.drawPath(Path().apply { moveTo(0f, deck(0f) - u * 0.3f); for (i in 1..20) lineTo(w * i / 20f, deck(w * i / 20f) - u * 0.3f) }, c(li(stone, 0.16f)), style = Stroke(u * 0.18f)); d.drawPath(Path().apply { moveTo(0f, deck(0f)); for (i in 1..20) lineTo(w * i / 20f, deck(w * i / 20f)) }, c(sh(stone, 0.2f)), style = Stroke(u * 0.09f)); for (i in 0..24) { val x = w * (i + 0.5f) / 25f; line(x, deck(x), x, deck(x) - u * 0.28f, u * 0.12f, stone) }
+        for (q in listOf(0.31f, 0.69f)) { val x = w * q; val y = deck(x) - u * 0.3f; line(x, y, x, y - u * 0.95f, u * 0.08f, IRON); round(x - u * 0.14f, y - u * 1.35f, u * 0.28f, u * 0.4f, u * 0.07f, IRON); d.drawCircle(if (t > 0.3f) FLAME else c(li(LINEN)), u * 0.09f, Offset(x, y - u * 1.15f)); if (t > 0.3f) light(x, y - u * 1.15f, u * 1.9f) }
+        d.drawPath(Path().apply { moveTo(0f, bank - u * 0.5f); quadraticTo(w * 0.25f, bank - u * 0.1f, w * 0.48f, bank + u * 0.28f); quadraticTo(w * 0.75f, bank + u * 0.2f, w, bank - u * 0.35f); lineTo(w, h); lineTo(0f, h); close() }, down(land.near, bank - u * 0.5f, h)); reeds(w * 0.36f, bank + u * 0.25f); reeds(w * 0.62f, bank + u * 0.3f); log(w * 0.86f, h - u * 0.55f)
+        for (i in 0..16) { val x = rnd.nextFloat() * w; val y = bank + u * (0.45f + rnd.nextFloat() * 1.1f); line(x, y, x + u * 0.05f, y - u * 0.24f, u * 0.04f, land.tuft) }; for ((x, y) in listOf(0.12f to 0.5f, 0.18f to 0.62f, 0.52f to 0.75f)) { oval(w * x, bank + u * y, u * 0.6f, u * 0.3f, STONEWORK) }
+    }
+
+    /** A lane between tall houses: washing overhead, lanterns, a strip of sky. */
+    fun alley() {
+        open(0.6f, hills = false); val vx = w * 0.5f; val rnd = Random(seed + 71); val neon = land.glow.size > 1; val gap = w * 0.09f; val eave = fl - u * 2.3f
+        for (i in 0..2) farHouse(vx + (i - 1) * u * 1.3f, u * 1.2f, u * (1.1f + (i % 2) * 0.4f), listOf(BRICK, Color(0xFF5E7184), Color(0xFFC08A3E))[i])
+        d.drawRect(down(land.path, fl, h), Offset(0f, fl), Size(w, h - fl)); for (r in 0..6) { val q0 = (r / 7f) * (r / 7f); val y = fl + (h - fl) * q0; val k = 0.3f + q0 * 1.3f; for (i in 0..13) oval(w * (i + (r % 2) * 0.5f) / 13f - u * 0.4f, y, u * 0.72f * k, u * 0.24f * k, if ((i + r) % 3 == 0) li(land.path, 0.1f) else sh(land.path, 0.09f)) }
+        for (side in listOf(-1f, 1f)) { val edge = if (side < 0) 0f else w
+            /** A point on the row of houses: [q] 0 = right here, 1 = at the far end; [r] 0 = foot, 1 = eaves. */
+            fun at(q: Float, r: Float): Offset { val z = 1f - (1f - q) * (1f - q); val x = edge + (vx + side * gap - edge) * z; val foot = h - u * 0.7f + (fl - h + u * 0.7f) * z; val top = -u * 1.6f + (eave + u * 1.6f) * z; return Offset(x, foot + (top - foot) * r) }
+            fun face(q0: Float, q1: Float, r0: Float, r1: Float, color: Color) { val a = at(q0, r0); val b = at(q1, r0); val e = at(q1, r1); val f = at(q0, r1); poly(color, a.x, a.y, b.x, b.y, e.x, e.y, f.x, f.y) }
+            for (house in 0..2) { val q0 = house / 3f; val q1 = (house + 1) / 3f; val wall = listOf(PLASTER, Color(0xFFD9B98C), Color(0xFFC9A48E), Color(0xFFBFC2B4))[rnd.nextInt(4)].let { if (neon) lerp(it, Color(0xFF4A5068), 0.65f) else it }; val shade = if (side < 0) 0.26f else 0.1f
+                face(q0, q1, 0f, 1f, sh(wall, shade + house * 0.03f)); face(q0, q1, 0f, 0.13f, sh(STONEWORK, shade + 0.08f)); for (r in listOf(0.42f, 0.72f, 0.985f)) face(q0, q1, r, r + 0.022f, TIMBER); for (q in listOf(q0, q1 - 0.012f)) face(q, q + 0.014f, 0f, 1f, sh(TIMBER, 0.1f))
+                val m = (q0 + q1) / 2; if (rnd.nextBoolean()) face(m - 0.05f, m + 0.05f, 0.0f, 0.3f, DYES[rnd.nextInt(DYES.size)]) else face(m - 0.055f, m + 0.055f, 0.0f, 0.32f, sh(OAK, 0.12f)); face(m + 0.03f, m + 0.036f, 0.13f, 0.16f, GOLD)
+                for (r in listOf(0.5f, 0.79f)) for (q in listOf(m - 0.09f, m + 0.05f)) { face(q - 0.008f, q + 0.058f, r - 0.012f, r + 0.142f, TIMBER); val lit = t > 0.35f && rnd.nextInt(3) != 0; val a = at(q, r); val b = at(q + 0.05f, r); val e = at(q + 0.05f, r + 0.13f); val f = at(q, r + 0.13f); d.drawPath(Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(e.x, e.y); lineTo(f.x, f.y); close() }, if (lit) land.glow[rnd.nextInt(land.glow.size)].copy(alpha = 0.55f + 0.45f * t) else c(Color(0xFF56707E))) }
+                val sign = at(q0 + 0.05f, 0.4f); val sw = u * (0.95f - house * 0.28f); val col = if (neon) land.glow[(house + (if (side < 0) 0 else 2)) % land.glow.size] else DYES[(house + seed.mod(5) + (if (side < 0) 0 else 2)) % DYES.size]; line(sign.x, sign.y, sign.x - side * sw, sign.y, u * 0.06f, IRON); val left = if (side < 0) sign.x + sw * 0.2f else sign.x - sw
+                if (neon) { d.drawRoundRect(col, Offset(left, sign.y + u * 0.06f), Size(sw * 0.8f, sw * 0.62f), CornerRadius(u * 0.08f), style = Stroke(u * 0.07f)); d.drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.3f + 0.25f * t), Color.Transparent), Offset(left + sw * 0.4f, sign.y + sw * 0.4f), sw * 1.7f), sw * 1.7f, Offset(left + sw * 0.4f, sign.y + sw * 0.4f)) } else { round(left, sign.y + u * 0.06f, sw * 0.8f, sw * 0.62f, u * 0.08f, col); dot(left + sw * 0.4f, sign.y + u * 0.06f + sw * 0.31f, sw * 0.17f, GOLD) } }
+            val lamp = at(0.4f, 0.36f); line(lamp.x, lamp.y, lamp.x - side * u * 0.4f, lamp.y, u * 0.06f, IRON); d.drawCircle(FLAME, u * 0.14f, Offset(lamp.x - side * u * 0.45f, lamp.y + u * 0.1f)); light(lamp.x - side * u * 0.45f, lamp.y + u * 0.1f, u * 2.6f, 1.3f) }
+        for ((y, k) in listOf(u * 1.5f to 1f, u * 2.9f to 0.55f)) { val a = Offset(vx - w * (0.13f + 0.13f * k), y); val b = Offset(vx + w * (0.13f + 0.13f * k), y + u * 0.15f); d.drawPath(Path().apply { moveTo(a.x, a.y); quadraticTo(vx, y + u * 0.7f * k, b.x, b.y) }, c(sh(LINEN, 0.35f)), style = Stroke(u * 0.03f))
+            for (i in 1..5) { val q = i / 6f; val x = a.x + (b.x - a.x) * q; val yy = y + u * 0.7f * k * 2 * q * (1 - q) + u * 0.1f * q; val wind = sin(clock * 1.4f + i) * u * 0.08f; val cw = u * (if (i % 2 == 0) 0.62f else 0.42f) * k; val ch = u * (if (i % 2 == 0) 0.62f else 0.85f) * k; poly(if (i % 2 == 0) LINEN else DYES[(i + seed.mod(5)) % DYES.size], x - cw / 2, yy, x + cw / 2, yy, x + cw / 2 + wind, yy + ch, x - cw / 2 + wind, yy + ch) } }
+        keg(w * 0.24f, h - u * 1.1f, u * 0.45f); crate(w * 0.31f, h - u * 1.3f, u * 0.38f); cat(w * 0.72f, h - u * 1.25f)
+    }
+
+    /** Old stones, bare trees, mist that will not lift. */
+    fun graveyard() {
+        open(0.55f); val rnd = Random(seed + 81); val dead = Color(0xFF4B3E3A)
+        // A chapel nobody uses, on the rise.
+        val cx = w * 0.72f; val wall = lerp(STONEWORK, sky, 0.22f); oval(cx - u * 3.4f, fl - u * 0.55f, u * 6.8f, u * 1.7f, lerp(land.near, sky, 0.12f)); rect(cx - u * 0.9f, fl - u * 2.1f, u * 1.9f, u * 1.8f, wall); poly(sh(DYES[1], 0.35f), cx - u * 1.1f, fl - u * 2.05f, cx - u * 0.7f, fl - u * 2.95f, cx + u * 0.85f, fl - u * 2.95f, cx + u * 1.2f, fl - u * 2.05f); rect(cx + u * 0.75f, fl - u * 3.3f, u * 0.8f, u * 3.0f, sh(wall, 0.1f)); poly(sh(DYES[1], 0.42f), cx + u * 0.62f, fl - u * 3.25f, cx + u * 1.15f, fl - u * 4.6f, cx + u * 1.68f, fl - u * 3.25f)
+        for (x in listOf(cx - u * 0.45f, cx + u * 0.25f, cx + u * 1.15f)) d.drawPath(Path().apply { val y = fl - u * (if (x > cx + u) 2.6f else 1.2f); moveTo(x - u * 0.13f, y + u * 0.45f); lineTo(x - u * 0.13f, y); quadraticTo(x, y - u * 0.3f, x + u * 0.13f, y); lineTo(x + u * 0.13f, y + u * 0.45f); close() }, lerp(c(Color(0xFF39434F)), LAMP, if (t > 0.4f) 0.75f else 0f))
+        fun bare(x: Float, by: Float, k: Float) { fun twig(p: Offset, a: Float, len: Float, lw: Float, deep: Int) { val e = Offset(p.x + cos(a) * len, p.y + sin(a) * len); line(p.x, p.y, e.x, e.y, lw, dead); if (deep > 0) { twig(e, a - 0.45f - rnd.nextFloat() * 0.3f, len * 0.7f, lw * 0.62f, deep - 1); twig(e, a + 0.35f + rnd.nextFloat() * 0.35f, len * 0.72f, lw * 0.62f, deep - 1) } }; shadow(x, by, k * 0.8f); twig(Offset(x, by), -1.62f, k * 1.05f, k * 0.24f, 4) }
+        bare(w * 0.1f, fl + u * 1.1f, u * 1.25f); bare(w * 0.93f, fl + u * 0.9f, u * 1.0f)
+        lane(w * 0.47f, u * 0.25f, u * 1.7f)
+        // The fence, and a gate that stands open.
+        for (i in 0..34) { val x = w * i / 34f; if (abs(x - w * 0.47f) < u * 0.75f) continue; line(x, fl + u * 0.5f, x, fl - u * 0.38f, u * 0.045f, IRON); poly(IRON, x - u * 0.06f, fl - u * 0.36f, x, fl - u * 0.54f, x + u * 0.06f, fl - u * 0.36f) }; for (y in listOf(-0.2f, 0.32f)) { line(0f, fl + u * y, w * 0.47f - u * 0.75f, fl + u * y, u * 0.05f, IRON); line(w * 0.47f + u * 0.75f, fl + u * y, w, fl + u * y, u * 0.05f, IRON) }; for (s in listOf(-1f, 1f)) { rect(w * 0.47f + s * u * 0.82f - u * 0.17f, fl - u * 0.9f, u * 0.34f, u * 1.5f, STONEWORK); dot(w * 0.47f + s * u * 0.82f, fl - u * 1.02f, u * 0.17f, li(STONEWORK, 0.1f)) }
+        fun stone(x: Float, by: Float, k: Float, form: Int) { val col = lerp(STONEWORK, Color(0xFF7F8B86), rnd.nextFloat() * 0.6f); val lean = (rnd.nextFloat() - 0.5f) * 0.24f * k; shadow(x, by, k * 0.62f); oval(x - k * 0.55f, by - k * 0.08f, k * 1.1f, k * 0.26f, sh(land.near, 0.2f))
+            if (form == 0) d.drawPath(Path().apply { moveTo(x - k * 0.36f, by); lineTo(x - k * 0.36f + lean, by - k * 0.75f); quadraticTo(x - k * 0.3f + lean, by - k * 1.15f, x + lean, by - k * 1.15f); quadraticTo(x + k * 0.36f + lean, by - k * 1.15f, x + k * 0.36f + lean, by - k * 0.75f); lineTo(x + k * 0.36f, by); close() }, across(col, x - k * 0.4f, x + k * 0.4f))
+            else if (form == 1) { poly(col, x - k * 0.26f, by, x - k * 0.15f + lean, by - k * 1.3f, x + lean, by - k * 1.5f, x + k * 0.15f + lean, by - k * 1.3f, x + k * 0.26f, by); poly(sh(col, 0.22f), x + lean, by - k * 1.5f, x + k * 0.15f + lean, by - k * 1.3f, x + k * 0.26f, by, x + k * 0.05f, by) } else { rect(x - k * 0.5f, by - k * 0.42f, k, k * 0.42f, col); rect(x - k * 0.58f, by - k * 0.52f, k * 1.16f, k * 0.14f, li(col, 0.1f)) }
+            if (form == 0) for (i in 0..2) line(x - k * 0.18f + lean, by - k * (0.82f - i * 0.16f), x + k * (0.18f - i * 0.05f) + lean, by - k * (0.82f - i * 0.16f), u * 0.035f, sh(col, 0.32f)); for (i in 0..2) line(x - k * 0.4f + i * k * 0.35f, by + k * 0.06f, x - k * 0.36f + i * k * 0.35f, by - k * 0.16f, u * 0.04f, land.tuft) }
+        for ((i, s) in listOf(Triple(0.2f, 1.1f, 0.6f), Triple(0.32f, 1.0f, 0.55f), Triple(0.63f, 1.05f, 0.6f), Triple(0.78f, 1.15f, 0.62f), Triple(0.88f, 1.7f, 0.8f), Triple(0.1f, 2.1f, 0.95f), Triple(0.28f, 2.2f, 0.95f), Triple(0.71f, 2.2f, 1.0f)).withIndex()) stone(w * s.first, fl + u * s.second, u * s.third, (i * 2 + seed.mod(3)) % 3)
+        for ((x, y) in listOf(0.3f to 2.45f, 0.325f to 2.5f, 0.74f to 2.5f)) { val o = Offset(w * x, fl + u * y); round(o.x - u * 0.07f, o.y - u * 0.24f, u * 0.14f, u * 0.26f, u * 0.04f, DYES[0]); d.drawCircle(FLAME, u * 0.07f, Offset(o.x, o.y - u * 0.3f)); light(o.x, o.y - u * 0.3f, u * 1.3f) }   // somebody remembers
+        val rx = w * 0.71f; val ry = fl + u * 1.12f; oval(rx - u * 0.05f, ry - u * 0.3f, u * 0.5f, u * 0.24f, RAVEN); dot(rx, ry - u * 0.3f, u * 0.12f, RAVEN); poly(STRAW, rx - u * 0.1f, ry - u * 0.34f, rx - u * 0.27f, ry - u * 0.27f, rx - u * 0.09f, ry - u * 0.25f)
+        for (i in 0..5) { val x = ((i * 0.21f + clock * 0.007f) % 1.3f - 0.15f) * w; val o = Offset(x, fl + u * (0.5f + (i % 3) * 0.7f)); d.drawOval(Brush.radialGradient(listOf(lerp(Color.White, Color(0xFF8FA3C8), t).copy(alpha = 0.3f), Color.Transparent), o, u * 2.6f), Offset(o.x - u * 2.6f, o.y - u * 0.4f), Size(u * 5.2f, u * 0.8f)) }
+    }
+
+    /** Below the castle: a cell, chains, a slit of daylight. */
+    fun dungeon() {
+        walls(Color(0xFF6E6A70), Color(0xFF5F5A5E), posts = false, stone = true); d.drawRect(Brush.verticalGradient(listOf(Color(0xFF0E0A14).copy(alpha = 0.5f), Color(0xFF0E0A14).copy(alpha = 0.18f))))
+        val wx = w * 0.4f; val wy = u * 1.0f; panes += Rect(wx - u * 0.6f, wy, wx + u * 0.6f, wy + u * 0.9f); rect(wx - u * 0.78f, wy - u * 0.18f, u * 1.56f, u * 1.26f, sh(STONEWORK, 0.35f)); d.drawRect(lerp(Color(0xFFDDEBF0), Color(0xFF2A3A62), t), Offset(wx - u * 0.6f, wy), Size(u * 1.2f, u * 0.9f)); for (i in 0..3) line(wx - u * 0.45f + i * u * 0.3f, wy, wx - u * 0.45f + i * u * 0.3f, wy + u * 0.9f, u * 0.08f, IRON)
+        // The cell.
+        val l = w * 0.62f; val r = w * 0.97f; d.drawRect(Brush.verticalGradient(listOf(Color(0xFF120E16), Color(0xFF241E26))), Offset(l, u * 0.9f), Size(r - l, fl + u * 0.1f - u * 0.9f)); round(l + u * 0.5f, fl - u * 0.55f, u * 2.2f, u * 0.5f, u * 0.15f, sh(STRAW, 0.35f)); for (y in listOf(u * 0.85f, fl - u * 1.9f, fl)) line(l, y, r, y, u * 0.14f, li(IRON, 0.1f)); var x = l; while (x <= r + 1f) { line(x, u * 0.85f, x, fl + u * 0.02f, u * 0.1f, li(IRON, 0.14f)); x += u * 0.42f }; round(l + u * 1.52f, fl - u * 2.15f, u * 0.44f, u * 0.5f, u * 0.06f, li(IRON, 0.2f)); dot(l + u * 1.74f, fl - u * 1.92f, u * 0.07f, SOOT)
+        // Chains on the wall; nobody hangs in them.
+        for ((q, n) in listOf(0.2f to 6, 0.265f to 8)) { dot(w * q, u * 1.7f, u * 0.13f, IRON); for (i in 0 until n) d.drawOval(c(li(IRON, 0.12f)), Offset(w * q - u * (if (i % 2 == 0) 0.09f else 0.04f) + sin(clock * 0.7f + q * 9) * i * u * 0.012f, u * (1.75f + i * 0.24f)), Size(u * (if (i % 2 == 0) 0.18f else 0.08f), u * 0.3f), style = Stroke(u * 0.055f)); d.drawCircle(c(li(IRON, 0.16f)), u * 0.2f, Offset(w * q + sin(clock * 0.7f + q * 9) * n * u * 0.012f, u * (1.92f + n * 0.24f)), style = Stroke(u * 0.08f)) }
+        torch(w * 0.09f, u * 2.2f); torch(w * 0.55f, u * 2.2f); for (i in 0..9) line(w * 0.12f + i * u * 0.26f, fl + u * 0.75f + (i % 3) * u * 0.12f, w * 0.12f + i * u * 0.26f + u * 0.5f, fl + u * 0.62f + (i % 4) * u * 0.12f, u * 0.05f, STRAW)
+        poly(OAK, w * 0.42f - u * 0.36f, fl + u * 0.6f, w * 0.42f + u * 0.36f, fl + u * 0.6f, w * 0.42f + u * 0.28f, fl + u * 1.2f, w * 0.42f - u * 0.28f, fl + u * 1.2f); line(w * 0.42f - u * 0.34f, fl + u * 0.76f, w * 0.42f + u * 0.34f, fl + u * 0.76f, u * 0.05f, IRON); bench(w * 0.24f, u * 2.2f, fl + u * 0.5f)
+        val rx = w * ((0.3f + clock * 0.02f) % 1.2f - 0.1f); oval(rx, h - u * 0.75f, u * 0.44f, u * 0.2f, Color(0xFF3A3436)); dot(rx + u * 0.42f, h - u * 0.66f, u * 0.09f, Color(0xFF3A3436)); line(rx, h - u * 0.64f, rx - u * 0.4f, h - u * 0.6f + sin(clock * 6f) * u * 0.04f, u * 0.03f, Color(0xFF6B5350))   // a rat with places to be
+    }
+
     /** A way that leads off into the distance. */
     fun lane(x: Float, far: Float, near: Float) = poly(land.path, x - far, fl, x + far, fl, x + near, h, x - near, h)
     fun farHouse(x: Float, hw: Float, hh: Float, tiles: Color) {
@@ -979,6 +1079,11 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
             Room.SHIP -> ship()
             Room.DESERT -> desert()
             Room.PASS -> pass()
+            Room.HARBOUR -> harbour()
+            Room.BRIDGE -> bridge()
+            Room.ALLEY -> alley()
+            Room.GRAVEYARD -> graveyard()
+            Room.DUNGEON -> dungeon()
             Room.STAGE -> {
                 open(0.6f)
                 rect(u * 0.6f, fl - u * 4.4f, w - u * 1.2f, u * 4.6f, Color(0xFF3B2F3A))                                   // the back cloth

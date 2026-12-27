@@ -10,6 +10,30 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.29.0", tr("Hinein in die Stadt", "Into the town"),
+            tr("Bisher hast du über Dörfer und Städte gelesen. Jetzt läufst du hinein: zu Fuß, in 3D, mit Begleitung, und alle Erwachsenen dort haben etwas zu sagen.", "So far you read about villages and cities. Now you walk in: on foot, in 3D, with company, and every grown-up there has something to say."),
+            listOf(
+                Section(tr("🏘️ Dörfer und Städte", "🏘️ Villages and cities"), listOf(
+                    tr("Im Rathaus hängt die Karte. Tippe auf ein Dorf oder eine Stadt, geh in die Häuser und lern Leute kennen. Umsehen kostet nichts.", "The map hangs in the town hall. Tap a village or a city, step into the houses and meet people. Looking around is free."),
+                    tr("Ein Knopf wechselt in die dritte Person: Daumen zum Laufen, Finger zum Umsehen. Mit Licht, Nebel, Spiegelungen und dem Wetter der Jahreszeit.", "One button switches to third person: a thumb to walk, a finger to look around. With light, mist, reflections and the weather of the season."),
+                    tr("Händler verkaufen dir ihre Waren für Münzen. Und die 3D-Welt gibt es auch als Anime, Pixel-Art oder Spielzeug.", "Traders sell you their goods for coins. And the 3D world also comes as anime, pixel art or toys."))),
+                Section(tr("💬 Reden und Abenteuer", "💬 Talk and adventure"), listOf(
+                    tr("Wer Hilfe braucht, hat ein ganzes Textabenteuer für dich, oder einen kleinen Auftrag zu Fuß gegen Münzen.", "Whoever needs help has a whole text adventure for you, or a small errand on foot for coins."),
+                    tr("Nimm jemanden mit: Die Figur läuft neben dir her, sagt ihre Meinung zum Ort und spielt in den Szenen mit.", "Take someone along: they walk beside you, say what they think of the place and take part in the scenes."),
+                    tr("Die Leute vergessen dich nicht. Wer in deinem Abenteuer vorkam, begrüßt dich danach entsprechend.", "People don't forget you. Whoever appeared in your adventure greets you accordingly."),
+                    tr("Geschichten schreibt jetzt meist ein stärkerer Erzähler. Gesprochenes ist farbig, und dein Gegenüber steht mit im Bild.", "Stories are now mostly written by a stronger narrator. Spoken words are coloured, and whoever you talk to stands in the picture."))),
+                Section(tr("📷 Fotos, Sticker, Zeitung", "📷 Photos, stickers, paper"), listOf(
+                    tr("Zeig deinen Begleitern im Chat ein Foto. Sie sehen es sich an und haben eine Meinung dazu.", "Show your companions a photo in the chat. They look at it and have an opinion."),
+                    tr("Zufällige Sticker für Galerie, WhatsApp und Telegram. Was du erlebst, wird von selbst zum Sticker.", "Random stickers for your gallery, WhatsApp and Telegram. What you live through becomes a sticker by itself."),
+                    tr("Der Velthar-Bote macht aus dem Klatsch deiner Stadt eine richtige Zeitung. Keine Teekanne ist sicher.", "The Velthar Courier turns your town's gossip into a proper paper. No teapot is safe."))),
+            ),
+            listOf(
+                tr("Die 3D-Ansicht ist neu und braucht ein halbwegs aktuelles Handy. Ruckelt es, führt der Kartenknopf oben jederzeit zurück zur Karte.", "The 3D view is new and needs a reasonably recent phone. If it stutters, the map button at the top always takes you back to the map."),
+                tr("Fotos aus dem Chat gehen verschlüsselt über den Velthar-Server zu Claude (Anthropic) und werden nur dort angesehen.", "Photos from the chat go encrypted through the Velthar server to Claude (Anthropic) and are only looked at there."),
+                tr("Chats, Münzen und Spielstände bleiben.", "Chats, coins and saves stay as they are."),
+            ),
+        ),
+        Entry(
             "0.28.2", tr("Eine Juna reicht", "One Juna is enough"),
             tr("Dieses Feedback war ein Fest zu lesen, danke dafür! Vor allem die Stelle, an der es plötzlich drei Junas gab und du eine davon warst. Wir haben nachgezählt und aufgeräumt.",
                 "This feedback was a joy to read, thank you! Especially the part where there were suddenly three Junas and you were one of them. We did a headcount and tidied up."),

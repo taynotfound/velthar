@@ -796,3 +796,21 @@ test('town: where players stand, companion at their side, staff voice, slow mode
   const reset = (await call('POST', '/v1/admin/mp/accounts/towna/reset', {}, OWN)).json;
   assert.deepEqual([reset.name, reset.buddy, reset.emoji], ['towna', null, '']);
 });
+
+test('recommending: a new player names who sent them, once per phone, never themselves', async () => {
+  const dev = n => ({ 'Content-Type': 'application/json', 'X-Velthar-Device': 'recommend-phone-000' + n });
+  const join = async (handle, n) => { const r = await call('POST', '/v1/mp/account', { handle }, dev(n)); assert.equal(r.status, 201); return { ...dev(n), 'X-Velthar-Account': r.json.token }; };
+  const old = await join('rec_old', 1), neu = await join('rec_new', 2), twin = await join('rec_twin', 1), again = await join('rec_again', 2);
+  const say = (h, handle) => call('POST', '/v1/mp/me/recommended', { handle }, h);
+  assert.equal((await call('GET', '/v1/mp/me', null, neu)).json.canRefer, true);
+  assert.equal((await say(neu, 'nobody_here')).status, 404);
+  assert.equal((await say(neu, 'rec_new')).status, 422);
+  assert.equal((await say(twin, 'rec_old')).status, 422);      // same phone
+  assert.equal((await say(neu, '@Rec_Old')).status, 200);
+  assert.equal((await say(neu, 'rec_twin')).status, 409);      // only once
+  assert.equal((await say(again, 'rec_old')).status, 409);     // this phone has counted already
+  assert.equal((await say(old, 'rec_new')).status, 422);       // not back and forth
+  assert.equal((await call('GET', '/v1/mp/me', null, old)).json.recommended, 1);
+  const r = await call('GET', '/v1/mp/me', null, neu); assert.equal(r.json.recommendedBy, 'rec_old'); assert.equal(r.json.canRefer, false);
+  const get = await fetch(base + '/get', { redirect: 'manual' }); assert.equal(get.status, 302); assert.match(get.headers.get('location'), /^\/v1\/app\/apk\/v/);
+});

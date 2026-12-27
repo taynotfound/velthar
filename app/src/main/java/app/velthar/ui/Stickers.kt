@@ -95,14 +95,17 @@ fun StickerScreen(vm: AppViewModel, back: () -> Unit) {
                 }
             } else {
                 if (packs.size > 1) wide("packs") { Row(Modifier.horizontalScrollable(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { packs.forEach { p -> FilterChip(p.id == pack.id, { chosen = p.id }, label = { Text(p.name) }) } } }
+                if (pack.album) wide("album") { Text(tr("Was du erlebst, kommt von selbst hier hinein.", "What you experience goes in here by itself."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(pack.stickers, key = { pack.id + it.file }) { s -> StickerTile(vm, pack, s, Modifier.clickable(onClickLabel = tr("Sticker öffnen", "Open sticker")) { open = s }) }
                 wide("send") {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SendTo(Icons.Default.Image, tr("Galerie", "Gallery")) { gallery(pack) }; SendTo(Icons.Default.Forum, "WhatsApp") { whatsApp(pack) }; SendTo(Icons.AutoMirrored.Filled.Send, "Telegram") { telegram(pack) }; SendTo(Icons.Default.Share, tr("Andere", "Others")) { share(pack) }
+                        SendTo(Icons.Default.Image, tr("Galerie", "Gallery")) { gallery(pack) }; if (pack.full) { SendTo(Icons.Default.Forum, "WhatsApp") { whatsApp(pack) }; SendTo(Icons.AutoMirrored.Filled.Send, "Telegram") { telegram(pack) } }; SendTo(Icons.Default.Share, tr("Andere", "Others")) { share(pack) }
                     }
+                    if (!pack.full) Text(tr("Für WhatsApp und Telegram braucht das Album mindestens drei Sticker.", "WhatsApp and Telegram need at least three stickers in the album."), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
             wide("options") {
+                SwitchRow(tr("Erlebtes als Sticker festhalten", "Keep experiences as stickers"), vm.data.settings.keepMemories) { v -> vm.updateSettings { it.copy(keepMemories = v) } }
                 SectionTitle(tr("Der nächste Wurf", "The next roll"))
                 Row(Modifier.horizontalScrollable(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { StickerKind.entries.filter { it != StickerKind.PORTRAITS || hasPortraits }.forEach { k -> FilterChip(k.name in kinds, { kinds = if (k.name in kinds) kinds - k.name else kinds + k.name }, label = { Text(k.label) }) } }
                 ChoiceGroup(listOf(6, 9, 15, 30).map { it to "$it" }, count, { count = it }, Modifier.padding(top = 6.dp))

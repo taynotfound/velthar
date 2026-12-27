@@ -17,6 +17,9 @@ import kotlin.math.sqrt
 object Mat {
     const val PLAIN = 0f; const val TILES = 1f; const val PLASTER = 2f; const val STONE = 3f; const val PLANKS = 4f; const val GRASS = 5f; const val COBBLE = 6f
     const val LIT = 7f; const val GLASS = 8f; const val LEAF = 9f; const val WATER = 10f; const val GLOW = 11f; const val ROCK = 12f; const val THATCH = 13f
+    const val GOLD = 14f; const val IRON = 15f
+    /** A single leaf or twig, uv from -1 to 1. */
+    const val TWIG = 16f; const val TIMBER = 17f
     const val CLOTH = 20f; const val HAIR = 21f; const val SKIN = 22f; const val CLOTH_DARK = 23f
 }
 
@@ -41,7 +44,12 @@ class Mesh {
         ox = keep[0]; oy = keep[1]; oz = keep[2]; co = keep[3]; si = keep[4]; sc = keep[5]
     }
 
-    private fun put(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, c: Color, u: Float, v: Float, mat: Float) {
+    // Gilding, iron and bare timber are known by their colour, so nothing that is built has to say so.
+    private var lastColour = Color.Unspecified; private var lastMat = 0f
+    private fun known(c: Color): Float { if (c != lastColour) { lastColour = c; lastMat = METALS[c] ?: 0f }; return lastMat }
+
+    private fun put(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, c: Color, u: Float, v: Float, mat0: Float) {
+        val mat = if (mat0 == Mat.PLAIN) known(c) else mat0
         if (size + STRIDE > data.size) data = data.copyOf(data.size * 2)
         val d = data; var i = size
         d[i++] = ox + (co * x + si * z) * sc; d[i++] = oy + y * sc; d[i++] = oz + (-si * x + co * z) * sc
@@ -103,7 +111,21 @@ class Mesh {
         for (f in ICO.indices step 3) {
             val t = Array(3) { i -> val v = ICO[f + i]; val h = 1f + (hash(v[0] * 7.1f + v[1] * 13.7f + v[2] * 5.3f + seed * 0.731f) - 0.5f) * 2f * rough; p3(x + v[0] * r * h, y + v[1] * r * h * flat, z + v[2] * r * h) }
             val shade = (hash(f * 0.37f + seed) - 0.5f) * 0.12f + ICO[f][1] * 0.1f
-            tri(t[0], t[1], t[2], if (shade > 0) pale(c, shade) else dark(c, -shade), mat, floatArrayOf(x, z), floatArrayOf(x, z), floatArrayOf(x, z))
+            val k = if (shade > 0) pale(c, shade) else dark(c, -shade)
+            // Leaves catch the light like one soft crown, stones keep their edges.
+            if (mat == Mat.LEAF) for (p in t) { var nx = p[0] - x; var ny = (p[1] - y) / flat + r * 0.25f; var nz = p[2] - z; val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f); nx /= l; ny /= l; nz /= l; put(p[0], p[1], p[2], nx, ny, nz, dark(k, 0.18f), x, z, mat) }
+            else tri(t[0], t[1], t[2], k, mat, floatArrayOf(x, z), floatArrayOf(x, z), floatArrayOf(x, z))
+        }
+    }
+    /** [n] bunches of leaves on the skin of a [lump], so that its outline is a tree's and not a stone's. */
+    fun twigs(x: Float, y: Float, z: Float, r: Float, c: Color, seed: Int, n: Int, size: Float = 0.3f, flat: Float = 1f) {
+        for (i in 0 until n) {
+            val h = 1f - 1.75f * (i + 0.5f) / n; val a = i * 2.39996f + seed; val q = sqrt(1f - h * h); val nx = sin(a) * q; val nz = cos(a) * q; val far = r * (0.98f + 0.12f * hash(i * 1.7f + seed))
+            val px = x + nx * far; val py = y + h * far * flat; val pz = z + nz * far; val s = size * (0.7f + 0.6f * hash(i * 3.1f + seed)); val t = hash(i * 5.3f + seed) * TAU
+            // Two axes across the direction outwards, tilted a little, turned by chance.
+            val l = sqrt(nx * nx + nz * nz).coerceAtLeast(1e-3f); val ux = nz / l; val uz = -nx / l; val vx = -h * nx / l; val vz = -h * nz / l; val vy = l; val lean = 0.5f * (hash(i * 2.3f + seed) - 0.3f); val co = cos(t); val si = sin(t)
+            fun p(u: Float, v: Float) { val e = (co * u - si * v) * s; val f = (si * u + co * v) * s; put(px + ux * e + vx * f + nx * f * lean, py + vy * f + h * f * lean, pz + uz * e + vz * f + nz * f * lean, nx, h * 0.8f + 0.2f, nz, if (hash(i * 7.7f + seed) > 0.5f) pale(c, 0.1f) else c, u, v, Mat.TWIG) }
+            p(-1f, -1f); p(1f, -1f); p(1f, 1f); p(-1f, -1f); p(1f, 1f); p(-1f, 1f)
         }
     }
 
@@ -114,6 +136,7 @@ class Mesh {
 
     companion object {
         const val STRIDE = 12
+        private val METALS = buildMap { put(GILT, Mat.GOLD); put(IRON, Mat.IRON); for (w in listOf(OAK, BOARD)) { put(w, Mat.TIMBER); for (k in 4..40) { put(pale(w, k / 100f), Mat.TIMBER); put(dark(w, k / 100f), Mat.TIMBER) } } }
         val TAU = (2 * PI).toFloat()
         private val ZERO = floatArrayOf(0f, 0f)
         fun p3(x: Float, y: Float, z: Float) = floatArrayOf(x, y, z)

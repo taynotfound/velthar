@@ -65,7 +65,7 @@ internal var streetStandIn: (@Composable (Ground, Frame?) -> Unit)? = null
  */
 @Composable
 internal fun StreetScreen(
-    sites: List<Site>, roads: List<Pair<Offset, Offset>>, figures: List<Figure>, world: String, walker: Walker, walls: Rect?, modifier: Modifier = Modifier,
+    sites: List<Site>, roads: List<Pair<Offset, Offset>>, figures: List<Figure>, world: String, walker: Walker, walls: Rect?, modifier: Modifier = Modifier, skin: Skin = Skin.REAL,
     onSite: (Site) -> Unit, onFigure: (Figure) -> Unit,
 ) {
     // A new house or a light that goes on means a new town; people alone do not.
@@ -76,23 +76,24 @@ internal fun StreetScreen(
             else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
         }
     }
-    ThirdPerson(street, sites, figures, walker, modifier, onSite, onFigure)
+    ThirdPerson(street, sites, figures, walker, modifier, skin, onSite, onFigure)
 }
 
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
-internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit) {
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit) {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things) {
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards")); Street(r).also { s ->
             if (was == null) s.enter((r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
-    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
+    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
 }
 
 @Composable
-private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit) {
+private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit) {
+    val look by rememberUpdatedState(skin)
     val cs = MaterialTheme.colorScheme
     val night = rememberUpdatedState(rememberNight())
     var tags by remember { mutableStateOf(emptyList<Tag>()) }
@@ -115,7 +116,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             renderer.town = s.town; var last = 0L; var n = 0
             while (true) withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceIn(0f, 0.05f); last = now
-                s.step(dt, walker.stick); walker.at = s.onMap(); walker.yaw = s.yaw; walker.moving = false
+                s.skin = look; s.step(dt, walker.stick); walker.at = s.onMap(); walker.yaw = s.yaw; walker.moving = false
                 renderer.frame = s.frame(wide / high, night.value); view?.requestRender(); if (standIn != null) drawn++
                 if (n++ % 2 == 0) tags = s.tags()
                 if (n % 8 == 0) { talk = s.nearPerson(); door = s.nearSite() }
@@ -174,11 +175,11 @@ private fun StreetSurface(renderer: StreetRenderer, modifier: Modifier, onView: 
     }
 }
 
-/** Four samples per pixel if the phone has them, else none. */
+/** A plain window: smooth edges are made in a picture of our own ([StreetRenderer]). */
 private class Smooth : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
-        for (samples in listOf(4, 2, 0)) for (depth in listOf(24, 16)) {
-            val want = intArrayOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_DEPTH_SIZE, depth, EGL10.EGL_RENDERABLE_TYPE, 0x40, EGL10.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0, EGL10.EGL_SAMPLES, samples, EGL10.EGL_NONE)
+        for (depth in listOf(24, 16)) {
+            val want = intArrayOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_DEPTH_SIZE, depth, EGL10.EGL_RENDERABLE_TYPE, 0x40, EGL10.EGL_NONE)
             val n = IntArray(1); val got = arrayOfNulls<EGLConfig>(1)
             if (egl.eglChooseConfig(display, want, got, 1, n) && n[0] > 0) got[0]?.let { return it }
         }
@@ -186,46 +187,126 @@ private class Smooth : GLSurfaceView.EGLConfigChooser {
     }
 }
 
-/** Draws a [Frame]: the shadows first, then the town and its people, the sky where nothing is, and at last light and smoke. */
+/**
+ * Draws a [Frame]: the shadows, the world in the mirror, the world itself with more light than a screen can show, the sky where
+ * nothing is, light and smoke; then the mist, the glow, and at last the picture. Phones that cannot keep light in a picture get
+ * the world directly, slow ones fewer pixels and in the end no mirror and no mist ([ease]).
+ */
 internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Renderer {
     @Volatile var town: Ground? = null
     @Volatile var frame: Frame? = null
     private class Shape(val vao: Int, val buffer: Int, val count: Int)
     private class Program(val id: Int) { val at = HashMap<String, Int>() }
+    /** A picture to draw into, or the window (0). */
+    private class Target(val buffer: Int, val w: Int, val h: Int, val color: Int = 0, val depth: Int = 0, val stores: List<Int> = emptyList())
     private var shown: Ground? = null
-    private val shapes = arrayOfNulls<Shape>(Street.PEOPLE + PersonMesh.COUNT)      // 0 the town, 2 pets, 3 sails, 4 sprites, 10.. people
-    private var shadow: Program? = null; private var solid: Program? = null; private var sky: Program? = null; private var sprite: Program? = null
+    private val shapes = arrayOfNulls<Shape>(Street.PEOPLE + PersonMesh.COUNT)      // 0 the town, 1 toy figures, 2 pets, 3 sails, 4 sprites, 10.. people
+    private val programs = HashMap<String, Program>()
     private var shadowMap = 0; private var shadowBuffer = 0; private var w = 1; private var h = 1; private var dead = false
+    private var skinA = 0; private var skinB = 0; private var bakeBuffer = 0; private var baked = 0; private var empty = 0; private var hdr = false; private var samples = 0
+    private var many: Target? = null; private var whole: Target? = null; private var mirror: Target? = null; private var air: Target? = null; private var glow = emptyList<Target>()
+    private var style = 0f; private var ease = 0; private var last = 0L; private var slow = 0f; private var counted = 0
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        shown = null; shapes.fill(null); dead = false
+        shown = null; shapes.fill(null); programs.clear(); dead = false; baked = 0; many = null; whole = null; mirror = null; air = null; glow = emptyList(); last = 0L
         try {
-            shadow = program(Shaders.SHADOW_V, Shaders.SHADOW_F); solid = program(Shaders.TOWN_V, Shaders.TOWN_F); sky = program(Shaders.SKY_V, Shaders.SKY_F); sprite = program(Shaders.SPRITE_V, Shaders.SPRITE_F)
-            shapes[Street.PET] = upload(Builder.pet()); shapes[Street.SAILS] = upload(Builder.sails())
-            val id = IntArray(1); GLES30.glGenTextures(1, id, 0); shadowMap = id[0]; GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowMap); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_DEPTH_COMPONENT24, SIZE, SIZE)
-            for ((k, v) in listOf(GLES30.GL_TEXTURE_COMPARE_MODE to GLES30.GL_COMPARE_REF_TO_TEXTURE, GLES30.GL_TEXTURE_COMPARE_FUNC to GLES30.GL_LEQUAL, GLES30.GL_TEXTURE_MIN_FILTER to GLES30.GL_LINEAR, GLES30.GL_TEXTURE_MAG_FILTER to GLES30.GL_LINEAR, GLES30.GL_TEXTURE_WRAP_S to GLES30.GL_CLAMP_TO_EDGE, GLES30.GL_TEXTURE_WRAP_T to GLES30.GL_CLAMP_TO_EDGE)) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, k, v)
-            GLES30.glGenFramebuffers(1, id, 0); shadowBuffer = id[0]; GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowBuffer); GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, shadowMap, 0); GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
+            val can = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty(); hdr = "GL_EXT_color_buffer_half_float" in can || "GL_EXT_color_buffer_float" in can
+            Shaders.ALL.forEach { (name, src) -> if (hdr || name in DIRECT) programs[name] = program(src.first, src.second) }
+            shapes[Street.TOY] = upload(Builder.toy()); shapes[Street.PET] = upload(Builder.pet()); shapes[Street.SAILS] = upload(Builder.sails())
+            shadowMap = texture(GLES30.GL_TEXTURE_2D, GLES30.GL_LINEAR); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_DEPTH_COMPONENT24, SIZE, SIZE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_COMPARE_MODE, GLES30.GL_COMPARE_REF_TO_TEXTURE); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_COMPARE_FUNC, GLES30.GL_LEQUAL)
+            val id = IntArray(1); GLES30.glGenFramebuffers(1, id, 0); shadowBuffer = id[0]; GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowBuffer); GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, shadowMap, 0); GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
             check(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE) { "no shadow map" }
+            fun skin() = texture(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_LINEAR).also { GLES30.glTexStorage3D(GLES30.GL_TEXTURE_2D_ARRAY, 10, GLES30.GL_RGBA8, Shaders.TEXELS, Shaders.TEXELS, Shaders.LAYERS); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR); for (k in listOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T)) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, k, GLES30.GL_REPEAT); if ("GL_EXT_texture_filter_anisotropic" in can) GLES30.glTexParameterf(GLES30.GL_TEXTURE_2D_ARRAY, 0x84FE, 4f) }
+            skinA = skin(); skinB = skin(); GLES30.glGenFramebuffers(1, id, 0); bakeBuffer = id[0]
+            empty = texture(GLES30.GL_TEXTURE_2D, GLES30.GL_LINEAR); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, 1, 1); GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(4))
+            if (hdr) { GLES30.glGetInternalformativ(GLES30.GL_RENDERBUFFER, GLES30.GL_RGBA16F, GLES30.GL_SAMPLES, 1, id, 0); samples = id[0].coerceIn(0, 4) }
         } catch (e: Exception) { android.util.Log.e("Street", "cannot draw", e); dead = true; android.os.Handler(android.os.Looper.getMainLooper()).post(failed) }
     }
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height }
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height; if (!dead) size() }
 
-    override fun onDrawFrame(gl: GL10?) {
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0); GLES30.glViewport(0, 0, w, h); GLES30.glClearColor(0.06f, 0.09f, 0.15f, 1f); GLES30.glDepthMask(true); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
-        val t = town; val f = frame; if (dead || t == null || f == null) return
-        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = upload(t.mesh); shapes[4] = upload(t.sprites); shown = t }
-        GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LEQUAL); GLES30.glDisable(GLES30.GL_BLEND); GLES30.glDisable(GLES30.GL_CULL_FACE)
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowBuffer); GLES30.glViewport(0, 0, SIZE, SIZE); GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0); GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL); GLES30.glPolygonOffset(1.5f, 3f); world(shadow!!, f); GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0); GLES30.glViewport(0, 0, w, h); GLES30.glActiveTexture(GLES30.GL_TEXTURE0); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowMap)
-        world(solid!!, f)
-        use(sky!!, f); GLES30.glBindVertexArray(shapes[4]!!.vao); GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
-        GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA); GLES30.glDepthMask(false); use(sprite!!, f); draw(4); GLES30.glDepthMask(true); GLES30.glBindVertexArray(0)
+    private fun texture(kind: Int, filter: Int): Int { val id = IntArray(1); GLES30.glGenTextures(1, id, 0); GLES30.glActiveTexture(GLES30.GL_TEXTURE0); GLES30.glBindTexture(kind, id[0]); for ((k, v) in listOf(GLES30.GL_TEXTURE_MIN_FILTER to filter, GLES30.GL_TEXTURE_MAG_FILTER to filter, GLES30.GL_TEXTURE_WRAP_S to GLES30.GL_CLAMP_TO_EDGE, GLES30.GL_TEXTURE_WRAP_T to GLES30.GL_CLAMP_TO_EDGE)) GLES30.glTexParameteri(kind, k, v); return id[0] }
+    private fun target(w: Int, h: Int, depth: Boolean, samples: Int = 0): Target {
+        val id = IntArray(1); GLES30.glGenFramebuffers(1, id, 0); val buffer = id[0]; GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, buffer)
+        val made = if (samples > 0) { val r = IntArray(2); GLES30.glGenRenderbuffers(2, r, 0)
+            for ((i, f) in listOf(GLES30.GL_RGBA16F to GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_DEPTH_COMPONENT24 to GLES30.GL_DEPTH_ATTACHMENT).withIndex()) { GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, r[i]); GLES30.glRenderbufferStorageMultisample(GLES30.GL_RENDERBUFFER, samples, f.first, w, h); GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, f.second, GLES30.GL_RENDERBUFFER, r[i]) }
+            Target(buffer, w, h, stores = r.toList())
+        } else { val c = texture(GLES30.GL_TEXTURE_2D, GLES30.GL_LINEAR); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA16F, w, h); GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, c, 0)
+            val d = if (depth) texture(GLES30.GL_TEXTURE_2D, GLES30.GL_NEAREST).also { GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_DEPTH_COMPONENT24, w, h); GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, it, 0) } else 0
+            Target(buffer, w, h, c, d) }
+        check(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE) { "no picture to draw into" }; return made
+    }
+    private fun drop(t: Target?) { if (t == null) return; GLES30.glDeleteFramebuffers(1, intArrayOf(t.buffer), 0); GLES30.glDeleteTextures(2, intArrayOf(t.color, t.depth), 0); if (t.stores.isNotEmpty()) GLES30.glDeleteRenderbuffers(t.stores.size, t.stores.toIntArray(), 0) }
+    /** Makes the pictures in between, as large as this phone can take. */
+    private fun size() {
+        (glow + listOf(many, whole, mirror, air)).forEach(::drop); many = null; whole = null; mirror = null; air = null; glow = emptyList(); if (!hdr) return
+        try {
+            val dots = style > 2.5f; val k = minOf(1f, (if (dots) Shaders.DOTS.toFloat() else listOf(1900f, 1500f, 1200f, 960f)[ease.coerceAtMost(3)]) / maxOf(w, h)); val a = (w * k).toInt().coerceAtLeast(8); val b = (h * k).toInt().coerceAtLeast(8); val n = if (dots) 0 else if (ease > 2) minOf(samples, 2) else samples
+            whole = target(a, b, true); if (n > 1) many = target(a, b, true, n); mirror = target(a / 2, b / 2, true); air = target(a / 2, b / 2, false); glow = (1..5).map { target((a shr it).coerceAtLeast(2), (b shr it).coerceAtLeast(2), false) }
+        } catch (e: Exception) { android.util.Log.w("Street", "drawing directly", e); (glow + listOf(many, whole, mirror, air)).forEach(::drop); many = null; whole = null; mirror = null; air = null; glow = emptyList(); hdr = false }
+    }
+    /** Too slow for a while: fewer pixels, later no mirror, no mist. */
+    private fun watch() {
+        val now = System.nanoTime(); val dt = (now - last) / 1e6f; last = now; if (dt > 400f) { counted = 0; slow = 0f; return }
+        slow += dt; if (++counted == 50) { if (counted * 27f < slow && ease < 5) { ease++; if (hdr) size() }; counted = 0; slow = 0f }
+    }
+    private fun bind(unit: Int, id: Int, kind: Int = GLES30.GL_TEXTURE_2D) { GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit); GLES30.glBindTexture(kind, id) }
+    private fun into(t: Target?) { GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t?.buffer ?: 0); GLES30.glViewport(0, 0, t?.w ?: w, t?.h ?: h) }
+    /** One triangle over the whole picture. */
+    private fun over(name: String, f: Frame?, sizeOf: Target?, vararg more: Pair<String, FloatArray>) { val p = programs[name]!!; if (f != null) use(p, f) else GLES30.glUseProgram(p.id); if (sizeOf != null) set(p, "uSize", floatArrayOf(1f / sizeOf.w, 1f / sizeOf.h, 0f, 0f)); more.forEach { set(p, it.first, it.second) }; GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3) }
+
+    private fun bake() {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, bakeBuffer); GLES30.glViewport(0, 0, Shaders.TEXELS, Shaders.TEXELS); GLES30.glDisable(GLES30.GL_DEPTH_TEST); GLES30.glDisable(GLES30.GL_BLEND); GLES30.glDisable(GLES30.GL_CULL_FACE)
+        GLES30.glFramebufferTextureLayer(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, skinA, 0, baked); GLES30.glFramebufferTextureLayer(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT1, skinB, 0, baked); GLES30.glDrawBuffers(2, intArrayOf(GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_COLOR_ATTACHMENT1), 0)
+        GLES30.glBindVertexArray(shapes[Street.PET]!!.vao); over("bake", null, null, "uLayer" to floatArrayOf(baked.toFloat()))
+        if (++baked == Shaders.LAYERS) for (s in listOf(skinA, skinB)) { bind(1, s, GLES30.GL_TEXTURE_2D_ARRAY); GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D_ARRAY) }
     }
 
-    private fun world(p: Program, f: Frame) {
-        use(p, f); set(p, "uModel", ONE); set(p, "uAnim", STILL); set(p, "uCloth", WHITE); set(p, "uHair", WHITE); set(p, "uSkin", WHITE); draw(0)
-        for (q in f.pieces) { set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); draw(q.mesh) }
+    override fun onDrawFrame(gl: GL10?) {
+        into(null); GLES30.glClearColor(0.06f, 0.09f, 0.15f, 1f); GLES30.glDepthMask(true); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        val t = town; val f = frame; if (dead) return
+        if (baked < Shaders.LAYERS) { bake(); return }                                   // the surfaces first, one with every picture
+        if (t == null || f == null) return
+        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = upload(t.mesh); shapes[4] = upload(t.sprites); shown = t; last = 0L }
+        f.uniforms["uStyle"]!![0].let { if (it != style) { val was = style; style = it; if (hdr && (it > 2.5f) != (was > 2.5f)) size() } }
+        watch(); val rich = hdr && whole != null; val solid = programs["town"]!!
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LEQUAL); GLES30.glDisable(GLES30.GL_BLEND); GLES30.glDisable(GLES30.GL_CULL_FACE)
+        bind(0, 0); bind(1, skinA, GLES30.GL_TEXTURE_2D_ARRAY); bind(2, skinB, GLES30.GL_TEXTURE_2D_ARRAY); bind(3, empty)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowBuffer); GLES30.glViewport(0, 0, SIZE, SIZE); GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
+        GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL); GLES30.glPolygonOffset(1.5f, 3f); world(programs["shadow"]!!, f, seen = "uLightVP"); GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL); bind(0, shadowMap)
+        val light = floatArrayOf(if (rich) 1f else 0f); val glass = f.mirror?.takeIf { rich && ease < 4 }
+        if (glass != null) { into(mirror); GLES30.glClearColor(0f, 0f, 0f, 0f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT); world(solid, f, glass + mapOf("uHdr" to light, "uSize" to FloatArray(4))); bind(3, mirror!!.color) }
+        val main = if (rich) many ?: whole else null; into(main); val mw = main?.w ?: w; val mh = main?.h ?: h; GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        world(solid, f, mapOf("uHdr" to light, "uSize" to floatArrayOf(1f / mw, 1f / mh, if (glass != null) 1f else 0f, 0f)))
+        GLES30.glBindVertexArray(shapes[4]!!.vao); over("sky", f, null, "uHdr" to light)
+        GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA); GLES30.glDepthMask(false); val sprite = programs["sprite"]!!; use(sprite, f); set(sprite, "uHdr", light); draw(4); GLES30.glDepthMask(true); GLES30.glDisable(GLES30.GL_BLEND)
+        if (rich) finish(f)
+        GLES30.glBindVertexArray(0)
+    }
+    /** From light to picture. */
+    private fun finish(f: Frame) {
+        val all = whole!!; many?.let { m -> GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, m.buffer); GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, all.buffer); GLES30.glBlitFramebuffer(0, 0, m.w, m.h, 0, 0, all.w, all.h, GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT, GLES30.GL_NEAREST)
+            GLES30.glInvalidateFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 2, intArrayOf(GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_DEPTH_ATTACHMENT), 0) }
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST); GLES30.glBindVertexArray(shapes[4]!!.vao); bind(7, all.depth); val mist = air!!
+        into(mist); if (ease < 5) over("air", f, mist) else { GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT) }
+        glow.forEachIndexed { i, g -> val from = if (i == 0) all else glow[i - 1]; bind(4, from.color); into(g); over("down", null, from, "uFirst" to floatArrayOf(if (i == 0) 1f else 0f)) }
+        GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE); for (i in glow.size - 1 downTo 1) { bind(4, glow[i].color); into(glow[i - 1]); over("up", null, glow[i]) }; GLES30.glDisable(GLES30.GL_BLEND)
+        bind(4, all.color); bind(5, mist.color); bind(6, glow[0].color); into(null); over("final", f, mist)
+        for (i in 3..7) bind(i, 0)
+    }
+
+    /** The town, without the tiles that [vp] doesn't show; neighbours go in one stroke. */
+    private fun ground(vp: FloatArray) {
+        val all = shown?.tiles.orEmpty(); if (all.isEmpty()) return draw(0); val s = shapes[0] ?: return; GLES30.glBindVertexArray(s.vao); var from = -1; var to = 0
+        for (t in all) if (t.seen(vp)) { if (t.first != to || from < 0) { if (from >= 0) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, from, to - from); from = t.first }; to = t.first + t.count }
+        if (from >= 0) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, from, to - from)
+    }
+    private fun world(p: Program, f: Frame, more: Map<String, FloatArray> = emptyMap(), seen: String = "uVP") {
+        use(p, f); more.forEach { (k, v) -> set(p, k, v) }; set(p, "uModel", ONE); set(p, "uAnim", STILL); set(p, "uPose", STILL); set(p, "uCloth", WHITE); set(p, "uHair", WHITE); set(p, "uSkin", WHITE)
+        // Houses show only their outsides; in the mirror left and right are changed round.
+        if (seen == "uVP") { GLES30.glEnable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(if ("uVP" in more) GLES30.GL_CW else GLES30.GL_CCW) }
+        ground(more[seen] ?: f.uniforms[seen]!!); GLES30.glDisable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(GLES30.GL_CCW)
+        for (q in f.pieces) { set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uPose", q.pose); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); draw(q.mesh) }
     }
     private fun draw(i: Int) { val s = shapes[i] ?: (if (i >= Street.PEOPLE) upload(PersonMesh.of(i - Street.PEOPLE)).also { shapes[i] = it } else return); if (s.count == 0) return; GLES30.glBindVertexArray(s.vao); GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.count) }
     private fun use(p: Program, f: Frame) { GLES30.glUseProgram(p.id); f.uniforms.forEach { (k, v) -> set(p, k, v) } }
@@ -242,7 +323,7 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
     private fun program(vertex: String, fragment: String): Program {
         fun one(kind: Int, src: String): Int { val s = GLES30.glCreateShader(kind); GLES30.glShaderSource(s, src); GLES30.glCompileShader(s); val ok = IntArray(1); GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0); check(ok[0] != 0) { GLES30.glGetShaderInfoLog(s) }; return s }
         val p = GLES30.glCreateProgram(); GLES30.glAttachShader(p, one(GLES30.GL_VERTEX_SHADER, vertex)); GLES30.glAttachShader(p, one(GLES30.GL_FRAGMENT_SHADER, fragment)); GLES30.glLinkProgram(p)
-        val ok = IntArray(1); GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0); check(ok[0] != 0) { GLES30.glGetProgramInfoLog(p) }; return Program(p)
+        val ok = IntArray(1); GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0); check(ok[0] != 0) { GLES30.glGetProgramInfoLog(p) }; GLES30.glUseProgram(p); UNITS.forEach { (n, u) -> GLES30.glGetUniformLocation(p, n).let { if (it >= 0) GLES30.glUniform1i(it, u) } }; return Program(p)
     }
-    private companion object { const val SIZE = 2048; val ONE = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f); val STILL = FloatArray(4); val WHITE = floatArrayOf(1f, 1f, 1f) }
+    private companion object { const val SIZE = 2048; val DIRECT = setOf("shadow", "town", "sky", "sprite", "bake"); val UNITS = mapOf("uShadow" to 0, "uSkinA" to 1, "uSkinB" to 2, "uMirror" to 3, "uTex" to 4, "uAir" to 5, "uGlow" to 6, "uDepth" to 7); val ONE = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f); val STILL = FloatArray(4); val WHITE = floatArrayOf(1f, 1f, 1f) }
 }

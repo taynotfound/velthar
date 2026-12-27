@@ -27,6 +27,7 @@ const LOBBY = 'lobby';
 const PLACES = ['tavern', 'gate', 'raven', 'masks', 'garden', 'home', 'library', 'stage', 'river'];
 const MAX_TOWN = 400;            // players one lobby call returns; the counts per district cover everyone
 const DAY = 86_400_000;
+const REFER_DAYS = 14;           // how long a new player can say who recommended the game
 // Nobody may call themselves this: lines from "staff" and "automod" must be unmistakable.
 const RESERVED = new Set(['staff', 'automod', 'narrator', 'system', 'lobby', 'admin', 'owner', 'moderator', 'velthar']);
 const OFFICIAL = /\b(staff|moderator|admin|stadtwache|town watch)\b/i;
@@ -47,7 +48,7 @@ const MOD_MAX_BAN_DAYS = 7;  // volunteers may ban for at most a week; permanent
 
 function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => ({ ok: null }) }) {
   const FILE = path.join(dataDir, 'multiplayer.json');
-  let db = { accounts: [], rooms: [], reports: [], staff: [], log: [], settings: {} };
+  let db = { accounts: [], referred: [], rooms: [], reports: [], staff: [], log: [], settings: {} };
   try { db = { ...db, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { /* first start */ }
   const cfg = () => ({ ...DEFAULT_SETTINGS, ...db.settings });
   const lastLines = new Map();   // handle → [{text, at}] for the repeat check
@@ -118,7 +119,23 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     return m;
   }
 
-  async function register(body) {
+  /**
+   * "@handle recommended the game to me": once per account and once per phone, only for new accounts. The app of the
+   * recommender reads the count (GET me → recommended) and pays out the coins. One's own phone doesn't count.
+   */
+  function refer(me, handle, device) {
+    const x = byHandle(String(handle || '').trim().replace(/^@/, '').toLowerCase());
+    if (!device) fail(400, 'Missing X-Velthar-Device header', 'no_device');
+    if (me.recommendedBy) fail(409, 'Already said who recommended the game', 'referred');
+    if (Date.now() - me.created > REFER_DAYS * DAY) fail(409, 'Only new players can do this', 'too_old');
+    if (!x || x.banned) fail(404, 'No player with that handle', 'no_user');
+    if (x === me || x.device === device || x.recommendedBy === me.handle) fail(422, 'You cannot recommend the game to yourself', 'self');
+    if (db.referred.includes(device)) fail(409, 'This phone has already been counted', 'referred');
+    me.recommendedBy = x.handle; x.recommended = (x.recommended || 0) + 1; db.referred.push(device); save();
+    return { recommendedBy: x.handle };
+  }
+
+  async function register(body, device) {
     const handle = String(body.handle || '').trim().toLowerCase();
     if (!HANDLE.test(handle)) fail(400, 'Handle: 3–20 letters a–z, digits or _', 'bad_handle');
     const name = clean(body.name, 40) || handle;
@@ -127,7 +144,7 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     if ((await moderate(handle + ' / ' + name)).ok === false) fail(422, 'Name not allowed', 'rejected');
     if (byHandle(handle)) fail(409, 'Handle already taken', 'taken');   // taken while the AI looked
     const token = crypto.randomBytes(24).toString('base64url');
-    const a = { handle, name, tokenHash: sha(token), created: Date.now() };
+    const a = { handle, name, tokenHash: sha(token), created: Date.now(), device: device || '' };
     db.accounts.push(a); save();
     return { ...pub(a), token };
   }
@@ -518,16 +535,19 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
   /** Resolves when every background automod check has finished (tests, shutdown). */
   const idle = () => Promise.all([...pending]);
   /** Router for /v1/mp/…; parts start after "mp". Returns [status, body]; throws {status} on bad input. */
-  async function route(method, parts, url, token, readBody) {
+  async function route(method, parts, url, token, readBody, device) {
     const [a, b, c] = parts;
-    if (a === 'account' && method === 'POST') return [201, await register(await readBody())];
+    if (a === 'account' && method === 'POST') return [201, await register(await readBody(), device)];
     if (a === 'users' && b && method === 'GET') {
       const u = byHandle(b.toLowerCase());
       if (!u || u.banned) fail(404, 'No player with that handle', 'no_user');
       return [200, card(u)];
     }
     const me = auth(token);
-    if (a === 'me' && !b && method === 'GET') return [200, { ...card(me), blocked: me.blocked || [], warning: me.warning || '', strikes: me.strikes || 0, mutedUntil: muted(me) ? me.mutedUntil : 0 }];
+    if (device && !me.device) { me.device = device; save(); }   // accounts from before recommendations
+    if (a === 'me' && b === 'recommended' && method === 'POST') return [200, refer(me, (await readBody()).handle, device)];
+    if (a === 'me' && !b && method === 'GET') return [200, { ...card(me), blocked: me.blocked || [], warning: me.warning || '', strikes: me.strikes || 0, mutedUntil: muted(me) ? me.mutedUntil : 0,
+      recommended: me.recommended || 0, recommendedBy: me.recommendedBy || '', canRefer: !me.recommendedBy && Date.now() - me.created <= REFER_DAYS * DAY }];
     if (a === 'me' && b === 'warning' && method === 'DELETE') { me.warning = ''; save(); return [200, { ok: true }]; }
     if (a === 'me' && b === 'friends' && !c && method === 'GET') return [200, friendsOf(me)];
     if (a === 'me' && b === 'friends' && !c && method === 'POST') return [200, { status: befriend(me, (await readBody()).handle) }];

@@ -814,6 +814,13 @@ async function appLatest(req, res) {
   send(res, 200, pub);
 }
 
+/** GET /get – the link players pass on when they recommend the game: leads to the newest APK. */
+async function getApp(req, res) {
+  if (!CFG.githubToken) return err(res, 503, 'Updates are not configured on this server', 'updates_off');
+  if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests', 'rate_minute');
+  res.writeHead(302, { Location: (await latestRelease()).apk, 'Cache-Control': 'no-store' }); res.end();
+}
+
 /** The APK for one release tag; fetched from GitHub once, then served from disk. */
 async function appApk(req, res, tag) {
   if (!CFG.githubToken) return err(res, 503, 'Updates are not configured on this server', 'updates_off');
@@ -902,6 +909,7 @@ const server = http.createServer(async (req, res) => {
   const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
   try {
     if (parts[0] === '' || parts[0] === 'health') return send(res, 200, { ok: true, name: 'velthar-api', version: VERSION, ai: hasAi(), characters: db.characters.filter(c => c.status === 'live').length, books: library.list().length, bot: !!bot });
+    if (parts[0] === 'get' && !parts[1] && req.method === 'GET') return await getApp(req, res);
     // Moderation page: static, every action on it needs the admin token.
     if (parts[0] === 'admin' && !parts[1] && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(ROOT, 'admin.html')), { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:" });
     if (parts[0] !== 'v1') return err(res, 404, 'Not found');
@@ -930,7 +938,7 @@ const server = http.createServer(async (req, res) => {
       // Own budget: the app polls open rooms every few seconds, which must not eat the AI limit.
       if (!perMinute('mp:' + clientIp(req), CFG.mpPerMinute)) return err(res, 429, 'Too many requests', 'rate_minute');
       if (b === 'account' && req.method === 'POST' && !count('mpacc:' + clientIp(req), CFG.dailyAccounts)) return err(res, 429, 'Too many new accounts today', 'rate_day');
-      const [status, body] = await mp.route(req.method, parts.slice(2), url, req.headers['x-velthar-account'], () => readBody(req, 64 * 1024));
+      const [status, body] = await mp.route(req.method, parts.slice(2), url, req.headers['x-velthar-account'], () => readBody(req, 64 * 1024), deviceOf(req));
       return send(res, status, body);
     }
     err(res, 404, 'Not found');

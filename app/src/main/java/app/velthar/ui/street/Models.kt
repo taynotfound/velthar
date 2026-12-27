@@ -42,6 +42,7 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     fun window(side: Int, w: Float, d: Float, u: Float, y: Float, lit: Boolean, seed: Int, shutters: Color? = null, ww: Float = 1.0f, wh: Float = 1.25f, flowers: Boolean = false) {
         slab(side, w, d, u - ww / 2 - 0.1f, y - 0.1f, u + ww / 2 + 0.1f, y + wh + 0.1f, 0.06f, pale(OAK, 0.12f)); pane(side, w, d, u, y, ww, wh, 0.075f, glow(seed), if (lit) Mat.LIT else Mat.GLASS, 1f, 1f)
         slab(side, w, d, u - ww / 2 - 0.18f, y - 0.2f, u + ww / 2 + 0.18f, y - 0.08f, 0.2f, pale(OAK, 0.2f))
+        slab(side, w, d, u - ww / 2 - 0.2f, y + wh + 0.1f, u + ww / 2 + 0.2f, y + wh + 0.2f, 0.13f, pale(OAK, 0.06f))
         shutters?.let { for (s in listOf(-1f, 1f)) slab(side, w, d, u + s * (ww / 2 + 0.36f) - 0.24f, y - 0.05f, u + s * (ww / 2 + 0.36f) + 0.24f, y + wh + 0.05f, 0.09f, it, Mat.PLANKS) }
         if (flowers) { slab(side, w, d, u - ww / 2, y - 0.34f, u + ww / 2, y - 0.08f, 0.32f, OAK); for (i in 0..3) { val p = on(side, w, d, u - ww / 2 + 0.14f + i * (ww - 0.28f) / 3, y + 0.02f, 0.2f); m.lump(p[0], p[1], p[2], 0.17f, if (i % 2 == 0) DYE[(seed + i) and 3] else leafLight, Mat.LEAF, seed + i) } }
     }
@@ -76,12 +77,19 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     }
     fun barrel(x: Float, z: Float, s: Float = 1f, y: Float = 0f) { m.round(x, z, y, 0.32f * s, y + 0.45f * s, 0.4f * s, 10, BOARD, Mat.PLANKS, cap = false); m.round(x, z, y + 0.45f * s, 0.4f * s, y + 0.9f * s, 0.32f * s, 10, BOARD, Mat.PLANKS); for (h in listOf(0.18f, 0.66f)) m.round(x, z, y + h * s, 0.4f * s, y + (h + 0.07f) * s, 0.4f * s, 10, IRON, cap = false) }
     fun crate(x: Float, z: Float, s: Float, yaw: Float = 0.2f, goods: Int = -1) = m.at(x, z, yaw) { block(0f, 0f, s, s, 0f, s * 0.8f, pale(BOARD), Mat.PLANKS); for (q in listOf(-1f, 1f)) for (r in listOf(-1f, 1f)) block(q * s * 0.48f, r * s * 0.48f, 0.08f, 0.08f, 0f, s * 0.86f, OAK); if (goods >= 0) for (i in 0..5) ball((i % 3 - 1) * s * 0.27f, s * 0.84f, (i / 3 - 0.5f) * s * 0.4f, s * 0.15f, s * 0.14f, s * 0.15f, DYE[(goods + i / 3) and 3], n = 6) }
-    fun bush(x: Float, z: Float, r: Float, seed: Int) { m.lump(x, r * 0.55f, z, r, leaf, Mat.LEAF, seed, 0.8f); m.lump(x + r * 0.7f, r * 0.4f, z + r * 0.2f, r * 0.65f, leafLight, Mat.LEAF, seed + 1, 0.8f) }
+    fun bush(x: Float, z: Float, r: Float, seed: Int) { m.lump(x, r * 0.55f, z, r, leaf, Mat.LEAF, seed, 0.8f); m.lump(x + r * 0.7f, r * 0.4f, z + r * 0.2f, r * 0.65f, leafLight, Mat.LEAF, seed + 1, 0.8f); m.twigs(x, r * 0.55f, z, r, leaf, seed, 15, 0.21f, 0.8f); m.twigs(x + r * 0.7f, r * 0.4f, z + r * 0.2f, r * 0.65f, leafLight, seed, 8, 0.18f, 0.8f) }
 
     fun house(w: Float, d: Float, floors: Int, wall: Color, wallMat: Float, roof: Color, roofMat: Float, lit: Boolean, seed: Int, timber: Boolean, pitch: Float = 0.95f, chimney: Boolean = true, doorColor: Color = OAK) {
         val fh = 2.75f; val y = 0.35f + floors * fh; val h = w / 2 * pitch; val shut = if (seed % 3 == 0) null else DYE[Math.floorMod(seed / 3, 4)].let { dark(it, 0.25f) }
         m.block(0f, 0f, w + 0.2f, d + 0.2f, 0f, 0.4f, dark(ASHLAR, 0.15f), Mat.STONE); m.block(0f, 0f, w, d, 0.4f, y, wall, wallMat)
         gable(w, d, y, h, roof, roofMat, wall, wallMat)
+        // Rafters under the eaves, caps along the ridge, cut stones at the corners, ivy on some.
+        val e = w / 2 + 0.5f; val low = y - h * 0.5f / (w / 2)
+        for (q in listOf(-1f, 1f)) { var z = -d / 2 - 0.3f; while (z < d / 2 + 0.35f) { m.box(minOf(q * e, q * (w / 2 - 0.1f)), low - 0.06f, z - 0.05f, maxOf(q * e, q * (w / 2 - 0.1f)), low + 0.08f, z + 0.05f, dark(OAK, 0.1f), floor = true); z += 0.75f }
+            m.box(q * (e + 0.1f) - 0.06f, low - 0.03f, -d / 2 - 0.55f, q * (e + 0.1f) + 0.06f, low + 0.07f, d / 2 + 0.55f, IRON, floor = true) }
+        run { var z = -d / 2 - 0.5f; var i = 0; while (z < d / 2 + 0.3f) { m.box(-0.2f, y + h + 0.16f, z, 0.2f, y + h + 0.34f + i % 2 * 0.03f, z + 0.36f, dark(roof, 0.12f + i % 3 * 0.06f), if (roofMat == Mat.TILES) Mat.PLASTER else roofMat); z += 0.38f; i++ } }
+        if (!timber) for (q in listOf(-1f, 1f)) for (v in listOf(-1f, 1f)) { var u = 0.42f; var i = 0; while (u < y - 0.3f) { val a = if (i % 2 == 0) 0.52f else 0.32f; val c = if (i % 2 == 0) 0.32f else 0.52f; m.box(minOf(q * (w / 2 + 0.05f), q * (w / 2 - a)), u, minOf(v * (d / 2 + 0.05f), v * (d / 2 - c)), maxOf(q * (w / 2 + 0.05f), q * (w / 2 - a)), u + 0.3f, maxOf(v * (d / 2 + 0.05f), v * (d / 2 - c)), dark(ASHLAR, 0.05f + (i * 7 + seed) % 4 * 0.03f), Mat.PLASTER); u += 0.33f; i++ } }
+        if (seed % 3 == 1) { val q = if (seed % 2 == 0) 1f else -1f; for (i in 0..8) { val u = 0.2f + i * (y - 0.4f) / 9f; val k = 0.62f - i * 0.045f; val z = d / 2 - 0.35f - Mesh.hash(i * 1.9f + seed) * 0.5f; m.twigs(q * (w / 2 + 0.02f), u, z, k * 0.75f, if (i % 2 == 0) leaf else leafLight, seed + i, 20, 0.15f); if (i < 5) m.twigs(q * (w / 2 - 0.5f), u, d / 2 + 0.02f, k * 0.55f, leaf, seed + i * 3, 14, 0.14f) } }
         for (f in 0 until floors) {
             val wy = 0.35f + f * fh + 0.95f
             for (side in 0..3) {
@@ -111,14 +119,16 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     }
     fun column(x: Float, z: Float, h: Float, r: Float = 0.36f, y: Float = 0f) { m.block(x, z, r * 2.7f, r * 2.7f, y, y + 0.22f, pale(ASHLAR)); m.round(x, z, y + 0.22f, r * 1.08f, y + h - 0.3f, r * 0.88f, 12, pale(ASHLAR, 0.25f), Mat.PLASTER, cap = false); m.round(x, z, y + h - 0.42f, r * 0.88f, y + h - 0.2f, r * 1.25f, 12, pale(ASHLAR)); m.block(x, z, r * 2.7f, r * 2.7f, y + h - 0.2f, y + h, pale(ASHLAR), floor = true) }
 
-    fun tree(x: Float, z: Float, s: Float, seed: Int, pine: Boolean, crown: Color? = null, y: Float = 0f) = m.at(x, z, seed * 0.7f, y) {
+    fun tree(x: Float, z: Float, s: Float, seed: Int, pine: Boolean, crown: Color? = null, y: Float = 0f, fine: Boolean = true) = m.at(x, z, seed * 0.7f, y) {
         val c = crown ?: if (seed % 3 == 0) leafLight else leaf
-        if (pine) { round(0f, 0f, 0f, 0.2f * s, 1.6f * s, 0.14f * s, 6, OAK, Mat.PLANKS); for (i in 0..3) round(0f, 0f, (1.0f + i * 1.05f) * s, (1.65f - i * 0.36f) * s, (2.75f + i * 1.05f) * s, 0.05f * s, 8, if (i % 2 == 0) dark(leaf, 0.22f) else dark(leaf, 0.1f), Mat.LEAF, cap = false) }
-        else { round(0f, 0f, 0f, 0.3f * s, 0.7f * s, 0.18f * s, 7, OAK, Mat.PLANKS, cap = false); round(0f, 0f, 0.7f * s, 0.18f * s, 2.4f * s, 0.13f * s, 7, OAK, Mat.PLANKS)
-            lump(0f, 3.3f * s, 0f, 1.45f * s, c, Mat.LEAF, seed); lump(0.95f * s, 2.8f * s, 0.35f * s, 0.95f * s, dark(c, 0.08f), Mat.LEAF, seed + 1); lump(-0.85f * s, 2.95f * s, -0.4f * s, 1.02f * s, dark(c, 0.05f), Mat.LEAF, seed + 2); lump(0.1f * s, 4.3f * s, -0.15f * s, 0.95f * s, pale(c, 0.08f), Mat.LEAF, seed + 3) }
+        if (pine) { round(0f, 0f, 0f, 0.2f * s, 1.6f * s, 0.14f * s, 6, OAK, Mat.PLANKS); for (i in 0..3) round(0f, 0f, (1.0f + i * 1.05f) * s, (1.65f - i * 0.36f) * s, (2.75f + i * 1.05f) * s, 0.05f * s, 8, if (i % 2 == 0) dark(leaf, 0.22f) else dark(leaf, 0.1f), Mat.LEAF, cap = false); if (fine) for (i in 0..3) for (k in 0 until 16 - i * 3) { val a = k * Mesh.TAU / (16 - i * 3) + i; val rr = (1.62f - i * 0.36f) * s; twigs(sin(a) * rr * 0.93f, (1.06f + i * 1.05f) * s, cos(a) * rr * 0.93f, 0.05f, dark(leaf, 0.12f), seed + k, 2, 0.24f * s) } }
+        else { round(0f, 0f, 0f, 0.34f * s, 0.22f * s, 0.22f * s, 9, OAK, Mat.PLANKS, cap = false); round(0f, 0f, 0.22f * s, 0.22f * s, 0.9f * s, 0.16f * s, 9, OAK, Mat.PLANKS, cap = false); round(0f, 0f, 0.9f * s, 0.16f * s, 2.6f * s, 0.11f * s, 8, OAK, Mat.PLANKS)
+            if (fine) for (k in 0..3) { val a = k * 1.57f + 0.4f; m.at(sin(a) * 0.24f * s, cos(a) * 0.24f * s, a) { quad(p3(-0.07f * s, 0.3f * s, -0.1f * s), p3(0.07f * s, 0.3f * s, -0.1f * s), p3(0.05f * s, 0f, 0.22f * s), p3(-0.05f * s, 0f, 0.22f * s), OAK, Mat.PLANKS); quad(p3(-0.05f * s, 0f, 0.22f * s), p3(0.05f * s, 0f, 0.22f * s), p3(0.07f * s, 0.3f * s, -0.1f * s), p3(-0.07f * s, 0.3f * s, -0.1f * s), OAK, Mat.PLANKS) } }
+            for ((k, q) in listOf(floatArrayOf(0f, 3.3f, 0f, 1.45f), floatArrayOf(0.95f, 2.8f, 0.35f, 0.95f), floatArrayOf(-0.85f, 2.95f, -0.4f, 1.02f), floatArrayOf(0.1f, 4.3f, -0.15f, 0.95f)).withIndex()) { if (!fine && k == 1 + seed % 2) continue; val cc = if (k == 3) pale(c, 0.08f) else if (k == 0) c else dark(c, 0.06f)
+                lump(q[0] * s, q[1] * s, q[2] * s, q[3] * s, cc, Mat.LEAF, seed + k); if (fine) twigs(q[0] * s, q[1] * s, q[2] * s, q[3] * s, cc, seed + k, if (k == 0) 36 else 20, 0.36f * s) } }
     }
     fun lamppost(x: Float, z: Float, seed: Int, yaw: Float) = m.at(x, z, yaw) {
-        round(0f, 0f, 0f, 0.2f, 0.4f, 0.11f, 8, IRON); round(0f, 0f, 0.4f, 0.07f, 3.2f, 0.055f, 8, IRON, cap = false); box(0f, 3.1f, -0.04f, 0.75f, 3.18f, 0.04f, IRON, floor = true); at(0.7f, 0f, y = 2.78f, scale = 1.35f) { lantern(seed) }
+        round(0f, 0f, 0f, 0.2f, 0.4f, 0.11f, 8, IRON); round(0f, 0f, 0f, 0.26f, 0.12f, 0.24f, 10, IRON); round(0f, 0f, 0.4f, 0.07f, 3.2f, 0.055f, 8, IRON, cap = false); for (u in listOf(0.44f, 1.5f, 2.95f)) ball(0f, u, 0f, 0.1f, 0.06f, 0.1f, IRON, n = 8); ball(0f, 3.28f, 0f, 0.09f, 0.12f, 0.09f, IRON, n = 8); for (i in 0..5) { val a = i * 0.26f; val b = (i + 1) * 0.26f; box(0.5f - cos(a) * 0.46f, 2.62f + sin(a) * 0.46f, -0.02f, 0.5f - cos(b) * 0.46f + 0.03f, 2.66f + sin(b) * 0.46f, 0.02f, IRON, floor = true) }; box(0f, 3.1f, -0.04f, 0.75f, 3.18f, 0.04f, IRON, floor = true); at(0.7f, 0f, y = 2.78f, scale = 1.35f) { lantern(seed) }
         sprite(0f, 0.7f, 2.78f, 0f, 1.9f, glow(seed))
     }
     fun fence(x0: Float, z0: Float, x1: Float, z1: Float) {
@@ -224,6 +234,22 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     }
 
     companion object {
+        /** The figure of the first prototype, 1.75 m tall and without elbows; it lives on in the toy world ([Skin.TOY]). */
+        fun toy(): FloatArray { val m = Mesh()
+            for ((x, p) in listOf(0.12f to 1f, -0.12f to 2f)) { m.round(x, 0f, 0.1f, 0.09f, 0.66f, 0.12f, 8, IRON, Mat.CLOTH_DARK, part = p); m.ball(x, 0.1f, 0.05f, 0.1f, 0.1f, 0.17f, Color(0xFF3A2A1E), n = 8, part = p) }
+            m.round(0f, 0f, 0.5f, 0.33f, 0.86f, 0.23f, 14, LIME, Mat.CLOTH, cap = false, part = 0f); m.round(0f, 0f, 0.5f, 0.345f, 0.56f, 0.33f, 14, GILT, cap = false, part = 0f); m.round(0f, 0f, 0.84f, 0.235f, 0.93f, 0.235f, 14, Color(0xFF4A3020), cap = false, part = 0f); m.ball(0f, 0.885f, 0.235f, 0.05f, 0.05f, 0.03f, GILT, n = 6, part = 0f)
+            m.round(0f, 0f, 0.93f, 0.235f, 1.2f, 0.25f, 14, LIME, Mat.CLOTH, cap = false, part = 0f); m.round(0f, 0f, 1.2f, 0.25f, 1.32f, 0.09f, 14, LIME, Mat.CLOTH, part = 0f)
+            m.round(0f, -0.05f, 0.34f, 0.42f, 1.24f, 0.27f, 12, LIME, Mat.CLOTH_DARK, cap = false, from = 1.75f, to = 4.53f, part = 0f); m.round(0f, -0.02f, 1.2f, 0.3f, 1.34f, 0.17f, 14, LIME, Mat.CLOTH_DARK, cap = false, part = 0f)   // cloak and collar
+            for ((x, p) in listOf(0.31f to 3f, -0.31f to 4f)) { m.round(x, 0f, 0.74f, 0.085f, 1.2f, 0.1f, 8, LIME, Mat.CLOTH, part = p); m.ball(x, 1.2f, 0f, 0.11f, 0.1f, 0.11f, LIME, Mat.CLOTH, 8, part = p); m.ball(x, 0.68f, 0.01f, 0.075f, 0.085f, 0.075f, LIME, Mat.SKIN, 8, part = p) }
+            m.round(0f, 0f, 1.28f, 0.08f, 1.38f, 0.08f, 8, LIME, Mat.SKIN, cap = false, part = 0f); m.ball(0f, 1.56f, 0f, 0.22f, 0.235f, 0.215f, LIME, Mat.SKIN, 16, part = 0f); m.ball(0f, 1.52f, 0.215f, 0.028f, 0.03f, 0.035f, LIME, Mat.SKIN, 6, part = 0f)
+            for (x in listOf(-0.08f, 0.08f)) { m.ball(x, 1.575f, 0.193f, 0.032f, 0.042f, 0.018f, Color(0xFF241A14), n = 8, part = 0f); m.ball(x + 0.012f, 1.59f, 0.21f, 0.01f, 0.012f, 0.006f, Color.White, n = 6, part = 0f) }
+            m.ball(0f, 1.6f, -0.035f, 0.245f, 0.245f, 0.235f, LIME, Mat.HAIR, 16, 0.42f, 1f, part = 0f); m.ball(0f, 1.52f, -0.09f, 0.22f, 0.25f, 0.18f, LIME, Mat.HAIR, 14, part = 0f)
+            // Hats, of which the shader shows one: 11 a hood, 12 a wide hat, 13 a helmet, 14 long hair.
+            m.ball(0f, 1.58f, -0.05f, 0.285f, 0.3f, 0.27f, LIME, Mat.CLOTH_DARK, 16, 0.38f, 1f, part = 11f); m.ball(0f, 1.62f, -0.24f, 0.13f, 0.13f, 0.17f, LIME, Mat.CLOTH_DARK, 10, part = 11f)
+            m.round(0f, 0f, 1.7f, 0.42f, 1.72f, 0.42f, 18, Color(0xFF6B4A2C), part = 12f); m.round(0f, 0f, 1.72f, 0.24f, 1.96f, 0.16f, 14, Color(0xFF6B4A2C), part = 12f); m.round(0f, 0f, 1.72f, 0.25f, 1.78f, 0.24f, 14, DYE[0], cap = false, part = 12f)
+            m.ball(0f, 1.62f, 0f, 0.265f, 0.27f, 0.265f, Color(0xFFA9B0B6), 0f, 16, 0.52f, 1f, part = 13f); m.round(0f, 0f, 1.6f, 0.275f, 1.66f, 0.275f, 16, GILT, cap = false, part = 13f); m.round(0f, 0f, 1.88f, 0.05f, 2.08f, 0.02f, 6, DYE[0], part = 13f)
+            m.ball(0f, 1.36f, -0.13f, 0.21f, 0.34f, 0.12f, LIME, Mat.HAIR, 14, part = 14f)
+            return m.trimmed() }
         /** Four legs, a tail, ears. */
         fun pet(): FloatArray { val m = Mesh()
             m.ball(0f, 0.5f, 0f, 0.2f, 0.2f, 0.42f, LIME, Mat.CLOTH, 14, part = 0f); m.ball(0f, 0.78f, 0.42f, 0.19f, 0.18f, 0.19f, LIME, Mat.CLOTH, 14, part = 0f); m.ball(0f, 0.72f, 0.6f, 0.08f, 0.07f, 0.09f, LIME, Mat.SKIN, 8, part = 0f); m.ball(0f, 0.75f, 0.69f, 0.03f, 0.025f, 0.02f, IRON, n = 6, part = 0f)

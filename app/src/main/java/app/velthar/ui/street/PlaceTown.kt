@@ -24,8 +24,8 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private val land = landOf(world); private val city = world == "neonia"; private val dust = world == "aschezeit"
     override val stands = mutableListOf<Stand>(); override val solids = mutableListOf<Solid>(); override val lamps = mutableListOf<Lamp>(); override val mills = emptyList<FloatArray>()
     override val ways = emptyList<Pair<Offset, Offset>>(); override val bounds = Rect(-R, -R, R, R)
-    override val spots = mutableListOf<Pair<Offset, Float>>()
-    override val mesh: FloatArray; override val sprites: FloatArray
+    override val spots = mutableListOf<Spot>(); private val sit = mutableListOf<Spot>(); override val waters = mutableListOf<FloatArray>()
+    override val mesh: FloatArray; override val tiles: List<Tile>; override val sprites: FloatArray
     /** Where you stand when you come. */
     val start = Offset(0f, if (room == Room.LOOKOUT) -8.2f else R - 5.5f)
 
@@ -44,7 +44,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         }
         wayOut(exit)
         green()
-        mesh = m.trimmed(); sprites = light.trimmed()
+        Tiles.of(m.trimmed()).let { mesh = it.first; tiles = it.second }; sprites = light.trimmed()
     }
 
     // ---- the ground
@@ -83,15 +83,15 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private fun solid(x: Float, z: Float, hw: Float, hd: Float, h: Float, yaw: Float = 0f, round: Boolean = false) { solids += Solid(x, z, hw, hd, yaw, h, round); bare += Triple(x, z, if (round) hw + 0.2f else hypot(hw, hd) * 0.9f + 0.2f) }
     private fun shine(x: Float, y: Float, z: Float, reach: Float, c: Color = land.glow[0]) { lamps += Lamp(x, y, z, c, reach) }
     private fun lamp(x: Float, z: Float, i: Int, yaw: Float = atan2(z, -x)) { put(x, z, yaw) { lamppost(0f, 0f, i, 0f) }; solid(x, z, 0.16f, 0.16f, 1.1f, round = true); shine(x + cos(yaw) * 0.7f, 2.8f, z - sin(yaw) * 0.7f, 12f, land.glow[Math.floorMod(i, land.glow.size)]) }
-    private fun tree(x: Float, z: Float, s: Float, i: Int, pine: Boolean = land.pines && i % 3 == 0) { b.tree(x, z, s, i, pine, land.blossom?.takeIf { i % 5 == 0 }, height(x, z) - 0.05f); if (abs(x) < R + 1 && abs(z) < R + 1) solid(x, z, 0.32f * s, 0.32f * s, 2.4f, round = true) }
+    private fun tree(x: Float, z: Float, s: Float, i: Int, pine: Boolean = land.pines && i % 3 == 0) { b.tree(x, z, s, i, pine, land.blossom?.takeIf { i % 5 == 0 }, height(x, z) - 0.05f, fine = hypot(x, z) < 23f); if (abs(x) < R + 1 && abs(z) < R + 1) solid(x, z, 0.32f * s, 0.32f * s, 2.4f, round = true) }
     private fun bush(x: Float, z: Float, r: Float, i: Int) { b.bush(x, z, r, i); if (abs(x) < R && abs(z) < R) solid(x, z, r, r, 0.9f, round = true) }
     private fun house(x: Float, z: Float, look: Look, i: Int) { val yaw = atan2(-x, -z); put(x, z, yaw, height(x, z)) { build(if (city) Look.BLOCK else look, Math.floorMod(seed + i * 7, 97), true) }; val d = sizeOf(if (city) Look.BLOCK else look); solid(x, z, d[0] / 2, d[1] / 2, d[2], yaw); shine(x + sin(yaw) * (d[1] / 2 + 1f), 2.3f, z + cos(yaw) * (d[1] / 2 + 1f), 9f, land.glow[Math.floorMod(i, land.glow.size)]) }
     /** Houses in a half circle round the place, with their doors towards it; none in the way you came. */
     private fun row(r: Float, vararg looks: Look) { looks.forEachIndexed { i, l -> val a = PI.toFloat() + (i - (looks.size - 1) / 2f) * (4.5f / looks.size); house(sin(a) * r, cos(a) * r, l, i) } }
     private fun barrels(x: Float, z: Float) { b.barrel(x, z); b.barrel(x + 0.85f, z + 0.15f); b.barrel(x + 0.42f, z + 0.05f, y = 0.9f); solid(x + 0.42f, z + 0.1f, 0.9f, 0.5f, 1.8f) }
     private fun crate(x: Float, z: Float, i: Int) { b.crate(x, z, 0.9f, i * 0.6f, i % 4); solid(x, z, 0.5f, 0.5f, 0.8f, i * 0.6f) }
-    private fun bench(x: Float, z: Float, yaw: Float) { b.bench(x, z, yaw); solid(x, z, 0.95f, 0.3f, 0.9f, yaw) }
-    private fun log(x: Float, z: Float, yaw: Float, l: Float = 1.8f) { put(x, z, yaw) { m.box(-l / 2, 0.08f, -0.2f, l / 2, 0.42f, 0.2f, OAK, Mat.PLANKS); for (q in listOf(-l / 2, l / 2)) m.box(q - 0.02f, 0.12f, -0.16f, q + 0.02f, 0.38f, 0.16f, pale(BOARD, 0.2f)) }; solid(x, z, l / 2, 0.24f, 0.5f, yaw) }
+    private fun bench(x: Float, z: Float, yaw: Float) { b.bench(x, z, yaw); solid(x, z, 0.95f, 0.3f, 0.9f, yaw); for (q in listOf(-0.42f, 0.42f)) sit += Spot(Offset(x + cos(yaw) * q, z - sin(yaw) * q), yaw, Act.SIT) }
+    private fun log(x: Float, z: Float, yaw: Float, l: Float = 1.8f) { put(x, z, yaw) { m.box(-l / 2, 0.08f, -0.2f, l / 2, 0.42f, 0.2f, OAK, Mat.PLANKS); for (q in listOf(-l / 2, l / 2)) m.box(q - 0.02f, 0.12f, -0.16f, q + 0.02f, 0.38f, 0.16f, pale(BOARD, 0.2f)) }; solid(x, z, l / 2, 0.24f, 0.5f, yaw); val n = Offset(sin(yaw), cos(yaw)); val to = if (n.x * -x + n.y * (-3.5f - z) > 0) yaw else yaw + PI.toFloat(); for (q in listOf(-0.45f, 0.45f)) sit += Spot(Offset(x + cos(yaw) * q, z - sin(yaw) * q), to, Act.SIT) }
     private fun fire(x: Float, z: Float, s: Float = 1f) { put(x, z) { for (i in 0..8) m.lump(sin(i * 0.698f) * 0.72f * s, 0.1f, cos(i * 0.698f) * 0.72f * s, 0.2f * s, ASHLAR, Mat.ROCK, i, 0.8f); for (i in 0..3) m.at(0f, 0f, i * 0.785f, 0.1f) { box(-0.5f * s, 0f, -0.07f, 0.5f * s, 0.14f, 0.07f, OAK, Mat.PLANKS) }; for (i in 0..2) sprite(2f, (i - 1) * 0.16f * s, 0.62f * s + i % 2 * 0.16f, 0.05f * i, 0.62f * s, Color(0xFFFF8A35)); sprite(0f, 0f, 0.7f, 0f, 2.4f * s, warm); sprite(1f, 0f, 1.2f, 0f, 0.7f, Color(0xFFB9B4AC)) }; solid(x, z, 0.85f * s, 0.85f * s, 0.6f, round = true); shine(x, 1.1f, z, 13f, Color(0xFFFF9A4A)) }
     private fun rock(x: Float, z: Float, r: Float, i: Int) { m.lump(x, r * 0.35f, z, r, ASHLAR, Mat.ROCK, i, 0.8f); if (r > 0.45f) solid(x, z, r * 0.85f, r * 0.85f, r, round = true) }
     private fun pole(x: Float, z: Float, h: Float) { m.round(x, z, 0f, 0.08f, h, 0.05f, 7, OAK, Mat.PLANKS); m.ball(x, h + 0.06f, z, 0.09f, 0.09f, 0.09f, GILT, n = 7); solid(x, z, 0.12f, 0.12f, 1.1f, round = true) }
@@ -104,7 +104,9 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
             if (lit) { val g = land.glow[i % land.glow.size]; m.ball(c[0], c[1] - 0.16f, c[2], 0.12f, 0.15f, 0.12f, if (city) g else Color(0xFFFFCF86), Mat.GLOW, 7); light.halo(0f, c[0], c[1] - 0.16f, c[2], 0.8f, g, Mesh.hash(i * 1.7f + x0)) }
             else { val k = DYE[Math.floorMod(i + seed, 4)]; val p = p3(c[0] - ux * 0.2f, c[1], c[2] - uz * 0.2f); val q = p3(c[0] + ux * 0.2f, c[1], c[2] + uz * 0.2f); val d = p3(c[0], c[1] - 0.44f, c[2]); m.tri(p, d, q, k); m.tri(q, d, p, dark(k, 0.1f)) } }
     }
-    private fun spots(vararg p: Pair<Float, Float>, towards: Offset? = null) { p.forEachIndexed { i, (x, z) -> spots += Offset(x, z) to (if (towards != null) atan2(towards.x - x, towards.y - z) else if (i % 2 == 0) 0.5f else -0.6f) } }
+    private fun spots(vararg p: Pair<Float, Float>, towards: Offset? = null, warmth: Offset? = null) { p.forEachIndexed { i, (x, z) -> spots += Spot(Offset(x, z), if (towards != null) atan2(towards.x - x, towards.y - z) else if (i % 2 == 0) 0.5f else -0.6f, if (warmth != null && hypot(warmth.x - x, warmth.y - z) < 3.4f && i % 2 == 0) Act.WARM else null) }
+        // Every other one has found a seat.
+        sit.filterIndexed { i, _ -> i % 2 == 0 }.take(4).forEachIndexed { i, s -> spots.add((1 + i * 2).coerceAtMost(spots.size), s) } }
 
     // ---- the places
     private fun market() {
@@ -125,11 +127,11 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         // Thick to all sides; the clearing and the path stay free.
         var i = 0; for (ring in 0..9) { val r = 9.4f + ring * 3.4f; val n = (r * 1.15f).toInt(); for (k in 0 until n) { val a = Mesh.TAU * (k + Mesh.hash(ring * 7f + k) * 0.7f) / n; val x = sin(a) * r; val z = cos(a) * r - 1f; i++; if (abs(x) < 4.6f && z > 0f || hypot(x + 6.4f, z + 10.4f) < 4f || hypot(x - 7.4f, z + 8.6f) < 3.4f) continue; tree(x, z, 1.05f + Mesh.hash(i * 3.1f) * 0.85f, i, land.pines && i % 2 == 0) } }
         repeat(26) { k -> val a = k * 2.4f; val r = 3f + k * 0.45f; light.halo(3f, sin(a) * r, 0.8f + k % 4 * 0.5f, cos(a) * r - 2f, 0.12f, Color(0xFFF4F08A), Mesh.hash(k * 1.9f)) }
-        spots(-1.7f to -2.2f, 1.9f to -2f, -3.4f to -5.8f, 3.3f to -5.4f, -1.4f to -7.4f, 3.6f to 0.6f, -4f to 1.2f, 1.9f to 5f, towards = Offset(0f, -4f))
+        spots(-1.7f to -2.2f, 1.9f to -2f, -3.4f to -5.8f, 3.3f to -5.4f, -1.4f to -7.4f, 3.6f to 0.6f, -4f to 1.2f, 1.9f to 5f, towards = Offset(0f, -4f), warmth = Offset(0f, -4f))
     }
     private fun lake() {
         path(1.5f, 0f to R + 26f, 0f to 8f, 0f to 1f)
-        val water = -0.34f; m.disc(0f, -24.5f, water, 28.5f, 21.4f, Color(0xFF2F6F8F), Mat.WATER, 72)
+        val water = -0.34f; m.disc(0f, -24.5f, water, 28.5f, 21.4f, Color(0xFF2F6F8F), Mat.WATER, 72); waters += floatArrayOf(0f, -24.5f, water, 26f)
         // The jetty: a deck to walk on, on piles, with a head at the end.
         val z1 = -12.6f; for (i in 0 until 38) { val z = -1.6f - i * 0.29f; m.box(-1.1f, -0.02f, z - 0.13f, 1.1f, 0.055f, z + 0.13f, if (i % 3 == 0) dark(BOARD, 0.08f) else BOARD, Mat.PLANKS) }; for (i in 0 until 9) { val z = -12.4f - i * 0.29f; m.box(-2.6f, -0.02f, z - 0.13f, 2.6f, 0.055f, z + 0.13f, if (i % 3 == 1) dark(BOARD, 0.08f) else BOARD, Mat.PLANKS) }
         for (z in listOf(-3f, -5.6f, -8.2f, -10.8f)) for (q in listOf(-1.15f, 1.15f)) m.round(q, z, -1.4f, 0.11f, 0.85f, 0.1f, 7, OAK, Mat.PLANKS); for (z in listOf(-12.4f, -14.7f)) for (q in listOf(-2.6f, 2.6f)) m.round(q, z, -1.4f, 0.12f, 0.95f, 0.11f, 7, OAK, Mat.PLANKS)
@@ -145,7 +147,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         bench(5.6f, 0.6f, PI.toFloat()); lamp(-3f, 1.6f, 1); put(-10.4f, 5.6f, 1.2f) { build(Look.HUT, seed % 90, true) }; solid(-10.4f, 5.6f, 2.9f, 3.3f, 5.4f, 1.2f); shine(-6.6f, 2.3f, 7f, 8f); barrels(-5.4f, 3.4f); crate(-6.4f, 1.8f, 1)
         put(9.4f, 3.4f, 0.4f) { for (q in listOf(-1.3f, 1.3f)) m.block(q, 0f, 0.1f, 0.1f, 0f, 1.9f, OAK); m.box(-1.4f, 1.8f, -0.04f, 1.4f, 1.88f, 0.04f, OAK); for (i in 0..6) m.at(-1.05f + i * 0.35f, 0f, y = 1.5f) { ball(0f, 0f, 0f, 0.07f, 0.2f, 0.04f, Color(0xFF9FB4C0), n = 7); block(0f, 0f, 0.12f, 0.02f, -0.3f, -0.19f, Color(0xFF7F98A6)) } }; solid(9.4f, 3.4f, 1.4f, 0.15f, 1.9f, 0.4f)
         for ((i, p) in listOf(-13f to 0.5f, 13f to -0.6f, 12.4f to 8f, -5f to 12f, 6.5f to 12.4f).withIndex()) tree(p.first, p.second, 1.2f + i % 3 * 0.2f, i + seed % 7); for (i in 0..6) rock(-11f + i * 3.7f + (if (abs(-11f + i * 3.7f) < 2f) 3f else 0f), -2.6f + Mesh.hash(i * 3f), 0.24f + i % 3 * 0.1f, i)
-        repeat(34) { i -> val a = 1.7f + i * 0.085f; val r = 30f + Mesh.hash(i * 1.1f) * 9f; val tx = sin(a) * r; val tz = -24.5f + cos(a) * r; b.tree(tx, tz, 1.3f + i % 4 * 0.2f, i, land.pines && i % 2 == 0, null, height(tx, tz) - 0.1f) }
+        repeat(34) { i -> val a = 1.7f + i * 0.085f; val r = 30f + Mesh.hash(i * 1.1f) * 9f; val tx = sin(a) * r; val tz = -24.5f + cos(a) * r; b.tree(tx, tz, 1.3f + i % 4 * 0.2f, i, land.pines && i % 2 == 0, null, height(tx, tz) - 0.1f, fine = false) }
         spots(4.4f to 1.8f, -1.7f to -13.4f, -3.9f to 5.2f, 1.6f to -13.7f, 7.8f to 5f, -1.9f to 3.6f, 2.6f to 4.9f, 10.2f to 5.4f)
     }
     private fun boat(x: Float, y: Float, z: Float, yaw: Float) = put(x, z, yaw, y) {
@@ -158,7 +160,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         path(1.5f, 0f to R + 26f, 0f to 6f, 0f to -10f); path(1.2f, -9f to -1.5f, 9f to -1.5f)
         for (z in listOf(5.2f, -8f)) put(0f, z) { arbor() }; for (z in listOf(5.2f, -8f)) for (q in listOf(-1f, 1f)) solid(q * 1.75f, z, 0.2f, 0.6f, 2.6f)
         for (q in listOf(-1f, 1f)) for ((i, z) in listOf(2.3f, -5.4f).withIndex()) { bed(q * 5.6f, z, 5.4f, 1.5f, i + if (q > 0) 2 else 0); bed(q * 5.6f, z + (if (i == 0) 2.6f else -2.6f), 5.4f, 1.5f, i + 1 + if (q > 0) 2 else 0) }
-        put(0f, -1.5f) { fountain(false); m.round(0f, 0f, 0.5f, 0.25f, 1.5f, 0.12f, 10, pale(ASHLAR)); m.ball(0f, 1.65f, 0f, 0.24f, 0.24f, 0.24f, GILT, n = 10) }; solid(0f, -1.5f, 3.15f, 3.15f, 0.9f, round = true)
+        put(0f, -1.5f) { fountain(false); m.round(0f, 0f, 0.5f, 0.25f, 1.5f, 0.12f, 10, pale(ASHLAR)); m.ball(0f, 1.65f, 0f, 0.24f, 0.24f, 0.24f, GILT, n = 10) }; solid(0f, -1.5f, 3.15f, 3.15f, 0.9f, round = true); waters += floatArrayOf(0f, -1.5f, 0.56f, 2.6f)
         path(1.2f, -4.4f to 0.6f, -3.4f to -3.6f); path(1.2f, 4.4f to 0.6f, 3.4f to -3.6f); m.disc(0f, -1.5f, 0.07f, 4.7f, 4.7f, dark(land.path, 0.12f), Mat.COBBLE, 40); bare += Triple(0f, -1.5f, 4.8f)
         for (i in 0..3) { put(-10.6f, -6f + i * 1.5f, 1.3f) { for (q in listOf(-0.2f, 0.2f)) m.block(q, 0f, 0.08f, 0.4f, 0f, 0.4f, OAK); m.round(0f, 0f, 0.4f, 0.4f, 0.7f, 0.42f, 12, Color(0xFFD9B565), Mat.THATCH); m.round(0f, 0f, 0.7f, 0.42f, 1.15f, 0.06f, 12, Color(0xFFD9B565), Mat.THATCH); m.block(0f, 0.41f, 0.16f, 0.04f, 0.46f, 0.56f, dark(OAK, 0.4f)) }; solid(-10.6f, -6f + i * 1.5f, 0.45f, 0.45f, 1.1f, round = true) }
         bench(-9.6f, 1.6f, 1.5708f); bench(9.6f, 1.6f, -1.5708f); lamp(-2.6f, 8.6f, 0); lamp(2.6f, -10.4f, 1); lamp(9.8f, -3.6f, 2)
@@ -190,7 +192,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for (q in listOf(-0.86f, 0.86f)) for (i in 0 until 14) { val a = Mesh.TAU * i / 14; val e = Mesh.TAU * (i + 1) / 14; val w = { t: Float, r: Float, o: Float -> p3(q + o, 0.58f + cos(t) * r, sin(t) * r) }; m.quad(w(a, 0.44f, 0.05f), w(e, 0.44f, 0.05f), w(e, 0.58f, 0.05f), w(a, 0.58f, 0.05f), OAK); m.quad(w(e, 0.44f, -0.05f), w(a, 0.44f, -0.05f), w(a, 0.58f, -0.05f), w(e, 0.58f, -0.05f), OAK); m.quad(w(a, 0.58f, -0.05f), w(a, 0.58f, 0.05f), w(e, 0.58f, 0.05f), w(e, 0.58f, -0.05f), IRON); if (i % 2 == 0) for (s in listOf(0.03f, -0.03f)) { val u = w(a, 0.05f, s); val v = w(a + 0.1f, 0.46f, s); val t = w(a - 0.1f, 0.46f, s); m.tri(u, v, t, OAK); m.tri(u, t, v, OAK) } }
         for (q in listOf(-0.5f, 0.5f)) m.box(q - 0.04f, 0.6f, 1.3f, q + 0.04f, 0.68f, 2.9f, OAK, floor = true) }; solid(x, z, 0.95f, 1.35f, 1.7f, yaw) }
     private fun plaza() {
-        val well = dust; put(0f, -3f) { if (well) build(Look.WELL, seed, true) else fountain(true) }; solid(0f, -3f, if (well) 1.35f else 3.15f, if (well) 1.35f else 3.15f, 1f, round = true)
+        val well = dust; put(0f, -3f) { if (well) build(Look.WELL, seed, true) else fountain(true) }; if (!well) waters += floatArrayOf(0f, -3f, 0.56f, 2.6f); solid(0f, -3f, if (well) 1.35f else 3.15f, if (well) 1.35f else 3.15f, 1f, round = true)
         for (i in 0..3) { val a = i * 1.5708f + 0.785f; bench(sin(a) * 5.8f, cos(a) * 5.8f - 3f, a + PI.toFloat()) }
         for (i in 0..5) { val a = i * 1.0472f + 0.52f; val x = sin(a) * 9.6f; val z = cos(a) * 9.6f - 2f; if (z < 6f || abs(x) > 3f) lamp(x, z, i) }
         for (i in 0..7) { val a = i * 0.785f + 0.2f; val x = sin(a) * 7.9f; val z = cos(a) * 7.9f - 3f; if (abs(x) < 2f && z > 0) continue; put(x, z) { m.round(0f, 0f, 0f, 0.5f, 0.55f, 0.62f, 12, ASHLAR, Mat.STONE); m.lump(0f, 0.75f, 0f, 0.55f, leaf, Mat.LEAF, i, 0.8f); for (k in 0..6) m.ball(sin(k * 0.9f) * 0.4f, 0.95f + k % 2 * 0.12f, cos(k * 0.9f) * 0.4f, 0.11f, 0.1f, 0.11f, listOf(Color(0xFFE77C95), Color(0xFFF2C64B), Color(0xFFF6F0E4))[(k + i) % 3], n = 6) }; solid(x, z, 0.6f, 0.6f, 1.1f, round = true) }
@@ -206,7 +208,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         put(0f, -3f) { for (q in listOf(-1.15f, 1.15f)) m.block(q, 0f, 0.09f, 0.09f, 0f, 1.75f, OAK); m.box(-1.2f, 1.7f, -0.04f, 1.2f, 1.78f, 0.04f, OAK); m.round(0f, 0f, 1.05f, 0.26f, 1.42f, 0.32f, 12, IRON); m.box(-0.01f, 1.4f, -0.01f, 0.01f, 1.72f, 0.01f, IRON) }
         pole(-4.4f, 3.2f, 4f); pole(4.4f, 3.6f, 4f); pole(3.4f, -8.8f, 4f); string(-4.4f, 3.2f, 4.4f, 3.6f, 3.9f); string(4.4f, 3.6f, 3.4f, -8.8f, 3.9f, lit = true); shine(4f, 2.9f, -2f, 8f, warm)
         for (i in 0 until 60) { val a = i * 2.4f; val r = 12.5f + i * 0.42f; val x = sin(a) * r; val z = cos(a) * r; if (abs(x) > 3f || z < 0) tree(x, z, 1.1f + i % 4 * 0.2f, i) }
-        spots(-1.7f to -1f, 1.9f to -0.9f, -2.5f to -5f, 2.4f to -4.9f, 0.7f to -6.9f, 5f to -4.6f, -4.8f to -3.9f, 3.4f to 1.4f, towards = Offset(0f, -3f))
+        spots(-1.7f to -1f, 1.9f to -0.9f, -2.5f to -5f, 2.4f to -4.9f, 0.7f to -6.9f, 5f to -4.6f, -4.8f to -3.9f, 3.4f to 1.4f, towards = Offset(0f, -3f), warmth = Offset(0f, -3f))
     }
     private fun tent(x: Float, z: Float, yaw: Float, i: Int) { put(x, z, yaw) { val c = DYE[Math.floorMod(i + seed, 4)]; val n = 14
         for (j in 1 until n - 1) { val p = Mesh.TAU * j / n; val q = Mesh.TAU * (j + 1) / n; val r = 2.05f; val a = p3(sin(p) * r, 0f, cos(p) * r); val e = p3(sin(q) * r, 0f, cos(q) * r); val s = 0.86f; val f = p3(sin(q) * r * s, 1.5f, cos(q) * r * s); val g = p3(sin(p) * r * s, 1.5f, cos(p) * r * s); val top = p3(0f, 3.5f, 0f); val k = if (j % 2 == 0) c else LIME; m.quad(a, e, f, g, k); m.quad(e, a, g, f, dark(k, 0.25f)); m.tri(g, f, top, k); m.tri(f, g, top, dark(k, 0.25f)) }
@@ -241,7 +243,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         // Down there: a river, fields, villages with lit windows.
         val river = List(26) { i -> val t = i / 25f; Offset(-190f + 380f * t, -98f - 20f * sin(t * 9f)) }; river.zipWithNext().forEach { (p, q) -> val y = -12.7f; val w = 7f; m.quad(p3(p.x, y, p.y + w), p3(q.x, y, q.y + w), p3(q.x, y, q.y - w), p3(p.x, y, p.y - w), Color(0xFF3E7F9E), Mat.WATER) }
         for (i in 0 until 44) { val a = PI.toFloat() + (Mesh.hash(i * 1.3f) - 0.5f) * 3.2f; val r = 70f + Mesh.hash(i * 2.9f) * 72f; val x = sin(a) * r; val z = cos(a) * r; if (river.any { hypot(it.x - x, it.y - z) < 13f }) continue; val y = height(x, z); if (i % 5 == 4) put(x, z, a, y + 0.1f, 1.7f) { build(Look.FIELD, i, true) } else put(x, z, a + PI.toFloat() + 0.4f, y) { build(if (i == 7) Look.SPIRE else if (i % 3 == 0) Look.STONE else Look.COTTAGE, i * 3, true); sprite(0f, 0f, 2.4f, 4.4f, 4f, land.glow[i % land.glow.size]) } }
-        for (i in 0 until 210) { val a = i * 2.4f; val r = 24f + i * 0.62f; val x = sin(a) * r; val z = cos(a) * r; if (river.any { hypot(it.x - x, it.y - z) < 8f } || r < 40f && cos(a) < 0.2f) continue; b.tree(x, z, 1.2f + i % 4 * 0.25f, i, land.pines && i % 2 == 0, null, height(x, z) - 0.1f) }
+        for (i in 0 until 210) { val a = i * 2.4f; val r = 24f + i * 0.62f; val x = sin(a) * r; val z = cos(a) * r; if (river.any { hypot(it.x - x, it.y - z) < 8f } || r < 40f && cos(a) < 0.2f) continue; b.tree(x, z, 1.2f + i % 4 * 0.25f, i, land.pines && i % 2 == 0, null, height(x, z) - 0.1f, fine = false) }
         for (i in 0..5) rock(-9f + i * 3.4f + (if (i == 3) 2f else 0f), 5f + Mesh.hash(i * 2f) * 4f, 0.3f + i % 3 * 0.16f, i); spots(-1.9f to -11.8f, 3.6f to -10.6f, -5f to -8.6f, 3.4f to -6.2f, 3.6f to -1.4f, -3f to 3f, 4f to 4.6f, -1.8f to -4.6f)
     }
 
@@ -254,7 +256,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     /** Trees and bushes just past where you can walk, so that the edge looks like one; grass and flowers everywhere else. */
     private fun green() {
         fun open(x: Float, z: Float, r: Float) = bare.none { hypot(it.first - x, it.second - z) < it.third + r } && !(room == Room.WATERSIDE && shore(x, z) < 1.12f)
-        if (room != Room.LOOKOUT) for (i in 0 until 90) { val a = i * 2.4f; val r = 40f + i * 0.9f; val x = sin(a) * r; val z = cos(a) * r; if (open(x, z, 2f) && (abs(x) > 5f || room != Room.GATEWAY)) b.tree(x, z, 1.2f + i % 5 * 0.16f, i, land.pines && i % 2 == 0, land.blossom?.takeIf { i % 9 == 0 }, height(x, z) - 0.1f) }
+        if (room != Room.LOOKOUT) for (i in 0 until 90) { val a = i * 2.4f; val r = 40f + i * 0.9f; val x = sin(a) * r; val z = cos(a) * r; if (open(x, z, 2f) && (abs(x) > 5f || room != Room.GATEWAY)) b.tree(x, z, 1.2f + i % 5 * 0.16f, i, land.pines && i % 2 == 0, land.blossom?.takeIf { i % 9 == 0 }, height(x, z) - 0.1f, fine = false) }
         if (!paved && room !in setOf(Room.GARDEN, Room.LOOKOUT, Room.WOODS)) for (side in 1..3) for (i in -8..8) { val u = i * 2f + Mesh.hash(i * 3f + side) * 0.8f; val o = R + 0.9f; val x = if (side == 1) -o else if (side == 2) o else u; val z = if (side == 3) o else u; if (abs(x) > 3f && open(x, z, 0.4f)) b.bush(x, z, 0.75f + i.mod(3) * 0.14f, i + side * 31) }
         val blades = if (dust) 260 else if (paved) 500 else 1500
         for (k in 0 until blades) { val a = Mesh.hash(k * 1.37f) * Mesh.TAU; val r = 2f + Mesh.hash(k * 2.11f) * 27f; val x = sin(a) * r; val z = cos(a) * r; if (!open(x, z, 0.05f) || room == Room.LOOKOUT && r > R) continue

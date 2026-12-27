@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,14 +15,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
+import app.velthar.ai.Multiplayer
+import app.velthar.ai.VeltharApi
+import kotlinx.coroutines.launch
 import app.velthar.AppViewModel
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import app.velthar.data.DAILY_FREE_MESSAGES
+import app.velthar.data.MESSAGE_COINS
+import app.velthar.data.RECOMMEND_COINS
 import app.velthar.data.tr
 
 /** What the numbers on the start screen and the hearts mean – explained by Pip, with as little lecture as possible. */
@@ -34,8 +42,8 @@ private fun explain(t: PipTopic): Explain = when (t) {
         tr("🪙 Münzen", "🪙 Coins"),
         tr("»Glänzend, rund, und Pim will sie alle. Gib sie ihm nicht.«", "“Shiny, round, and Pim wants all of them. Don't give them to him.”"),
         listOf(
-            tr("Wofür: Sind deine Freinachrichten des Tages aufgebraucht, kostet jede weitere Nachricht 2 Münzen.", "What for: once today's free messages are used up, each further message costs 2 coins."),
-            tr("Woher: +10 beim ersten Öffnen am Tag, +20 für die Tagesfragen, bis +30 pro Lerneinheit, +25 pro Stufenaufstieg, Boni für Serien und versteckte Easter Eggs.", "From: +10 on the first open of the day, +20 for the daily questions, up to +30 per lesson, +25 per level-up, streak bonuses and hidden easter eggs."),
+            tr("Wofür: Sind deine Freinachrichten des Tages aufgebraucht, kostet jede weitere Nachricht $MESSAGE_COINS Münzen.", "What for: once today's free messages are used up, each further message costs $MESSAGE_COINS coins."),
+            tr("Woher: +10 beim ersten Öffnen am Tag, +20 für die Tagesfragen, bis +30 pro Lerneinheit, +25 pro Stufenaufstieg, Boni für Serien und versteckte Easter Eggs. +$RECOMMEND_COINS, wenn jemand Neues Velthar auf deine Empfehlung spielt.", "From: +10 on the first open of the day, +20 for the daily questions, up to +30 per lesson, +25 per level-up, streak bonuses and hidden easter eggs. +$RECOMMEND_COINS when someone new plays Velthar because you recommended it."),
             tr("Echtes Geld gibt es hier nicht. Niemand verkauft dir Münzen – auch ich nicht, ich bin eine Eule.", "No real money here. Nobody sells you coins – not even me, I'm an owl."),
         ),
     )
@@ -44,7 +52,7 @@ private fun explain(t: PipTopic): Explain = when (t) {
         tr("»Reden ist Silber. Die ersten $DAILY_FREE_MESSAGES am Tag sind gratis.«", "“Speech is silver. The first $DAILY_FREE_MESSAGES a day are free.”"),
         listOf(
             tr("Jeden Tag bekommst du $DAILY_FREE_MESSAGES Nachrichten geschenkt – in Chats, am Lagerfeuer und in Storys.", "Every day you get $DAILY_FREE_MESSAGES messages for free – in chats, at the campfire and in stories."),
-            tr("Danach kostet eine Nachricht 2 Münzen. Um Mitternacht füllt sich alles wieder auf.", "After that a message costs 2 coins. At midnight everything refills."),
+            tr("Danach kostet eine Nachricht $MESSAGE_COINS Münzen. Um Mitternacht füllt sich alles wieder auf.", "After that a message costs $MESSAGE_COINS coins. At midnight everything refills."),
             tr("Kam keine Antwort (Fehler, Abbruch)? „Antwort holen“ ist gratis – die Nachricht war ja schon bezahlt.", "No reply came (error, cancel)? \"Get reply\" is free – the message was already paid for."),
         ),
     )
@@ -81,20 +89,54 @@ private fun explain(t: PipTopic): Explain = when (t) {
 }
 
 @Composable
-fun PipExplainDialog(topic: PipTopic, onDismiss: () -> Unit) {
+fun PipExplainDialog(topic: PipTopic, vm: AppViewModel? = null, onDismiss: () -> Unit) {
     val e = explain(topic)
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Text("🦉", style = MaterialTheme.typography.displaySmall) },
         title = { Text(e.title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(tr("Pip: ", "Pip: ") + e.quip, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(bottom = 10.dp))
-                e.points.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 6.dp)) }
-            }
+            Column(Modifier.verticalScroll(rememberScrollState())) { PipExplainText(topic, vm) }
         },
         confirmButton = { TextButton(onDismiss) { Text(tr("Danke, Pip", "Thanks, Pip")) } },
     )
+}
+@Composable
+internal fun PipExplainText(topic: PipTopic, vm: AppViewModel?) {
+    val e = explain(topic)
+    Text(tr("Pip: ", "Pip: ") + e.quip, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(bottom = 10.dp))
+    e.points.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 6.dp)) }
+    if (vm != null && (topic == PipTopic.COINS || topic == PipTopic.MESSAGES)) Recommend(vm)
+}
+
+/** Recommend the game: pass on the link with one's own handle, see how many came, and as a new player say who it was. */
+@Composable
+fun Recommend(vm: AppViewModel) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope(); val handle = vm.data.settings.mpHandle
+    var me by remember { mutableStateOf<Multiplayer.Me?>(null) }; var from by remember { mutableStateOf("") }; var note by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(handle) { if (Multiplayer.token.isNotBlank()) runCatching { Multiplayer.me() }.onSuccess { me = it; vm.payRecommendations(it) } }
+    Column(Modifier.fillMaxWidth().padding(top = Gap.s), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        if (handle.isBlank()) { Text(tr("Weiterempfehlen geht mit einem Konto in Velthar: Geh durchs Stadttor und leg eins an. Es braucht nur einen Namen.", "Recommending needs an account in Velthar: walk through the town gate and create one. All it takes is a name."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); return@Column }
+        FilledTonalButton({
+            val text = tr("Komm mit nach Velthar! Leg in der Stadt ein Konto an und gib an, dass @$handle dich geschickt hat.", "Come to Velthar with me! Create an account in town and say that @$handle sent you.") + "\n" + VeltharApi.BASE + "/get"
+            runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
+        }, Modifier.fillMaxWidth()) { Text(tr("Weiterempfehlen: +$RECOMMEND_COINS Münzen", "Recommend: +$RECOMMEND_COINS coins")) }
+        me?.recommended?.takeIf { it > 0 }?.let { Text(tr("Schon $it auf deine Empfehlung hier.", "$it here because of you so far."), style = MaterialTheme.typography.bodySmall) }
+        if (me?.canRefer == true) {
+            OutlinedTextField(from, { from = it.take(21); note = null }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Wer hat dich geschickt? @handle", "Who sent you? @handle")) })
+            TextButton({ busy = true; scope.launch { note = sentBy(from); if (note == null) { me = me?.copy(canRefer = false, recommendedBy = from.trim().removePrefix("@")) }; busy = false } }, enabled = !busy && from.length >= 3) { Text(tr("Angeben", "Tell")) }
+        }
+        me?.recommendedBy?.takeIf { it.isNotBlank() }?.let { Text(tr("@$it hat dich hergebracht.", "@$it brought you here."), style = MaterialTheme.typography.bodySmall) }
+        note?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** Tells the server who recommended the game; null when it worked, else what went wrong in plain words. */
+suspend fun sentBy(handle: String): String? = try { Multiplayer.recommendedBy(handle); null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+    when ((e as? VeltharApi.ApiException)?.code) {
+        404 -> tr("Diesen Namen gibt es nicht. Schau noch einmal nach.", "There is no such name. Check it again."); 422 -> tr("Dich selbst kannst du nicht empfehlen.", "You can't recommend yourself."); 409 -> tr("Das geht nur einmal pro Handy und nur in den ersten 14 Tagen.", "This works once per phone and only in the first 14 days.")
+        else -> e.message ?: tr("Das hat nicht geklappt.", "That didn't work.")
+    }
 }
 
 // ---------------------------------------------------------------------------------------------- Pip's treehouse
@@ -117,8 +159,8 @@ private fun pipFaq(): List<Pair<String, String>> = listOf(
         "Unten auf „Bauen“, dann unter „Für die Stadt bauen“ ein Gebäude wählen. Es kostet Münzen und ist danach ein neuer Ort im Tag deiner Begleiter: Sie gehen hin, treffen sich dort und erzählen dir davon.",
         "\"Build\" at the bottom, then pick a building under \"Build for the town\". It costs coins and is then a new place in your companions' day: they go there, meet there and tell you about it."),
     tr("Wofür sind Münzen und Freinachrichten?", "What are coins and free messages for?") to tr(
-        "Jeden Tag sind $DAILY_FREE_MESSAGES Nachrichten gratis, danach kostet jede 2 Münzen. Münzen gibt es fürs tägliche Öffnen, die Tagesfragen, Lerneinheiten und neue Stufen – und man baut damit. Echtes Geld gibt es hier nicht. Tippe oben auf eine Zahl, dann erkläre ich sie genauer.",
-        "Every day $DAILY_FREE_MESSAGES messages are free, after that each costs 2 coins. You get coins for opening the app daily, the daily questions, lessons and new levels – and you build with them. No real money here. Tap a number at the top and I'll explain it in detail."),
+        "Jeden Tag sind $DAILY_FREE_MESSAGES Nachrichten gratis, danach kostet jede $MESSAGE_COINS Münzen. Münzen gibt es fürs tägliche Öffnen, die Tagesfragen, Lerneinheiten, neue Stufen und fürs Weiterempfehlen – und man baut damit. Echtes Geld gibt es hier nicht. Tippe oben auf eine Zahl, dann erkläre ich sie genauer.",
+        "Every day $DAILY_FREE_MESSAGES messages are free, after that each costs $MESSAGE_COINS coins. You get coins for opening the app daily, the daily questions, lessons, new levels and recommending the game – and you build with them. No real money here. Tap a number at the top and I'll explain it in detail."),
     tr("Es kommt keine Antwort – was nun?", "No reply is coming – what now?") to tr(
         "Tippe im Chat auf „Antwort holen“: Das ist gratis, deine Nachricht war schon bezahlt. Hilft das nicht, schau unter System → KI-Anbieter nach. Und der Feedback-Knopf auf jedem Bildschirm bringt es zu den Leuten, die mich gebaut haben.",
         "Tap \"Get reply\" in the chat: it's free, your message was already paid for. If that doesn't help, check System → AI providers. And the feedback button on every screen takes it to the people who built me."),

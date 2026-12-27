@@ -119,7 +119,7 @@ Skilltree pro Welt, **max. Stufe 30**, alle 5 Stufen eine neue Fähigkeit; Cross
 **Sprachen lernen ✅ (v0.28.0):** Kein eigenes Menü, alles im Gespräch. „Bring mir Italienisch bei“ an einen Begleiter genügt (`Course.wish`). Der Lehrstoff kommt nicht von der KI: je Sprache 8 Themen mit je 8 Sätzen, belegt über Tatoeba (`tools/courses`, `Course.kt`). Die App wählt vor jeder Antwort den Satz (`Course.nextDrill`), sagt ihn dem Begleiter oder Erzähler (`Course.chatNote`) und zeigt ihn als kleine Karte darunter (`DrillCard`): kennenlernen, erkennen, bauen, sprechen, am Ende einfach selbst schreiben. Höchstens 8 neue Sätze am Tag, jede dritte Antwort bleibt frei. Wiederkehr nach 1, 3, 7, 16, 35, 80 und 180 Tagen; ein Fehler wirft zwei Stufen zurück. Wer den Satz in irgendeinem Chat selbst benutzt, hat ihn wiederholt. Lehrbücher aus der Bibliothek halten den Begleiter auf Kurs (`Library.lessonNote`). Damit Falsches nicht gelobt wird, bekommt er zu jeder Nachricht die ähnlichsten geprüften Sätze (`Course.close`); Aussprache und Wort-für-Wort-Übersetzung überlässt er der App. Eine Karte erscheint nur, wenn sie zur Antwort passt (`Course.fits`). Schreibt der Spieler in der Lernsprache, prüft das ein eigener Aufruf vor der Antwort (`Course.checkPrompt`/`parseCheck`, gemessen 39 von 40 Fehlern gefunden); die Karte zeigt die Korrektur und einen geprüften Beispielsatz, keine Begründung der KI. In Sprachabenteuern sagen die Leute nur Sätze aus dem Kurs. Klappt die Prüfung nicht, meldet der Begleiter Fehler selbst als `<fix>falsch → richtig = warum</fix>`; angezeigt wird das nur, wenn der Spieler es wirklich geschrieben hat.
 
 ### Wirtschaft im Spiel ✅
-Münzen, Level/XP, **Chat-Stop** (40 Freinachrichten/Tag, danach Münzen), Tagesfragen (+20 Münzen, eine Vorlieben- und eine RPG-Frage pro Tag). Kein echtes Geld eingebaut.
+Münzen, Level/XP, **Chat-Stop** (40 Freinachrichten/Tag, danach 20 Münzen pro Nachricht), Weiterempfehlen (+50 Münzen, zählt der Server: einmal pro Konto und Handy), Tagesfragen (+20 Münzen, eine Vorlieben- und eine RPG-Frage pro Tag). Kein echtes Geld eingebaut.
 
 ### Gründe zurückzukommen – ohne Schuldgefühle ✅
 Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später schicken würden; nach 6+ Stunden Pause spricht die Figur zuerst; kleine tägliche Geschenke in deiner Tasche; Tages-Serie mit Gnade (ein verpasster Tag pro Woche zählt nicht), nie Beschämung; höchstens eine persönliche Benachrichtigung pro Tag, bei langer Pause immer seltener, dann Stille.
@@ -347,12 +347,20 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 
 ---
 
+### Bild und Weltenskins ✅
+- **Licht** (`Shaders.kt`, OpenGL ES 3): PBR-Texturen werden beim Start auf dem Handy gebacken, dazu Schatten, ebene Spiegelungen in Wasser und Pfützen, Nebel mit Lichtstrahlen, Glühen, Farbkorrektur. Leute haben eigene Haltungen.
+- **Weltenskins** (`Skin`, Palettenknopf in der dritten Person): Realistisch (gratis), Erster Prototyp 60, Anime 150, Pixel-Art 150 Münzen. Einmal kaufen, jederzeit wechseln. Neutrale Namen, keine fremden Marken.
+- **Anime** soll nach Handzeichnung aussehen: Tuschelinien, die atmen und unterschiedlich dick sind, Schraffur am Schattenrand, Pinselflächen im Hintergrund, Papierkorn, Figuren auf 12 Bildern pro Sekunde.
+- **Pixel-Art** rechnet wirklich mit 384 Punkten Höhe, gesetzten Mustern und 8 Bildern pro Sekunde.
+
 ## 4g. Zufalls-Sticker (27.12.2026) ✅
 
 - `stickers/StickerArt.kt` würfelt Rezepte (Motiv, Stimmung, Spruch, Saat) und zeichnet sie mit Canvas, 512 × 512, durchsichtig, weißer Rand. Kein Netz, keine KI, keine Kosten. Dasselbe Rezept gibt immer dasselbe Bild. In einem Wurf kommt keine Kombination aus Motiv und Stimmung doppelt vor. Begleiter tragen Haar- und Kleiderfarben aus ihrer Beschreibung; Porträts gibt es als Abzeichen.
 - `StickerPacks` legt Pakete in `files/stickers/<id>` ab, je Profil. Galerie: PNG im Album „Velthar“, ab Android 10 ohne Erlaubnis.
 - WhatsApp liest über `StickerProvider` (Regeln aus github.com/WhatsApp/stickers: 3–30 Stück, WebP unter 100 KB, Vorschau unter 50 KB). Telegram bekommt `CREATE_STICKER_PACK`. Alles andere über das Teilen-Menü.
 - „Von selbst“ heißt: Galerie sofort, Messenger öffnen sich nach dem Wurf. Die Bestätigung dort kann keine App überspringen.
+
+- **Erlebtes als Sticker** ✅: Stufen, Serien, Lieblingsmomente, neue Begleiter, Easter Eggs, Fähigkeiten und besuchte Orte landen mit Datum im Album (abschaltbar), jedes nur einmal.
 
 ## 5. Ideen aus den ursprünglichen Notizen – noch offen
 

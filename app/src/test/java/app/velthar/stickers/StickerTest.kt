@@ -78,5 +78,15 @@ class StickerTest {
         @Suppress("DEPRECATION") val many = StickerPacks.share(ctx, p).getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!; assertEquals(Intent.ACTION_SEND_MULTIPLE, many.action); assertEquals(3, many.clipData!!.itemCount); assertTrue(many.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
         ctx.contentResolver.openInputStream(StickerPacks.uri(ctx, p, p.stickers[0]))!!.use { assertTrue(it.readBytes().isNotEmpty()) }
     }
+    /** What you live through goes into one album: every event once, and messengers only hear of it once there are three. */
+    @Test fun memoriesFillAnAlbum() {
+        fun keep(key: String, now: Long = 50L, owner: String = "me") = Recipe(Motif.FIGURE, Mood.PARTY, "Stufe 5!", 3, "Ysolde", "⭐", "27.12.2026").let { r -> StickerPacks.remember(ctx, owner, key, { StickerArt.paint(r, cast) }, r, now) }
+        assertEquals(1, keep("level:5")!!.stickers.size); assertNull("twice the same", keep("level:5")); assertEquals(1, StickerPacks.kept(ctx).size); assertTrue(StickerPacks.all(ctx).isEmpty())
+        keep("level:6"); keep("visit:x"); val a = StickerPacks.all(ctx).single(); assertTrue(a.album); assertEquals(listOf("level:5", "level:6", "visit:x"), a.stickers.map { it.key })
+        provider.query(uri("metadata"), null, null, null, null)!!.use { it.moveToFirst(); assertEquals("a grown album is a new version for WhatsApp", "3", it.getString(it.getColumnIndexOrThrow("image_data_version"))) }
+        assertEquals("everyone has their own", 1, keep("level:5", 60L, "you")!!.stickers.size)
+        for (i in 0 until 28) keep("n:$i", 1000L + i); assertEquals(listOf(1, 30), StickerPacks.kept(ctx).filter { it.owner == "me" }.map { it.stickers.size }.sorted())
+        a.stickers.forEach { assertTrue(StickerPacks.file(ctx, a.id, it.file).length() in 1000 until StickerPacks.MAX_STICKER) }
+    }
     @Test fun halfWrittenAndDeletedPacksAreGone() { val a = pack(3, now = 1); pack(3, now = 2); File(File(ctx.filesDir, "stickers/velthar-3").apply { mkdirs() }, "0.webp").writeText("x"); assertEquals(listOf("velthar-2", "velthar-1"), StickerPacks.all(ctx).map { it.id }); StickerPacks.delete(ctx, a); assertEquals(1, StickerPacks.all(ctx).size) }
 }

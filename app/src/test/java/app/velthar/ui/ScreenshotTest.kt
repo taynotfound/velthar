@@ -154,6 +154,18 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Box(Modifier.requiredSize(760.dp, 900.dp)) { TownScene(visitSites(d, d.staysAt(0L)), roadsOf(d.plan), emptyList(), Modifier.fillMaxSize(), d.id, framed = false, scale = 1.3f, walls = wallsOf(d)) } }) } }
     @Test @org.robolectric.annotation.Config(qualifiers = "w760dp-h900dp-mdpi") fun wholeCity() = whole("68_whole_wahrstadt", app.velthar.game.Cities.of("wahrstadt")!!)
 
+    @Test fun aMessageCostsCoinsOnceTheFreeOnesAreGone() {
+        val vm = vm(); village(vm); val d = app.velthar.game.VillageTown.of(hamlet)
+        fun purse(free: Int, coins: Int) = vm.updateProfile { p -> p.copy(freeMessagesLeft = free, coins = coins, lastLoginDay = app.velthar.data.localDay(), stories = p.stories.map { it.copy(messages = it.messages + app.velthar.data.ChatMessage("assistant", "Willkommen.")) }) }
+        val id = vm.playVisit(d, "square"); vm.cancelAi()
+        purse(1, 45); vm.playVisit(d, "market"); vm.cancelAi(); assertEquals(0, vm.profile.freeMessagesLeft); assertEquals(45, vm.profile.coins)
+        purse(0, 45); vm.playVisit(d, "square"); vm.cancelAi(); assertEquals(25, vm.profile.coins)
+        purse(0, 19); val before = vm.story(id)!!.messages.size; vm.playVisit(d, "market"); assertEquals(19, vm.profile.coins); assertEquals(before, vm.story(id)!!.messages.size)
+        // Each recommendation is paid once, however often the server is asked.
+        val me = app.velthar.ai.Multiplayer.Me("ana", "Ana", recommended = 2); repeat(3) { vm.payRecommendations(me) }; assertEquals(119, vm.profile.coins)
+        vm.payRecommendations(me.copy(recommended = 3)); assertEquals(169, vm.profile.coins)
+    }
+
     @Test fun aVisitIsOneStoryPerPlace() {
         val vm = vm(); village(vm)
         val d = app.velthar.game.VillageTown.of(hamlet)
@@ -442,18 +454,33 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
-    // ---- stickers: drawn for real, then read back from the phone's storage like after a restart
-    private fun stickers(name: String, mode: String, count: Int, target: String = "off", scroll: Boolean = false) {
-        val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; settle(vm, "velthar"); vm.updateSettings { it.copy(stickerTarget = target) }
-        compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { AppSurface { StickerScreen(vm) {} } } }
-        fun wait(ok: () -> Boolean) { val end = System.currentTimeMillis() + 40_000; while (!ok() && System.currentTimeMillis() < end) { Thread.sleep(20); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(50) }; assertTrue("$name never finished", ok()) }
+    private fun wait(ok: () -> Boolean) { val end = System.currentTimeMillis() + 40_000; while (!ok() && System.currentTimeMillis() < end) { Thread.sleep(20); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(50) }; assertTrue("never finished", ok()) }
+    private fun warm() {
         // Robolectric only finds the classes its native drawing needs when this thread draws, writes and reads a picture first.
         val one = app.velthar.stickers.Recipe(app.velthar.stickers.Motif.OWL, app.velthar.stickers.Mood.HAPPY, "x", 1); val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         val warm = app.velthar.stickers.StickerPacks.save(ctx, "x", listOf(app.velthar.stickers.StickerArt.paint(one, emptyList()) to one), "nobody", 1); android.graphics.BitmapFactory.decodeFile(app.velthar.stickers.StickerPacks.file(ctx, warm.id, "0.webp").path)!!.also { b -> b.copyPixelsToBuffer(java.nio.ByteBuffer.allocateDirect(b.byteCount)) }; app.velthar.stickers.StickerPacks.delete(ctx, warm)
+    }
+    // ---- stickers: drawn for real, then read back from the phone's storage like after a restart
+    private fun stickers(name: String, mode: String, count: Int, target: String = "off", scroll: Boolean = false) {
+        val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; settle(vm, "velthar"); vm.updateSettings { it.copy(stickerTarget = target, keepMemories = false) }
+        compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { AppSurface { StickerScreen(vm) {} } } }
+        warm()
         if (count > 0) { vm.rollStickers(count, app.velthar.stickers.Motif.entries.toSet(), kotlin.random.Random(8)); wait { !vm.stickersBusy && vm.stickerPacks.size == 1 && vm.newStickers == null && vm.stickerFaces.size >= minOf(count, 9) } }
         if (scroll) { compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("options") }
         compose.mainClock.advanceTimeBy(6_000); compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
+    @Test fun memories() {
+        val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; settle(vm, "velthar"); compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { StickerScreen(vm) {} } } }
+        warm(); val c = vm.profile.characters.first(); val had = vm.profile.characters.count { app.velthar.ai.Prompts.stageOf(it.affection) >= 2 }.coerceAtMost(8) + (if (vm.profile.level > 1) 1 else 0); wait { (vm.stickerPacks.firstOrNull()?.stickers?.size ?: 0) == had }
+        val new = listOf<() -> Unit>({ vm.keepMemory("level:5", "⭐", "Stufe 5!", app.velthar.stickers.Mood.PARTY) }, { vm.keepMemory("visit:liedmark", "🗺️", "Ich war in Liedmark!", app.velthar.stickers.Mood.COOL) }, { vm.keepMemory("moment", "💛", "Bleib. Nur heute Nacht. Der Regen hört bald auf.", app.velthar.stickers.Mood.LOVE, c) }, { vm.keepMemory("streak:7", "🔥", "7 Tage dabei!", app.velthar.stickers.Mood.HAPPY) }, { vm.keepMemory("egg", "🥚", "Der goldene Pfeil", app.velthar.stickers.Mood.WINK) })
+        new.forEachIndexed { i, f -> f(); wait { (vm.stickerPacks.firstOrNull()?.stickers?.size ?: 0) == had + i + 1 } }; vm.keepMemory("level:5", "⭐", "Stufe 5!", app.velthar.stickers.Mood.PARTY)
+        wait { vm.stickerFaces.size >= minOf(had + 5, 9) }; assertEquals(1, vm.stickerPacks.size); compose.mainClock.advanceTimeBy(6_000); compose.onRoot().captureRoboImage("build/outputs/roborazzi/90_memories.png")
+    }
+    @Test fun coins() = screen("93_coins", { vm -> androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(Gap.page)) { PipExplainText(PipTopic.COINS, vm) } } }, setup = { vm -> vm.updateSettings { it.copy(mpHandle = "mira") } })
+    @Test fun skins() = screen("91_skins", { vm -> SkinList(vm) }, setup = { vm -> vm.updateProfile { it.copy(coins = 200) }
+        val toy = app.velthar.ui.street.Skin.TOY; val anime = app.velthar.ui.street.Skin.ANIME; assertTrue(vm.wearSkin(toy)); assertEquals(140, vm.profile.coins); assertTrue(vm.wearSkin(app.velthar.ui.street.Skin.REAL)); assertTrue(vm.wearSkin(toy)); assertEquals("bought once", 140, vm.profile.coins); assertFalse(vm.wearSkin(anime)); assertEquals("TOY", vm.profile.skin) })
+    @Test fun skinStreet() = street("92_anime_street", 0f, { village(it); it.updateProfile { p -> p.copy(skin = "ANIME") } }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
     @Test fun stickersFirst() = stickers("85_stickers_empty", "dark", 0)
     @Test fun stickersPack() = stickers("86_stickers", "dark", 9, "gallery")
     @Test fun stickersOptions() = stickers("87_stickers_options", "light", 15, scroll = true)

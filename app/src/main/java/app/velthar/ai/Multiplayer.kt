@@ -27,7 +27,8 @@ object Multiplayer {
     /** [places]: how many stand at each district of the city right now, everyone counted, also past the [players] the server sends. */
     @Serializable data class Lobby(val me: Player, val players: List<Player> = emptyList(), val adventures: List<Room> = emptyList(), val online: Int = 0, val requests: Int = 0,
                                    val places: Map<String, Int> = emptyMap())
-    @Serializable data class Me(val handle: String, val name: String, val blocked: List<String> = emptyList(), val warning: String = "", val strikes: Int = 0, val mutedUntil: Long = 0)
+    @Serializable data class Me(val handle: String, val name: String, val blocked: List<String> = emptyList(), val warning: String = "", val strikes: Int = 0, val mutedUntil: Long = 0,
+        val recommended: Int = 0, val recommendedBy: String = "", val canRefer: Boolean = false)
     @Serializable data class Friends(val friends: List<Player> = emptyList(), val incoming: List<Player> = emptyList(), val outgoing: List<String> = emptyList())
     const val LOBBY = "lobby"
     /** The talk at a place in the city: the market square is the town chat everyone hears, every other district has its own. */
@@ -85,6 +86,8 @@ object Multiplayer {
             emoji?.let { put("emoji", it) }
             if (buddy != null) putJsonObject("buddy") { put("name", buddy.name); put("emoji", buddy.emoji) } else if (noBuddy) put("buddy", JsonNull)
         }))
+    /** A new player says who recommended the game; that player gets coins for it. */
+    suspend fun recommendedBy(handle: String) { call("POST", "/me/recommended", buildJsonObject { put("handle", handle.trim().removePrefix("@").lowercase()) }) }
     suspend fun ackWarning() { call("DELETE", "/me/warning") }
 
     suspend fun friends(): Friends = json.decodeFromString(Friends.serializer(), call("GET", "/me/friends"))

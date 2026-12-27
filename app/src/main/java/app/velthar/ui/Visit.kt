@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,7 @@ import app.velthar.AppViewModel
 import app.velthar.ui.street.RoomTown
 import app.velthar.Screen
 import app.velthar.data.tr
+import app.velthar.ui.street.Skin
 import app.velthar.game.Build
 import app.velthar.game.Cities
 import app.velthar.game.Destination
@@ -154,12 +156,13 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     val walker = vm.walker(d.id)
     val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you"))
     val running = vm.visitOf(d)
+    LaunchedEffect(d.id) { vm.keepMemory("visit:${d.id}", "🗺️", tr("Ich war in ${d.name}!", "I was in ${d.name}!"), app.velthar.stickers.Mood.COOL) }
     val street = vm.streetView
     Box(Modifier.fillMaxSize()) {
         key(d.id) {
             val gate = d.plan.byId("gate")
             val onSite = { it: Site -> go(Screen.VisitInside(d.id, it.id)) }; val onFigure = { it: Figure -> if (it.kind != Figure.Kind.ME) meet = it.id }
-            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, d.id, walker, wallsOf(d), Modifier.fillMaxSize(), onSite, onFigure)
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, d.id, walker, wallsOf(d), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), onSite, onFigure)
             else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f, walker = walker, greet = true, walls = wallsOf(d),
 
@@ -307,13 +310,48 @@ internal fun Meet(s: Stay, onTalk: () -> Unit) {
     }
 }
 
-/** From above, or in the middle of it. */
+/** From above, or in the middle of it; there also how it is drawn. */
 @Composable
-internal fun ViewSwitch(vm: AppViewModel, modifier: Modifier = Modifier) {
-    val on = vm.streetView
-    FilledTonalIconButton({ vm.updateSettings { it.copy(streetView = !on) } }, modifier.size(48.dp)) {
-        Icon(if (on) Icons.Default.Map else Icons.Default.DirectionsWalk, if (on) tr("Karte von oben", "Map from above") else tr("Selbst durch die Straßen gehen", "Walk the streets yourself"))
+internal fun ViewSwitch(vm: AppViewModel, modifier: Modifier = Modifier, looks: Boolean = true) {
+    val on = vm.streetView; var skins by rememberSaveable { mutableStateOf(false) }
+    Row(modifier) {
+        if (on && looks) { FilledTonalIconButton({ skins = true }, Modifier.size(48.dp)) { Icon(Icons.Default.Palette, tr("Aussehen der Welt", "Look of the world")) }; Spacer(Modifier.width(Gap.xs)) }
+        FilledTonalIconButton({ vm.updateSettings { it.copy(streetView = !on) } }, Modifier.size(48.dp)) {
+            Icon(if (on) Icons.Default.Map else Icons.Default.DirectionsWalk, if (on) tr("Karte von oben", "Map from above") else tr("Selbst durch die Straßen gehen", "Walk the streets yourself"))
+        }
     }
+    if (skins) SkinSheet(vm) { skins = false }
+}
+
+/** The ways a world can look in third person. What costs something is bought once, with coins you earn in the game. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SkinSheet(vm: AppViewModel, close: () -> Unit) = ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { SkinList(vm) }
+
+@Composable
+internal fun SkinList(vm: AppViewModel) {
+    val cs = MaterialTheme.colorScheme; val worn = Skin.of(vm.profile.skin); var ask by remember { mutableStateOf<Skin?>(null) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(tr("Weltenskins", "World skins"), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmallEmphasized); Text(tr("${vm.profile.coins} Münzen", "${vm.profile.coins} coins"), style = MaterialTheme.typography.titleMedium) }
+        Text(tr("So sehen alle Orte in der dritten Person aus. Einmal freigeschaltet, wechselst du, so oft du magst.", "This is how every place looks in third person. Once unlocked, switch as often as you like."), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+        Skin.entries.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(Gap.m)) { row.forEach { k ->
+            val on = k == worn; val own = vm.ownsSkin(k)
+            Surface({ if (own) vm.wearSkin(k) else ask = k }, Modifier.weight(1f), shape = MaterialTheme.shapes.large, color = if (on) cs.primaryContainer else cs.surfaceContainerHigh, border = if (on) androidx.compose.foundation.BorderStroke(2.dp, cs.primary) else null) {
+                Column {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(when (k) { Skin.REAL -> app.velthar.R.drawable.skin_real; Skin.TOY -> app.velthar.R.drawable.skin_toy; Skin.ANIME -> app.velthar.R.drawable.skin_anime; Skin.PIXEL -> app.velthar.R.drawable.skin_pixel }), null, Modifier.fillMaxWidth().aspectRatio(1f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Column(Modifier.padding(Gap.m)) {
+                        Text(k.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(k.about, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(if (on) tr("Ausgewählt", "Selected") else if (own) tr("Auswählen", "Select") else tr("${k.cost} Münzen", "${k.cost} coins"), Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.labelLarge, color = if (on) cs.onPrimaryContainer else cs.primary)
+                    }
+                }
+            }
+        } } }
+    }
+    ask?.let { k -> val enough = vm.profile.coins >= k.cost
+        AlertDialog({ ask = null }, title = { Text(tr("${k.title} freischalten?", "Unlock ${k.title}?")) },
+            text = { Text(if (enough) tr("Kostet einmal ${k.cost} Münzen. Dir bleiben ${vm.profile.coins - k.cost}.", "Costs ${k.cost} coins, once. You keep ${vm.profile.coins - k.cost}.") else tr("Dir fehlen noch ${k.cost - vm.profile.coins} Münzen. Es gibt welche für jeden Tag in Velthar, die Tagesfragen und fürs Lernen.", "You need ${k.cost - vm.profile.coins} more coins. You earn them every day in Velthar, with the daily questions and by learning.")) },
+            confirmButton = { if (enough) TextButton({ vm.wearSkin(k); ask = null }) { Text(tr("Freischalten", "Unlock")) } else TextButton({ ask = null }) { Text("OK") } },
+            dismissButton = { if (enough) TextButton({ ask = null }) { Text(tr("Abbrechen", "Cancel")) } }) }
 }
 
 /** Third person behind a door: the room fills the screen; everything else the place offers opens from "Mehr". */
@@ -323,7 +361,7 @@ internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: (
     onThing: (String) -> Unit, onFigure: (Figure) -> Unit, more: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
-        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), back, onThing, onFigure)
+        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), back, onThing, onFigure)
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Hinaus", "Outside")) }
             Column(Modifier.weight(1f)) {
@@ -331,7 +369,7 @@ internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: (
                 if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             FilledTonalButton({ onSheet(true) }, Modifier.heightIn(min = 48.dp)) { Text(tr("Mehr", "More")) }
-            Spacer(Modifier.width(Gap.s)); ViewSwitch(vm)
+            Spacer(Modifier.width(Gap.s)); ViewSwitch(vm, looks = false)   // the place's name needs the room
         }
     }
     if (sheet) ModalBottomSheet(onDismissRequest = { onSheet(false) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

@@ -43,7 +43,7 @@ class Cast(val name: String, val cloth: Int?, val hair: Int?, val skin: Int?, va
 
 /** Everything a sticker is made of. The same recipe always gives the same picture. */
 @Serializable
-data class Recipe(val motif: Motif, val mood: Mood, val text: String, val seed: Int, val who: String = "")
+data class Recipe(val motif: Motif, val mood: Mood, val text: String, val seed: Int, val who: String = "", val badge: String = "", val day: String = "")
 
 object StickerArt {
     const val SIZE = 512
@@ -73,7 +73,7 @@ object StickerArt {
             Motif.FIGURE -> b.figure(r.mood, who); Motif.PORTRAIT -> if (portrait != null) b.portrait(portrait) else b.figure(r.mood, who); Motif.OWL -> b.owl(r.mood); Motif.CAT -> b.cat(r.mood); Motif.DRAGON -> b.dragon(r.mood)
             Motif.POTION -> b.potion(r.mood); Motif.MUSHROOM -> b.mushroom(r.mood); Motif.FLAME -> b.flame(r.mood); Motif.DIE -> b.die(r.mood)
         }
-        b.signs(r.mood, r.motif == Motif.PORTRAIT); b.caption(r.text)
+        b.signs(r.mood, r.motif == Motif.PORTRAIT); if (r.badge.isNotEmpty()) b.badge(r.badge, r.day); b.caption(r.text)
         // The rim: white around everything that is drawn, then a thin grey edge that shows on white chats.
         val px = IntArray(SIZE * SIZE); inner.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE); val far = distances(px)
         for (i in px.indices) { val d = far[i]; val a = (RIM + 0.5f - d).coerceIn(0f, 1f); val w = (RIM - 1.5f - d).coerceIn(0f, 1f); val q = { grey: Int -> (grey + (255 - grey) * w).toInt() }
@@ -153,6 +153,12 @@ object StickerArt {
                 Mood.SAD -> { val x = 256f; for (q in listOf(-46f, 0f, 46f)) drop(x + q + 150, 118f + if (q == 0f) 14 else 0, 9f); solid(shape { addCircle(x + 112, 66f, 26f, Path.Direction.CW); addCircle(x + 150, 52f, 34f, Path.Direction.CW); addCircle(x + 190, 68f, 25f, Path.Direction.CW); addRoundRect(x + 90, 62f, x + 212, 94f, 16f, 16f, Path.Direction.CW) }, 0xFFB9C4D6.toInt(), 0f) }
                 else -> Unit
             }
+        }
+        /** What a memory is about, as a medal on a ribbon, and the day it happened. */
+        fun badge(emoji: String, day: String) {
+            for (q in listOf(-1f, 1f)) { c.save(); c.rotate(q * 16, 412f, 100f); solid(poly(412f + q * 4, 130f, 412f + q * 40, 130f, 412f + q * 40, 222f, 412f + q * 22, 204f, 412f + q * 4, 222f), 0xFFD8495A.toInt(), 6f); c.restore() }
+            ball(412f, 100f, 68f, 68f, 0xFFF2B93B.toInt(), 8f); dot(412f, 100f, 52f, 0xFFFFF6DE.toInt()); fill(INK); p.typeface = Typeface.DEFAULT; p.textAlign = Paint.Align.CENTER; p.textSize = 62f; c.drawText(emoji, 412f, 122f, p)
+            if (day.isNotEmpty()) { c.save(); c.rotate(-9f, 104f, 74f); solid(shape { addRoundRect(18f, 46f, 196f, 100f, 27f, 27f, Path.Direction.CW) }, 0xFFFFF6DE.toInt(), 6f); fill(INK); p.typeface = Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER; p.textSize = 31f; c.drawText(day, 107f, 84f, p); c.restore() }
         }
         /** Big words over the lower edge, always wide enough to read in a chat. */
         fun caption(text: String) {

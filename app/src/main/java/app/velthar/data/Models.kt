@@ -341,6 +341,7 @@ data class Profile(
     val id: String = newId(),
     val name: String = "Spieler",
     val coins: Int = 100,
+    val recommendedPaid: Map<String, Int> = emptyMap(),   // account → how many recommendations have been paid out
     val xp: Int = 0,
     val freeMessagesLeft: Int = DAILY_FREE_MESSAGES,
     val lastLoginDay: Long = 0,
@@ -356,6 +357,7 @@ data class Profile(
     val villages: List<app.velthar.game.Village> = emptyList(),
     val skills: List<SkillProgress> = emptyList(),
     val unlocks: Set<String> = emptySet(),
+    val skin: String = "REAL",               // how the towns look in third person (ui/street, Skin)
     val onboarded: Boolean = false,
     val inventory: List<String>? = null,     // the player's own bag in private chats; null = starter items
     val itemNotes: Map<String, String> = emptyMap(),  // item -> where it came from
@@ -415,6 +417,10 @@ data class WakeAlarm(
 )
 
 const val DAILY_FREE_MESSAGES = 40
+/** What a message costs once the free ones of the day are used up. */
+const val MESSAGE_COINS = 20
+/** For every new player who names you as the one who recommended the game. */
+const val RECOMMEND_COINS = 50
 const val MAX_CHARACTER_CREATIONS = 4
 
 @Serializable
@@ -449,6 +455,7 @@ data class AppSettings(
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)
     val cloudImageModel: String = "",                  // empty = CloudImage.DEFAULT_MODEL
     val autoPictures: String = "free",                 // pictures of key moments by themselves: off | free (only where they cost nothing) | always
+    val keepMemories: Boolean = true,                  // stickers of what you experience go into an album by themselves
     val stickerTarget: String = "off",                // where new stickers go by themselves: off | gallery | whatsapp | telegram
     val streetView: Boolean = false,                   // towns in third person instead of from above
     val sceneBanner: Boolean = true,                   // the painted scene over a story

@@ -199,7 +199,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val rest = data.profiles.filterNot { it.id == id }
         val active = data.activeProfileId.takeIf { a -> rest.any { it.id == a } }
         if (active == null) dropAiWork()
-        viewModelScope.launch(Dispatchers.IO) { app.velthar.stickers.StickerPacks.all(getApplication()).filter { it.owner == id }.forEach { app.velthar.stickers.StickerPacks.delete(getApplication(), it) } }
+        viewModelScope.launch(Dispatchers.IO) { app.velthar.stickers.StickerPacks.kept(getApplication()).filter { it.owner == id }.forEach { app.velthar.stickers.StickerPacks.delete(getApplication(), it) } }
         commit(data.copy(profiles = rest, activeProfileId = active ?: rest.first().id))
     }
 
@@ -289,6 +289,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         if (bonus > 0) celebrate("🔥", tr("$streak Tage in Velthar! +$bonus Münzen", "$streak days in Velthar! +$bonus coins"), Sfx.COIN, big = true)
+        if (bonus > 0) keepMemory("streak:$streak", "🔥", tr("$streak Tage dabei!", "$streak days in a row!"), app.velthar.stickers.Mood.COOL)
         if (p.lastLoginDay > 0) awayAdventures(gap, p.lastLoginDay)
     }
 
@@ -366,19 +367,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val after = p.copy(xp = p.xp + amount)
         if (after.level > p.level) viewModelScope.launch {
             celebrate("⭐", tr("Stufe ${after.level} erreicht! +25 Münzen", "Level ${after.level} reached! +25 coins"), Sfx.LEVEL_UP, big = true)
+            keepMemory("level:${after.level}", "⭐", tr("Stufe ${after.level}!", "Level ${after.level}!"), app.velthar.stickers.Mood.PARTY)
         }
         return if (after.level > p.level) after.copy(coins = after.coins + 25) else after
     }
 
-    /** "Chat-Stop": free daily messages, then 2 coins per message. Returns false if blocked. */
-    private fun canSpend(): Boolean { dailyLogin(); return profile.freeMessagesLeft > 0 || profile.coins >= 2 }
+    /** "Chat-Stop": free daily messages, then [MESSAGE_COINS] per message. Returns false if blocked. */
+    private fun canSpend(): Boolean { dailyLogin(); return profile.freeMessagesLeft > 0 || profile.coins >= MESSAGE_COINS }
     private fun spendMessage(): Boolean {
         dailyLogin()   // app left open past midnight: the new day's free messages first
         val p = profile
         return when {
-            p.freeMessagesLeft > 0 -> { updateProfile { it.copy(freeMessagesLeft = it.freeMessagesLeft - 1) }; true }
-            p.coins >= 2 -> { updateProfile { it.copy(coins = it.coins - 2) }; true }
-            else -> { error = tr("Chat-Stop: Keine Freinachrichten und Münzen mehr. Beantworte die Tagesfragen oder mach eine Lerneinheit.", "Chat stop: no free messages or coins left. Answer the daily questions or do a lesson."); false }
+            p.freeMessagesLeft > 0 -> {
+                updateProfile { it.copy(freeMessagesLeft = it.freeMessagesLeft - 1) }
+                // Said before the first one is paid, so nobody finds out from the empty purse.
+                if (p.freeMessagesLeft == 1) celebrate("💬", tr("Das war deine letzte Freinachricht für heute. Ab jetzt kostet jede $MESSAGE_COINS Münzen.", "That was today's last free message. From now on each costs $MESSAGE_COINS coins."))
+                true
+            }
+            p.coins >= MESSAGE_COINS -> { updateProfile { it.copy(coins = it.coins - MESSAGE_COINS) }; true }
+            else -> { error = tr("Chat-Stop: Keine Freinachrichten mehr, und eine Nachricht kostet $MESSAGE_COINS Münzen. Beantworte die Tagesfragen, mach eine Lerneinheit oder empfiehl Velthar weiter. Um Mitternacht gibt es neue Freinachrichten.", "Chat stop: no free messages left, and a message costs $MESSAGE_COINS coins. Answer the daily questions, do a lesson or recommend Velthar. New free messages come at midnight."); false }
         }
     }
 
@@ -822,8 +829,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Decoded stickers, so scrolling and changing packs doesn't flicker. */
     val stickerFaces = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(64, 0.75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>?) = size > 60 }
 
-    private suspend fun readStickers(owner: String) { val l = withContext(Dispatchers.IO) { app.velthar.stickers.StickerPacks.all(getApplication()).filter { it.owner == owner } }; if (owner == profile.id) stickerPacks = l }
-    fun loadStickers() { val owner = profile.id; stickerPacks = stickerPacks.filter { it.owner == owner }; viewModelScope.launch { readStickers(owner) } }
+    private suspend fun readStickers(owner: String) { val l = withContext(Dispatchers.IO) { app.velthar.stickers.StickerPacks.kept(getApplication()).filter { it.owner == owner } }; if (owner == profile.id) stickerPacks = l }
+    fun loadStickers() { val owner = profile.id; stickerPacks = stickerPacks.filter { it.owner == owner }; viewModelScope.launch { readStickers(owner) }; memoriesSoFar() }
+
+    /**
+     * Something worth keeping has happened: a sticker of it goes into the album "Erlebtes", drawn on the phone. [key]: what it was, so that
+     * nothing is kept twice. [who]: whose picture is on it (null: yours). [dated]: false for what is only entered afterwards.
+     */
+    fun keepMemory(key: String, badge: String, text: String, mood: app.velthar.stickers.Mood, who: Character? = null, dated: Boolean = true) {
+        if (!data.settings.keepMemories) return
+        val owner = profile.id; val ctx = getApplication<Application>(); val c = who ?: playerCharacter; val cast = listOfNotNull(c?.let { app.velthar.ui.castOf(it) })
+        val day = if (dated) java.text.SimpleDateFormat(tr("d.M.yyyy", "MMM d, yy"), if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN).format(java.util.Date()) else ""
+        val r = app.velthar.stickers.Recipe(app.velthar.stickers.Motif.FIGURE, mood, if (text.length > 30) text.take(29).trimEnd() + "…" else text, key.hashCode() and 0xFFFFF, c?.name.orEmpty(), badge, day)
+        viewModelScope.launch {
+            val album = try { withContext(Dispatchers.Default) { app.velthar.stickers.StickerPacks.remember(ctx, owner, key, { app.velthar.stickers.StickerArt.paint(r, cast) }, r)?.also { a ->
+                if (data.settings.stickerTarget == "gallery" && android.os.Build.VERSION.SDK_INT >= 29) app.velthar.stickers.StickerPacks.toGallery(ctx, a, a.stickers.takeLast(1)) } }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("Velthar", "no sticker of $key", e); null }
+            if (album != null && owner == profile.id) readStickers(owner)
+        }
+    }
+    private val MEMORIES = "stickers:memories"
+    /** The first time: what you had already reached before there was an album. */
+    private fun memoriesSoFar() {
+        if (!data.settings.keepMemories || MEMORIES in profile.unlocks) return
+        updateProfile { it.copy(unlocks = it.unlocks + MEMORIES) }
+        if (profile.level > 1) keepMemory("level:${profile.level}", "⭐", tr("Stufe ${profile.level}!", "Level ${profile.level}!"), app.velthar.stickers.Mood.PARTY, dated = false)
+        profile.characters.filter { !it.dead && Prompts.stageOf(it.affection) >= 2 }.sortedByDescending { it.affection }.take(8).forEach { stageMemory(it, it.affection, false) }
+    }
+    private fun stageMemory(c: Character, affection: Int, dated: Boolean = true) = keepMemory("stage:${c.id}:${Prompts.stageOf(affection)}", Prompts.stageEmoji(affection), "${c.name.substringBefore(' ')}: ${Prompts.stageName(affection, profile.filters.romance)}", if (Prompts.stageOf(affection) == 4) app.velthar.stickers.Mood.LOVE else app.velthar.stickers.Mood.HAPPY, c, dated)
+
+    // ---------------------------------------------------------------- how the towns look in third person (ui/street, Skin)
+    fun ownsSkin(k: app.velthar.ui.street.Skin) = k.cost == 0 || k.key in profile.unlocks
+    /** Puts [k] on, and buys it first if need be; false if the coins don't reach. */
+    fun wearSkin(k: app.velthar.ui.street.Skin): Boolean {
+        val buy = !ownsSkin(k); if (buy && profile.coins < k.cost) return false
+        updateProfile { it.copy(skin = k.name, coins = if (buy) it.coins - k.cost else it.coins, unlocks = if (buy) it.unlocks + k.key else it.unlocks) }
+        if (buy) celebrate(k.emoji, tr("${k.title} gehört jetzt dir", "${k.title} is yours now"), Sfx.COIN, big = true)
+        return true
+    }
     fun dropStickers(p: app.velthar.stickers.StickerPack) { viewModelScope.launch { withContext(Dispatchers.IO) { app.velthar.stickers.StickerPacks.delete(getApplication(), p) }; readStickers(p.owner) } }
 
     /** Draws a new pack of [count] stickers off the main thread. */
@@ -960,6 +1003,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (EasterEggs.key(e.id) in profile.unlocks) return
         updateProfile { it.copy(unlocks = it.unlocks + EasterEggs.key(e.id), coins = it.coins + EasterEggs.REWARD) }
         celebrate("🥚", (text?.let { "$it " } ?: "") + tr("Easter Egg: ${e.title} (+${EasterEggs.REWARD} Münzen)", "Easter egg: ${e.title} (+${EasterEggs.REWARD} coins)"), Sfx.COIN, big = true)
+        keepMemory("egg:${e.id}", "🥚", e.title, app.velthar.stickers.Mood.WINK)
     }
 
     fun saveCharacter(c: Character): Boolean {
@@ -1167,6 +1211,13 @@ ${Prompts.contentRules(profile.filters)}
     fun mpSignIn(a: Multiplayer.Account) {
         Multiplayer.token = a.token
         updateSettings { it.copy(mpHandle = a.handle, mpName = a.name, mpToken = a.token) }
+    }
+    /** Pays out the recommendations the server has counted for this account, each one once. */
+    fun payRecommendations(me: Multiplayer.Me) {
+        val fresh = me.recommended - (profile.recommendedPaid[me.handle] ?: 0)
+        if (fresh <= 0) return
+        updateProfile { it.copy(coins = it.coins + fresh * RECOMMEND_COINS, recommendedPaid = it.recommendedPaid + (me.handle to me.recommended)) }
+        celebrate("🤝", tr("$fresh × weiterempfohlen! +${fresh * RECOMMEND_COINS} Münzen", "Recommended $fresh ×! +${fresh * RECOMMEND_COINS} coins"), Sfx.COIN, big = true)
     }
     fun mpSignOut() {
         Multiplayer.token = ""
@@ -1602,6 +1653,7 @@ ${Prompts.contentRules(profile.filters)}
                 // Feedback: one sound per reply, the most meaningful one wins.
                 val stageUp = Prompts.stageOf(newAffection) > Prompts.stageOf(oldAffection)
                 val stageDown = Prompts.stageOf(newAffection) < Prompts.stageOf(oldAffection)
+                if (stageUp) character(charId)?.let { stageMemory(it, newAffection) }
                 when {
                     secret -> sfx(Sfx.SECRET)
                     stageUp -> celebrate(Prompts.stageEmoji(newAffection), tr("$first und du: ", "$first and you: ") + Prompts.stageName(newAffection, profile.filters.romance), Sfx.MILESTONE, big = true)
@@ -1912,6 +1964,7 @@ ${Prompts.contentRules(profile.filters)}
         val pinned = line in c.moments
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(moments = if (pinned) it.moments - line else (it.moments + line).takeLast(12)) else it }) }
         if (!pinned) celebrate("⭐", tr("Lieblingsmoment gemerkt", "Favourite moment saved"))
+        if (!pinned) keepMemory("moment:$charId:${line.hashCode()}", "💛", line.substringAfter(": "), app.velthar.stickers.Mood.LOVE, c)
     }
 
     /** Store a chat summary as a memory on the character ("Erinnerungen"). */
@@ -2046,6 +2099,7 @@ ${Prompts.contentRules(profile.filters)}
                 var skills = profile.skills
                 granted.forEach { (k, v) -> skills = Skills.addXp(skills, k, s.worldId, v) }
                 val levelled = skills.filter { n -> n.level > (profile.skills.firstOrNull { it.skill == n.skill && it.world == n.world }?.level ?: 0) }
+                levelled.filter { it.level % 5 == 0 }.forEach { keepMemory("skill:${it.skill}:${it.level}", "✨", tr("${it.skill} ${it.level}!", "${it.skill} ${it.level}!"), app.velthar.stickers.Mood.COOL) }
                 when {
                     levelled.isNotEmpty() -> celebrate("✨", levelled.joinToString { tr("${it.skill} Stufe ${it.level}", "${it.skill} level ${it.level}") }, Sfx.LEVEL_UP, big = true)
                     parsed.storyMilestones.isNotEmpty() -> sfx(Sfx.MILESTONE)
@@ -2134,6 +2188,7 @@ ${Prompts.contentRules(profile.filters)}
                     stories = p.stories.map { if (it.id == storyId) it.copy(companionIds = it.companionIds + c.id) else it })
             }
             celebrate(t.emoji, tr("$short schließt sich dir an!", "$short joins you!"), Sfx.MILESTONE, big = true)
+            keepMemory("met:${c.id}", t.emoji, tr("$short ist dabei!", "$short is in!"), app.velthar.stickers.Mood.GREET, c)
         }
     }
 
@@ -2278,7 +2333,7 @@ ${Prompts.contentRules(profile.filters)}
         val c = character(charId) ?: return
         val t = topic.trim().take(40).ifBlank { return }
         updateProfile { it.copy(lesson = Lesson(charId, t, tone)) }
-        if (chatFor(charId).messages.isNotEmpty() && !isWaiting(charId) && (profile.freeMessagesLeft > 0 || profile.coins >= 2) && spendMessage())
+        if (chatFor(charId).messages.isNotEmpty() && !isWaiting(charId) && canSpend() && spendMessage())
             replyAsCompanion(c, chatFor(charId).messages, "", nudge = ChatMessage("user", "(Der Spieler möchte jetzt mit dir $t lernen. Fang in eurer Szene damit an, ohne es wie eine Schulstunde anzukündigen.)"))
     }
     fun endLesson() = updateProfile { it.copy(lesson = null) }

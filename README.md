@@ -64,8 +64,8 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Who comes along?** Companions decide by bond and taste whether they join. On the road, **"Signal the crew"** (menu ⋮) calls everyone to you; whether and how fast each one follows is up to them.
 - **Pre-generated villages** with families, merchants, guards, secrets and quests, so not every merchant sells everything and the narrator forgets nothing.
 - **Villages and cities you can visit:** the town hall holds the map. Walk into a village or the city of another world, step into its buildings, and meet people who follow the time of day. Looking around is free and needs no AI.
-- **Third person:** one button takes you from the map into the streets: the same town in 3D. Walk with your thumb, turn the camera, talk to people and enter houses, which are 3D inside too: wardrobe, chest and bookshelf can be used. Market, lake, forest, gate and other open-air places are 3D as well, and people have bodies, clothes and hair that suit their job or description.
-- **Stickers:** Random sticker packs with your companions, owls, cats, dragons and dice, drawn on the phone. If you like, every roll goes straight to the gallery or opens in WhatsApp or Telegram.
+- **Third person:** one button takes you from the map into the streets: the same town in 3D. Walk with your thumb, turn the camera, talk to people and enter houses, which are 3D inside too: wardrobe, chest and bookshelf can be used. Market, lake, forest, gate and other open-air places are 3D as well, and people have bodies, clothes and hair that suit their job or description. Realistic light with mist, glow and reflections – or another **world skin** for coins: hand-drawn anime, pixel art or the toy look of the first prototype.
+- **Stickers:** Random sticker packs with your companions, owls, cats, dragons and dice, drawn on the phone. If you like, every roll goes straight to the gallery or opens in WhatsApp or Telegram. What you live through – levels, streaks, new friendships, places visited – becomes a dated sticker in your album by itself.
 - **Walk around:** your figure walks through town and rooms, to houses and to people. Above every story a painted scene shows the place, hour and weather, and pictures of special moments can appear by themselves.
 - **Stable quests:** existing goals are carried over word for word, not rephrased every turn.
 - **Recap** after a break, import a chat into a story, export a save, start over.
@@ -75,7 +75,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Home screen:** greeting, coins, free messages, level, streak, "continue", groups that popped up, daily questions. **Pip** the owl explains whatever you tap.
 - **Daily questions** (+20 coins): one about you, one about the game world. Every other day the first one is a profile question you haven't answered yet, so the first start needs only 8 short pages. Answers feed into every character.
 - **Learn languages by talking:** write "Teach me Italian" to a companion (also Spanish, French, Russian, Japanese, German; in the German app English too). They weave real sentences from [Tatoeba](https://tatoeba.org) into your scene, with a word-for-word translation after Vera F. Birkenbihl below. Every sentence returns just before you would forget it, and mistakes get corrected.
-- **Coins:** 40 free messages a day, then 2 coins per message. Coins come from logging in, streaks, daily questions, lessons and gifts from companions. There is no real money.
+- **Coins:** 40 free messages a day, then 20 coins per message. Coins come from logging in, recommending the game (+50), streaks, daily questions, lessons and gifts from companions. There is no real money.
 - **Multiple saves** (Profile → Saves; deleting asks first), PIN lock, German/English, an alarm clock with a companion's voice.
 
 ### Images

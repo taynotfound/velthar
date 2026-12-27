@@ -176,7 +176,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     else -> go(Screen.Inside(mapId, s.id))
                 }
             }
-            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, mapId, walker, null, Modifier.fillMaxSize(), onSite) { f -> go(Screen.Chat(f.id)) }
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, mapId, walker, null, Modifier.fillMaxSize(), app.velthar.ui.street.Skin.of(p.skin), onSite) { f -> go(Screen.Chat(f.id)) }
             else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y), Modifier.fillMaxSize(), jump,
                 top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), mapId, picked, framed = false, scale = 1.3f, walker = walker, longest = 1.1f,   // this town is also the menu: never a long way
@@ -218,7 +218,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                 IconPill(Icons.AutoMirrored.Filled.Chat, "${p.freeMessagesLeft}", tr("Freinachrichten heute", "Free messages today")) { explain = PipTopic.MESSAGES }
                 IconPill(Icons.Default.Star, "Lv ${p.level}", "Level") { explain = PipTopic.LEVEL }
                 if (p.streak >= 2) IconPill(Icons.Default.LocalFireDepartment, "${p.streak}", tr("Tage in Folge – ein verpasster Tag pro Woche zählt nicht", "Days in a row – one missed day a week doesn't count")) { explain = PipTopic.STREAK }
-                explain?.let { PipExplainDialog(it) { explain = null } }
+                explain?.let { PipExplainDialog(it, vm) { explain = null } }
             }
             // Companions from other worlds have a town of their own.
             if (towns.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {

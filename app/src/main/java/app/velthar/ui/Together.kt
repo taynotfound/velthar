@@ -91,7 +91,7 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
         while (true) {
             try {
                 rooms = Multiplayer.rooms(); lobby = Multiplayer.lobby(at); friends = Multiplayer.friends(); failed = null
-                if (n++ % 6 == 0) me = Multiplayer.me()   // warnings and mutes change rarely
+                if (n++ % 6 == 0) me = Multiplayer.me().also { vm.payRecommendations(it) }   // warnings and mutes change rarely
                 // Interests come from the app's preferences, so matching needs no extra setup.
                 lobby?.me?.let { p -> if (myTags.isNotEmpty() && p.tags.toSet() != Multiplayer.serverTags(myTags)) runCatching { Multiplayer.updateProfile(p.name, p.bio, p.lfg, myTags) } }
             } catch (e: Exception) {

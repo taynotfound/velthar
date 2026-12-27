@@ -46,11 +46,19 @@ internal interface Ground {
     val bounds: Rect
     val mesh: FloatArray
     val sprites: FloatArray
+    /** [mesh] is sorted by place; empty: always draw all of it. */
+    val tiles: List<Tile> get() = emptyList()
     /** The height of the ceiling; 0 under the open sky. */
     val ceiling: Float get() = 0f
     val indoors get() = ceiling > 0f
     /** Where people stand in a room, and which way they look. */
-    val spots: List<Pair<Offset, Float>> get() = emptyList()
+    val spots: List<Spot> get() = emptyList()
+    /** Where the passers-by sit who have nothing else to do. */
+    val seats: List<Spot> get() = emptyList()
+    /** Still water: x, z, how high it stands, how far it reaches. The nearest one is a mirror. */
+    val waters: List<FloatArray> get() = emptyList()
+    /** How wet the stones are, 0..1. */
+    val wet: Float get() = when (world) { "neonia" -> 0.95f; "aschezeit" -> 0f; else -> 0.5f }
     /** Where the house cat sits and which way it looks, if there is one. */
     val cat: Pair<Offset, Float>? get() = null
 
@@ -88,6 +96,9 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
     override val mills = mutableListOf<FloatArray>()      // x, y, z, yaw of the sails
     override val ways = roads.map { (a, b) -> metres(a) to metres(b) }
     override val bounds = if (walls == null) Rect(-HX - 10f, -HZ - 10f, HX + 10f, HZ + 10f) else Rect(-HX - 14f, -HZ - 8f, HX + 14f, HZ + 22f)
+    override val seats = mutableListOf<Spot>()
+    override val tiles: List<Tile>
+    override val waters = mutableListOf<FloatArray>()
     override val mesh: FloatArray
     override val sprites: FloatArray
     private val spriteMesh = Mesh()
@@ -117,6 +128,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         // ---- buildings
         stands.forEach { s ->
             if (s.site.look == Look.GATE) put(s.x, s.z, s.yaw) { gate(rect == null) } else put(s.x, s.z, s.yaw) { build(s.site.look, Math.floorMod(s.site.seed, 9973), s.site.lit) }
+            when (s.site.look) { Look.FOUNTAIN -> waters += floatArrayOf(s.x, s.z, 0.56f, 2.6f); Look.WATERSIDE -> waters += floatArrayOf(s.x, s.z, 0.06f, 6.9f); Look.BATH -> waters += floatArrayOf(s.x + cos(s.yaw) * 5.6f, s.z - sin(s.yaw) * 5.6f, 0.43f, 2.5f); else -> Unit }
             if (s.site.look == Look.WINDMILL) mills += floatArrayOf(s.x + sin(s.yaw) * 2.6f, 7.6f, s.z + cos(s.yaw) * 2.6f, s.yaw)
             block(s)
             if (!s.open && s.site.look !in setOf(Look.RUINS, Look.FIELD)) { val d = sizeOf(s.site.look); lamps += Lamp(s.x + sin(s.yaw) * (d[1] / 2 + 1.1f), 2.3f, s.z + cos(s.yaw) * (d[1] / 2 + 1.1f), land.glow[Math.floorMod(s.site.seed, land.glow.size)], if (s.site.look.wide) 11f else 8f) }
@@ -132,7 +144,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
             for (i in 0 until k) { val side = if (n % 2 == 0) 1f else -1f; val o = p + u * (l * (i + 0.5f) / k) + Offset(-u.y, u.x) * (3.0f * side)
                 if (free(o, 0.6f) && ways.all { toWay(o, it) > 2.6f } && posts.none { dist(it, o) < 9f }) { val yaw = atan2(-u.x * side, u.y * side); posts += o; put(o.x, o.y, yaw) { lamppost(0f, 0f, n, 0f) }; val arm = Offset(cos(yaw), -sin(yaw)) * 0.7f; lamps += Lamp(o.x + arm.x, 2.8f, o.y + arm.y, land.glow[n % land.glow.size]); solids += Solid(o.x, o.y, 0.16f, 0.16f, 0f, 3f, true) }; n++ } }
         green(m, b, rnd, rect)
-        mesh = m.trimmed(); sprites = spriteMesh.trimmed()
+        Tiles.of(m.trimmed()).let { mesh = it.first; tiles = it.second }; sprites = spriteMesh.trimmed()
     }
 
     /** Every building looks onto its street and stands beside it, never on it; of sixteen ways to stand, the best. */
@@ -201,11 +213,11 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
             val side = if (k % 2 == 0) 1f else -1f; val u = d[0] / 2 + 0.65f
             beside(side * u, d[1] / 2 - 0.7f, 0.42f, 0.9f) { x, z -> barrel(x, z) }; if (k % 3 != 0) beside(side * u, d[1] / 2 - 1.7f, 0.45f, 0.8f) { x, z -> crate(x, z, 0.75f, s.yaw + 0.3f, k % 4) }
             for (q in 0..3) beside(-side * (u + 0.1f), d[1] / 2 - 0.6f - q * 1.05f, 0.5f, 0.9f) { x, z -> bush(x, z, 0.55f, k * 5 + q) }
-            if (k % 2 == 1) beside(-side * (d[0] / 2 - 0.9f), d[1] / 2 + 0.75f, 0.6f, 0.6f) { x, z -> bench(x, z, s.yaw) } }
+            if (k % 2 == 1) beside(-side * (d[0] / 2 - 0.9f), d[1] / 2 + 0.75f, 0.6f, 0.6f) { x, z -> bench(x, z, s.yaw); if (k % 4 == 1) seats += Spot(Offset(x, z), s.yaw, Act.SIT) } }
         var i = 0; repeat(if (stony) 90 else if (rect != null) 260 else 180) { val o = Offset((rnd.nextFloat() - 0.5f) * 2 * HX, (rnd.nextFloat() - 0.5f) * 2 * HZ); if (open(o, 1.4f)) { i++; val r = rnd.nextInt(5)
             if (r < 2) { b.bush(o.x, o.y, 0.45f + rnd.nextFloat() * 0.4f, i) } else if (r < 4 || world == "aschezeit") { b.tree(o.x, o.y, 0.85f + rnd.nextFloat() * 0.5f, i, land.pines && i % 4 == 0, land.blossom?.takeIf { i % 5 == 0 }); solids += Solid(o.x, o.y, 0.3f, 0.3f, 0f, 2.4f, true) } else m.lump(o.x, 0.15f, o.y, 0.4f + rnd.nextFloat() * 0.4f, ASHLAR, Mat.ROCK, i, 0.7f) } }
         repeat(230) { k -> val a = rnd.nextFloat() * Mesh.TAU; val far = 1f + rnd.nextFloat() * rnd.nextFloat() * 0.95f; val x = sin(a) * (HX + 18f) * far * 1.2f; val z = cos(a) * (HZ + 18f) * far * 1.12f
-            if (max(abs(x) - HX, abs(z) - HZ) > 8f && all(x, z)) b.tree(x, z, 1.15f + rnd.nextFloat() * 0.9f, k, land.pines && k % 3 != 0, land.blossom?.takeIf { k % 11 == 0 }, height(x, z) - 0.1f) }
+            if (max(abs(x) - HX, abs(z) - HZ) > 8f && all(x, z)) b.tree(x, z, 1.15f + rnd.nextFloat() * 0.9f, k, land.pines && k % 3 != 0, land.blossom?.takeIf { k % 11 == 0 }, height(x, z) - 0.1f, fine = false) }
         repeat(if (stony) 500 else 3200) { k -> val o = Offset((rnd.nextFloat() - 0.5f) * 2 * (HX + 12f), (rnd.nextFloat() - 0.5f) * 2 * (HZ + 12f)); if (rect != null && stony && rect.inflate(1.5f).contains(o)) return@repeat; if (free(o, 0.2f) && ways.all { toWay(o, it) > 2.9f } && stands.none { it.site.look.wide && dist(it.front, o) < 6.6f || it.open && dist(Offset(it.x, it.z), o) < 8.8f }) {
             val h = 0.22f + rnd.nextFloat() * 0.26f; val g = if (k % 2 == 0) land.tuft else land.leafLight; val y = rnd.nextFloat() * 3f; m.at(o.x, o.y, y) { for (q in 0..2) tri(Mesh.p3(q * 0.09f - 0.15f, 0f, (q % 2) * 0.06f), Mesh.p3(q * 0.09f - 0.07f, 0f, (q % 2) * 0.06f), Mesh.p3(q * 0.13f - 0.17f, h * (0.8f + q % 2 * 0.3f), 0.06f), g, Mat.LEAF)
                 if (land.flowers && k % 6 == 0) { ball(0.1f, h + 0.05f, 0f, 0.055f, 0.045f, 0.055f, if (k % 4 == 0) Color(0xFFF7F0DA) else DYE[k / 6 and 3], n = 6) } } } }

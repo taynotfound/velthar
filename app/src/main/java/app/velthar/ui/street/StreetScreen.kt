@@ -84,12 +84,12 @@ internal fun StreetScreen(
 
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
-internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, place: String = "Velthar", hour: Float? = null, sky: Climate? = null) {
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, place: String = "Velthar", hour: Float? = null, sky: Climate? = null, at: Offset? = null) {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things, feast) {
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards"), feast); Street(r).also { s -> s.climate = sky ?: Climate.of(world, System.currentTimeMillis())
-            if (was == null) s.enter((r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
+            if (was == null) s.enter(at ?: (r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     LaunchedEffect(street, sky?.rain, sky?.flakes) { if (sky != null) street?.climate = sky }
     ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure)
@@ -152,7 +152,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                 translationX = -size.width / 2 + if (at in 0f..wide && half * 2 < wide) at.coerceIn(half, wide - half) - at else 0f; translationY = -size.height; alpha = t.alpha; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
                 .clip(RoundedCornerShape(12.dp)).clickable { f?.let(onFigure); site?.let(onSite) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (f != null) {
-                    if (!f.says.isNullOrBlank() && t.far < 9f) Surface(Modifier.widthIn(max = if (f.place == WITH_ME) 210.dp else 150.dp).padding(bottom = 3.dp), shape = RoundedCornerShape(10.dp), color = cs.surface.copy(alpha = 0.92f)) { Text(f.says, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = if (f.place == WITH_ME) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall, maxLines = if (f.place == WITH_ME) 4 else 2, overflow = TextOverflow.Ellipsis) }
+                    if (!f.says.isNullOrBlank() && t.far < 9f) Surface(Modifier.widthIn(max = if (f.place == WITH_ME) 210.dp else 150.dp).padding(bottom = 3.dp), shape = RoundedCornerShape(10.dp), color = cs.surface.copy(alpha = 0.92f)) { Text(f.says, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = if (f.place == WITH_ME) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall, maxLines = if (f.place == WITH_ME) 4 else 3, overflow = TextOverflow.Ellipsis) }
                     Row(Modifier.clip(RoundedCornerShape(14.dp)).background(if (f.badge == "❗") Color(0xE6A8501A) else Color.Black.copy(alpha = 0.46f)).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { if (f.character != null) CharacterAvatar(f.character, 26.dp) else Text(f.face.ifBlank { f.name.take(1) }) }
                         Spacer(Modifier.width(5.dp)); Text(f.name + (f.badge?.let { " $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1)

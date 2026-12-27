@@ -146,3 +146,27 @@ internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>
         words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (vm.sendToCompanion(c.id, t)) words = null } }
     }
 }
+
+/** The campfire from within: everybody has found a place round it, and what they last said hangs over their heads. */
+@Composable
+internal fun FireInside(vm: AppViewModel, g: GroupChat, members: List<Character>, close: () -> Unit) {
+    var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }
+    val busy = vm.isWaiting("group:${g.id}"); val round = remember(g.messages) { lastRound(g.messages) }; var open by remember(round) { mutableStateOf(false) }; val cs = MaterialTheme.colorScheme
+    val here = remember(members, round) { listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter)) + members.filter { !it.dead }.map { c -> Figure(c.id, shortName(c), "", Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET,
+        says = round.lastOrNull { it.speaker == c.name }?.let { app.velthar.ai.Voice.spokenPart(it.text) }?.takeIf { it.isNotBlank() }?.let { if (it.length > 90) it.take(88).substringBeforeLast(' ') + " …" else it }) } }
+    val page = round.joinToString("\n\n") { (it.speaker?.callName()?.let { n -> "$n: " } ?: "") + it.text }
+    Box(Modifier.fillMaxSize().background(cs.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
+        RoomStreet(Room.CAMP, Math.floorMod(g.id.hashCode(), 10_000), "velthar", here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { f -> if (!busy && f.kind == Figure.Kind.COMPANION && words == null) words = "${f.name}, " }, place = g.title, hour = 1f, sky = Climate.CLEAR, at = androidx.compose.ui.geometry.Offset(0.95f, 3f))
+        InsideTop(g.title, app.velthar.game.StoryBook.people(members.map(::shortName)), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), page, renderEmphasis(page, cs.onSurfaceVariant), open, { open = !open }, close) {
+            if (busy) Going(tr("Am Feuer wird geredet …", "Talk around the fire …"))
+            else LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+                item { FilledTonalButton({ if (words == null) words = "" }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
+                if (round.isNotEmpty()) item { FilledTonalButton({ vm.letThemTalk(g.id) }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.FastForward, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Zuhören", "Just listen")) } }
+                val games = app.velthar.game.Fireside.offered(g, System.currentTimeMillis() / 86_400_000); items(games.size) { i -> FilledTonalButton({ words = games[i].say }, Modifier.heightIn(min = 48.dp)) { Text(games[i].emoji + " " + games[i].title) } }
+            }
+        }
+        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> val before = vm.group(g.id)?.messages?.size; vm.sendToGroup(g.id, t); if (vm.group(g.id)?.messages?.size != before) words = null } }
+    }
+}
+/** What was said since you last spoke. */
+internal fun lastRound(all: List<ChatMessage>): List<ChatMessage> = all.takeLastWhile { it.role != "user" }.filter { it.role == "assistant" && it.image == null }.takeLast(6)

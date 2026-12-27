@@ -129,7 +129,7 @@ internal fun meetingPlace(c: Character, now: Long = System.currentTimeMillis()):
     if (!app.velthar.game.Life.inScene(c, now) || c.scene.startsWith(app.velthar.game.Life.STORY_SCENE) || app.velthar.game.Partner.walking(c.scene)) null else roomFor(c.scene)
 
 @Composable
-private fun StepInButton(go: () -> Unit, modifier: Modifier) = FilledTonalButton(go, modifier.padding(Gap.xs).height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hineingehen", "Step inside")) }
+internal fun StepInButton(go: () -> Unit, modifier: Modifier, label: String = tr("Hineingehen", "Step inside")) = FilledTonalButton(go, modifier.padding(Gap.xs).height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(label) }
 
 /** The two of you, where the talk has led you. */
 @Composable

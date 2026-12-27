@@ -103,7 +103,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private fun string(x0: Float, z0: Float, x1: Float, z1: Float, h: Float, lit: Boolean = false) = garland(m, light, land, x0, z0, x1, z1, h, lit, seed, city)
     private fun spots(vararg p: Pair<Float, Float>, towards: Offset? = null, warmth: Offset? = null) { p.forEachIndexed { i, (x, z) -> spots += Spot(Offset(x, z), if (towards != null) atan2(towards.x - x, towards.y - z) else if (i % 2 == 0) 0.5f else -0.6f, if (warmth != null && hypot(warmth.x - x, warmth.y - z) < 3.4f && i % 2 == 0) Act.WARM else null) }
         // Every other one has found a seat.
-        sit.filterIndexed { i, _ -> i % 2 == 0 }.take(4).forEachIndexed { i, s -> spots.add((1 + i * 2).coerceAtMost(spots.size), s) } }
+        sit.filterIndexed { i, _ -> i % 2 == 0 }.take(4).forEachIndexed { i, s -> spots.add((if (room == Room.CAMP) i else 1 + i * 2).coerceAtMost(spots.size), s) } }
 
     // ---- the places
     private fun market() {
@@ -209,7 +209,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     }
     private fun camp() {
         path(1.3f, 0f to R + 26f, 0.4f to 7f, 0f to 1f); m.disc(0f, -3f, 0.075f, 6.4f, 5.8f, dark(land.path, 0.2f), Mat.PLASTER, 36); bare += Triple(0f, -3f, 6.2f)
-        fire(0f, -3f, 1.15f); for ((x, z, yaw) in listOf(Triple(-2.7f, -3.2f, 1.6f), Triple(2.7f, -2.6f, 1.5f), Triple(-0.9f, -5.7f, 0.1f))) log(x, z, yaw)
+        fire(0f, -3f, 1.15f); for ((x, z, yaw) in listOf(Triple(2.3f, -3.5f, 1.2f), Triple(-1.5f, -5.2f, 0.6f), Triple(-2.4f, -2.4f, 1.9f))) log(x, z, yaw)
         for ((i, p) in listOf(-6.6f to -6.4f, 6.4f to -7f, -0.4f to -10.8f, -8.4f to 0.8f).withIndex()) tent(p.first, p.second, atan2(-p.first, -3f - p.second), i)
         cart(8f, 0.6f, -0.7f); barrels(6.2f, 3.2f); crate(-5.8f, 3.6f, 1); crate(-6.7f, 3.9f, 2)
         put(0f, -3f) { for (q in listOf(-1.15f, 1.15f)) m.block(q, 0f, 0.09f, 0.09f, 0f, 1.75f, OAK); m.box(-1.2f, 1.7f, -0.04f, 1.2f, 1.78f, 0.04f, OAK); m.round(0f, 0f, 1.05f, 0.26f, 1.42f, 0.32f, 12, IRON); m.box(-0.01f, 1.4f, -0.01f, 0.01f, 1.72f, 0.01f, IRON) }

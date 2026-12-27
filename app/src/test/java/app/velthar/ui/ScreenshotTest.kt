@@ -817,7 +817,7 @@ open class ScreenshotTest {
     })
 
     @Test fun campfireNew() = screen("24b_campfire_new", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { vm -> vm.createGroup(listOf("ysolde", "brann", "pim", "mirelle").map { vm.adoptTemplate(app.velthar.data.Templates.companion(it)!!).id }) }
-    @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { vm ->
+    private fun aroundTheFire(vm: AppViewModel) {
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         val ys = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
         val id = vm.createGroup(listOf(pim.id, ys.id))
@@ -827,6 +827,8 @@ open class ScreenshotTest {
             app.velthar.data.ChatMessage("assistant", "*zieht eine Braue hoch* Natürlich nicht. Und das Summen in deiner Tasche ist auch nicht der Löffel.", speaker = ys.name),
         )) }) }
     }
+    @Test fun campfireInside() { withinAtOnce = true; try { street("98e_fire_inside", 1f, { aroundTheFire(it) }) { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) } } finally { withinAtOnce = false } }
+    @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { aroundTheFire(it) }
 
     private fun lived(vm: AppViewModel, drafts: Boolean, listening: Boolean = false) { settle(vm, "velthar"); val who = vm.profile.characters.first { !it.isPlayer && it.canDm }; val d = java.time.LocalDate.of(2026, 11, 28).toEpochDay()
         fun spend(what: String, c: Long, cat: String, ago: Long) = app.velthar.data.BookEntry(kind = "spend", what = what, cents = c, category = cat, day = d - ago)

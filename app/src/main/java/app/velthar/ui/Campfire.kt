@@ -41,6 +41,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
     var wipe by remember { mutableStateOf<Boolean?>(null) }   // true = the whole campfire goes, false = only what was said
     wipe?.let { all -> SureDialog(if (all) tr("Lagerfeuer löschen?", "Delete the campfire?") else tr("Feuer neu entfachen?", "Rekindle the fire?"), tr("Alles, was hier gesagt wurde, ist dann weg. Deine Begleiter selbst bleiben.", "Everything said here will be gone. Your companions themselves stay."),
         if (all) tr("Löschen", "Delete") else tr("Leeren", "Clear"), { wipe = null }) { if (all) { vm.drafts.remove("fire:$id"); vm.deleteGroup(id); back() } else vm.clearGroup(id) } }
+    var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp() }
     // Opened from the search: go to that place and stay there.
@@ -58,7 +59,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         listState.animateScrollToItem(g.messages.lastIndex + if (talking) 1 else 0)
     }
     DisposableEffect(Unit) { onDispose { vm.stopSpeaking(); vm.scoreScene("fire:$id", null) } }
-    HearScene(vm, Room.CAMP, "velthar", Weather.CLEAR, 1f)
+    if (!within) HearScene(vm, Room.CAMP, "velthar", Weather.CLEAR, 1f)
     LaunchedEffect(g.messages.size, vm.data.settings.music) {
         val recent = g.messages.takeLast(3).joinToString("\n") { it.text }
         vm.scoreScene("fire:$id", app.velthar.ai.MusicSynth.moodOf(recent).let { if (it == app.velthar.ai.Mood.CALM) app.velthar.ai.Mood.CAMPFIRE else it })
@@ -100,7 +101,8 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
         // The fire itself; out of the way while you type.
-        if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) FireScene(members, g.messages.lastOrNull { it.role == "assistant" }?.speaker, Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(210.dp))
+        if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) Box { FireScene(members, g.messages.lastOrNull { it.role == "assistant" }?.speaker, Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(210.dp))
+            StepInButton({ within = true }, Modifier.align(Alignment.TopEnd).padding(end = 12.dp), tr("Dazusetzen", "Sit with them")) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentPadding = PaddingValues(vertical = 8.dp), state = listState) {
             if (g.messages.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = Gap.l), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -124,6 +126,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         }
         }
     }
+    if (within) FireInside(vm, g, members) { within = false }
 }
 
 /** Pick 2–4 companions for a new campfire. */

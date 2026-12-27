@@ -593,6 +593,9 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(tr("Was ist passiert?", "Catch me up")) }, { menu = false; recap = "…"
                         scope.launch { recap = runCatching { vm.catchUp(id) }.getOrElse { tr("Klappte nicht: ", "Didn't work: ") + it.message } } }, leadingIcon = { Icon(Icons.Default.History, null) })
+                    val music = vm.data.settings.music; val scene = vm.data.settings.sceneBanner
+                    DropdownMenuItem({ Text(if (music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) }, { menu = false; vm.updateSettings { it.copy(music = !music) } }, leadingIcon = { Icon(if (music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
+                    DropdownMenuItem({ Text(if (scene) tr("Szenenbild oben ausblenden", "Hide the scene at the top") else tr("Szenenbild oben zeigen", "Show the scene at the top")) }, { menu = false; vm.updateSettings { it.copy(sceneBanner = !scene) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
                     DropdownMenuItem({ Text(tr("Als Buch (PDF)", "As a book (PDF)")) }, { menu = false
                         scope.launch { runCatching { vm.bookOf(id, { here }) { BookPrint.share(ctx, it) } }.onFailure { recap = tr("Klappte nicht: ", "Didn't work: ") + it.message } } }, enabled = !vm.binding, leadingIcon = { Icon(Icons.Default.ImportContacts, null) })
                     DropdownMenuItem({ Text(tr("Verlassen", "Leave")) }, { menu = false; leaving = true }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null, tint = MaterialTheme.colorScheme.error) })
@@ -645,7 +648,8 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     val me = vm.data.settings.mpHandle
     var room by remember { mutableStateOf<Multiplayer.Room?>(null) }
     val msgs = remember(id) { mutableStateListOf<Multiplayer.Msg>() }
-    var input by remember { mutableStateOf("") }
+    val key = if (onMessage != null) "town" else "room:$id"   // in town the line you are writing walks along
+    var input by remember(key) { mutableStateOf(vm.drafts[key].orEmpty()) }; LaunchedEffect(key, input) { vm.draft(key, input) }
     // Dice for a risky move: chosen by the player, thrown when the line is sent. A line that didn't get through keeps its roll.
     var check by remember { mutableStateOf<Checks.Check?>(null) }; var thrown by remember { mutableStateOf<app.velthar.data.Roll?>(null) }; var choosing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
@@ -664,6 +668,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
         // A line removed by moderation after we got it comes back changed only on a full reload; new lines are appended.
         p.msgs.filter { m -> msgs.none { it.seq == m.seq } }.let { fresh ->
             if (fresh.isNotEmpty()) { msgs.addAll(fresh); msgs.sortBy { m -> m.seq } }
+            if (known && fresh.any { it.role == "narrator" }) vm.sfx(app.velthar.ai.Sfx.PAGE)
             if (known) fresh.forEach { onLine?.invoke(it) }   // lines that arrive while you watch: speech bubbles in town
         }
         vm.mpSeen(id, p.room.seq)
@@ -687,7 +692,10 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
 
     LaunchedEffect(msgs.lastOrNull { it.role == "narrator" }?.seq) { ideas = emptyList() }   // moves for a scene that has passed
 
-    val r = room
+    val r = room; val adventure = r?.adventure == true
+    // Music follows the scene, as when you play alone. It fades when you leave, and nobody goes on reading.
+    LaunchedEffect(adventure, msgs.size, vm.data.settings.music) { if (r != null && adventure) vm.scoreScene("room:$id", vm.moodForStory(app.velthar.game.StoryBook.ofRoom(r, msgs))) }
+    DisposableEffect(id, adventure) { onDispose { if (adventure) { vm.scoreScene("room:$id", null); vm.stopSpeaking() } } }
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
     Column(modifier) {
         if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
@@ -718,6 +726,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TextButton({ r?.let { vm.narrateTogether(it) } }) { Text(tr("Jetzt erzählen", "Narrate now")) }
         }
+        if (adventure) SpeechBar(vm)
         Surface(tonalElevation = 3.dp) {
             if (!member) Button({ scope.launch { runCatching { Multiplayer.join(id) }.onSuccess { poll() }.onFailure { failed = it.message } } },
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) { Text(tr("Mitspielen", "Join this adventure")) }

@@ -1425,6 +1425,7 @@ ${Prompts.contentRules(profile.filters)}
 
     /** Unsent text per chat, so leaving a chat doesn't lose it (kept for the session). */
     val drafts = mutableMapOf<String, String>()
+    fun draft(key: String, text: String) { if (text.isBlank()) drafts.remove(key) else drafts[key] = text }
 
     /** Removes a message and everything after it (the heart changes of removed replies are undone). */
     fun deleteFrom(charId: String, index: Int) {

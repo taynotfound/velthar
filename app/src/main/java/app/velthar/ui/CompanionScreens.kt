@@ -175,6 +175,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     if (showAlarms) AlarmDialog(vm, c) { showAlarms = false }
     var showReset by remember { mutableStateOf(false) }
     if (showReset) ResetCompanionDialog(vm, id) { showReset = false }
+    var clearing by remember { mutableStateOf(false) }
+    if (clearing) SureDialog(tr("Chat leeren?", "Clear the chat?"), tr("Alle ${chat.messages.size} Nachrichten verschwinden, auch die Fotos darin. Zuneigung, Erinnerungen und Lieblingsmomente bleiben.", "All ${chat.messages.size} messages go, and the photos in them. Affection, memories and favourite moments stay."), tr("Leeren", "Clear"), { clearing = false }) { vm.clearChat(id) }
     var showSongs by remember { mutableStateOf(false) }
     if (showSongs) SongsSheet(vm, c) { showSongs = false }
     // A song that just arrived plays by itself (once); older ones wait for a tap.
@@ -225,7 +227,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
                 if (c.canDm && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Text(tr("Lebensbuch", "Life book")) }, { menu = false; if (vm.profile.lifeBook?.keeper == id) vm.lifeBookListens(true) else go(Screen.LifeBook) }, leadingIcon = { Icon(Icons.Default.EditNote, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
-                DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
+                DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; clearing = true }, enabled = chat.messages.isNotEmpty(), leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
                 DropdownMenuItem({ Text(tr("Ganz von vorn (alles vergessen)", "Start over (forget everything)"), color = MaterialTheme.colorScheme.error) }, { menu = false; showReset = true },
                     leadingIcon = { Icon(Icons.Default.RestartAlt, null, tint = MaterialTheme.colorScheme.error) })
             }

@@ -169,8 +169,9 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
             if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
             if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
-            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null) { it, check ->
-                if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it, check = check)
+            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }) { it, check ->
+                // Not taken (no messages left today): what you wrote stays where it is.
+                if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
             }
         }
     }) { pad ->
@@ -246,9 +247,9 @@ private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = F
  * While writing, the cards fold away so the keyboard has room.
  */
 @Composable
-fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onAside: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit) {
-    var writing by remember { mutableStateOf(false) }
-    var input by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
+fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onAside: (() -> Unit)? = null, kept: String = "", onKeep: (String) -> Unit = {}, act: (String, Checks.Check?) -> Boolean) {
+    var writing by remember { mutableStateOf(kept.isNotBlank()) }
+    var input by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(kept, androidx.compose.ui.text.TextRange(kept.length))) }; LaunchedEffect(input.text) { onKeep(input.text) }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
     // Something picked up elsewhere (an open thread in the journal) lands here as a draft, behind what is already written.
     fun put(t: String) { input = androidx.compose.ui.text.input.TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)) }   // the cursor waits at the end
     val field = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -293,7 +294,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                     maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> put((input.text.trimEnd() + " " + said).trim()) } })
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton({ act(input.text.trim(), drafted); put(""); drafted = null; writing = false }, shapes = IconButtonDefaults.shapes(),
+                FilledIconButton({ if (act(input.text.trim(), drafted)) { put(""); drafted = null; writing = false } }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = input.text.isNotBlank() && enabled) {
                     Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }

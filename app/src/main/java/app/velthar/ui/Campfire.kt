@@ -36,7 +36,10 @@ private fun Rounds(rounds: List<app.velthar.game.Fireside.Round>, onPick: (Strin
 fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> Unit) {
     val g = vm.group(id) ?: run { back(); return }
     val members = g.memberIds.mapNotNull { vm.character(it) }
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(vm.drafts["fire:$id"].orEmpty()) }; LaunchedEffect(input) { vm.draft("fire:$id", input) }
+    var wipe by remember { mutableStateOf<Boolean?>(null) }   // true = the whole campfire goes, false = only what was said
+    wipe?.let { all -> SureDialog(if (all) tr("Lagerfeuer löschen?", "Delete the campfire?") else tr("Feuer neu entfachen?", "Rekindle the fire?"), tr("Alles, was hier gesagt wurde, ist dann weg. Deine Begleiter selbst bleiben.", "Everything said here will be gone. Your companions themselves stay."),
+        if (all) tr("Löschen", "Delete") else tr("Leeren", "Clear"), { wipe = null }) { if (all) { vm.drafts.remove("fire:$id"); vm.deleteGroup(id); back() } else vm.clearGroup(id) } }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp() }
     // Opened from the search: go to that place and stay there.
@@ -65,8 +68,8 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("fire:$id", app.velthar.ai.Mood.CAMPFIRE) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
-                DropdownMenuItem({ Text(tr("Feuer neu entfachen (leeren)", "Rekindle (clear)")) }, { menu = false; vm.clearGroup(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
-                DropdownMenuItem({ Text(tr("Lagerfeuer löschen", "Delete campfire")) }, { menu = false; vm.deleteGroup(id); back() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+                DropdownMenuItem({ Text(tr("Feuer neu entfachen (leeren)", "Rekindle (clear)")) }, { menu = false; wipe = false }, enabled = g.messages.isNotEmpty(), leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
+                DropdownMenuItem({ Text(tr("Lagerfeuer löschen", "Delete campfire")) }, { menu = false; wipe = true }, leadingIcon = { Icon(Icons.Default.Delete, null) })
             }
         }
     }, bottom = {
@@ -84,7 +87,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
                 Spacer(Modifier.width(8.dp))
                 // Nothing to say? Then lean back and let them talk among themselves.
                 val listen = input.isBlank() && quote == null && g.messages.lastOrNull()?.role == "assistant"
-                FilledIconButton({ if (listen) vm.letThemTalk(id) else { vm.sendToGroup(id, input.trim(), quote = quote?.let { whose(it) + ": " + app.velthar.game.Reacts.quoteOf(it) }); input = ""; quote = null } }, shapes = IconButtonDefaults.shapes(),
+                FilledIconButton({ if (listen) vm.letThemTalk(id) else { vm.sendToGroup(id, input.trim(), quote = quote?.let { whose(it) + ": " + app.velthar.game.Reacts.quoteOf(it) }); if (vm.group(id)?.messages?.size != g.messages.size) { input = ""; quote = null } } }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || listen) && !waiting) {
                     if (listen) Icon(Icons.Default.FastForward, tr("Lass sie weiterreden", "Let them go on talking")) else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }

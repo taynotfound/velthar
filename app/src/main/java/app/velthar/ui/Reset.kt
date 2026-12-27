@@ -11,6 +11,11 @@ import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.data.tr
 
+/** One plain question before something is gone for good. */
+@Composable
+fun SureDialog(title: String, text: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) = AlertDialog(onDismiss, title = { Text(title) }, text = { Text(text) },
+    confirmButton = { TextButton({ onDismiss(); onYes() }) { Text(yes, color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton(onDismiss) { Text(tr("Abbrechen", "Cancel")) } })
+
 /** An optional extra in a reset dialog ("also take back the gifts"). */
 data class ResetOption(val label: String, val default: Boolean)
 

@@ -184,7 +184,7 @@ precision highp float; precision highp sampler2DShadow; precision highp sampler2
 in vec3 vPos, vNor, vCol, vLoc, vLon; in vec2 vUv; in vec4 vLight; flat in float vMat;
 uniform vec3 uEye, uAmbient, uBounce; uniform float uTime, uFog;
 uniform sampler2DShadow uShadow; uniform sampler2DArray uSkinA, uSkinB; uniform sampler2D uMirror;
-uniform float uStyle, uMirrorY, uInside, uWet, uPass; uniform vec4 uSize;   // uPass 1: this is the world in the mirror · uSize: 1 / picture, 1 if there is a mirror
+uniform float uStyle, uMirrorY, uInside, uWet, uPass, uFall; uniform vec4 uSize, uSky;   // uPass 1: this is the world in the mirror · uSize: 1 / picture, 1 if there is a mirror
 uniform vec4 uLampPos[10]; uniform vec3 uLampCol[10]; uniform vec3 uCloth, uHair; uniform vec4 uAnim, uPose;
 out vec4 frag;
 """ + NOISE + SKY_FN + """
@@ -298,6 +298,12 @@ void main() {
     if (n.y > 0.5) { g = normalize(vec3(w.x * 0.13, 1.0, w.y * 0.13)); mirror = 1.0; } rough = 0.06; c *= 0.55; f0 = vec3(0.05); }
   else if (m == 11) glow = c * (0.5 + 5.0 * uNight);
   if (toy || drawn) { if (m == 21 || m == 22 || m == 20) rough = toy ? 0.3 : 0.9; if (m == 6) mirror *= 0.5; }
+  if (uInside < 0.5 && uAnim.z < 0.5 && m < 20 && !window && m != 10 && m != 11) {   // the season lies on everything
+    if (uSky.w > 0.0 && (m == 9 || m == 5)) { float l = dot(c, vec3(0.3, 0.59, 0.11)), k = noise(vPos.xz * 0.16 + 3.0), warm = smoothstep(0.9, 1.7, vCol.g / max(vCol.b, 0.02)); vec3 leaf = mix(vec3(2.3, 0.62, 0.16), vec3(1.95, 1.12, 0.20), smoothstep(0.35, 0.65, k)); c = mix(c, l * (m == 9 ? leaf : vec3(1.35, 1.08, 0.42)), uSky.w * (m == 9 ? 0.92 * warm : 0.45)); }
+    if (uSky.y > 0.0) c *= 1.0 - 0.22 * uSky.y * smoothstep(-0.2, 0.6, n.y);
+    float some = noise(vPos.xz * 1.1) * 0.6 + noise(vPos.xz * 3.7) * 0.4, lie = uSky.x * smoothstep(0.50, 0.66, n.y + (some - 0.5) * 0.5 * smoothstep(0.5, 0.75, n.y)); if (m == 6) lie *= 0.10 + 0.90 * smoothstep(0.50, 0.66, noise(vPos.xz * 0.45 + 9.0) + (0.42 - A.a) * 0.35);   // trodden away where people walk
+    if (drawn) lie = smoothstep(0.45, 0.55, lie) * uSky.x;
+    if (lie > 0.0) { c = mix(c, vec3(0.74, 0.79, 0.88) * (0.95 + 0.1 * some), lie); g = normalize(mix(g, n, lie * 0.75)); rough = mix(rough, 0.75, lie); metal *= 1.0 - lie; mirror *= 1.0 - lie; open = mix(open, 1.0, lie * 0.6); } }
   // ---- the light
   f0 = mix(f0, c, metal); vec3 dif = c * (1.0 - metal); float a2 = max(rough * rough, 0.004); a2 *= a2; float nv = max(dot(g, v), 0.02);
   float raw = dot(g, uSunDir), ndl = max(raw, 0.0), back = max(-dot(n, uSunDir), 0.0); float sh = (ndl > 0.0 && dot(n, uSunDir) > -0.1) || through > 0.0 ? shadow(max(ndl, 0.2)) : 0.0;
@@ -305,7 +311,7 @@ void main() {
   vec3 light = uSunCol * (ndl + through * (back + 0.25 * pow(max(dot(-v, uSunDir), 0.0), 3.0))) * sh + mix(uBounce, uAmbient, g.y * 0.5 + 0.5) * open * low, spec = vec3(0.0); if (m == 22 && !drawn) light += uSunCol * vec3(0.20, 0.07, 0.04) * smoothstep(-0.35, 0.1, raw) * smoothstep(0.55, 0.1, raw);   // light that goes a little way into the skin
  
   if (drawn && m != 10) {                                         // painted: light, shade and nothing between
-    float bump = m == 9 || m == 16 ? (noise(metre * 4.0) - 0.5) * 0.7 : 0.0; float on = pixel ? clamp(floor((raw + bump * 0.6) * sh * 2.4 + 0.45 + by * 0.04) / 2.0, 0.0, 1.0) : smoothstep(0.12, 0.17, (raw + bump) * sh); if (m >= 20 && !pixel) {                                       // the edge of the shade follows the hand, and is hatched
+    float bump = m == 9 || m == 16 ? (noise(metre * 4.0) - 0.5) * 0.7 : 0.0; float on = pixel ? clamp(floor((raw + bump * 0.6) * sh * 2.4 + 0.45 + by * 0.04) / 2.0, 0.0, 1.0) : smoothstep(0.12, 0.17, (raw + bump) * sh); on = mix(on, 0.42, 0.75 * clamp(max(uSky.y, uSky.z * 0.75) * 1.2, 0.0, 1.0)); if (m >= 20 && !pixel) {                                       // the edge of the shade follows the hand, and is hatched
       float edge = raw * sh + (noise(vLoc.xy * 26.0 + vLoc.z * 9.0) - 0.5) * 0.13; on = smoothstep(0.03, 0.06, edge); float fine = smoothstep(9.0, 4.0, dist);
       float hatch = smoothstep(0.30, 0.20, abs(fract((vLoc.x * 0.8 + vLoc.z * 0.5 + vLoc.y) * 62.0 + noise(vLoc.xy * 20.0) * 0.8) - 0.5)); on *= 1.0 - 0.55 * hatch * fine * smoothstep(0.26, 0.12, edge) * step(vUv.x, 15.5);
     }
@@ -337,7 +343,7 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 """
     const val SKY_F = """#version 300 es
 precision highp float;
-in vec3 vDir; uniform float uTime, uStyle; out vec4 frag;
+in vec3 vDir; uniform float uTime, uStyle; uniform vec4 uSky; out vec4 frag;
 """ + NOISE + SKY_FN + """
 float ring(vec2 p, float per) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 a = vec2(mod(i.x, per), i.y), b = vec2(mod(i.x + 1.0, per), i.y); return mix(mix(hash(a), hash(b), f.x), mix(hash(a + vec2(0, 1)), hash(b + vec2(0, 1)), f.x), f.y); }
 /** Round lumps, 1 in the middle of one; the direction to its middle in yz. */
@@ -353,8 +359,9 @@ vec2 heap(vec3 d) {
 }
 void main() {
   vec3 d = normalize(vDir); vec3 c = heaven(d); float s = dot(d, uSunDir);
-  if (uNight > 0.3 && d.y > 0.0) { vec2 g = d.xz / (d.y + 0.35) * 46.0; vec2 i = floor(g); float h = hash(i); vec2 o = fract(g) - 0.5 - (vec2(hash(i + 3.0), hash(i + 9.0)) - 0.5) * 0.7; c += step(0.93, h) * smoothstep(0.09, 0.0, length(o)) * (0.5 + 0.5 * sin(uTime * 2.0 + h * 90.0)) * smoothstep(0.3, 0.9, uNight) * smoothstep(0.0, 0.25, d.y); }
-  if (uNight < 0.6) c += uSunCol * smoothstep(0.9990, 0.9996, s) * 7.0;
+  float open = 1.0 - clamp(max(uSky.y, uSky.z) * 1.6, 0.0, 1.0);
+  if (uNight > 0.3 && d.y > 0.0 && open > 0.0) { vec2 g = d.xz / (d.y + 0.35) * 46.0; vec2 i = floor(g); float h = hash(i); vec2 o = fract(g) - 0.5 - (vec2(hash(i + 3.0), hash(i + 9.0)) - 0.5) * 0.7; c += step(0.93, h) * smoothstep(0.09, 0.0, length(o)) * (0.5 + 0.5 * sin(uTime * 2.0 + h * 90.0)) * smoothstep(0.3, 0.9, uNight) * smoothstep(0.0, 0.25, d.y) * open; }
+  if (open <= 0.0) ; else if (uNight < 0.6) c += uSunCol * smoothstep(0.9990, 0.9996, s) * 7.0;
   else { float r = smoothstep(0.9985, 0.9988, s); c = mix(c, vec3(0.9, 0.93, 0.98) * (0.72 + 0.3 * noise(d.xy * 90.0)), r); }
   if (uStyle > 1.5) {                                             // a painted sky: deeper above, clear clouds
     bool px = uStyle > 2.5; float day = 1.0 - smoothstep(0.35, 0.8, uNight), by = bayer(gl_FragCoord.xy) - 0.5; float h = clamp(d.y, 0.0, 1.0); if (px) h = clamp(floor(h * 13.0 + 0.5 + by) / 13.0, 0.0, 1.0);
@@ -362,6 +369,7 @@ void main() {
     vec2 k = heap(d); float l = px ? floor(k.y * 3.0 + 0.5 + by * 0.7) / 3.0 : mix(smoothstep(0.30, 0.42, k.y) * 0.5 + smoothstep(0.62, 0.72, k.y) * 0.5, k.y, 0.35);
     vec3 dark = mix(uZenith, uHorizon, 0.62) * mix(vec3(0.8), vec3(0.95, 0.98, 1.12), day), light = mix(uHorizon * 1.15 + uSunCol * 0.12, vec3(1.02, 1.0, 0.98) * 1.05, day * 0.75); c = mix(c, mix(dark, light, l), k.x * 0.97);
   } else if (d.y > 0.01) { vec2 q = d.xz / (d.y + 0.14) * 1.15 + uTime * 0.006; float k = smoothstep(0.52, 0.78, fbm(q)) * smoothstep(0.01, 0.2, d.y); float lit = smoothstep(0.3, 0.8, fbm(q + uSunDir.xz * 0.16)); vec3 cl = mix(uHorizon * 0.9 + uSunCol * 0.24, uHorizon * 0.62 + uZenith * 0.2, lit); c = mix(c, cl, k * 0.85); }
+  if (uStyle > 1.5) { float l = 0.5 + 0.5 * noise(d.xz / (max(d.y, 0.0) + 0.25) * 2.2 + uTime * 0.01); if (uStyle > 2.5) l = floor(l * 6.0 + 0.5) / 6.0; else l = mix(l, smoothstep(0.70, 0.76, l), 0.5); c = mix(c, heaven(d) * mix(0.84, 1.12, l), (1.0 - open) * 0.92); }   // drawn clouds close up when it rains
   frag = out4(c, 1.0);
 }
 """
@@ -370,9 +378,15 @@ void main() {
     const val SPRITE_V = """#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aCol; layout(location=3) in vec2 aUv; layout(location=4) in float aMat;
-uniform mat4 uVP; uniform vec4 uRight, uUp; uniform float uTime, uNight;
+uniform mat4 uVP; uniform vec4 uRight, uUp, uSky; uniform vec3 uEye; uniform float uTime, uNight, uStyle, uFall;
 out vec2 vUv; out vec4 vCol; flat out float vKind;
 void main() {
+  if (aMat > 3.5) {                                                // what falls from the sky: a box of it goes along with the camera
+    bool rain = aMat < 4.5; float some = rain ? uSky.y : uSky.z; vUv = aUv; vKind = aMat; if (aNor.x > some) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }
+    vec3 box = vec3(15.0, 9.0, 15.0), way = rain ? vec3(1.6, -15.0 - 4.0 * aNor.y, 0.6) : vec3(0.35, (uFall > 0.5 ? -0.45 : -1.0) - 0.5 * aNor.y, 0.2); vec3 q = aPos * box + way * uTime; if (!rain) q += vec3(sin(uTime * 0.9 + aNor.x * 60.0), 0.0, cos(uTime * 0.7 + aNor.x * 90.0)) * 0.35;
+    q = mod(q - uEye + box * 0.5, box) - box * 0.5 + uEye; float d = distance(q, uEye), dot1 = uStyle > 2.5 ? 2.6 : 1.0; float a = smoothstep(0.7, 2.0, d) * smoothstep(7.5, 6.0, d);
+    q += rain ? uRight.xyz * aUv.x * 0.0055 * dot1 * (0.6 + 0.16 * d) + normalize(way) * aUv.y * 0.34 : (uRight.xyz * aUv.x + uUp.xyz * aUv.y) * (0.016 + 0.024 * aNor.y) * mix(1.0, dot1, 0.6);
+    float dark = mix(1.0, 0.30, uNight); vCol = vec4((rain ? vec3(0.62, 0.70, 0.80) : uFall > 0.5 ? vec3(0.34, 0.31, 0.29) : vec3(0.95, 0.97, 1.0)) * dark, a * (rain ? (uStyle > 1.5 ? 0.75 : 0.42) : 0.95)); gl_Position = uVP * vec4(q, 1.0); return; }
   float seed = aNor.x, size = aNor.y; vec3 p = aPos; float a = 1.0;
   if (aMat < 0.5) a = 0.3 * smoothstep(0.15, 0.8, uNight) * (0.94 + 0.06 * sin(uTime * 9.0 + seed * 40.0));
   else if (aMat < 1.5) { float q = fract(uTime * 0.09 + seed); p += vec3(sin(q * 5.0 + seed * 9.0) * 0.4 + q * 1.6, q * 6.0, q * 0.5); size *= 0.35 + q * 1.5; a = 0.34 * smoothstep(0.0, 0.12, q) * (1.0 - q); }
@@ -385,7 +399,8 @@ void main() {
 precision highp float;
 in vec2 vUv; in vec4 vCol; flat in float vKind; uniform float uNight, uHdr; out vec4 frag;
 void main() {
-  float r = length(vUv); if (r > 1.0 || vCol.a < 0.004) discard; float k = 1.0 - r;
+  if (vCol.a < 0.004) discard; if (vKind > 3.5) { float s = vKind < 4.5 ? (1.0 - abs(vUv.x)) * (1.0 - vUv.y * vUv.y) : smoothstep(1.0, 0.55, length(vUv)); s *= vCol.a; frag = vec4(vCol.rgb * s, s); return; }
+  float r = length(vUv); if (r > 1.0) discard; float k = 1.0 - r;
   if (vKind > 0.5 && vKind < 1.5) { float a = vCol.a * k * k * (1.6 - 0.7 * sin(vUv.x * 5.0 + vCol.a * 30.0) * sin(vUv.y * 4.0)); a = clamp(a, 0.0, 1.0); frag = vec4(vCol.rgb * mix(1.0, 0.22, uNight) * a, a); }
   else if (vKind > 1.5 && vKind < 2.5) { float w = 0.62 - vUv.y * 0.42; float f = smoothstep(w, w * 0.2, abs(vUv.x)) * smoothstep(1.0, 0.1, r); frag = vec4(mix(vCol.rgb, vec3(1.0, 0.92, 0.6), f) * f * (uHdr > 0.5 ? vec3(4.2, 3.0, 1.7) : vec3(1.0)), f * 0.6); }
   else frag = vec4(vCol.rgb * k * k * vCol.a * (uHdr > 0.5 && vKind > 2.5 ? 6.0 : 1.0), 0.0);

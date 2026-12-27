@@ -168,6 +168,7 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 - **Warteschlange** statt gesperrter Knöpfe: Mehrere Chats/Storys gleichzeitig – die Antworten warten nacheinander, der offene Chat kommt zuerst.
 - **„Antwort holen“**, wenn eine Nachricht unbeantwortet blieb (gratis, verschwindet, sobald die Antwort da ist – kein Gratis-Neuwürfeln).
 - **Vorlesen pausieren/fortsetzen/stoppen.**
+- **Händler verkaufen** ✅ (`game/Shop.kt`): Was „Im Angebot“ steht, kostet 5–20 Münzen, Magisches (✦) 30–50, und liegt danach in der Tasche. Begleiter und Erzähler wissen davon.
 - **Pip erklärt** Münzen, Freinachrichten, Stufe, Flammen und Herzen (Antippen auf Start, „Was bringen die Herzen?“ bei den Begleitern).
 - **Sprachen lernen:** Fragt der Spieler nach einer echten Sprache oder harmlosem Wissen, bringt die Figur es korrekt bei (echte Wörter, Aussprache, Übungen) statt alles in Runen zu verwandeln; Code und gefährliche Anleitungen bleiben draußen.
 - **Rollenverwechslung** („erklär du mir“ → „erklär du mir“): Erinnerung „DU bist X, der Spieler ist du“ in jedem Zug. Abenteuer fließen mit der letzten Szene in den Chat ein.
@@ -343,7 +344,8 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 - **Figuren sehen aus wie beschrieben:** Haar, Haut, Kleidung und Hut kommen aus dem Aussehen des Charakters (`Dress.kt`, Wörter auf Deutsch und Englisch). Sagt der Text nichts, bleibt es bei den Farben der Figur.
 - **Orte unter freiem Himmel** (`ui/street/PlaceTown.kt`): Markt, Wald, Wasser (mit Steg zum Hinauslaufen), Garten, Tor, Platz, Lager, Ruinen, Bühne und Aussichtspunkt sind eigene Szenen in 3D, man betritt sie wie ein Haus und geht am Wegweiser wieder hinaus.
 - **Menschen statt Puppen** (`ui/street/People.kt`): 16 Körper mit eigener Kleidung und Frisur (Wirt, Köchin, Bauer, Schmied, Wache, Greis, Großmutter, Magier, Adliger, Kind, Stadtleute …). Welcher es wird, sagen Beruf, Emoji oder die Beschreibung der Figur; Haarlänge, Bart, Hut, Kapuze, Helm und Farben kommen ebenfalls aus der Beschreibung. Sie blinzeln, sehen sich um und beugen Knie und Ellbogen. Nur wer am nächsten steht, wendet sich dir zu: Ein ganzer Platz, der starrt, war gruselig.
-- **Noch nicht:** Velthar selbst; Wetter und Jahreszeiten.
+- **Wetter und Jahreszeiten** ✅ (`ui/street/Climate.kt`): Schnee von Dezember bis Februar, buntes Laub ab Ende September, Regen das ganze Jahr. Alle drei Stunden neu, für alle gleich. Neonia hat Regen statt Schnee, in der Aschezeit fällt Asche, in Sankt Immer ist immer Sonntag.
+- **Noch nicht:** Velthar selbst.
 
 ---
 

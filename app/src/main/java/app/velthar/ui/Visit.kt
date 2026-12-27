@@ -198,7 +198,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             }
         }
     }
-    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who))) } }
+    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who))) } }
 }
 
 /** Inside a building of a village or city: who is there, what there is to find out, and the way into a scene. */
@@ -254,7 +254,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
             Spacer(Modifier.height(Gap.xl))
         }
     }
-    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, site, s.who))) } }
+    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, site, s.who))) } }
 }
 
 @Composable
@@ -278,12 +278,12 @@ private fun Person(s: Stay, onClick: () -> Unit) {
 
 /** Someone up close: their first words, what one hears about them, what they sell. */
 @Composable
-private fun MeetSheet(s: Stay, onClose: () -> Unit, onTalk: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Meet(s, onTalk) }
+private fun MeetSheet(vm: AppViewModel, s: Stay, onClose: () -> Unit, onTalk: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Meet(vm, s, onTalk) }
 }
 
 @Composable
-internal fun Meet(s: Stay, onTalk: () -> Unit) {
+internal fun Meet(vm: AppViewModel, s: Stay, onTalk: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val who = s.who
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.s, bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
@@ -301,8 +301,18 @@ internal fun Meet(s: Stay, onTalk: () -> Unit) {
             Text(text, style = MaterialTheme.typography.bodyMedium)
         }
         if (who.wares.isNotEmpty()) {
-            Text(tr("Im Angebot", "For sale"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
-            who.wares.forEach { Text("${itemEmoji(it)} $it", style = MaterialTheme.typography.bodyMedium) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Im Angebot", "For sale"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                Text(tr("Du hast ${vm.profile.coins} Münzen", "You have ${vm.profile.coins} coins"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            who.wares.distinct().forEach { ware ->
+                val cost = app.velthar.game.Shop.price(ware); val mine = ware in vm.profile.bag
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${itemEmoji(ware)} $ware", Modifier.weight(1f).padding(end = Gap.s), style = MaterialTheme.typography.bodyMedium)
+                    if (mine) Text(tr("In deiner Tasche", "In your bag"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                    else FilledTonalButton({ vm.buyWare(ware, who.name) }, enabled = !s.asleep && vm.profile.coins >= cost) { Text(tr("$cost Münzen", "$cost coins")) }
+                }
+            }
         }
         if (who.talk) Button(onTalk, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else tr("Ansprechen", "Talk to them"))

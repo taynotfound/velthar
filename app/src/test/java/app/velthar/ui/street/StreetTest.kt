@@ -21,7 +21,7 @@ private fun arr(a: FloatArray) = a.joinToString(",", "[", "]")
 private fun frameJson(name: String, town: String, sprites: String, aspect: Float, f: Frame) = "{\"name\":\"$name\",\"town\":\"$town\",\"sprites\":\"$sprites\",\"aspect\":$aspect,\"u\":{" + f.uniforms.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "},\"p\":[" + f.pieces.joinToString(",") { "{\"m\":${it.mesh},\"model\":${arr(it.model)},\"anim\":${arr(it.anim)},\"cloth\":${arr(it.cloth)},\"hair\":${arr(it.hair)},\"skin\":${arr(it.skin)},\"pose\":${arr(it.pose)}}" } + "]" + (f.mirror?.let { m -> ",\"mirror\":{" + m.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "}" } ?: "") + "}"
 private fun bin(dir: File, name: String, a: FloatArray) = File(dir, name).writeBytes(ByteBuffer.allocate(a.size * 4).order(ByteOrder.LITTLE_ENDIAN).also { b -> a.forEach { b.putFloat(it) } }.array())
 /** One picture with its own town, for a browser to draw. */
-internal fun writeFrame(dir: File, name: String, town: Ground, f: Frame, aspect: Float) { dir.mkdirs(); bin(dir, "$name.town.bin", town.mesh); bin(dir, "$name.sprites.bin", town.sprites); File(dir, "$name.frame.json").writeText(frameJson(name, "$name.town", "$name.sprites", aspect, f)) }
+internal fun writeFrame(dir: File, name: String, town: Ground, f: Frame, aspect: Float) { dir.mkdirs(); bin(dir, "$name.town.bin", town.mesh); bin(dir, "$name.sprites.bin", if (town.indoors) town.sprites else town.sprites + Climate.drops); File(dir, "$name.frame.json").writeText(frameJson(name, "$name.town", "$name.sprites", aspect, f)) }
 
 /** The third-person town, without a graphics chip: geometry, walls, walking. With VELTHAR_STREET=folder it writes what a browser needs to draw it. */
 class StreetTest {
@@ -76,6 +76,14 @@ class StreetTest {
         repeat(200) { s.step(0.05f, Offset(kotlin.math.sin(it * 0.05f), kotlin.math.cos(it * 0.13f))); assertTrue("$r: out through the wall", t.bounds.inflate(0.05f).contains(Offset(s.x, s.z))) }
     }
     @Test fun theHouseHasWhatItsDoorsPromise() { for (r in listOf(Room.HALL, Room.CHAMBER)) { val ids = inside(r).town.stands.map { it.site.id }; assertTrue("$r $ids", ids.containsAll(listOf(RoomTown.WARDROBE, RoomTown.CHEST, RoomTown.BOOKS, RoomTown.EXIT))) }; assertTrue(inside(Room.COUNCIL).town.stands.map { it.site.id }.containsAll(listOf(RoomTown.MAP, RoomTown.BOOKS))) }
+    @Test fun theWeatherFollowsTheCalendarAndIsTheSameForEveryone() {
+        val zone = java.time.ZoneId.of("Europe/Berlin"); fun at(d: String, h: Int, w: String = "velthar") = Climate.of(w, java.time.LocalDate.parse(d).atTime(h, 0).atZone(zone).toInstant().toEpochMilli(), zone)
+        fun month(m: Int, w: String = "velthar") = (1..28).flatMap { d -> (0..7).map { at("2027-%02d-%02d".format(m, d), it * 3, w) } }
+        assertTrue(month(1).all { it.cover > 0.5f && it.rain == 0f }); assertTrue(month(1).any { it.flakes > 0f } && month(1).any { it.flakes == 0f })
+        assertTrue(month(7).all { it.cover == 0f && it.flakes == 0f && it.autumn == 0f }); assertTrue(month(7).count { it.rain > 0f } in 15..75); assertTrue(month(10).all { it.autumn > 0.3f })
+        assertTrue(month(1, "neonia").all { it.cover == 0f }); assertTrue(month(1, "schleife").all { it.grey == 0f }); assertTrue(month(7, "aschezeit").all { it.ash })
+        assertEquals(at("2027-04-03", 9).rain, at("2027-04-03", 9).rain, 0f); assertTrue(Climate.drops.all { it.isFinite() })
+    }
     @Test fun wordsBecomeBodies() {
         fun who(s: String, world: String = "velthar") = setOf(folkOf(s, 0, world), folkOf(s, 1, world), folkOf(s, 6, world), folkOf(s, 9, world))
         assertEquals(setOf(Folk.KEEPER), who("👨‍🍳 Wirt")); assertEquals(setOf(Folk.COOK), who("👩‍🍳 innkeeper")); assertEquals(setOf(Folk.GUARD), who("💂 Torwache")); assertEquals(setOf(Folk.GRANNY), who("👵 Apfelfrau")); assertEquals(setOf(Folk.ELDER), who("👴"))
@@ -106,10 +114,13 @@ class StreetTest {
             val inn = s.town.stands.firstOrNull { it.site.look == Look.INN } ?: sq; s.enter(inn.front + Offset(kotlin.math.sin(inn.yaw), kotlin.math.cos(inn.yaw)) * 5f, inn.yaw + 0.35f); repeat(30) { s.step(0.05f, Offset.Zero) }; shot("${i}_inn", i, s, 1f)
             s.enter(Offset(0f, 8f), 0.6f); s.pitch = 0.95f; s.zoom = 60f; repeat(200) { s.step(0.05f, Offset.Zero) }; shot("${i}_above", i, s, if (i == 1) 0.8f else 0f, 1.2f)
         }
-        rooms.forEachIndexed { i, r -> val s = inside(r, 7 + i); bin("room$i.bin", s.town.mesh); bin("roomsprites$i.bin", s.town.sprites); repeat(20) { s.step(0.05f, Offset.Zero) }; val f = s.frame(0.75f, if (i % 3 == 2) 1f else 0f); shots.append(",").append(frameJson("r_${r.name}", "room$i", "roomsprites$i", 0.75f, f)); if (!r.indoors) shots.append(",").append(frameJson("n_${r.name}", "room$i", "roomsprites$i", 0.75f, s.frame(0.75f, if (i % 3 == 2) 0f else 1f))) }
+        rooms.forEachIndexed { i, r -> val s = inside(r, 7 + i); bin("room$i.bin", s.town.mesh); bin("roomsprites$i.bin", if (r.indoors) s.town.sprites else s.town.sprites + Climate.drops); repeat(20) { s.step(0.05f, Offset.Zero) }; val f = s.frame(0.75f, if (i % 3 == 2) 1f else 0f); shots.append(",").append(frameJson("r_${r.name}", "room$i", "roomsprites$i", 0.75f, f)); if (!r.indoors) shots.append(",").append(frameJson("n_${r.name}", "room$i", "roomsprites$i", 0.75f, s.frame(0.75f, if (i % 3 == 2) 0f else 1f))) }
         for ((r, at, look) in listOf(Triple(Room.WATERSIDE, Offset(0f, -9.5f), 0f), Triple(Room.WATERSIDE, Offset(0f, -13f), 2.7f), Triple(Room.GATEWAY, Offset(0f, -10f), 0f), Triple(Room.LOOKOUT, Offset(0f, 3f), 0f), Triple(Room.GARDEN, Offset(3f, 1f), 1f))) { val i = rooms.indexOf(r); val s = inside(r, 7 + i); s.enter(at, look); repeat(20) { s.step(0.05f, Offset.Zero) }; shots.append(",").append(frameJson("v_${r.name}_${(look * 10).toInt()}", "room$i", "roomsprites$i", 0.75f, s.frame(0.75f, if (r == Room.WATERSIDE) 0.5f else 0f))) }
         // The other ways to draw a world.
         for (k in Skin.entries) for ((r, t) in listOf(Room.MARKET to 0f, Room.TAVERN to 1f, Room.WATERSIDE to 0.5f)) { val i = rooms.indexOf(r); val s = inside(r, 7 + i); s.skin = k; repeat(20) { s.step(0.05f, Offset.Zero) }; shots.append(",").append(frameJson("s_${r.name}_${k.name}", "room$i", "roomsprites$i", 0.6f, s.frame(0.6f, t))) }
+        // Seasons and weather.
+        for ((n, sky) in listOf("SNOW" to Climate(cover = 0.9f, flakes = 0.8f), "WINTER" to Climate(cover = 0.9f), "RAIN" to Climate(rain = 0.9f), "AUTUMN" to Climate(autumn = 1f), "ASH" to Climate(flakes = 0.6f, ash = true)))
+            for ((r, k, t) in listOf(Triple(Room.MARKET, Skin.REAL, 0f), Triple(Room.WATERSIDE, Skin.REAL, 0.5f), Triple(Room.MARKET, Skin.ANIME, 0f), Triple(Room.MARKET, Skin.PIXEL, 0f), Triple(Room.PLAZA, Skin.REAL, 1f))) { val i = rooms.indexOf(r); val s = inside(r, 7 + i); s.skin = k; s.climate = sky; repeat(20) { s.step(0.05f, Offset.Zero) }; shots.append(",").append(frameJson("c_${n}_${r.name}_${k.name}", "room$i", "roomsprites$i", 0.6f, s.frame(0.6f, t))) }
         // What people do, as people and as toys.
         for (k in Skin.entries) { val i = rooms.indexOf(Room.PLAZA); val s = inside(Room.PLAZA, 7 + i); s.skin = k; s.enter(Offset(0f, 9.2f), 0f); repeat(8) { s.step(0.05f, Offset.Zero) }; val f = s.frame(1.9f, 0.15f)
             val row = Act.entries.mapIndexed { n, act -> val p = Person("a$n", 0f, 0f, 0f, null, androidx.compose.ui.graphics.Color(0xFF5F7686), androidx.compose.ui.graphics.Color(0xFF5A3A22), androidx.compose.ui.graphics.Color(0xFFE3B48F), 0f, false, 1f); val who = listOf(Folk.MAN, Folk.KEEPER, Folk.WOMAN, Folk.CITY_WOMAN, Folk.GUARD, Folk.NOBLE, Folk.RANGER, Folk.COOK)[n]; p.phase = n.toFloat()

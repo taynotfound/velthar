@@ -71,7 +71,7 @@ internal fun StreetScreen(
     // A new house or a light that goes on means a new town; people alone do not.
     val street by produceState<Street?>(null, sites, roads, world) {
         val was = value
-        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { Street(StreetTown(sites, roads, world, walls)) }.also { s ->
+        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { Street(StreetTown(sites, roads, world, walls)) }.also { s -> s.climate = Climate.of(world, System.currentTimeMillis());
             if (was != null && was.town.world == world) { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time }
             else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
         }
@@ -85,7 +85,7 @@ internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figu
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things) {
         val was = value
-        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards")); Street(r).also { s ->
+        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards")); Street(r).also { s -> s.climate = Climate.of(world, System.currentTimeMillis())
             if (was == null) s.enter((r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
@@ -267,7 +267,7 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         val t = town; val f = frame; if (dead) return
         if (baked < Shaders.LAYERS) { bake(); return }                                   // the surfaces first, one with every picture
         if (t == null || f == null) return
-        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = upload(t.mesh); shapes[4] = upload(t.sprites); shown = t; last = 0L }
+        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = upload(t.mesh); shapes[4] = upload(if (t.indoors) t.sprites else t.sprites + Climate.drops); shown = t; last = 0L }
         f.uniforms["uStyle"]!![0].let { if (it != style) { val was = style; style = it; if (hdr && (it > 2.5f) != (was > 2.5f)) size() } }
         watch(); val rich = hdr && whole != null; val solid = programs["town"]!!
         GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LEQUAL); GLES30.glDisable(GLES30.GL_BLEND); GLES30.glDisable(GLES30.GL_CULL_FACE)
@@ -279,7 +279,7 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         val main = if (rich) many ?: whole else null; into(main); val mw = main?.w ?: w; val mh = main?.h ?: h; GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         world(solid, f, mapOf("uHdr" to light, "uSize" to floatArrayOf(1f / mw, 1f / mh, if (glass != null) 1f else 0f, 0f)))
         GLES30.glBindVertexArray(shapes[4]!!.vao); over("sky", f, null, "uHdr" to light)
-        GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA); GLES30.glDepthMask(false); val sprite = programs["sprite"]!!; use(sprite, f); set(sprite, "uHdr", light); draw(4); GLES30.glDepthMask(true); GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA); GLES30.glDepthMask(false); val sprite = programs["sprite"]!!; use(sprite, f); set(sprite, "uHdr", light); GLES30.glColorMask(true, true, true, false); draw(4); GLES30.glColorMask(true, true, true, true); GLES30.glDepthMask(true); GLES30.glDisable(GLES30.GL_BLEND)
         if (rich) finish(f)
         GLES30.glBindVertexArray(0)
     }

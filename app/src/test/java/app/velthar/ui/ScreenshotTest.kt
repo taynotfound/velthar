@@ -141,8 +141,13 @@ class ScreenshotTest {
     @Test fun visitVillageNight() = lit(1f) { screen("62_visit_village_night", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } }
     @Test fun visitTavern() = lit(0f) { screen("63_visit_tavern", { vm -> VisitInsideScreen(vm, hamlet.id, "tavern", {}, {}) }) { village(it) } }
     @Test fun visitHall() = lit(0f) { screen("64_visit_hall", { vm -> VisitInsideScreen(vm, hamlet.id, "townhall", {}, {}) }) { village(it) } }
-    @Test fun meetSomeone() = lit(0f) { screen("65_meet", { _ -> val d = app.velthar.game.VillageTown.of(hamlet)
-        Meet(d.staysAt(System.currentTimeMillis()).first { it.who.wares.isNotEmpty() }) {} }) }
+    @Test fun meetSomeone() = lit(0f) { screen("65_meet", { vm -> val d = app.velthar.game.VillageTown.of(hamlet)
+        Meet(vm, d.staysAt(System.currentTimeMillis()).first { it.who.wares.isNotEmpty() }) {} }) }
+    @Test fun whatATraderSellsYouCanBuy() {
+        val vm = vm(); val rope = "Seil (15 m)"; val cost = app.velthar.game.Shop.price(rope); vm.updateProfile { it.copy(coins = cost + 1) }
+        assertTrue(vm.buyWare(rope, "Hila")); assertEquals(1, vm.profile.coins); assertTrue(rope in vm.profile.bag); assertTrue("Hila" in vm.profile.itemNotes[rope]!!)
+        assertTrue("only once", !vm.buyWare(rope, "Hila")); assertTrue("not on credit", !vm.buyWare("Laterne", "Hila")); assertEquals(1, vm.profile.coins)
+    }
     @Test fun visitCity() = lit(1f) { screen("66_visit_neonia", { vm -> VisitScreen(vm, "neonia", {}, {}) }) }
     /** A whole destination at its real size, to see that nothing overlaps. */
     private fun whole(name: String, d: app.velthar.game.Destination) = lit(0.1f) { screen(name, { _ ->

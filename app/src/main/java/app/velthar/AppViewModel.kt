@@ -859,6 +859,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun stageMemory(c: Character, affection: Int, dated: Boolean = true) = keepMemory("stage:${c.id}:${Prompts.stageOf(affection)}", Prompts.stageEmoji(affection), "${c.name.substringBefore(' ')}: ${Prompts.stageName(affection, profile.filters.romance)}", if (Prompts.stageOf(affection) == 4) app.velthar.stickers.Mood.LOVE else app.velthar.stickers.Mood.HAPPY, c, dated)
 
     // ---------------------------------------------------------------- how the towns look in third person (ui/street, Skin)
+    /** Buys something from a trader; it lies in the bag, so companions and the narrator know about it. */
+    fun buyWare(item: String, from: String): Boolean {
+        val p = app.velthar.game.Shop.buy(profile, item, tr("gekauft bei $from · ", "bought from $from · ") + dayLabel()) ?: return false
+        updateProfile { p }; celebrate(app.velthar.ui.itemEmoji(item), tr("$item gehört jetzt dir", "$item is yours now"), Sfx.COIN); return true
+    }
     fun ownsSkin(k: app.velthar.ui.street.Skin) = k.cost == 0 || k.key in profile.unlocks
     /** Puts [k] on, and buys it first if need be; false if the coins don't reach. */
     fun wearSkin(k: app.velthar.ui.street.Skin): Boolean {

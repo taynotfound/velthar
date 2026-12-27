@@ -299,7 +299,13 @@ data class Story(
     val tags: List<String> = emptyList(),              // genre tags; decide who likes coming along
     val sharedBag: Boolean = false,                    // the story's own old pack was merged into the player's one bag
     val learn: String = "",                            // language adventure: the language the people here speak (game/Lessons.kt)
+    val ending: Ending? = null,                        // the last page, once the adventure is over (game/Endings.kt)
+    val ended: Boolean = false,                        // it was closed once already: coins and keepsake only come the first time
 )
+
+/** How an adventure ended: [epithet] = what people call the player since, [next] = the spark for a sequel. */
+@Serializable
+data class Ending(val title: String = "", val text: String = "", val epithet: String = "", val next: String = "", val time: Long = System.currentTimeMillis())
 
 @Serializable
 data class World(

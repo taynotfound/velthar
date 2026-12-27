@@ -70,6 +70,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Training diary:** A gentle plan in the life book that asks how it went and learns from the answers. What hurts gets a rest, and the AI never hears about it.
 - **Feasts:** Every place with a square celebrates once a week, with garlands, music, fireworks at night and a rumour that turns into a text adventure.
 - **Dice in the adventures:** Risky choices show the skill they take and your chance. The app rolls a d20, your skill counts, and the narrator has to tell exactly that outcome, from triumph to fumble. Can be switched off per menu.
+- **Adventures that end:** From the last act on you can bring a story to its end: an epilogue, a nickname earned, a sticker, and companions who remember it in your chats. A sequel picks up what stayed open.
 - **Photo mode**: strike a pose with your companion in the 3D world and keep the picture as a card with place and date.
 - **Kitchen and goals in the life book:** Dishes from what your receipts say is at home, strict about allergies and diet, a shopping list with your own last prices, and goals your companion turns into small steps.
 - **Stickers:** Random sticker packs with your companions, owls, cats, dragons and dice, drawn on the phone. If you like, every roll goes straight to the gallery or opens in WhatsApp or Telegram. What you live through – levels, streaks, new friendships, places visited – becomes a dated sticker in your album by itself.

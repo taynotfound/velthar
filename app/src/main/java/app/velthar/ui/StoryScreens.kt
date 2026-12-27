@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -89,7 +90,7 @@ fun NewStoryScreen(vm: AppViewModel, back: () -> Unit, onCreated: (String) -> Un
 }
 
 @Composable
-fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
+fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, back: () -> Unit) {
     val s = vm.story(id) ?: run { back(); return }
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
@@ -109,7 +110,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     DisposableEffect(Unit) { onDispose { vm.scoreScene("story:$id", null) } }
     // Back after a break: a short "previously on …" so you're in the story again in seconds.
     var recap by remember { mutableStateOf(System.currentTimeMillis() - s.lastPlayed > 12 * 3_600_000L && s.messages.size > 2) }
-    LaunchedEffect(visible.size) { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
+    LaunchedEffect(visible.size, s.ending != null) { if (visible.isNotEmpty()) listState.animateScrollToItem(if (s.ending != null) visible.size else visible.lastIndex) }
 
     var showRestart by remember { mutableStateOf(false) }
     if (showRestart) RestartStoryDialog(vm, id) { showRestart = false }
@@ -139,6 +140,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                     { menu = false; vm.updateSettings { it.copy(sceneBanner = !it.sceneBanner) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.dice) tr("Ohne Würfel spielen", "Play without dice") else tr("Mit Würfeln spielen", "Play with dice")) },
                     { menu = false; vm.updateSettings { it.copy(dice = !it.dice) } }, leadingIcon = { Icon(Icons.Default.Casino, null) })
+                if (app.velthar.game.Endings.may(s)) DropdownMenuItem({ Text(tr("Zum Ende bringen", "Bring it to an end")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = { menu = false; vm.endStory(id) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
                     menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")
@@ -156,7 +158,9 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
-            StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }) { it, check ->
+            if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
+            if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
+            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }) { it, check ->
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it, check = check)
             }
         }
@@ -173,6 +177,7 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
                     items(visible) { m -> StoryTurn(m, vm.song(m.song), { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } }
+                    if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) }
                 }
             }
         }

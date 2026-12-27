@@ -1,0 +1,13 @@
+package app.velthar.game
+
+import app.velthar.data.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class EndingsTest {
+    private val s = Story(title = "Die Brücke", messages = List(7) { listOf(ChatMessage("user", "Ich gehe.", roll = Roll("Mut", it * 3 + 1, 0, 12)), ChatMessage("assistant", "Gut.")) }.flatten(), state = GameState(gold = 33, act = 2, conflict = "Wer?"))
+    @Test fun whenABookMayBeClosed() { assertTrue(Endings.may(s)); assertFalse(Endings.ripe(s)); assertTrue(Endings.ripe(s.copy(state = s.state.copy(act = 3)))); assertFalse(Endings.may(s.copy(learn = "es"))); assertFalse(Endings.may(s.copy(messages = s.messages.take(4)))); assertFalse(Endings.may(s.copy(ending = Ending()))); assertEquals(listOf("7", "7", "4", "1"), Endings.numbers(s).map { it.first }) }
+    @Test fun theLastPageIsRead() { val long = "Du gehst. ".repeat(20); val t = Endings.read("```json\n{\"title\":\"Stille.\",\"epilogue\":\"$long\n\nUnd *dann* Ruhe.\",\"epithet\":\"„Gänsefreund“\",\"memories\":{\"Pim\":\"Pim hat den Käse nie vergessen.\"},\"next\":\"Eine Gans fehlt.\"}\n```")!!
+        assertEquals("Stille", t.title); assertTrue(t.text.endsWith("Und dann Ruhe.")); assertTrue("\n\n" in t.text); assertEquals("Gänsefreund", t.epithet); assertEquals(1, t.memories.size); assertNull(Endings.read("{\"title\":\"X\",\"epilogue\":\"Kurz.\"}")); assertNull(Endings.read("Ende.")) }
+    @Test fun theSequelKeepsWhatWasThere() { val n = Endings.sequel(s.copy(ending = Ending("Stille", "Alles ruht.", "Gänsefreund", "Eine Gans fehlt."))); assertEquals("Die Brücke II", n.title); assertEquals("Die Brücke III", Endings.nextTitle(n.title)); assertEquals(33, n.state.gold); assertEquals(1, n.state.act); assertEquals("", n.state.conflict); assertEquals("Eine Gans fehlt.", n.hook); assertTrue("Gänsefreund" in n.summary); assertTrue(n.messages.isEmpty()) }
+}

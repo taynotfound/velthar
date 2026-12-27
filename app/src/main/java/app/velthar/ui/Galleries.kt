@@ -256,6 +256,9 @@ private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDis
 fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     var preview by remember { mutableStateOf<StoryTemplate?>(null) }
     val mine = vm.profile.stories.sortedByDescending { it.lastPlayed }
+    var wipe by remember { mutableStateOf<app.velthar.data.Story?>(null) }
+    wipe?.let { s -> AlertDialog({ wipe = null }, title = { Text(tr("Geschichte löschen?", "Delete the story?")) }, text = { Text(tr("»${s.title}« verschwindet mit allem, was darin geschah.", "\"${s.title}\" disappears with everything that happened in it.")) },
+        confirmButton = { TextButton({ vm.deleteStory(s.id); wipe = null }) { Text(tr("Löschen", "Delete"), color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ wipe = null }) { Text(tr("Abbrechen", "Cancel")) } }) }
     var mood by remember { mutableStateOf<String?>(null) }
     var world by remember { mutableStateOf<String?>(null) }
     val st = vm.data.settings
@@ -337,7 +340,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                 }
             } }
         }
-        item { SectionHeader(tr("Deine Storys", "Your stories"), if (mine.isEmpty()) tr("Noch keine – starte oben ein Abenteuer.", "None yet – start an adventure above.") else tr("Nicht gespielte eigene Storys löschen sich nach 4 Monaten.", "Your own stories delete themselves after 4 months without play.")) }
+        item { SectionHeader(tr("Deine Storys", "Your stories"), if (mine.isEmpty()) tr("Noch keine – starte oben ein Abenteuer.", "None yet – start an adventure above.") else tr("Sie bleiben, bis du sie löschst.", "They stay until you delete them.")) }
         items(mine, key = { it.id }) { s ->
             val tpl = Templates.STORIES.firstOrNull { it.title == s.title }
             Surface(onClick = { go(Screen.Play(s.id)) }, modifier = Modifier.fillMaxWidth().padding(horizontal = Gap.page, vertical = Gap.xs),
@@ -350,12 +353,13 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                     Spacer(Modifier.width(Gap.l))
                     Column(Modifier.weight(1f)) {
                         Text(s.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        s.ending?.let { Text("❦ " + tr("Ende: ", "The end: ") + it.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         Text(listOf(s.genre, s.state.location).filter { it.isNotBlank() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val comps = s.companionIds.mapNotNull { vm.character(it) }
                         if (comps.isNotEmpty()) Box(Modifier.padding(top = Gap.xs)) { AvatarStack(comps, 26.dp, ring = MaterialTheme.colorScheme.surfaceContainerLow) }
                     }
-                    IconButton({ vm.deleteStory(s.id) }) { Icon(Icons.Default.DeleteOutline, tr("Löschen", "Delete")) }
+                    IconButton({ wipe = s }) { Icon(Icons.Default.DeleteOutline, tr("Löschen", "Delete")) }
                 }
             }
         }

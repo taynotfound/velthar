@@ -1,0 +1,55 @@
+package app.velthar.game
+
+import app.velthar.ai.Prompts
+import app.velthar.data.*
+import kotlinx.serialization.json.*
+
+/** An adventure can end: an epilogue, a name for the ending, what each companion keeps from it, and a door to a sequel. */
+object Endings {
+    /** Turns before a story may be closed, and before the page offers it in the last act. */
+    const val LEAST = 6; const val COINS = 25
+    data class Told(val title: String, val text: String, val epithet: String, val next: String, val memories: Map<String, String>)
+
+    fun turns(s: Story) = s.messages.count { it.role == "user" && !it.text.startsWith("(") }
+    /** The language adventures go on with their course and have no last page. */
+    fun may(s: Story) = s.ending == null && s.learn.isBlank() && turns(s) >= LEAST
+    fun ripe(s: Story) = may(s) && s.state.act >= 3
+
+    fun prompt(s: Story, world: World, companions: List<Character>) = """
+Du schreibst die letzte Seite eines Text-Abenteuers in der Welt ${world.name}. Schreibe auf ${Prompts.LANG}.
+${companions.joinToString("\n") { "BEGLEITER ${it.name}: ${it.tagline}" + if (it.dead) " (tot)" else "" }}
+Antworte NUR mit JSON: {"title":"…","epilogue":"…","epithet":"…","memories":{${companions.filter { !it.dead }.joinToString(",") { "\"${it.name}\":\"…\"" }}},"next":"…"}
+title: Name dieses Endes, 2 bis 5 Wörter, kein Doppelpunkt.
+epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 oder 3 Absätzen. Löse den zentralen Konflikt so auf, wie es aus dem Erlebten folgt, zahl ein oder zwei offene Fäden aus und zeig, was aus den Leuten wurde. Der letzte Satz bleibt hängen. Kein billiges Happy End, keine Moral, keine neuen Hauptfiguren.
+epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …", lieber "Schrecken der Schranken").
+memories: jeden der Namen oben ausfüllen, je genau ein Satz, höchstens 25 Wörter, was er oder sie von diesem Abenteuer mit dem Spieler behält.
+next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb.
+REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. Keine Würfel, Zahlen oder Spielbegriffe.
+""".trim()
+
+    fun asked(s: Story): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nFIGUREN: " +
+        s.state.npcs.entries.toList().takeLast(8).joinToString(" | ") { "${it.key}: ${it.value}" } + "\nBISHER: ${s.summary}\nZULETZT:\n" +
+        s.messages.filter { it.role != "image" && !it.text.startsWith("(") }.takeLast(14).joinToString("\n") { (if (it.role == "user") "Spieler: " else "Erzähler: ") + it.text.take(700) }
+
+    fun read(raw: String): Told? {
+        val a = raw.indexOf('{'); val z = raw.lastIndexOf('}'); if (a < 0 || z <= a) return null
+        // Models like to put real line breaks into the epilogue; a strict reader would throw the whole page away.
+        val o = runCatching { Json { isLenient = true }.parseToJsonElement(raw.substring(a, z + 1)) as? JsonObject }.getOrNull() ?: return null
+        fun words(e: JsonElement?, most: Int, lines: Boolean = false) = (e as? JsonPrimitive)?.contentOrNull.orEmpty().replace(Regex("[<>*]"), "").let { t -> if (lines) t.replace(Regex("[ \\t]+"), " ").replace(Regex("\\s*\\n\\s*"), "\n\n") else t.replace(Regex("\\s+"), " ") }.trim().take(most)
+        val text = words(o["epilogue"], 2400, lines = true); val title = words(o["title"], 60).trim('"', '„', '“', '.'); if (text.length < 120 || title.isEmpty()) return null
+        return Told(title, text, words(o["epithet"], 50).trim('"', '„', '“', '.'), words(o["next"], 300), (o["memories"] as? JsonObject).orEmpty().mapValues { words(it.value, 240) }.filterValues { it.length > 8 })
+    }
+
+    /** What the last page counts: moves, dice, and how the dice fell. */
+    fun numbers(s: Story): List<Pair<String, String>> { val rolls = s.messages.mapNotNull { it.roll }; val ends = rolls.map { Checks.end(it) }
+        return listOfNotNull(turns(s).let { "$it" to if (it == 1) tr("Zug", "move") else tr("Züge", "moves") }, rolls.size.takeIf { it > 0 }?.let { "$it" to if (it == 1) tr("Wurf", "roll") else tr("Würfe", "rolls") },
+            ends.count { it.good }.takeIf { rolls.isNotEmpty() }?.let { "$it" to tr("gelungen", "worked out") }, ends.count { it == Checks.End.FUMBLE }.takeIf { it > 0 }?.let { "$it" to if (it == 1) tr("Patzer", "fumble") else tr("Patzer", "fumbles") }) }
+
+    private val ROMAN = listOf("II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
+    fun nextTitle(title: String): String { val last = title.substringAfterLast(' '); val i = ROMAN.indexOf(last); return if (i < 0) "$title II" else title.substringBeforeLast(' ') + " " + (ROMAN.getOrNull(i + 1) ?: "${i + 3}") }
+    /** The next book: the same people and the same standing, a new conflict. */
+    fun sequel(s: Story): Story { val e = s.ending!!; return Story(title = nextTitle(s.title), worldId = s.worldId, genre = s.genre, companionIds = s.companionIds, villageId = s.villageId, tags = s.tags, sharedBag = true,
+        hook = e.next.ifBlank { tr("Einige Zeit später holt dich ein loser Faden von damals ein.", "Some time later a loose thread from back then catches up with you.") },
+        summary = "FORTSETZUNG von »${s.title}«. So ging es aus (${e.title}): ${e.text}" + if (e.epithet.isBlank()) "" else " Seitdem nennt man den Spieler: ${e.epithet}.",
+        state = GameState(location = s.state.location, gold = s.state.gold, npcs = s.state.npcs, factions = s.state.factions, reputation = s.state.reputation, relations = s.state.relations, obligations = s.state.obligations, knowledge = s.state.knowledge)) }
+}

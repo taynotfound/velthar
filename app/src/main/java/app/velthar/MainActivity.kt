@@ -203,7 +203,7 @@ fun AppNav(vm: AppViewModel) {
                     is Screen.Chat -> ChatScreen(vm, s.id, back, go)
                     Screen.Stories -> if (cityUi) PushedRoot({ switchTab(Tab.START) }) { StoriesScreen(vm, go, null) } else StoriesScreen(vm, go, null)
                     Screen.NewStory -> NewStoryScreen(vm, back) { id -> back(); go(Screen.Play(id)) }
-                    is Screen.Play -> PlayScreen(vm, s.id, back)
+                    is Screen.Play -> PlayScreen(vm, s.id, { go(Screen.Play(it)) }, back)
                     Screen.World -> PushedRoot(back) { WorldHubScreen(go) }
                     Screen.Villages -> VillagesScreen(vm, go, back)
                     is Screen.VillageDetail -> VillageDetailScreen(vm, s.id, back)

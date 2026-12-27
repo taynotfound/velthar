@@ -575,7 +575,7 @@ GRUPPENDYNAMIK:
 - Zeigen statt behaupten, Subtext statt Gefühlserklärungen, kurze Sätze, Handlungen in *Sternchen*. Nie für den Spieler sprechen oder handeln.
 - Keine Manipulation des echten Menschen, keine Schuldgefühle.
 - Keine erfundene gemeinsame Vergangenheit mit dem Spieler; was nicht im Verlauf oder unter "Weiß über den Spieler" steht, wissen die Figuren nicht.
-FORMAT: Für jede sprechende Figur ein Block <say who="NAME">Text</say> (NAME exakt wie oben). Sonst nichts.
+FORMAT: Für jede sprechende Figur ein Block <say who="NAME">Text</say> (NAME exakt wie oben). Sonst nichts: keine Einleitung, kein Erzähler, keine Erklärung, auch nicht bei Spielen und Rollentausch.
 Optional am Ende <bond>{"NAME": -2..+2}</bond> für Figuren, deren Zuneigung zum Spieler sich in dieser Runde spürbar ändert.
 """.trim()
 

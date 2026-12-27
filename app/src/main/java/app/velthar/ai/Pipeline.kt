@@ -334,7 +334,8 @@ object GroupParser {
                 val said = OutputParser.tidy(m.groupValues[2].replace(Regex("<[^>]+>"), "").trim())
                 if (said.isBlank()) null else Line(name, said)
             }.toList()
-        if (lines.isNotEmpty()) return Result(lines, bond)
+        // One figure in a row of tiny blocks is still one person talking: one bubble.
+        if (lines.isNotEmpty()) return Result(lines.fold(mutableListOf()) { l, x -> if (l.lastOrNull()?.speaker == x.speaker) l[l.lastIndex] = Line(x.speaker, l.last().text + " " + x.text) else l += x; l }, bond)
         // Model ignored the format: "Pim: …" lines, or one block for the first member.
         val colon = text.lines().mapNotNull { l ->
             val m = Regex("^\\s*\\**([^:*]{2,30})\\**\\s*:\\s*(.+)$").find(l) ?: return@mapNotNull null

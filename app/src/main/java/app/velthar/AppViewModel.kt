@@ -2052,13 +2052,17 @@ ${Prompts.contentRules(profile.filters)}
     private fun fadeAutoGroups(p: Profile, now: Long = System.currentTimeMillis()): List<GroupChat> =
         p.groups.filterNot { g -> g.auto && now - (g.messages.lastOrNull()?.time ?: g.created) > AUTO_GROUP_FADE_MS }
 
-    fun sendToGroup(groupId: String, text: String) {
+    /** Nobody asks them anything: they go on talking among themselves. */
+    fun letThemTalk(groupId: String) { if (group(groupId)?.messages?.lastOrNull()?.role == "assistant") sendToGroup(groupId, app.velthar.game.Fireside.GO_ON, listening = true) }
+    /** The last words got no answer (error, app closed): ask again, free. */
+    fun missingRound(groupId: String) = group(groupId)?.messages?.lastOrNull()?.role == "user" && !isWaiting("group:$groupId")
+    fun fetchRound(groupId: String) { val g = group(groupId) ?: return; if (!missingRound(groupId)) return; val last = g.messages.last(); saveGroup(g.copy(messages = g.messages.dropLast(1))); sendToGroup(groupId, last.text, charge = false) }
+    fun sendToGroup(groupId: String, text: String, listening: Boolean = false, charge: Boolean = true) {
         val g = group(groupId) ?: return
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
-        if (members.isEmpty() || isWaiting("group:$groupId") || !(isSafety(text) || spendMessage())) return
+        if (members.isEmpty() || isWaiting("group:$groupId") || !(!charge || isSafety(text) || spendMessage())) return
         val history = g.messages + ChatMessage("user", text)
-        saveGroup(g.copy(messages = history))
-        sfx(Sfx.SEND)
+        if (!listening) { saveGroup(g.copy(messages = history)); sfx(Sfx.SEND) }
         aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …"), key = "group:$groupId") {
             run {
                 val sys = Prompts.groupSystem(members, profile, playerCharacter)
@@ -2066,8 +2070,8 @@ ${Prompts.contentRules(profile.filters)}
                 val transcript = Prompts.plainStops(ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
                     .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
                 // Long-term memory works around the fire too: older rounds of this group, recalled by the current line.
-                val recall = if (isSafety(text)) "" else recallNote(history, g.summarizedCount, text, members.first().name, header = "FRÜHER IN DIESER RUNDE")
-                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + recall).ifBlank { null }), transcript, maxTokens)
+                val recall = if (listening || isSafety(text)) "" else recallNote(history, g.summarizedCount, text, members.first().name, header = "FRÜHER IN DIESER RUNDE")
+                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + app.velthar.game.Fireside.note(history) + recall).ifBlank { null }), transcript, maxTokens)
                 val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name)
                 noteProvider()
                 val now = System.currentTimeMillis()

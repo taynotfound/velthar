@@ -715,6 +715,7 @@ open class ScreenshotTest {
         ) }
     })
 
+    @Test fun campfireNew() = screen("24b_campfire_new", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { vm -> vm.createGroup(listOf("ysolde", "brann", "pim", "mirelle").map { vm.adoptTemplate(app.velthar.data.Templates.companion(it)!!).id }) }
     @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         val ys = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,15 +26,10 @@ import app.velthar.data.Character
 import app.velthar.data.canDm
 import app.velthar.data.tr
 
-/** A flickering campfire with the members' avatars around it – the group's title icon. */
+/** Games and questions to start a round with; a tap puts the words into the line, to be changed or sent. */
 @Composable
-private fun FireAvatars(members: List<Character>) {
-    val t = rememberInfiniteTransition(label = "fire")
-    val flicker by t.animateFloat(0.9f, 1.1f, infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "flicker")
-    Box(Modifier.width((38 + 18 * (members.size - 1).coerceAtLeast(0)).dp).height(38.dp)) {
-        members.take(4).forEachIndexed { i, c -> Box(Modifier.offset(x = (18 * i).dp)) { CharacterAvatar(c, 38.dp) } }
-        Text("🔥", fontSize = 16.sp, modifier = Modifier.align(Alignment.BottomEnd).graphicsLayer { scaleX = flicker; scaleY = flicker })
-    }
+private fun Rounds(rounds: List<app.velthar.game.Fireside.Round>, onPick: (String) -> Unit) = androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    items(rounds) { r -> AssistChip({ onPick(r.say) }, { Text(r.title) }, leadingIcon = { Text(r.emoji) }, shape = RoundedCornerShape(18.dp)) }
 }
 
 @Composable
@@ -43,14 +39,21 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp() }
-    LaunchedEffect(g.messages.size) { if (g.messages.isNotEmpty()) listState.animateScrollToItem(g.messages.lastIndex) }
+    // Opened from the search: go to that place and stay there.
+    val place = remember { vm.jump?.takeIf { it.first == id }?.second.also { vm.jump = null } }; var arrived by remember { mutableStateOf(place == null) }
+    val talking = vm.isWaiting("group:$id")
+    LaunchedEffect(g.messages.size, talking) {
+        if (g.messages.isEmpty()) return@LaunchedEffect
+        if (!arrived) { listState.scrollToItem(place!!.coerceIn(0, g.messages.lastIndex)); arrived = true; return@LaunchedEffect }
+        listState.animateScrollToItem(g.messages.lastIndex + if (talking) 1 else 0)
+    }
     DisposableEffect(Unit) { onDispose { vm.stopSpeaking(); vm.scoreScene("fire:$id", null) } }
     LaunchedEffect(g.messages.size, vm.data.settings.music) {
         val recent = g.messages.takeLast(3).joinToString("\n") { it.text }
         vm.scoreScene("fire:$id", app.velthar.ai.MusicSynth.moodOf(recent).let { if (it == app.velthar.ai.Mood.CALM) app.velthar.ai.Mood.CAMPFIRE else it })
     }
 
-    Scaffolded(g.title, back, titleIcon = { FireAvatars(members) }, actions = {
+    Scaffolded(g.title, back, actions = {
         Box {
             var menu by remember { mutableStateOf(false) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
@@ -65,37 +68,47 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         Column {
             SpeechBar(vm)
             BusyBar(vm)
+            val waiting = talking
+            if (vm.missingRound(id)) FilledTonalButton({ vm.fetchRound(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {
+                Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Antwort der Runde holen", "Get the round's reply")) }
+            else if (input.isBlank() && !waiting) Rounds(remember(g.messages.size) { app.velthar.game.Fireside.offered(g, System.currentTimeMillis() / 86_400_000) }) { input = it }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Sag etwas in die Runde…", "Say something to the group…")) },
                     maxLines = 4, shape = MaterialTheme.shapes.extraLarge, trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton({ vm.sendToGroup(id, input.trim()); input = "" }, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && !vm.isWaiting("group:$id")) {
-                    Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
+                // Nothing to say? Then lean back and let them talk among themselves.
+                val listen = input.isBlank() && g.messages.lastOrNull()?.role == "assistant"
+                FilledIconButton({ if (listen) vm.letThemTalk(id) else { vm.sendToGroup(id, input.trim()); input = "" } }, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || listen) && !waiting) {
+                    if (listen) Icon(Icons.Default.FastForward, tr("Lass sie weiterreden", "Let them go on talking")) else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
             }
         }
     }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), state = listState) {
+        Column(Modifier.padding(pad).fillMaxSize()) {
+        // The fire itself; out of the way while you type.
+        if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) FireScene(members, g.messages.lastOrNull { it.role == "assistant" }?.speaker, Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(210.dp))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentPadding = PaddingValues(vertical = 8.dp), state = listState) {
             if (g.messages.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🔥", fontSize = 56.sp)
-                    Text(tr("Das Feuer knistert. ${members.joinToString(", ") { it.name.substringBefore(' ') }} sitzen schon da.",
-                        "The fire crackles. ${members.joinToString(", ") { it.name.substringBefore(' ') }} are already sitting there."),
-                        style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
+                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = Gap.l), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(tr("Das Feuer knistert. ${app.velthar.game.StoryBook.people(members.map(::shortName))} sitzen schon da.",
+                        "The fire crackles. ${app.velthar.game.StoryBook.people(members.map(::shortName))} are already sitting there."),
+                        style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Text(tr("Erzähl etwas, stell eine Frage – oder lass sie streiten.", "Tell them something, ask a question – or let them argue."),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
-            items(g.messages) { m ->
+            itemsIndexed(g.messages) { i, m ->
                 val speaker = members.firstOrNull { it.name == m.speaker }
-                Column {
+                Column(Modifier.found(i == place)) {
                     if (m.role == "assistant" && speaker != null)
                         Text(speaker.name.substringBefore(' '), Modifier.padding(start = 46.dp, top = 6.dp), style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.tertiary)
                     MessageBubble(m, them = speaker, me = vm.playerCharacter, onSpeak = { vm.speak(speaker, it.text) })
                 }
             }
+            if (talking) item { TypingBubble(null, tr("Am Feuer wird geredet …", "Talk around the fire …")) }
+        }
         }
     }
 }

@@ -60,7 +60,7 @@ fun FindScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                 Text(if (found == null) tr("Durchsucht alles, was in Chats, am Lagerfeuer und in Abenteuern gesagt wurde. Nur auf deinem Handy.", "Looks through everything said in chats, at campfires and in adventures. Only on your phone.") else tr("Davon hat noch niemand gesprochen.", "Nobody has spoken of that yet."), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) }
             else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Gap.page, end = Gap.page, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
                 item { Text(if (found.size >= Find.MOST) tr("Die neuesten ${Find.MOST} Stellen", "The latest ${Find.MOST} places") else if (found.size == 1) tr("1 Stelle", "1 place") else tr("${found.size} Stellen", "${found.size} places"), Modifier.padding(vertical = Gap.xs), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant) }
-                items(found) { h -> HitRow(vm, h) { keys?.hide(); vm.jump = if (h.at >= 0 && h.where != Find.Where.FIRE) h.id to h.at else null; go(when (h.where) { Find.Where.CHAT -> Screen.Chat(h.id); Find.Where.FIRE -> Screen.Group(h.id); Find.Where.STORY -> Screen.Play(h.id) }) } }
+                items(found) { h -> HitRow(vm, h) { keys?.hide(); vm.jump = if (h.at >= 0) h.id to h.at else null; go(when (h.where) { Find.Where.CHAT -> Screen.Chat(h.id); Find.Where.FIRE -> Screen.Group(h.id); Find.Where.STORY -> Screen.Play(h.id) }) } }
             }
         }
     }

@@ -2267,14 +2267,14 @@ ${Prompts.contentRules(profile.filters)}
     /** Back to before the last move; its choices are there again. Free. */
     fun takeBack(storyId: String) { if (isWaiting("story:$storyId") || story(storyId)?.let(app.velthar.game.Retell::mayTakeBack) != true) return; stopSpeaking(); app.velthar.game.Retell.undone(profile, storyId)?.let { p -> updateProfile { p } }; sfx(Sfx.PAGE) }
     /** The same move with the same throw, told anew: one message. */
-    fun retellStory(storyId: String) { val t = story(storyId)?.takeIf(app.velthar.game.Retell::mayRetell)?.turn ?: return; if (isWaiting("story:$storyId") || !spendMessage()) return
-        val p = app.velthar.game.Retell.undone(profile, storyId) ?: return; stopSpeaking(); updateProfile { p }; storyAction(storyId, t.action, charge = false, thrown = t.roll) }
+    fun retellStory(storyId: String) { val other = story(storyId)?.let(app.velthar.game.Retell::another).orEmpty(); val t = story(storyId)?.takeIf(app.velthar.game.Retell::mayRetell)?.turn ?: return; if (isWaiting("story:$storyId") || !spendMessage()) return
+        val p = app.velthar.game.Retell.undone(profile, storyId) ?: return; stopSpeaking(); updateProfile { p }; storyAction(storyId, t.action, charge = false, thrown = t.roll, another = other) }
     private fun storyStart(s: Story) = if (Templates.STORIES.any { it.title == s.title })
         tr("(Starte die erste Szene. Bietet das Szenario Rollen an, lass mich zuerst meine Rolle wählen.)", "(Start the first scene. If the scenario offers roles, let me choose my role first.)")
         else tr("(Starte die erste Szene.)", "(Start the first scene.)")
 
     /** [check]: what a risky choice takes; the dice fall here. [thrown]: they already fell, the turn is only told again. */
-    fun storyAction(storyId: String, action: String, charge: Boolean = true, check: app.velthar.game.Checks.Check? = null, thrown: app.velthar.data.Roll? = null) {
+    fun storyAction(storyId: String, action: String, charge: Boolean = true, check: app.velthar.game.Checks.Check? = null, thrown: app.velthar.data.Roll? = null, another: String = "") {
         if (isWaiting("story:$storyId") || story(storyId)?.let { it.ending == null } != true || (charge && !isSafety(action) && !spendMessage())) return
         story(storyId)?.takeIf { it.learn.isNotBlank() }?.let { usedInTalk(it.learn, action, it.messages.lastOrNull { m -> m.role == "assistant" }) }
         val s = story(storyId) ?: return
@@ -2311,7 +2311,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + another + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
@@ -2455,6 +2455,9 @@ ${Prompts.contentRules(profile.filters)}
             }
         } finally { if (!there) giveBack(1) } }
     }
+    /** What was searched for last, and the found place a chat or an adventure should open at. */
+    var lastFind = ""
+    var jump: Pair<String, Int>? = null
     /** The adventure that just grew out of the chat on screen: the chat opens it and clears this. */
     var ventured by mutableStateOf<String?>(null)
     /** What you talk about becomes an adventure for two. One message; it comes back if nothing came of it. */

@@ -72,9 +72,9 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
         }
         if (all.isNotEmpty()) item {
             var hearts by remember { mutableStateOf(false) }
-            TextButton({ hearts = true }, Modifier.padding(horizontal = 12.dp)) {
-                Icon(Icons.Default.Favorite, null, Modifier.size(16.dp), tint = Heart.color); Spacer(Modifier.width(Gap.s))
-                Text(tr("Was bringen die Herzen?", "What do the hearts do?"))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
+                FindPill(Modifier.weight(1f)) { go(Screen.Find) }; Spacer(Modifier.width(Gap.s))
+                FilledTonalIconButton({ hearts = true }, Modifier.size(48.dp)) { Icon(Icons.Default.Favorite, tr("Was bringen die Herzen?", "What do the hearts do?"), Modifier.size(20.dp), tint = Heart.color) }
             }
             if (hearts) PipExplainDialog(PipTopic.HEARTS) { hearts = false }
         }
@@ -271,6 +271,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own."))
+            if (mine.any { it.messages.isNotEmpty() }) FindPill(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) { go(Screen.Find) }
             // Stories with other players start in Velthar, the town of all players; the ones you're in stand on this shelf too.
             Button({ go(Screen.Together) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Default.LocationCity, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))

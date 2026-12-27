@@ -179,10 +179,13 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     val newest = chat.messages.lastOrNull()?.takeIf { it.song != null && System.currentTimeMillis() - it.time < 60_000 }
     LaunchedEffect(newest?.song) { if (vm.data.settings.autoPlaySongs) vm.song(newest?.song)?.let { app.velthar.ai.SongPlayer.play(it) } }
     val listState = rememberLazyListState()
-    LaunchedEffect(Unit) { vm.warmUp(); vm.greetOnReturn(id) }
+    // Opened from the search: go to that place and stay there.
+    val place = remember { vm.jump?.takeIf { it.first == id }?.second.also { vm.jump = null } }; var arrived by remember { mutableStateOf(place == null) }
+    LaunchedEffect(Unit) { vm.warmUp(); if (place == null) vm.greetOnReturn(id) }
     DisposableEffect(Unit) { vm.focus = id; onDispose { if (vm.focus == id) vm.focus = null; vm.stopSpeaking(); vm.scoreScene("chat:$id", null) } }
     LaunchedEffect(chat.messages.size, vm.data.settings.music) { vm.scoreScene("chat:$id", vm.moodForChat(id)) }
     LaunchedEffect(chat.messages.size, vm.typingFor) {
+        if (!arrived) { listState.scrollToItem(place!!.coerceAtMost(chat.messages.size)); arrived = true; return@LaunchedEffect }
         val n = chat.messages.size + 1 + (if (vm.typingFor == id) 1 else 0)
         if (n > 0) listState.animateScrollToItem(n - 1)
     }
@@ -343,9 +346,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 itemsIndexed(chat.messages) { i, m ->
                     val isLast = i == chat.messages.lastIndex
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
-                    MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
+                    Box(Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
                         onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
-                        onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) })
+                        onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) }
                 }
                 if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
                 else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }

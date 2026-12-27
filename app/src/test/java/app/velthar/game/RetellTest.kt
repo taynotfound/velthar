@@ -16,6 +16,7 @@ class RetellTest {
         assertEquals(s0.messages, s.messages); assertEquals(s0.state, s.state); assertEquals(s0.options, s.options); assertEquals(listOf("Seil", "Brot"), p.bag); assertEquals(was.skills, p.skills); assertEquals(was.characters, p.characters); assertNull(s.turn); assertEquals(roll, s.laid.single().roll); assertFalse(Retell.mayRetell(s)); assertNull(Retell.undone(p, "s")) }
     @Test fun whatHappenedSinceStays() { val later = now.copy(inventory = now.bag + "Ring", skills = now.skills.map { if (it.skill == "Mut") it.copy(level = 3) else it }, characters = now.characters.map { it.copy(affection = 20, inventory = listOf("Hut")) }); val p = Retell.undone(later, "s")!!
         assertEquals(setOf("Seil", "Ring", "Brot"), p.bag.toSet()); assertEquals(3, p.skills.first { it.skill == "Mut" }.level); assertEquals(17, p.characters[0].affection); assertEquals(listOf("Hut"), p.characters[0].inventory) }
+    @Test fun theNewTellingKnowsTheOld() { assertTrue("Nass." in Retell.another(s1)); assertEquals("", Retell.another(s0)) }
     @Test fun onlyTheLastTurnAndNothingBeforeTheFirst() { assertTrue(Retell.mayTakeBack(s1)); assertFalse(Retell.mayRetell(s1.copy(messages = s1.messages + ChatMessage("user", "Weiter")))); assertFalse(Retell.mayRetell(s1.copy(ending = Ending()))); assertFalse(Retell.mayRetell(s0))
         val first = s0.copy(turn = Retell.turn(was, was, s0.copy(messages = emptyList()), "(Starte.)", null)); assertTrue(Retell.mayRetell(first)); assertFalse(Retell.mayTakeBack(first)) }
 }

@@ -20,6 +20,9 @@ object Retell {
         return s.ending == null && s.learn.isBlank() && m.role == "user" && m.text == t.action && s.messages.drop(t.at + 1).let { r -> r.any { it.role == "assistant" } && r.none { it.role == "user" } } }
     fun mayTakeBack(s: Story) = mayRetell(s) && s.turn?.action?.startsWith("(") == false
 
+    /** So that the new telling is a new one. */
+    fun another(s: Story) = s.turn?.let { t -> s.messages.drop(t.at + 1).firstOrNull { it.role == "assistant" } }?.let { " | ANDERE FASSUNG: Der Spieler will diese Szene anders erzählt haben. Gleiche Handlung und gleicher Ausgang einer Probe, aber ein anderer Einstieg, andere Einzelheiten und eine andere Wendung als in: \"" + it.text.replace("\n", " ").take(420) + "\"" }.orEmpty()
+
     fun undone(p: Profile, storyId: String): Profile? { val s = p.stories.firstOrNull { it.id == storyId } ?: return null; if (!mayRetell(s)) return null; val t = s.turn!!
         val bag = if (p.bag == t.bagNow) t.bag else { val got = Items.added(t.bag, t.bagNow); val gone = Items.removed(t.bag, t.bagNow); val left = p.bag.filterNot { b -> got.any { Items.same(it, b) } }; left + gone.filter { g -> left.none { Items.same(it, g) } } }
         val back = s.copy(messages = s.messages.take(t.at), state = t.state, options = t.options, summary = t.summary, summarizedCount = t.summarized, turn = null, laid = (s.laid + listOfNotNull(t.roll?.let { Laid(t.action, it) })).distinctBy { it.action }.takeLast(8))

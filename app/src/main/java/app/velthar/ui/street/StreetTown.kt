@@ -35,20 +35,50 @@ class Lamp(val x: Float, val y: Float, val z: Float, val color: Color, val reach
 /** Where a site stands: its middle, which way it faces, the spot in front of its door, how tall it is. */
 class Stand(val site: Site, val x: Float, val z: Float, val yaw: Float, val front: Offset, val h: Float, val open: Boolean)
 
+/** Somewhere to walk about in: a town, or the inside of a house ([RoomTown]). */
+internal interface Ground {
+    val world: String
+    val stands: List<Stand>
+    val solids: List<Solid>
+    val lamps: List<Lamp>
+    val mills: List<FloatArray>          // x, y, z, yaw of the sails
+    val ways: List<Pair<Offset, Offset>>
+    val bounds: Rect
+    val mesh: FloatArray
+    val sprites: FloatArray
+    /** The height of the ceiling; 0 under the open sky. */
+    val ceiling: Float get() = 0f
+    val indoors get() = ceiling > 0f
+    /** Where people stand in a room, and which way they look. */
+    val spots: List<Pair<Offset, Float>> get() = emptyList()
+
+    fun stand(id: String) = stands.firstOrNull { it.site.id == id }
+    fun free(o: Offset, r: Float) = solids.none { it.holds(o.x, o.y, r) }
+    /** Pushes someone out of everything they stand in, and keeps them inside. */
+    fun push(o: Offset, r: Float = 0.38f): Offset {
+        var p = o
+        repeat(3) { for (s in solids) s.out(p.x, p.y, r)?.let { p = it } }
+        return Offset(p.x.coerceIn(bounds.left, bounds.right), p.y.coerceIn(bounds.top, bounds.bottom))
+    }
+}
+
+/** A square made of one point six times; the shader pulls it apart towards the camera. The normal carries seed and size. */
+internal fun Mesh.halo(kind: Float, x: Float, y: Float, z: Float, size: Float, c: Color, seed: Float) { for ((u, v) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to -1f, 1f to 1f, -1f to 1f)) raw(x, y, z, seed, size, 0f, c, u, v, kind) }
+
 /**
  * A whole town in three dimensions, made from the same plan the map is painted from. A place on the map in dp is [M] times
  * as large as here in metres; the middle of the map is the origin.
  */
-internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, val world: String, walls: Rect?) {
+internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, override val world: String, walls: Rect?) : Ground {
     val land = landOf(world)
-    val stands = mutableListOf<Stand>()
-    val solids = mutableListOf<Solid>()
-    val lamps = mutableListOf<Lamp>()
-    val mills = mutableListOf<FloatArray>()      // x, y, z, yaw of the sails
-    val ways = roads.map { (a, b) -> metres(a) to metres(b) }
-    val bounds = if (walls == null) Rect(-HX - 10f, -HZ - 10f, HX + 10f, HZ + 10f) else Rect(-HX - 14f, -HZ - 8f, HX + 14f, HZ + 22f)
-    val mesh: FloatArray
-    val sprites: FloatArray
+    override val stands = mutableListOf<Stand>()
+    override val solids = mutableListOf<Solid>()
+    override val lamps = mutableListOf<Lamp>()
+    override val mills = mutableListOf<FloatArray>()      // x, y, z, yaw of the sails
+    override val ways = roads.map { (a, b) -> metres(a) to metres(b) }
+    override val bounds = if (walls == null) Rect(-HX - 10f, -HZ - 10f, HX + 10f, HZ + 10f) else Rect(-HX - 14f, -HZ - 8f, HX + 14f, HZ + 22f)
+    override val mesh: FloatArray
+    override val sprites: FloatArray
     private val spriteMesh = Mesh()
     private val sitesOpen = walls == null
     /** Paved from wall to wall, or dust: hardly anything grows. Everywhere else there are lawns and gardens between the streets. */
@@ -59,7 +89,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         val m = Mesh(); val rnd = Random(world.hashCode())
         var ox = 0f; var oz = 0f; var oyaw = 0f
         val b = Builder(m, { kind, x, y, z, size, color ->
-            val c = cos(oyaw); val s = sin(oyaw); halo(kind, ox + c * x + s * z, y, oz - s * x + c * z, size, color, rnd.nextFloat())
+            val c = cos(oyaw); val s = sin(oyaw); spriteMesh.halo(kind, ox + c * x + s * z, y, oz - s * x + c * z, size, color, rnd.nextFloat())
         }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight)
         fun put(x: Float, z: Float, yaw: Float, block: Builder.() -> Unit) { ox = x; oz = z; oyaw = yaw; m.at(x, z, yaw) { b.block() } }
         val rect = walls?.let { Rect(metres(Offset(it.left, it.top)), metres(Offset(it.right, it.bottom))) }
@@ -92,15 +122,6 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
                 if (free(o, 0.6f) && ways.all { toWay(o, it) > 2.6f } && posts.none { dist(it, o) < 9f }) { val yaw = atan2(-u.x * side, u.y * side); posts += o; put(o.x, o.y, yaw) { lamppost(0f, 0f, n, 0f) }; val arm = Offset(cos(yaw), -sin(yaw)) * 0.7f; lamps += Lamp(o.x + arm.x, 2.8f, o.y + arm.y, land.glow[n % land.glow.size]); solids += Solid(o.x, o.y, 0.16f, 0.16f, 0f, 3f, true) }; n++ } }
         green(m, b, rnd, rect)
         mesh = m.trimmed(); sprites = spriteMesh.trimmed()
-    }
-
-    fun stand(id: String) = stands.firstOrNull { it.site.id == id }
-    fun free(o: Offset, r: Float) = solids.none { it.holds(o.x, o.y, r) }
-    /** Pushes someone out of everything they stand in, and keeps them in the town. */
-    fun push(o: Offset, r: Float = 0.38f): Offset {
-        var p = o
-        repeat(3) { for (s in solids) s.out(p.x, p.y, r)?.let { p = it } }
-        return Offset(p.x.coerceIn(bounds.left, bounds.right), p.y.coerceIn(bounds.top, bounds.bottom))
     }
 
     /** Every building looks onto its street and stands beside it, never on it; of sixteen ways to stand, the best. */
@@ -181,14 +202,9 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         repeat(if (stony) 500 else 3200) { k -> val o = Offset((rnd.nextFloat() - 0.5f) * 2 * (HX + 12f), (rnd.nextFloat() - 0.5f) * 2 * (HZ + 12f)); if (rect != null && stony && rect.inflate(1.5f).contains(o)) return@repeat; if (free(o, 0.2f) && ways.all { toWay(o, it) > 2.9f } && stands.none { it.site.look.wide && dist(it.front, o) < 6.6f || it.open && dist(Offset(it.x, it.z), o) < 8.8f }) {
             val h = 0.22f + rnd.nextFloat() * 0.26f; val g = if (k % 2 == 0) land.tuft else land.leafLight; val y = rnd.nextFloat() * 3f; m.at(o.x, o.y, y) { for (q in 0..2) tri(Mesh.p3(q * 0.09f - 0.15f, 0f, (q % 2) * 0.06f), Mesh.p3(q * 0.09f - 0.07f, 0f, (q % 2) * 0.06f), Mesh.p3(q * 0.13f - 0.17f, h * (0.8f + q % 2 * 0.3f), 0.06f), g, Mat.LEAF)
                 if (land.flowers && k % 6 == 0) { ball(0.1f, h + 0.05f, 0f, 0.055f, 0.045f, 0.055f, if (k % 4 == 0) Color(0xFFF7F0DA) else DYE[k / 6 and 3], n = 6) } } } }
-        repeat(40) { val o = Offset((rnd.nextFloat() - 0.5f) * 2 * HX, (rnd.nextFloat() - 0.5f) * 2 * HZ); halo(3f, o.x, 1.3f, o.y, 0.13f, Color(0xFFF4F08A), rnd.nextFloat()) }
+        repeat(40) { val o = Offset((rnd.nextFloat() - 0.5f) * 2 * HX, (rnd.nextFloat() - 0.5f) * 2 * HZ); spriteMesh.halo(3f, o.x, 1.3f, o.y, 0.13f, Color(0xFFF4F08A), rnd.nextFloat()) }
     }
     private fun all(x: Float, z: Float) = !(sitesOpen.not() && abs(x - (stands.firstOrNull { it.site.look == Look.GATE }?.x ?: 0f)) < 7f && z > HZ)
-
-    private fun halo(kind: Float, x: Float, y: Float, z: Float, size: Float, c: Color, seed: Float) {
-        // A square made of one point six times; the shader pulls it apart towards the camera. The normal carries seed and size.
-        val at = Mesh.p3(x, y, z); for ((u, v) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to -1f, 1f to 1f, -1f to 1f)) spriteMesh.raw(at[0], at[1], at[2], seed, size, 0f, c, u, v, kind)
-    }
 
     companion object {
         /** dp on the map per metre here. */

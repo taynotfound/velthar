@@ -30,6 +30,8 @@ import kotlin.math.hypot
 @Stable
 class Walker {
     var at by mutableStateOf<Offset?>(null)
+    /** Which way you last looked in third person. */
+    var yaw: Float? = null
     var moving by mutableStateOf(false)
     /** The stick: which way, and how far it is pushed (0..1). */
     var stick by mutableStateOf(Offset.Zero)

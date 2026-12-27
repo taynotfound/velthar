@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
+import app.velthar.ui.street.RoomTown
+import app.velthar.ui.street.indoors
 import app.velthar.Screen
 import app.velthar.Tab
 import app.velthar.ai.Multiplayer
@@ -485,7 +487,113 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
         else -> ""
     }
 
-    Column(Modifier.fillMaxSize()) {
+    val rest: @Composable () -> Unit = {
+        when {
+            site == HomeTown.ME -> {
+                here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }
+                Doors(listOfNotNull(
+                    Door(Icons.Default.Person, tr("Profil & Spielfigur", "Profile & player character")) { go(Screen.Profile) },
+                    vm.playerCharacter?.let { me -> Door(Icons.Default.Checkroom, tr("Kleiderschrank", "Wardrobe")) { wardrobe = me.id } },
+                    Door(Icons.Default.Backpack, tr("Tasche", "Bag")) { go(Screen.Bag) },
+                    Door(Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories")) { go(Screen.Gallery) },
+                    Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle()) },
+                    Door(Icons.Default.Favorite, tr("Vorlieben", "Preferences")) { go(Screen.Preferences) },
+                    Door(Icons.Default.Settings, tr("Einstellungen", "Settings")) { go(Screen.Settings) },
+                    Door(Icons.Default.Groups, tr("Alle Bewohner", "All residents")) { switchTab(Tab.COMPANIONS) },
+                    Door(Icons.Default.WbSunny, tr("Tagesplan der Stadt", "The town's day plan")) { go(Screen.LifeMap()) },
+                ))
+            }
+            site == HomeTown.HALL -> TravelBoard(vm, mapId, go) { vm.homeMap = it; vm.homeCam[0] = Float.NaN; switchTab(Tab.START) }
+            owner >= 0 -> {
+                val c = town.residents[owner]; val s = town.spots[owner]; val where = town.siteOf(owner)
+                if (where == site) Present(s) { go(Screen.Chat(c.id)) }
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("${shortName(c)} ist gerade nicht da: ", "${shortName(c)} is out right now: ") + s.line(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton({ go(Screen.Inside(mapId, where)) }) { Text(tr("Hingehen", "Go there")) }
+                }
+                Button({ go(Screen.Chat(c.id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Mit ${shortName(c)} reden", "Talk to ${shortName(c)}"))
+                }
+                val scope = rememberCoroutineScope()
+                var note by remember { mutableStateOf<String?>(null) }
+                Doors(buildList {
+                    add(Door(Icons.Default.WbSunny, tr("Tagesplan", "Day plan")) { go(Screen.LifeMap(c.id)) })
+                    add(Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle(c.id)) })
+                    add(Door(Icons.Default.Checkroom, tr("Kleiderschrank", "Wardrobe")) { wardrobe = c.id })
+                    add(Door(Icons.Default.Edit, tr("Bearbeiten", "Edit")) { go(Screen.EditCharacter(c.id)) })
+                    // Only first name and emoji leave the phone (CONCEPT.md 4a).
+                    if (vm.data.settings.mpToken.isNotBlank()) add(Door(Icons.Default.Hiking, tr("Mit nach Velthar nehmen", "Take along to Velthar")) {
+                        scope.launch {
+                            note = runCatching {
+                                val me = Multiplayer.lobby().me
+                                Multiplayer.updateProfile(me.name, me.bio, me.lfg, vm.profile.prefs.experiences, buddy = Multiplayer.Buddy(shortName(c).take(30), c.emoji))
+                                tr("${shortName(c)} läuft jetzt in Velthar neben dir.", "${shortName(c)} now walks beside you in Velthar.")
+                            }.getOrElse { it.message ?: tr("Das hat nicht geklappt.", "That didn't work.") }
+                        }
+                    })
+                })
+                note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.primary) }
+                // How the house is built is yours to say; the town outside shows it at once.
+                Text(tr("Bauweise", "Built as"), Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+                    HOUSE_STYLES.forEach { look ->
+                        val on = houseLook(mapId, c) == look
+                        Surface(selected = on, onClick = { vm.updateProfile { pr -> pr.copy(characters = pr.characters.map { if (it.id == c.id) it.copy(house = look.name) else it }) } },
+                            modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.large, color = if (on) cs.primaryContainer else cs.surfaceContainerLow,
+                            border = BorderStroke(1.dp, if (on) cs.primary else cs.outlineVariant)) {
+                            Column(Modifier.padding(Gap.s), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Model(look, Modifier.size(56.dp), c.id.hashCode(), mapId)
+                                Text(styleName(look), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+                Memories(tr("Zuletzt erlebt", "Lately"), c.lifeLog.takeLast(3).reversed(), where = true)
+            }
+            place != null -> {
+                here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }
+                // Two or more who sit together: sit down with them.
+                val together = remember(now, p.characters, p.chats, site) { vm.gatherings(now).firstOrNull { it.first.id == site } }
+                together?.let { (pl, people) ->
+                    Button({ go(Screen.Play(vm.joinGathering(pl, people))) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Icon(Icons.Default.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Dazusetzen", "Join them"))
+                    }
+                }
+                if (here.isEmpty()) {
+                    // Who is still coming by today, by their day plan.
+                    val later = remember(now, town, site) {
+                        town.residents.mapNotNull { c -> Life.plan(c, now).firstOrNull { it.place.id == site && it.from > now }?.let { c to it.from } }.sortedBy { it.second }.take(3)
+                    }
+                    Text(if (later.isEmpty()) tr("Heute kommt wohl niemand mehr vorbei.", "Nobody else seems to be coming by today.")
+                        else tr("Kommt heute noch: ", "Still coming today: ") + later.joinToString { (c, at) -> "${shortName(c)} (${Life.clock(at)})" },
+                        style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+                Doors(doorsOf(mapId, site, go, switchTab))
+                Memories(tr("Was hier geschah", "What happened here"),
+                    remember(p.characters, site) { town.residents.flatMap { it.lifeLog }.filter { it.place == place.label }.sortedByDescending { it.time }.distinctBy { it.text }.take(3) }, where = false)
+            }
+            else -> Text(tr("Wer hier wohnte, ist fortgezogen.", "Whoever lived here has moved away."), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    var sheet by remember { mutableStateOf(false) }
+    val room = model?.let { roomOf(site, it.look) }
+    val mine = site == HomeTown.ME; val whose = town.residents.getOrNull(owner)?.id
+    if (vm.streetView && model != null && room != null && room.indoors) RoomPage(vm, title, subtitle, back, room, model.seed, mapId, figures,
+        remember(site, whose, app.velthar.data.Lang.en) {
+            when {
+                mine -> buildMap { if (vm.playerCharacter != null) put(RoomTown.WARDROBE, tr("Kleiderschrank", "Wardrobe")); put(RoomTown.CHEST, tr("Tasche", "Bag")); put(RoomTown.BOOKS, tr("Chronik", "Chronicle")) }
+                site == HomeTown.HALL -> mapOf(RoomTown.MAP to tr("Die große Karte", "The big map"))
+                whose != null -> mapOf(RoomTown.WARDROBE to tr("Kleiderschrank", "Wardrobe"), RoomTown.BOOKS to tr("Chronik", "Chronicle"))
+                else -> emptyMap()
+            }
+        }, sheet, { sheet = it },
+        onThing = { when (it) {
+            RoomTown.WARDROBE -> wardrobe = if (mine) vm.playerCharacter?.id else whose
+            RoomTown.CHEST -> go(Screen.Bag)
+            RoomTown.BOOKS -> go(if (whose != null) Screen.Chronicle(whose) else Screen.Chronicle())
+            else -> sheet = true
+        } }, onFigure = { f -> if (f.kind == Figure.Kind.COMPANION) go(Screen.Chat(f.id)) }, more = rest)
+    else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück in die Stadt", "Back to town")) }
             Column(Modifier.weight(1f)) {
@@ -497,92 +605,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             Spacer(Modifier.height(Gap.xs))
             if (model != null) RoomScene(roomOf(site, model.look), figures, Modifier.fillMaxWidth().aspectRatio(1.45f), seed = model.seed, world = mapId, walk = true) { f -> if (f.kind == Figure.Kind.COMPANION) go(Screen.Chat(f.id)) }
-            when {
-                site == HomeTown.ME -> {
-                    here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }
-                    Doors(listOfNotNull(
-                        Door(Icons.Default.Person, tr("Profil & Spielfigur", "Profile & player character")) { go(Screen.Profile) },
-                        vm.playerCharacter?.let { me -> Door(Icons.Default.Checkroom, tr("Kleiderschrank", "Wardrobe")) { wardrobe = me.id } },
-                        Door(Icons.Default.Backpack, tr("Tasche", "Bag")) { go(Screen.Bag) },
-                        Door(Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories")) { go(Screen.Gallery) },
-                        Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle()) },
-                        Door(Icons.Default.Favorite, tr("Vorlieben", "Preferences")) { go(Screen.Preferences) },
-                        Door(Icons.Default.Settings, tr("Einstellungen", "Settings")) { go(Screen.Settings) },
-                        Door(Icons.Default.Groups, tr("Alle Bewohner", "All residents")) { switchTab(Tab.COMPANIONS) },
-                        Door(Icons.Default.WbSunny, tr("Tagesplan der Stadt", "The town's day plan")) { go(Screen.LifeMap()) },
-                    ))
-                }
-                site == HomeTown.HALL -> TravelBoard(vm, mapId, go) { vm.homeMap = it; vm.homeCam[0] = Float.NaN; switchTab(Tab.START) }
-                owner >= 0 -> {
-                    val c = town.residents[owner]; val s = town.spots[owner]; val where = town.siteOf(owner)
-                    if (where == site) Present(s) { go(Screen.Chat(c.id)) }
-                    else Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("${shortName(c)} ist gerade nicht da: ", "${shortName(c)} is out right now: ") + s.line(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        TextButton({ go(Screen.Inside(mapId, where)) }) { Text(tr("Hingehen", "Go there")) }
-                    }
-                    Button({ go(Screen.Chat(c.id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Mit ${shortName(c)} reden", "Talk to ${shortName(c)}"))
-                    }
-                    val scope = rememberCoroutineScope()
-                    var note by remember { mutableStateOf<String?>(null) }
-                    Doors(buildList {
-                        add(Door(Icons.Default.WbSunny, tr("Tagesplan", "Day plan")) { go(Screen.LifeMap(c.id)) })
-                        add(Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle(c.id)) })
-                        add(Door(Icons.Default.Checkroom, tr("Kleiderschrank", "Wardrobe")) { wardrobe = c.id })
-                        add(Door(Icons.Default.Edit, tr("Bearbeiten", "Edit")) { go(Screen.EditCharacter(c.id)) })
-                        // Only first name and emoji leave the phone (CONCEPT.md 4a).
-                        if (vm.data.settings.mpToken.isNotBlank()) add(Door(Icons.Default.Hiking, tr("Mit nach Velthar nehmen", "Take along to Velthar")) {
-                            scope.launch {
-                                note = runCatching {
-                                    val me = Multiplayer.lobby().me
-                                    Multiplayer.updateProfile(me.name, me.bio, me.lfg, vm.profile.prefs.experiences, buddy = Multiplayer.Buddy(shortName(c).take(30), c.emoji))
-                                    tr("${shortName(c)} läuft jetzt in Velthar neben dir.", "${shortName(c)} now walks beside you in Velthar.")
-                                }.getOrElse { it.message ?: tr("Das hat nicht geklappt.", "That didn't work.") }
-                            }
-                        })
-                    })
-                    note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.primary) }
-                    // How the house is built is yours to say; the town outside shows it at once.
-                    Text(tr("Bauweise", "Built as"), Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = cs.primary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
-                        HOUSE_STYLES.forEach { look ->
-                            val on = houseLook(mapId, c) == look
-                            Surface(selected = on, onClick = { vm.updateProfile { pr -> pr.copy(characters = pr.characters.map { if (it.id == c.id) it.copy(house = look.name) else it }) } },
-                                modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.large, color = if (on) cs.primaryContainer else cs.surfaceContainerLow,
-                                border = BorderStroke(1.dp, if (on) cs.primary else cs.outlineVariant)) {
-                                Column(Modifier.padding(Gap.s), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Model(look, Modifier.size(56.dp), c.id.hashCode(), mapId)
-                                    Text(styleName(look), style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                    }
-                    Memories(tr("Zuletzt erlebt", "Lately"), c.lifeLog.takeLast(3).reversed(), where = true)
-                }
-                place != null -> {
-                    here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }
-                    // Two or more who sit together: sit down with them.
-                    val together = remember(now, p.characters, p.chats, site) { vm.gatherings(now).firstOrNull { it.first.id == site } }
-                    together?.let { (pl, people) ->
-                        Button({ go(Screen.Play(vm.joinGathering(pl, people))) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                            Icon(Icons.Default.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Dazusetzen", "Join them"))
-                        }
-                    }
-                    if (here.isEmpty()) {
-                        // Who is still coming by today, by their day plan.
-                        val later = remember(now, town, site) {
-                            town.residents.mapNotNull { c -> Life.plan(c, now).firstOrNull { it.place.id == site && it.from > now }?.let { c to it.from } }.sortedBy { it.second }.take(3)
-                        }
-                        Text(if (later.isEmpty()) tr("Heute kommt wohl niemand mehr vorbei.", "Nobody else seems to be coming by today.")
-                            else tr("Kommt heute noch: ", "Still coming today: ") + later.joinToString { (c, at) -> "${shortName(c)} (${Life.clock(at)})" },
-                            style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-                    }
-                    Doors(doorsOf(mapId, site, go, switchTab))
-                    Memories(tr("Was hier geschah", "What happened here"),
-                        remember(p.characters, site) { town.residents.flatMap { it.lifeLog }.filter { it.place == place.label }.sortedByDescending { it.time }.distinctBy { it.text }.take(3) }, where = false)
-                }
-                else -> Text(tr("Wer hier wohnte, ist fortgezogen.", "Whoever lived here has moved away."), style = MaterialTheme.typography.bodyMedium)
-            }
+            rest()
             Spacer(Modifier.height(Gap.xl))
         }
     }

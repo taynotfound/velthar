@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import app.velthar.ui.CharacterAvatar
 import app.velthar.ui.Figure
 import app.velthar.ui.Gap
 import app.velthar.ui.OnImage
+import app.velthar.ui.Room
 import app.velthar.ui.Site
 import app.velthar.ui.WalkStick
 import app.velthar.ui.Walker
@@ -55,7 +57,7 @@ import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
 
 /** Tests have no graphics chip: they put their own picture here. */
-internal var streetStandIn: (@Composable (StreetTown, Frame?) -> Unit)? = null
+internal var streetStandIn: (@Composable (Ground, Frame?) -> Unit)? = null
 
 /**
  * A town in third person: you from behind, the thumb on the left walks (all the way: run), a finger anywhere else looks
@@ -66,22 +68,40 @@ internal fun StreetScreen(
     sites: List<Site>, roads: List<Pair<Offset, Offset>>, figures: List<Figure>, world: String, walker: Walker, walls: Rect?, modifier: Modifier = Modifier,
     onSite: (Site) -> Unit, onFigure: (Figure) -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val night = rememberUpdatedState(rememberNight())
     // A new house or a light that goes on means a new town; people alone do not.
     val street by produceState<Street?>(null, sites, roads, world) {
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { Street(StreetTown(sites, roads, world, walls)) }.also { s ->
             if (was != null && was.town.world == world) { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time }
-            else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, if (walker.at == null && home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
+            else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
         }
     }
+    ThirdPerson(street, sites, figures, walker, modifier, onSite, onFigure)
+}
+
+/** The inside of a house, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
+@Composable
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit) {
+    val walker = remember(room, seed) { Walker() }
+    val street by produceState<Street?>(null, room, seed, world, things) {
+        val was = value
+        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r = RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")); Street(r).also { s ->
+            if (was == null) s.enter(r.start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
+    }
+    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
+}
+
+@Composable
+private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val night = rememberUpdatedState(rememberNight())
     var tags by remember { mutableStateOf(emptyList<Tag>()) }
     var talk by remember { mutableStateOf<Figure?>(null) }
     var door by remember { mutableStateOf<Site?>(null) }
     val ctx = LocalContext.current
     val able = remember { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion >= 0x30000 }
     var broken by remember { mutableStateOf(!able && streetStandIn == null) }
+    var drawn by remember { mutableIntStateOf(0) }           // only for the stand-in
     val renderer = remember { StreetRenderer { broken = true } }
     BoxWithConstraints(modifier.background(Color(0xFF101626))) {
         val density = LocalDensity.current; val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
@@ -89,13 +109,13 @@ internal fun StreetScreen(
         LaunchedEffect(s, figures) { s?.populate(figures) }
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
         val standIn = streetStandIn
-        if (standIn != null) { if (s != null) { tags.size; standIn(s.town, renderer.frame) } } else if (able) StreetSurface(renderer, Modifier.fillMaxSize()) { view = it }
+        if (standIn != null) { if (s != null) { drawn; standIn(s.town, renderer.frame) } } else if (able) StreetSurface(renderer, Modifier.fillMaxSize()) { view = it }
         if (s != null) LaunchedEffect(s, view) {
             renderer.town = s.town; var last = 0L; var n = 0
             while (true) withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceIn(0f, 0.05f); last = now
-                s.step(dt, walker.stick); walker.at = s.onMap(); walker.moving = false
-                renderer.frame = s.frame(wide / high, night.value); view?.requestRender()
+                s.step(dt, walker.stick); walker.at = s.onMap(); walker.yaw = s.yaw; walker.moving = false
+                renderer.frame = s.frame(wide / high, night.value); view?.requestRender(); if (standIn != null) drawn++
                 if (n++ % 2 == 0) tags = s.tags()
                 if (n % 8 == 0) { talk = s.nearPerson(); door = s.nearSite() }
             }
@@ -108,7 +128,7 @@ internal fun StreetScreen(
                     val e = awaitPointerEvent(); if (e.changes.none { it.pressed }) break
                     // The finger on the stick has been used up there; what is left turns the camera.
                     val mine = e.changes.filter { it.pressed && !it.isConsumed }; if (mine.isEmpty()) continue
-                    if (mine.size > 1) s?.let { it.zoom = (it.zoom / e.calculateZoom()).coerceIn(2.6f, 14f) }
+                    if (mine.size > 1) s?.let { it.zoom = (it.zoom / e.calculateZoom()).coerceIn(2.2f, if (it.town.indoors) 6f else 14f) }
                     val p = if (mine.size > 1) e.calculatePan() else mine[0].position - mine[0].previousPosition
                     s?.turn(p.x / wide * 3.4f, p.y / wide * 2.2f); mine.forEach { if (it.positionChanged()) it.consume() }
                 }
@@ -130,14 +150,14 @@ internal fun StreetScreen(
         } }
         if (s == null || broken) Column(Modifier.align(Alignment.Center).padding(Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!broken) CircularProgressIndicator()
-            Text(if (broken) tr("Dieses Handy kann die Straßenansicht leider nicht zeichnen. Oben rechts geht es zurück zur Karte.", "This phone can't draw the street view. The button at the top right takes you back to the map.")
+            Text(if (broken) tr("Dieses Handy kann die Straßenansicht leider nicht zeichnen. Der Kartenknopf oben rechts bringt dich zurück.", "This phone can't draw the street view. The map button at the top right takes you back.")
                 else tr("Die Stadt wird aufgebaut …", "Building the town …"), Modifier.padding(top = Gap.m), color = OnImage, style = MaterialTheme.typography.bodyMedium)
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.34f)))))
         WalkStick(walker, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = 28.dp))
         Column(Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = 32.dp).widthIn(max = 210.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             talk?.let { f -> FilledTonalButton({ walker.stick = Offset.Zero; onFigure(f) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
-            door?.let { d -> Button({ walker.stick = Offset.Zero; onSite(d) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+            door?.let { d -> Button({ walker.stick = Offset.Zero; onSite(d) }, Modifier.heightIn(min = 52.dp)) { Icon(if (d.id == RoomTown.EXIT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }
     }
 }
@@ -167,11 +187,11 @@ private class Smooth : GLSurfaceView.EGLConfigChooser {
 
 /** Draws a [Frame]: the shadows first, then the town and its people, the sky where nothing is, and at last light and smoke. */
 internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Renderer {
-    @Volatile var town: StreetTown? = null
+    @Volatile var town: Ground? = null
     @Volatile var frame: Frame? = null
     private class Shape(val vao: Int, val buffer: Int, val count: Int)
     private class Program(val id: Int) { val at = HashMap<String, Int>() }
-    private var shown: StreetTown? = null
+    private var shown: Ground? = null
     private val shapes = arrayOfNulls<Shape>(5)      // 0 the town, 1..3 people, pets, sails, 4 sprites
     private var shadow: Program? = null; private var solid: Program? = null; private var sky: Program? = null; private var sprite: Program? = null
     private var shadowMap = 0; private var shadowBuffer = 0; private var w = 1; private var h = 1; private var dead = false

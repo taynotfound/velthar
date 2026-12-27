@@ -112,7 +112,7 @@ void main() {
   else if (m == 13) { float k = 0.74 + 0.4 * noise(vec2(vUv.x * 16.0, vUv.y * 2.2)); k *= 0.82 + 0.18 * smoothstep(0.0, 0.3, fract(vUv.y / 0.7)); c *= mix(0.92, k, near); }
   float ndl = max(dot(n, uSunDir), 0.0); float sh = ndl > 0.0 ? shadow(ndl) : 0.0;
   vec3 light = uSunCol * ndl * sh + mix(uBounce, uAmbient, n.y * 0.5 + 0.5);
-  if (ground < 0.5) light *= mix(0.62, 1.0, smoothstep(0.0, 1.3, vPos.y));   // darker where a wall meets the ground
+  if (ground < 0.5 && n.y < 0.5) light *= mix(0.62, 1.0, smoothstep(0.0, 1.3, vPos.y));   // darker where a wall meets the ground
   for (int i = 0; i < 10; i++) { vec3 l = uLampPos[i].xyz - vPos; float d2 = dot(l, l); float r = uLampPos[i].w; if (d2 < r * r) { float k = 1.0 - d2 / (r * r); light += uLampCol[i] * k * k / (1.0 + d2 * 0.09) * (0.35 + 0.65 * max(dot(n, l * inversesqrt(d2)), 0.0)); } }
   vec3 col = c * light + glow;
   col += uSunCol * shine * pow(max(dot(n, normalize(uSunDir + v)), 0.0), 80.0) * sh;

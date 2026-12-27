@@ -339,7 +339,9 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 - **Kein zweiter Plan:** `ui/street/StreetTown.kt` baut die Stadt in 3D aus denselben Häusern, Straßen und Leuten wie die Karte (1 m = 6 dp). Häuser rücken neben die Straße und schauen auf sie. Tageszeit und Lichter wie auf der Karte.
 - **Technik:** OpenGL ES 3 auf dem Handy, keine Modelle zum Herunterladen, kein Server. `Street.kt` (Laufen, Wände, Kamera, was zu zeichnen ist) kommt ohne Android aus und ist getestet; `StreetScreen.kt` zeichnet nur. Kann ein Handy das nicht, sagt die App es und führt zurück zur Karte.
 - **Bilder ohne Handy prüfen:** Mit `VELTHAR_STREET=<Ordner>` schreiben `StreetTest` und `ScreenshotTest` Stadt, Shader und Kamera heraus; ein Browser mit WebGL 2 zeichnet daraus dasselbe Bild.
-- **Noch nicht:** Häuser von innen in 3D (hinter der Tür kommt der gemalte Raum), Velthar selbst, Wetter und Jahreszeiten.
+- **Hinter der Tür:** 16 Arten von Räumen in 3D (`RoomTown.kt`): Wohnhaus, Kammer, Taverne, Bibliothek, Werkstatt, Tempel, Theater, Laden, Backstube, Bad, Sternwarte, Stall … Fenster sind echte Öffnungen, durch die Sonne fällt und man hinaussieht. Möbel sind Türen: Schrank (Kleiderschrank), Truhe (Tasche), Bücherregal (Chronik, im Dorfrathaus das Einwohnerregister), die Karte im Rathaus (Reisen). Alles Übrige eines Ortes liegt unter „Mehr“.
+- **Figuren sehen aus wie beschrieben:** Haar, Haut, Kleidung und Hut kommen aus dem Aussehen des Charakters (`Dress.kt`, Wörter auf Deutsch und Englisch). Sagt der Text nichts, bleibt es bei den Farben der Figur.
+- **Noch nicht:** Orte unter freiem Himmel (Tor, Markt, Hain) zeigen beim Betreten weiter das gemalte Bild; Velthar selbst; Wetter und Jahreszeiten.
 
 ---
 

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
+import app.velthar.ui.street.RoomTown
+import app.velthar.ui.street.indoors
 import app.velthar.Screen
 import app.velthar.data.tr
 import app.velthar.game.Build
@@ -209,7 +211,30 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     var all by remember(site) { mutableStateOf(false) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
-    Column(Modifier.fillMaxSize()) {
+    val front = here.take(6)
+    val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter)
+    val rest: @Composable () -> Unit = {
+        d.notesAt(site).forEach { n ->
+            Column(Modifier.padding(top = Gap.xs)) {
+                Text(n.title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                Text(n.text, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Button({ go(Screen.Play(vm.playVisit(d, site))) }, Modifier.fillMaxWidth().padding(top = Gap.xs).heightIn(min = 52.dp)) {
+            Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hier eine Szene spielen", "Play a scene here"))
+        }
+        if (d.villageId != null && site == "townhall") NoticeRow(Icons.Default.MenuBook, tr("Das Einwohnerregister", "The residents' register"),
+            tr("Alle Leute, Aufträge und Gerüchte zum Nachlesen. Vorsicht: Es kennt auch Geheimnisse.", "Everyone, every job and rumour to look up. Careful: it knows secrets too."), cs.secondary) { go(Screen.VillageDetail(d.villageId)) }
+        if (here.isNotEmpty()) SectionTitle(tr("Wer ist hier?", "Who is here?"))
+        (if (all) here else here.take(12)).forEach { s -> Person(s) { meet = s.who.id } }
+        if (!all && here.size > 12) TextButton({ all = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("${here.size - 12} weitere zeigen", "Show ${here.size - 12} more")) }
+    }
+    var sheet by remember { mutableStateOf(false) }
+    val room = roomAt(d, site)
+    if (vm.streetView && room.indoors) RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
+        remember(d.villageId, site, app.velthar.data.Lang.en) { if (d.villageId != null && site == "townhall") mapOf(RoomTown.BOOKS to tr("Einwohnerregister", "Residents' register")) else emptyMap() },
+        sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { meet = it.id }, more = rest)
+    else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück nach ${d.name}", "Back to ${d.name}")) }
             Column(Modifier.weight(1f)) {
@@ -221,23 +246,9 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             Spacer(Modifier.height(Gap.xs))
-            val front = here.take(5)
-            RoomScene(roomAt(d, site), front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter), Modifier.fillMaxWidth().aspectRatio(1.45f),
+            RoomScene(roomAt(d, site), figures, Modifier.fillMaxWidth().aspectRatio(1.45f),
                 seed = Math.floorMod((d.id + site).hashCode(), 10_000), world = d.id, walk = true) { meet = it.id }
-            d.notesAt(site).forEach { n ->
-                Column(Modifier.padding(top = Gap.xs)) {
-                    Text(n.title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
-                    Text(n.text, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Button({ go(Screen.Play(vm.playVisit(d, site))) }, Modifier.fillMaxWidth().padding(top = Gap.xs).heightIn(min = 52.dp)) {
-                Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hier eine Szene spielen", "Play a scene here"))
-            }
-            if (d.villageId != null && site == "townhall") NoticeRow(Icons.Default.MenuBook, tr("Das Einwohnerregister", "The residents' register"),
-                tr("Alle Leute, Aufträge und Gerüchte zum Nachlesen. Vorsicht: Es kennt auch Geheimnisse.", "Everyone, every job and rumour to look up. Careful: it knows secrets too."), cs.secondary) { go(Screen.VillageDetail(d.villageId)) }
-            if (here.isNotEmpty()) SectionTitle(tr("Wer ist hier?", "Who is here?"))
-            (if (all) here else here.take(12)).forEach { s -> Person(s) { meet = s.who.id } }
-            if (!all && here.size > 12) TextButton({ all = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("${here.size - 12} weitere zeigen", "Show ${here.size - 12} more")) }
+            rest()
             Spacer(Modifier.height(Gap.xl))
         }
     }
@@ -303,5 +314,28 @@ internal fun ViewSwitch(vm: AppViewModel, modifier: Modifier = Modifier) {
     val on = vm.streetView
     FilledTonalIconButton({ vm.updateSettings { it.copy(streetView = !on) } }, modifier.size(48.dp)) {
         Icon(if (on) Icons.Default.Map else Icons.Default.DirectionsWalk, if (on) tr("Karte von oben", "Map from above") else tr("Selbst durch die Straßen gehen", "Walk the streets yourself"))
+    }
+}
+
+/** Third person behind a door: the room fills the screen; everything else the place offers opens from "Mehr". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: () -> Unit, room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, sheet: Boolean, onSheet: (Boolean) -> Unit,
+    onThing: (String) -> Unit, onFigure: (Figure) -> Unit, more: @Composable () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize()) {
+        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), back, onThing, onFigure)
+        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Hinaus", "Outside")) }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            FilledTonalButton({ onSheet(true) }, Modifier.heightIn(min = 48.dp)) { Text(tr("Mehr", "More")) }
+            Spacer(Modifier.width(Gap.s)); ViewSwitch(vm)
+        }
+    }
+    if (sheet) ModalBottomSheet(onDismissRequest = { onSheet(false) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) { more() }
     }
 }

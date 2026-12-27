@@ -283,7 +283,7 @@ void main() {
   else if (m == 20) through = 0.05; else if (m == 21) { rough = 0.56; } else if (m == 22) { rough = 0.52; f0 = vec3(0.03); }
   else if (m == 0) rough = mix(0.45, 0.8, B.z);
   if (uStyle < 0.5 && uAnim.z > 0.5) { c /= 1.0 + 0.34 * c;           // linen in the sun keeps its folds
-    if (m == 22) c *= vec3(1.0, 0.93, 0.87);
+    if (m == 22) { float y = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(1.42, 0.92, 0.66) * y * 1.12, c * vec3(1.0, 0.93, 0.87), smoothstep(0.08, 0.40, y)); }   // dark skin is brown, not red
     if (m == 22 && vUv.x > 14.5 && vUv.x < 15.5) { vec2 q = vec2(abs(vLoc.x), vLoc.y); float red = 0.75 * smoothstep(0.034, 0.004, length((q - vec2(0.047, 1.578)) * vec2(1.0, 1.25))) + 0.8 * smoothstep(0.022, 0.004, length(q - vec2(0.0, 1.58))) + 0.6 * smoothstep(0.078, 0.09, q.x); c *= mix(vec3(1.0), vec3(1.04, 0.80, 0.74), min(red, 1.0) * 0.6); c *= 1.0 - 0.16 * smoothstep(0.024, 0.008, length((q - vec2(0.036, 1.612)) * vec2(0.8, 1.0))); } }
   if (m == 6 && !drawn) { c *= 0.8 + 0.4 * big.b;                            // rain stands in the hollows
     float low = smoothstep(0.62, 0.42, A.a) * 0.5 + smoothstep(0.5, 0.62, big.g + 0.1 * (big.b - 0.5)); float pool = clamp(low * smoothstep(0.02, 0.4, uWet) , 0.0, 1.0) * smoothstep(0.9, 0.99, n.y); pool *= smoothstep(0.42, 0.56, big.g + uWet * 0.12);
@@ -301,14 +301,14 @@ void main() {
   if (uInside < 0.5 && uAnim.z < 0.5 && m < 20 && !window && m != 10 && m != 11) {   // the season lies on everything
     if (uSky.w > 0.0 && (m == 9 || m == 5)) { float l = dot(c, vec3(0.3, 0.59, 0.11)), k = noise(vPos.xz * 0.16 + 3.0), warm = smoothstep(0.9, 1.7, vCol.g / max(vCol.b, 0.02)); vec3 leaf = mix(vec3(2.3, 0.62, 0.16), vec3(1.95, 1.12, 0.20), smoothstep(0.35, 0.65, k)); c = mix(c, l * (m == 9 ? leaf : vec3(1.35, 1.08, 0.42)), uSky.w * (m == 9 ? 0.92 * warm : 0.45)); }
     if (uSky.y > 0.0) c *= 1.0 - 0.22 * uSky.y * smoothstep(-0.2, 0.6, n.y);
-    float some = noise(vPos.xz * 1.1) * 0.6 + noise(vPos.xz * 3.7) * 0.4, lie = uSky.x * smoothstep(0.50, 0.66, n.y + (some - 0.5) * 0.5 * smoothstep(0.5, 0.75, n.y)); if (m == 6) lie *= 0.10 + 0.90 * smoothstep(0.50, 0.66, noise(vPos.xz * 0.45 + 9.0) + (0.42 - A.a) * 0.35);   // trodden away where people walk
+    float some = noise(vPos.xz * 1.1) * 0.6 + noise(vPos.xz * 3.7) * 0.4, lie = uSky.x * smoothstep(0.50, 0.66, n.y + (some - 0.5) * 0.5 * smoothstep(0.5, 0.75, n.y)); if (m == 6) lie *= 0.10 + 0.90 * smoothstep(0.44, 0.78, noise(vPos.xz * 0.45 + 9.0) * 0.72 + noise(vPos.xz * 1.9 + 2.0) * 0.30 + (0.42 - A.a) * 0.45);   // trodden away where people walk
     if (drawn) lie = smoothstep(0.45, 0.55, lie) * uSky.x;
     if (lie > 0.0) { c = mix(c, vec3(0.74, 0.79, 0.88) * (0.95 + 0.1 * some), lie); g = normalize(mix(g, n, lie * 0.75)); rough = mix(rough, 0.75, lie); metal *= 1.0 - lie; mirror *= 1.0 - lie; open = mix(open, 1.0, lie * 0.6); } }
   // ---- the light
   f0 = mix(f0, c, metal); vec3 dif = c * (1.0 - metal); float a2 = max(rough * rough, 0.004); a2 *= a2; float nv = max(dot(g, v), 0.02);
   float raw = dot(g, uSunDir), ndl = max(raw, 0.0), back = max(-dot(n, uSunDir), 0.0); float sh = (ndl > 0.0 && dot(n, uSunDir) > -0.1) || through > 0.0 ? shadow(max(ndl, 0.2)) : 0.0;
   float low = wall > 0.5 && n.y < 0.5 ? mix(0.6, 1.0, smoothstep(0.0, 1.3, vPos.y)) : 1.0;   // darker where a wall meets the ground
-  vec3 light = uSunCol * (ndl + through * (back + 0.25 * pow(max(dot(-v, uSunDir), 0.0), 3.0))) * sh + mix(uBounce, uAmbient, g.y * 0.5 + 0.5) * open * low, spec = vec3(0.0); if (m == 22 && !drawn) light += uSunCol * vec3(0.20, 0.07, 0.04) * smoothstep(-0.35, 0.1, raw) * smoothstep(0.55, 0.1, raw);   // light that goes a little way into the skin
+  vec3 light = uSunCol * (ndl + through * (back + 0.25 * pow(max(dot(-v, uSunDir), 0.0), 3.0))) * sh + mix(uBounce, uAmbient, g.y * 0.5 + 0.5) * open * low, spec = vec3(0.0); if (m == 22 && !drawn) light += uSunCol * mix(vec3(0.07, 0.05, 0.04), vec3(0.20, 0.07, 0.04), smoothstep(0.06, 0.3, dif.g)) * smoothstep(-0.35, 0.1, raw) * smoothstep(0.55, 0.1, raw);   // light that goes a little way into the skin
  
   if (drawn && m != 10) {                                         // painted: light, shade and nothing between
     float bump = m == 9 || m == 16 ? (noise(metre * 4.0) - 0.5) * 0.7 : 0.0; float on = pixel ? clamp(floor((raw + bump * 0.6) * sh * 2.4 + 0.45 + by * 0.04) / 2.0, 0.0, 1.0) : smoothstep(0.12, 0.17, (raw + bump) * sh); on = mix(on, 0.42, 0.75 * clamp(max(uSky.y, uSky.z * 0.75) * 1.2, 0.0, 1.0)); if (m >= 20 && !pixel) {                                       // the edge of the shade follows the hand, and is hatched

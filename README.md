@@ -70,6 +70,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Training diary:** A gentle plan in the life book that asks how it went and learns from the answers. What hurts gets a rest, and the AI never hears about it.
 - **Feasts:** Every place with a square celebrates once a week, with garlands, music, fireworks at night and a rumour that turns into a text adventure.
 - **Photo mode**: strike a pose with your companion in the 3D world and keep the picture as a card with place and date.
+- **Kitchen and goals in the life book:** Dishes from what your receipts say is at home, strict about allergies and diet, a shopping list with your own last prices, and goals your companion turns into small steps.
 - **Stickers:** Random sticker packs with your companions, owls, cats, dragons and dice, drawn on the phone. If you like, every roll goes straight to the gallery or opens in WhatsApp or Telegram. What you live through – levels, streaks, new friendships, places visited – becomes a dated sticker in your album by itself.
 - **Walk around:** your figure walks through town and rooms, to houses and to people. Above every story a painted scene shows the place, hour and weather, and pictures of special moments can appear by themselves.
 - **Stable quests:** existing goals are carried over word for word, not rephrased every turn.

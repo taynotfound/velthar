@@ -59,6 +59,7 @@ enum class Feast(val emoji: String, private val de: String, private val en: Stri
         fun day(now: Long): LocalDate = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         internal fun hour(now: Long) = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
         internal fun comes(who: String, hour: Int) = mix(who + hour / 3) % 10 < 6
-        internal fun act(l: List<Pair<String, String>>, who: String, hour: Int) = l[mix("$who|$hour") % l.size].let { tr(it.first, it.second) }
+        internal fun deed(l: List<Pair<String, String>>, who: String, hour: Int) = l[mix("$who|$hour") % l.size]
+        internal fun act(l: List<Pair<String, String>>, who: String, hour: Int) = deed(l, who, hour).let { tr(it.first, it.second) }
     }
 }

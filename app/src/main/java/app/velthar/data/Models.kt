@@ -433,6 +433,23 @@ data class Training(
 @Serializable
 data class Workout(val day: Long = 0, val done: Boolean = true, val effort: Int = 0, val hurts: String = "", val reason: String = "", val note: String = "", val minutes: Int = 0, val reply: String = "")
 
+/** A dish: [need] as "pasta=250 g" (game/Kitchen.kt, Food). */
+@Serializable
+data class Dish(val id: String = newId(), val name: String = "", val minutes: Int = 30, val need: List<String> = emptyList(), val steps: List<String> = emptyList())
+@Serializable
+data class Want(val what: String = "", val food: String = "", val done: Boolean = false)
+/** The kitchen in the life book: what may not be eaten ([avoid] game/Kitchen.kt Allergen, [also] in the player's words), what came in and went by hand, and the shopping list. */
+@Serializable
+data class Kitchen(
+    val avoid: Set<String> = emptySet(), val also: String = "", val diet: String = "ALL", val got: Map<String, Long> = emptyMap(), val gone: Map<String, Long> = emptyMap(),
+    val list: List<Want> = emptyList(), val own: List<Dish> = emptyList(), val cooked: Map<String, Long> = emptyMap(), val askDay: Long = 0, val asks: Int = 0,
+)
+@Serializable
+data class GoalStep(val text: String = "", val done: Long = 0)
+/** Something the player wants to reach, and the way there in small steps. */
+@Serializable
+data class Goal(val id: String = newId(), val what: String = "", val say: String = "", val steps: List<GoalStep> = emptyList(), val since: Long = 0)
+
 /** The player's life book. Stays in this save on the phone; [drafts] wait until the player has checked them. */
 @Serializable
 data class LifeBook(
@@ -441,6 +458,7 @@ data class LifeBook(
     val entries: List<BookEntry> = emptyList(), val drafts: List<BookEntry> = emptyList(),
     val chapters: Map<String, String> = emptyMap(),                 // "2026-12" -> the month as a chapter
     val training: Training? = null,                                 // the training plan that is a diary (game/Trainings.kt)
+    val kitchen: Kitchen? = null, val goals: List<Goal> = emptyList(),
     val noteDay: Long = 0, val notes: Int = 0,                      // how many notes the AI has read today
 )
 

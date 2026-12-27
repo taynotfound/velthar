@@ -128,6 +128,10 @@ class ScreenshotTest {
     /** A feast in the village: the square from above, in the streets, close up by day and by night. */
     private fun feast(f: app.velthar.game.Feast, shot: () -> Unit) { app.velthar.game.Feast.forced = f; try { shot() } finally { app.velthar.game.Feast.forced = null } }
     @Test fun feastMap() = feast(app.velthar.game.Feast.HARVEST) { lit(0f) { screen("93_feast_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } } }
+    @Test fun homeFeast() = feast(app.velthar.game.Feast.LIGHTS) { street("9a_home_feast", 1f, { stroll(it) }) { vm -> HomeScreen(vm, {}) {} } }
+    @Test fun homeFeastSquare() = feast(app.velthar.game.Feast.LIGHTS) { street("9b_home_feast_square", 1f, { stroll(it) }) { vm -> InsideScreen(vm, "velthar", "market", {}, {}, {}) } }
+    @Test fun aHomeFeastIsOneAdventureADay() = feast(app.velthar.game.Feast.SOUP) { val vm = vm(); stroll(vm); val id = vm.playHomeFeast("velthar", app.velthar.game.Feast.SOUP); vm.cancelAi()
+        assertEquals(id, vm.playHomeFeast("velthar", app.velthar.game.Feast.SOUP)); val s = vm.profile.stories.single { it.id == id }; assertEquals(vm.partner!!.id, s.companionIds.first()); assertTrue(s.messages.first().text.contains("Kelle")) }
     @Test fun feastStreet() = feast(app.velthar.game.Feast.LIGHTS) { street("94_feast_street", 1f, { village(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) } }
     @Test fun feastSquare() = feast(app.velthar.game.Feast.LIGHTS) { street("95_feast_square", 1f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "square", {}, {}) } }
     @Test fun feastSquareDay() = feast(app.velthar.game.Feast.SOUP) { street("96_feast_day", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "square", {}, {}) } }
@@ -701,6 +705,23 @@ class ScreenshotTest {
         val log = listOf(p(16, 1, "Dass ich überhaupt angefangen habe."), p(14, 0), p(12, 0, done = false, reason = "tired"), p(9, 0), p(7, -1), p(5, 0, "Im Park hinter dem Haus, alles voller Raureif.", "Raureif und du mittendrin, das hätte ich gern gesehen. Nimmst du mich nächstes Mal in der Jackentasche mit?"),
             p(2, -1, "Die Brücke ging fast von allein.", "Fast von allein! Das merke ich mir für die Tage, an denen du es vergisst.")) + if (asking) emptyList() else listOf(p(0, 0, "Ich hab beim Käfer lachen müssen.", "Ein lachender Käfer! Den hebe ich mir für schlechte Tage auf."))
         vm.updateProfile { it.copy(lifeBook = it.lifeBook!!.copy(training = app.velthar.data.Training(since = w - 20, log = log, careful = listOf("KNEE"), steps = mapOf("bridge" to 2, "wall" to 2)))) } }
+    private fun cooks(vm: AppViewModel) { lived(vm, false); val d = app.velthar.data.localDay()
+        fun buy(shop: String, ago: Long, vararg i: Pair<String, Long>) = app.velthar.data.BookEntry(day = d - ago, what = shop, cents = i.sumOf { it.second }, category = "FOOD", receipt = true, items = i.map { app.velthar.data.LifeItem(it.first, it.second) })
+        vm.updateProfile { p -> p.copy(lifeBook = p.lifeBook!!.copy(entries = p.lifeBook!!.entries + buy("REWE", 1, "SPAGHETTI" to 129, "PASSIERTE TOMATEN" to 89, "ZWIEBELN" to 149, "KNOBLAUCH" to 79, "BIO EIER" to 299, "PAPRIKA ROT" to 199) + buy("Lidl", 9, "Paprika Mix" to 169, "Reis" to 179, "Kokosmilch" to 119),
+            kitchen = app.velthar.data.Kitchen(avoid = setOf("NUTS"), diet = "VEGGIE", list = listOf(app.velthar.data.Want("Paprika", "pepperveg"), app.velthar.data.Want("Kokosmilch", "coconut"), app.velthar.data.Want("Geburtstagskerzen"), app.velthar.data.Want("Milch", "milk", true))),
+            goals = listOf(app.velthar.data.Goal("g1", "Wieder mehr lesen", "Ein Buch ist geduldig. Ich bin es fast auch.", listOf(app.velthar.data.GoalStep("Heute zehn Minuten in irgendein Buch schauen", d - 2), app.velthar.data.GoalStep("Ein Buch neben das Bett legen", d - 1), app.velthar.data.GoalStep("Drei Abende lang zehn Seiten lesen"), app.velthar.data.GoalStep("Einer Freundin davon erzählen")), d - 2)))) } }
+    @Test fun kitchen() = screen("89a_kitchen", { vm -> KitchenScreen(vm, {}) }) { vm -> cooks(vm) }
+    @Test fun kitchenRules() = screen("89b_kitchen_rules", { vm -> KitchenScreen(vm, {}) }) { vm -> cooks(vm); vm.updateProfile { it.copy(lifeBook = it.lifeBook!!.copy(kitchen = null)) } }
+    @Test fun kitchenLight() = screen("89d_kitchen_light", { vm -> KitchenScreen(vm, {}) }, "light") { vm -> cooks(vm) }
+    @Test fun goals() = screen("89c_goals", { vm -> GoalsScreen(vm, {}) }) { vm -> cooks(vm) }
+    @Test fun bookWithParts() = screen("89e_book_parts", { vm -> LifeBookScreen(vm, {}, {}) }) { vm -> cooks(vm) }
+    @Test fun shoppingAndGoals() { val vm = vm(); cooks(vm)
+        fun k() = vm.profile.lifeBook!!.kitchen!!
+        fun home() = app.velthar.game.Kitchens.pantry(vm.profile.lifeBook!!, app.velthar.data.localDay()).map { it.id }
+        vm.want("Kokosmilch"); assertEquals(4, k().list.size); vm.want("  Brokkoli "); assertEquals("broccoli", k().list.last().food); assertFalse("broccoli" in home()); vm.bought(k().list.last()); assertTrue("broccoli" in home()); vm.atHome("broccoli", false); assertFalse("broccoli" in home()); vm.atHome("broccoli", true); assertTrue("broccoli" in home()); vm.clearBought(); assertEquals(3, k().list.size)
+        val d = app.velthar.game.Kitchens.ideas(vm.profile.lifeBook!!, app.velthar.data.localDay()).first(); val n = vm.profile.lifeBook!!.entries.size; vm.cooked(d); vm.cooked(d); assertEquals(n + 1, vm.profile.lifeBook!!.entries.size)
+        vm.tickStep("g1", 2); vm.tickStep("g1", 2); assertEquals(0L, vm.profile.lifeBook!!.goals[0].steps[2].done); vm.tickStep("g1", 2); vm.writeStep("g1", 3, ""); assertTrue(app.velthar.game.Goals.reached(vm.profile.lifeBook!!.goals[0])); vm.writeStep("g1", 3, "Weiterlesen"); assertFalse(app.velthar.game.Goals.reached(vm.profile.lifeBook!!.goals[0]))
+        vm.setGoal("20 kg abnehmen"); assertEquals(1, vm.profile.lifeBook!!.goals.size); vm.deleteGoal("g1"); assertTrue(vm.profile.lifeBook!!.goals.isEmpty()) }
     @Test fun trainingNew() = screen("85_training_new", { vm -> TrainingScreen(vm, {}, wednesday) }) { vm -> lived(vm, false) }
     @Test fun trainingAsks() { val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; trained(vm, true); compose.mainClock.autoAdvance = false
         compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { TrainingScreen(vm, {}, wednesday) } } }; compose.mainClock.advanceTimeBy(1_000)

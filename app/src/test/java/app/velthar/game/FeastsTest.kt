@@ -24,4 +24,14 @@ class FeastsTest {
                 if (d.villageId != null) assertTrue(d.name, on.any { it.site == "gate" || it.site == "market" || it.site == "tavern" }) }
             assertNull(d.feast(at(day, 3))); assertNull(d.feast(at(day.plusDays(1), 15))) }
     }
+    /** Your own towns celebrate too, and it is part of the day plan: chats, meetings and the map all agree. */
+    @Test fun yourTownCelebratesInTheDayPlan() {
+        val folk = (1..12).map { app.velthar.data.Character(id = "c$it", name = "C$it") }
+        for (m in Life.MAPS) { val people = folk.map { it.copy(homeWorld = m.id) }
+            val days = (0L until 56).map { first.plusDays(it) }.filter { Life.feast(m, at(it, 18)) != null }; assertEquals(m.id, 8, days.size)
+            val on = people.map { Life.at(it, at(days[0], 18)) }; val come = on.filter { "gefeiert" in it.doingPrompt }
+            assertTrue("${m.id} ${come.size}", come.size >= 3); assertTrue(come.all { it.place.id == Life.square(m).id && it.doing.isNotBlank() })
+            assertNull(Life.feast(m, at(days[0], 3))); assertTrue(people.none { "gefeiert" in Life.at(it, at(days[0].plusDays(1), 18)).doingPrompt })
+            people.forEach { c -> assertEquals(Life.at(c, at(days[0], 18)), Life.at(c, at(days[0], 18))); assertTrue(Life.plan(c, at(days[0], 9)).isNotEmpty()) } }
+    }
 }

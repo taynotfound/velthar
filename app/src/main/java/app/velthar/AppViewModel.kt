@@ -1490,6 +1490,20 @@ ${Prompts.contentRules(profile.filters)}
         return s.id
     }
 
+    /** The rumour of a feast in your own town: an adventure with those who are celebrating there. One a day. */
+    fun playHomeFeast(mapId: String, f: app.velthar.game.Feast): String {
+        val map = Life.map(mapId); val at = Life.square(map); val tag = "fest:$mapId:${today()}"; val town = map.name.substringBefore(" –")
+        profile.stories.firstOrNull { tag in it.tags }?.let { return it.id }
+        val now = System.currentTimeMillis()
+        val there = lifeMates.filter { c -> c.kindOf != Kind.PET && c.id != partner?.id && Life.mapOf(c).id == mapId && !Life.inScene(c, now) && Life.at(c, now).let { !it.asleep && it.place.id == at.id } }
+        val s = Story(title = "${f.title} · $town", worldId = mapId.takeIf { id -> worlds.any { it.id == id } } ?: "frei", genre = tr("Abenteuer", "Adventure"), companionIds = (listOfNotNull(partner) + there).take(3).map { it.id }, tags = listOf(tag),
+            state = GameState(location = "$town · ${at.name}"),
+            hook = "${f.title.uppercase()} in $town, der Heimatstadt des Spielers: ${f.about} Ein Gerücht geht um: ${f.rumor}. Mach daraus ein kleines, abgeschlossenes Abenteuer mit Spuren, Hindernissen und einem Ende. Die Begleiter feiern mit, haben eigene Meinungen dazu und helfen oder stören nach ihrem Charakter.")
+        createStory(s)
+        storyAction(s.id, tr("*Ich bin ${at.at}. Heute ist hier ${f.title}: ${f.about} Ich gehe einem Gerücht nach: ${f.rumor}.*", "*I'm ${at.at}. It's the ${f.title} here today: ${f.about} I'm looking into a rumour: ${f.rumor}.*"), charge = false)
+        return s.id
+    }
+
     /**
      * What the reply said happened during the pause goes into the life log – for this character and for everyone
      * they met, so Brann knows about the evening at the tavern when you talk to him next. Keyed by [at] (the
@@ -1664,6 +1678,50 @@ ${Prompts.contentRules(profile.filters)}
             if (said != null && profile.id == mine) book { x -> x.copy(training = x.training?.let { tr -> tr.copy(log = tr.log.map { if (it.day == w.day) it.copy(reply = said) else it }) }) }
         }
     }
+    // ---- the kitchen in the life book (game/Kitchen.kt)
+    fun inKitchen(f: (app.velthar.data.Kitchen) -> app.velthar.data.Kitchen) = book { it.copy(kitchen = f(it.kitchen ?: app.velthar.data.Kitchen())) }
+    fun atHome(food: String, yes: Boolean) = inKitchen { k -> if (yes) k.copy(got = k.got + (food to today()), gone = k.gone - food) else k.copy(gone = k.gone + (food to today()), got = k.got - food) }
+    fun want(what: String, food: String? = app.velthar.game.Food.named(what)?.id) { val w = what.trim().take(60); if (w.isNotEmpty()) inKitchen { k -> if (k.list.any { it.what.equals(w, true) && !it.done }) k else k.copy(list = (k.list + app.velthar.data.Want(w, food.orEmpty())).takeLast(80)) } }
+    /** Ticked off the list: bought, so it is at home now. */
+    fun bought(w: app.velthar.data.Want) { val on = !w.done; inKitchen { k -> k.copy(list = k.list.map { if (it == w) it.copy(done = on) else it }) }; if (w.food.isNotEmpty() && on) atHome(w.food, true) }
+    fun clearBought() = inKitchen { k -> k.copy(list = k.list.filter { !it.done }) }
+    fun cooked(d: app.velthar.data.Dish) { val day = today()
+        if (profile.lifeBook?.kitchen?.cooked?.get(d.id) != day) book { b -> b.copy(entries = b.entries + app.velthar.data.BookEntry(kind = app.velthar.data.BookEntry.DO, day = day, what = tr("Gekocht: ", "Cooked: ") + d.name, minutes = d.minutes)) }
+        inKitchen { k -> k.copy(cooked = (k.cooked + (d.id to day)).entries.sortedBy { it.value }.takeLast(40).associate { it.toPair() }) }; sfx(Sfx.WARMER) }
+    /** The keeper thinks of a dish. What may not be eaten is sorted out by the app, not by the AI. */
+    fun thinkOfDish() = forBook { done ->
+        val b = profile.lifeBook!!; val k = b.kitchen ?: app.velthar.data.Kitchen(); val day = today(); val c = character(b.keeper); val used = if (k.askDay == day) k.asks else 0
+        if (c == null || !anyProviderReady || used >= app.velthar.game.Kitchens.ASKS_PER_DAY) { lifeBookSays = tr("Heute fällt niemandem mehr etwas ein. Die Gerichte oben gehen immer.", "Nobody has another idea today. The dishes above always work."); return@forBook }
+        done { it.copy(kitchen = (it.kitchen ?: k).copy(askDay = day, asks = used + 1)) }
+        var d: app.velthar.data.Dish? = null
+        for (again in 0..1) { d = try { app.velthar.game.Kitchens.dish(stripReasoning(router(Role.MAIN, skipLocal = !localReady).complete(app.velthar.game.Kitchens.cook(c), listOf(ChatMessage("user", app.velthar.game.Kitchens.asked(b, day))), "low", 700)), k) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }; if (d != null) break }
+        // The rules may have changed while the AI was thinking.
+        val dish = d; if (dish != null && app.velthar.game.Kitchens.fits(dish, profile.lifeBook?.kitchen ?: k)) { done { x -> (x.kitchen ?: k).let { now -> x.copy(kitchen = now.copy(own = (listOf(dish) + now.own).take(12))) } }; freshDish = dish.id; sfx(Sfx.PAGE) }
+        else lifeBookSays = tr("Daraus wurde nichts Essbares. Versuch es gleich noch einmal.", "Nothing edible came of it. Try again in a moment.")
+    }
+    var freshDish by mutableStateOf<String?>(null)
+
+    // ---- goals in the life book (game/Goals.kt)
+    fun setGoal(what: String) = forBook { done ->
+        val w = what.trim().replace(Regex("\\s+"), " ").take(160); val b = profile.lifeBook!!; if (w.length < 3) return@forBook
+        val own = app.velthar.game.Goals.answer(w); if (own != null || isSafety(w)) { lifeBookSays = own ?: tr("Pass auf dich auf. Das hier wird kein Ziel zum Abhaken.", "Take care of yourself. This won't become a goal to tick off."); return@forBook }
+        if (b.goals.count { !app.velthar.game.Goals.reached(it) } >= app.velthar.game.Goals.MOST) { lifeBookSays = tr("Sechs Ziele auf einmal reichen. Schließ erst eins ab.", "Six goals at once are enough. Finish one first."); return@forBook }
+        val c = character(b.keeper)
+        val plan = if (c == null || !anyProviderReady) null else try { app.velthar.game.Goals.read(stripReasoning(router(Role.MAIN, skipLocal = !localReady).complete(app.velthar.game.Goals.planner(c), listOf(ChatMessage("user", tr("ZIEL: ", "GOAL: ") + w)), "low", 500))) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        done { it.copy(goals = it.goals + app.velthar.data.Goal(what = w, say = plan?.first.orEmpty(), steps = (plan?.second ?: app.velthar.game.Goals.plain()).map { s -> app.velthar.data.GoalStep(s) }, since = today())) }; sfx(Sfx.PAGE)
+    }
+    private fun inGoal(id: String, f: (app.velthar.data.Goal) -> app.velthar.data.Goal) = book { b -> b.copy(goals = b.goals.map { if (it.id == id) f(it) else it }) }
+    fun tickStep(id: String, i: Int) {
+        val g = profile.lifeBook?.goals?.firstOrNull { it.id == id } ?: return; val was = app.velthar.game.Goals.reached(g); val on = g.steps.getOrNull(i)?.done == 0L
+        inGoal(id) { x -> x.copy(steps = x.steps.mapIndexed { n, s -> if (n == i) s.copy(done = if (on) today() else 0) else s }) }
+        val now = profile.lifeBook?.goals?.firstOrNull { it.id == id } ?: return
+        if (!was && app.velthar.game.Goals.reached(now)) { celebrate("🏁", tr("Geschafft: ${now.what}", "Done: ${now.what}"), Sfx.COIN, big = true); keepMemory("goal:$id", "🏁", now.what.take(40), app.velthar.stickers.Mood.PARTY) } else if (on) sfx(Sfx.WARMER)
+    }
+    fun writeStep(id: String, i: Int, text: String) { val t = text.trim().take(160); inGoal(id) { g -> g.copy(steps = if (t.isEmpty()) g.steps.filterIndexed { n, _ -> n != i } else if (i in g.steps.indices) g.steps.mapIndexed { n, s -> if (n == i) s.copy(text = t) else s } else if (g.steps.size < app.velthar.game.Goals.STEPS) g.steps + app.velthar.data.GoalStep(t) else g.steps) } }
+    fun deleteGoal(id: String) = book { b -> b.copy(goals = b.goals.filter { it.id != id }) }
+
     fun writeLifeChapter(month: java.time.YearMonth) = forBook { done ->
         val m = app.velthar.game.LifeBooks.month(profile.lifeBook!!, month); val c = character(profile.lifeBook!!.keeper); val facts = app.velthar.game.LifeBooks.facts(m); var text: String? = null
         // Made-up numbers have no place in a household book: one more try, then the plain page.
@@ -1777,7 +1835,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.substringBefore(' ')) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.substringBefore(' ')) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t

@@ -141,7 +141,9 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     val towns = Life.MAPS.filter { it.id in worlds || it.id == mapId }
     // Not on every recomposition: each spot plays out the whole cast's day plan.
     val town = remember(now, people, p.chats, p.built, mapId) { vm.homeTown(mapId, now) }
-    val sites = remember(town) { town.sites() + outskirts(town) }
+    val feast = remember(town.map, now) { Life.feast(town.map, now) }; val square = Life.square(town.map).id
+    FeastTune(vm, feast != null)
+    val sites = remember(town, feast) { town.sites().map { if (feast != null && it.id == square) it.copy(feast = true) else it } + outskirts(town) }
     val walker = vm.walker(mapId)
     val roads = remember(town.map) { roadsOf(town.map) }
     var sheet by remember { mutableStateOf<String?>(null) }      // "today" | "build" | "gate" | "pip"
@@ -228,6 +230,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                 if (p.streak >= 2) IconPill(Icons.Default.LocalFireDepartment, "${p.streak}", tr("Tage in Folge – ein verpasster Tag pro Woche zählt nicht", "Days in a row – one missed day a week doesn't count")) { explain = PipTopic.STREAK }
                 explain?.let { PipExplainDialog(it, vm) { explain = null } }
             }
+            if (feast != null) FeastBar(feast, Modifier.padding(horizontal = Gap.page).padding(top = Gap.xs)) { go(Screen.Inside(mapId, square)) }
             // Companions from other worlds have a town of their own.
             if (towns.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 towns.forEach { m ->
@@ -503,6 +506,8 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
         else -> ""
     }
 
+    val feast = Life.feast(town.map, now).takeIf { site == Life.square(town.map).id }; FeastTune(vm, feast != null)
+    if (feast != null) LaunchedEffect(mapId, feast) { vm.keepMemory("feast:home:$mapId:$feast", feast.emoji, feast.title + " · " + town.map.name.substringBefore(" –"), app.velthar.stickers.Mood.COOL) }
     val rest: @Composable () -> Unit = {
         when {
             site == HomeTown.ME -> {
@@ -571,6 +576,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
                 Memories(tr("Zuletzt erlebt", "Lately"), c.lifeLog.takeLast(3).reversed(), where = true)
             }
             place != null -> {
+                feast?.let { f -> FeastTold(f) { go(Screen.Play(vm.playHomeFeast(mapId, f))) } }
                 here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }
                 // Two or more who sit together: sit down with them.
                 val together = remember(now, p.characters, p.chats, site) { vm.gatherings(now).firstOrNull { it.first.id == site } }
@@ -612,7 +618,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
             RoomTown.CHEST -> go(Screen.Bag)
             RoomTown.BOOKS -> go(if (whose != null) Screen.Chronicle(whose) else Screen.Chronicle())
             else -> sheet = true
-        } }, onFigure = { f -> if (f.place == WITH_ME) mate = true else if (f.kind == Figure.Kind.COMPANION) go(Screen.Chat(f.id)) }, more = rest)
+        } }, onFigure = { f -> if (f.place == WITH_ME) mate = true else if (f.kind == Figure.Kind.COMPANION) go(Screen.Chat(f.id)) }, feast = feast != null, more = rest)
     else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück in die Stadt", "Back to town")) }

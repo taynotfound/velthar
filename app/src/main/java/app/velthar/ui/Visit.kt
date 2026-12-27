@@ -180,13 +180,21 @@ private fun soon(d: Destination): String { val day = app.velthar.game.Feast.day(
 
 /** Music that belongs to a feast, as long as you are there. */
 @Composable
-private fun FeastTune(vm: AppViewModel, on: Boolean) { if (on) DisposableEffect(vm.data.settings.music) { vm.scoreScene("menu", app.velthar.ai.Mood.TAVERN); onDispose { vm.scoreScene("menu", vm.menuMood()) } } }
+internal fun FeastTune(vm: AppViewModel, on: Boolean) { if (on) DisposableEffect(vm.data.settings.music) { vm.scoreScene("menu", app.velthar.ai.Mood.TAVERN); onDispose { vm.scoreScene("menu", vm.menuMood()) } } }
 
 @Composable
-private fun FeastBar(f: app.velthar.game.Feast, modifier: Modifier, onClick: () -> Unit) = Surface(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+internal fun FeastBar(f: app.velthar.game.Feast, modifier: Modifier, onClick: () -> Unit) = Surface(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
     Row(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) {
         Text(f.emoji, style = MaterialTheme.typography.titleLarge); Spacer(Modifier.width(Gap.s))
         Text(tr("Heute ist hier ${f.title}!", "It's the ${f.title} here today!"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Text(tr("Mitfeiern", "Join in"), style = MaterialTheme.typography.labelLarge); Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) } }
+
+/** What is celebrated, what people whisper, and the way into the adventure. */
+@Composable
+internal fun FeastTold(f: app.velthar.game.Feast, play: () -> Unit) {
+    Text(f.emoji + " " + f.title, style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.primary); Text(f.about, style = MaterialTheme.typography.bodyLarge)
+    Text(tr("Man erzählt sich: ${f.rumor}.", "Word is: ${f.rumor}."), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
+    Button(play, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Der Sache nachgehen", "Look into it")) }
+}
 
 /** A deleted village (or a link from an older version) leads back instead of to an empty screen. */
 @Composable
@@ -294,9 +302,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s, known).takeIf { it != "🤝" || s === front.firstOrNull { f -> signOf(vm, d, f) == "🤝" } }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter) + listOfNotNull(partnerFigure(vm, d, site, if (vm.streetView) WITH_ME else site))
     val rest: @Composable () -> Unit = {
         if (feast != null) {
-            Text(feast.emoji + " " + feast.title, style = MaterialTheme.typography.titleLargeEmphasized, color = cs.primary); Text(feast.about, style = MaterialTheme.typography.bodyLarge)
-            Text(tr("Man erzählt sich: ${feast.rumor}.", "Word is: ${feast.rumor}."), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
-            Button({ go(Screen.Play(vm.playVisit(d, site, feast = feast))) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Der Sache nachgehen", "Look into it")) }
+            FeastTold(feast) { go(Screen.Play(vm.playVisit(d, site, feast = feast))) }
         }
         d.notesAt(site).forEach { n ->
             Column(Modifier.padding(top = Gap.xs)) {

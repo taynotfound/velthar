@@ -285,6 +285,7 @@ object Life {
     private fun placeFor(c: Character, slot: Long, tz: TimeZone, depth: Int = 0): Place {
         val start = slotStart(slot, tz)
         if (asleep(c, start, tz)) return mapOf(c).home
+        if (celebrates(c, start, tz) != null) return square(mapOf(c))
         val seed = mix(c.id.hashCode().toLong(), slot)
         if (depth < 6 && (seed ushr 7) % 2 == 0L && !asleep(c, start - SLOT_MS, tz)) return placeFor(c, slot - 1, tz, depth + 1)
         val w = weights(c, hourOf(start, tz), weekend(start, tz)).filterValues { it > 0 }
@@ -293,6 +294,16 @@ object Life {
         for ((p, n) in w) { if (r < n) return p; r -= n }
         return mapOf(c).home
     }
+
+    /** Where your own towns celebrate. */
+    fun square(map: LifeMap): Place = map.byId(when (map.id) { CITY.id -> "park"; ASH.id -> "pump"; else -> "market" })
+    /** What your town celebrates at [time]; the same kind of feasts as everywhere else, once a week. */
+    fun feast(map: LifeMap, time: Long = System.currentTimeMillis(), tz: TimeZone = TimeZone.getDefault()): Feast? =
+        Feast.forced ?: if (hourOf(time, tz) !in Feast.HOURS) null else Feast.on("home:" + map.id, map.id, java.time.LocalDate.ofEpochDay(Math.floorDiv(localMs(time, tz), 24 * HOUR)))
+    /** Whoever is awake, off work and in the mood goes there. */
+    private fun celebrates(c: Character, start: Long, tz: TimeZone): Feast? { val h = hourOf(start, tz)
+        if (h in 9..16 && !weekend(start, tz) && jobPlace(c) != null || !Feast.comes(c.id, h)) return null
+        return feast(mapOf(c), start, tz) }
 
     private fun slotOf(time: Long, tz: TimeZone) = Math.floorDiv(localMs(time, tz), SLOT_MS)
     private fun slotStart(slot: Long, tz: TimeZone) = slot * SLOT_MS - tz.getOffset(slot * SLOT_MS)
@@ -306,14 +317,16 @@ object Life {
         var b = slot; while (b - slot < 16 && placeFor(c, b + 1, tz) == p && asleep(c, slotStart(b + 1, tz), tz) == sleeping) b++
         val pick = mix(c.id.hashCode().toLong(), a) ushr 3
         val working = !sleeping && p == jobPlace(c) && hourOf(slotStart(slot, tz), tz) in 9..16 && !weekend(time, tz)
+        val party = if (sleeping || working) null else celebrates(c, slotStart(slot, tz), tz)
         val (de, en) = when {
+            party != null && c.kindOf != Kind.PET -> Feast.deed(party.acts, c.id, hourOf(slotStart(slot, tz), tz))
             sleeping -> "schläft" to "asleep"
             working -> "arbeitet" to "at work"
             c.kindOf == Kind.PET -> PET_ACTIVITIES[pick.mod(PET_ACTIVITIES.size)]
             p.acts.isNotEmpty() -> p.acts[pick.mod(p.acts.size)]
             else -> "ist dort" to "is there"
         }
-        return Whereabouts(p, tr(de, en), de, slotStart(a, tz), slotStart(b + 1, tz), sleeping)
+        return Whereabouts(p, tr(de, en), if (party != null) "$de (heute wird dort gefeiert: ${party.title})" else de, slotStart(a, tz), slotStart(b + 1, tz), sleeping)
     }
     private val PET_ACTIVITIES = listOf("schnüffelt herum" to "sniffing around", "döst in der Sonne" to "dozing in the sun", "jagt etwas Unsichtbares" to "chasing something invisible", "beobachtet alles" to "watching everything")
 

@@ -177,6 +177,19 @@ internal fun TrainingCard(book: LifeBook, today: Long, onOpen: () -> Unit) {
     }
 }
 
+/** The way from the life book to one of its parts. */
+@Composable
+internal fun BookCard(emoji: String, title: String, line: String, onOpen: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth().padding(top = Gap.s), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
+        Row(Modifier.padding(Gap.m), verticalAlignment = Alignment.CenterVertically) {
+            Text(emoji, style = MaterialTheme.typography.titleLarge); Spacer(Modifier.width(Gap.m))
+            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleSmall); Text(line, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        }
+    }
+}
+
 /** In the keeper's chat on a training day. */
 @Composable
 internal fun TrainingAsk(vm: AppViewModel, charId: String, onOpen: () -> Unit) {

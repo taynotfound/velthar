@@ -71,7 +71,7 @@ fun LifeBookScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit, fir
             }
         }
     }, titleIcon = keeper?.let { k -> { CharacterAvatar(k, 38.dp) } }) { pad ->
-        if (book == null || keeper == null || choose) Welcome(vm, Modifier.padding(pad), again = book != null) { choose = false } else Pages(vm, book, first, Modifier.padding(pad), { go(Screen.Training) }) { edit = it }
+        if (book == null || keeper == null || choose) Welcome(vm, Modifier.padding(pad), again = book != null) { choose = false } else Pages(vm, book, first, Modifier.padding(pad), go) { edit = it }
     }
     edit?.let { e -> EntryDialog(e, onSave = { vm.saveLifeEntry(it); edit = null }, onDismiss = { edit = null }) }
     if (wipe) AlertDialog({ wipe = false }, title = { Text(tr("Ganzes Lebensbuch löschen?", "Delete the whole life book?")) },
@@ -108,12 +108,16 @@ private fun Welcome(vm: AppViewModel, modifier: Modifier, again: Boolean, done: 
 }
 
 @Composable
-private fun Pages(vm: AppViewModel, book: LifeBook, first: YearMonth, modifier: Modifier, onTraining: () -> Unit, onEdit: (BookEntry) -> Unit) {
+private fun Pages(vm: AppViewModel, book: LifeBook, first: YearMonth, modifier: Modifier, go: (Screen) -> Unit, onEdit: (BookEntry) -> Unit) {
     val cs = MaterialTheme.colorScheme; var month by remember { mutableStateOf(first) }; val m = remember(book.entries, month) { LifeBooks.month(book, month) }; val today = localDay()
     LazyColumn(modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(bottom = Gap.xxl)) {
         item(key = "note") { NoteLine(vm, onHand = { onEdit(BookEntry(day = today)) }) }
         if (book.drafts.isNotEmpty()) item(key = "drafts") { DraftList(vm, book, onEdit, Modifier.padding(top = Gap.m)) }
-        item(key = "training") { TrainingCard(book, today, onTraining) }
+        item(key = "training") { TrainingCard(book, today) { go(Screen.Training) }
+            val goal = book.goals.firstOrNull { !app.velthar.game.Goals.reached(it) }
+            BookCard("🎯", tr("Ziele", "Goals"), goal?.let { g -> app.velthar.game.Goals.next(g)?.let { tr("Als Nächstes: ", "Next: ") + it.text } ?: g.what } ?: if (book.goals.isEmpty()) tr("Aus einem Wunsch werden kleine Schritte", "A wish becomes small steps") else tr("Alles geschafft!", "All done!")) { go(Screen.Goals) }
+            val open = book.kitchen?.list?.count { !it.done } ?: 0
+            BookCard("🍳", tr("Küche", "Kitchen"), if (book.kitchen == null) tr("Kochen mit dem, was da ist", "Cooking with what is there") else app.velthar.game.Kitchens.ideas(book, today, 1).firstOrNull()?.let { tr("Heute vielleicht: ", "Maybe today: ") + it.name }.orEmpty() + if (open > 0) tr(" · $open auf dem Zettel", " · $open on the list") else "") { go(Screen.Kitchen) } }
         item(key = "month") {
             Row(Modifier.fillMaxWidth().padding(top = Gap.m), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Monat davor", "Previous month")) }

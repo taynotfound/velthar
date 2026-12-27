@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.velthar.AppViewModel
@@ -103,6 +104,19 @@ class ScreenshotTest {
     private fun lit(night: Float, shot: () -> Unit) { forcedNight = night; try { shot() } finally { forcedNight = null } }
 
     @Test fun homeTown() = lit(0f) { screen("40_home_town", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "velthar") } }
+    /** The same screens in third person. The picture itself comes from the graphics chip: with VELTHAR_STREET=folder the frame is written there, and a picture found there is put behind the controls. */
+    private fun street(name: String, night: Float, setup: (AppViewModel) -> Unit = {}, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit) {
+        val dir = System.getenv("VELTHAR_STREET")?.let { java.io.File(it) }; var seen: app.velthar.ui.street.Frame? = null; var town: app.velthar.ui.street.StreetTown? = null
+        val back = dir?.let { java.io.File(it, "$name.png") }?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+        app.velthar.ui.street.streetStandIn = { t, f -> town = t; seen = f ?: seen; back?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds) } }
+        try { lit(night) { screen(name, content) { vm -> setup(vm); vm.updateSettings { it.copy(streetView = true) } } } } finally { app.velthar.ui.street.streetStandIn = null }
+        assertNotNull("nothing was drawn", seen)
+        if (dir != null) app.velthar.ui.street.writeFrame(dir, name, town!!, seen!!, 1080f / 2338f)
+    }
+    @Test fun homeStreet() = street("80_home_street", 0f, { settle(it, "velthar") }) { vm -> HomeScreen(vm, {}) {} }
+    @Test fun villageStreet() = street("81_village_street", 0.45f, { village(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
+    @Test fun cityStreet() = street("82_neonia_street", 1f) { vm -> VisitScreen(vm, "neonia", {}, {}) }
+
     @Test fun homeTownNight() = lit(1f) { screen("41_home_town_night", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "velthar") } }
     @Test fun homeTownCity() = lit(0f) { screen("42_home_town_halvern", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "halvern") } }
     @Test fun homeTownAsh() = lit(0.5f) { screen("43_home_town_aschezeit", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "aschezeit") } }

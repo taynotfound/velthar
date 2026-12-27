@@ -2140,6 +2140,8 @@ ${Prompts.contentRules(profile.filters)}
     private val visitCams = mutableMapOf<String, FloatArray>()
     private val walkers = mutableMapOf<String, app.velthar.ui.Walker>()
     /** Where the player stands in a town, own or visited. */
+    /** Third person, where the phone can draw it (OpenGL ES 3). */
+    val streetView: Boolean get() = data.settings.streetView
     fun walker(id: String) = walkers.getOrPut(id) { app.velthar.ui.Walker() }
     fun visitCam(id: String) = visitCams.getOrPut(id) { floatArrayOf(Float.NaN, 0f, 1f) }
 

@@ -64,6 +64,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Wer kommt mit?** Begleiter entscheiden nach Bindung und Vorlieben, ob sie mitkommen. Unterwegs ruft **„Signal an die Crew“** (Menü ⋮) alle zu dir; ob und wie schnell jeder folgt, entscheidet er selbst.
 - **Vorgenerierte Dörfer** mit Familien, Händlern, Wachen, Geheimnissen und Quests. So hat nicht jeder Händler alles, und der Erzähler vergisst nichts.
 - **Dörfer und Städte zum Besuchen:** Im Rathaus hängt die Karte. Geh in ein Dorf oder die Stadt einer anderen Welt, tritt in die Gebäude und triff Leute, die der Uhrzeit folgen. Umsehen ist gratis und braucht keine KI.
+- **Dritte Person:** Ein Knopf wechselt von der Karte in die Straßen: dieselbe Stadt in 3D, du läufst mit dem Daumen, drehst die Kamera, sprichst Leute an und betrittst Häuser.
 - **Herumlaufen:** Deine Figur geht durch Stadt und Räume, zu Häusern und zu Leuten. Über jeder Story siehst du Ort, Uhrzeit und Wetter als gemalte Szene; auf Wunsch entstehen Bilder besonderer Momente von selbst.
 - **Quests bleiben stabil:** bestehende Ziele werden wortgleich übernommen, nicht jede Runde neu formuliert.
 - **Rückblick** nach einer Pause, Chat in eine Story importieren, Spielstand exportieren, von vorn beginnen.

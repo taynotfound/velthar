@@ -251,7 +251,7 @@ ZUHAUSE (deine Stadt, erster Bildschirm): Die Stadt ist die Oberfläche – zieh
 ${buildingSheet(built)}
 - Bibliothek: Story-Regal, Bücher & Quellen, Lernen (lebendige Lerneinheit im Chat mit einem Begleiter, Sprachabenteuer, kurzes Quiz; neue Wörter bringen Münzen). Eine Sprache lernen geht auch direkt im Chat: einem Begleiter „Bring mir Italienisch bei“ schreiben (auch Englisch, Spanisch, Französisch, Russisch, Japanisch). Werkstatt: Begleiter erschaffen, Bilder & Erinnerungen, Skills. Markt: deine Tasche. Tempel: die Chronik.
 - Rathaus: die Karte zu anderen Orten. Dort ein Dorf oder eine Stadt antippen und hineingehen: Gebäude antippen heißt eintreten, Leute antippen heißt kennenlernen, „Ansprechen“ beginnt eine Szene. Ein Kundschafter findet dort neue Dörfer. Umsehen ist gratis.
-- Laufen: Boden, Haus oder Leute antippen, die Figur geht hin; in fremden Orten auch mit dem Steuerknüppel unten rechts. In Räumen genauso. Szenenbild über einer Story: im Menü (drei Punkte) aus- und einblenden. Bilder von selbst: Einstellungen → KI-Anbieter → Bilder.
+- Laufen: Boden, Haus oder Leute antippen, die Figur geht hin; in fremden Orten auch mit dem Steuerknüppel unten rechts. Dritte Person: Der Knopf mit der gehenden Figur oben rechts führt in 3D durch die Straßen, der Kartenknopf an derselben Stelle zurück. Links laufen, sonst wo wischen dreht die Kamera, zwei Finger zoomen. In Räumen genauso. Szenenbild über einer Story: im Menü (drei Punkte) aus- und einblenden. Bilder von selbst: Einstellungen → KI-Anbieter → Bilder.
 - Stadttor: hinüber nach Velthar, zum Rathaus mit den anderen Dörfern, eine neue Story beginnen.
 - Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
 - Pips Baumhaus: hier, für Fragen.

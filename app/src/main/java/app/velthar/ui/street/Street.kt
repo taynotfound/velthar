@@ -1,0 +1,161 @@
+package app.velthar.ui.street
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import app.velthar.game.Build
+import app.velthar.ui.Figure
+import app.velthar.ui.Look
+import app.velthar.ui.Site
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.tan
+
+/** Someone in the street. [figure] is null for passers-by. */
+class Person(val id: String, var x: Float, var z: Float, var yaw: Float, val figure: Figure?, val cloth: Color, val hair: Color, val skin: Color, val hat: Float, val pet: Boolean, val tall: Float) {
+    var phase = Math.floorMod(id.hashCode(), 100) / 10f; var stride = 0f; val home = yaw
+}
+/** One thing to draw on top of the town: which mesh, where, in which pose and colours. */
+class Piece(val mesh: Int, val model: FloatArray, val anim: FloatArray, val cloth: FloatArray, val hair: FloatArray, val skin: FloatArray)
+/** Everything the graphics chip needs for one picture. Plain numbers, so tests can look at them. */
+class Frame(val uniforms: Map<String, FloatArray>, val pieces: List<Piece>)
+/** A name tag: where on the screen (0..1 from the top left) and how far away. */
+class Tag(val id: String, val x: Float, val y: Float, val far: Float, val alpha: Float)
+
+/** You in the street: walking, the camera behind you, who is near. No Android and no OpenGL in here. */
+internal class Street(val town: StreetTown) {
+    var x = 0f; var z = 0f; var facing = PI.toFloat(); var phase = 0f; var stride = 0f
+    var yaw = 0f; var pitch = 0.24f; var zoom = 6.2f; private var reach = 6.2f
+    var time = 0f
+    var people = listOf<Person>(); private set
+    private val strollers = List(if (town.ways.isEmpty()) 0 else 12) { i -> person("walk$i" + town.world, 0f, 0f, 0f, null) }
+    private var me: Person = person("me", 0f, 0f, 0f, null)
+    private var still = 0f                         // seconds since the camera was last turned by hand
+
+    fun enter(o: Offset, look: Float? = null) { val p = town.push(o); x = p.x; z = p.y; if (look != null) {
+            // Nobody arrives with the camera squeezed against a wall: of the ways to look, the nearest one with room behind you.
+            yaw = (0 until 16).map { look + (if (it % 2 == 0) 1 else -1) * ((it + 1) / 2) * PI.toFloat() / 8 }.let { all -> all.firstOrNull { yaw = it; room() >= zoom * 0.9f } ?: look }
+            facing = yaw + PI.toFloat()
+        }; reach = room() }
+    fun turn(dx: Float, dy: Float) { yaw -= dx; pitch = (pitch + dy).coerceIn(-0.12f, 1.05f); still = 0f }
+
+    /** Who stands where: in front of the door, or round the open place; keeps those who were already there. */
+    fun populate(figures: List<Figure>) {
+        val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
+        people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
+            val s = town.stand(site) ?: return@flatMap emptyList()
+            all.mapIndexed { i, f ->
+                var o: Offset; var look: Float
+                if (s.open && s.site.look != Look.GATE) { val a = 0.5f + i * 2.4f; val r = if (s.site.look == Look.STALLS) 3f else if (s.site.look == Look.FOUNTAIN) 4.4f else 6.9f; o = Offset(s.x + sin(a) * r, s.z + cos(a) * r); look = a + PI.toFloat() * (if (i % 3 == 0) 0f else 1f) }
+                else { val c = cos(s.yaw); val n = sin(s.yaw); val u = (if (i % 2 == 0) 1 else -1) * (0.9f + i / 2 * 1.5f); val v = (i % 3) * 0.8f; o = Offset(s.front.x + c * u + n * v, s.front.y - n * u + c * v); look = s.yaw + (if (i % 2 == 0) -0.9f else 0.9f) }
+                repeat(6) { o = town.push(o, 0.45f); taken.firstOrNull { StreetTown.dist(it, o) < 1f }?.let { t -> val d = o - t; val l = d.getDistance(); o = if (l < 0.05f) o + Offset(1f, 0.4f) else t + d * (1.1f / l) } }; taken += o
+                val was = old[f.id]
+                if (was != null && StreetTown.dist(Offset(was.x, was.z), o) < 3f) person(f.id, was.x, was.z, look, f).also { it.phase = was.phase; it.yaw = was.yaw } else person(f.id, o.x, o.y, look, f)
+            }
+        }
+        me = person("me", x, z, facing, figures.firstOrNull { it.kind == Figure.Kind.ME })
+    }
+
+    /** One step of [dt] seconds. [stick]: right and down are positive, 1 is all the way. */
+    fun step(dt: Float, stick: Offset) {
+        time += dt; still += dt
+        val push = stick.getDistance().coerceAtMost(1f)
+        if (push > 0.1f) {
+            val dx = (cos(yaw) * stick.x + sin(yaw) * stick.y) / push; val dz = (-sin(yaw) * stick.x + cos(yaw) * stick.y) / push
+            val v = if (push > 0.86f) RUN else WALK * (0.4f + push * 0.7f)
+            val to = town.push(crowd(Offset(x + dx * v * dt, z + dz * v * dt))); val went = hypot(to.x - x, to.y - z); x = to.x; z = to.y
+            facing = near(facing, atan2(dx, dz), 11f * dt); phase += went * 2.5f; stride += ((went / dt.coerceAtLeast(1e-3f) / RUN * 1.25f).coerceIn(0f, 1.1f) - stride) * (dt * 9f).coerceAtMost(1f)
+            if (still > 1.2f) yaw -= stick.x * push * dt * 1.0f           // the camera swings round behind you in a curve
+        } else stride += (0f - stride) * (dt * 10f).coerceAtMost(1f)
+        people.forEach { p -> val d = hypot(p.x - x, p.z - z); p.yaw = near(p.yaw, if (d < 4.2f) atan2(x - p.x, z - p.z) else p.home, 4f * dt) }
+        strollers.forEachIndexed { i, p ->
+            val (a, b) = town.ways[(i * 5 + 1) % town.ways.size]; val len = StreetTown.dist(a, b).coerceAtLeast(1f); val v = 1.15f + i % 3 * 0.2f
+            val q = (time * v / len + i * 0.37f) % 2f; val f = if (q < 1f) q else 2f - q; val s = if (q < 1f) 1f else -1f; val u = (b - a) / len
+            var o = a + (b - a) * f + Offset(-u.y, u.x) * (s * 1.1f)
+            if (hypot(o.x - x, o.y - z) < 0.9f) { val dd = o - Offset(x, z); o = Offset(x, z) + dd * (0.9f / dd.getDistance().coerceAtLeast(0.05f)) }
+            o = town.push(o, 0.4f); p.x = o.x; p.z = o.y; p.yaw = near(p.yaw, atan2(u.x * s, u.y * s), 5f * dt); p.phase += v * dt * 3.1f; p.stride = 0.5f
+        }
+        val free = room(); reach = if (free < reach) free else (reach + (free - reach) * (dt * 3.5f).coerceAtMost(1f))
+    }
+    private fun crowd(o: Offset): Offset { var p = o; people.forEach { val d = hypot(p.x - it.x, p.y - it.z); if (d < 0.62f && d > 1e-3f) p = Offset(it.x + (p.x - it.x) / d * 0.62f, it.z + (p.y - it.z) / d * 0.62f) }; return p }
+    private fun near(from: Float, to: Float, most: Float): Float { var d = (to - from) % Mesh.TAU; if (d > PI) d -= Mesh.TAU; if (d < -PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
+
+    private fun eyeAt(r: Float) = floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
+    /** How far back the camera can stand before a wall is in the way. */
+    private fun room(): Float { var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) }) return r; r += 0.2f }; return zoom }
+
+    /** The one you could speak to, or the place you could enter. */
+    fun nearPerson(): Figure? = people.filter { it.figure != null }.map { it to hypot(it.x - x, it.z - z) }.filter { it.second < 2.7f }.minByOrNull { it.second }?.first?.figure
+    fun nearSite(): Site? = town.stands.filter { it.site.name.isNotBlank() }.map { it to (if (it.open) (StreetTown.dist(Offset(it.x, it.z), Offset(x, z)) - 5.2f).coerceAtLeast(0f) + 1f else StreetTown.dist(it.front, Offset(x, z))) }.filter { it.second < 3.6f }.minByOrNull { it.second }?.first?.site
+
+    /** Your place on the map, in its dp; the other way round for [enter]. */
+    fun onMap() = Offset((x + StreetTown.HX) * StreetTown.M, (z + StreetTown.HZ) * StreetTown.M)
+
+    private var vp = FloatArray(16); private var eye = FloatArray(3)
+    /** Everything for one picture. [t]: 0 day … 1 night, as on the map. */
+    fun frame(aspect: Float, t: Float): Frame {
+        val fov = if (aspect < 1f) 1.12f else 0.95f; eye = eyeAt(reach); val e = eye; val cx = x + cos(yaw) * SHOULDER; val cz = z - sin(yaw) * SHOULDER
+        val view = M4.lookAt(e[0], e[1], e[2], cx - sin(yaw) * 0.01f, 1.62f, cz - cos(yaw) * 0.01f); vp = M4.mul(M4.perspective(fov, aspect, 0.18f, 720f), view)
+        val low = (1f - abs(t - 0.45f) / 0.45f).coerceIn(0f, 1f)          // how much of an evening it is
+        val sun = if (t < 0.78f) unit(-0.62f, 0.95f - 0.72f * (t / 0.78f), 0.55f) else unit(0.5f, 0.62f, 0.35f)
+        fun rgb(day: Long, eve: Long, night: Long): FloatArray { val a = if (t < 0.5f) lerp(Color(day), Color(eve), (t * 2.4f).coerceAtMost(1f)) else lerp(Color(eve), Color(night), ((t - 0.5f) * 2.6f).coerceAtMost(1f)); return FloatArray(3) { i -> Math.pow((if (i == 0) a.red else if (i == 1) a.green else a.blue).toDouble(), 2.2).toFloat() } }
+        fun times(c: FloatArray, k: Float) = FloatArray(3) { c[it] * k }
+        val sunCol = times(rgb(0xFFFFF1D6, 0xFFFFB070, 0xFF8FA9E8), if (t < 0.78f) 1.95f * (1f - 0.5f * (t / 0.78f)) else 0.34f)
+        // The shadow map covers what lies in front of you; it moves in whole texels so that edges do not crawl.
+        val mid = floatArrayOf(x - sin(yaw) * 20f, 0f, z - cos(yaw) * 20f); val lv = M4.lookAt(mid[0] + sun[0] * 120f, sun[1] * 120f, mid[2] + sun[2] * 120f, mid[0], 0f, mid[2]); val texel = 2f * SHADOW / 2048f
+        lv[12] = Math.round(lv[12] / texel) * texel; lv[13] = Math.round(lv[13] / texel) * texel
+        val spot = Offset(x - sin(yaw) * 6f, z - cos(yaw) * 6f); val lit = town.lamps.map { it to hypot(it.x - spot.x, it.z - spot.y) }.sortedBy { it.second }.take(Shaders.LAMPS + 1); val last = lit.getOrNull(Shaders.LAMPS)?.second ?: 60f
+        val pos = FloatArray(Shaders.LAMPS * 4); val col = FloatArray(Shaders.LAMPS * 3); val on = ((t - 0.12f) / 0.5f).coerceIn(0f, 1f)
+        lit.take(Shaders.LAMPS).forEachIndexed { i, (l, d) -> pos[i * 4] = l.x; pos[i * 4 + 1] = l.y; pos[i * 4 + 2] = l.z; pos[i * 4 + 3] = l.reach; val k = on * 2.3f * ((last - d) / 5f).coerceIn(0f, 1f); col[i * 3] = l.color.red * l.color.red * k; col[i * 3 + 1] = l.color.green * l.color.green * k; col[i * 3 + 2] = l.color.blue * l.color.blue * k }
+        val f = floatArrayOf(-view[2], -view[6], -view[10]); val far = tan(fov / 2)
+        val u = mapOf(
+            "uVP" to vp, "uLightVP" to M4.mul(M4.ortho(SHADOW, 10f, 260f), lv), "uEye" to e, "uTime" to floatArrayOf(time), "uNight" to floatArrayOf(t), "uFog" to floatArrayOf(if (town.world == "aschezeit") 0.0085f else 0.0031f + 0.0012f * low),
+            "uSunDir" to sun, "uSunCol" to sunCol, "uZenith" to rgb(0xFF2F78CC, 0xFF5B6FA8, 0xFF131C3A), "uHorizon" to rgb(0xFFB9DAF0, 0xFFF3B48A, 0xFF2C3A62),
+            "uAmbient" to times(rgb(0xFFB9D2EE, 0xFFB9A8C4, 0xFF5B72B0), 0.56f), "uBounce" to times(rgb(0xFFA89C80, 0xFF9A7F70, 0xFF3A4468), 0.42f),
+            "uRight" to floatArrayOf(view[0], view[4], view[8], far * aspect), "uUp" to floatArrayOf(view[1], view[5], view[9], far), "uFront" to floatArrayOf(f[0], f[1], f[2], 0f), "uLampPos" to pos, "uLampCol" to col)
+        val pieces = buildList {
+            me.x = x; me.z = z; me.yaw = facing; me.phase = phase; me.stride = stride; if (reach > 1.7f) add(piece(me))
+            (people + strollers).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f) 0f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { add(piece(it)) }
+            town.mills.forEach { m -> add(Piece(SAILS, M4.place(m[0], m[1], m[2], m[3], 1f, time * 0.5f), FloatArray(4), WHITE, WHITE, WHITE)) }
+        }
+        return Frame(u, pieces)
+    }
+    private fun piece(p: Person) = Piece(if (p.pet) PET else PERSON, M4.place(p.x, 0.06f, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 1f, p.hat), arr(p.cloth), arr(p.hair), arr(p.skin))
+
+    /** Name tags for the last [frame]: people near by, and the places you can see. */
+    fun tags(): List<Tag> = buildList {
+        fun tag(id: String, px: Float, py: Float, pz: Float, most: Float, own: Solid?) {
+            val d = hypot(px - x, pz - z); if (d > most) return; val c = M4.apply(vp, px, py, pz); if (c[3] < 0.4f) return; val sx = c[0] / c[3] * 0.5f + 0.5f; val sy = 0.5f - c[1] / c[3] * 0.5f; if (sx < -0.05f || sx > 1.05f || sy < 0.04f || sy > 1f) return
+            // Hidden behind a house?
+            val n = (d / 0.8f).toInt().coerceIn(2, 60); for (i in 1 until n) { val q = i / n.toFloat(); val qx = eye[0] + (px - eye[0]) * q; val qz = eye[2] + (pz - eye[2]) * q; val qy = eye[1] + (py - eye[1]) * q; if (town.solids.any { it !== own && it.h > qy + 0.2f && it.h > 1.5f && it.holds(qx, qz, 0f) && !(own != null && it.holds(own.x, own.z, 0f)) }) return }
+            add(Tag(id, sx, sy, d, ((most - d) / (most * 0.25f)).coerceIn(0f, 1f)))
+        }
+        people.forEach { p -> if (p.figure != null) tag(p.id, p.x, if (p.pet) 1.35f else 2.12f * p.tall, p.z, 15f, null) }
+        town.stands.forEach { s -> if (s.site.name.isNotBlank()) { val dx = if (s.open) 0f else sin(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val dz = if (s.open) 0f else cos(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val own = Solid(s.x, s.z, sizeOf(s.site.look)[0] / 2 + 0.2f, sizeOf(s.site.look)[1] / 2 + 0.2f, s.yaw, 0f); tag("@" + s.site.id, s.x + dx, if (s.open) 4f else 3.5f, s.z + dz, if (s.site.look.wide) 48f else 26f, if (s.open) null else own) } }
+    }
+
+    private fun person(id: String, px: Float, pz: Float, look: Float, f: Figure?): Person {
+        val h = Math.floorMod((f?.id ?: id).hashCode() * 31 + 7, 9973); val own = f != null && f.kind != Figure.Kind.FOLK
+        val cloth = if (id == "me") Color(0xFFE0A84A) else if (own) Color.hsv(Math.floorMod(f!!.id.hashCode(), 360).toFloat(), 0.5f, 0.68f) else CLOTHS[h % CLOTHS.size]
+        val pet = f?.pet == true
+        return Person(id, px, pz, look, f, if (pet) FUR[h % FUR.size] else cloth, if (id == "me") HAIRS[1] else HAIRS[h / 7 % HAIRS.size], if (pet) lerp(FUR[h % FUR.size], Color.White, 0.35f) else SKINS[h / 3 % SKINS.size], if (pet) 9f else if (id == "me") 0f else if (f?.place == "gate" && !own) 3f else listOf(0f, 4f, 0f, 2f, 1f, 4f)[h / 11 % 6], pet, if (pet) 1f else 0.94f + h % 13 * 0.01f)
+    }
+
+    companion object {
+        const val PERSON = 1; const val PET = 2; const val SAILS = 3
+        const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f
+        private val WHITE = floatArrayOf(1f, 1f, 1f)
+        private fun arr(c: Color) = floatArrayOf(c.red, c.green, c.blue)
+        private fun unit(a: Float, b: Float, c: Float): FloatArray { val l = kotlin.math.sqrt(a * a + b * b + c * c); return floatArrayOf(a / l, b / l, c / l) }
+        private val CLOTHS = listOf(0xFF8C7458, 0xFF6F7D5E, 0xFF7A6A80, 0xFF8A5F52, 0xFF5F7686, 0xFF9A8450).map { Color(it) }
+        private val HAIRS = listOf(0xFF2B211C, 0xFF5A3A22, 0xFF8A5A2E, 0xFFC79A55, 0xFF7A2F1E, 0xFFB9B4AC, 0xFF3A3438).map { Color(it) }
+        private val SKINS = listOf(0xFFF0CDB0, 0xFFE3B48F, 0xFFC68E66, 0xFF9A6644, 0xFF6E452E).map { Color(it) }
+        private val FUR = listOf(0xFFC98A4B, 0xFF5B4A40, 0xFFD9CDBB, 0xFF8A8580).map { Color(it) }
+        fun toStreet(map: Offset) = Offset(map.x / StreetTown.M - StreetTown.HX, map.y / StreetTown.M - StreetTown.HZ)
+        val SIZE = Offset(Build.W, Build.H)
+    }
+}

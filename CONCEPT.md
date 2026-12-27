@@ -331,6 +331,16 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 - **Bilder von selbst:** An einem neuen Ort oder nach einer Weile malt das Bildmodell ungefragt ein Bild und legt es zu der Nachricht, die es zeigt. Standard „Wenn gratis“: nie mit bezahltem Guthaben. In Carmesin gar nicht. Fehler bleiben still.
 - **Leistung:** Die Stadt wird einmal im Hintergrund gemalt und als Bild behalten; nur was lebt (Rauch, Mühle, Passanten, Vögel, Wolken) wird laufend gezeichnet.
 
+## 4f. Durch die Straßen: dritte Person (27.12.2026) ✅
+**Ein Satz:** Dieselbe Stadt, aber man läuft selbst hindurch.
+
+- **Zwei Ansichten, ein Knopf:** Oben rechts schaltet man zwischen der Karte von oben und der Straße um; die Wahl bleibt gespeichert. Man steht danach am selben Ort. Gilt für die eigene Stadt, Dörfer und Städte.
+- **Steuerung:** Daumen links läuft (ganz ausgelenkt: rennen), jeder andere Finger dreht die Kamera, zwei Finger holen sie näher. Wer nahe steht, bekommt einen Knopf zum Reden, wer vor einer Tür steht, einen zum Eintreten. Namensschilder kann man antippen.
+- **Kein zweiter Plan:** `ui/street/StreetTown.kt` baut die Stadt in 3D aus denselben Häusern, Straßen und Leuten wie die Karte (1 m = 6 dp). Häuser rücken neben die Straße und schauen auf sie. Tageszeit und Lichter wie auf der Karte.
+- **Technik:** OpenGL ES 3 auf dem Handy, keine Modelle zum Herunterladen, kein Server. `Street.kt` (Laufen, Wände, Kamera, was zu zeichnen ist) kommt ohne Android aus und ist getestet; `StreetScreen.kt` zeichnet nur. Kann ein Handy das nicht, sagt die App es und führt zurück zur Karte.
+- **Bilder ohne Handy prüfen:** Mit `VELTHAR_STREET=<Ordner>` schreiben `StreetTest` und `ScreenshotTest` Stadt, Shader und Kamera heraus; ein Browser mit WebGL 2 zeichnet daraus dasselbe Bild.
+- **Noch nicht:** Häuser von innen in 3D (hinter der Tür kommt der gemalte Raum), Velthar selbst, Wetter und Jahreszeiten.
+
 ---
 
 ## 5. Ideen aus den ursprünglichen Notizen – noch offen

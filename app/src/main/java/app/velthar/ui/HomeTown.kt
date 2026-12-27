@@ -161,23 +161,25 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     val waiting = (if (vm.anyProviderReady) 0 else 1) + (if (p.lastGift.isNotBlank()) 1 else 0) + (if (p.awayNews.isNotBlank()) 1 else 0) + (if (vm.dailyQuestionsPending) 1 else 0) +
         (if (p.talks.any { !it.seen && now - it.time < 3 * 86_400_000L }) 1 else 0) + gatherings.coerceAtMost(2)
 
-    val sel = town.residents.indexOfFirst { it.id == picked }
+    val street = vm.streetView
+    val sel = if (street) -1 else town.residents.indexOfFirst { it.id == picked }
     Box(Modifier.fillMaxSize()) {
         key(mapId) {
             // What lies over the town (header above; buttons, residents and the picked one's card below) must never hide a building for good.
-            PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y), Modifier.fillMaxSize(), jump,
+            val onSite = { s: Site ->
+                when (s.id) {
+                    HomeTown.LOT -> sheet = "build"
+                    HomeTown.PIP -> sheet = "pip"
+                    // Your town's gate: the road to Velthar, where the other players are, or out into a story.
+                    "gate", "caravan" -> sheet = "gate"
+                    else -> go(Screen.Inside(mapId, s.id))
+                }
+            }
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, mapId, walker, null, Modifier.fillMaxSize(), onSite) { f -> go(Screen.Chat(f.id)) }
+            else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y), Modifier.fillMaxSize(), jump,
                 top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), mapId, picked, framed = false, scale = 1.3f, walker = walker, longest = 1.1f,   // this town is also the menu: never a long way
-
-                    onSite = { s ->
-                        when (s.id) {
-                            HomeTown.LOT -> sheet = "build"
-                            HomeTown.PIP -> sheet = "pip"
-                            // Your town's gate: the road to Velthar, where the other players are, or out into a story.
-                            "gate", "caravan" -> sheet = "gate"
-                            else -> go(Screen.Inside(mapId, s.id))
-                        }
-                    },
+                    onSite = onSite,
                     onFigure = { f -> if (f.kind == Figure.Kind.ME) go(Screen.Inside(mapId, HomeTown.ME)) else picked = f.id.takeIf { it != picked } })
             }
         }
@@ -200,6 +202,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                         else -> tr("$out unterwegs in der Stadt", "$out out in town")
                     }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                ViewSwitch(vm); Spacer(Modifier.width(Gap.s))
                 // Profile (player, preferences, saves, settings) is one tap away behind your own face; your house holds the same doors.
                 Box(Modifier.size(48.dp).clip(CircleShape).border(1.5.dp, cs.primary.copy(alpha = 0.7f), CircleShape)
                     .clickable(onClickLabel = tr("Profil öffnen", "Open profile")) { go(Screen.Profile) }, contentAlignment = Alignment.Center) {
@@ -225,7 +228,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
         }
 
         // ---- below the town: the one you picked, building and "Today", everyone who lives here
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
+        if (!street) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
             verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (sel >= 0) Picked(town.spots[sel], onVisit = { go(Screen.Inside(mapId, town.siteOf(sel))) }, onTalk = { go(Screen.Chat(town.residents[sel].id)) })
             else if (town.residents.isEmpty()) Surface(onClick = { sheet = "build" }, modifier = Modifier.fillMaxWidth().padding(horizontal = Gap.page), shape = MaterialTheme.shapes.large, color = cs.surface,

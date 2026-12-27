@@ -153,13 +153,16 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     val walker = vm.walker(d.id)
     val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you"))
     val running = vm.visitOf(d)
+    val street = vm.streetView
     Box(Modifier.fillMaxSize()) {
         key(d.id) {
             val gate = d.plan.byId("gate")
-            PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
+            val onSite = { it: Site -> go(Screen.VisitInside(d.id, it.id)) }; val onFigure = { it: Figure -> if (it.kind != Figure.Kind.ME) meet = it.id }
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, d.id, walker, wallsOf(d), Modifier.fillMaxSize(), onSite, onFigure)
+            else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f, walker = walker, greet = true, walls = wallsOf(d),
 
-                    onSite = { go(Screen.VisitInside(d.id, it.id)) }, onFigure = { if (it.kind != Figure.Kind.ME) meet = it.id })
+                    onSite = onSite, onFigure = onFigure)
             }
         }
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent)))
@@ -167,16 +170,17 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
             Column(Modifier.weight(1f)) {
                 Text(d.name, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(Life.clock(now) + " · " + d.about, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(Life.clock(now) + " · " + d.about, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = if (street) 1 else 2, overflow = TextOverflow.Ellipsis)
             }
+            ViewSwitch(vm)
         }
         // Whoever or whatever you stand next to: one button to go in or say hello.
         val near by remember(sites, stays) { derivedStateOf { walker.at?.takeIf { !walker.moving || walker.stick != Offset.Zero }?.let { at ->
             sites.filter { it.name.isNotBlank() }.map { it to Walker.dist(at, Offset(it.x * Build.W, it.y * Build.H + 22f)) }.minByOrNull { it.second }?.takeIf { it.second < 85f }?.first } } }
-        WalkStick(walker, Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = if (running != null) 150.dp else 92.dp))
-        near?.let { n -> Button({ go(Screen.VisitInside(d.id, n.id)) }, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = if (running != null) 150.dp else 92.dp).widthIn(max = 220.dp).heightIn(min = 52.dp)) {
+        if (!street) WalkStick(walker, Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = if (running != null) 150.dp else 92.dp))
+        if (!street) near?.let { n -> Button({ go(Screen.VisitInside(d.id, n.id)) }, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = if (running != null) 150.dp else 92.dp).widthIn(max = 220.dp).heightIn(min = 52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
+        if (!street) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
             verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (running != null) FilledTonalButton({ go(Screen.Play(running.id)) }, Modifier.padding(horizontal = Gap.page).heightIn(min = 48.dp)) {
                 Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Deine Szene hier weiterspielen", "Continue your scene here"))
@@ -290,5 +294,14 @@ internal fun Meet(s: Stay, onTalk: () -> Unit) {
         if (who.talk) Button(onTalk, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else tr("Ansprechen", "Talk to them"))
         }
+    }
+}
+
+/** From above, or in the middle of it. */
+@Composable
+internal fun ViewSwitch(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val on = vm.streetView
+    FilledTonalIconButton({ vm.updateSettings { it.copy(streetView = !on) } }, modifier.size(48.dp)) {
+        Icon(if (on) Icons.Default.Map else Icons.Default.DirectionsWalk, if (on) tr("Karte von oben", "Map from above") else tr("Selbst durch die Straßen gehen", "Walk the streets yourself"))
     }
 }

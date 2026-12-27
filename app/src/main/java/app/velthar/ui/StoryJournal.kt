@@ -32,12 +32,12 @@ import app.velthar.data.*
 
 /** What you would have written down on the way: where you are, how far the story is, what is still open, who stands how to you. */
 @Composable
-internal fun JournalSheet(vm: AppViewModel, s: Story, onDismiss: () -> Unit, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onBag: () -> Unit) =
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) { StoryJournal(vm, s, talk, onFollow, onBag) }
+internal fun JournalSheet(vm: AppViewModel, s: Story, onDismiss: () -> Unit, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onAside: ((String) -> Unit)? = null, onBag: () -> Unit) =
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) { StoryJournal(vm, s, talk, onFollow, onAside, onBag) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onBag: () -> Unit) {
+internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onAside: ((String) -> Unit)? = null, onBag: () -> Unit) {
     val st = s.state; val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
     val v = remember(st.location, st.time, st.weather) { viewOf(s) }; val with = s.companionIds.mapNotNull { vm.character(it) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -67,7 +67,8 @@ internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, on
             if (with.isNotEmpty()) Part(tr("Mit dir unterwegs", "Travelling with you")) { with.forEach { c -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CharacterAvatar(c, 44.dp); Column(Modifier.weight(1f).padding(start = Gap.m)) { Text(c.name, style = type.titleSmall)
                     val has = listOfNotNull(c.petOf?.let { tr("mit ${it.name}", "with ${it.name}") + (if (it.species.isNotBlank()) " (${it.species})" else "") }, c.items.takeIf { it.isNotEmpty() }?.joinToString { itemLabel(it) }, tr("tot", "dead").takeIf { c.dead }).joinToString(" · ")
-                    if (has.isNotEmpty()) Text(has, style = type.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) } } } }
+                    if (has.isNotEmpty()) Text(has, style = type.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                if (onAside != null && !c.dead) FilledTonalIconButton({ onAside(c.id) }, Modifier.size(48.dp)) { Icon(Icons.Default.Hearing, tr("${shortName(c)} beiseite nehmen", "Take ${shortName(c)} aside")) } } } }
             MetPeople(vm, s, 12, talk)
             if (st.reputation.isNotEmpty()) Part(tr("Dein Ruf", "Your standing")) { st.reputation.forEach { (n, r) -> Standing(n, r) } }
             if (st.factions.isNotEmpty()) Part(tr("Was sich zusammenbraut", "What is brewing")) { st.factions.forEach { (n, d) -> Brewing(n, d) } }

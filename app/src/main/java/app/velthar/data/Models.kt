@@ -305,8 +305,13 @@ data class Story(
     val ending: Ending? = null,                        // the last page, once the adventure is over (game/Endings.kt)
     val ended: Boolean = false,                        // it was closed once already: coins and keepsake only come the first time
     val turn: Turn? = null,                            // what the last turn changed, so it can be taken back (game/Retell.kt)
+    val asides: List<Aside> = emptyList(),             // quiet words with a companion between two turns (game/Asides.kt)
     val laid: List<Laid> = emptyList(),                // throws of moves that were taken back: the same move gets the same throw
 )
+
+/** Whispered with companion [who] when the story was [at] messages long: what you said, and what they said back. */
+@Serializable
+data class Aside(val who: String = "", val asked: String = "", val told: String = "", val at: Int = 0, val time: Long = System.currentTimeMillis())
 
 /** The last turn of a story and how things stood before it. */
 @Serializable

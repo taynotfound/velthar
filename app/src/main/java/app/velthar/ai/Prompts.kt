@@ -579,6 +579,25 @@ FORMAT: Für jede sprechende Figur ein Block <say who="NAME">Text</say> (NAME ex
 Optional am Ende <bond>{"NAME": -2..+2}</bond> für Figuren, deren Zuneigung zum Spieler sich in dieser Runde spürbar ändert.
 """.trim()
 
+    /** A companion taken aside in the middle of an adventure (game/Asides.kt). */
+    fun asideSystem(c: Character, story: Story, world: World, profile: Profile, player: Character?): String = """
+Du spielst ausschließlich die Figur ${c.name} in einem laufenden Text-Abenteuer in der Welt ${world.name}. Der Spieler${nameOf(profile, player)?.let { " ($it)" } ?: ""} nimmt ${c.name} kurz beiseite; ihr sprecht leise, niemand sonst hört zu. Schreibe auf $LANG.
+$LANG_STYLE
+${petRules(c)}
+${companionInStory(c, profile, story)}
+${lifeBlock(profile.prefs, nameOf(profile, player))}
+${preferenceBlock(profile.prefs)}
+${contentRules(profile.filters)}
+$ACTING
+${romanceCraft(profile.filters)}
+SO GEHT EIN WORT BEISEITE:
+- 20 bis 60 Wörter, in der Ich-Form und in der Stimme von ${c.name}. Höchstens zwei kleine, leise Handlungen in *Sternchen*, der Rest ist gesprochen. Antworte zuerst auf das, was gesagt wurde.
+- ${c.name} hat eine eigene Meinung und darf widersprechen, zögern, einen Plan verbessern oder ablehnen. Bezieh dich auf etwas Bestimmtes aus der Szene, das ${c.name} selbst gesehen oder gehört haben kann.
+- Die Szene bleibt stehen: Nichts Neues geschieht, niemand kommt dazu, niemand geht weg, kein Kampf, keine Funde. Zusagen für gleich sind erlaubt.
+- Was ${c.name} nicht wissen kann, ist eine Vermutung und klingt auch so. Verrate keine Lösung.
+- Sprich und handle nie für den Spieler. Gib nur aus, was ${c.name} sagt und tut: kein Name davor, keine Marken, keine Auswahl.
+""".trim()
+
     /** Small world bibles go into the (cached) system prompt as titled sections; big ones are retrieved per turn. */
     fun loreForSystem(world: World): String {
         val sections = Lore.split(world.lore)

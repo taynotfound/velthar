@@ -2323,7 +2323,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + another + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + another + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
@@ -2466,6 +2466,21 @@ ${Prompts.contentRules(profile.filters)}
                 app.velthar.game.Met.Read.Unreadable -> error = tr("$name ließ nichts von sich hören. Versuch es gleich noch einmal.", "$name didn't get back to you. Try again in a moment.")
             }
         } finally { if (!there) giveBack(1) } }
+    }
+    /** A quiet word with a companion while the scene waits. One message; it comes back if they said nothing. */
+    fun whisper(storyId: String, charId: String, text: String) {
+        val a = app.velthar.game.Asides; val s = story(storyId) ?: return; val c = a.mates(s, profile).firstOrNull { it.id == charId } ?: return; val key = a.key(storyId, charId); val safe = isSafety(text)
+        if (text.isBlank() || !a.may(s, profile) || isWaiting(key) || isWaiting("story:$storyId") || !(safe || spendMessage())) return
+        sfx(Sfx.SEND)
+        aiLaunch(tr("${shortName(c)} beugt sich zu dir …", "${shortName(c)} leans in …"), key = key) { var there = false; try {
+            val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val talk = Prompts.plainStops(a.talk(s, c, text), profile.filters.safeword)
+            val sys = Prompts.asideSystem(c, s, world, profile, playerCharacter); val dyn = a.scene(s) + Prompts.safetyNote(text, profile.filters.safeword); var told = ""
+            for (again in 0..1) { told = a.clean(stripReasoning(router(Role.MAIN, story = true).complete(sys, talk, "low", 900, dyn)), c); if (!outOfCharacter(told)) break; told = "" }
+            noteProvider(); val cur = story(storyId) ?: return@aiLaunch
+            if (told.isBlank()) { error = tr("${shortName(c)} hat dich nicht gehört. Versuch es noch einmal.", "${shortName(c)} didn't hear you. Try again."); return@aiLaunch }
+            there = true; saveStory(a.added(cur, Aside(charId, text, told, s.messages.size))); notifyReply(shortName(c), told, storyId = storyId); sfx(Sfx.RECEIVE)
+            if (data.settings.autoRead) speak(c, told, auto = true)
+        } finally { if (!there && !safe) giveBack(1) } }
     }
     /** What was searched for last, and the found place a chat or an adventure should open at. */
     var lastFind = ""

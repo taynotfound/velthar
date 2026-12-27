@@ -96,6 +96,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }; var follow by remember { mutableStateOf<String?>(null) }
+    var aside by remember { mutableStateOf<String?>(null) }   // whom you take aside; "" = whoever is first
+    val asides = remember(s.asides, s.messages) { s.asides.groupBy { s.messages.getOrNull(it.at - 1) } }
     var held by remember { mutableStateOf<ChatMessage?>(null) }   // a page under the finger
     val clipboard = LocalClipboardManager.current
     val ctx = androidx.compose.ui.platform.LocalContext.current; val book = { f: java.io.File -> BookPrint.share(ctx, f) }
@@ -166,7 +168,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
             if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
             if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
-            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }) { it, check ->
+            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null) { it, check ->
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it, check = check)
             }
         }
@@ -181,7 +183,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } } }
+                    items(visible) { m -> Column { Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } }
+                        asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }
@@ -190,8 +193,10 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     }
     held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }) }
     ShareWhenDone(vm)
+    aside?.let { who -> AsideSheet(vm, s, who) { aside = null } }
     if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },
-        onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null) { showState = false; showBag = true }
+        onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null,
+        onAside = if (app.velthar.game.Asides.may(s, vm.profile) && !vm.isWaiting("story:$id")) ({ showState = false; aside = it }) else null) { showState = false; showBag = true }
     if (showBag) {
         val comps = s.companionIds.mapNotNull { vm.character(it) }
         InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes)) +
@@ -235,7 +240,7 @@ private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = F
  * While writing, the cards fold away so the keyboard has room.
  */
 @Composable
-fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, act: (String, Checks.Check?) -> Unit) {
+fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onAside: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit) {
     var writing by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
     // Something picked up elsewhere (an open thread in the journal) lands here as a draft, behind what is already written.
@@ -265,8 +270,11 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                 if (options.isEmpty()) FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
                     Text(tr("Weiter", "Continue"))
                 }
-                if (freeText) OutlinedButton({ drafted = null; writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
-                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Selbst schreiben", "Write it yourself"))
+                if (freeText) OutlinedButton({ drafted = null; writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Selbst schreiben", "Write it yourself"), maxLines = 1)
+                }
+                if (onAside != null) OutlinedButton(onAside, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite nehmen", "Take aside"), maxLines = 1)
                 }
             }
         } else {

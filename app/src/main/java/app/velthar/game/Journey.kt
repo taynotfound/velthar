@@ -23,6 +23,11 @@ object Journey {
     /** For the narrator: what the places of this tale are called, so that coming back means the same name again. */
     fun known(s: Story): String = of(s).stops.takeLast(8).takeIf { it.isNotEmpty() }?.joinToString("; ", " | BEKANNTE ORTE (seid ihr dort oder kehrt ihr dorthin zurück, schreibe location wortgleich so; ein neuer Ort bekommt einen neuen Namen): ") { it.where.place }.orEmpty()
 
+    /** For the narrator: the clock has stood still for some pages, so this turn it has to move on. */
+    fun clock(s: Story): String { val now = s.state.time.trim(); if (now.isEmpty()) return " | UHR: Noch keine Zeit bekannt – setze in <state> \"time\" (z. B. \"Tag 1, 21:40\")."
+        val still = s.messages.filter { it.role == "assistant" && it.place != null }.takeLastWhile { it.place?.time?.trim() == now }.size
+        return if (still < 2) "" else " | UHR: steht seit $still Runden auf »$now«. Seitdem ist Zeit vergangen (ein Gespräch dauert Minuten, eine Suche oder ein Weg länger): setze in <state> eine passende spätere \"time\" im selben Format." }
+
     fun of(s: Story): Road { val stops = mutableListOf<Stop>(); val steps = mutableListOf<Pair<Int, Int>>(); var at = -1
         s.messages.forEachIndexed { i, m -> val w = m.place?.takeIf { it.place.isNotBlank() } ?: return@forEachIndexed
             var k = stops.indexOfFirst { same(it.where, w) }; if (k < 0) { stops += Stop(w, i); k = stops.lastIndex }

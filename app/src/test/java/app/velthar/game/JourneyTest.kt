@@ -13,5 +13,7 @@ class JourneyTest {
     @Test fun aHeadingOnlyWhereThePlaceIsNew() { val s = told("Taverne", "Taverne", "Hafen, Pier 3", "Hafen", "Taverne"); assertEquals(listOf("Hafen, Pier 3", "Taverne"), s.messages.mapNotNull { Journey.arrivals(s)[it]?.place }) }
     @Test fun aLongWayKeepsItsEndAndWhereYouAre() { val r = Journey.last(Journey.of(told(*(1..20).map { "Ort $it" }.toTypedArray(), "Ort 2")), 12)
         assertEquals(12, r.stops.size); assertEquals("Ort 2", r.stops[r.now].where.place); assertEquals("Ort 20", r.stops.last().where.place); assertTrue(r.steps.all { it.first in r.stops.indices && it.second in r.stops.indices }) }
+    @Test fun aClockThatStandsStillIsNudged() { val at = { t: String -> ChatMessage("assistant", "…", place = Where("Taverne", t)) }; val s = Story(title = "x", messages = listOf(at("20:00"), at("22:04"), at("22:04")), state = GameState(time = "22:04"))
+        assertTrue(Journey.clock(s).contains("2 Runden auf »22:04«")); assertEquals("", Journey.clock(s.copy(messages = s.messages.take(2)))); assertTrue("no hour yet", Journey.clock(Story(title = "y")).contains("Noch keine Zeit")) }
     @Test fun nothingKnownNothingDrawn() { val r = Journey.of(told(null, null)); assertTrue(r.stops.isEmpty()); assertEquals(-1, r.now) }
 }

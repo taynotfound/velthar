@@ -34,8 +34,9 @@ private val PLACES: List<Pair<Regex, Room>> = listOf(
     "raumstation|orbitalstation|weltraumstation|raumhafen|space station|spaceport|mondbasis|moon base|forschungsstation|research station|luftschleuse|kälteschleuse|schleusenkammer|airlock|luftschacht|lüftungsschacht|wartungsschacht|air duct|andock|docking bay|hangar|korridor|corridor|sektion [\\p{Lu}\\d]|sektor [\\p{Lu}\\d]|sector [\\p{Lu}\\d]|habitat|\\bhab-|serverraum|server room|reaktor|reactor|kryo|\\bcryo" to Room.CORRIDOR,
     "neon(?!ia)|megacity|cyber|hochbahn|skyline|wolkenkratzer|skyscraper|holo" to Room.NEON,
     "krankenhaus|krankenstation|krankenzimmer|krankenwagen|klinik|clinic|hospital|notaufnahme|emergency room|lazarett|infirmary|sanatorium|(?:arzt|zahnarzt)praxis|arztzelle|sickbay|medbay|\\bward\\b" to Room.WARD,
-    "bahnsteig|bahnhof(?!s?straße)|gleis|(?<![\\p{L}])zug\\b|nachtzug|abteil\\b|waggon|speisewagen|u-bahn|railway|\\btrain\\b|subway|platform \\d|(?:train|railway) station" to Room.PLATFORM,
-    "supermarkt|baumarkt|flohmarkthalle|discounter|einkaufszentrum|kaufhaus|autohaus|kiosk|tankstelle|\\bspäti\\b|videothek|supermarket|grocery|convenience store|gas station|\\bmall\\b" to Room.STORE,
+    "bahnsteig|bahnhof(?!s?straße)|gleis|u-bahn-station|railway|subway station|platform \\d|(?:train|railway) station" to Room.PLATFORM,
+    "(?<![\\p{L}])zug\\b|(?:nacht|schnell|fern)zug|abteil\\b|waggon|wagen \\d|speisewagen|schlafwagen|großraumwagen|u-bahn(?!-)|straßenbahn|\\btrain\\b|\\btram\\b|subway|carriage|sleeping car" to Room.COMPARTMENT,
+    "supermarkt|baumarkt|flohmarkthalle|discounter|einkaufszentrum|kornkiste|kaufhaus|autohaus|kiosk|tankstelle|\\bspäti\\b|videothek|supermarket|grocery|convenience store|gas station|\\bmall\\b" to Room.STORE,
     "gewächshaus|glashaus|greenhouse|spielplatz|playground|stadtpark" to Room.GARDEN,
     "schwimmbad|hallenbad|stadtbad|badeanstalt|dampfbad|badehaus|therme|sauna|swimming pool|bathhouse|baths\\b" to Room.BATH,
     "tiefgarage|parkhaus|parking garage|bunker|vault\\b" to Room.BUNKER,
@@ -76,12 +77,19 @@ private val PLACES: List<Pair<Regex, Room>> = listOf(
 
 /** "Behind the inn" is not in it. */
 private val BESIDE = Regex("(?<!\\p{L})(?:hinter|vor|neben|gegenüber|unweit|behind|outside|opposite|beside|in front of|next to)(?!\\p{L})", RegexOption.IGNORE_CASE)
-private val UNDER_A_ROOF = Room.entries.filter { it <= Room.COUNCIL }.toSet() + setOf(Room.STARSHIP, Room.CORRIDOR, Room.CLASSROOM, Room.WARD, Room.STORE)
+private val UNDER_A_ROOF = Room.entries.filter { it <= Room.COUNCIL }.toSet() + setOf(Room.STARSHIP, Room.CORRIDOR, Room.COMPARTMENT, Room.CLASSROOM, Room.WARD, Room.STORE)
 
 /** The room or view that fits a place the narrator named; null when nothing does. The word that comes first decides: "Taverne am Hafen" is a tavern. */
 fun roomFor(location: String): Room? { val (hit, room) = PLACES.mapNotNull { (r, room) -> r.find(location)?.let { it to room } }.minByOrNull { it.first.range.first } ?: return null
     val beside = BESIDE.findAll(location).lastOrNull { it.range.last < hit.range.first } ?: return room; val between = location.substring(beside.range.last + 1, hit.range.first)
     return if (hit.value.equals("tresen", true) || Regex("[,.;:!?]|\\b(in|im|on)\\b").containsMatchIn(between)) room else when (room) { in UNDER_A_ROOF -> Room.PLAZA; Room.DUNGEON -> Room.ALLEY; Room.CAVE -> Room.WOODS; else -> room } }
+
+/** The same words mean something else elsewhere: aboard the Morning Glow nobody steers from a stone bridge, and every street of Neonia glows. */
+fun roomFor(location: String, world: String): Room? { val room = roomFor(location); return when (world) {
+    "sternfahrt" -> when { location.isBlank() -> null; Regex("brücke|bridge|steuer|\\bhelm\\b|großes fenster|great window", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.STARSHIP; Regex("gartenring|garden ring", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.GARDEN; Regex("werkring|work ring", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.WORKSHOP; room in EARTHLY -> Room.CORRIDOR; else -> room }
+    "neonia" -> if (room == Room.PLAZA || room == Room.ALLEY || room == null && Regex("viertel|passage|taxi", RegexOption.IGNORE_CASE).containsMatchIn(location)) Room.NEON else room
+    else -> room } }
+private val EARTHLY = setOf(null, Room.PLAZA, Room.SHIP, Room.ALLEY, Room.HARBOUR, Room.GATEWAY, Room.DUNGEON, Room.CAVE, Room.LOOKOUT, Room.BRIDGE, Room.WATERSIDE, Room.HALL, Room.BUNKER)
 
 /** How dark it is at an hour told in words, or null when the narrator didn't say. */
 fun nightFor(time: String): Float? {
@@ -127,7 +135,7 @@ internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: Str
 
 @Composable
 fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onFigure: ((Figure) -> Unit)? = null) {
-    val room = remember(state.location) { roomFor(state.location) } ?: return
+    val room = remember(state.location) { roomFor(state.location, world) } ?: return
     val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
         presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { Figure("npc:$it", it.substringBefore(' '), "", Figure.Kind.FOLK, face = faces[it].orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
     Box(modifier) {

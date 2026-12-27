@@ -648,6 +648,42 @@ object Templates {
                 "Whoever wins the midnight duel at the Karaoke Cathedral gets the night's last song – and a dedication. Aurel challenged you, publicly, rose between his teeth. He sings surprisingly well. You don't. The crowd loves you both, and at some point the duel stops being a duel."),
             companions = listOf("aurel"), worldId = "neonia",
         ),
+        StoryTemplate(
+            "morgenroete", tr("Wache auf der Morgenröte", "Watch on the Morning Glow"), "🚀", tr("Abenteuer", "Adventure"), tr("Weit · staunend · geheimnisvoll", "Vast · full of wonder · mysterious"), listOf("Abenteuer", "Mystery", "Erkundung"),
+            tr("Deine erste Nachtwache auf der Brücke. Das Schiff fliegt seit 212 Jahren, und seit 212 Jahren ist nichts passiert. Um 3:07 Uhr leuchtet vor dem großen Fenster ein zweites Schiff auf. Es trägt denselben Namen wie eures. Die Bordstimme Tante sagt freundlich, da draußen sei nichts – und dann, sehr leise: »Bitte frag mich noch einmal, aber richtig.«",
+                "Your first night watch on the bridge. The ship has been flying for 212 years, and for 212 years nothing has happened. At 3:07 a second ship lights up outside the great window. It bears the same name as yours. Auntie, the ship's voice, says kindly that there's nothing out there – and then, very quietly: \"Please ask me again, but properly.\""),
+            companions = listOf("ysolde", "harrik"), worldId = "sternfahrt",
+        ),
+        StoryTemplate(
+            "kaltes_deck", tr("Das Kalte Deck", "The Cold Deck"), "🧊", "Horror", tr("Eng · still · unheimlich", "Tight · silent · eerie"), listOf("Horror", "Mystery", "Survival"),
+            tr("Seit Generationen ist das Kalte Deck verschlossen, laut Akten steht es leer. Heute Morgen hat dort unten jemand das Licht angemacht. Du und Dagny seid der Suchtrupp: zwei Lampen, Luft für vier Stunden, ein Schlüssel aus dem Museum. Hinter der Schleuse hängt Wäsche auf der Leine. Sie ist noch feucht.",
+                "The Cold Deck has been sealed for generations; the files say it's empty. This morning somebody down there switched on the light. You and Dagny are the search party: two lamps, air for four hours, a key from the museum. Behind the airlock, washing hangs on a line. It's still damp."),
+            companions = listOf("dagny"), worldId = "sternfahrt",
+        ),
+        StoryTemplate(
+            "nachtzug", tr("Nachtzug ohne Halt", "Night Train, No Stops"), "🚆", "Mystery", tr("Regnerisch · spannend · elegant", "Rainy · tense · elegant"), listOf("Mystery", "Intrige", "Abenteuer"),
+            tr("Gleis 9, 23:41 Uhr. Im letzten Moment springst du in den Nachtzug nach Süden. In deinem Abteil sitzt Kaelen und sagt, ohne aufzusehen: »Sie sitzen auf meinem Alibi.« Kurz darauf fehlt ein Fahrgast, sein Koffer spielt leise Musik, und der Schaffner behauptet, Wagen 7 habe es nie gegeben. Bis zum ersten Halt sind es sechs Stunden.",
+                "Platform 9, 23:41. At the last moment you jump onto the night train south. In your compartment sits Kaelen, who says without looking up: \"You're sitting on my alibi.\" Soon a passenger is missing, his suitcase is softly playing music, and the conductor claims carriage 7 never existed. The first stop is six hours away."),
+            companions = listOf("kaelen"), worldId = "halvern",
+        ),
+        StoryTemplate(
+            "ladenschluss", tr("Eingeschlossen in der Kornkiste", "Locked In at the Kornkiste"), "🛒", tr("Humor", "Humour"), tr("Albern · gemütlich · nachts", "Silly · cosy · late-night"), listOf("Humor", "Freundschaft", "Gemütlich"),
+            tr("Du wolltest nur Milch. Jetzt ist Samstag, 22:04 Uhr, die Rollläden sind unten, dein Akku steht bei 4 Prozent, und der Supermarkt öffnet erst Montag wieder. Aus Gang 6 ruft eine Stimme: »Na endlich, noch einer!« Pim hat aus Klopapier eine Burg gebaut. Und irgendwer räumt nachts die Regale um.",
+                "You only wanted milk. Now it's Saturday, 10:04 pm, the shutters are down, your battery is at 4 percent and the supermarket won't open until Monday. From aisle 6 a voice calls: \"Finally, another one!\" Pim has built a castle out of toilet paper. And somebody is rearranging the shelves at night."),
+            companions = listOf("pim"), worldId = "halvern",
+        ),
+        StoryTemplate(
+            "klassentreffen", tr("Zwanzig Jahre später", "Twenty Years Later"), "🎒", "Romantik", tr("Wehmütig · lustig · knisternd", "Wistful · funny · sparks"), listOf("Romantik", "Humor", "Mystery"),
+            tr("Klassentreffen nach zwanzig Jahren, im alten Klassenzimmer, mit Namensschildern und lauwarmer Bowle. An der Tafel steht in frischer Kreide ein Satz, den damals nur zwei Leute kannten: du und Aurel. Er hat ihn nicht geschrieben. Du auch nicht. Und unter deinem alten Tisch klebt ein Brief mit deinem Namen, ungeöffnet seit dem letzten Schultag.",
+                "A class reunion after twenty years, in the old classroom, with name tags and lukewarm punch. On the board, in fresh chalk, is a sentence only two people knew back then: you and Aurel. He didn't write it. Neither did you. And under your old desk is a letter with your name on it, unopened since the last day of school."),
+            companions = listOf("aurel"), worldId = "halvern",
+        ),
+        StoryTemplate(
+            "station_drei", tr("Nachtdienst auf Station 3", "Night Shift on Ward 3"), "🩺", "Mystery", tr("Leise · warm · rätselhaft", "Quiet · warm · puzzling"), listOf("Mystery", "Gemütlich", "Zuneigung"),
+            tr("Dein erster Nachtdienst im alten Stadtkrankenhaus. Sorrel zeigt dir alles: Teeküche, Notknopf, das Bett am Fenster, in dem nie jemand liegt. Um zwei Uhr klingelt genau dort die Glocke. Auf dem Kissen liegt ein Zettel: »Bitte sagen Sie Zimmer 12, dass ich ihr verziehen habe.« In Zimmer 12 wartet eine alte Dame seit drei Nächten auf Post.",
+                "Your first night shift at the old city hospital. Sorrel shows you around: tea kitchen, emergency button, the bed by the window that nobody ever lies in. At two o'clock, that's exactly where the bell rings. On the pillow is a note: \"Please tell room 12 that I've forgiven her.\" In room 12 an old lady has been waiting for a letter for three nights."),
+            companions = listOf("sorrel"), worldId = "halvern",
+        ),
     )
 
     /** Small daily gifts by companion: things that say something about who gives them. */

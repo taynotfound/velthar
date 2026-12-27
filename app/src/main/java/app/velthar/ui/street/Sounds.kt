@@ -10,7 +10,7 @@ internal fun scapeOf(room: Room?, world: String, climate: Climate, night: Float,
     if (room == Room.CAVE) return Scape(inside = true, drip = 0.9f, water = 0.12f, floor = Floor.STONE)
     if (room == Room.DUNGEON) return Scape(inside = true, drip = 0.4f, fire = 0.4f, floor = Floor.STONE)
     when (room) { Room.STARSHIP, Room.CORRIDOR -> return Scape(inside = true, hum = 0.8f, floor = Floor.STONE); Room.WARD -> return Scape(inside = true, hum = 0.25f, rain = climate.rain * 0.6f, floor = Floor.STONE)
-        Room.STORE -> return Scape(inside = true, hum = 0.45f, voices = 0.2f + crowd * 0.3f, floor = Floor.STONE); Room.CLASSROOM -> return Scape(inside = true, rain = climate.rain * 0.8f, voices = 0.12f + crowd * 0.3f); else -> {} }
+        Room.COMPARTMENT -> return Scape(inside = true, hum = 0.55f, rain = climate.rain * 0.8f, voices = crowd * 0.2f); Room.STORE -> return Scape(inside = true, hum = 0.45f, voices = 0.2f + crowd * 0.3f, floor = Floor.STONE); Room.CLASSROOM -> return Scape(inside = true, rain = climate.rain * 0.8f, voices = 0.12f + crowd * 0.3f); else -> {} }
     if (room != null && room.indoors) return Scape(
         inside = true, floor = if (room in STONY) Floor.STONE else Floor.WOOD, rain = climate.rain * 0.8f, wind = 0f, bustle = when (room) { Room.TAVERN, Room.THEATRE -> 0.8f; Room.SHOP, Room.BAKERY -> 0.3f; else -> 0f },
         voices = when (room) { Room.TAVERN -> maxOf(0.6f, crowd); Room.LIBRARY, Room.TEMPLE, Room.OBSERVATORY -> 0f; Room.THEATRE, Room.COUNCIL, Room.SHOP, Room.BAKERY -> 0.22f + crowd * 0.4f; else -> if (people > 2) crowd * 0.5f else 0f },

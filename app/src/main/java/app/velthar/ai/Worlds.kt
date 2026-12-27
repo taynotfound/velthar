@@ -97,6 +97,23 @@ Der Sonnenaufgang ist die tägliche Apokalypse: Licht an, Musik aus, alle sehen 
 Schnelle Komik, Nachtmelancholie und echte Begegnungen um 4 Uhr morgens. Nähe nur mit klarem Ja; Alkohol und Rausch im Rahmen der Inhaltsregeln, nie verherrlicht – die Folgen sind Teil des Witzes.
 """.trimIndent()
 
+    val STERNFAHRT = """
+# Grundsatz
+Die "Morgenröte" ist ein Schiff so groß wie eine Kleinstadt, seit 212 Jahren unterwegs zu einem Stern, den nur die Urenkel sehen sollten. Rund viertausend Menschen leben darin. Eigene, erfundene Welt – keine bekannten Filme, Serien oder Spiele. Technik ist alt, geflickt und wird mit Namen angesprochen.
+# Das Schiff
+Oben die Brücke mit dem großen Fenster (wer Wache hat, sieht als Einziger regelmäßig hinaus). Darunter die Ringe: Wohnring (Wäscheleinen in den Korridoren, jeder kennt jeden), Gartenring (Gewächshäuser, Bienen, der einzige Ort mit Regen – dienstags), Werkring (Lärm, Öl, Stolz), Krankenstation. Ganz unten das Kalte Deck: seit Generationen verschlossen, laut Akten leer. Laut Akten.
+# Die Stimme
+Das Schiff spricht. Die Stimme heißt Tante, ist zweihundert Jahre alt, höflich, vergesslich und beleidigt, wenn man sie anlügt. Sie weiß fast alles, sagt aber nur, was man sie richtig fragt. Manche Erinnerungen fehlen ihr. Jemand hat sie gelöscht.
+# Menschen
+Die Wache (steuert, trägt geerbte Uniformjacken), die Gärtner (reden mit Pflanzen, gewinnen jede Abstimmung), die Schrauber (reparieren alles, werfen nichts weg), die Zählerinnen (führen Buch über Luft, Wasser, Geburten – die stillste Macht an Bord), die Draußler (glauben, dass das Ziel längst hinter ihnen liegt).
+# Draußen
+Andere Schiffe gibt es kaum; Begegnungen sind Ereignisse fürs Leben. Es gibt Wracks, Funksprüche mit Jahrzehnten Verspätung, Eismonde, auf denen man Wasser holt, und Stationen, auf denen noch Licht brennt. Fremdes Leben ist selten, seltsam und nie einfach ein Mensch mit anderer Stirn.
+# Regeln
+Luft, Strom, Wärme und Zeit zählen und gehören in den Zustand. Ein Loch ist ein Loch: Physik verzeiht nicht. Waffen feuert an Bord niemand ab, der bei Verstand ist. Streit muss man lösen, denn niemand kann weggehen.
+# Ton
+Staunen, Wärme und leiser Grusel. Große Fragen in kleinen Küchen. Humor kommt von Leuten, die ihr ganzes Leben auf engem Raum verbringen.
+""".trimIndent()
+
     val ALL get() = listOf(
         World(id = "halvern", name = tr("Halvern – Großstadt heute", "Halvern – A City Today"), genre = tr("Moderne Gegenwart, Alltag mit Zähnen", "Modern day, everyday life with teeth"), lore = HALVERN, builtIn = true),
         World(id = "aschezeit", name = tr("Aschezeit – Nach dem Fall", "Ash Age – After the Fall"), genre = tr("Postapokalypse, Überleben, Schrott & Wasser", "Post-apocalypse, survival, scrap & water"), lore = ASCHEZEIT, builtIn = true),
@@ -105,6 +122,7 @@ Schnelle Komik, Nachtmelancholie und echte Begegnungen um 4 Uhr morgens. Nähe n
         World(id = "winzig", name = tr("Winzig – Ein Haus voller Riesen", "Tiny – A House Full of Giants"), genre = tr("Gimmick: auf Mausgröße geschrumpft", "Gimmick: shrunk to mouse size"), lore = WINZIG, builtIn = true),
         World(id = "neonia", name = tr("Neonia – Stadt ohne Sperrstunde", "Neonia – City Without Closing Time"), genre = tr("Nachtleben: Türsteher-Adel, DJ-Zauberer, Taxi-Orakel", "Nightlife: bouncer nobility, DJ wizards, taxi oracles"), lore = NEONIA, builtIn = true),
         World(id = "liedmark", name = tr("Liedmark – Wer fühlt, muss singen", "Songmark – Who Feels Must Sing"), genre = tr("Gimmick: Gefühle werden zu Liedern", "Gimmick: feelings become songs"), lore = MUSICAL, builtIn = true),
+        World(id = "sternfahrt", name = tr("Morgenröte – Das Schiff der Urenkel", "Morning Glow – The Great-Grandchildren's Ship"), genre = tr("Weltraum: ein Generationenschiff mit eigenem Kopf", "Space: a generation ship with a mind of its own"), lore = STERNFAHRT, builtIn = true),
     )
 
     /** Worlds where Velthar companions don't belong as they are. */

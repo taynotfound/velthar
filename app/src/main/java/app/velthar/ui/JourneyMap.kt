@@ -34,7 +34,7 @@ import kotlin.math.hypot
 import kotlin.random.Random
 
 /** A place of a story as a picture, at its own hour and under its own sky. */
-internal fun viewOf(w: Where, world: String): View? = roomFor(w.place)?.let { View(it, nightFor(w.time) ?: 0.3f, weatherFor(w.weather), world, Math.floorMod(w.place.hashCode(), 10_000)) }
+internal fun viewOf(w: Where, world: String): View? = roomFor(w.place, world)?.let { View(it, nightFor(w.time) ?: 0.3f, weatherFor(w.weather), world, Math.floorMod(w.place.hashCode(), 10_000)) }
 
 private val INK = Color(0xFF5B4128)
 

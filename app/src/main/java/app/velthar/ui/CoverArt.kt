@@ -37,11 +37,13 @@ private val VIEWS: Map<String, Triple<Room, Float, Weather>> = mapOf(
     "spaeti" to Triple(Room.SHOP, 1f, Weather.CLEAR), "mitbewohner" to Triple(Room.CHAMBER, 0.6f, Weather.CLEAR), "wasser" to Triple(Room.DESERT, 0f, Weather.CLEAR),
     "karawane" to Triple(Room.CAMP, 0.7f, Weather.CLEAR), "wahrheit" to Triple(Room.COUNCIL, 0f, Weather.CLEAR), "sonntag" to Triple(Room.PLAZA, 0f, Weather.CLEAR),
     "kueche" to Triple(Room.BAKERY, 0.5f, Weather.CLEAR), "liedmark" to Triple(Room.THEATRE, 0.6f, Weather.CLEAR), "gaesteliste" to Triple(Room.NEON, 1f, Weather.RAIN),
-    "jacke" to Triple(Room.TAVERN, 0.8f, Weather.CLEAR), "karaoke" to Triple(Room.THEATRE, 1f, Weather.CLEAR))
+    "jacke" to Triple(Room.TAVERN, 0.8f, Weather.CLEAR), "karaoke" to Triple(Room.THEATRE, 1f, Weather.CLEAR),
+    "morgenroete" to Triple(Room.STARSHIP, 1f, Weather.CLEAR), "kaltes_deck" to Triple(Room.CORRIDOR, 1f, Weather.CLEAR), "nachtzug" to Triple(Room.COMPARTMENT, 1f, Weather.RAIN),
+    "ladenschluss" to Triple(Room.STORE, 0.8f, Weather.CLEAR), "klassentreffen" to Triple(Room.CLASSROOM, 0.7f, Weather.CLEAR), "station_drei" to Triple(Room.WARD, 1f, Weather.CLEAR))
 
 fun viewOf(t: StoryTemplate): View { val (r, n, w) = VIEWS[t.id] ?: Triple(roomFor(t.hook) ?: Room.LOOKOUT, 0.5f, weatherFor(t.hook)); return View(r, n, w, t.worldId, visualSeed(t.id)) }
 /** Where a story stands right now; before its first scene, and where the place says nothing, what its scenario shows. */
-fun viewOf(s: Story): View { val t = Templates.STORIES.firstOrNull { it.id == s.templateId || it.title == s.title }; val now = roomFor(s.state.location)
+fun viewOf(s: Story): View { val t = Templates.STORIES.firstOrNull { it.id == s.templateId || it.title == s.title }; val now = roomFor(s.state.location, s.worldId)
     return if (now == null) t?.let(::viewOf) ?: View(roomFor(s.hook) ?: Room.LOOKOUT, 0.5f, weatherFor(s.hook), s.worldId, visualSeed(s.id)) else View(now, nightFor(s.state.time) ?: 0.4f, weatherFor(s.state.weather), s.worldId, Math.floorMod(s.state.location.hashCode(), 10_000)) }
 
 /** The painting on a cover, running out into the cloth below it. [part] = how much of the cover it takes. */

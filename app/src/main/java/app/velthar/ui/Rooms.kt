@@ -60,7 +60,7 @@ enum class Room {
     HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER, COUNCIL,
     MARKET, WOODS, WATERSIDE, GARDEN, GATEWAY, PLAZA, CAMP, RUINS, STAGE, LOOKOUT,
     CAVE, SHIP, DESERT, PASS, HARBOUR, BRIDGE, ALLEY, GRAVEYARD, DUNGEON,   // only adventures lead here
-    STARSHIP, CORRIDOR, NEON, CLASSROOM, WARD, STORE, PLATFORM,             // … and into other times (ModernRooms.kt)
+    STARSHIP, CORRIDOR, NEON, CLASSROOM, WARD, STORE, PLATFORM, COMPARTMENT,             // … and into other times (ModernRooms.kt)
 }
 
 /** The inside that belongs to a place: by what it is, and failing that by the model it is built from. */
@@ -1092,6 +1092,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
             Room.WARD -> ward()
             Room.STORE -> store()
             Room.PLATFORM -> platform()
+            Room.COMPARTMENT -> compartment()
             Room.STAGE -> {
                 open(0.6f)
                 rect(u * 0.6f, fl - u * 4.4f, w - u * 1.2f, u * 4.6f, Color(0xFF3B2F3A))                                   // the back cloth

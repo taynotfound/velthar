@@ -72,6 +72,11 @@ object VeltharApi {
         } finally { c.disconnect() }
     }
 
+    /** How many messages each player gets today. */
+    suspend fun freeMessages(): Int? = withContext(Dispatchers.IO) {
+        json.parseToJsonElement(request("GET", "$V1/limits", timeout = 10_000).decodeToString()).jsonObject["free"]?.jsonPrimitive?.intOrNull
+    }
+
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     suspend fun list(sort: String, query: String, page: Int, mature: Boolean): Page = withContext(Dispatchers.IO) {

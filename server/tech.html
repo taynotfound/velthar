@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Velthar tech</title>
+<style>
+  :root { --bg: #f4efe6; --card: #fffaf2; --ink: #2b2118; --mute: #6d5e4d; --line: #e2d6c4; --accent: #8a5a00; --bad: #a3261b; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1713; --card: #25201a; --ink: #efe4d4; --mute: #a8977f; --line: #3a3128; --accent: #e0a64a; --bad: #f08a7a; } }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1, h2, b.n { font-family: Georgia, serif; font-weight: 600; } h1 { font-size: 24px; margin: 0; } h2 { font-size: 18px; margin: 32px 0 10px; }
+  header, form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } header { justify-content: space-between; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; } b.n { display: block; font-size: 25px; line-height: 1.25; }
+  .meta { color: var(--mute); font-size: 13px; } .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin: 10px 0 6px; } .bar i { display: block; height: 100%; min-width: 2px; background: var(--accent); }
+  .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; } th { color: var(--mute); font-weight: 500; font-size: 13px; } th:first-child, td:first-child { text-align: left; }
+  input, button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; min-height: 44px; } button { cursor: pointer; } input[type=number] { width: 90px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } #msg { color: var(--bad); } #msg:empty { display: none; }
+</style>
+</head>
+<body><main>
+<header><h1>Velthar tech</h1><button id="out" hidden>Lock</button></header>
+<p id="msg" role="alert"></p>
+<form id="login"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required><button>Open</button></form>
+<div id="page" hidden>
+  <div id="now" class="grid"></div>
+  <h2>Credit</h2>
+  <div class="card"><div id="credit"></div><form id="reset"><label for="dom">Credit renews on day</label><input id="dom" type="number" min="0" max="31" required><button>Save</button><span class="meta">of each month (0 = unknown). The date is in the Console under Billing, next to the promotional credit.</span></form></div>
+  <h2>Tokens (Claude)</h2><div id="tokens" class="grid"></div>
+  <h2>Who answered, last 7 days</h2><div class="scroll card"><table id="models"></table></div>
+  <h2>Day by day</h2><div class="scroll card"><table id="days"></table></div>
+  <p class="meta">Days are UTC. Messages, tokens and players are counted from the day this page was added. The page refreshes every 30 seconds.</p>
+</div>
+<script>
+const $ = s => document.querySelector(s); let pw = sessionStorage.getItem('tech') || '', timer;
+const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
+const num = n => Math.round(n).toLocaleString('en'), usd = n => '$' + (n >= 1 ? n.toFixed(2) : n >= 0.01 ? n.toFixed(3) : n.toFixed(5));
+const card = (n, label, more) => { const c = el('div', null, 'card'); c.append(el('b', n, 'n'), el('div', label)); if (more) c.append(el('div', more, 'meta')); return c; };
+const table = (t, head, rows) => { const r = (a, k) => { const x = el('tr'); a.forEach(v => x.append(el(k, v))); return x; }; t.replaceChildren(r(head, 'th'), ...rows.map(a => r(a, 'td'))); };
+async function call(method, body) {
+  const r = await fetch('/v1/tech', { method, headers: { Authorization: 'Bearer ' + pw, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }); const j = await r.json().catch(() => ({}));
+  if (r.status === 403) { sessionStorage.removeItem('tech'); lock(); } if (!r.ok) throw new Error(j.error?.message || 'Error ' + r.status); return j;
+}
+function lock() { clearInterval(timer); pw = ''; $('#page').hidden = $('#out').hidden = true; $('#login').hidden = false; }
+function draw(s) {
+  const t = s.days.at(-1), week = s.days.slice(-7), sum = (k, a = week) => a.reduce((n, d) => n + (d[k] || 0), 0);
+  $('#now').replaceChildren(card(num(s.free), 'free messages per player today', `between ${s.min} and ${s.max}, planned for ${s.plannedPlayers} players`), card(num(t.players), 'players today', `${s.accounts} accounts, ${s.online} online in Velthar`),
+    card(num(t.in), 'messages in today', num(sum('in')) + ' in 7 days'), card(num(t.replies), 'replies out today', num(sum('replies')) + ' in 7 days'), card(num(t.failed), 'failed today', num(sum('failed')) + ' in 7 days'), card(num(t.helper), 'helper jobs today', 'summaries, tags, memory'),
+    card(t.replies ? (t.ms / t.replies / 1000).toFixed(1) + ' s' : '–', 'average reply time'), card(usd(s.perReply), 'planned cost per reply'));
+  const bar = el('div', null, 'bar'), i = el('i'); i.style.width = Math.min(100, 100 * s.spent / s.budget) + '%'; bar.append(i);
+  $('#credit').replaceChildren(el('b', `${usd(s.spent)} of ${usd(s.budget)}`, 'n'), bar, el('p', `Today ${usd(s.spentToday)} of ${usd(s.budgetToday)} allowed. About ${usd(s.perDay)} a day, so ${usd(s.projected)} ` + (s.resetsOn ? `by ${s.resetsOn}, when the credit renews (${s.daysLeft} days). ${usd(s.unused)} would expire unused.` : 'in 30 days. Set the renewal day below for an exact date.')));
+  if (document.activeElement !== $('#dom')) $('#dom').value = s.resetDay;
+  const tk = (k, l) => card(num(t[k]), l + ' today', num(sum(k)) + ' in 7 days'); $('#tokens').replaceChildren(tk('tokensIn', 'in'), tk('cacheWrite', 'written to cache'), tk('cacheRead', 'read from cache'), tk('tokensOut', 'out'));
+  const by = {}; week.forEach(d => Object.entries(d.models || {}).forEach(([m, n]) => by[m] = (by[m] || 0) + n)); table($('#models'), ['Model', 'Answers'], Object.entries(by).sort((a, b) => b[1] - a[1]).map(([m, n]) => [m, num(n)]));
+  table($('#days'), ['Day', 'Players', 'In', 'Out', 'Failed', 'Tokens in', 'Tokens out', 'Cost'], [...s.days].reverse().map(d => [d.day, num(d.players), num(d.in), num(d.replies), num(d.failed), num(d.tokensIn + d.cacheWrite + d.cacheRead), num(d.tokensOut), usd(d.usd)]));
+}
+async function load() { try { draw(await call('GET')); $('#msg').textContent = ''; $('#page').hidden = $('#out').hidden = false; $('#login').hidden = true; return true; } catch (e) { $('#msg').textContent = e.message; } }
+async function open() { if (await load()) { sessionStorage.setItem('tech', pw); clearInterval(timer); timer = setInterval(load, 30000); } }
+$('#login').onsubmit = e => { e.preventDefault(); pw = $('#pw').value.trim(); $('#pw').value = ''; open(); };
+$('#reset').onsubmit = async e => { e.preventDefault(); try { draw(await call('POST', { resetDay: +$('#dom').value })); $('#msg').textContent = ''; } catch (x) { $('#msg').textContent = x.message; } };
+$('#out').onclick = () => { sessionStorage.removeItem('tech'); lock(); }; if (pw) open();
+</script></main></body></html>

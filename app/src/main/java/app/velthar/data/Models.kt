@@ -344,6 +344,8 @@ data class Profile(
     val recommendedPaid: Map<String, Int> = emptyMap(),   // account → how many recommendations have been paid out
     val xp: Int = 0,
     val freeMessagesLeft: Int = DAILY_FREE_MESSAGES,
+    val freeMessagesDay: Int = DAILY_FREE_MESSAGES,   // how many there are today; the server says so (see hearFree)
+    val freeMessagesHeard: Long = 0,                  // the day it last said so
     val lastLoginDay: Long = 0,
     val bondsAt: Long = 0,
     val talks: List<Talk> = emptyList(),   // overheard conversations among companions (newest last)                 // meetings between companions are counted up to here
@@ -416,9 +418,8 @@ data class WakeAlarm(
     val lines: List<String> = emptyList(),   // wake-up lines written ahead in the character's voice (no internet needed at dawn)
 )
 
+/** Messages per day until the server has said how many there are today. */
 const val DAILY_FREE_MESSAGES = 40
-/** What a message costs once the free ones of the day are used up. */
-const val MESSAGE_COINS = 20
 /** For every new player who names you as the one who recommended the game. */
 const val RECOMMEND_COINS = 50
 const val MAX_CHARACTER_CREATIONS = 4

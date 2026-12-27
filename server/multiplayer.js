@@ -619,7 +619,8 @@ function createMultiplayer(dataDir, { clean, hardBlock, moderate = async () => (
     fail(404, 'Not found');
   }
 
-  return { route, admin, staffFor, idle, flush, audit: (...a) => { audit(...a); save(); } };
+  const counts = () => ({ accounts: db.accounts.length, online: db.accounts.filter(x => Date.now() - (x.seen || 0) < ONLINE_MS).length });
+  return { route, admin, counts, staffFor, idle, flush, audit: (...a) => { audit(...a); save(); } };
 }
 
 module.exports = { createMultiplayer };

@@ -27,8 +27,6 @@ import kotlinx.coroutines.launch
 import app.velthar.AppViewModel
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
-import app.velthar.data.DAILY_FREE_MESSAGES
-import app.velthar.data.MESSAGE_COINS
 import app.velthar.data.RECOMMEND_COINS
 import app.velthar.data.tr
 
@@ -42,18 +40,18 @@ private fun explain(t: PipTopic): Explain = when (t) {
         tr("🪙 Münzen", "🪙 Coins"),
         tr("»Glänzend, rund, und Pim will sie alle. Gib sie ihm nicht.«", "“Shiny, round, and Pim wants all of them. Don't give them to him.”"),
         listOf(
-            tr("Wofür: Sind deine Freinachrichten des Tages aufgebraucht, kostet jede weitere Nachricht $MESSAGE_COINS Münzen.", "What for: once today's free messages are used up, each further message costs $MESSAGE_COINS coins."),
+            tr("Wofür: Gebäude für deine Stadt, Waren bei Händlern und andere Stile für die 3D-Welt. Nachrichten kosten keine Münzen.", "What for: buildings for your town, goods from traders and other looks for the 3D world. Messages cost no coins."),
             tr("Woher: +10 beim ersten Öffnen am Tag, +20 für die Tagesfragen, bis +30 pro Lerneinheit, +25 pro Stufenaufstieg, Boni für Serien und versteckte Easter Eggs. +$RECOMMEND_COINS, wenn jemand Neues Velthar auf deine Empfehlung spielt.", "From: +10 on the first open of the day, +20 for the daily questions, up to +30 per lesson, +25 per level-up, streak bonuses and hidden easter eggs. +$RECOMMEND_COINS when someone new plays Velthar because you recommended it."),
             tr("Echtes Geld gibt es hier nicht. Niemand verkauft dir Münzen – auch ich nicht, ich bin eine Eule.", "No real money here. Nobody sells you coins – not even me, I'm an owl."),
         ),
     )
     PipTopic.MESSAGES -> Explain(
         tr("💬 Freinachrichten", "💬 Free messages"),
-        tr("»Reden ist Silber. Die ersten $DAILY_FREE_MESSAGES am Tag sind gratis.«", "“Speech is silver. The first $DAILY_FREE_MESSAGES a day are free.”"),
+        tr("»Reden ist Silber. Bei mir ist es sogar gratis.«", "“Speech is silver. With me it's even free.”"),
         listOf(
-            tr("Jeden Tag bekommst du $DAILY_FREE_MESSAGES Nachrichten geschenkt – in Chats, am Lagerfeuer und in Storys.", "Every day you get $DAILY_FREE_MESSAGES messages for free – in chats, at the campfire and in stories."),
-            tr("Danach kostet eine Nachricht $MESSAGE_COINS Münzen. Um Mitternacht füllt sich alles wieder auf.", "After that a message costs $MESSAGE_COINS coins. At midnight everything refills."),
-            tr("Kam keine Antwort (Fehler, Abbruch)? „Antwort holen“ ist gratis – die Nachricht war ja schon bezahlt.", "No reply came (error, cancel)? \"Get reply\" is free – the message was already paid for."),
+            tr("Jeden Tag bekommst du neue Nachrichten geschenkt – für Chats, Lagerfeuer und Storys. Um Mitternacht füllt sich alles wieder auf.", "Every day you get new messages for free – for chats, the campfire and stories. At midnight everything refills."),
+            tr("Wie viele es sind, rechnet der Server jeden Tag neu aus: Je weniger los ist, desto mehr bekommt jeder. An einem Tag werden es nie weniger, höchstens mehr.", "How many there are is worked out anew by the server every day: the quieter it is, the more everyone gets. Within a day it never goes down, only up."),
+            tr("Kam keine Antwort (Fehler, Abbruch)? „Antwort holen“ ist gratis – die Nachricht ist ja schon gezählt.", "No reply came (error, cancel)? \"Get reply\" is free – the message has already been counted."),
         ),
     )
     PipTopic.LEVEL -> Explain(
@@ -159,11 +157,11 @@ private fun pipFaq(): List<Pair<String, String>> = listOf(
         "Unten auf „Bauen“, dann unter „Für die Stadt bauen“ ein Gebäude wählen. Es kostet Münzen und ist danach ein neuer Ort im Tag deiner Begleiter: Sie gehen hin, treffen sich dort und erzählen dir davon.",
         "\"Build\" at the bottom, then pick a building under \"Build for the town\". It costs coins and is then a new place in your companions' day: they go there, meet there and tell you about it."),
     tr("Wofür sind Münzen und Freinachrichten?", "What are coins and free messages for?") to tr(
-        "Jeden Tag sind $DAILY_FREE_MESSAGES Nachrichten gratis, danach kostet jede $MESSAGE_COINS Münzen. Münzen gibt es fürs tägliche Öffnen, die Tagesfragen, Lerneinheiten, neue Stufen und fürs Weiterempfehlen – und man baut damit. Echtes Geld gibt es hier nicht. Tippe oben auf eine Zahl, dann erkläre ich sie genauer.",
-        "Every day $DAILY_FREE_MESSAGES messages are free, after that each costs $MESSAGE_COINS coins. You get coins for opening the app daily, the daily questions, lessons, new levels and recommending the game – and you build with them. No real money here. Tap a number at the top and I'll explain it in detail."),
+        "Jeden Tag bekommst du neue Freinachrichten; wie viele, rechnet der Server täglich neu aus. Münzen gibt es fürs tägliche Öffnen, die Tagesfragen, Lerneinheiten, neue Stufen und fürs Weiterempfehlen. Damit baust du, kaufst bei Händlern ein und holst dir andere Stile für die 3D-Welt. Echtes Geld gibt es hier nicht. Tippe oben auf eine Zahl, dann erkläre ich sie genauer.",
+        "Every day you get new free messages; the server works out how many each day. You get coins for opening the app daily, the daily questions, lessons, new levels and recommending the game. With them you build, buy from traders and get other looks for the 3D world. No real money here. Tap a number at the top and I'll explain it in detail."),
     tr("Es kommt keine Antwort – was nun?", "No reply is coming – what now?") to tr(
-        "Tippe im Chat auf „Antwort holen“: Das ist gratis, deine Nachricht war schon bezahlt. Hilft das nicht, schau unter System → KI-Anbieter nach. Und der Feedback-Knopf auf jedem Bildschirm bringt es zu den Leuten, die mich gebaut haben.",
-        "Tap \"Get reply\" in the chat: it's free, your message was already paid for. If that doesn't help, check System → AI providers. And the feedback button on every screen takes it to the people who built me."),
+        "Tippe im Chat auf „Antwort holen“: Das ist gratis, deine Nachricht ist schon gezählt. Hilft das nicht, schau unter System → KI-Anbieter nach. Und der Feedback-Knopf auf jedem Bildschirm bringt es zu den Leuten, die mich gebaut haben.",
+        "Tap \"Get reply\" in the chat: it's free, your message has already been counted. If that doesn't help, check System → AI providers. And the feedback button on every screen takes it to the people who built me."),
 )
 
 /** Pip's treehouse: where is what, how does it work. The questions below she knows by heart; anything else she looks up. */

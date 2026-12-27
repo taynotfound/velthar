@@ -68,12 +68,17 @@ const CFG = {
   anthropicKey: env('ANTHROPIC_API_KEY', ''),
   claudeModel: env('CLAUDE_MODEL', 'claude-haiku-5-5'),
   claudeUrl: env('ANTHROPIC_URL', 'https://api.anthropic.com/v1/messages'),
-  claudeBudgetUsd: +env('CLAUDE_BUDGET_USD', '90'),         // all-time ceiling in $ (kept in data/claude-spend.json); then Claude is skipped
+  claudeBudgetUsd: +env('CLAUDE_BUDGET_USD', '90'),         // ceiling in $ per monthly credit (kept in data/claude-spend.json); then Claude is skipped
+  claudeResetDay: +env('CLAUDE_RESET_DAY', '11'),           // day of the month the credit renews (Console: Billing → Promotional credits); /tech can change it
   claudeDailyUsd: +env('CLAUDE_DAILY_USD', '3'),            // per-day ceiling in $, so one busy day can't eat the budget
+  // Free messages per player and day: worked out from what is left of the budget, real costs and the number of players (pace.js).
+  freeMin: +env('FREE_MESSAGES_MIN', '15'),
+  freeMax: +env('FREE_MESSAGES_MAX', '100'),
   claudeMain: env('CLAUDE_MAIN', '0') === '1',              // 1 = Claude writes the main replies, the free chain is its fallback
   backupHedgeMs: +env('BACKUP_HEDGE_MS', '4000'),           // how long Gemini (free) gets alone before Claude (paid) is asked too
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
   adminToken: env('ADMIN_TOKEN', ''),
+  techPassword: env('TECH_PASSWORD', ''),                   // opens /tech; the admin token does too
   dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
   dailyImages: +env('DAILY_IMAGE_LIMIT', '20'),
   perMinute: +env('PER_MINUTE_LIMIT', '60'),                // per IP; one chat turn can take 3–4 calls (author, style, summary)
@@ -101,6 +106,7 @@ const CFG = {
 };
 const DATA = CFG.dataDir || path.join(ROOT, 'data');
 const library = require('./library').createLibrary(DATA);
+
 const bot = CFG.telegramToken
   ? require('./telegram').start({ token: CFG.telegramToken, chats: CFG.telegramChats, owner: CFG.telegramOwner, library, dataDir: DATA })
   : null;
@@ -327,25 +333,11 @@ const isBillingNotice = t => /enter\.pollinations\.ai/i.test(t) || (t.length < 1
 // $ per million tokens for Claude Haiku 5.5; a cache write costs 1.25×, a cache read 0.1× of the input price.
 // shortcut: these prices are Haiku 5.5's; set CLAUDE_MODEL to another model and the spend cap undercounts.
 const CLAUDE_PRICE = { in: 0.10, out: 0.50 };
-const SPEND_FILE = path.join(DATA, 'claude-spend.json');
-let spend = { total: 0, day: day(), today: 0 };
-try { spend = { ...spend, ...JSON.parse(fs.readFileSync(SPEND_FILE, 'utf8')) }; } catch { /* nothing spent yet */ }
-function claudeAllowed() {
-  if (spend.day !== day()) { spend.day = day(); spend.today = 0; }
-  return spend.total < CFG.claudeBudgetUsd && spend.today < CFG.claudeDailyUsd;
-}
-function claudeSpent(u) {
-  const usd = (((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1) * CLAUDE_PRICE.in
-    + (u.output_tokens || 0) * CLAUDE_PRICE.out) / 1e6;
-  claudeAllowed();   // rolls the day over
-  if (Math.floor(spend.total + usd) > Math.floor(spend.total)) console.log(`[ai] Claude spend passed $${Math.floor(spend.total + usd)} of $${CFG.claudeBudgetUsd}`);
-  spend.total += usd; spend.today += usd;
-  fs.writeFile(SPEND_FILE, JSON.stringify(spend), () => {});
-}
+const pace = require('./pace').createPace(DATA, { paid: !!CFG.anthropicKey, resetDay: CFG.claudeResetDay, budget: CFG.claudeBudgetUsd, daily: CFG.claudeDailyUsd, min: CFG.freeMin, max: CFG.freeMax, price: CLAUDE_PRICE });
 
 /** One reply from Claude over the Messages API, handed back in the OpenAI shape the rest of the chain speaks. */
 async function claude(body) {
-  if (!claudeAllowed()) return { status: 402, text: JSON.stringify({ error: { message: 'Claude budget is used up', code: 'no_credit' } }) };
+  if (!pace.allowed()) return { status: 402, text: JSON.stringify({ error: { message: 'Claude budget is used up', code: 'no_credit' } }) };
   const text = m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');
   const system = body.messages.filter(m => m.role === 'system').map(text).join('\n\n');
   const messages = body.messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: text(m) })).filter(m => m.content.trim());
@@ -367,7 +359,7 @@ async function claude(body) {
   const raw = await r.text();
   if (r.status !== 200) return { status: r.status, text: raw };
   const j = JSON.parse(raw);
-  claudeSpent(j.usage || {});
+  pace.spent(j.usage || {});
   const content = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
   return { status: 200, text: JSON.stringify({ model: j.model, choices: [{ message: { role: 'assistant', content }, finish_reason: j.stop_reason }] }) };
 }
@@ -381,7 +373,7 @@ async function backup(body, noClaude = false) {
     // Gemini's free tier sometimes thinks for a minute over one chat line: with Claude at hand it only gets
     // backupHedgeMs alone, then both run and the first good reply wins. Without Claude it is waited for.
     let timer;
-    g = await (useClaude && claudeAllowed() ? Promise.race([gp, new Promise(r => { timer = setTimeout(r, CFG.backupHedgeMs, null); })]) : gp);
+    g = await (useClaude && pace.allowed() ? Promise.race([gp, new Promise(r => { timer = setTimeout(r, CFG.backupHedgeMs, null); })]) : gp);
     clearTimeout(timer);
     if (g && goodReply(g)) return g;
   }
@@ -443,7 +435,7 @@ async function complete(body, main = false) {
   let r;
   // CLAUDE_MAIN: Claude writes the main replies (chat, stories); the free chain is the fallback when Claude is
   // down or its budget is spent. Summaries, tags and moderation stay on the free models.
-  const claudeFirst = main && CFG.claudeMain && !!CFG.anthropicKey && claudeAllowed();
+  const claudeFirst = main && CFG.claudeMain && !!CFG.anthropicKey && pace.allowed();
   if (claudeFirst) {
     const c = await claude(body).catch(upstreamError);
     c.trace = [`claude=${c.status}/${modelOf(c)}/${Date.now() - t0}ms`];
@@ -503,7 +495,8 @@ async function chat(req, res) {
   const wantsImage = Array.isArray(body.modalities) && body.modalities.includes('image');
   const textChars = body.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content || '').length), 0);
   if (!wantsImage && textChars > 80_000) return err(res, 413, 'Prompt too long');
-  if (!count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : CFG.dailyChat))
+  // One message takes up to four requests (reply, style, summary, tags).
+  if (!count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : Math.max(CFG.dailyChat, 4 * CFG.freeMax)))
     return err(res, 429, wantsImage ? 'Daily picture limit reached' : 'Daily AI limit reached', 'rate_day');
 
   // Only the fields the app needs are forwarded; the model is chosen here, not by the client.
@@ -523,7 +516,9 @@ async function chat(req, res) {
     const chain = modelChain(model);
     if (chain.length > 1) out.models = chain;
   }
-  const r = wantsImage ? await openrouter(out) : await complete(out, body.model !== 'velthar-helper');
+  const helper = body.model === 'velthar-helper', t0 = Date.now(); if (!wantsImage) pace.asked(device, helper);
+  const r = wantsImage ? await openrouter(out) : await complete(out, !helper);
+  if (!wantsImage) pace.answered(helper, goodReply(r), modelOf(r), Date.now() - t0);
   // Which upstream answered and how long each took: no content, only for tuning the speed settings.
   res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(r.trace ? { 'X-Velthar-Trace': r.trace.join(' ') } : {}) });
   res.end(r.text);
@@ -903,6 +898,16 @@ async function feedback(req, res) {
   send(res, 200, { ok: true });
 }
 
+// ------------------------------------------------------------------ /tech: numbers for the owner, behind a password
+const same = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
+async function tech(req, res) {
+  const who = 'tech:' + clientIp(req), given = String(req.headers.authorization || '').replace(/^Bearer /, '');
+  if ((minute.get(who) || []).filter(t => Date.now() - t < 60_000).length >= 8) return err(res, 429, 'Too many wrong passwords, wait a minute', 'rate_minute');
+  if (!given || ![CFG.techPassword, CFG.adminToken].some(p => p && same(given, p))) { perMinute(who, 8); return err(res, 403, 'Wrong password'); }
+  if (req.method === 'POST' && !pace.setResetDay((await readBody(req, 1024)).resetDay)) return err(res, 400, 'Day must be 0 to 31');
+  send(res, 200, { ...pace.stats(), ...mp.counts() });
+}
+
 // ------------------------------------------------------------------ router
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -912,9 +917,12 @@ const server = http.createServer(async (req, res) => {
     if (parts[0] === 'get' && !parts[1] && req.method === 'GET') return await getApp(req, res);
     // Moderation page: static, every action on it needs the admin token.
     if (parts[0] === 'admin' && !parts[1] && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(ROOT, 'admin.html')), { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:" });
+    if (parts[0] === 'tech' && !parts[1] && req.method === 'GET') return send(res, 200, fs.readFileSync(path.join(ROOT, 'tech.html')), { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
     if (parts[0] !== 'v1') return err(res, 404, 'Not found');
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
+    if (a === 'tech' && !b && ['GET', 'POST'].includes(req.method)) return await tech(req, res);
+    if (a === 'limits' && !b && req.method === 'GET') return send(res, 200, { free: pace.free().free });
     if (a === 'embeddings' && req.method === 'POST') return await embeddings(req, res);
     if (a === 'speech' && !b && req.method === 'POST') return await say(req, res);
     if (a === 'speech' && !b && req.method === 'GET') return send(res, 200, { providers: speech.list(), limit: CFG.dailySpeech });
@@ -954,5 +962,5 @@ server.listen(CFG.port, '0.0.0.0', () => {
 });
 // A stray rejection (a bot import, a slow upstream) is logged; it must never take the whole API down.
 process.on('unhandledRejection', e => console.error('[unhandled]', e?.stack || e));
-process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); mp.flush(); process.exit(0); });
+process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); pace.flush(); mp.flush(); process.exit(0); });
 module.exports = { server, hardBlock, pickModel, looksBroken, CFG, library, mp };

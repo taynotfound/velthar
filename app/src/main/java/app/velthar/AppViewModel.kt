@@ -210,7 +210,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * forgiven, and a broken streak is never rubbed in), and a companion who likes you leaves a small gift.
      */
     /** Called when the app returns to the foreground: a process kept alive overnight still gets the new day. */
-    fun onResume() { dailyLogin(); catchUpBonds() }
+    fun onResume() { dailyLogin(); askFree(start = true); catchUpBonds() }
 
     /**
      * Companions whose days crossed since the last look (Life.meetings) got to know each other a bit more:
@@ -281,7 +281,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 lastLoginDay = t, streak = streak, graceWeek = graceWeek, groups = fadeAutoGroups(it),
                 // Map gatherings vanish like auto group chats once nobody has been back for a while.
                 stories = it.stories.filterNot { s -> GROUP_TAG in s.tags && System.currentTimeMillis() - s.lastPlayed > AUTO_GROUP_FADE_MS },
-                freeMessagesLeft = DAILY_FREE_MESSAGES,
+                freeMessagesLeft = DAILY_FREE_MESSAGES, freeMessagesDay = DAILY_FREE_MESSAGES,
                 coins = it.coins + 10 + bonus,
                 inventory = gift?.let { g -> it.bag + g.second } ?: it.inventory,
                 itemNotes = gift?.let { g -> it.itemNotes + (g.second to tr("Geschenk von ${g.first.name.substringBefore(' ')} · ", "gift from ${g.first.name.substringBefore(' ')} · ") + dayLabel()) } ?: it.itemNotes,
@@ -372,20 +372,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return if (after.level > p.level) after.copy(coins = after.coins + 25) else after
     }
 
-    /** "Chat-Stop": free daily messages, then [MESSAGE_COINS] per message. Returns false if blocked. */
-    private fun canSpend(): Boolean { dailyLogin(); return profile.freeMessagesLeft > 0 || profile.coins >= MESSAGE_COINS }
+    /** "Chat-Stop": so many messages a day, then a pause until midnight; nothing to buy. Returns false if blocked. */
+    private fun canSpend(): Boolean { dailyLogin(); return profile.freeMessagesLeft > 0 }
     private fun spendMessage(): Boolean {
-        dailyLogin()   // app left open past midnight: the new day's free messages first
-        val p = profile
-        return when {
-            p.freeMessagesLeft > 0 -> {
-                updateProfile { it.copy(freeMessagesLeft = it.freeMessagesLeft - 1) }
-                // Said before the first one is paid, so nobody finds out from the empty purse.
-                if (p.freeMessagesLeft == 1) celebrate("💬", tr("Das war deine letzte Freinachricht für heute. Ab jetzt kostet jede $MESSAGE_COINS Münzen.", "That was today's last free message. From now on each costs $MESSAGE_COINS coins."))
-                true
-            }
-            p.coins >= MESSAGE_COINS -> { updateProfile { it.copy(coins = it.coins - MESSAGE_COINS) }; true }
-            else -> { error = tr("Chat-Stop: Keine Freinachrichten mehr, und eine Nachricht kostet $MESSAGE_COINS Münzen. Beantworte die Tagesfragen, mach eine Lerneinheit oder empfiehl Velthar weiter. Um Mitternacht gibt es neue Freinachrichten.", "Chat stop: no free messages left, and a message costs $MESSAGE_COINS coins. Answer the daily questions, do a lesson or recommend Velthar. New free messages come at midnight."); false }
+        dailyLogin()   // app left open past midnight: the new day's messages first
+        askFree()
+        val left = profile.freeMessagesLeft
+        if (left <= 0) {
+            error = tr("Deine ${profile.freeMessagesDay} Nachrichten für heute sind aufgebraucht. Um Mitternacht gibt es neue. Spazieren gehen, Leute besuchen und Tagesfragen gehen weiter.", "Your ${profile.freeMessagesDay} messages for today are used up. New ones come at midnight. You can still walk around, visit people and answer the daily questions.")
+            return false
+        }
+        updateProfile { it.copy(freeMessagesLeft = left - 1) }
+        if (left == 6) celebrate("💬", tr("Noch 5 Nachrichten für heute. Um Mitternacht gibt es neue.", "5 messages left for today. New ones come at midnight."))
+        return true
+    }
+
+    private var freeAsked = 0L
+    /** Asks the server how many messages there are today: once a day, and again now and then when they have run out. */
+    private fun askFree(start: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (freeAsked == 0L && !start || now - freeAsked < 10 * 60_000 || (profile.freeMessagesHeard == today() && profile.freeMessagesLeft > 0)) return
+        freeAsked = now
+        viewModelScope.launch { runCatching { VeltharApi.freeMessages() }.getOrNull()?.let { hearFree(it) } }
+    }
+    /** The first word of the day counts; after that the number only goes up, so nobody loses messages they have seen. */
+    internal fun hearFree(n: Int) {
+        if (n !in 1..1000) return
+        updateProfile { p ->
+            val total = if (p.freeMessagesHeard == today()) maxOf(n, p.freeMessagesDay) else n
+            p.copy(freeMessagesDay = total, freeMessagesLeft = (total - (p.freeMessagesDay - p.freeMessagesLeft)).coerceIn(0, total), freeMessagesHeard = today())
         }
     }
 

@@ -117,7 +117,7 @@ test.before(async () => {
   await new Promise(r => github.listen(0, r));
   Object.assign(process.env, {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
-    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
+    DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', TECH_PASSWORD: 'techpass', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
     ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '1', BACKUP_HEDGE_MS: '250', GEMINI_TIMEOUT_MS: '900', GEMINI_FALLBACK_MODEL: 'gemini-lite-test', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
@@ -813,4 +813,36 @@ test('recommending: a new player names who sent them, once per phone, never them
   assert.equal((await call('GET', '/v1/mp/me', null, old)).json.recommended, 1);
   const r = await call('GET', '/v1/mp/me', null, neu); assert.equal(r.json.recommendedBy, 'rec_old'); assert.equal(r.json.canRefer, false);
   const get = await fetch(base + '/get', { redirect: 'manual' }); assert.equal(get.status, 302); assert.match(get.headers.get('location'), /^\/v1\/app\/apk\/v/);
+});
+
+test('free messages follow the credit, the real cost and the number of players', async () => {
+  const { dayBudget, freeMessages, cycle, createPace } = require('../pace');
+  const free = (players, usd, left = 90) => freeMessages({ budget: dayBudget(left, 3), days: [{ players, replies: 1000, usd }], min: 15, max: 100 }).free;
+  assert.equal(free(3, 0.4), 100);                              // a few friends: as many as there are
+  assert.ok(free(60, 0.4) < 100 && free(60, 0.4) > free(120, 0.4));   // more players, fewer each
+  assert.ok(free(60, 1.2) < free(60, 0.4));                     // dearer replies, fewer messages
+  assert.ok(free(30, 0.4, 20) < free(30, 0.4, 90));             // less credit, fewer messages
+  assert.equal(free(5000, 0.4), 15); assert.equal(free(3, 0.4, 0), 15); assert.equal(dayBudget(-1, 3), 0);
+  // the credit renews on a day of the month, on the last one where the month is shorter, across the new year too
+  const span = (dom, d) => { const c = cycle(dom, Date.parse(d)); return [c.from, c.to].map(t => new Date(t).toISOString().slice(0, 10)); };
+  assert.deepEqual(span(14, '2026-12-27T12:00Z'), ['2026-12-14', '2027-01-14']); assert.deepEqual(span(31, '2027-02-10T00:00Z'), ['2027-01-31', '2027-02-28']);
+  assert.deepEqual(span(31, '2027-02-28T00:00Z'), ['2027-02-28', '2027-03-31']); assert.deepEqual(span(20, '2027-01-05T00:00Z'), ['2026-12-20', '2027-01-20']);
+  // old spend file (total only): kept when the day is named, back to zero when the credit renews, the sum of all stays
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-')); fs.writeFileSync(path.join(dir, 'claude-spend.json'), '{"total":60,"day":"2027-01-10","today":0.5}');
+  let now = Date.parse('2027-01-10T12:00Z'); const p = createPace(dir, { paid: true, budget: 90, daily: 50, min: 15, max: 100, price: { in: 0.1, out: 0.5 } }, () => now);
+  assert.ok(p.setResetDay(14)); assert.equal(p.setResetDay(32), false); let s = p.stats();
+  assert.deepEqual([s.spent, s.resetsOn, s.daysLeft], [60, '2027-01-14', 4]); assert.equal(s.budgetToday, 30.5 / 4);
+  p.asked('a', false); p.asked('a', true); p.asked('b', false); p.spent({ input_tokens: 1e6, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6, output_tokens: 1e6 }); p.answered(false, true, 'm', 2000); p.answered(false, false, 'm', 1);
+  s = p.stats(); const d = s.days.at(-1); assert.deepEqual([d.players, d.in, d.helper, d.replies, d.failed, d.models.m], [2, 2, 1, 1, 1, 1]); assert.ok(Math.abs(s.spent - 60.735) < 1e-9);
+  p.flush(); now = Date.parse('2027-01-14T01:00Z'); s = p.stats(); assert.equal(s.spent, 0); assert.ok(s.spentEver > 60); assert.equal(s.resetsOn, '2027-02-14'); assert.equal(s.days.length, 2);
+  const r = await call('GET', '/v1/limits'); assert.equal(r.status, 200); assert.equal(r.json.free, 15);   // the test budget is spent
+});
+
+test('/tech: numbers only with the password', async () => {
+  const J = { 'Content-Type': 'application/json' }, h = p => ({ ...J, Authorization: 'Bearer ' + p });
+  const page = await fetch(base + '/tech'); assert.equal(page.status, 200); assert.ok(!/techpass|admintoken/.test(await page.text()));
+  assert.equal((await call('GET', '/v1/tech', null, J)).status, 403); assert.equal((await call('GET', '/v1/tech', null, h('nope'))).status, 403);
+  for (const pw of ['techpass', 'admintoken']) { const s = (await call('GET', '/v1/tech', null, h(pw))).json, d = s.days.at(-1); assert.ok(d.in > 0 && d.replies > 0 && d.players > 0 && d.usd > 1 && d.tokensOut > 0 && s.accounts > 0); }
+  assert.equal((await call('POST', '/v1/tech', { resetDay: 'x' }, h('techpass'))).status, 400); assert.equal((await call('POST', '/v1/tech', { resetDay: 14 }, h('techpass'))).json.resetDay, 14);
+  for (let i = 0; i < 8; i++) await call('GET', '/v1/tech', null, h('nope')); assert.equal((await call('GET', '/v1/tech', null, h('nope'))).status, 429);
 });

@@ -159,16 +159,18 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Box(Modifier.requiredSize(760.dp, 900.dp)) { TownScene(visitSites(d, d.staysAt(0L)), roadsOf(d.plan), emptyList(), Modifier.fillMaxSize(), d.id, framed = false, scale = 1.3f, walls = wallsOf(d)) } }) } }
     @Test @org.robolectric.annotation.Config(qualifiers = "w760dp-h900dp-mdpi") fun wholeCity() = whole("68_whole_wahrstadt", app.velthar.game.Cities.of("wahrstadt")!!)
 
-    @Test fun aMessageCostsCoinsOnceTheFreeOnesAreGone() {
-        val vm = vm(); village(vm); val d = app.velthar.game.VillageTown.of(hamlet)
-        fun purse(free: Int, coins: Int) = vm.updateProfile { p -> p.copy(freeMessagesLeft = free, coins = coins, lastLoginDay = app.velthar.data.localDay(), stories = p.stories.map { it.copy(messages = it.messages + app.velthar.data.ChatMessage("assistant", "Willkommen.")) }) }
+    @Test fun messagesAreNeverPaidWithCoinsAndTheServerSaysHowMany() {
+        val vm = vm(); village(vm); val d = app.velthar.game.VillageTown.of(hamlet); val today = app.velthar.data.localDay()
+        fun purse(free: Int) = vm.updateProfile { p -> p.copy(freeMessagesLeft = free, freeMessagesDay = 40, freeMessagesHeard = 0, coins = 45, lastLoginDay = today, stories = p.stories.map { it.copy(messages = it.messages + app.velthar.data.ChatMessage("assistant", "Willkommen.")) }) }
         val id = vm.playVisit(d, "square"); vm.cancelAi()
-        purse(1, 45); vm.playVisit(d, "market"); vm.cancelAi(); assertEquals(0, vm.profile.freeMessagesLeft); assertEquals(45, vm.profile.coins)
-        purse(0, 45); vm.playVisit(d, "square"); vm.cancelAi(); assertEquals(25, vm.profile.coins)
-        purse(0, 19); val before = vm.story(id)!!.messages.size; vm.playVisit(d, "market"); assertEquals(19, vm.profile.coins); assertEquals(before, vm.story(id)!!.messages.size)
+        purse(1); vm.playVisit(d, "market"); vm.cancelAi(); assertEquals(0, vm.profile.freeMessagesLeft)
+        val before = vm.story(id)!!.messages.size; vm.playVisit(d, "square"); assertEquals(45, vm.profile.coins); assertEquals(before, vm.story(id)!!.messages.size)
+        purse(30); vm.hearFree(25); assertEquals("ten were used", 15, vm.profile.freeMessagesLeft)
+        vm.hearFree(20); assertEquals("never down within a day", 15, vm.profile.freeMessagesLeft)
+        vm.hearFree(60); assertEquals(50, vm.profile.freeMessagesLeft); vm.hearFree(0); assertEquals(50, vm.profile.freeMessagesLeft)
         // Each recommendation is paid once, however often the server is asked.
-        val me = app.velthar.ai.Multiplayer.Me("ana", "Ana", recommended = 2); repeat(3) { vm.payRecommendations(me) }; assertEquals(119, vm.profile.coins)
-        vm.payRecommendations(me.copy(recommended = 3)); assertEquals(169, vm.profile.coins)
+        val me = app.velthar.ai.Multiplayer.Me("ana", "Ana", recommended = 2); repeat(3) { vm.payRecommendations(me) }; assertEquals(145, vm.profile.coins)
+        vm.payRecommendations(me.copy(recommended = 3)); assertEquals(195, vm.profile.coins)
     }
 
     @Test fun aVisitIsOneStoryPerPlace() {

@@ -75,7 +75,8 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Startbildschirm:** Begrüßung, Münzen, Freinachrichten, Level, Serie, „Weitermachen“, aufgeploppte Gruppen, Tagesfragen. Eule **Pip** erklärt alles, was du antippst.
 - **Tagesfragen** (+20 Münzen): eine über dich, eine zur Spielwelt. Jeden zweiten Tag ist die erste eine noch offene Profilfrage, deshalb braucht der erste Start nur 8 kurze Seiten. Antworten fließen in alle Figuren ein.
 - **Sprachen lernen im Gespräch:** Einem Begleiter „Bring mir Italienisch bei“ schreiben (auch Englisch, Spanisch, Französisch, Russisch, Japanisch; auf Englisch auch Deutsch). Er webt echte Sätze aus [Tatoeba](https://tatoeba.org) in eure Szene, darunter steht die Wort-für-Wort-Übersetzung nach Vera F. Birkenbihl. Jeder Satz kommt zurück, kurz bevor man ihn vergisst; Fehler werden verbessert.
-- **Münzen:** 40 Freinachrichten pro Tag, danach 20 Münzen pro Nachricht. Münzen gibt es fürs Einloggen, fürs Weiterempfehlen (+50), für Serien, Tagesfragen, Lerneinheiten und Geschenke von Begleitern. Echtes Geld gibt es nicht.
+- **Freinachrichten:** jeden Tag neu; wie viele (15 bis 100), rechnet der Server aus Restguthaben, echten Kosten und Spielerzahl aus. Kaufen kann man sie nicht.
+- **Münzen:** für Gebäude, Waren bei Händlern und Stile der 3D-Welt. Münzen gibt es fürs Einloggen, fürs Weiterempfehlen (+50), für Serien, Tagesfragen, Lerneinheiten und Geschenke von Begleitern. Echtes Geld gibt es nicht.
 - **Mehrere Spielstände** (Profil → Spielstände; Löschen fragt nach), PIN-Sperre, Deutsch/Englisch, Wecker mit Begleiter-Stimme.
 
 ### Bilder

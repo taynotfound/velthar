@@ -162,6 +162,17 @@ open class ScreenshotTest {
     private fun stroll(vm: AppViewModel) { val ids = settle(vm, "velthar"); vm.travelWith(ids[1]); vm.remarked("home:velthar", null, "Der Brunnen tropft wieder. Ich hab nichts angefasst."); vm.remarked("home:velthar", "me", "Hier könnte mal jemand lüften.") }
     @Test fun strollStreet() = street("98_stroll_street", 0.45f, { stroll(it) }) { vm -> HomeScreen(vm, {}) {} }
     @Test fun strollHouse() = street("99_stroll_house", 0f, { stroll(it) }) { vm -> InsideScreen(vm, "velthar", "me", {}, {}, {}) }
+    /** Walk up to someone in town and talk right there; the page opens only when you ask for it. */
+    private fun inTheLibrary(vm: AppViewModel): app.velthar.data.Character { val ids = settle(vm, "velthar"); return vm.character(ids[0])!! }
+    @Test fun talkInTheRoom() = street("99d_talk_room", 0f, { vm -> val c = inTheLibrary(vm); vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", "Was liest du da?"),
+        app.velthar.data.ChatMessage("assistant", "*klappt das Buch zu, aber nicht schnell genug* Ein Kochbuch. Von 1740. Darin steht, wie man einen Schwan so brät, dass er danach noch lebendig aussieht. Frag nicht, warum ich das wissen will.", speaker = c.name)), ideas = listOf("Warum willst du das wissen?", "*Ich setze mich dazu.*")))) } }) { vm ->
+        val c = vm.profile.characters.first { it.homeWorld == "velthar" }; MeetInside(vm, c, Room.LIBRARY to "velthar", vm.chatFor(c.id).ideas, Meeting("Bibliothek", 7, "in der Bibliothek", 0L) {}) {} }
+    @Test fun talkOnAVisit() = street("99e_talk_visit", 0f, { vm -> told(vm); vm.stepInto = vm.visitOf(app.velthar.game.VillageTown.of(hamlet))!!.id }) { vm -> PlayScreen(vm, androidx.compose.runtime.remember { vm.visitOf(app.velthar.game.VillageTown.of(hamlet))!!.id }) {} }
+    @Test fun aVisitPlaysInTheRoomYouKnow() { val vm = vm(); told(vm); val d = app.velthar.game.VillageTown.of(hamlet); val s = vm.visitOf(d)!!; val who = errandIn(vm).second
+        assertEquals(who.site, siteNamed(d, s.state.location)); assertNull(siteNamed(d, "Im tiefen Wald")); assertNull(siteNamed(d, ""))
+        val f = listOf(Figure("npc:" + who.who.name, "x", "", Figure.Kind.FOLK), Figure("npc:Niemand", "y", "", Figure.Kind.FOLK)).asKnownIn(d); assertEquals(who.who.id, f[0].body); assertNull(f[1].body) }
+    @Test fun talkingInARoomTellsTheChatWhere() { val vm = vm(); val c = inTheLibrary(vm); vm.meetHere(c.id, "in der Bibliothek"); assertEquals("in der Bibliothek", vm.character(c.id)!!.scene)
+        vm.meetHere(c.id, "in der Taverne"); assertEquals("in der Taverne", vm.character(c.id)!!.scene); vm.meetHere(c.id, ""); assertEquals("in der Taverne", vm.character(c.id)!!.scene) }
     @Test fun aWalkAtHomeKeepsOtherScenes() { val vm = vm(); val ids = settle(vm, "velthar"); vm.travelWith(ids[1])
         vm.strollTogether("velthar", "Velthar", "tavern", "in der Taverne", emptyList()); assertEquals("unterwegs in der Taverne", vm.partner!!.scene)
         vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == ids[1]) it.copy(scene = "auf einem Schiff", sceneAt = System.currentTimeMillis()) else it }) }

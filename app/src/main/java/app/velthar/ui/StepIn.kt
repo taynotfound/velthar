@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -58,18 +59,21 @@ internal fun saidOn(page: String, roles: List<app.velthar.ai.RadioPlay.Role>): M
  * beneath it; whoever you walk up to can be spoken to. When the story moves on, so does the place.
  */
 @Composable
-internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, onFigure: (Figure) -> Unit, onRetry: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
+internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, seed: Int? = null, leave: (() -> Unit)? = null, onFigure: (Figure) -> Unit, onRetry: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
     val free = vm.profile.filters.freeText; var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; var to by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }   // what you are about to say, and to whom
-    BackHandler { if (words != null) words = null else close() }
+    val out = leave ?: close; BackHandler { if (words != null) words = null else out() }
     val cs = MaterialTheme.colorScheme; val roles = remember(s.companionIds, s.state.npcs) { vm.rolesOf(s) }; val said = remember(page, roles) { saidOn(page, roles) }
     val mate = figures.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id
     var open by remember(page) { mutableStateOf(true) }
+    // On a visit whoever you came to talk to stands before you, not behind their counter; the first to speak in this place.
+    val first = remember(s.state.location, said.isEmpty()) { figures.firstOrNull { f -> seed != null && f.kind == Figure.Kind.FOLK && said.keys.any { it.equals(f.id.removePrefix("npc:"), true) } }?.id }
     // While the page is open, whoever walks beside you does not say it twice.
-    val here = remember(figures, said, open) { figures.map { f -> val words = said.entries.firstOrNull { (n, _) -> n.equals(f.character?.name ?: f.id.removePrefix("npc:"), true) }?.value?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it }
-        f.copy(place = if (f.id == mate) WITH_ME else if (f.kind == Figure.Kind.COMPANION) NEAR else f.place, says = words.takeIf { !open || f.id != mate }, talks = words) } }
+    val here = remember(figures, said, open, first) { figures.map { f -> val words = said.entries.firstOrNull { (n, _) -> n.equals(f.character?.name ?: f.id.removePrefix("npc:"), true) }?.value?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it }
+        f.copy(place = if (f.id == mate) WITH_ME else if (f.kind == Figure.Kind.COMPANION || f.id == first) NEAR else f.place, says = words.takeIf { !open || f.id != mate }, talks = words) } }
     Box(Modifier.fillMaxSize().background(cs.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
-        key(room, s.state.location) { RoomStreet(room.first, Math.floorMod(s.state.location.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { f -> if (f.kind == Figure.Kind.FOLK) { if (free && !waiting && onRetry == null && s.ending == null) { to = f.id.removePrefix("npc:"); if (words == null) words = "" } } else onFigure(f) }, place = s.state.location, hour = nightFor(s.state.time), sky = skyOf(weatherFor(s.state.weather))) }
-        InsideTop(s.state.location, listOf(s.state.time, s.state.weather).filter { it.isNotBlank() }.joinToString(" · "), Icons.AutoMirrored.Filled.MenuBook, tr("Zurück ins Buch", "Back to the book"), page, storyPage(page), open, { open = !open }, close, { vm.speak(null, page, narrator = true, learn = s.learn, roles = roles) }) {
+        key(room, s.state.location) { RoomStreet(room.first, seed ?: Math.floorMod(s.state.location.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, out, {}, { f -> if (f.kind == Figure.Kind.FOLK) { if (free && !waiting && onRetry == null && s.ending == null) { to = f.id.removePrefix("npc:"); if (words == null) words = "" } } else onFigure(f) }, place = s.state.location, hour = nightFor(s.state.time), sky = skyOf(weatherFor(s.state.weather))) }
+        InsideTop(s.state.location.let { if (seed != null) it.substringAfter(" · ") else it }, listOf(if (seed != null) s.title else "", s.state.time, s.state.weather).filter { it.isNotBlank() }.joinToString(" · "), if (leave != null) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.MenuBook, if (leave != null) tr("Weitergehen", "Walk on") else tr("Zurück ins Buch", "Back to the book"), page, storyPage(page), open, { open = !open }, out, { vm.speak(null, page, narrator = true, learn = s.learn, roles = roles) },
+            also = if (leave != null) Triple(Icons.AutoMirrored.Filled.MenuBook, tr("Als Buch lesen", "Read as a book"), close) else null) {
             // How the dice fell for the move that led here.
             s.messages.lastOrNull { it.role == "user" }?.let { m -> m.roll?.let { r -> key(m.time) { RollCard(r, fresh = System.currentTimeMillis() - m.time < 2500, Modifier.padding(start = Gap.m, end = Gap.m, top = Gap.s)) } } }
             if (onRetry != null) Row(Modifier.padding(start = Gap.m, top = Gap.s, end = Gap.m), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Der Erzähler ist verstummt. Nochmal", "The narrator fell silent. Try again")) } }
@@ -105,7 +109,7 @@ private fun SpeakBar(words: String, set: (String?) -> Unit, folk: List<Pair<Stri
 
 /** The place, the hour and what was last written there, over the picture; [below] comes under the page. */
 @Composable
-private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.graphics.vector.ImageVector, back: String, page: String, text: androidx.compose.ui.text.AnnotatedString, open: Boolean, fold: () -> Unit, close: () -> Unit, read: () -> Unit = {}, below: @Composable ColumnScope.() -> Unit) {
+private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.graphics.vector.ImageVector, back: String, page: String, text: androidx.compose.ui.text.AnnotatedString, open: Boolean, fold: () -> Unit, close: () -> Unit, read: () -> Unit = {}, also: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>? = null, below: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.4f), Color.Transparent))).statusBarsPadding().padding(bottom = Gap.xl)) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -114,6 +118,7 @@ private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.gr
                 Text(place, style = MaterialTheme.typography.titleMedium, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.labelMedium, color = OnImageDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            also?.let { (pic, what, go) -> IconButton(go) { Icon(pic, what, tint = OnImage) } }
             if (page.isNotBlank()) { val on = app.velthar.ai.Speech.speaking; val view = androidx.compose.ui.platform.LocalView.current; DisposableEffect(on) { if (on) view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
                 IconButton({ if (on) app.velthar.ai.Speech.stop() else read() }) { Icon(if (on) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp, if (on) tr("Vorlesen beenden", "Stop reading") else tr("Vorlesen", "Read aloud"), tint = if (on) cs.primary else OnImage) } }
             if (page.isNotBlank()) IconButton(fold) { Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) tr("Text einklappen", "Fold the page") else tr("Text ausklappen", "Unfold the page"), tint = OnImage) }
@@ -130,24 +135,29 @@ private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.gr
 @Composable
 private fun Going(what: String) = Row(Modifier.padding(start = Gap.l, top = Gap.s), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(16.dp), color = OnImage, strokeWidth = 2.dp); Spacer(Modifier.width(Gap.s)); Text(what, style = MaterialTheme.typography.labelLarge, color = OnImage) }
 
+/** A room of the town where you walked up to someone: its name and [seed], what the chat should know of it, and since when you talk. */
+internal class Meeting(val title: String, val seed: Int, val scene: String, val since: Long, val doing: String = "", val others: List<Figure> = emptyList(), val toChat: () -> Unit)
+
 /** A meeting from within: the two of you walk where your talk has led you, and go on talking there. */
 @Composable
-internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, close: () -> Unit) {
+internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, at: Meeting? = null, close: () -> Unit) {
     var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }
-    val last = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.text.orEmpty(); var open by remember(last) { mutableStateOf(true) }; val busy = vm.isWaiting(c.id)
-    val here = remember(c, last, open) { listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, talks = app.velthar.ai.Voice.spokenPart(last),
-        says = app.velthar.ai.Voice.spokenPart(last).takeIf { !open && it.isNotBlank() }?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it })) }
+    val last = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { at == null || it.time >= at.since }?.text.orEmpty(); var open by remember(last) { mutableStateOf(true) }; val busy = vm.isWaiting(c.id)
+    val where = at?.scene ?: c.scene
+    if (at != null) DisposableEffect(c.id) { vm.focus = c.id; onDispose { if (vm.focus == c.id) vm.focus = null; vm.stopSpeaking() } }
+    val here = remember(c, last, open, at?.others) { at?.others.orEmpty() + listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, talks = app.velthar.ai.Voice.spokenPart(last),
+        says = (if (last.isBlank()) at?.doing.orEmpty() else app.velthar.ai.Voice.spokenPart(last).takeIf { !open }.orEmpty()).takeIf { it.isNotBlank() }?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it })) }
     val talk = { if (!busy && c.canDm && words == null) words = "" }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
-        key(room, c.scene) { RoomStreet(room.first, Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { talk() }, place = c.scene, sky = weatherFor(c.scene).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
-        InsideTop(c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }) {
+        key(room, at?.title ?: c.scene) { RoomStreet(room.first, at?.seed ?: Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { f -> if (f.id == c.id) talk() }, place = where, sky = weatherFor(where).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
+        InsideTop(at?.title ?: c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), if (at != null) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.Chat, if (at != null) tr("Weitergehen", "Walk on") else tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }, also = at?.let { Triple(Icons.AutoMirrored.Filled.Chat, tr("Zum ganzen Chat", "To the whole chat"), it.toChat) }) {
             if (busy) Going(tr("${shortName(c)} antwortet …", "${shortName(c)} is answering …"))
             else if (c.canDm) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 item { FilledTonalButton({ talk() }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
-                items(ideas.size) { i -> Surface({ vm.sendToCompanion(c.id, ideas[i]) }, Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)) { Box(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), contentAlignment = Alignment.CenterStart) { Text(renderEmphasis(ideas[i], MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
+                items(ideas.size) { i -> Surface({ at?.let { vm.meetHere(c.id, it.scene) }; vm.sendToCompanion(c.id, ideas[i]) }, Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)) { Box(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), contentAlignment = Alignment.CenterStart) { Text(renderEmphasis(ideas[i], MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
             }
         }
-        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (vm.sendToCompanion(c.id, t)) words = null } }
+        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> at?.let { vm.meetHere(c.id, it.scene) }; if (vm.sendToCompanion(c.id, t)) words = null } }
     }
 }
 

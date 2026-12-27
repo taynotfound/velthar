@@ -900,6 +900,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         cameTo(d.id, site, tr("auf Reisen in ", "travelling in ") + d.name + (site?.let { d.nameOf(it) }?.let { " · $it" } ?: ""), always = true) {
             app.velthar.game.Partner.place(d, site, d.staysAt(System.currentTimeMillis()).filter { !it.asleep && (site == null || it.site == site) }.filter { it.who.talk }) }
     }
+    /** The story that opens from within the next time it is shown (you were walking there already). */
+    var stepInto: String? = null
+    /** You walked up to them and talk: the chat knows where. Where you found them counts, whatever scene came before. */
+    fun meetHere(id: String, scene: String) { if (scene.isNotBlank()) updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == id) it.copy(scene = scene, sceneAt = System.currentTimeMillis()) else it }) } }
     /** A walk through the town you live in; [at] is "in der Bibliothek", [here] who is there and what they do. */
     fun strollTogether(map: String, town: String, site: String?, at: String?, here: List<Pair<String, String>>) =
         cameTo("home:$map", site, tr("unterwegs ", "out and about ") + (at ?: "in $town"), always = false) { app.velthar.game.Partner.home(town, at, here) }

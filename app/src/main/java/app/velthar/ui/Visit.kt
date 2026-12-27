@@ -87,6 +87,12 @@ internal fun visitSites(d: Destination, stays: List<Stay>, feast: Boolean = fals
 internal fun wallsOf(d: Destination): androidx.compose.ui.geometry.Rect? =
     if (d.villageId != null) null else androidx.compose.ui.geometry.Rect(0.035f, 0.075f, 0.965f, d.plan.byId("gate").y)
 
+/** The house or square a visit's scene plays in, by the name the story gives it; null when the narrator went somewhere else. */
+internal fun siteNamed(d: Destination, location: String): String? = location.removePrefix("${d.name} · ").trim().let { n -> d.plan.places.firstOrNull { it.name.equals(n, true) }?.id ?: d.homes.firstOrNull { it.name.equals(n, true) }?.id }
+/** Whoever stands about in a story here has the body you know from the street. */
+internal fun List<Figure>.asKnownIn(d: Destination?): List<Figure> { val all = d?.staysAt(System.currentTimeMillis())?.associateBy { it.who.name } ?: return this
+    return map { f -> val s = all[f.id.removePrefix("npc:")].takeIf { f.kind == Figure.Kind.FOLK } ?: return@map f; f.copy(body = s.who.id, face = s.who.face, about = s.who.job + ", " + s.doing) } }
+
 private fun figure(s: Stay, says: String? = null, badge: String? = null) = Figure(s.who.id, s.who.name.callName(), s.site, Figure.Kind.FOLK, face = s.who.face, about = s.who.job + ", " + s.doing, says = says, badge = badge)
 
 /** Whoever travels with you, and for a while after arriving what they think of the place. */
@@ -284,7 +290,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
         }
     }
     if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, null), { meet = null }, go)
-    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who, help))) } }
+    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; val id = vm.playVisit(d, s.site, s.who, help); if (vm.streetView) vm.stepInto = id; go(Screen.Play(id)) } }
 }
 
 /** Inside a building of a village or city: who is there, what there is to find out, and the way into a scene. */
@@ -297,6 +303,8 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val here = remember(d, now, site, vm.profile.errand, known) { d.staysAt(now).filter { it.site == site }.sortedBy { when (signOf(vm, d, it, known)) { "❗" -> 0; "💬" -> 1; else -> 2 } } }
     val look = remember(d, site) { modelOf(d, site) }
     var meet by remember { mutableStateOf<String?>(null) }
+    // Who walks through the place goes on walking: the scene opens from within, not as a page.
+    val play = { id: String -> if (vm.streetView) vm.stepInto = id; go(Screen.Play(id)) }
     var all by remember(site) { mutableStateOf(false) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
@@ -306,7 +314,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s, known).takeIf { it != "🤝" || s === front.firstOrNull { f -> signOf(vm, d, f) == "🤝" } }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter) + listOfNotNull(partnerFigure(vm, d, site, if (vm.streetView) WITH_ME else site))
     val rest: @Composable () -> Unit = {
         if (feast != null) {
-            FeastTold(feast) { go(Screen.Play(vm.playVisit(d, site, feast = feast))) }
+            FeastTold(feast) { play(vm.playVisit(d, site, feast = feast)) }
         }
         d.notesAt(site).forEach { n ->
             Column(Modifier.padding(top = Gap.xs)) {
@@ -314,7 +322,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
                 Text(n.text, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Button({ go(Screen.Play(vm.playVisit(d, site))) }, Modifier.fillMaxWidth().padding(top = Gap.xs).heightIn(min = 52.dp)) {
+        Button({ play(vm.playVisit(d, site)) }, Modifier.fillMaxWidth().padding(top = Gap.xs).heightIn(min = 52.dp)) {
             Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hier eine Szene spielen", "Play a scene here"))
         }
         if (d.villageId != null && site == "townhall") NoticeRow(Icons.Default.MenuBook, tr("Das Einwohnerregister", "The residents' register"),
@@ -348,7 +356,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
         }
     }
     if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, site), { meet = null }, go)
-    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, site, s.who, help))) } }
+    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; play(vm.playVisit(d, site, s.who, help)) } }
 }
 
 @Composable

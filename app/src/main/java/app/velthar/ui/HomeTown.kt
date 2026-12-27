@@ -472,9 +472,12 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
     var turn by remember { mutableIntStateOf(0) }
     var wardrobe by remember { mutableStateOf<String?>(null) }   // whose wardrobe is open
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
-    val beside = besideYou(vm, "home:$mapId", site, if (vm.streetView) WITH_ME else site) {
-        val at = when { site == HomeTown.ME -> tr("zu Hause beim Spieler", "at the player's home"); site == HomeTown.HALL -> tr("im Rathaus", "in the town hall")
+    fun where(): String? = when { site == HomeTown.ME -> tr("zu Hause beim Spieler", "at the player's home"); site == HomeTown.HALL -> tr("im Rathaus", "in the town hall")
             owner >= 0 -> town.residents[owner].let { if (it.id == p.partner) tr("bei ${shortName(it)} zu Hause", "at ${shortName(it)}'s home") else tr("zu Besuch bei ${shortName(it)}", "visiting ${shortName(it)}") }; else -> place?.at }
+    // Whoever you walk up to talks with you right there.
+    var talkTo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }; var since by androidx.compose.runtime.saveable.rememberSaveable { mutableLongStateOf(0L) }
+    val beside = besideYou(vm, "home:$mapId", site, if (vm.streetView) WITH_ME else site) {
+        val at = where()
         vm.strollTogether(mapId, town.map.name.substringBefore(" –"), site, at, here.map { town.spots[it] }.filter { it.c.id != p.partner }.map { shortName(it.c) to it.doing })
     }
     var mate by remember { mutableStateOf(false) }
@@ -604,7 +607,10 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
     var sheet by remember { mutableStateOf(false) }
     val room = model?.let { roomOf(site, it.look) }
     val mine = site == HomeTown.ME; val whose = town.residents.getOrNull(owner)?.id
-    if (vm.streetView && model != null && room != null) RoomPage(vm, title, subtitle, back, room, model.seed, mapId, figures,
+    val whom = talkTo?.let { vm.character(it) }; val ground = room?.let { walkAs(it, mapId) }
+    if (vm.streetView && model != null && whom != null && ground != null) MeetInside(vm, whom, ground, vm.chatFor(whom.id).ideas, Meeting(title, model.seed, where().orEmpty(), since - 20 * 60_000L,
+        town.spots.firstOrNull { it.c.id == whom.id }?.doing.orEmpty(), figures.filter { it.kind == Figure.Kind.COMPANION && it.id != whom.id && it.place != WITH_ME }.map { it.copy(says = null) }) { talkTo = null; go(Screen.Chat(whom.id)) }) { talkTo = null }
+    else if (vm.streetView && model != null && room != null) RoomPage(vm, title, subtitle, back, room, model.seed, mapId, figures,
         remember(site, whose, app.velthar.data.Lang.en) {
             when {
                 mine -> buildMap { if (vm.playerCharacter != null) put(RoomTown.WARDROBE, tr("Kleiderschrank", "Wardrobe")); put(RoomTown.CHEST, tr("Tasche", "Bag")); put(RoomTown.BOOKS, tr("Chronik", "Chronicle")) }
@@ -618,7 +624,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
             RoomTown.CHEST -> go(Screen.Bag)
             RoomTown.BOOKS -> go(if (whose != null) Screen.Chronicle(whose) else Screen.Chronicle())
             else -> sheet = true
-        } }, onFigure = { f -> if (f.place == WITH_ME) mate = true else if (f.kind == Figure.Kind.COMPANION) go(Screen.Chat(f.id)) }, feast = feast != null, more = rest)
+        } }, onFigure = { f -> if (f.place == WITH_ME) mate = true else if (f.kind == Figure.Kind.COMPANION) { since = System.currentTimeMillis(); talkTo = f.id } }, feast = feast != null, more = rest)
     else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück in die Stadt", "Back to town")) }

@@ -82,9 +82,9 @@ internal class Street(val town: Ground) {
         }; reach = room() }
     fun turn(dx: Float, dy: Float) { yaw -= dx; pitch = (pitch + dy).coerceIn(-0.12f, 1.05f); still = 0f }
 
-    /** Where this visit began; whoever came with you ([NEAR]) stands in a loose half circle ahead of it. */
+    /** Where this visit began; whoever came with you ([NEAR]) stands in a loose half circle ahead of it, one alone a step before you. */
     var begin: Offset? = null
-    private fun ahead(i: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = listOf(-1.5f to -2.1f, 1.7f to -2.4f, 0.65f to -4.1f, -1.2f to -4.6f, 2.5f to -4.7f, 2.7f to -0.9f, -2.6f to -0.7f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
+    private fun ahead(i: Int, all: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = if (all == 1) 0.95f to -1.9f else listOf(-1.5f to -2.1f, 1.7f to -2.4f, 0.65f to -4.1f, -1.2f to -4.6f, 2.5f to -4.7f, 2.7f to -0.9f, -2.6f to -0.7f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
 
     /** Who stands where: in front of the door, or round the open place; keeps those who were already there. */
     fun populate(all: List<Figure>) {
@@ -92,7 +92,7 @@ internal class Street(val town: Ground) {
         mate = all.firstOrNull { it.place == WITH_ME }?.let { f -> val was = mate?.takeIf { it.id == f.id }; val o = was?.let { Offset(it.x, it.z) } ?: beside()
             person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride }; it.heard(was) } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
-        if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map(::ahead); val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
+        if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map { ahead(it, near.size) }; val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
             people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; it.heard(was); if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.now = was.now; it.into = was.into } } } }
         else people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
             val s = town.stand(site) ?: return@flatMap emptyList()
@@ -238,7 +238,7 @@ internal class Street(val town: Ground) {
     }
 
     private fun person(id: String, px: Float, pz: Float, look: Float, f: Figure?): Person {
-        val h = Math.floorMod((f?.id ?: id).hashCode() * 31 + 7, 9973); val own = f != null && f.kind != Figure.Kind.FOLK; val d = f?.character?.let(::dressOf)
+        val h = Math.floorMod((f?.body ?: f?.id ?: id).hashCode() * 31 + 7, 9973); val own = f != null && f.kind != Figure.Kind.FOLK; val d = f?.character?.let(::dressOf)
         if (f?.pet == true) { val fur = d?.hair ?: d?.cloth ?: FUR[h % FUR.size]; return Person(id, px, pz, look, f, fur, fur, lerp(fur, Color.White, 0.35f), -1f, true, 1f) }
         val folk = if (id == "me" && d == null) Folk.ROVER else folkOf(f, h, town.world)
         val cloth = d?.cloth ?: if (id == "me") Color(0xFFE0A84A) else if (own) Color.hsv(Math.floorMod(f!!.id.hashCode(), 360).toFloat(), 0.5f, 0.68f) else CLOTHS[h % CLOTHS.size]

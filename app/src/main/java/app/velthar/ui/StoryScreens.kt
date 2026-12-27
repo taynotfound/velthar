@@ -114,7 +114,12 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     // Music follows the scene: re-read the mood after every turn, fade out when leaving.
     LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
     // … and so does what one hears there.
-    var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }; val ground = remember(s.state.location, s.worldId) { walkAs(roomFor(s.state.location, s.worldId), s.worldId) }
+    var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce || vm.stepInto == id) }
+    val direct = androidx.compose.runtime.saveable.rememberSaveable(id) { (vm.stepInto == id).also { if (it) vm.stepInto = null } }   // came in from the street and goes back there
+    // On a visit the scene plays in the very room you know from walking through the place.
+    val trip = remember(s.tags, vm.profile.villages) { s.tags.firstOrNull { it.startsWith(app.velthar.game.Travel.tag("")) }?.let { app.velthar.game.Travel.find(it.removePrefix(app.velthar.game.Travel.tag("")), vm.profile.villages) } }
+    val site = remember(trip, s.state.location) { trip?.let { siteNamed(it, s.state.location) } }
+    val ground = remember(s.state.location, s.worldId, site) { site?.let { walkAs(roomAt(trip!!, it), trip.id) } ?: walkAs(roomFor(s.state.location, s.worldId), s.worldId) }
     if (!within) HearScene(vm, remember(s.state.location) { roomFor(s.state.location, s.worldId) }, s.worldId, weatherFor(s.state.weather), nightFor(s.state.time), s.companionIds.size + 1)
     // A song the scene just earned plays by itself (once); older ones wait for a tap.
     val newest = s.messages.lastOrNull()?.takeIf { it.song != null && System.currentTimeMillis() - it.time < 60_000 }
@@ -129,8 +134,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     var showRestart by remember { mutableStateOf(false) }
     if (showRestart) RestartStoryDialog(vm, id) { showRestart = false }
     // On a visit the people of the place keep the faces they have in the street.
-    val faces = remember(s.tags, vm.profile.villages) { s.tags.firstOrNull { it.startsWith(app.velthar.game.Travel.tag("")) }?.let { app.velthar.game.Travel.find(it.removePrefix(app.velthar.game.Travel.tag("")), vm.profile.villages) }
-        ?.staysAt(System.currentTimeMillis())?.associate { it.who.name to it.who.face }.orEmpty() }
+    val faces = remember(trip) { trip?.staysAt(System.currentTimeMillis())?.associate { it.who.name to it.who.face }.orEmpty() }
     // Which act the story is in and where it stands, so that you are back in it at a glance.
     val stand = s.state.takeIf { it.beat.isNotBlank() }?.let { listOf(tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1], it.beat).joinToString(" · ") }
     Scaffolded(s.title, back, subtitle = stand, actions = {
@@ -207,7 +211,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     }
     LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
     if (within && ground != null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
-        StepIn(vm, s, ground, sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces), page, busy,
+        StepIn(vm, s, ground, sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces).asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null,
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}
                 f.kind == Figure.Kind.COMPANION -> aside = f.id

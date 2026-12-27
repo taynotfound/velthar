@@ -60,6 +60,6 @@ internal fun AsideNote(a: Aside, c: Character?, onSpeak: () -> Unit) { val cs = 
     Row(Modifier.fillMaxWidth().padding(vertical = Gap.s).clip(shape).border(1.dp, cs.outlineVariant, shape).clickable(onClickLabel = tr("Vorlesen", "Read aloud"), onClick = onSpeak).padding(Gap.m)) {
         if (c != null) CharacterAvatar(c, 36.dp)
         Column(Modifier.weight(1f).padding(start = Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.xs)) {
-            Text(tr("Beiseite mit ${c?.let(::shortName) ?: "jemandem"}", "Aside with ${c?.let(::shortName) ?: "someone"}"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Text(with(a.name.ifBlank { c?.let(::shortName) ?: "?" }) { tr("Beiseite mit $this", "Aside with $this") }, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
             Text("— " + a.asked, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp, fontStyle = FontStyle.Italic), color = Heart.color)
             Text(renderEmphasis(a.told, cs.onSurfaceVariant), style = StoryText.copy(fontSize = 16.sp, lineHeight = 23.sp)) } } }

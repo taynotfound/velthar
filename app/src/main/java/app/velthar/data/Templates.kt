@@ -128,7 +128,7 @@ object Templates {
 
     /** Every human has a pet with a will of its own (Pim, a creature, keeps a beetle). */
     private val PETS get() = mapOf(
-        "ysolde" to Pet("Komma", tr("Rabe", "Raven"), "🪶", tr("Krächzt bei falscher Aussprache. Stiehlt Kreide. Hat Ysolde einmal vor einem Fluch gewarnt und lässt sie das nie vergessen.", "Caws at bad pronunciation. Steals chalk. Once warned Ysolde about a curse and never lets her forget it.")),
+        "ysolde" to Pet("Komma", tr("Rabe", "Raven"), "🐦", tr("Krächzt bei falscher Aussprache. Stiehlt Kreide. Hat Ysolde einmal vor einem Fluch gewarnt und lässt sie das nie vergessen.", "Caws at bad pronunciation. Steals chalk. Once warned Ysolde about a curse and never lets her forget it.")),
         "brann" to Pet("Asche", tr("Wolfshund", "Wolfhound"), "🐕", tr("Riesig, furchtlos gegen Bären – panische Angst vor Eichhörnchen.", "Huge, fearless against bears – terrified of squirrels.")),
         "mirelle" to Pet(tr("Kapitän Kreisch", "Captain Screech"), tr("Papagei", "Parrot"), "🦜", tr("Plappert Mirelles Geheimnisse im ungünstigsten Moment aus. Laut.", "Blurts out Mirelle's secrets at the worst moment. Loudly.")),
         "kaelen" to Pet("Madame Neun", tr("Schwarze Katze", "Black cat"), "🐈", tr("Der bessere Spion von beiden. Bringt Kaelen Briefe, die er nicht gestohlen hat.", "The better spy of the two. Brings Kaelen letters he didn't steal.")),

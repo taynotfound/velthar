@@ -2478,7 +2478,7 @@ ${Prompts.contentRules(profile.filters)}
             for (again in 0..1) { told = a.clean(stripReasoning(router(Role.MAIN, story = true).complete(sys, talk, "low", 900, dyn)), c); if (!outOfCharacter(told)) break; told = "" }
             noteProvider(); val cur = story(storyId) ?: return@aiLaunch
             if (told.isBlank()) { error = tr("${shortName(c)} hat dich nicht gehört. Versuch es noch einmal.", "${shortName(c)} didn't hear you. Try again."); return@aiLaunch }
-            there = true; saveStory(a.added(cur, Aside(charId, text, told, s.messages.size))); notifyReply(shortName(c), told, storyId = storyId); sfx(Sfx.RECEIVE)
+            there = true; saveStory(a.added(cur, Aside(charId, shortName(c), text, told, s.messages.size))); notifyReply(shortName(c), told, storyId = storyId); sfx(Sfx.RECEIVE)
             if (data.settings.autoRead) speak(c, told, auto = true)
         } finally { if (!there && !safe) giveBack(1) } }
     }

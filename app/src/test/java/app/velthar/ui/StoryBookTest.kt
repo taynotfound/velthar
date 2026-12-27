@@ -25,6 +25,8 @@ class StoryBookTest {
         val d = File(ctx.filesDir, "images").apply { mkdirs() }; File(d, "plate.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; return "plate.png" }
     private fun proof(s: Story) = BookPrint.Proof(2f).also { BookPrint(ctx, s, "Tay", listOf("Ysolde", "Pim", "Brann"), "Velthar").print(it) }.pages
 
+    @Test fun quietWordsStandWhereTheyWereSaid() { val b = story(); val s = b.copy(asides = listOf(Aside("y", "Ysolde", "Traust du den Gänsen?", "*zupft an deinem Ärmel* Nein. Gänse schweigen nie ohne Grund.", 2))); val p = StoryBook.parts(s); assertEquals(StoryBook.parts(b).size + 1, p.size); assertTrue(p[1] is StoryBook.Whisper)
+        val pages = proof(s); File("build/outputs/roborazzi/book_aside.png").outputStream().use { pages[1].compress(Bitmap.CompressFormat.PNG, 100, it) } }
     @Test fun aBookHoldsOnlyWhatWasPlayed() { val p = StoryBook.parts(story("x.png")); assertTrue(p[0] is StoryBook.Told); assertTrue(p[1] is StoryBook.Plate); assertFalse(p.any { it is StoryBook.Move && it.text.startsWith("(") })
         assertEquals("Ich gebe das Signal.", (StoryBook.parts(Story(messages = listOf(u("*Ich gebe das Signal.* (Jeder Begleiter entscheidet selbst nach Bindung, Laune und Lage, ob er folgt.)")))).single() as StoryBook.Move).text)
         assertEquals("Ein leises Nein." to listOf(4..8), StoryBook.italics("Ein *leise*s Nein.").let { it.first to it.second.map { r -> r.first..r.last } }); assertEquals("die-bruecke-ii.pdf", StoryBook.fileName("Die Brücke: II!")); assertEquals("a, b und c", StoryBook.people(listOf("a", "b", "c"))); assertFalse(StoryBook.may(Story())) }

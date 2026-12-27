@@ -64,6 +64,7 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
             is StoryBook.Told -> { told(it.text, first); first = false }
             is StoryBook.Move -> move(it)
             is StoryBook.Plate -> images[it.image]?.let(::plate)
+            is StoryBook.Whisper -> whisper(it)
         } }
         last(); to.done(); return n }
 
@@ -94,6 +95,10 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
     private fun move(m: StoryBook.Move) { val l = lay("— " + m.text, ink(slanted, 10.5f, WINE), W - 2 * SIDE - 44f); if (y + l.height + 62f > END) turn() else y += 3f
         c.drawLine(SIDE + 14f, y, SIDE + 14f, y + l.height, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = WINE; alpha = 90; strokeWidth = 1f }); flow(l, SIDE + 24f, 3f)
         m.roll?.let { r -> flow(lay(StoryBook.rollLine(r), ink(strong, 8f, if (Checks.end(r).good) GOLD else SOFT), W - 2 * SIDE - 44f), SIDE + 24f, 3f) }; y += 7f }
+    /** A quiet word stands in from the edge, a little smaller, under the name it was shared with. */
+    private fun whisper(w: StoryBook.Whisper) { val inset = 26f; val wide = W - 2 * SIDE - 2 * inset; val asked = lay("— " + w.asked, ink(slanted, 9.5f, WINE), wide); if (y + asked.height + 70f > END) turn() else y += 6f
+        flow(lay(if (w.name.isBlank()) tr("Beiseite", "Aside") else tr("Beiseite mit ${w.name}", "Aside with ${w.name}"), ink(strong, 7.5f, GOLD), wide), SIDE + inset, 4f); flow(asked, SIDE + inset, 3f)
+        StoryBook.paragraphs(w.told).forEach { par -> val (plain, italic) = StoryBook.italics(par); val sp = SpannableString(plain); italic.forEach { sp.setSpan(Face(slanted), it.first, it.last + 1, 0) }; flow(lay(sp, ink(roman, 9.5f), wide), SIDE + inset, 3f) }; y += 9f }
     private fun plate(b: Bitmap) { val w = W - 2 * SIDE; val h = (w * b.height / b.width).coerceIn(w * 0.56f, w * 1.15f); if (y + h > END) turn(); picture(b, RectF(SIDE, y + 4f, W - SIDE, y + 4f + h)); y += h + 18f }
     private fun last() { val e = s.ending
         if (e == null) { if (y + 60f > END) turn(); y += 12f; ornament(y); y += 14f; centred(tr("Fortsetzung folgt …", "To be continued …"), ink(slanted, 12f, SOFT)); return }

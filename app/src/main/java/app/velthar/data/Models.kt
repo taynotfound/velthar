@@ -311,7 +311,7 @@ data class Story(
 
 /** Whispered with companion [who] when the story was [at] messages long: what you said, and what they said back. */
 @Serializable
-data class Aside(val who: String = "", val asked: String = "", val told: String = "", val at: Int = 0, val time: Long = System.currentTimeMillis())
+data class Aside(val who: String = "", val name: String = "", val asked: String = "", val told: String = "", val at: Int = 0, val time: Long = System.currentTimeMillis())
 
 /** The last turn of a story and how things stood before it. */
 @Serializable

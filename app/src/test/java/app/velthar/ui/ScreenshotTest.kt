@@ -300,6 +300,8 @@ open class ScreenshotTest {
         listOf(Room.PASS, Room.DESERT, Room.SHIP, Room.CAVE).forEach { r -> for (n in listOf(0f, 0.5f, 1f)) RoomScene(r, emptyList(), Modifier.width(if (n == 0f) 400.dp else 197.dp).height(if (n == 0f) 118.dp else 84.dp), seed = r.ordinal + (n * 3).toInt(), night = n) } } })
     @Test fun oldPlaces() = screen("50c_old_places", { FlowRow(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Room.HARBOUR, Room.BRIDGE, Room.ALLEY, Room.GRAVEYARD, Room.DUNGEON).forEach { r -> for (n in listOf(0f, 1f)) RoomScene(r, emptyList(), Modifier.width(197.dp).height(150.dp), seed = r.ordinal + n.toInt(), night = n, world = if (r == Room.ALLEY && n == 1f) "neonia" else "velthar") } } })
+    @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h1000dp-night-xhdpi") fun otherTimes() = screen("50d_other_times", { FlowRow(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(Room.STARSHIP, Room.CORRIDOR, Room.NEON, Room.CLASSROOM, Room.WARD, Room.STORE, Room.PLATFORM).forEach { r -> for (n in listOf(0f, 1f)) RoomScene(r, emptyList(), Modifier.width(197.dp).height(132.dp), seed = r.ordinal + n.toInt(), night = n) } } })
     @Test fun roomsDay() = rooms("50_rooms_day", "velthar", 0f)
     @Test fun roomsNight() = rooms("51_rooms_night", "halvern", 1f)
 

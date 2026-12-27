@@ -36,7 +36,7 @@ private val VIEWS: Map<String, Triple<Room, Float, Weather>> = mapOf(
     "bruecke" to Triple(Room.BRIDGE, 0.9f, Weather.FOG), "glasheide" to Triple(Room.LOOKOUT, 0.4f, Weather.CLEAR), "markttag" to Triple(Room.MARKET, 0f, Weather.CLEAR),
     "spaeti" to Triple(Room.SHOP, 1f, Weather.CLEAR), "mitbewohner" to Triple(Room.CHAMBER, 0.6f, Weather.CLEAR), "wasser" to Triple(Room.DESERT, 0f, Weather.CLEAR),
     "karawane" to Triple(Room.CAMP, 0.7f, Weather.CLEAR), "wahrheit" to Triple(Room.COUNCIL, 0f, Weather.CLEAR), "sonntag" to Triple(Room.PLAZA, 0f, Weather.CLEAR),
-    "kueche" to Triple(Room.BAKERY, 0.5f, Weather.CLEAR), "liedmark" to Triple(Room.THEATRE, 0.6f, Weather.CLEAR), "gaesteliste" to Triple(Room.GATEWAY, 1f, Weather.RAIN),
+    "kueche" to Triple(Room.BAKERY, 0.5f, Weather.CLEAR), "liedmark" to Triple(Room.THEATRE, 0.6f, Weather.CLEAR), "gaesteliste" to Triple(Room.NEON, 1f, Weather.RAIN),
     "jacke" to Triple(Room.TAVERN, 0.8f, Weather.CLEAR), "karaoke" to Triple(Room.THEATRE, 1f, Weather.CLEAR))
 
 fun viewOf(t: StoryTemplate): View { val (r, n, w) = VIEWS[t.id] ?: Triple(roomFor(t.hook) ?: Room.LOOKOUT, 0.5f, weatherFor(t.hook)); return View(r, n, w, t.worldId, visualSeed(t.id)) }

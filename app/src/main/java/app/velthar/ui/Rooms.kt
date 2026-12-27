@@ -60,6 +60,7 @@ enum class Room {
     HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER, COUNCIL,
     MARKET, WOODS, WATERSIDE, GARDEN, GATEWAY, PLAZA, CAMP, RUINS, STAGE, LOOKOUT,
     CAVE, SHIP, DESERT, PASS, HARBOUR, BRIDGE, ALLEY, GRAVEYARD, DUNGEON,   // only adventures lead here
+    STARSHIP, CORRIDOR, NEON, CLASSROOM, WARD, STORE, PLATFORM,             // … and into other times (ModernRooms.kt)
 }
 
 /** The inside that belongs to a place: by what it is, and failing that by the model it is built from. */
@@ -129,7 +130,7 @@ private val DYES = listOf(0xFFB5483C, 0xFF3E6F9E, 0xFF5B8C5A, 0xFFC89B3C, 0xFF7A
  * Paints one room. [t]: how dark it is outside, 0 day … 1 night · [clock]: seconds, for what flickers ·
  * [seed]: whose room it is, so no two look alike.
  */
-private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: Int, val land: Land, val snow: Boolean = false) {
+internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: Int, val land: Land, val snow: Boolean = false) {
     val w = d.size.width
     val h = d.size.height
     val u = h / 8.5f                // one unit of furniture: a little more than a tenth of the picture's height
@@ -1084,6 +1085,13 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
             Room.ALLEY -> alley()
             Room.GRAVEYARD -> graveyard()
             Room.DUNGEON -> dungeon()
+            Room.STARSHIP -> starship()
+            Room.CORRIDOR -> corridor()
+            Room.NEON -> neon()
+            Room.CLASSROOM -> classroom()
+            Room.WARD -> ward()
+            Room.STORE -> store()
+            Room.PLATFORM -> platform()
             Room.STAGE -> {
                 open(0.6f)
                 rect(u * 0.6f, fl - u * 4.4f, w - u * 1.2f, u * 4.6f, Color(0xFF3B2F3A))                                   // the back cloth

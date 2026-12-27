@@ -28,43 +28,60 @@ import app.velthar.data.Kind
 enum class Weather { CLEAR, RAIN, SNOW, FOG, STORM }
 
 private val PLACES: List<Pair<Regex, Room>> = listOf(
-    "taverne|kneipe|schenke|schänke|wirtshaus|gasthaus|gasthof|krug|bar\\b|tavern|inn\\b|pub\\b|café|cafe|imbiss|salon|club" to Room.TAVERN,
-    "bibliothek|archiv|library|archive|skriptorium|studierzimmer|lesesaal|akademie|academy|hörsaal|schule|school" to Room.LIBRARY,
-    "schmiede|werkstatt|forge|smithy|workshop|labor|laborator|maschinenraum|engine room" to Room.WORKSHOP,
-    "tempel|kirche|kapelle|kathedrale|schrein|krypta|gruft|temple|church|chapel|cathedral|shrine|crypt|tomb" to Room.TEMPLE,
+    // Words that begin like something else come first: the Bahnhofstraße is a street and the Schulhof is outside.
+    "[\\p{L}-]+(?:straße|strasse|allee)\\b|schulhof|pausenhof|schoolyard|(?:wind|stadt|dorf)?anger\\b" to Room.PLAZA,
+    "raumschiff|raumfähre|raumfrachter|shuttle|cockpit|kommandobrücke|kommandozentrale|kontrollzentrum|starship|spaceship|spacecraft|star cruiser" to Room.STARSHIP,
+    "raumstation|orbitalstation|weltraumstation|raumhafen|space station|spaceport|mondbasis|moon base|forschungsstation|research station|luftschleuse|kälteschleuse|schleusenkammer|airlock|luftschacht|lüftungsschacht|wartungsschacht|air duct|andock|docking bay|hangar|korridor|corridor|sektion [\\p{Lu}\\d]|sektor [\\p{Lu}\\d]|sector [\\p{Lu}\\d]|habitat|\\bhab-|serverraum|server room|reaktor|reactor|kryo|\\bcryo" to Room.CORRIDOR,
+    "neon(?!ia)|megacity|cyber|hochbahn|skyline|wolkenkratzer|skyscraper|holo" to Room.NEON,
+    "krankenhaus|krankenstation|krankenzimmer|krankenwagen|klinik|clinic|hospital|notaufnahme|emergency room|lazarett|infirmary|sanatorium|(?:arzt|zahnarzt)praxis|arztzelle|sickbay|medbay|\\bward\\b" to Room.WARD,
+    "bahnsteig|bahnhof(?!s?straße)|gleis|(?<![\\p{L}])zug\\b|nachtzug|abteil\\b|waggon|speisewagen|u-bahn|railway|\\btrain\\b|subway|platform \\d|(?:train|railway) station" to Room.PLATFORM,
+    "supermarkt|baumarkt|flohmarkthalle|discounter|einkaufszentrum|kaufhaus|autohaus|kiosk|tankstelle|\\bspäti\\b|videothek|supermarket|grocery|convenience store|gas station|\\bmall\\b" to Room.STORE,
+    "gewächshaus|glashaus|greenhouse|spielplatz|playground|stadtpark" to Room.GARDEN,
+    "schwimmbad|hallenbad|stadtbad|badeanstalt|dampfbad|badehaus|therme|sauna|swimming pool|bathhouse|baths\\b" to Room.BATH,
+    "tiefgarage|parkhaus|parking garage|bunker|vault\\b" to Room.BUNKER,
+    "turnhalle|sporthalle|lagerhalle|lagerhaus|leichenhalle|spielhalle|warehouse|gymnasium hall" to Room.HALL,
+    "taverne|kneipe|schenke|schänke|schankraum|schankstube|wirtshaus|gasthaus|gasthof|herberge|spelunke|krug\\b|tresen|\\bbar\\b|(?:hotel|wein|cocktail)bar\\b|tavern|\\binn\\b|\\bpub\\b|alehouse|taproom|café|cafe|kaffeehaus|eisdiele|imbiss|kantine|mensa\\b|restaurant|\\bdiner\\b|(?<!wasch)salon\\b|\\bclub|nachtclub" to Room.TAVERN,
+    "klassenzimmer|klassenraum|lehrerzimmer|chemieraum|hörsaal|\\bschul(?!t|d|bus|turnh|hof)|\\w+schule\\b|\\bgymnasium|classroom|lecture hall|\\bschool" to Room.CLASSROOM,
+    "bibliothek|archiv|library|archive|skriptorium|studierzimmer|lesesaal|akademie|academy|buchladen|bookshop" to Room.LIBRARY,
+    "schmiede|werkstatt|\\bforge\\b|smithy|workshop|labor\\b|laborator|\\blab\\b|maschinenraum|engine room|fabrik|factory|manufaktur" to Room.WORKSHOP,
+    "tempel|kirche|kapelle|kathedrale|kloster|schrein|krypta|gruft|temple|church\\b|chapel|cathedral|shrine|crypt|tomb|monastery|abbey|ossuary" to Room.TEMPLE,
     "rathaus|ratssaal|town hall|council" to Room.COUNCIL,
     "bäckerei|bakery|küche|kitchen" to Room.BAKERY,
-    "badehaus|therme|bathhouse|baths\\b" to Room.BATH,
     "sternwarte|observator" to Room.OBSERVATORY,
-    "stall\\b|ställe|scheune|stable|barn\\b" to Room.STABLE,
-    "büro|kontor|office|wache\\b|wachstube" to Room.OFFICE,
-    "bunker|vault\\b" to Room.BUNKER,
+    "stall\\b|ställe|scheune|\\bstable|\\bbarn\\b" to Room.STABLE,
+    "büro|kontor\\b|kanzlei|sekretariat|schreibstube|amtsstube|telegrafenamt|verhörraum|polizei|police|\\boffice\\b|wache\\b|wachstube|wachhäuschen" to Room.OFFICE,
     "kerker|verlies|gefängnis|zelle\\b|keller|dungeon|prison|\\bcell\\b|cellar|kanalisation|sewer" to Room.DUNGEON,
-    "höhle|grotte|stollen|tunnel|mine\\b|bergwerk|unterwurzel|unterwelt|cave|grotto|mineshaft|underroot|underground" to Room.CAVE,
-    "deck\\b|(?<!raum|kirchen)schiff|kogge|galeere|an bord|(?<!space|friend|star)ship\\b|galleon|aboard|on board" to Room.SHIP,
-    "bühne|theater|theatre|oper\\b|opera|zirkus|circus|arena" to Room.THEATRE,
-    "laden\\b|geschäft|shop\\b|store\\b|händler|apotheke" to Room.SHOP,
-    "schloss|burg|festung|palast|thronsaal|halle|saal\\b|herrenhaus|villa|castle|fortress|palace|hall\\b|manor" to Room.HALL,
-    "zimmer|kammer|schlafgemach|wohnung|hütte|haus\\b|room\\b|chamber|bedroom|flat\\b|apartment|cabin|cottage|house\\b|kajüte" to Room.CHAMBER,
-    "markt|market|basar|bazaar" to Room.MARKET,
-    "hafen|\\bkai\\b|\\bpier\\b|dock|werft|harbou?r|quay|wharf|shipyard" to Room.HARBOUR,
-    "brücke\\b|bridge\\b" to Room.BRIDGE,
+    "höhle|grotte|stollen|tunnel|mine\\b|bergwerk|unterwurzel|unterwelt|\\bcaves?\\b|cavern|grotto|mineshaft|underroot|underground" to Room.CAVE,
+    "deck\\b|krähennest|crow's nest|(?<!raum|kirchen|seiten)schiffs?\\b|flaggschiff|kogge|galeere|an bord|(?<!space|friend|star)ship\\b|galleon|aboard|on board" to Room.SHIP,
+    "bühne|theater|theatre|kino\\b|cinema|oper\\b|\\bopera|zirkus|circus|arena" to Room.THEATRE,
+    "laden\\b|geschäft|\\bshop\\b|\\bstore\\b|händler|apotheke|pfandleih|pawnbroker" to Room.SHOP,
+    "schloss|burg\\b|festung|palast|thronsaal|halle\\b|saal\\b|herrenhaus|villa\\b|castle|fortress|palace|\\bhall\\b|manor" to Room.HALL,
+    "zimmer|kammer|schlafgemach|wohnung|hütte|dachboden|treppenhaus|flur\\b|hotel|(?<!boots|schlacht|brau|zoll)haus\\b|(?<!show)room\\b|chamber|bedroom|\\bflat\\b|apartment|\\bcabin|cottage|\\battic|\\bloft\\b|\\bhut\\b|(?<!light|boat|court|full|customs )house\\b|kajüte" to Room.CHAMBER,
+    "markt|\\bmarket|basar|bazaar" to Room.MARKET,
+    "hafen|\\bkai\\b|\\w+kai\\b|\\bpier\\b|\\bmole\\b|anleger|dock|werft|harbou?r|quay|wharf|shipyard|shipwright" to Room.HARBOUR,
+    "brücke\\b|\\bbridge\\b" to Room.BRIDGE,
     "friedhof|gräber|grabstein|graveyard|cemetery|gravestone|churchyard" to Room.GRAVEYARD,
-    "gassen?\\b|alley|hinterhof|backstreet" to Room.ALLEY,
-    "\\bfurt\\b|\\bford\\b|ufer|fluss|see\\b|strand|meer|küste|boot|steg|river|lake|beach|sea\\b|coast|shore|boat" to Room.WATERSIDE,
-    "wald|hain|lichtung|dickicht|dschungel|sumpf|moor|forest|woods?\\b|grove|glade|jungle|swamp" to Room.WOODS,
-    "garten|park\\b|wiese|feld\\b|felder|garden|meadow|field" to Room.GARDEN,
-    "tor\\b|stadttor|mauer|gate\\b|wall\\b" to Room.GATEWAY,
-    "lager\\b|lagerfeuer|zelt|camp" to Room.CAMP,
-    "ruine|trümmer|schlachtfeld|ruins?\\b|rubble|battlefield|ödland|wasteland" to Room.RUINS,
-    "wüste|düne|oase|desert|dune|oasis" to Room.DESERT,
-    "gipfel|gebirge|bergpass|bergpfad|\\bberge?\\b|gletscher|\\bpass\\b|summit|peak|mountain|glacier" to Room.PASS,
-    "turm|dach\\b|dächer|klippe|tower|roof|cliff" to Room.LOOKOUT,
-    "platz|straße|strasse|stadt|dorf|brunnen|square|street|city|town|village|plaza" to Room.PLAZA,
+    "gassen?\\b|\\balley|hinterhof|backstreet|\\blane\\b" to Room.ALLEY,
+    "\\bfurt\\b|\\bford\\b|ufer|fluss|see\\b|teich|weiher|\\bbach|strand|meer|küste|boot|steg\\b|fähre|kanal\\b|river|\\blake|beach|\\bsea\\b|coast|\\bshore|\\bboat|\\bferry|\\bcove\\b|\\bbay\\b|\\bpond|\\breef|tidal" to Room.WATERSIDE,
+    "wald|hain\\b|lichtung|dickicht|dschungel|sumpf|moor|forest|woods?\\b|\\bgrove|glade|jungle|swamp|\\bfens?\\b" to Room.WOODS,
+    "garten|park\\b|wiese|weide\\b|(?<!schlacht|schrott|staub|trümmer|eis)feld\\b|felder|garden|meadow|\\bfields?\\b" to Room.GARDEN,
+    "tor\\b|stadttor|mauer|\\bgate\\b|\\bwall\\b" to Room.GATEWAY,
+    "\\blager\\b|(?:wald|heer|feld|nacht|söldner|zelt)lager\\b|lagerfeuer|campingplatz|zelt|camp(?!us)" to Room.CAMP,
+    "ruine|trümmer|schrott|schlachtfeld|ruin(?:s|ed)?\\b|rubble|battlefield|junkyard|scrapyard|ödland|wasteland" to Room.RUINS,
+    "wüste|düne|\\boase|desert|\\bdunes?\\b|\\boasis" to Room.DESERT,
+    "gipfel|gebirge|bergpass|bergpfad|\\bberge?\\b|gletscher|\\bpass\\b|passhöhe|summit|\\bpeak|mountain|glacier" to Room.PASS,
+    "(?<!sprung)turm|dach\\b|dächer|dachterrasse|balkon|klippe|\\btower\\b|\\broof|balcony|\\bcliff" to Room.LOOKOUT,
+    "(?<!fenster|sitz|arbeits|lager|schlaf|steh|lieblings|liege)platz|straße|strasse|stadt\\b|dorf|brunnen|(?<!bahn|fried|gast)hof\\b|haltestelle|\\bsquare\\b|\\bstreet|\\bcity\\b|\\btown\\b|village|plaza|crossroads|kreuzung" to Room.PLAZA,
 ).map { (words, room) -> Regex(words, RegexOption.IGNORE_CASE) to room }
 
+/** "Behind the inn" is not in it. */
+private val BESIDE = Regex("(?<!\\p{L})(?:hinter|vor|neben|gegenüber|unweit|behind|outside|opposite|beside|in front of|next to)(?!\\p{L})", RegexOption.IGNORE_CASE)
+private val UNDER_A_ROOF = Room.entries.filter { it <= Room.COUNCIL }.toSet() + setOf(Room.STARSHIP, Room.CORRIDOR, Room.CLASSROOM, Room.WARD, Room.STORE)
+
 /** The room or view that fits a place the narrator named; null when nothing does. The word that comes first decides: "Taverne am Hafen" is a tavern. */
-fun roomFor(location: String): Room? = PLACES.mapNotNull { (r, room) -> r.find(location)?.let { it.range.first to room } }.minByOrNull { it.first }?.second
+fun roomFor(location: String): Room? { val (hit, room) = PLACES.mapNotNull { (r, room) -> r.find(location)?.let { it to room } }.minByOrNull { it.first.range.first } ?: return null
+    val beside = BESIDE.findAll(location).lastOrNull { it.range.last < hit.range.first } ?: return room; val between = location.substring(beside.range.last + 1, hit.range.first)
+    return if (hit.value.equals("tresen", true) || Regex("[,.;:!?]|\\b(in|im|on)\\b").containsMatchIn(between)) room else when (room) { in UNDER_A_ROOF -> Room.PLAZA; Room.DUNGEON -> Room.ALLEY; Room.CAVE -> Room.WOODS; else -> room } }
 
 /** How dark it is at an hour told in words, or null when the narrator didn't say. */
 fun nightFor(time: String): Float? {

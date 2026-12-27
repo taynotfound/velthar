@@ -633,6 +633,13 @@ class ScreenshotTest {
     }
 
     // The painted scene over a story: place, hour and weather come from the story itself.
+    @Test fun diceWithFriends() = screen("21g_friends_dice", { _ -> androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        fun m(role: String, t: String, r: app.velthar.data.Roll? = null) = app.velthar.ai.Multiplayer.Msg(seq = 1, from = "x", role = role, text = r?.let { app.velthar.game.Checks.line(t, it) } ?: t)
+        RoomLine(m("narrator", "Die Zugbrücke ächzt. Unter euch glitzert der Graben, und irgendetwas darin blinzelt."), false, "", true)
+        RoomLine(m("player", "Ich springe, bevor sie ganz oben ist!", app.velthar.data.Roll("Geschick", 20, 1, 12)), false, "David", true)
+        RoomLine(m("player", "Ich halte die Kette fest.", app.velthar.data.Roll("Kraft", 10, 0, 12)), true, "Tay", true)
+        RoomLine(m("player", "Ich rede dem Ding im Graben gut zu.", app.velthar.data.Roll("Diplomatie", 3, 3, 16)), true, "Tay", true) } }) { }
+    @Test fun diceDialog() = screen("21h_dice_dialog", { vm -> RollDialog(vm.profile.skills, {}) {} }) { vm -> diced(vm) }
     @Test fun storyDice() = screen("21b_story_dice", { vm -> PlayScreen(vm, "s2") {} }) { vm -> diced(vm) }
     @Test fun storyDiceLight() = screen("21c_story_dice_light", { vm -> PlayScreen(vm, "s2") {} }, "light") { vm -> diced(vm) }
     private fun diced(vm: AppViewModel) { vm.updateSettings { it.copy(sceneBanner = false) }; vm.updateProfile { it.copy(skills = listOf(app.velthar.data.SkillProgress("Diplomatie", "velthar", 9, 4), app.velthar.data.SkillProgress("Klingenkampf", "velthar", 2))) }

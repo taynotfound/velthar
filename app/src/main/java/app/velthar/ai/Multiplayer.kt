@@ -121,7 +121,7 @@ object Multiplayer {
         val out = mutableListOf<app.velthar.data.ChatMessage>()
         for (m in msgs.filter { it.role != "system" && it.role != "staff" }.takeLast(30)) {
             val role = if (m.role == "narrator") "assistant" else "user"
-            val text = if (role == "user") "${room.nameOf(m.from)}: ${m.text}" else m.text
+            val text = if (role == "user") "${room.nameOf(m.from)}: ${app.velthar.game.Checks.shared(m.text)}" else m.text
             val prev = out.lastOrNull()
             if (prev != null && prev.role == role) out[out.lastIndex] = prev.copy(text = prev.text + "\n" + text) else out += app.velthar.data.ChatMessage(role, text)
         }
@@ -167,5 +167,5 @@ object Multiplayer {
             ".\nTitle: ${room.title}\n" + (if (room.premise.isNotBlank()) "Premise: ${room.premise}\n" else "") +
             "Each player message starts with the player's name. React to what the players just did, describe the scene vividly and give every " +
             "player something to respond to, by name. Never decide what a player does, says or feels. Keep it to 2–4 short paragraphs and end " +
-            "with an open situation. Write in ${if (english) "English" else "German"}, without headings or lists."
+            "with an open situation. If a line ends with (DICE …), that outcome is fixed: tell exactly it, without mentioning dice or numbers. Write in ${if (english) "English" else "German"}, without headings or lists."
 }

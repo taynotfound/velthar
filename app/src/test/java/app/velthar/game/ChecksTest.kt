@@ -10,6 +10,8 @@ class ChecksTest {
         assertEquals("Kraft", Checks.split("(Kraft – easy): I push.").first!!.skill); for (plain in listOf("Ich gehe (leicht hinkend) weiter.", "[Karte] Ich lese.", "[Kraft mittel]", "Ich gehe.")) assertEquals(null to plain, Checks.split(plain))
         assertEquals("[Diplomatie mittel] Ich rede.", app.velthar.ai.OutputParser.parse("Szene.\nOPTION: [Diplomatie mittel] Ich rede.\nOPTION: Ich gehe.\n<state>{}</state>").options[0])
     }
+    @Test fun diceTravelWithTheWords() { val r = Roll("Geschick", 14, 2, 12); for (en in listOf(false, true)) { Lang.en = en; assertEquals("Ich springe." to r, Checks.lineOf(Checks.line("Ich springe.", r))) }; Lang.en = false
+        assertEquals("Ich springe. (DICE, Geschick: SUCCESS)", Checks.shared(Checks.line("Ich springe.", r))); for (odd in listOf("Hallo", "🎲 Kraft: 40 + 0 gegen 12", "🎲 Kraft: 20 + 99 gegen 12", "🎲 Kraft: 20 + 0 gegen 1")) { assertEquals(odd to null, Checks.lineOf(odd)); assertEquals(odd, Checks.shared(odd)) } }
     @Test fun skillsCount() {
         val good = listOf(SkillProgress("Diplomatie", "velthar", 9), SkillProgress("Kraft", "velthar", 30)); assertEquals(3, Checks.bonus(good, "diplomatie")); assertEquals(10, Checks.bonus(good, "Kraft")); assertEquals(0, Checks.bonus(good, "Mut"))
         fun p(s: String, h: Checks.Hard) = Checks.chance(Checks.Check(s, h), good)

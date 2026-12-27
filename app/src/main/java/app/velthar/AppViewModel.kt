@@ -280,7 +280,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 lastLoginDay = t, streak = streak, graceWeek = graceWeek, groups = fadeAutoGroups(it),
                 // Map gatherings vanish like auto group chats once nobody has been back for a while.
-                stories = it.stories.filterNot { s -> GROUP_TAG in s.tags && System.currentTimeMillis() - s.lastPlayed > AUTO_GROUP_FADE_MS },
+                stories = it.stories.filterNot { s -> GROUP_TAG in s.tags && !s.ended && System.currentTimeMillis() - s.lastPlayed > AUTO_GROUP_FADE_MS },
                 freeMessagesLeft = DAILY_FREE_MESSAGES, freeMessagesDay = DAILY_FREE_MESSAGES,
                 coins = it.coins + 10 + bonus,
                 inventory = gift?.let { g -> it.bag + g.second } ?: it.inventory,
@@ -1477,7 +1477,7 @@ ${Prompts.contentRules(profile.filters)}
     fun joinGathering(place: app.velthar.game.Place, people: List<Character>): String {
         val ids = people.map { it.id }.toSet()
         val names = people.joinToString(" & ") { it.name.substringBefore(' ') }
-        profile.stories.firstOrNull { it.tags.contains(GROUP_TAG) && it.companionIds.toSet() == ids && System.currentTimeMillis() - it.lastPlayed < 12 * 3_600_000L }
+        profile.stories.firstOrNull { it.ending == null && it.tags.contains(GROUP_TAG) && it.companionIds.toSet() == ids && System.currentTimeMillis() - it.lastPlayed < 12 * 3_600_000L }
             ?.let { return it.id }
         val map = Life.mapOf(people.first())
         val s = Story(title = "${place.name} · $names", worldId = map.id.takeIf { id -> worlds.any { it.id == id } } ?: "frei", genre = tr("Alltag", "Slice of life"),
@@ -2420,13 +2420,15 @@ ${Prompts.contentRules(profile.filters)}
             updateProfile { p -> p.copy(coins = p.coins + if (first) app.velthar.game.Endings.COINS else 0, characters = p.characters.map { ch -> if (ch.id !in cur.companionIds || ch.dead) ch else {
                 val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"
                 ch.copy(memories = ch.memories.filterNot { it.startsWith("$about mit dem Spieler zu Ende") || it.startsWith("Saw \"${cur.title}\" through") } + kept.trim()) } }) }
+            // One of them brings it up on their own the next time they text.
+            if (first) comps.filter { it.canDm && !it.dead && it.kind != Kind.PET && it.kind != Kind.CREATURE }.randomOrNull()?.let { who -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == who.id) it.copy(nextNudge = tr("Ich muss immer noch an »${cur.title}« denken. Du auch?", "I still keep thinking about \"${cur.title}\". Do you?")) else it }) } }
             notifyReply(cur.title, e.title, storyId = storyId)
             celebrate("📖", tr("Ende: ${e.title}", "The end: ${e.title}") + if (first) " · +${app.velthar.game.Endings.COINS} 🪙" else "", Sfx.MILESTONE, big = true)
             if (first) keepMemory("ending:$storyId", "📖", e.epithet.ifBlank { e.title }, app.velthar.stickers.Mood.COOL)
         } finally { if (!written) giveBack(1) } }
     }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
-    fun startSequel(storyId: String): String? { val s = story(storyId)?.takeIf { it.ending != null } ?: return null; val n = app.velthar.game.Endings.sequel(s)
+    fun startSequel(storyId: String): String? { val s = story(storyId)?.takeIf { it.ending != null } ?: return null; val n = app.velthar.game.Endings.sequel(s).let { it.copy(tags = it.tags - GROUP_TAG) }
         profile.stories.firstOrNull { it.title == n.title && it.worldId == n.worldId }?.let { return it.id }
         createStory(n); storyAction(n.id, storyStart(n), charge = false); return n.id }
 

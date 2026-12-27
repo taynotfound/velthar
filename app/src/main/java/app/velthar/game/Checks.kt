@@ -33,6 +33,17 @@ object Checks {
     fun chance(c: Check, skills: List<SkillProgress>): Int { val b = bonus(skills, c.skill); return (1..20).count { end(Roll(c.skill, it, b, c.hard.need)).good } * 5 }
     fun roll(c: Check, skills: List<SkillProgress>, random: kotlin.random.Random = kotlin.random.Random.Default) = Roll(c.skill, random.nextInt(1, 21), bonus(skills, c.skill), c.hard.need)
     fun end(r: Roll) = when { r.die >= 20 -> End.TRIUMPH; r.die <= 1 -> End.FUMBLE; r.die + r.bonus >= r.need -> End.SUCCESS; r.die + r.bonus >= r.need - 3 -> End.PRICE; else -> End.FAIL }
+    private val LINE = Regex("\\n?🎲 ([\\p{L}][\\p{L} \\-]{0,29}): (\\d{1,2}) \\+ (\\d{1,2}) (?:gegen|against) (\\d{1,2})\\s*$")
+    /** In an adventure with friends the die travels with the words, so everyone sees it; older apps show it as text. */
+    fun line(text: String, r: Roll) = "$text\n🎲 ${r.skill}: ${r.die} + ${r.bonus} ${tr("gegen", "against")} ${r.need}"
+    fun lineOf(text: String): Pair<String, Roll?> { val m = LINE.find(text) ?: return text to null; val (s, d, b, n) = m.destructured; val r = Roll(s, d.toInt(), b.toInt(), n.toInt())
+        return if (r.die !in 1..20 || r.bonus > 10 || Hard.entries.none { it.need == r.need }) text to null else text.substring(0, m.range.first).trim() to r }
+    /** The same for the narrator of such an adventure, who works in English. */
+    fun shared(text: String): String { val (said, r) = lineOf(text); return if (r == null) text else "$said (DICE, ${r.skill}: " + when (end(r)) { End.TRIUMPH -> "TRIUMPH, works brilliantly with an unexpected bonus"; End.SUCCESS -> "SUCCESS"; End.PRICE -> "SUCCESS AT A PRICE, a cost or complication"; End.FAIL -> "FAILURE, but the story moves on"; End.FUMBLE -> "FUMBLE, goes memorably and comically wrong" } + ")" }
+    /** What can be rolled for: what you are good at first. */
+    fun known(skills: List<SkillProgress>) = (skills.sortedByDescending { it.level * 100 + it.xp }.take(6).map { it.skill } + BASE + Skills.trees.getValue("velthar").map { it.name }).distinctBy { it.lowercase() }
+    private val BASE get() = listOf(tr("Geschick", "Agility"), tr("Kraft", "Strength"), tr("Heimlichkeit", "Stealth"), tr("Wahrnehmung", "Perception"), tr("Mut", "Courage"))
+
     /** What the narrator is told about the roll. */
     fun told(r: Roll) = " | WÜRFELPROBE auf ${r.skill}, der Ausgang steht fest und ist genau so zu erzählen: ${end(r).told}. Zeig ihn im Geschehen, ohne Würfel, Zahlen oder das Wort Probe zu nennen."
 

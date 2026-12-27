@@ -36,6 +36,7 @@ import app.velthar.AppViewModel
 import app.velthar.Screen
 import app.velthar.ai.Multiplayer
 import app.velthar.ai.VeltharApi
+import app.velthar.game.Checks
 import app.velthar.data.tr
 import app.velthar.game.Town
 import kotlinx.coroutines.delay
@@ -636,6 +637,8 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     var room by remember { mutableStateOf<Multiplayer.Room?>(null) }
     val msgs = remember(id) { mutableStateListOf<Multiplayer.Msg>() }
     var input by remember { mutableStateOf("") }
+    // Dice for a risky move: chosen by the player, thrown when the line is sent. A line that didn't get through keeps its roll.
+    var check by remember { mutableStateOf<Checks.Check?>(null) }; var thrown by remember { mutableStateOf<app.velthar.data.Roll?>(null) }; var choosing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
     var picked by remember { mutableStateOf<Multiplayer.Msg?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -703,24 +706,29 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
         Surface(tonalElevation = 3.dp) {
             if (!member) Button({ scope.launch { runCatching { Multiplayer.join(id) }.onSuccess { poll() }.onFailure { failed = it.message } } },
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) { Text(tr("Mitspielen", "Join this adventure")) }
-            else Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            else Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp)) {
+              check?.let { c -> Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { Odds(c, vm.profile.skills); IconButton({ check = null }, enabled = thrown == null) { Icon(Icons.Default.Close, tr("Doch nicht würfeln", "Don't roll"), Modifier.size(18.dp)) } } }
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                if (r?.adventure == true) IconButton({ choosing = true }, enabled = thrown == null) { Icon(Icons.Default.Casino, tr("Würfeln", "Roll the dice")) }
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
                     placeholder = { Text(when { r?.adventure == true -> tr("Was tust du?", "What do you do?"); r?.id == Multiplayer.LOBBY -> tr("Auf dem Marktplatz etwas sagen", "Say something on the square"); r?.kind == "lobby" -> tr("Hier etwas sagen", "Say something here"); else -> tr("Nachricht", "Message") }) })
                 IconButton({
-                    val text = input.trim()
-                    input = ""
+                    val plain = input.trim(); val roll = thrown ?: check?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
+                    input = ""; thrown = roll
                     scope.launch {
                         try {
-                            Multiplayer.say(id, text); poll()
+                            Multiplayer.say(id, text); if (roll != null) vm.sfx(app.velthar.ai.Sfx.DICE); thrown = null; check = null; poll()
                             room?.takeIf { it.adventure }?.let { vm.mpPlayed(it) }
                             // The narrator answers once everyone has made a move; otherwise the bar above offers "narrate now".
                             room?.takeIf { it.adventure && Multiplayer.waitingFor(it, msgs).isEmpty() }?.let { vm.narrateTogether(it) }
-                        } catch (e: Exception) { failed = e.message; input = text }
+                        } catch (e: Exception) { failed = e.message; input = plain }
                     }
                 }, enabled = input.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send")) }
+              }
             }
         }
     }
+    if (choosing) RollDialog(vm.profile.skills, { choosing = false }) { check = it; choosing = false }
 
     picked?.let { m ->
         var reason by remember { mutableStateOf("") }
@@ -756,8 +764,8 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
 }
 
 @Composable
-private fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName: Boolean) {
-    val cs = MaterialTheme.colorScheme
+internal fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName: Boolean) {
+    val cs = MaterialTheme.colorScheme; val (said, roll) = remember(m.text) { if (m.role == "player") Checks.lineOf(m.text) else m.text to null }
     when (m.role) {
         "system" -> Text(m.text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
         "staff" -> Surface(shape = RoundedCornerShape(16.dp), color = cs.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
@@ -776,7 +784,8 @@ private fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName: 
             Surface(shape = RoundedCornerShape(18.dp), color = if (mine) cs.primaryContainer else cs.surfaceContainerHigh, modifier = Modifier.widthIn(max = 300.dp)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     if (!mine && showName) Text(name, style = MaterialTheme.typography.labelMedium, color = cs.primary)
-                    Text(m.text, style = MaterialTheme.typography.bodyLarge, fontStyle = if (m.removed) FontStyle.Italic else null, color = if (m.removed) cs.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified)
+                    Text(said, style = MaterialTheme.typography.bodyLarge, fontStyle = if (m.removed) FontStyle.Italic else null, color = if (m.removed) cs.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified)
+                    roll?.let { RollCard(it, fresh = System.currentTimeMillis() - m.at < 8000, Modifier.padding(top = 6.dp).align(Alignment.End), on = LocalContentColor.current) }
                 }
             }
         }

@@ -49,7 +49,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Good news (streaks, level-ups, a new closeness) slides in from the top instead of an alert. */
     data class Toast(val emoji: String, val text: String, val big: Boolean = false, val id: Long = System.nanoTime())
     var toast by mutableStateOf<Toast?>(null)
-    fun celebrate(emoji: String, text: String, sound: Sfx? = null, big: Boolean = false) { toast = Toast(emoji, text, big); sound?.let(::sfx) }
+    fun celebrate(emoji: String, text: String, sound: Sfx? = null, big: Boolean = false) { toast = Toast(app.velthar.ui.shown(emoji), text, big); sound?.let(::sfx) }
     fun sfx(s: Sfx) { SfxPlayer.enabled = data.settings.sfx; SfxPlayer.play(s) }
 
     /** The chat whose reply is being written (typing bubble). */
@@ -2056,18 +2056,18 @@ ${Prompts.contentRules(profile.filters)}
     fun letThemTalk(groupId: String) { if (group(groupId)?.messages?.lastOrNull()?.role == "assistant") sendToGroup(groupId, app.velthar.game.Fireside.GO_ON, listening = true) }
     /** The last words got no answer (error, app closed): ask again, free. */
     fun missingRound(groupId: String) = group(groupId)?.messages?.lastOrNull()?.role == "user" && !isWaiting("group:$groupId")
-    fun fetchRound(groupId: String) { val g = group(groupId) ?: return; if (!missingRound(groupId)) return; val last = g.messages.last(); saveGroup(g.copy(messages = g.messages.dropLast(1))); sendToGroup(groupId, last.text, charge = false) }
-    fun sendToGroup(groupId: String, text: String, listening: Boolean = false, charge: Boolean = true) {
+    fun fetchRound(groupId: String) { val g = group(groupId) ?: return; if (!missingRound(groupId)) return; val last = g.messages.last(); saveGroup(g.copy(messages = g.messages.dropLast(1))); sendToGroup(groupId, last.text, charge = false, quote = last.quote) }
+    fun sendToGroup(groupId: String, text: String, listening: Boolean = false, charge: Boolean = true, quote: String? = null) {
         val g = group(groupId) ?: return
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
         if (members.isEmpty() || isWaiting("group:$groupId") || !(!charge || isSafety(text) || spendMessage())) return
-        val history = g.messages + ChatMessage("user", text)
+        val history = g.messages + ChatMessage("user", text, quote = quote)
         if (!listening) { saveGroup(g.copy(messages = history)); sfx(Sfx.SEND) }
         aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …"), key = "group:$groupId") {
             run {
                 val sys = Prompts.groupSystem(members, profile, playerCharacter)
                 // The model needs to know who said what: speaker names go into the transcript.
-                val transcript = Prompts.plainStops(ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
+                val transcript = Prompts.plainStops(ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() }, profile.filters.safeword)
                     .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
                 // Long-term memory works around the fire too: older rounds of this group, recalled by the current line.
                 val recall = if (listening || isSafety(text)) "" else recallNote(history, g.summarizedCount, text, members.first().name, header = "FRÜHER IN DIESER RUNDE")
@@ -2225,6 +2225,11 @@ ${Prompts.contentRules(profile.filters)}
         (if (m.role == "user") tr("Spieler", "Player") else c.name.substringBefore(' ')) + ": " + m.text.replace("*", "").replace(Regex("\\s+"), " ").trim().take(160)
 
     /** Long-press → "Lieblingsmoment": pinned lines go into the chronicle and the character remembers them (last 12 kept). */
+    /** Sets a page or a line as a picture, away from the screen's thread, and hands it to the system's share sheet. */
+    fun shareCard(make: (Application) -> android.graphics.Bitmap) = viewModelScope.launch { val app = getApplication<Application>()
+        try { val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { make(app) }; sharing = b } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { error = tr("Das Bild wurde nichts: ", "The picture didn't work: ") + e.message } }
+    /** The finished picture, waiting for a screen that can open the share sheet. */
+    var sharing by mutableStateOf<android.graphics.Bitmap?>(null)
     /** Pins an emoji to something they said, or takes it off again. They see it with their next answer. */
     fun markMessage(charId: String, m: ChatMessage, emoji: String) { val chat = chatFor(charId); val off = m.mark == emoji
         saveChat(chat.copy(messages = chat.messages.map { if (it.time == m.time && it.role == m.role && it.text == m.text) it.copy(mark = emoji.takeUnless { off }, markedAt = System.currentTimeMillis()) else it })) }
@@ -2724,7 +2729,7 @@ ${Prompts.contentRules(profile.filters)}
     private fun meet(d: Drill) { if (d.kind == Drill.MEET) updateProfile { p -> if (d.key in p.memory) p else p.copy(memory = p.memory + (d.key to Memo(0, today()))) } }
 
     /** Cards answered and emojis pinned while the reply was still being written stay. */
-    private fun List<ChatMessage>.answered(now: List<ChatMessage>) = now.filter { it.drill?.right != null || it.markedAt > 0 }.associateBy { it.time }.let { a -> if (a.isEmpty()) this else map { m -> a[m.time]?.let { if (it.role == m.role) m.copy(drill = it.drill, mark = it.mark, markedAt = it.markedAt) else m } ?: m } }
+    private fun List<ChatMessage>.answered(now: List<ChatMessage>) = now.filter { it.drill?.right != null || it.markedAt > 0 }.associateBy { it.time }.let { a -> if (a.isEmpty()) this else map { m -> a[m.time]?.let { if (it.role == m.role) m.copy(drill = it.drill, mark = it.mark, markedAt = if (it.markedAt > m.markedAt) System.currentTimeMillis() + 1000 else it.markedAt) else m } ?: m } }
 
     /** The card under [m] is answered: once, wherever the message lives. */
     fun answerDrill(m: ChatMessage, right: Boolean) {

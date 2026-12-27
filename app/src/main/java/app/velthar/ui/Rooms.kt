@@ -903,8 +903,8 @@ private fun grounded(land: Land, weather: Weather) = if (weather != Weather.SNOW
 
 /** The same picture without people and standing still: for covers. */
 @Composable
-fun ScenePainting(v: View, modifier: Modifier = Modifier) { val ground = remember(v.world, v.weather) { grounded(landOf(v.world), v.weather) }
-    Canvas(modifier.clipToBounds()) { Scene(this, v.night, 1.3f, v.seed, ground, v.weather == Weather.SNOW).run { paint(v.room); fall(v.weather); finish() } } }
+fun ScenePainting(v: View, modifier: Modifier = Modifier) = Canvas(modifier.clipToBounds()) { paintView(v) }
+internal fun DrawScope.paintView(v: View) = Scene(this, v.night, 1.3f, v.seed, grounded(landOf(v.world), v.weather), v.weather == Weather.SNOW).run { paint(v.room); fall(v.weather); finish() }
 
 /**
  * The inside of a place with whoever is there. [seed] makes two rooms of the same kind differ

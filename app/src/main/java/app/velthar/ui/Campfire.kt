@@ -41,6 +41,11 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
     LaunchedEffect(Unit) { vm.warmUp() }
     // Opened from the search: go to that place and stay there.
     val place = remember { vm.jump?.takeIf { it.first == id }?.second.also { vm.jump = null } }; var arrived by remember { mutableStateOf(place == null) }
+    var quote by remember { mutableStateOf<app.velthar.data.ChatMessage?>(null) }; var menuFor by remember { mutableStateOf<app.velthar.data.ChatMessage?>(null) }
+    fun whose(m: app.velthar.data.ChatMessage) = if (m.role == "user") tr("Du", "You") else m.speaker.orEmpty().substringBefore(' ')
+    menuFor?.let { m -> val who = members.firstOrNull { it.name == m.speaker }
+        MessageMenu(m, { menuFor = null }, { vm.speak(who, m.text) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onQuote = { quote = m }, onShare = who?.let { c -> { vm.shareCard { PageCard.ofWords(it, c, m) } } }) }
+    ShareWhenDone(vm)
     val talking = vm.isWaiting("group:$id")
     LaunchedEffect(g.messages.size, talking) {
         if (g.messages.isEmpty()) return@LaunchedEffect
@@ -72,13 +77,14 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
             if (vm.missingRound(id)) FilledTonalButton({ vm.fetchRound(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Antwort der Runde holen", "Get the round's reply")) }
             else if (input.isBlank() && !waiting) Rounds(remember(g.messages.size) { app.velthar.game.Fireside.offered(g, System.currentTimeMillis() / 86_400_000) }) { input = it }
+            quote?.let { q -> QuoteBar(whose(q), app.velthar.game.Reacts.quoteOf(q)) { quote = null } }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Sag etwas in die Runde…", "Say something to the group…")) },
                     maxLines = 4, shape = MaterialTheme.shapes.extraLarge, trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 // Nothing to say? Then lean back and let them talk among themselves.
-                val listen = input.isBlank() && g.messages.lastOrNull()?.role == "assistant"
-                FilledIconButton({ if (listen) vm.letThemTalk(id) else { vm.sendToGroup(id, input.trim()); input = "" } }, shapes = IconButtonDefaults.shapes(),
+                val listen = input.isBlank() && quote == null && g.messages.lastOrNull()?.role == "assistant"
+                FilledIconButton({ if (listen) vm.letThemTalk(id) else { vm.sendToGroup(id, input.trim(), quote = quote?.let { whose(it) + ": " + app.velthar.game.Reacts.quoteOf(it) }); input = ""; quote = null } }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || listen) && !waiting) {
                     if (listen) Icon(Icons.Default.FastForward, tr("Lass sie weiterreden", "Let them go on talking")) else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
@@ -100,12 +106,12 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
             }
             itemsIndexed(g.messages) { i, m ->
                 val speaker = members.firstOrNull { it.name == m.speaker }
-                Column(Modifier.found(i == place)) {
+                SwipeToQuote(true, { quote = m }, Modifier.found(i == place)) { Column {
                     if (m.role == "assistant" && speaker != null)
                         Text(speaker.name.substringBefore(' '), Modifier.padding(start = 46.dp, top = 6.dp), style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.tertiary)
-                    MessageBubble(m, them = speaker, me = vm.playerCharacter, onSpeak = { vm.speak(speaker, it.text) })
-                }
+                    MessageBubble(m, them = speaker, me = vm.playerCharacter, onSpeak = { vm.speak(speaker, it.text) }, onLongPress = { menuFor = m })
+                } }
             }
             if (talking) item { TypingBubble(null, tr("Am Feuer wird geredet …", "Talk around the fire …")) }
         }

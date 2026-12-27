@@ -37,7 +37,7 @@ private data class Explain(val title: String, val quip: String, val points: List
 
 private fun explain(t: PipTopic): Explain = when (t) {
     PipTopic.COINS -> Explain(
-        tr("🪙 Münzen", "🪙 Coins"),
+        shown("🪙") + tr(" Münzen", " Coins"),
         tr("»Glänzend, rund, und Pim will sie alle. Gib sie ihm nicht.«", "“Shiny, round, and Pim wants all of them. Don't give them to him.”"),
         listOf(
             tr("Wofür: Gebäude für deine Stadt, Waren bei Händlern und andere Stile für die 3D-Welt. Nachrichten kosten keine Münzen.", "What for: buildings for your town, goods from traders and other looks for the 3D world. Messages cost no coins."),

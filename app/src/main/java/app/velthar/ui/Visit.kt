@@ -27,7 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 import app.velthar.ui.street.RoomTown
 import app.velthar.Screen
@@ -388,29 +391,7 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onWrite: (String) -
         var reply by remember(who.id) { mutableStateOf<String?>(null) }   // what they say to what you just did for them
         val story = vm.visitOf(d); val last = remember(story?.messages?.size, who.id) { story?.takeIf { who.id in Known.people(it, d.staysAt(System.currentTimeMillis()).map { l -> l.who }) }?.let { Known.last(it, who) } }
         val line = reply ?: if (last != null && who.talk && !s.asleep) Known.hello(who, System.currentTimeMillis() / 86_400_000L) else who.line
-        Text(tr("„$line“", "“$line”"), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
-        if (last != null) Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = cs.surfaceContainerHigh) { Column(Modifier.padding(Gap.m)) {
-            Text(tr("Zuletzt in deiner Geschichte", "Last in your story"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
-            Text(last, style = MaterialTheme.typography.bodyMedium)
-        } }
-        who.about.forEach { (title, text) -> Column {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-        } }
-        if (who.wares.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Im Angebot", "For sale"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = cs.primary)
-                Text(tr("Du hast ${vm.profile.coins} Münzen", "You have ${vm.profile.coins} coins"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            }
-            who.wares.distinct().forEach { ware ->
-                val cost = app.velthar.game.Shop.price(ware); val mine = ware in vm.profile.bag
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${itemEmoji(ware)} $ware", Modifier.weight(1f).padding(end = Gap.s), style = MaterialTheme.typography.bodyMedium)
-                    if (mine) Text(tr("In deiner Tasche", "In your bag"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-                    else FilledTonalButton({ vm.buyWare(ware, who.name) }, enabled = !s.asleep && vm.profile.coins >= cost) { Text(tr("$cost Münzen", "$cost coins")) }
-                }
-            }
-        }
+        Text(tr("„$line“", "“$line”"), style = StoryText.copy(fontSize = 19.sp, lineHeight = 28.sp), fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
         // Talking comes first with everyone; their trouble can become a text adventure; the errand is the small thing beside it.
         if (who.talk) Button({ onTalk(false) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else if (last != null) tr("Weiterreden", "Go on talking") else tr("Ansprechen", "Talk to them"))
@@ -419,7 +400,30 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onWrite: (String) -
             Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Dabei helfen: Abenteuer beginnen", "Help with it: begin an adventure"))
         }
         if (who.talk && last != null && story != null) StayInTouch(vm, story, who.name, onWrite)
+        if (last != null) Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = cs.surfaceContainerHigh) { Column(Modifier.padding(Gap.m)) {
+            Text(tr("Zuletzt in deiner Geschichte", "Last in your story"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+            Text(last, style = MaterialTheme.typography.bodyMedium)
+        } }
+        who.about.forEach { (title, text) -> Column {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        } }
         ErrandCard(vm, d, s) { reply = it }
+        if (who.wares.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Im Angebot", "For sale"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                Text(tr("Du hast ${vm.profile.coins} Münzen", "You have ${vm.profile.coins} coins"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            who.wares.distinct().forEach { ware ->
+                val cost = app.velthar.game.Shop.price(ware); val mine = ware in vm.profile.bag
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).background(cs.surfaceContainerHigh, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) { Text(itemEmoji(ware), fontSize = 20.sp) }
+                    Text(ware, Modifier.weight(1f).padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyLarge)
+                    if (mine) Text(tr("In deiner Tasche", "In your bag"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                    else FilledTonalButton({ vm.buyWare(ware, who.name) }, enabled = !s.asleep && vm.profile.coins >= cost) { Icon(Icons.Default.Toll, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("$cost", Modifier.semantics { contentDescription = tr("Für $cost Münzen kaufen", "Buy for $cost coins") }) }
+                }
+            }
+        }
     }
 }
 

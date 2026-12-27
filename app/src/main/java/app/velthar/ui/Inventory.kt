@@ -34,30 +34,34 @@ import kotlinx.coroutines.launch
 
 /** Keyword → emoji, German and English. First match wins, so specific words come first. */
 private val ITEM_ICONS = listOf(
-    listOf("helm") to "⛑️", listOf("kochtopf", "cooking pot", "kessel", "cauldron") to "🍲", listOf("riemen", "strap", "gürtel", "belt") to "🎗️", listOf("schuh", "shoe", "stiefel", "boots") to "🥾",
+    listOf("helm", "helmet") to "🪖", listOf("kochtopf", "cooking pot", "kessel", "cauldron") to "🍲", listOf("riemen", "strap", "gürtel", "belt") to "🎗️", listOf("schuh", "shoe", "stiefel", "boots") to "🥾",
     listOf("tafel", "tablet") to "📝", listOf("gambeson", "rüstung", "armour", "armor") to "🦺", listOf("beil", "hatchet") to "🪓", listOf("seife", "soap") to "🧼", listOf("nadel", "needle", "garn", "thread") to "🧵",
     listOf("ring") to "💍", listOf("knopf", "knöpf", "button") to "🔘", listOf("löffel", "spoon") to "🥄",
     listOf("käfer", "beetle", "insekt") to "🐞", listOf("karte", "map") to "🗺️", listOf("kompass", "compass") to "🧭",
     listOf("bogen", "bow") to "🏹", listOf("pfeil", "arrow") to "🏹", listOf("schwert", "sword", "klinge", "blade") to "⚔️",
-    listOf("dolch", "dagger", "degen", "rapier") to "🗡️", listOf("messer", "knife") to "🔪", listOf("axt", "axe") to "🪓",
+    listOf("dolch", "dagger", "degen", "rapier") to "🗡️", listOf("messer", "knife") to "🔪", listOf("axt", "axe", "äxte") to "🪓",
     listOf("schild", "shield") to "🛡️", listOf("hammer") to "🔨", listOf("meißel", "chisel", "werkzeug", "tool") to "🛠️",
     listOf("pfeife", "pipe", "tabak", "tobacco") to "🚬", listOf("brief", "letter") to "✉️", listOf("vertrag", "contract", "pass", "urkunde", "schriftrolle", "scroll") to "📜",
     listOf("liederbuch", "songbook", "buch", "book") to "📖", listOf("notiz", "notebook", "tagebuch", "journal") to "📓",
-    listOf("feder", "quill", "tinte", "ink") to "🪶", listOf("kreide", "chalk", "rune") to "🔮", listOf("laute", "lute", "harfe") to "🪕",
-    listOf("flöte", "flute") to "🪈", listOf("münz", "coin", "gold", "silber", "kupfer", "copper") to "🪙", listOf("würfel", "dice") to "🎲",
-    listOf("wasser", "water", "schlauch", "skin") to "💧", listOf("rum", "flask", "fläschchen", "wein", "wine", "met", "mead", "bier", "beer") to "🍶", listOf("trank", "potion", "elixier") to "🧪",
+    listOf("feder", "quill", "tinte", "ink") to "🪶", listOf("kreide", "chalk") to "🖍️", listOf("rune") to "🔮", listOf("laute", "lute", "harfe") to "🪕",
+    listOf("flöte", "flute") to "🪈", listOf("münz", "coin") to "🪙", listOf("würfel", "dice") to "🎲",
+    listOf("wasser", "water", "schlauch", "skin", "waterskin") to "💧", listOf("rum", "flask", "fläschchen", "flasche", "bottle", "wein", "wine", "met", "mead", "bier", "beer") to "🍶", listOf("trank", "potion", "elixier") to "🧪",
     listOf("kräuter", "herb", "blume", "flower", "pflanze") to "🌿", listOf("salbe", "salve", "creme") to "🧴", listOf("verband", "bandage") to "🩹",
     listOf("kuchen", "cake", "gebäck", "pastry") to "🍰", listOf("fleisch", "meat", "wurst") to "🍖", listOf("brot", "bread") to "🥖",
     listOf("apfel", "apple", "beere", "berry", "obst", "fruit") to "🍎", listOf("käse", "cheese") to "🧀", listOf("feuerstein", "flint", "zunder") to "🔥",
-    listOf("dietrich", "lockpick") to "🪝", listOf("schlüssel", "key") to "🔑", listOf("glocke", "bell") to "🔔", listOf("chiffr", "cipher", "schloss", "lock") to "🔐",
+    listOf("dietrich", "lockpick") to "🗝️", listOf("schlüssel", "key") to "🔑", listOf("glocke", "bell") to "🔔", listOf("chiffr", "cipher", "schloss", "lock") to "🔐",
     listOf("siegel", "seal") to "🏵️", listOf("kristall", "crystal", "edelstein", "gem", "juwel", "jewel") to "💎", listOf("seil", "rope") to "🪢",
     listOf("laterne", "lantern", "lampe") to "🏮", listOf("kerze", "candle") to "🕯️", listOf("decke", "blanket", "umhang", "cloak", "mantel") to "🧣",
     listOf("tasche", "pouch", "beutel", "sack", "bag") to "👝", listOf("knochen", "bone", "schädel", "skull") to "🦴", listOf("muschel", "shell") to "🐚",
     listOf("stein", "stone", "kiesel", "pebble") to "🪨", listOf("spiegel", "mirror") to "🪞", listOf("uhr", "clock", "zahnrad", "gear") to "⚙️",
     // Short words last: they hide in others.
-    listOf("angelzeug", "angelrute", "fishing") to "🎣", listOf("haken", "hook") to "⛏️", listOf("öl", "oil") to "🏺", listOf("tee", "tea") to "🍵", listOf("salz", "salt") to "🧂", listOf("amulett", "amulet") to "📿",
+    listOf("angelzeug", "angelrute", "fishing") to "🎣", listOf("haken", "hook") to "🪝", listOf("öl", "oil") to "🏺", listOf("tee", "tea") to "🍵", listOf("salz", "salt") to "🧂", listOf("amulett", "amulet") to "📿",
 )
 
+private val ENDINGS = listOf("", "e", "n", "en", "er", "s", "es", "chen", "lein")
+/** These hide in too many words (Komet, Zentrum, shield): only as a word of their own. */
+private val ALONE = setOf("met", "rum", "skin", "ink", "tea", "oil", "gem", "tool", "lock", "pass", "bow")
+private val METALS = listOf("gold", "silber", "silver", "kupfer", "copper")
 private val SHINY_WORDS = listOf("glänz", "shiny", "gold", "ring", "edelstein", "gem", "juwel", "jewel", "kristall", "crystal", "magisch", "magic", "silber", "silver", "rune")
 
 private val NUMBER_WORDS = mapOf(
@@ -65,9 +69,20 @@ private val NUMBER_WORDS = mapOf(
     "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "twelve" to 12,
 )
 
-fun itemEmoji(name: String): String {
+/** Emojis younger than some phones, and what stands in for them there (an empty box says nothing). */
+private val YOUNG = mapOf("🪝" to "⚓", "🪖" to "⛑️", "🪙" to "💰", "🪓" to "🔨", "🪢" to "🧶", "🪈" to "🎶", "🪕" to "🎸", "🪶" to "🖋️", "🪨" to "⛰️", "🪞" to "🖼️")
+private val shows = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+internal fun shown(e: String) = YOUNG[e]?.takeUnless { shows.getOrPut(e) { runCatching { android.graphics.Paint().hasGlyph(e) }.getOrDefault(true) } } ?: e
+
+fun itemEmoji(name: String): String = shown(emojiFor(name))
+internal fun emojiFor(name: String): String {
     val n = app.velthar.data.Enchant.base(name).lowercase()   // "(✦ Feuerbiss …)" mustn't turn a dagger into a flame
-    return ITEM_ICONS.firstOrNull { (keys, _) -> keys.any { it in n } }?.second ?: "✨"
+    // German puts the thing itself at the end of a word (Silber-schlüssel, Kletter-haken), so that end counts first; a key in the
+    // middle of a word means nothing ("letter" in Kletterhaken). What something is made of only counts when nothing else fits.
+    val words = Regex("[\\p{L}]+").findAll(n).map { it.value }.toList()
+    fun find(fits: (String, String) -> Boolean) = words.firstNotNullOfOrNull { w -> ITEM_ICONS.firstOrNull { (keys, _) -> keys.any { fits(w, it) } }?.second }
+    return find { w, k -> if (k in ALONE) w == k else ENDINGS.any { w.endsWith(k + it) } } ?: find { w, k -> k !in ALONE && k.length > 3 && w.startsWith(k) }
+        ?: if (words.any { w -> METALS.any { it in w } }) "🪙" else "✨"
 }
 
 /** Short label for lists and pills: "Dolch ✦ Frostbiss" instead of the whole effect text. */

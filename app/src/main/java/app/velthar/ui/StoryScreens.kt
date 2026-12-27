@@ -7,6 +7,7 @@ import app.velthar.data.label
 import app.velthar.data.tr
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateContentSize
@@ -96,6 +97,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf<ChatMessage?>(null) }   // a page under the finger
     val clipboard = LocalClipboardManager.current
     val ctx = androidx.compose.ui.platform.LocalContext.current; val book = { f: java.io.File -> BookPrint.share(ctx, f) }
     val listState = rememberLazyListState()
@@ -181,13 +183,15 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } } }
+                    items(visible) { m -> Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }
             }
         }
     }
+    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }) }
+    ShareWhenDone(vm)
     if (showBag) {
         val comps = s.companionIds.mapNotNull { vm.character(it) }
         InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes)) +
@@ -206,7 +210,7 @@ private fun StatePanel(s: Story, companions: List<Character>, bag: List<String>,
             // At a glance: how you are, what you can pay, where you are.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatTile("❤", tr("Zustand", "Health"), st.health.ifBlank { tr("unverletzt", "unhurt") }, Modifier.weight(1f))
-                StatTile("🪙", tr("Gold", "Gold"), "${st.gold}", Modifier.weight(1f))
+                StatTile(shown("🪙"), tr("Gold", "Gold"), "${st.gold}", Modifier.weight(1f))
                 StatTile("📍", tr("Ort", "Place"), st.location.ifBlank { "–" }, Modifier.weight(1f))
             }
             listOf(st.time, st.weather).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Text("🕰 " + it.joinToString(" · "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
@@ -400,7 +404,7 @@ private fun renderSpoken(s: String, cs: ColorScheme, opened: Boolean = false): A
  * your moves are short italic margin notes, pictures are plates. Turns are separated by a small ornament.
  */
 @Composable
-fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, drill: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
+fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -> Unit)? = null, drill: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     when {
         m.image != null -> MessageBubble(m)
@@ -423,7 +427,7 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, drill: @Compo
                     append(renderSpoken(text.substring(idx + 1), cs, opened = idx > 0 && text[idx - 1] in "„“\"»"))
                 } else append(renderSpoken(text, cs))
             }
-            Text(page, style = StoryText, color = cs.onSurface, modifier = Modifier.clickable(onClick = onSpeak))
+            Text(page, style = StoryText, color = cs.onSurface, modifier = Modifier.combinedClickable(onLongClick = onHold, onLongClickLabel = tr("Mehr mit dieser Seite", "More with this page"), onClick = onSpeak))
             song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }
             drill()
             ItemChanges(m, null)

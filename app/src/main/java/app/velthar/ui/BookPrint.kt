@@ -58,7 +58,7 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
         c.drawBitmap(b, Rect(l.toInt(), t.toInt(), (l + w).toInt(), (t + h).toInt()), box, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)); c.drawRect(box, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.8f; color = GOLD }) }
 
     fun print(to: Press): Int { press = to; val parts = StoryBook.parts(s); val images = parts.filterIsInstance<StoryBook.Plate>().map { it.image }.distinct().mapNotNull { i -> Portraits.load(ctx, i, 900)?.let { i to it } }.toMap()
-        title(parts.firstNotNullOfOrNull { (it as? StoryBook.Plate)?.let { p -> images[p.image] } })
+        title(parts.firstNotNullOfOrNull { (it as? StoryBook.Plate)?.let { p -> images[p.image] } } ?: PageCard.paint(viewOf(s.copy(state = GameState())), 900, 620))
         turn(); var first = true; y += 26f
         parts.forEach { when (it) {
             is StoryBook.Told -> { told(it.text, first); first = false }

@@ -63,6 +63,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - Ein **Erzähler** spielt rundenbasiert: Erzähltext, drei Optionen zum Antippen (oder frei schreiben), Zustand mit Ort, Zeit, Gesundheit, Gold, Inventar, Quests, Ruf und Fraktionen.
 - **Wer kommt mit?** Begleiter entscheiden nach Bindung und Vorlieben, ob sie mitkommen. Unterwegs ruft **„Signal an die Crew“** (Menü ⋮) alle zu dir; ob und wie schnell jeder folgt, entscheidet er selbst.
 - **Vorgenerierte Dörfer** mit Familien, Händlern, Wachen, Geheimnissen und Quests. So hat nicht jeder Händler alles, und der Erzähler vergisst nichts.
+- **Dörfer und Städte zum Besuchen:** Im Rathaus hängt die Karte. Geh in ein Dorf oder die Stadt einer anderen Welt, tritt in die Gebäude und triff Leute, die der Uhrzeit folgen. Umsehen ist gratis und braucht keine KI.
 - **Quests bleiben stabil:** bestehende Ziele werden wortgleich übernommen, nicht jede Runde neu formuliert.
 - **Rückblick** nach einer Pause, Chat in eine Story importieren, Spielstand exportieren, von vorn beginnen.
 - **Skills** pro Welt (max. Lv 30, alle 5 Stufen etwas Neues) aus Story-Aktionen und **Lerneinheiten** (z. B. Italienisch, 4/5 richtig = +1 Stufe).

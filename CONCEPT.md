@@ -67,7 +67,7 @@ Dekadente freie Stadt, in der Vergnügen Währung ist: der Reiz der „alles geh
 ## 4. App-Aufbau (gebaut)
 
 ### Navigation ✅
-**Die Stadt ist die App** (Standard): keine Leiste unten. Man kommt in der eigenen Stadt an; alles ist ein Ort darin. Das **Stadttor** fragt „Wohin?“: nach Velthar (zu den anderen Spielern), in eine Story (laufende oder neue) oder zu Welten & Dörfern. Das eigene Haus hält Profil, Tasche, Einstellungen und „Alle Bewohner“; der Bauplatz holt neue Begleiter. Storys und Begleiter öffnen sich mit Zurück-Pfeil, Zurück führt immer heim in die Stadt.
+**Die Stadt ist die App** (Standard): keine Leiste unten. Man kommt in der eigenen Stadt an; alles ist ein Ort darin. Das **Stadttor** fragt „Wohin?“: nach Velthar (zu den anderen Spielern), in eine Story (laufende oder neue) oder ins Rathaus, wo es zu anderen Dörfern und Städten geht. Das eigene Haus hält Profil, Tasche, Einstellungen und „Alle Bewohner“; der Bauplatz holt neue Begleiter. Storys und Begleiter öffnen sich mit Zurück-Pfeil, Zurück führt immer heim in die Stadt.
 
 **Klassischer Modus** (Einstellungen → Ansicht): die alten vier Tabs **Zuhause · Stadt · Begleiter · Storys**. Die ersten beiden sind gemalte Städte (4a, 4b), die anderen beiden die Register dazu.
 
@@ -247,7 +247,7 @@ Beide Städte sind dieselbe gemalte Karte von oben: Wege, Häuser mit Dächern, 
 6. **Bauen heißt Bedeutung.** Was der Spieler baut, ist kein Schmuck. Ein Gebäude ist ein neuer Ort im Tag der Begleiter – sie gehen hin, treffen sich dort, erzählen davon.
 
 ### Bildsprache: die Modelle ✅
-- **Gebäude** sind gezeichnete Modelle, keine Symbole: Wand mit Schattenseite, Sockel, Ziegeldach mit heller und dunkler Seite, Tür mit Knauf, Fenster mit Kreuz, Schornstein. 28 Modelle: Fachwerkhaus, Steinhaus, Hütte, dein Haus mit Turm und Fahne, Laden mit Markise, Wohnblock, Gasthaus mit Schild und Fässern, Rabenturm, Tempel mit Spitzturm, Säulenhalle (Bibliothek, Uni, Kirche), Maskenhaus, Werkstatt/Stall, Stadttor mit Mauer, Brunnenplatz, Brunnen, Marktstände, Hain, Flussufer mit Steg und Boot, Gärten, Bauplatz, Badehaus, Bühne, Sternwarte, Aussichtsturm, Zeltlager, Ruinen, Glimmerkrater, Bunker.
+- **Gebäude** sind gezeichnete Modelle, keine Symbole: Wand mit Schattenseite, Sockel, Ziegeldach mit heller und dunkler Seite, Tür mit Knauf, Fenster mit Kreuz, Schornstein. 29 Modelle: Rathaus mit Uhrturm und Anschlagbrett, Fachwerkhaus, Steinhaus, Hütte, dein Haus mit Turm und Fahne, Laden mit Markise, Wohnblock, Gasthaus mit Schild und Fässern, Rabenturm, Tempel mit Spitzturm, Säulenhalle (Bibliothek, Uni, Kirche), Maskenhaus, Werkstatt/Stall, Stadttor mit Mauer, Brunnenplatz, Brunnen, Marktstände, Hain, Flussufer mit Steg und Boot, Gärten, Bauplatz, Badehaus, Bühne, Sternwarte, Aussichtsturm, Zeltlager, Ruinen, Glimmerkrater, Bunker.
 - **Figuren** haben einen Körper: Umhang in der eigenen Farbe, das Porträt als Kopf. Tiere liegen flach am Boden. Der Begleiter eines Spielers läuft als kleinere Figur neben ihm. Gehen wippt, Stehen atmet.
 - **Welten** haben ihren eigenen Boden: Velthar ist grün, mit Fluss und Tannen; Halvern ist gepflastert; die Aschezeit ist Staub und Schrott.
 - **Licht** folgt der echten Uhrzeit: Abends sinken die Farben ins Blaue, Fenster und Laternen glühen. Ein Fenster bleibt dunkel und der Schornstein kalt, wenn niemand zu Hause ist.
@@ -289,7 +289,7 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 | Begleiter erschaffen oder holen | Bauplatz · Werkstatt | Zuhause |
 | Stadt ausbauen | Bauplatz | Zuhause |
 | Eigene Storys | Bibliothek · Stadttor · Register „Storys“ | Zuhause |
-| Welten & Dörfer | Stadttor | Zuhause |
+| Andere Dörfer & Städte besuchen | Rathaus · Stadttor | Zuhause |
 | Lernen, Quellen | Bibliothek | Zuhause |
 | Skills | Werkstatt | Zuhause |
 | Treffen der Begleiter | der Ort, an dem sie sitzen · „Heute“ | Zuhause |
@@ -309,6 +309,18 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 
 ### Bewusst noch nicht
 💡 weitere Ringe für Velthar (Tempelberg, Badehaus, Sternwarte), wenn es voller wird · 💡 Freunde in ihrer Stadt besuchen · 💡 Häuser umgestalten und ausbauen (Stufen, Farben) · 💡 freie Deko · 💡 Jahreszeiten und Wetter · 💡 Handel zwischen Spielern.
+
+---
+
+## 4d. Reisen: Dörfer und Städte zum Hineingehen (27.12.2026) ✅
+**Ein Satz:** Ein Dorf ist kein Text mehr, sondern ein Ort wie die eigene Stadt.
+
+- **Rathaus:** steht auf jeder eigenen Karte. Drinnen hängt die Karte: eigene Dörfer, Städte anderer Welten, die eigenen anderen Städte. Hier schickt man auch einen **Kundschafter** los, der ein neues Dorf findet.
+- **Dörfer:** Aus dem erzeugten Dorf wird ein begehbarer Plan (`game/Travel.kt`): Dorfplatz, Tor, Markt, Kneipe, Rathaus, je nach Bewohnern Zauberladen, Zunfthaus, Herrenhaus, Unterhaltung, das „Blinde Auge“, Waldrand und das Wahrzeichen. Bis zu neun Familien haben ein Haus. Alle folgen der Uhr: mittags Markt, abends Kneipe, nachts Bett.
+- **Städte:** Wahrstadt, Sankt Immer, Neonia, Liedmark und Carmesin (nur Erwachsene) sind von Hand gebaut (`game/Cities.kt`).
+- **Umsehen ist gratis und ohne KI.** Erst „Ansprechen“ oder „Hier eine Szene spielen“ beginnt eine Szene. Pro Ort läuft **eine** Story weiter; die erste Szene ist frei, danach zählt jede wie eine normale Nachricht.
+- **Fremde erzählen nicht alles:** Man sieht Beruf, Gerede, Ware und Sorgen, aber keine Geheimnisse; wer krumme Dinge dreht, sagt es nicht. Das Einwohnerregister im Dorfrathaus kennt alles.
+- **Kinder** gehören zum Dorfbild, werden aber nicht angesprochen und kommen in Liebesdingen nicht vor.
 
 ---
 

@@ -102,8 +102,11 @@ fun PipExplainDialog(topic: PipTopic, onDismiss: () -> Unit) {
 /** The questions Pip knows by heart: answered at once, without AI, also offline. Together they are the tutorial. */
 private fun pipFaq(): List<Pair<String, String>> = listOf(
     tr("Wo finde ich was?", "Where is what?") to tr(
-        "Deine Stadt ist das Menü: Gebäude antippen heißt hineingehen. Dein Haus: Profil, Spielfigur, Einstellungen. Bibliothek: Storys, Bücher, Lernen. Werkstatt: Begleiter erschaffen, Bilder, Skills. Markt: deine Tasche. Tempel: die Chronik. Stadttor: nach Velthar, in andere Welten, in eine neue Story.",
-        "Your town is the menu: tap a building to step inside. Your house: profile, character, settings. Library: stories, books, learning. Workshop: create companions, pictures, skills. Market: your bag. Temple: the chronicle. Town gate: to Velthar, other worlds, a new story."),
+        "Deine Stadt ist das Menü: Gebäude antippen heißt hineingehen. Dein Haus: Profil, Spielfigur, Einstellungen. Bibliothek: Storys, Bücher, Lernen. Werkstatt: Begleiter erschaffen, Bilder, Skills. Markt: deine Tasche. Tempel: die Chronik. Rathaus: die Karte zu anderen Dörfern und Städten. Stadttor: nach Velthar, in eine neue Story.",
+        "Your town is the menu: tap a building to step inside. Your house: profile, character, settings. Library: stories, books, learning. Workshop: create companions, pictures, skills. Market: your bag. Temple: the chronicle. Town hall: the map to other villages and cities. Town gate: to Velthar, a new story."),
+    tr("Wie besuche ich andere Dörfer?", "How do I visit other villages?") to tr(
+        "Geh in dein Rathaus: Dort hängt die Karte. Tippe auf ein Dorf oder eine Stadt, dann bist du dort. Gebäude antippen heißt hineingehen, Leute antippen heißt kennenlernen. Umsehen kostet nichts; mit „Ansprechen“ beginnt eine Szene. Dein erstes Dorf findet ein Kundschafter, den du ebenfalls im Rathaus losschickst.",
+        "Go to your town hall: the map hangs there. Tap a village or city and you are there. Tap a building to step inside, tap people to meet them. Looking around is free; \"Talk to them\" starts a scene. Your first village is found by a scout, whom you also send out from the town hall."),
     tr("Wie rede ich mit jemandem?", "How do I talk to someone?") to tr(
         "Tippe auf die Figur in der Stadt oder unten in der Leiste, dann auf „Reden“. In ihrem Haus findest du ihren Tagesplan und kannst sie bearbeiten.",
         "Tap the character in town or in the strip at the bottom, then \"Talk\". In their house you find their day plan and can edit them."),

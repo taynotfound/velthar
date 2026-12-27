@@ -1,0 +1,267 @@
+package app.velthar.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import app.velthar.AppViewModel
+import app.velthar.Screen
+import app.velthar.data.tr
+import app.velthar.game.Build
+import app.velthar.game.Cities
+import app.velthar.game.Destination
+import app.velthar.game.Life
+import app.velthar.game.Local
+import app.velthar.game.Morality
+import app.velthar.game.Stay
+import app.velthar.game.Travel
+import kotlinx.coroutines.delay
+
+/*
+ * Visiting (CONCEPT.md 4d): the map in the town hall, and the villages and cities it leads to. They are painted
+ * with the same models, rooms and light as your own town; walking around costs nothing, only a scene does.
+ */
+
+/** The model of a place in a village or city. */
+private fun modelOf(d: Destination, site: String): Look = when {
+    site.startsWith("home:") -> if (Math.floorMod(site.hashCode(), 3) == 0) Look.STONE else Look.COTTAGE
+    else -> d.plan.places.firstOrNull { it.id == site }?.let { lookOf(it.copy(id = d.kind(site))) } ?: Look.COTTAGE
+}
+internal fun roomAt(d: Destination, site: String): Room = roomOf(d.kind(site), modelOf(d, site))
+
+internal fun visitSites(d: Destination, stays: List<Stay>): List<Site> {
+    val busy = stays.filter { !it.asleep }.map { it.site }.toSet()
+    return d.plan.places.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, seed = (d.id + it.id).hashCode()) } +
+        d.homes.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, scale = 0.85f, lit = it.id in busy) }
+}
+
+private fun figure(s: Stay, says: String? = null) = Figure(s.who.id, s.who.name.substringBefore(' '), s.site, Figure.Kind.FOLK, face = s.who.face, about = s.who.job + ", " + s.doing, says = says)
+
+/** In the town hall: every place you can travel to. [toTown] opens one of the own towns. */
+@Composable
+internal fun TravelBoard(vm: AppViewModel, mapId: String, go: (Screen) -> Unit, toTown: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val p = vm.profile
+    SectionTitle(tr("Dörfer", "Villages"))
+    if (p.villages.isEmpty()) Text(tr("Auf der Karte ist hier noch alles weiß. Schick einen Kundschafter los, er findet ein Dorf mit Familien, Händlern und Geheimnissen.",
+        "This part of the map is still blank. Send out a scout to find a village with families, merchants and secrets."), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+    p.villages.asReversed().forEach { v ->
+        Journey(v.name, tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label}", "${v.population} residents · ${Morality.valueOf(v.morality).label}"), Look.COTTAGE, v.id.hashCode(), v.id) { go(Screen.Visit(v.id)) }
+    }
+    Text(tr("Kundschafter aussenden. Was für ein Dorf soll er suchen?", "Send out a scout. What kind of village should they look for?"), Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Morality.entries.forEach { m ->
+            FilledTonalButton({ go(Screen.Visit(vm.generateVillage(m))) }, Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text(m.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+    SectionTitle(tr("Städte anderer Welten", "Cities of other worlds"))
+    Cities.ids(p.filters.fsk).mapNotNull { Cities.of(it) }.forEach { d ->
+        Journey(d.name, d.about, modelOf(d, d.plan.places.first().id), d.id.hashCode(), d.id) { go(Screen.Visit(d.id)) }
+    }
+    SectionTitle(tr("Deine anderen Städte", "Your other towns"))
+    Life.MAPS.filter { it.id != mapId }.forEach { m ->
+        val n = vm.lifeMates.count { Life.mapOf(it).id == m.id }
+        Journey(m.name, if (n == 0) tr("Hier wohnt noch niemand.", "Nobody lives here yet.") else if (n == 1) tr("1 Begleiter lebt hier.", "1 companion lives here.") else tr("$n Begleiter leben hier.", "$n companions live here."),
+            lookOf(m.home), m.id.hashCode(), m.id) { toTown(m.id) }
+    }
+}
+
+@Composable
+private fun Journey(name: String, about: String, look: Look, seed: Int, world: String, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow, border = BorderStroke(1.dp, cs.outlineVariant)) {
+        Row(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) {
+            Model(look, Modifier.size(56.dp), seed, world)
+            Spacer(Modifier.width(Gap.m))
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(about, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+        }
+    }
+}
+
+/** A deleted village (or a link from an older version) leads back instead of to an empty screen. */
+@Composable
+private fun rememberDestination(vm: AppViewModel, id: String, back: () -> Unit): Destination? {
+    val villages = vm.profile.villages
+    val d = remember(id, villages, app.velthar.data.Lang.en) { Travel.find(id, villages) }
+    if (d == null) LaunchedEffect(id) { back() }
+    return d
+}
+
+/** A village or city from above: walk around by dragging, tap a building to go in, tap someone to meet them. */
+@Composable
+fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> Unit) {
+    val d = rememberDestination(vm, id, back) ?: return
+    val cs = MaterialTheme.colorScheme
+    val now = rememberNow()
+    val stays = remember(d, now) { d.staysAt(now) }
+    val sites = remember(d, stays) { visitSites(d, stays) }
+    val roads = remember(d) { roadsOf(d.plan) }
+    val counts = remember(stays) { stays.groupingBy { it.site }.eachCount() }
+    // A market with fifty people would hide itself: the first few stand outside, the rest are met inside. Sleepers stay in bed.
+    val shown = remember(stays) { stays.filter { !it.asleep }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (modelOf(d, site).wide) 4 else 2) } }
+    var meet by remember { mutableStateOf<String?>(null) }
+    var jump by remember { mutableStateOf<Offset?>(null) }
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
+    val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }) }
+    val running = vm.visitOf(d)
+    Box(Modifier.fillMaxSize()) {
+        key(d.id) {
+            val gate = d.plan.byId("gate")
+            PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp) {
+                TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f,
+                    onSite = { go(Screen.VisitInside(d.id, it.id)) }, onFigure = { meet = it.id })
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent)))
+            .padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xxl), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
+            Column(Modifier.weight(1f)) {
+                Text(d.name, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Life.clock(now) + " · " + d.about, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
+            verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+            if (running != null) FilledTonalButton({ go(Screen.Play(running.id)) }, Modifier.padding(horizontal = Gap.page).heightIn(min = 48.dp)) {
+                Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Deine Szene hier weiterspielen", "Continue your scene here"))
+            }
+            // The same places as a list, for everyone who'd rather not hunt on a map.
+            LazyRow(contentPadding = PaddingValues(horizontal = Gap.page), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+                items(d.plan.places, key = { it.id }) { pl ->
+                    AssistChip({ jump = Offset(pl.x, pl.y); go(Screen.VisitInside(d.id, pl.id)) }, { Text(pl.label + (counts[pl.id]?.let { " · $it" } ?: "")) },
+                        Modifier.heightIn(min = 48.dp), colors = AssistChipDefaults.assistChipColors(containerColor = cs.surfaceContainerHigh))
+                }
+            }
+        }
+    }
+    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who))) } }
+}
+
+/** Inside a building of a village or city: who is there, what there is to find out, and the way into a scene. */
+@Composable
+fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Unit, go: (Screen) -> Unit) {
+    val d = rememberDestination(vm, id, back) ?: return
+    val cs = MaterialTheme.colorScheme
+    val now = rememberNow()
+    val here = remember(d, now, site) { d.staysAt(now).filter { it.site == site } }
+    val look = remember(d, site) { modelOf(d, site) }
+    var meet by remember { mutableStateOf<String?>(null) }
+    var all by remember(site) { mutableStateOf(false) }
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück nach ${d.name}", "Back to ${d.name}")) }
+            Column(Modifier.weight(1f)) {
+                Text(d.nameOf(site) ?: d.name, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(d.name + " · " + when (here.size) { 0 -> tr("gerade ist niemand hier", "nobody is here right now"); 1 -> tr("eine Person ist hier", "one person is here"); else -> tr("${here.size} sind hier", "${here.size} are here") },
+                    style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Model(look, Modifier.size(56.dp), (d.id + site).hashCode(), d.id)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+            Spacer(Modifier.height(Gap.xs))
+            val front = here.take(5)
+            RoomScene(roomAt(d, site), front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }) }, Modifier.fillMaxWidth().aspectRatio(1.45f),
+                seed = Math.floorMod((d.id + site).hashCode(), 10_000), world = d.id) { meet = it.id }
+            d.notesAt(site).forEach { n ->
+                Column(Modifier.padding(top = Gap.xs)) {
+                    Text(n.title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                    Text(n.text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Button({ go(Screen.Play(vm.playVisit(d, site))) }, Modifier.fillMaxWidth().padding(top = Gap.xs).heightIn(min = 52.dp)) {
+                Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hier eine Szene spielen", "Play a scene here"))
+            }
+            if (d.villageId != null && site == "townhall") NoticeRow(Icons.Default.MenuBook, tr("Das Einwohnerregister", "The residents' register"),
+                tr("Alle Leute, Aufträge und Gerüchte zum Nachlesen. Vorsicht: Es kennt auch Geheimnisse.", "Everyone, every job and rumour to look up. Careful: it knows secrets too."), cs.secondary) { go(Screen.VillageDetail(d.villageId)) }
+            if (here.isNotEmpty()) SectionTitle(tr("Wer ist hier?", "Who is here?"))
+            (if (all) here else here.take(12)).forEach { s -> Person(s) { meet = s.who.id } }
+            if (!all && here.size > 12) TextButton({ all = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("${here.size - 12} weitere zeigen", "Show ${here.size - 12} more")) }
+            Spacer(Modifier.height(Gap.xl))
+        }
+    }
+    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, site, s.who))) } }
+}
+
+@Composable
+private fun Face(who: Local, size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+    Text(who.face, style = if (size > 50.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
+}
+
+@Composable
+private fun Person(s: Stay, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).heightIn(min = 56.dp).padding(vertical = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
+        Face(s.who, 44.dp)
+        Spacer(Modifier.width(Gap.m))
+        Column(Modifier.weight(1f)) {
+            Text(s.who.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(s.who.job, s.doing).distinct().joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+    }
+}
+
+/** Someone up close: their first words, what one hears about them, what they sell. */
+@Composable
+private fun MeetSheet(s: Stay, onClose: () -> Unit, onTalk: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Meet(s, onTalk) }
+}
+
+@Composable
+internal fun Meet(s: Stay, onTalk: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val who = s.who
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Face(who, 60.dp)
+            Spacer(Modifier.width(Gap.m))
+            Column {
+                Text(who.name, style = MaterialTheme.typography.headlineSmall)
+                Text(listOf(who.job, s.doing).distinct().joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            }
+        }
+        Text(tr("„${who.line}“", "“${who.line}”"), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
+        who.about.forEach { (title, text) ->
+            Text(title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (who.wares.isNotEmpty()) {
+            Text(tr("Im Angebot", "For sale"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+            who.wares.forEach { Text("${itemEmoji(it)} $it", style = MaterialTheme.typography.bodyMedium) }
+        }
+        if (who.talk) Button(onTalk, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
+            Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else tr("Ansprechen", "Talk to them"))
+        }
+    }
+}

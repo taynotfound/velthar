@@ -40,7 +40,7 @@ fun VillagesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                 }
             }
             items(vm.profile.villages, key = { it.id }) { v ->
-                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.VillageDetail(v.id)) }) {
+                Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { go(Screen.Visit(v.id)) }) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(v.name, fontWeight = FontWeight.SemiBold)
@@ -107,7 +107,7 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 Column(Modifier.fillMaxWidth().clickable { open = if (open == n.id) null else n.id }.padding(vertical = 6.dp)) {
                     Text("${n.name} · ${label(n.role)} · ${n.age}", fontWeight = FontWeight.Medium)
                     if (open == n.id) {
-                        Text(tr("${n.gender}, ${n.sexuality}. ${n.background}. Ziel: ${n.goal}${if (n.needsHelp) " (braucht Hilfe)" else ""}", "${label(n.gender)}, ${label(n.sexuality)}. ${n.background}. Goal: ${n.goal}${if (n.needsHelp) " (needs help)" else ""}"), style = MaterialTheme.typography.bodySmall)
+                        Text(tr("${n.gender}${if (n.age >= 18) ", ${n.sexuality}" else ""}. ${n.background}. Ziel: ${n.goal}${if (n.needsHelp) " (braucht Hilfe)" else ""}", "${label(n.gender)}${if (n.age >= 18) ", ${label(n.sexuality)}" else ""}. ${n.background}. Goal: ${n.goal}${if (n.needsHelp) " (needs help)" else ""}"), style = MaterialTheme.typography.bodySmall)
                         n.partnerId?.let { Text("Partner: ${byId[it]?.name}", style = MaterialTheme.typography.bodySmall) }
                         if (n.childrenIds.isNotEmpty()) Text(tr("Kinder: ${n.childrenIds.mapNotNull { byId[it]?.name }.joinToString()}", "Children: ${n.childrenIds.mapNotNull { byId[it]?.name }.joinToString()}"), style = MaterialTheme.typography.bodySmall)
                         n.pet?.let { Text(tr("Haustier: $it", "Pet: $it"), style = MaterialTheme.typography.bodySmall) }
@@ -156,7 +156,7 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
 // ------------------------------------------------------------------ worlds
 
 @Composable
-fun WorldsScreen(vm: AppViewModel, back: () -> Unit) {
+fun WorldsScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit) {
     var editing by remember { mutableStateOf<World?>(null) }
     Scaffolded(tr("Welten & Quellen", "Worlds & sources"), back, actions = {
         IconButton({ editing = World() }) { Icon(Icons.Default.Add, tr("Neue Welt", "New world")) }
@@ -175,12 +175,14 @@ fun WorldsScreen(vm: AppViewModel, back: () -> Unit) {
                 }
             }
         } else LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
+            val open = app.velthar.game.Cities.ids(vm.profile.filters.fsk)   // these worlds have a city you can walk through (game/Cities.kt)
             items(vm.worlds) { w ->
                 Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable(enabled = !w.builtIn) { editing = w }) {
                     Column(Modifier.padding(12.dp)) {
                         Text(w.name + if (w.builtIn) tr(" (eingebaut)", " (built-in)") else "", fontWeight = FontWeight.SemiBold)
                         Text(w.genre, style = MaterialTheme.typography.bodySmall)
                         Text(w.lore.take(160) + "…", style = MaterialTheme.typography.labelSmall)
+                        if (w.id in open) TextButton({ go(Screen.Visit(w.id)) }) { Text(tr("Hingehen", "Go there")) }
                     }
                 }
             }

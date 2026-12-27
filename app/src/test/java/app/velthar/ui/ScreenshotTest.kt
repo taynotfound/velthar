@@ -111,6 +111,51 @@ class ScreenshotTest {
     @Test fun insideTheirHouse() = lit(1f) { screen("46_inside_their_house", { vm -> InsideScreen(vm, "velthar", "house:" + vm.lifeMates.first().id, {}, {}) {} }) { settle(it, "velthar") } }
     @Test fun insideTheGate() = lit(0f) { screen("47_inside_the_gate", { vm -> InsideScreen(vm, "velthar", "gate", {}, {}) {} }) { settle(it, "velthar") } }
 
+    // Travelling: the map in the town hall, a village by day and by night, its buildings and people, a city of another world.
+    private val hamlet = app.velthar.game.VillageGenerator.generate(42, app.velthar.game.Morality.NEUTRAL, populationOverride = 280)
+    private fun village(vm: AppViewModel) = vm.updateProfile { it.copy(villages = listOf(hamlet)) }
+    @Test fun townHall() = lit(0f) { screen("60_town_hall", { vm -> InsideScreen(vm, "velthar", "townhall", {}, {}) {} }) { settle(it, "velthar"); village(it) } }
+    @Test fun visitVillage() = lit(0f) { screen("61_visit_village", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } }
+    @Test fun visitVillageNight() = lit(1f) { screen("62_visit_village_night", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } }
+    @Test fun visitTavern() = lit(0f) { screen("63_visit_tavern", { vm -> VisitInsideScreen(vm, hamlet.id, "tavern", {}, {}) }) { village(it) } }
+    @Test fun visitHall() = lit(0f) { screen("64_visit_hall", { vm -> VisitInsideScreen(vm, hamlet.id, "townhall", {}, {}) }) { village(it) } }
+    @Test fun meetSomeone() = lit(0f) { screen("65_meet", { _ -> val d = app.velthar.game.VillageTown.of(hamlet)
+        Meet(d.staysAt(System.currentTimeMillis()).first { it.who.wares.isNotEmpty() }) {} }) }
+    @Test fun visitCity() = lit(1f) { screen("66_visit_neonia", { vm -> VisitScreen(vm, "neonia", {}, {}) }) }
+    /** A whole destination at its real size, to see that nothing overlaps. */
+    private fun whole(name: String, d: app.velthar.game.Destination) = lit(0.1f) { screen(name, { _ ->
+        val stays = d.staysAt(java.util.Calendar.getInstance().apply { set(2026, 9, 14, 11, 0, 0) }.timeInMillis)
+        androidx.compose.foundation.layout.Box(Modifier.requiredSize(760.dp, 900.dp)) { TownScene(visitSites(d, stays), roadsOf(d.plan), emptyList(), Modifier.fillMaxSize(), d.id, framed = false, scale = 1.3f) }
+    }) }
+    @Test @org.robolectric.annotation.Config(qualifiers = "w760dp-h900dp-mdpi") fun wholeVillage() = whole("67_whole_village", app.velthar.game.VillageTown.of(hamlet))
+    @Test @org.robolectric.annotation.Config(qualifiers = "w760dp-h900dp-mdpi") fun wholeCity() = whole("68_whole_wahrstadt", app.velthar.game.Cities.of("wahrstadt")!!)
+
+    @Test fun aVisitIsOneStoryPerPlace() {
+        val vm = vm(); village(vm)
+        val d = app.velthar.game.VillageTown.of(hamlet)
+        val someone = d.staysAt(System.currentTimeMillis()).first { it.who.talk }
+        val free = vm.profile.freeMessagesLeft
+        val id = vm.playVisit(d, someone.site, someone.who)
+        val s = vm.story(id)!!
+        assertEquals(hamlet.id, s.villageId); assertEquals("velthar", s.worldId)
+        assertTrue(someone.who.name in s.state.npcs && someone.who.name in s.messages.first().text)
+        assertEquals("the first scene is free", free, vm.profile.freeMessagesLeft)
+        assertEquals("the same step again changes nothing", id, vm.playVisit(d, someone.site, someone.who))
+        assertEquals(1, vm.profile.stories.size); assertEquals(1, vm.story(id)!!.messages.size)
+        vm.cancelAi()
+        // Later, at another place: the same story goes on, as a normal turn.
+        vm.updateProfile { p -> p.copy(stories = p.stories.map { it.copy(messages = it.messages + app.velthar.data.ChatMessage("assistant", "Willkommen.")) }) }
+        assertEquals(id, vm.playVisit(d, "square"))
+        assertEquals(3, vm.story(id)!!.messages.size); assertEquals(free - 1, vm.profile.freeMessagesLeft)
+        assertTrue(someone.who.name in vm.story(id)!!.state.npcs)
+        // Without messages or coins nothing is written into the story.
+        vm.cancelAi()
+        vm.updateProfile { p -> p.copy(freeMessagesLeft = 0, coins = 0, lastLoginDay = app.velthar.data.localDay(), stories = p.stories.map { it.copy(messages = it.messages + app.velthar.data.ChatMessage("assistant", "Na?")) }) }
+        vm.playVisit(d, "market")
+        assertEquals(4, vm.story(id)!!.messages.size)
+        vm.cancelAi()
+    }
+
     /** Every model and every room on one sheet each: nothing painted off its canvas, nothing left blank, and night keeps them readable. */
     @OptIn(ExperimentalLayoutApi::class)
     private fun models(name: String, world: String, night: Float) = lit(night) { screen(name, {

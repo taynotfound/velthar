@@ -195,8 +195,8 @@ object Build {
     fun blueprint(id: String) = CATALOGUE.firstOrNull { it.id == id }
 
     /** [houses]: every free spot, nearest to home first · [buildings]: the spots new buildings take, most central first. */
-    /** [pip]: where Pip's treehouse stands; no house and no building ever takes that spot. */
-    class Layout(val houses: List<Pair<Float, Float>>, val buildings: List<Pair<Float, Float>>, val pip: Pair<Float, Float>? = null)
+    /** [pip]: where Pip's treehouse stands, [hall]: the town hall; no house and no building ever takes these spots. */
+    class Layout(val houses: List<Pair<Float, Float>>, val buildings: List<Pair<Float, Float>>, val pip: Pair<Float, Float>? = null, val hall: Pair<Float, Float>? = null)
 
     private val layouts = java.util.concurrent.ConcurrentHashMap<String, Layout>()
 
@@ -209,12 +209,8 @@ object Build {
         return dp(x, y, a.x + k * (b.x - a.x), a.y + k * (b.y - a.y))
     }
 
-    /**
-     * Free spots on [map] (the drawn map, without buildings): off the roads, clear of the places, in loose rows.
-     * The first ones around home are kept for houses; buildings take the most central of the rest.
-     */
-    fun layout(map: LifeMap): Layout = layouts.getOrPut(map.id) {
-        val base = Life.base(map.id)
+    /** Free spots on [base]: off the roads, clear of the places, in loose rows. */
+    fun freeSpots(base: LifeMap): List<Pair<Float, Float>> {
         val spots = mutableListOf<Pair<Float, Float>>()
         var row = 0
         var y = 0.135f
@@ -229,13 +225,24 @@ object Build {
             }
             y += 0.105f; row++
         }
+        return spots
+    }
+
+    /**
+     * What goes where on [map] (the drawn map, without buildings).
+     * The first spots around home are kept for houses; buildings take the most central of the rest.
+     */
+    fun layout(map: LifeMap): Layout = layouts.getOrPut(map.id) {
+        val base = Life.base(map.id)
+        val spots = freeSpots(base)
         val home = base.home
         val byHome = spots.sortedBy { dp(it.first, it.second, home.x, home.y) }
         val cx = base.places.map { it.x }.average().toFloat(); val cy = base.places.map { it.y }.average().toFloat()
         val kept = (byHome.size - CATALOGUE.size).coerceIn(0, 8)
         val buildings = byHome.drop(kept).sortedBy { dp(it.first, it.second, cx, cy) }.take(CATALOGUE.size)
-        // Close to home, where you see it when the town opens: the last of the spots kept for houses. Only a town with seven or more residents moves a house for it.
-        Layout(byHome, buildings, byHome.getOrNull(kept - 1) ?: byHome.lastOrNull { it !in buildings })
+        // Close to home, where you see them when the town opens: the last of the spots kept for houses. Only a town with six or more residents moves a house for them.
+        val pip = byHome.getOrNull(kept - 1) ?: byHome.lastOrNull { it !in buildings }
+        Layout(byHome, buildings, pip, byHome.getOrNull(kept - 2) ?: byHome.lastOrNull { it !in buildings && it != pip })
     }
 
     /** What stands where on a map: the buildings as places, in the order they were built. */
@@ -260,6 +267,6 @@ object Build {
     fun houses(map: LifeMap, built: Int, n: Int): List<Pair<Float, Float>> {
         val l = layout(map)
         val taken = l.buildings.take(built).toSet()
-        return l.houses.filter { it !in taken && it != l.pip }.take(n + 1)
+        return l.houses.filter { it !in taken && it != l.pip && it != l.hall }.take(n + 1)
     }
 }

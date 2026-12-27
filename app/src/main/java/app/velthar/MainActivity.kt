@@ -33,6 +33,8 @@ sealed class Screen {
     data class Play(val id: String) : Screen()
     data object Villages : Screen()
     data class VillageDetail(val id: String) : Screen()
+    data class Visit(val id: String) : Screen()   // a village or a city of another world, from above (ui/Visit.kt)
+    data class VisitInside(val id: String, val site: String) : Screen()
     data object Learn : Screen()
     data object SkillsScreen : Screen()
     data object Worlds : Screen()
@@ -200,9 +202,11 @@ fun AppNav(vm: AppViewModel) {
                     Screen.World -> PushedRoot(back) { WorldHubScreen(go) }
                     Screen.Villages -> VillagesScreen(vm, go, back)
                     is Screen.VillageDetail -> VillageDetailScreen(vm, s.id, back)
+                    is Screen.Visit -> VisitScreen(vm, s.id, back, go)
+                    is Screen.VisitInside -> VisitInsideScreen(vm, s.id, s.site, back, go)
                     Screen.Learn -> LearnScreen(vm, back, go)
                     Screen.SkillsScreen -> SkillsScreen(vm, back)
-                    Screen.Worlds -> WorldsScreen(vm, back)
+                    Screen.Worlds -> WorldsScreen(vm, back, go)
                     Screen.Profile -> PushedRoot(back) { ProfileScreen(vm, null, go) }
                     Screen.Settings -> SettingsScreen(vm, back)
                     Screen.Preferences -> PreferencesScreen(vm, back)

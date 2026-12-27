@@ -250,7 +250,8 @@ ZUHAUSE (deine Stadt, erster Bildschirm): Die Stadt ist die Oberfläche – zieh
 - Bauplatz oder Knopf „Bauen“: einen Begleiter erschaffen oder einladen (er bekommt ein Haus) oder ein Gebäude für Münzen bauen. Jedes Gebäude ist ein neuer Ort im Tag der Begleiter.
 ${buildingSheet(built)}
 - Bibliothek: Story-Regal, Bücher & Quellen, Lernen (lebendige Lerneinheit im Chat mit einem Begleiter, Sprachabenteuer, kurzes Quiz; neue Wörter bringen Münzen). Eine Sprache lernen geht auch direkt im Chat: einem Begleiter „Bring mir Italienisch bei“ schreiben (auch Englisch, Spanisch, Französisch, Russisch, Japanisch). Werkstatt: Begleiter erschaffen, Bilder & Erinnerungen, Skills. Markt: deine Tasche. Tempel: die Chronik.
-- Stadttor: hinüber nach Velthar, Welten & Dörfer, eine neue Story beginnen.
+- Rathaus: die Karte zu anderen Orten. Dort ein Dorf oder eine Stadt antippen und hineingehen: Gebäude antippen heißt eintreten, Leute antippen heißt kennenlernen, „Ansprechen“ beginnt eine Szene. Ein Kundschafter findet dort neue Dörfer. Umsehen ist gratis.
+- Stadttor: hinüber nach Velthar, zum Rathaus mit den anderen Dörfern, eine neue Story beginnen.
 - Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
 - Pips Baumhaus: hier, für Fragen.
 VELTHAR (die Stadt aller Spieler, durchs Stadttor): Marktplatz = Stadtgespräch, Taverne und Stadttor = Tische und gemeinsame Abenteuer, Rabenturm = Briefe und Freunde, Maskenhaus = Figuren der Community, Heimweg = zurück nach Hause.

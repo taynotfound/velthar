@@ -229,6 +229,24 @@ object VillageGenerator {
     )
     private val relKinds = listOf("Freund", "Rivale", "Kollege", "Schuldner", "Gläubiger", "Geschwister", "Schwarm", "Ex", "Nachbar", "Vertrauter")
 
+    /** Which of the known landmarks [text] describes, in either language; -1 for one this version doesn't know. */
+    fun landmarkIndex(text: String) = landmarks.indexOfFirst { it.first == text || it.second == text }
+
+    /**
+     * Romance is for adults: a crush or an ex never involves a child, and a secret crush on one is gone together with its quest.
+     * Runs on new villages and on saved ones, which could still contain it.
+     */
+    fun adultsOnly(v: Village): Village {
+        val kids = v.npcs.filter { it.age < 18 }.map { it.id }.toSet()
+        val romance = setOf("Schwarm", "Ex")
+        fun wrong(n: Npc, r: Relation) = r.kind in romance && (n.id in kids || r.targetId in kids)
+        if (v.npcs.none { n -> n.relations.any { wrong(n, it) } }) return v
+        // The secret is always about the first crush on the list.
+        val cleared = v.npcs.filter { n -> n.secret != null && n.relations.firstOrNull { it.kind == "Schwarm" }?.let { wrong(n, it) } == true }.map { it.id }.toSet()
+        return v.copy(npcs = v.npcs.map { n -> n.copy(secret = n.secret.takeIf { n.id !in cleared }, relations = n.relations.map { if (wrong(n, it)) it.copy(kind = "Nachbar") else it }) },
+            quests = v.quests.filterNot { it.secret && it.giverId in cleared })
+    }
+
     fun generate(seed: Long, morality: Morality, populationOverride: Int? = null, avoidNames: Set<String> = emptySet()): Village {
         val r = Random(seed)
         val merchantStock = merchantStock.t(); val magicStock = magicStock.t(); val bgs = bgs.t(); val pets = pets.t()
@@ -391,7 +409,7 @@ object VillageGenerator {
         quests += VQuest(tr("Dorfsorge", "Village trouble"), leader?.id, tr("$trouble. ${leader?.name ?: "Der Dorfrat"} zahlt, wer das löst.", "$trouble. ${leader?.name ?: "The village council"} pays whoever solves it."))
         val rumors = rumorPool.shuffled(r).take(4).map { Rumor(it, r.nextInt(3) != 0) }
 
-        return Village(
+        return adultsOnly(Village(
             id = "v$seed",
             name = villageName(r, avoidNames),
             landmark = landmarks[r.nextInt(landmarks.size)],
@@ -408,7 +426,7 @@ object VillageGenerator {
             venues = venues,
             npcs = ids.map { byId.getValue(it) },
             quests = quests,
-        )
+        ))
     }
 
     private fun compatible(a: Npc, b: Npc): Boolean = when (a.sexuality) {

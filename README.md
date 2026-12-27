@@ -63,6 +63,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - A **narrator** plays turn by turn: narration, three options to tap (or write your own), and a state with place, time, health, gold, inventory, quests, reputation and factions.
 - **Who comes along?** Companions decide by bond and taste whether they join. On the road, **"Signal the crew"** (menu ⋮) calls everyone to you; whether and how fast each one follows is up to them.
 - **Pre-generated villages** with families, merchants, guards, secrets and quests, so not every merchant sells everything and the narrator forgets nothing.
+- **Villages and cities you can visit:** the town hall holds the map. Walk into a village or the city of another world, step into its buildings, and meet people who follow the time of day. Looking around is free and needs no AI.
 - **Stable quests:** existing goals are carried over word for word, not rephrased every turn.
 - **Recap** after a break, import a chat into a story, export a save, start over.
 - **Skills** per world (max. Lv 30, something new every 5 levels) from story actions and **lessons** (e.g. Italian, 4/5 correct = +1 level).

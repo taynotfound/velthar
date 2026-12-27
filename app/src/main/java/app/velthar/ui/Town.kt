@@ -80,12 +80,13 @@ data class Figure(
 /** What a building looks like from outside. */
 enum class Look {
     COTTAGE, STONE, HUT, MANOR, SHOP, BLOCK, INN, TOWER, SPIRE, HALL, THEATRE, BARN, GATE, FOUNTAIN, WELL, STALLS, GROVE, WATERSIDE,
-    GARDEN, LOT, BATH, STAGE, DOME, LOOKOUT, TENTS, RUINS, CRATER, BUNKER, TREEHOUSE;
+    GARDEN, LOT, BATH, STAGE, DOME, LOOKOUT, TENTS, RUINS, CRATER, BUNKER, TREEHOUSE, TOWNHALL;
     /** Wide things get a wide tap target and room for a longer name. */
-    val wide get() = this in setOf(GATE, FOUNTAIN, STALLS, GARDEN, GROVE, WATERSIDE, HALL, THEATRE, INN, MANOR, BATH, STAGE)
+    val wide get() = this in setOf(GATE, FOUNTAIN, STALLS, GARDEN, GROVE, WATERSIDE, HALL, THEATRE, INN, MANOR, BATH, STAGE, TOWNHALL)
     /** How many house sizes the model needs to be seen whole. */
     val span get() = when (this) {
         FOUNTAIN, STALLS -> 4.3f; GATE -> 3.8f
+        TOWNHALL -> 3.0f
         MANOR, WATERSIDE, CRATER, BATH -> 3.4f
         WELL, GARDEN, TENTS, RUINS, TREEHOUSE -> 3.2f
         INN, GROVE, TOWER, SPIRE, LOOKOUT, STAGE, BUNKER -> 2.8f
@@ -125,6 +126,13 @@ fun lookOf(p: Place): Look = when (p.id) {
     "bath" -> Look.BATH
     "stage" -> Look.STAGE
     "observatory" -> Look.DOME
+    "townhall" -> Look.TOWNHALL
+    // Only in villages and the cities of other worlds (game/Travel.kt).
+    "guild" -> Look.BARN
+    "magic" -> Look.TOWER
+    "manor" -> Look.MANOR
+    "den" -> Look.HUT
+    "riverbank" -> Look.WATERSIDE
     else -> when { "home" in p.tags -> Look.COTTAGE; "outdoor" in p.tags -> Look.GROVE; else -> Look.STONE }
 }
 
@@ -192,7 +200,7 @@ private val GLOW = Color(0xFFFFD27A)
 internal class Land(val near: Color, val far: Color, val path: Color, val edge: Color, val leaf: Color, val leafLight: Color, val tuft: Color, val flowers: Boolean, val pines: Boolean)
 
 internal fun landOf(world: String) = when (world) {
-    "halvern" -> Land(Color(0xFF93A383), Color(0xFF82937A), Color(0xFFD3CFC6), Color(0xFFA9A59B), Color(0xFF4D7A52), Color(0xFF6A9862), Color(0xFF7F9072), true, false)
+    "halvern", "neonia", "wahrstadt" -> Land(Color(0xFF93A383), Color(0xFF82937A), Color(0xFFD3CFC6), Color(0xFFA9A59B), Color(0xFF4D7A52), Color(0xFF6A9862), Color(0xFF7F9072), true, false)
     "aschezeit" -> Land(Color(0xFFB89E77), Color(0xFFA58A64), Color(0xFF8F785A), Color(0xFF6F5B44), Color(0xFF77703F), Color(0xFF948B50), Color(0xFF9C8662), false, false)
     else -> Land(Color(0xFF8DAA68), Color(0xFF7B9A5A), Color(0xFFE6D5AC), Color(0xFFBFA878), Color(0xFF4F7F4A), Color(0xFF6C9A58), Color(0xFF799A56), true, true)
 }
@@ -419,6 +427,24 @@ private class Pen(val d: DrawScope, val s: Float, val t: Float, val land: Land) 
                 door(cx - k * 0.59f, by - k * 0.3f, k * 0.18f, k * 0.3f)
             }
             Look.HALL -> hall(cx, by, k, roof, lit)
+            Look.TOWNHALL -> {
+                // Two wings, a gable in the middle and a clock tower over the door: the one house everybody in town knows.
+                val red = ROOFS[0]
+                shadow(cx, by, k * 1.15f)
+                rect(cx - k * 1.05f, by - k * 0.72f, k * 2.1f, k * 0.72f, WALL); rect(cx + k * 0.9f, by - k * 0.72f, k * 0.15f, k * 0.72f, shade(WALL))
+                poly(red, cx - k * 1.16f, by - k * 0.7f, cx - k * 0.95f, by - k * 1.08f, cx + k * 0.95f, by - k * 1.08f, cx + k * 1.16f, by - k * 0.7f)
+                line(cx - k * 1.16f, by - k * 0.7f, cx + k * 1.16f, by - k * 0.7f, k * 0.05f, shade(red, 0.34f))
+                for (dx in listOf(-0.9f, -0.56f, 0.4f, 0.74f)) window(cx + k * dx, by - k * 0.52f, k * 0.15f, k * 0.24f, lit)
+                rect(cx - k * 0.3f, by - k * 1.55f, k * 0.6f, k * 1.55f, STONEWALL); rect(cx + k * 0.17f, by - k * 1.55f, k * 0.13f, k * 1.55f, shade(STONEWALL))
+                roof(cx, by - k * 2.2f, k * 0.82f, k * 0.66f, red)
+                line(cx, by - k * 2.2f, cx, by - k * 2.42f, k * 0.03f, FRAME); dot(cx, by - k * 2.44f, k * 0.045f, GLOW)
+                dot(cx, by - k * 1.25f, k * 0.19f, FRAME); d.drawCircle(lerp(WALL, GLOW, t), k * 0.155f, Offset(cx, by - k * 1.25f))   // the clock
+                line(cx, by - k * 1.25f, cx, by - k * 1.36f, k * 0.025f, FRAME); line(cx, by - k * 1.25f, cx + k * 0.08f, by - k * 1.21f, k * 0.025f, FRAME)
+                window(cx - k * 0.08f, by - k * 0.93f, k * 0.16f, k * 0.2f, lit)
+                door(cx - k * 0.15f, by - k * 0.5f, k * 0.3f, k * 0.5f)
+                rect(cx - k * 0.42f, by - k * 0.05f, k * 0.84f, k * 0.07f, shade(STONE, 0.15f))
+                rect(cx - k * 0.98f, by - k * 0.4f, k * 0.045f, k * 0.42f, WOOD); rect(cx - k * 1.18f, by - k * 0.52f, k * 0.42f, k * 0.28f, WOOD); rect(cx - k * 1.13f, by - k * 0.48f, k * 0.14f, k * 0.18f, WALL); rect(cx - k * 0.96f, by - k * 0.46f, k * 0.14f, k * 0.16f, WALL)   // the notice board
+            }
             Look.THEATRE -> {
                 hall(cx, by, k, Color(0xFF7A4B6B), lit)
                 dot(cx - k * 0.15f, by - k * 0.9f, k * 0.085f, WALL); dot(cx + k * 0.15f, by - k * 0.9f, k * 0.085f, Color(0xFF2E2A33))   // the two masks

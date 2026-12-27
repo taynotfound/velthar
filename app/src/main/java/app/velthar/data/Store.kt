@@ -11,7 +11,9 @@ class Store(context: Context) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun load(): AppData = try {
-        if (file.exists()) json.decodeFromString(AppData.serializer(), file.readText()) else AppData()
+        if (file.exists()) json.decodeFromString(AppData.serializer(), file.readText())
+            .let { d -> d.copy(profiles = d.profiles.map { p -> p.copy(villages = p.villages.map(app.velthar.game.VillageGenerator::adultsOnly)) }) }
+        else AppData()
     } catch (e: Exception) {
         file.copyTo(File(file.parentFile, "velthar.corrupt.json"), overwrite = true)
         AppData()

@@ -85,12 +85,15 @@ internal class HomeTown(val map: LifeMap, val residents: List<Character>, val sp
         lot?.let { (x, y) -> add(Site(LOT, x, y, Look.LOT, tr("Bauplatz", "Building lot"))) }
         // Pip's treehouse stands in every town of yours: the place to ask where things are.
         Build.layout(map).pip?.let { (x, y) -> add(Site(PIP, x, y, Look.TREEHOUSE, tr("Pips Baumhaus", "Pip's treehouse"), scale = 1.1f, badge = "❓")) }
+        // The town hall: the way to every village and city beyond this one.
+        Build.layout(map).hall?.let { (x, y) -> add(Site(HALL, x, y, Look.TOWNHALL, tr("Rathaus", "Town hall"), scale = 0.95f)) }
     }
 
     companion object {
         const val ME = "me"
         const val LOT = "lot"
         const val PIP = "pip"
+        const val HALL = "townhall"
         const val HOUSE = "house:"
     }
 }
@@ -125,7 +128,9 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     val people = remember(p.characters) { vm.lifeMates }
     val worlds = remember(people) { people.groupBy { Life.mapOf(it).id } }
     // The town most of them live in, until you pick another.
-    val mapId = vm.homeMap?.takeIf { it in worlds } ?: worlds.maxByOrNull { it.value.size }?.key ?: Life.VELTHAR.id
+    val mapId = vm.homeMap?.takeIf { m -> Life.MAPS.any { it.id == m } } ?: worlds.maxByOrNull { it.value.size }?.key ?: Life.VELTHAR.id
+    // One you travelled to from the town hall may still be empty.
+    val towns = Life.MAPS.filter { it.id in worlds || it.id == mapId }
     // Not on every recomposition: each spot plays out the whole cast's day plan.
     val town = remember(now, people, p.chats, p.built, mapId) { vm.homeTown(mapId, now) }
     val sites = remember(town) { town.sites() }
@@ -153,7 +158,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
         key(mapId) {
             // What lies over the town (header above; buttons, residents and the picked one's card below) must never hide a building for good.
             PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y), Modifier.fillMaxSize(), jump,
-                top = if (worlds.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp) {
+                top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), mapId, picked, framed = false, scale = 1.3f,
                     onSite = { s ->
                         when (s.id) {
@@ -203,8 +208,8 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                 explain?.let { PipExplainDialog(it) { explain = null } }
             }
             // Companions from other worlds have a town of their own.
-            if (worlds.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
-                Life.MAPS.filter { it.id in worlds }.forEach { m ->
+            if (towns.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+                towns.forEach { m ->
                     FilterChip(m.id == mapId, { vm.homeMap = m.id; vm.homeCam[0] = Float.NaN; picked = null }, label = { Text(m.name.substringBefore(" –") + " · " + worlds[m.id].orEmpty().size) })
                 }
             }
@@ -214,10 +219,12 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
             verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (sel >= 0) Picked(town.spots[sel], onVisit = { go(Screen.Inside(mapId, town.siteOf(sel))) }, onTalk = { go(Screen.Chat(town.residents[sel].id)) })
-            else if (people.isEmpty()) Surface(onClick = { sheet = "build" }, modifier = Modifier.fillMaxWidth().padding(horizontal = Gap.page), shape = MaterialTheme.shapes.large, color = cs.surface,
+            else if (town.residents.isEmpty()) Surface(onClick = { sheet = "build" }, modifier = Modifier.fillMaxWidth().padding(horizontal = Gap.page), shape = MaterialTheme.shapes.large, color = cs.surface,
                 shadowElevation = 3.dp, border = BorderStroke(1.dp, cs.outlineVariant)) {
-                Text(tr("🦉 Noch wohnt hier niemand. Tippe auf den Bauplatz: Dort zieht dein erster Begleiter ein und bekommt ein Haus.",
-                    "🦉 Nobody lives here yet. Tap the building lot: your first companion moves in there and gets a house."), Modifier.padding(Gap.m), style = MaterialTheme.typography.bodyMedium)
+                Text(if (people.isEmpty()) tr("🦉 Noch wohnt hier niemand. Tippe auf den Bauplatz: Dort zieht dein erster Begleiter ein und bekommt ein Haus.",
+                    "🦉 Nobody lives here yet. Tap the building lot: your first companion moves in there and gets a house.")
+                    else tr("🦉 Noch wohnt hier niemand. Wer hierher ziehen soll, legst du beim Bearbeiten eines Begleiters unter „Lebt in“ fest.",
+                    "🦉 Nobody lives here yet. Edit a companion and set “Lives in” to move them here."), Modifier.padding(Gap.m), style = MaterialTheme.typography.bodyMedium)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = Gap.page), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton({ sheet = "build"; town.lot?.let { jump = Offset(it.first, it.second) } }, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -253,8 +260,8 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     sheet = null; vm.enterCity(); switchTab(Tab.TOWN) }
                 NoticeRow(Icons.Default.AutoStories, tr("In eine Story", "Into a story"), tr("Deine laufenden Abenteuer – oder ein neues beginnen.", "Your running adventures – or start a new one."), cs.tertiary) {
                     sheet = null; switchTab(Tab.STORIES) }
-                NoticeRow(Icons.Default.Public, tr("Welten & Dörfer", "Worlds & villages"), tr("Andere Welten und die Dörfer am Fluss.", "Other worlds and the villages by the river."), cs.secondary) {
-                    sheet = null; go(Screen.World) }
+                NoticeRow(Icons.Default.Castle, tr("In ein anderes Dorf", "To another village"), tr("Im Rathaus hängt die Karte: Dörfer und Städte zum Hineingehen.", "The map hangs in the town hall: villages and cities to walk through."), cs.secondary) {
+                    sheet = null; go(Screen.Inside(mapId, HomeTown.HALL)) }
             }
         }
         "build" -> BuildSheet(vm, mapId, onClose = { sheet = null }, onBuilt = { jump = it }, go = go, switchTab = switchTab)
@@ -357,10 +364,10 @@ private fun BlueprintRow(bp: Blueprint, world: String, have: Boolean, enabled: B
 private class Door(val icon: ImageVector, val title: String, val open: () -> Unit)
 
 /** What you can do at a place of your town besides meeting who is there: the fixed doors (CONCEPT.md 4b, "Wo ist was?"). */
-private fun doorsOf(site: String, go: (Screen) -> Unit, switchTab: (Tab) -> Unit): List<Door> = when (site) {
+private fun doorsOf(map: String, site: String, go: (Screen) -> Unit, switchTab: (Tab) -> Unit): List<Door> = when (site) {
     "gate", "caravan" -> listOf(
         Door(Icons.Default.LocationCity, tr("Hinüber nach Velthar", "Over to Velthar")) { switchTab(Tab.TOWN) },
-        Door(Icons.Default.Public, tr("Welten & Dörfer", "Worlds & villages")) { go(Screen.World) },
+        Door(Icons.Default.Public, tr("Zu anderen Dörfern & Städten", "To other villages & cities")) { go(Screen.Inside(map, HomeTown.HALL)) },
         Door(Icons.Default.AutoStories, tr("Zu einer neuen Story aufbrechen", "Set out on a new story")) { go(Screen.NewStory) })
     "library", "uni" -> listOf(
         Door(Icons.Default.AutoStories, tr("Das Story-Regal", "The story shelf")) { switchTab(Tab.STORIES) },
@@ -374,7 +381,7 @@ private fun doorsOf(site: String, go: (Screen) -> Unit, switchTab: (Tab) -> Unit
     "temple", "church" -> listOf(Door(Icons.Default.HistoryEdu, tr("Die Chronik", "The chronicle")) { go(Screen.Chronicle()) })
     "tavern", "cafe", "club" -> listOf(Door(Icons.Default.Groups, tr("Abenteuer mit anderen Spielern", "Adventures with other players")) { switchTab(Tab.TOWN) })
     "forest", "park", "ruins" -> listOf(Door(Icons.Default.AutoStories, tr("Hier ein Abenteuer beginnen", "Start an adventure here")) { go(Screen.NewStory) })
-    "river" -> listOf(Door(Icons.Default.Castle, tr("Flussabwärts zu den Dörfern", "Downriver to the villages")) { go(Screen.Villages) })
+    "river" -> listOf(Door(Icons.Default.Castle, tr("Flussabwärts zu den Dörfern", "Downriver to the villages")) { go(Screen.Inside(map, HomeTown.HALL)) })
     else -> emptyList()
 }
 
@@ -450,11 +457,13 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
     wardrobe?.let { id -> ModalBottomSheet(onDismissRequest = { wardrobe = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { WardrobeSheet(vm, id) } }
     val title = when {
         site == HomeTown.ME -> tr("Dein Haus", "Your house")
+        site == HomeTown.HALL -> tr("Rathaus", "Town hall")
         owner >= 0 -> shortName(town.residents[owner]).let { n -> tr(if (n.endsWith("s") || n.endsWith("x") || n.endsWith("z")) "$n’ Haus" else "${n}s Haus", "$n's house") }
         else -> place?.label ?: tr("Hier steht nichts mehr", "Nothing stands here any more")
     }
     val subtitle = when {
         site == HomeTown.ME -> tr("Alles, was dir gehört, unter einem Dach.", "Everything that is yours under one roof.")
+        site == HomeTown.HALL -> tr("An der Wand hängt die große Karte. Wohin soll es gehen?", "The big map hangs on the wall. Where to?")
         owner >= 0 -> town.residents[owner].tagline
         place != null -> Build.blueprint(site)?.why ?: when (here.size) {
             0 -> tr("Gerade ist niemand hier.", "Nobody is here right now.")
@@ -491,6 +500,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
                         Door(Icons.Default.WbSunny, tr("Tagesplan der Stadt", "The town's day plan")) { go(Screen.LifeMap()) },
                     ))
                 }
+                site == HomeTown.HALL -> TravelBoard(vm, mapId, go) { vm.homeMap = it; vm.homeCam[0] = Float.NaN; switchTab(Tab.START) }
                 owner >= 0 -> {
                     val c = town.residents[owner]; val s = town.spots[owner]; val where = town.siteOf(owner)
                     if (where == site) Present(s) { go(Screen.Chat(c.id)) }
@@ -555,7 +565,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
                             else tr("Kommt heute noch: ", "Still coming today: ") + later.joinToString { (c, at) -> "${shortName(c)} (${Life.clock(at)})" },
                             style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                     }
-                    Doors(doorsOf(site, go, switchTab))
+                    Doors(doorsOf(mapId, site, go, switchTab))
                     Memories(tr("Was hier geschah", "What happened here"),
                         remember(p.characters, site) { town.residents.flatMap { it.lifeLog }.filter { it.place == place.label }.sortedByDescending { it.time }.distinctBy { it.text }.take(3) }, where = false)
                 }

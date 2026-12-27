@@ -40,13 +40,16 @@ import kotlin.random.Random
 
 /** What a place looks like from within. The ones after [MARKET] are under the open sky. */
 enum class Room {
-    HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER,
+    HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER, COUNCIL,
     MARKET, WOODS, WATERSIDE, GARDEN, GATEWAY, PLAZA, CAMP, RUINS, STAGE, LOOKOUT,
 }
 
 /** The inside that belongs to a place: by what it is, and failing that by the model it is built from. */
 fun roomOf(id: String, look: Look): Room = when (id) {
     "me" -> Room.HALL
+    "guild" -> Room.WORKSHOP
+    "magic" -> Room.SHOP
+    "den" -> Room.TAVERN
     "cafe", "club" -> Room.TAVERN
     "spaeti" -> Room.SHOP
     "bakery" -> Room.BAKERY
@@ -78,6 +81,7 @@ fun roomOf(id: String, look: Look): Room = when (id) {
         Look.TENTS -> Room.CAMP
         Look.RUINS, Look.CRATER -> Room.RUINS
         Look.BUNKER -> Room.BUNKER
+        Look.TOWNHALL -> Room.COUNCIL
     }
 }
 
@@ -645,6 +649,21 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
                 round(w * 0.745f, fl - u * 2.95f, w * 0.19f, u * 0.36f, u * 0.1f, dye); round(w * 0.745f, fl - u * 1.55f, w * 0.19f, u * 0.36f, u * 0.1f, other)
                 rect(w * 0.74f, fl - u * 2.9f, u * 0.12f, u * 2.9f, IRON); rect(w * 0.94f - u * 0.12f, fl - u * 2.9f, u * 0.12f, u * 2.9f, IRON)
                 lantern(w * 0.3f, u * 1.6f); crate(w * 0.3f, fl + u * 1.3f); crate(w * 0.4f, fl + u * 1.6f, u * 0.36f)
+            }
+            Room.COUNCIL -> {
+                walls(PLASTER, FLAGSTONE)
+                window(w * 0.13f, u * 1.4f, u * 1.6f, u * 2.4f)
+                shelves(w * 0.88f, u * 2.4f, u * 4.4f, 4)
+                // The big map on the wall: a river, roads and a pin for every place one can travel to.
+                val ml = w * 0.27f; val mw = w * 0.46f; val mt = u * 0.8f; val mh = u * 3.5f
+                rect(ml - u * 0.14f, mt - u * 0.14f, mw + u * 0.28f, mh + u * 0.28f, OAK); rect(ml, mt, mw, mh, Color(0xFFE6D3A6))
+                line(ml + mw * 0.1f, mt + mh * 0.05f, ml + mw * 0.3f, mt + mh * 0.5f, u * 0.14f, AQUA); line(ml + mw * 0.3f, mt + mh * 0.5f, ml + mw * 0.2f, mt + mh * 0.95f, u * 0.14f, AQUA)
+                val pins = listOf(0.5f to 0.52f, 0.72f to 0.24f, 0.86f to 0.6f, 0.62f to 0.82f, 0.13f to 0.6f, 0.4f to 0.18f)
+                pins.drop(1).forEach { (px, py) -> line(ml + mw * 0.5f, mt + mh * 0.52f, ml + mw * px, mt + mh * py, u * 0.05f, sh(STRAW, 0.35f)) }
+                pins.forEachIndexed { i, (px, py) -> dot(ml + mw * px, mt + mh * py, u * (if (i == 0) 0.2f else 0.14f), DYES[i % DYES.size]) }
+                rug(w * 0.5f, fl + u * 1.7f, w * 0.5f, DYES[1])
+                table(w * 0.5f, u * 5.2f, fl + u * 0.6f, top = OAK); candle(w * 0.5f - u * 2.1f, fl - u * 0.65f); book(w * 0.5f + u * 1.6f, fl - u * 0.65f); rect(w * 0.5f - u * 0.7f, fl - u * 0.7f, u * 1.1f, u * 0.06f, LINEN)
+                chest(w * 0.12f, fl + u * 1.0f)
             }
             Room.MARKET -> {
                 open(0.5f, hills = false)

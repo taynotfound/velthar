@@ -14,6 +14,9 @@ import app.velthar.ai.Embeddings
 import app.velthar.game.Morality
 import app.velthar.game.Skills
 import app.velthar.game.VillageGenerator
+import app.velthar.game.Destination
+import app.velthar.game.Local
+import app.velthar.game.Travel
 import app.velthar.notify.Alarms
 import app.velthar.notify.AppVisibility
 import app.velthar.notify.Notify
@@ -365,6 +368,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** "Chat-Stop": free daily messages, then 2 coins per message. Returns false if blocked. */
+    private fun canSpend(): Boolean { dailyLogin(); return profile.freeMessagesLeft > 0 || profile.coins >= 2 }
     private fun spendMessage(): Boolean {
         dailyLogin()   // app left open past midnight: the new day's free messages first
         val p = profile
@@ -2099,8 +2103,48 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     // ---------------------------------------------------------------- villages & worlds
-    fun generateVillage(morality: Morality, seed: Long = System.nanoTime()) =
-        updateProfile { it.copy(villages = it.villages + VillageGenerator.generate(seed, morality, avoidNames = it.villages.map { v -> v.name }.toSet())) }
+    fun generateVillage(morality: Morality, seed: Long = System.nanoTime()): String {
+        val v = VillageGenerator.generate(seed, morality, avoidNames = profile.villages.map { it.name }.toSet())
+        updateProfile { it.copy(villages = it.villages + v) }
+        return v.id
+    }
+
+    /** Where the player last looked in each village and city they visited (x, y, zoom). */
+    private val visitCams = mutableMapOf<String, FloatArray>()
+    fun visitCam(id: String) = visitCams.getOrPut(id) { floatArrayOf(Float.NaN, 0f, 1f) }
+
+    /** The running visit to [d], if there is one. */
+    fun visitOf(d: Destination): Story? = profile.stories.filter { Travel.tag(d.id) in it.tags }.maxByOrNull { it.lastPlayed }
+
+    /**
+     * Step up to [who] (or just look around) at [site] of a village or city: the narrator plays the scene. One story per
+     * destination, so the place remembers you. The first scene is free like every story's; later ones are a normal turn.
+     */
+    fun playVisit(d: Destination, site: String, who: Local? = null): String {
+        val place = d.plan.places.firstOrNull { it.id == site }
+        val name = d.nameOf(site) ?: d.name
+        val at = place?.at ?: tr("vor: $name", "outside $name")
+        val action = if (who == null) tr("*Ich bin in ${d.name}, $at, und sehe mich um.*", "*I'm in ${d.name}, $at, looking around.*")
+            else tr("*Ich bin in ${d.name}, $at, und spreche ${who.name} an.*", "*I'm in ${d.name}, $at, and walk up to ${who.name}.*")
+        fun arrive(s: GameState) = s.copy(location = "${d.name} · $name", npcs = if (who == null) s.npcs else s.npcs - who.name + (who.name to who.brief))
+        val old = visitOf(d)
+        if (old != null) {
+            // Already standing there: go on where you were instead of paying for the same step twice.
+            if (isWaiting("story:${old.id}") || old.messages.lastOrNull { it.role == "user" }?.text == action) return old.id
+            if (old.messages.none { it.role == "assistant" }) { retryStory(old.id); return old.id }
+            if (!canSpend()) { spendMessage(); return old.id }
+            saveStory(old.copy(state = arrive(old.state)))
+            storyAction(old.id, action)
+            return old.id
+        }
+        val s = Story(title = d.name, worldId = d.worldId, genre = tr("Erkundung", "Exploration"), villageId = d.villageId, tags = listOf("Erkundung", Travel.tag(d.id)), state = arrive(GameState()),
+            hook = "BESUCH IN ${d.name}: Der Spieler läuft auf eigene Faust durch den Ort und spricht an, wen er will. Zwing ihm keinen großen Plot auf: Leute, Orte, Gerüchte und kleine Aufträge tragen die Szenen; " +
+                "aus einem Auftrag darf ein Abenteuer werden, wenn er ihn annimmt. Wechselt er den Ort oder den Gesprächspartner, beginnt dort eine neue Szene; der Ort merkt sich, was er getan hat.\nORTE: " +
+                d.plan.places.joinToString("; ") { p -> p.atPrompt + d.notesAt(p.id).takeIf { d.villageId == null && it.isNotEmpty() }?.joinToString(" ", " (", ")") { it.text }.orEmpty() })
+        createStory(s)
+        storyAction(s.id, action, charge = false)
+        return s.id
+    }
     fun deleteVillage(id: String) = updateProfile { it.copy(villages = it.villages.filterNot { v -> v.id == id }) }
     fun saveWorld(w: World) = updateProfile { p -> p.copy(worlds = p.worlds.filterNot { it.id == w.id } + w) }
 

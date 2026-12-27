@@ -428,14 +428,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     val providerOrder: List<String> get() = (data.settings.providerOrder + ProviderDefs.DEFAULT_ORDER).distinct()
 
-    private fun buildProvider(id: String, cheapClaude: Boolean): LlmProvider? {
+    private fun buildProvider(id: String, cheapClaude: Boolean, story: Boolean = false): LlmProvider? {
         val cfg = providerConfig(id)
         if (!cfg.enabled) return null
         return when (id) {
             "anthropic" -> if (cfg.apiKey.isBlank()) null else ClaudeClient(cfg.apiKey, if (cheapClaude) ClaudeClient.CHEAP_MODEL else cfg.model)
             "local" -> LocalProvider(getApplication(), data.settings.localModel, data.settings.localGpu)
-            // Main replies use the server's main model; summaries, tags and helpers its cheaper one.
-            "velthar" -> OpenAiCompatProvider(ProviderDefs.VELTHAR, cfg.copy(model = if (cheapClaude) "velthar-helper" else "velthar"))
+            // Main replies use the server's main model, stories its best one; summaries, tags and helpers its cheaper one.
+            "velthar" -> OpenAiCompatProvider(ProviderDefs.VELTHAR, cfg.copy(model = if (story) "velthar-story" else if (cheapClaude) "velthar-helper" else "velthar"))
             else -> OpenAiCompatProvider(ProviderDefs.byId(id), cfg)
         }
     }
@@ -454,11 +454,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Provider order for a job: free on-device model first for the jobs it can handle, otherwise
      * the user's order. Helper/utility jobs use the cheapest Claude model when Claude is involved.
      */
-    private fun router(role: Role, skipLocal: Boolean = false): ProviderRouter {
+    private fun router(role: Role, skipLocal: Boolean = false, story: Boolean = false): ProviderRouter {
         var order = providerOrder
         if (skipLocal) order = order - "local"
         else if (localReady && role in localRoles) order = listOf("local") + (order - "local")
-        return ProviderRouter(order.mapNotNull { buildProvider(it, cheapClaude = role != Role.MAIN) }, data.settings.fallback).also { r ->
+        return ProviderRouter(order.mapNotNull { buildProvider(it, cheapClaude = role != Role.MAIN, story = story) }, data.settings.fallback).also { r ->
             // A main reply on the phone is slow on most devices: say so instead of looking frozen.
             if (role == Role.MAIN) r.onTry = { p ->
                 if (p.id == "local" && busy != null) busy = tr("Die Handy-KI schreibt (offline) – das kann 1–3 Minuten dauern …", "The on-phone AI is writing (offline) – this can take 1–3 minutes …")
@@ -493,8 +493,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally { pipBusy = false }
         }
     }
-    private fun pipeline(): Pipeline {
-        val main = router(Role.MAIN); val helper = router(Role.HELPER)
+    private fun pipeline(story: Boolean = false): Pipeline {
+        val main = router(Role.MAIN, story = story); val helper = router(Role.HELPER)
         lastRouter = main
         return Pipeline(main, helper, data.settings.pipeline, data.settings.effort).also { it.onStage = { s -> busy = s } }
     }
@@ -920,6 +920,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return (chats + stories).reversed() + portraits
     }
 
+    // ---------------------------------------------------------------- the town paper
+    var paperBusy by mutableStateOf(false)
+        private set
+    /** Opening the paper has today's article written, once a day. If that fails, the plain notes are the paper. */
+    fun readPaper(items: List<app.velthar.game.Gazette.Item>) {
+        val day = today()
+        if (paperBusy || items.isEmpty() || profile.paper?.day == day || !anyProviderReady) return
+        val reader = profile.id
+        paperBusy = true
+        viewModelScope.launch {
+            try {
+                val raw = stripReasoning(router(Role.HELPER, skipLocal = true, story = true).complete(app.velthar.game.Gazette.system(profile.filters),
+                    listOf(ChatMessage("user", app.velthar.game.Gazette.notes(items))), "low", 500))
+                app.velthar.game.Gazette.parse(raw, day)?.let { paper -> if (profile.id == reader) updateProfile { it.copy(paper = paper) } }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { /* the notes are there */ }
+            finally { paperBusy = false }
+        }
+    }
+
     // ---------------------------------------------------------------- notifications
     /** Screen to open after tapping a notification. */
     var pendingNav by mutableStateOf<app.velthar.Screen?>(null)
@@ -987,7 +1007,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     "jede in einer eigenen Zeile, die mit \"- \" beginnt. Jede 1–2 kurze Sätze (max. 25 Wörter), in deiner eigenen Stimme und passend zur Beziehungsstufe, " +
                     "gern mit einer kleinen Handlung in *Sternchen* und einem Bezug auf etwas aus eurem Verlauf. Weck ihn wirklich auf – liebevoll, frech oder streng, wie es zu dir passt. Nichts anderes schreiben.)"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
-                val history = ContextWindow.window(chat.messages, chat.summarizedCount, 6).filter { it.role != "image" } + ChatMessage("user", cue)
+                val history = ContextWindow.window(chat.messages, chat.summarizedCount, 6).filter { it.role != "image" }.map { it.told() } + ChatMessage("user", cue)
                 val raw = stripReasoning(router(Role.MAIN).complete(sys, history, "low", 300, ContextWindow.dynamic(chat.summary, null)))
                 val lines = Alarms.parseLines(raw)
                 if (lines.isNotEmpty()) updateSettings { st -> st.copy(alarms = st.alarms.map { if (it.id == alarmId) it.copy(lines = lines) else it }) }
@@ -1256,7 +1276,7 @@ ${Prompts.contentRules(profile.filters)}
         viewModelScope.launch {
             try {
                 val page = Multiplayer.room(room.id, 0)   // the whole story so far, fresh from the server
-                val text = stripReasoning(router(Role.MAIN).complete(Multiplayer.narratorSystem(page.room, Lang.en),
+                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en),
                     Multiplayer.narratorHistory(page.room, page.msgs), "low", 700)).trim()
                 // Two players may narrate at once: the server keeps only the first narrator line after the last seq we saw.
                 if (text.isNotBlank()) Multiplayer.say(room.id, text, narrator = true, after = page.msgs.lastOrNull()?.seq ?: 0)
@@ -1351,6 +1371,7 @@ ${Prompts.contentRules(profile.filters)}
         if (index !in chat.messages.indices || isWaiting(charId)) return
         val removed = chat.messages.drop(index)
         val undo = removed.sumOf { it.affection }
+        removed.mapNotNull { it.photo }.forEach(::forgetPhoto)
         saveChat(chat.copy(messages = chat.messages.take(index), ideas = emptyList(), summarizedCount = chat.summarizedCount.coerceAtMost(index)))
         if (undo != 0) updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection - undo).coerceIn(-100, 100)) else it }) }
     }
@@ -1476,7 +1497,34 @@ ${Prompts.contentRules(profile.filters)}
         p.copy(chats = p.chats.filterNot { it.characterId == chat.characterId } + chat)
     }
 
-    fun sendToCompanion(charId: String, text: String) {
+    /** Photos can be shown while our server, which has them described, is among the providers. */
+    val canShowPhotos: Boolean get() = providerConfig("velthar").enabled
+    fun importShown(uri: android.net.Uri, onDone: (String) -> Unit) = viewModelScope.launch {
+        try { onDone(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Portraits.importShown(getApplication(), uri) }) }
+        catch (e: Exception) { error = e.message }
+    }
+    fun forgetPhoto(name: String) { app.velthar.ai.ImageGen.file(getApplication(), name).delete() }
+
+    /** Has a newly shown photo described, once. Without a look the talk goes on: then the picture was too dark to make anything out. */
+    private suspend fun lookedAt(charId: String, history: List<ChatMessage>): List<ChatMessage> {
+        val m = history.lastOrNull { it.role == "user" }?.takeIf { it.photo != null && it.seen == null } ?: return history
+        val seen = try {
+            VeltharApi.look(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.ImageGen.file(getApplication(), m.photo!!).readBytes() })
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            error = when ((e as? VeltharApi.ApiException)?.code) {
+                422 -> tr("Dieses Foto wird hier nicht angesehen. Nimm lieber ein anderes.", "This photo won't be looked at here. Better pick another one.")
+                429 -> tr("Für heute sind genug Fotos angesehen. Morgen geht es weiter.", "Enough photos looked at for today. More tomorrow.")
+                else -> tr("Das Foto konnte gerade niemand ansehen. „Andere Antwort“ versucht es noch einmal.", "Nobody could look at the photo just now. \"Another reply\" tries again.")
+            }
+            return history
+        }
+        fun List<ChatMessage>.told() = map { if (it.photo == m.photo && it.time == m.time) it.copy(seen = seen) else it }
+        saveChat(chatFor(charId).let { it.copy(messages = it.messages.told()) })
+        return history.told()
+    }
+
+    fun sendToCompanion(charId: String, text: String, photo: String? = null) {
         val c = character(charId) ?: return
         if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage())) return
         // "Bring mir Italienisch bei": from this message on they do.
@@ -1486,10 +1534,11 @@ ${Prompts.contentRules(profile.filters)}
         // Whoever you say it to: a sentence used in a conversation is a sentence remembered.
         profile.lesson?.let { usedInTalk(it.topic, text, chatFor(charId).messages.lastOrNull { m -> m.role == "assistant" }) }
         val chat = chatFor(charId)
-        val history = chat.messages + ChatMessage("user", text)
+        val said = text.ifBlank { if (photo != null) tr("*Ich zeige dir ein Foto.*", "*I show you a photo.*") else text }
+        val history = chat.messages + ChatMessage("user", said, photo = photo)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
         sfx(Sfx.SEND)
-        replyAsCompanion(c, history, text)
+        replyAsCompanion(c, history, said)
     }
 
     /**
@@ -1569,12 +1618,13 @@ ${Prompts.contentRules(profile.filters)}
             c.lifeLog.map { app.velthar.ai.Recall.Doc("$first (${it.place}): ${it.text}", it.time) }
     }
 
-    private fun replyAsCompanion(c: Character, history: List<ChatMessage>, userText: String, nudge: ChatMessage? = null) {
+    private fun replyAsCompanion(c: Character, before: List<ChatMessage>, userText: String, nudge: ChatMessage? = null) {
         val charId = c.id
         val chat = chatFor(charId)
         val egg = EasterEggs.forChat(c, userText, profile.unlocks)
         aiLaunch(tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …"), typing = charId) {
             run {
+                val history = lookedAt(charId, before)
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val (pause, pauseAt) = lifePause(c, history, nudge != null)
                 val taught = profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Course.forTopic(it.topic) }
@@ -1597,7 +1647,7 @@ ${Prompts.contentRules(profile.filters)}
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
-                val window = Prompts.plainStops(ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
+                val window = Prompts.plainStops(ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() }, profile.filters.safeword)
                     .map { if (it.role == "assistant") it.copy(text = said(it.text)) else app.velthar.ai.Overheard.frame(it, profile.talks, names) } + listOfNotNull(nudge)
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
@@ -1610,17 +1660,17 @@ ${Prompts.contentRules(profile.filters)}
                 notifyReply(c.name, parsed.text, chatId = charId)
                 egg?.let(::foundEgg)
                 if (data.settings.autoRead) speak(c, parsed.text, auto = true)
-                val before = character(charId)?.items.orEmpty()
+                val had = character(charId)?.items.orEmpty()
                 val myBefore = profile.bag
                 // The model's bookkeeping is checked before anything is saved (phantom gifts, items in two bags).
                 // The model forgot to book a real gift that the reply clearly accepts: book it.
                 val inferred = if (parsed.inventory == null && parsed.playerInventory == null) Claims.inferredGift(userText, parsed.text, myBefore) else null
                 // …or the player took something the reply hands over, and again nothing was booked.
-                val took = if (inferred == null && parsed.inventory == null && parsed.playerInventory == null) Claims.inferredTake(userText, parsed.text, before) else null
-                val (after, myAfter) = if (inferred != null) (before + inferred) to (myBefore - inferred)
-                    else if (took != null) Claims.splitOne(took, userText).let { (keep, give) -> (before - took + listOfNotNull(keep)) to (myBefore + give) }
-                    else Items.reconcile(before, parsed.inventory, myBefore, parsed.playerInventory, userText, parsed.text)
-                val gained = after?.let { Items.added(before, it) }.orEmpty()
+                val took = if (inferred == null && parsed.inventory == null && parsed.playerInventory == null) Claims.inferredTake(userText, parsed.text, had) else null
+                val (after, myAfter) = if (inferred != null) (had + inferred) to (myBefore - inferred)
+                    else if (took != null) Claims.splitOne(took, userText).let { (keep, give) -> (had - took + listOfNotNull(keep)) to (myBefore + give) }
+                    else Items.reconcile(had, parsed.inventory, myBefore, parsed.playerInventory, userText, parsed.text)
+                val gained = after?.let { Items.added(had, it) }.orEmpty()
                 val meGained = myAfter?.let { Items.added(myBefore, it) }.orEmpty()
                 val meLost = myAfter?.let { Items.removed(myBefore, it) }.orEmpty()
                 val known = character(charId)?.milestones.orEmpty()
@@ -1628,7 +1678,7 @@ ${Prompts.contentRules(profile.filters)}
                 val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
                 val song = songFrom(c, parsed, userText)
                 val all = history.answered(chatFor(charId).messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
-                    gained = gained, lost = after?.let { Items.removed(before, it) }.orEmpty(),
+                    gained = gained, lost = after?.let { Items.removed(had, it) }.orEmpty(),
                     fix = if (check != null) check.fix else parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
                     meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill)
                 drill?.let(::meet)
@@ -1687,7 +1737,7 @@ ${Prompts.contentRules(profile.filters)}
         }
     }
 
-    fun clearChat(charId: String) = saveChat(PrivateChat(charId))
+    fun clearChat(charId: String) { chatFor(charId).messages.mapNotNull { it.photo }.forEach(::forgetPhoto); saveChat(PrivateChat(charId)) }
 
     /**
      * "Neu anfangen": as if you'd just met. Chat, summary, affection (back to where your shared history starts it),
@@ -2068,10 +2118,10 @@ ${Prompts.contentRules(profile.filters)}
                 fun said(t: String) = if (s.learn.isNotBlank()) app.velthar.game.Course.unstar(t, spoken?.code, spoken?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
                     .map { if (it.role == "assistant") it.copy(text = said(it.text)) else it }
-                var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens), stateNow)
+                var parsed = OutputParser.parse(pipeline(story = true).run(sys, dyn, window, maxTokens), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {
-                    OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens), stateNow)
+                    OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens), stateNow)
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 parsed = parsed.copy(text = said(parsed.text))
                 noteProvider()

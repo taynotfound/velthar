@@ -58,8 +58,8 @@ fun AiTradeoffNote(which: String, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
             } else {
                 Text(tr("🌐 Internet & 🔒 Privatsphäre", "🌐 Internet & 🔒 Privacy"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Text(tr("Braucht eine Internetverbindung (WLAN oder mobile Daten). Deine Nachrichten gehen verschlüsselt an den Velthar-Server und von dort an ein Gratis-KI-Modell (OpenRouter, ersatzweise Google Gemini).",
-                    "Needs an internet connection (Wi-Fi or mobile data). Your messages go encrypted to the Velthar server and from there to a free AI model (OpenRouter, Google Gemini as backup)."),
+                Text(tr("Braucht eine Internetverbindung (WLAN oder mobile Daten). Deine Nachrichten gehen verschlüsselt an den Velthar-Server und von dort an Claude (Anthropic), ersatzweise an ein Gratis-KI-Modell (OpenRouter, Google Gemini). Fotos, die du im Chat zeigst, sieht sich nur Claude an.",
+                    "Needs an internet connection (Wi-Fi or mobile data). Your messages go encrypted to the Velthar server and from there to Claude (Anthropic), or to a free AI model as backup (OpenRouter, Google Gemini). Photos you show in a chat are only looked at by Claude."),
                     style = MaterialTheme.typography.bodySmall)
                 Text(tr("Wir speichern und lesen keine Chats – der Modellanbieter verarbeitet sie aber, und Gratis-Anbieter dürfen Eingaben teils zur Verbesserung nutzen. Für sehr Privates: die Handy-KI.",
                     "We don't store or read chats – but the model provider processes them, and free providers may partly use inputs to improve their models. For very private things: the on-phone AI."),

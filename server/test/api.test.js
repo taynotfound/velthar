@@ -33,11 +33,14 @@ const mock = http.createServer((req, res) => {
     }
     const last = body.messages.at(-1)?.content;
     if (req.url === '/claude') {
+      const say = (text, stop = 'end_turn') => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ model: body.model, stop_reason: stop, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }], usage: { input_tokens: 100, output_tokens: 20 } })); };
+      if (Array.isArray(last)) return say(last[0].source.data.endsWith('BAD=') ? 'NO' : 'Ein Hund im Schnee.');
+      if (last === 'tell a story') return say('Es war einmal.'); if (last === 'remember this') return say('FAKTEN: Pim mag Löffel.'); if (last === 'refused story') return body.model.includes('sonnet') ? say('', 'refusal') : say('Haiku erzählt weiter.');
       // Claude only answers the test that asks for it; everywhere else it is down and the chain goes on as before.
       if (!['claude please', 'slow gemini'].includes(last)) { res.writeHead(529, { 'Content-Type': 'application/json' }); return res.end('{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       const tokens = last === 'claude please' ? 1_000_000 : 100;
-      return res.end(JSON.stringify({ model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hallo von Claude.' }], usage: { input_tokens: tokens, output_tokens: 2 * tokens } }));
+      return res.end(JSON.stringify({ model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Hallo von Claude.' }], usage: { input_tokens: tokens, output_tokens: 12 * tokens } }));
     }
     if (req.url === '/gemini' && last === 'stubborn thinker' && body.reasoning_effort === 'none') {
       res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -120,7 +123,7 @@ test.before(async () => {
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', TECH_PASSWORD: 'techpass', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
     POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
-    ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '1', BACKUP_HEDGE_MS: '250', GEMINI_TIMEOUT_MS: '900', GEMINI_FALLBACK_MODEL: 'gemini-lite-test', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
+    ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '6', BACKUP_HEDGE_MS: '250', GEMINI_TIMEOUT_MS: '900', GEMINI_FALLBACK_MODEL: 'gemini-lite-test', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
     FEEDBACK_WEBHOOK: `http://127.0.0.1:${mock.address().port}/discord`, DAILY_FEEDBACK_LIMIT: '2',
     GEMINI_SPEECH_URL: `http://127.0.0.1:${mock.address().port}/say-gemini`, GEMINI_SPEECH_MODELS: 'gem-tts,gem-lite-tts', DAILY_SPEECH_LIMIT: '6',
@@ -255,13 +258,27 @@ test('a Gemini reply cut off by thinking is not passed on; the next provider ans
   assert.equal(r.json.choices[0].message.content, 'Hallo von Pollinations.');
 });
 
-test('CLAUDE_MAIN: Claude writes main replies first; helper jobs stay on the free model', async () => {
+test('CLAUDE_MAIN: Claude writes main replies first; helper jobs are an extra, the free model is their fallback', async () => {
   const before = seen.filter(s => s.url === '/claude').length;
   const main = await call('POST', '/v1/chat/completions', { model: 'velthar', messages: [{ role: 'user', content: 'hallo' }] });
   assert.equal(main.json.choices[0].message.content, 'Hallo aus dem Mock.');           // Claude is down in the mock: the free chain answers
   assert.equal(seen.filter(s => s.url === '/claude').length, before + 1);                // … but it was asked first
   await call('POST', '/v1/chat/completions', { model: 'velthar-helper', messages: [{ role: 'user', content: 'fasse zusammen' }] });
-  assert.equal(seen.filter(s => s.url === '/claude').length, before + 1);                // helper: never asked first
+  assert.equal(seen.filter(s => s.url === '/claude').length, before + 2);                // helper: asked too, and the free model answers
+});
+
+test('extras: Sonnet for stories, Claude for the memory, photos described and never stored', async () => {
+  const ask = (model, content) => call('POST', '/v1/chat/completions', { model, max_tokens: 700, temperature: 0.8, messages: [{ role: 'system', content: 'Erzähler' }, { role: 'user', content }] });
+  const last = () => seen.findLast(s => s.url === '/claude').body;
+  assert.equal((await ask('velthar-story', 'tell a story')).json.choices[0].message.content, 'Es war einmal.');
+  assert.equal(last().model, 'claude-sonnet-5-6'); assert.equal(last().thinking, undefined); assert.equal(last().temperature, undefined); assert.equal(last().max_tokens, 2700);
+  assert.equal((await ask('velthar-story', 'refused story')).json.choices[0].message.content, 'Haiku erzählt weiter.');
+  assert.equal((await ask('velthar', 'tell a story')).status, 200); assert.equal(last().model, 'claude-haiku-5-5');
+  assert.equal((await ask('velthar-helper', 'remember this')).json.choices[0].message.content, 'FAKTEN: Pim mag Löffel.');
+  const jpg = '/9j/' + 'A'.repeat(40), r = await call('POST', '/v1/look', { image: jpg, lang: 'de' });
+  assert.equal(r.status, 200); assert.equal(r.json.text, 'Ein Hund im Schnee.'); assert.equal(last().messages[0].content[0].source.data, jpg); assert.match(last().system[0].text, /German/);
+  assert.equal((await call('POST', '/v1/look', { image: jpg + 'BAD=' })).status, 422); assert.equal((await call('POST', '/v1/look', { image: 'https://x.y/a.jpg' })).status, 400);
+  assert.ok(!fs.readdirSync(process.env.DATA_DIR).some(f => /jpe?g|photo|look/.test(f)));
 });
 
 test('free tiers out of quota: Claude Haiku answers cheaply, and stops once its budget is spent', async () => {
@@ -277,7 +294,7 @@ test('free tiers out of quota: Claude Haiku answers cheaply, and stops once its 
   assert.equal(c.temperature, undefined);                       // current API versions reject sampling parameters
   assert.deepEqual(c.system[0].cache_control, { type: 'ephemeral' });
   assert.deepEqual(c.messages, [{ role: 'user', content: 'claude please' }]);
-  // The mock billed 1M input + 2M output tokens = $1.10, over the $1 test budget: Claude is skipped from now on.
+  // The mock billed 1M input + 12M output tokens = $6.10, over the $6 test budget: Claude is skipped from now on.
   const calls = seen.filter(s => s.url === '/claude').length;
   const again = await ask();
   assert.equal(again.json.choices[0].message.content, 'Hallo von Pollinations.');
@@ -829,13 +846,27 @@ test('free messages follow the credit, the real cost and the number of players',
   assert.deepEqual(span(31, '2027-02-28T00:00Z'), ['2027-02-28', '2027-03-31']); assert.deepEqual(span(20, '2027-01-05T00:00Z'), ['2026-12-20', '2027-01-20']);
   // old spend file (total only): kept when the day is named, back to zero when the credit renews, the sum of all stays
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-')); fs.writeFileSync(path.join(dir, 'claude-spend.json'), '{"total":60,"day":"2027-01-10","today":0.5}');
-  let now = Date.parse('2027-01-10T12:00Z'); const p = createPace(dir, { paid: true, budget: 90, daily: 50, min: 15, max: 100, price: { in: 0.1, out: 0.5 } }, () => now);
+  let now = Date.parse('2027-01-10T12:00Z'); const p = createPace(dir, { paid: true, budget: 90, daily: 50, min: 15, max: 100, price: { m: { in: 0.1, out: 0.5, read: 0.1 }, big: { in: 2, out: 10, read: 0.05 } } }, () => now);
   assert.ok(p.setResetDay(14)); assert.equal(p.setResetDay(32), false); let s = p.stats();
   assert.deepEqual([s.spent, s.resetsOn, s.daysLeft], [60, '2027-01-14', 4]); assert.equal(s.budgetToday, 30.5 / 4);
-  p.asked('a', false); p.asked('a', true); p.asked('b', false); p.spent({ input_tokens: 1e6, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6, output_tokens: 1e6 }); p.answered(false, true, 'm', 2000); p.answered(false, false, 'm', 1);
+  p.asked('a', false); p.asked('a', true); p.asked('b', false); p.spent({ input_tokens: 1e6, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 1e6, output_tokens: 1e6 }, 'm'); p.answered(false, true, 'm', 2000); p.answered(false, false, 'm', 1);
   s = p.stats(); const d = s.days.at(-1); assert.deepEqual([d.players, d.in, d.helper, d.replies, d.failed, d.models.m], [2, 2, 1, 1, 1, 1]); assert.ok(Math.abs(s.spent - 60.735) < 1e-9);
+  // extras are paid from what the free messages leave over and never make them fewer
+  const before = p.free().free; assert.ok(p.extras()); p.spent({ output_tokens: 1e5, cache_read_input_tokens: 1e6 }, 'big', true); assert.ok(Math.abs(p.stats().days.at(-1).extra - 1.1) < 1e-9); assert.equal(p.free().free, before);
+  p.answered(false, true, 'big', 9, true); assert.equal(p.free().free, before); p.spent({ output_tokens: 3e5 }, 'big', true); assert.equal(p.extras(), false); assert.ok(p.allowed() && p.free().free === before);
   p.flush(); now = Date.parse('2027-01-14T01:00Z'); s = p.stats(); assert.equal(s.spent, 0); assert.ok(s.spentEver > 60); assert.equal(s.resetsOn, '2027-02-14'); assert.equal(s.days.length, 2);
   const r = await call('GET', '/v1/limits'); assert.equal(r.status, 200); assert.equal(r.json.free, 15);   // the test budget is spent
+});
+
+test('library: a reply that draws on a passage is told from one that ignores it', async () => {
+  const { drewOnBooks } = require('../server'), sys = { role: 'system', content: 'Du bist Dagny, Schmiedin.' };
+  const ask = { role: 'user', content: 'Wie schmiedest du? [ZUSTAND: gut | AUS DER BIBLIOTHEK (Hintergrundwissen, nur nutzen, wenn es passt): „Stahl“, Härten: Die Klinge wird kirschrot erhitzt und im Ölbad abgeschreckt. | ENDE: Schmiedefeuer]' };
+  assert.equal(drewOnBooks([sys, ask], 'Kirschrot muss sie sein, dann abgeschreckt, zack.'), true);
+  assert.equal(drewOnBooks([sys, ask], 'Das Schmiedefeuer brennt. Setz dich.'), false);
+  assert.equal(drewOnBooks([sys, { role: 'user', content: 'Hallo' }], 'Kirschrot und abgeschreckt.'), null);
+  await call('POST', '/v1/chat/completions', { model: 'velthar', messages: [sys, ask] });
+  const d = (await call('GET', '/v1/tech', null, { 'Content-Type': 'application/json', Authorization: 'Bearer techpass' })).json.days.at(-1);
+  assert.equal(d.booksGiven, 1); assert.equal(d.booksUsed, 0);
 });
 
 test('/tech: numbers only with the password', async () => {

@@ -247,6 +247,7 @@ REGELN: 2–4 kurze Sätze. Nenne genau, worauf er tippen muss. Trocken-freundli
 ZUHAUSE (deine Stadt, erster Bildschirm): Die Stadt ist die Oberfläche – ziehen zum Umsehen, zwei Finger zum Zoomen, ein Gebäude antippen heißt hineingehen.
 - Dein Haus (oder dein Gesicht oben rechts): Profil, Spielfigur, Vorlieben, Einstellungen, Speicherstände.
 - Mit einem Begleiter reden: seine Figur in der Stadt oder in der Leiste unten antippen, dann „Reden“. Sein Haus: Tagesplan, Kleiderschrank (Outfits beschreiben, anziehen, für Münzen malen lassen) und Bearbeiten.
+- Ein Foto zeigen: im Chat mit einem Begleiter das Kamera-Zeichen links im Schreibfeld; er sieht es sich an und reagiert darauf. Zählt wie eine Nachricht.
 - Bauplatz oder Knopf „Bauen“: einen Begleiter erschaffen oder einladen (er bekommt ein Haus) oder ein Gebäude für Münzen bauen. Jedes Gebäude ist ein neuer Ort im Tag der Begleiter.
 ${buildingSheet(built)}
 - Bibliothek: Story-Regal, Bücher & Quellen, Lernen (lebendige Lerneinheit im Chat mit einem Begleiter, Sprachabenteuer, kurzes Quiz; neue Wörter bringen Münzen). Eine Sprache lernen geht auch direkt im Chat: einem Begleiter „Bring mir Italienisch bei“ schreiben (auch Englisch, Spanisch, Französisch, Russisch, Japanisch). Werkstatt: Begleiter erschaffen, Bilder & Erinnerungen, Skills. Markt: deine Tasche. Tempel: die Chronik.

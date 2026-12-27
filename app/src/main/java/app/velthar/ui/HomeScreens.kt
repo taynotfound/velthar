@@ -178,7 +178,11 @@ fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -
         }
     }
     if (showDaily) DailyQuestionsDialog(vm) { showDaily = false }
-    if (showGazette) GazetteDialog(app.velthar.game.Gazette.week(vm.profile.characters.filter { !it.isPlayer && !it.dead }, vm.profile.talks)) { showGazette = false }
+    if (showGazette) {
+        val items = remember { app.velthar.game.Gazette.week(vm.profile.characters.filter { !it.isPlayer && !it.dead }, vm.profile.talks) }
+        LaunchedEffect(Unit) { vm.readPaper(items) }
+        GazetteDialog(items, p.paper?.takeIf { it.day == app.velthar.data.localDay() }, vm.paperBusy) { showGazette = false }
+    }
 }
 
 /** A section title with a text action on the right ("Karte"). */
@@ -296,7 +300,7 @@ private fun AwayNews(news: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun GazetteDialog(items: List<app.velthar.game.Gazette.Item>, onDismiss: () -> Unit) {
+fun GazetteDialog(items: List<app.velthar.game.Gazette.Item>, paper: app.velthar.data.Paper?, writing: Boolean, onDismiss: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -309,6 +313,17 @@ private fun GazetteDialog(items: List<app.velthar.game.Gazette.Item>, onDismiss:
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
+                if (paper != null) {
+                    Text(paper.title, style = StoryText.copy(fontSize = 22.sp, lineHeight = 27.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                    Text(paper.text, style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp))
+                } else if (writing) Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(Gap.s))
+                    Text(tr("Der Leitartikel ist noch in der Druckerpresse …", "The lead story is still on the press …"), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+                if (paper != null || writing) {
+                    HorizontalDivider(color = cs.outlineVariant)
+                    Text(tr("Kurz gemeldet", "In brief"), style = MaterialTheme.typography.labelLarge, color = cs.secondary)
+                }
                 items.forEach { i ->
                     Column {
                         Text("${i.emoji} ${i.title}", style = StoryText.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))

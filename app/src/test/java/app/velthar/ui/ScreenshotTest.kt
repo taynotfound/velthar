@@ -350,6 +350,40 @@ class ScreenshotTest {
         return app.velthar.ai.ImageGen.save(ApplicationProvider.getApplicationContext<Application>(), bmp, "test_$hue.jpg")
     }
 
+    @Test fun chatWithPhoto() {
+        val vm = vm()
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
+        val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS.first { it.name.startsWith("Pim") })
+        // A picture as the photo, imported the way the picker does it: large file in, at most 1024 px out.
+        val big = java.io.File(ctx.cacheDir, "big.jpg")
+        val scene = app.velthar.ai.Portraits.load(ctx, "preset:p_marten", 1024)!!.let { android.graphics.Bitmap.createBitmap(it, 0, 0, it.width, it.width * 2 / 3) }
+        big.outputStream().use { android.graphics.Bitmap.createScaledBitmap(scene, 2400, 1600, true).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        val photo = app.velthar.ai.Portraits.importShown(ctx, android.net.Uri.fromFile(big))
+        app.velthar.ai.Portraits.load(ctx, photo, 4000)!!.let { org.junit.Assert.assertTrue("${it.width}x${it.height}", it.width in 900..1024 && it.height in 600..700) }
+        vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+            app.velthar.data.ChatMessage("user", "Schau mal, wen ich heute getroffen habe!", photo = photo, seen = "Ein Marder mit einer Laterne."),
+            app.velthar.data.ChatMessage("assistant", "*drückt die Nase an das Bild* Ein Marder! Mit LATERNE! Hat der die geklaut? Frag ihn, wo es noch welche gibt. Für einen Freund.", null, c.name, affection = 1),
+        )))) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { androidx.compose.foundation.layout.Column {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { ChatScreen(vm, c.id, {}, {}) }
+            PhotoToShow(photo, "Pim") {}
+        } } } }
+        repeat(20) { compose.mainClock.advanceTimeBy(200); Thread.sleep(25) }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/40_chat_photo.png")
+        vm.deleteFrom(c.id, 0)   // gone from the chat, gone from the phone
+        org.junit.Assert.assertFalse(app.velthar.ai.ImageGen.file(ctx, photo).exists())
+    }
+
+    @Test fun townPaper() {
+        val paper = app.velthar.data.Paper(1, "Marder besiegt Teekanne", "In der Taverne kam es am Dienstag zu einem Handgemenge zwischen Pim und einer Teekanne. Die Teekanne unterlag.\n\nJuna und Brann wurden erneut gemeinsam gesehen. Auf Nachfrage behaupteten beide, es gehe um Holz. Das Holz wollte sich nicht äußern.")
+        compose.setContent { VelTheme(vm().data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { GazetteDialog(listOf(
+            app.velthar.game.Gazette.Item("🤝", "Neue Freundschaft: Juna & Brann", "Zuletzt zusammen gesehen: Taverne."),
+            app.velthar.game.Gazette.Item("🗺️", "Pim · Taverne", "Pim hat mit einer Teekanne gerungen und gewonnen.")), paper, false) {} } } }
+        compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("build/outputs/roborazzi/41_paper.png")
+    }
+
     @Test fun chatWithImages() {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }

@@ -45,6 +45,23 @@ object Portraits {
         }
     }.getOrNull()
 
+    /**
+     * A photo to show in a chat: whole, upright, at most 1024 px, saved as a new file. Saving it anew also drops
+     * everything hidden in the original (place, camera, time).
+     */
+    fun importShown(ctx: Context, uri: Uri): String {
+        fun unreadable(): Nothing = throw IllegalStateException(tr("Bild konnte nicht gelesen werden", "Couldn't read the picture"))
+        fun <T> open(use: (java.io.InputStream) -> T): T? = ctx.contentResolver.openInputStream(uri)?.use(use)
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { o -> open { BitmapFactory.decodeStream(it, null, o) } }
+        var sample = 1
+        while (maxOf(size.outWidth, size.outHeight) / (sample * 2) >= 1024) sample *= 2
+        val src = open { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: unreadable()
+        val turn = when (runCatching { open { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) } }.getOrNull()) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
+        val k = minOf(1f, 1024f / maxOf(src.width, src.height))
+        val out = Bitmap.createBitmap(src, 0, 0, src.width, src.height, android.graphics.Matrix().apply { postScale(k, k); postRotate(turn) }, true)
+        return ImageGen.save(ctx, out, "photo_${System.currentTimeMillis()}.jpg")
+    }
+
     /** A photo from the gallery: centre square, 512 px, saved as a new portrait file. */
     fun importPhoto(ctx: Context, uri: Uri): String {
         val src = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }

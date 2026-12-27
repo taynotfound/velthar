@@ -50,6 +50,6 @@ object ContextWindow {
 
     fun summaryPrompt(oldSummary: String, msgs: List<ChatMessage>): String =
         (if (oldSummary.isNotBlank()) "Bisherige Zusammenfassung:\n$oldSummary\n\n" else "") +
-            "Neue Ereignisse:\n" + msgs.filter { it.role != "image" }.joinToString("\n") { "${if (it.role == "user") "Spieler" else (it.speaker ?: "Erzähler")}: ${it.text.take(500)}" } +
+            "Neue Ereignisse:\n" + msgs.filter { it.role != "image" }.map { it.told() }.joinToString("\n") { "${if (it.role == "user") "Spieler" else (it.speaker ?: "Erzähler")}: ${it.text.take(500)}" } +
             "\n\nSchreibe die aktualisierte Gesamt-Zusammenfassung."
 }

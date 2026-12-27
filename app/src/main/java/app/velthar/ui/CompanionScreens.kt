@@ -162,6 +162,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     val c = vm.character(id) ?: run { back(); return }
     val chat = vm.chatFor(id)
     var input by remember { mutableStateOf(vm.drafts[id].orEmpty()) }
+    var photo by remember { mutableStateOf<String?>(null) }
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.importShown(uri) { photo = it } }
+    DisposableEffect(id) { onDispose { photo?.let(vm::forgetPhoto) } }   // chosen but never sent
     LaunchedEffect(input) { if (input.isBlank()) vm.drafts.remove(id) else vm.drafts[id] = input }
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var hideChat by remember { mutableStateOf(false) }
@@ -263,16 +266,23 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 tr("Erzähl mir was über dich, ${shortName(c)}.", "Tell me something about you, ${shortName(c)}."),
                 tr("*Ich winke dir von weitem zu.*", "*I wave at you from afar.*")) else emptyList() }
             if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
+            // A photo to show: it waits above the line until it's sent, with a word on where it goes.
+            photo?.let { name -> PhotoToShow(name, shortName(c)) { vm.forgetPhoto(name); photo = null } }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f), unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+                    leadingIcon = if (photo == null && vm.canShowPhotos) ({
+                        IconButton({ pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                            Icon(Icons.Default.AddAPhoto, tr("Foto zeigen", "Show a photo"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }) else null,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 // Empty field + a conversation going: the button lets the character carry on by themselves.
-                val carryOn = input.isBlank() && chat.messages.lastOrNull { it.role != "image" }?.role == "assistant"
-                FilledIconButton({ if (carryOn) vm.continueCompanion(id) else { vm.sendToCompanion(id, input.trim()); input = "" } }, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || carryOn) && !waiting) {
+                val carryOn = input.isBlank() && photo == null && chat.messages.lastOrNull { it.role != "image" }?.role == "assistant"
+                FilledIconButton({ if (carryOn) vm.continueCompanion(id) else { vm.sendToCompanion(id, input.trim(), photo); input = ""; photo = null } }, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || carryOn || photo != null) && !waiting) {
                     if (carryOn) Icon(Icons.Default.FastForward, tr("Weiter erzählen lassen", "Let them go on"))
                     else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
@@ -389,8 +399,11 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                 contentColor = if (mine) Heart.onContainer else MaterialTheme.colorScheme.onSurface,
             ) {
                 // Their lines are spoken: the book face. Yours stay in the plain face you type in.
+                Column {
+                if (m.photo != null) ShownPhoto(m.photo, m.seen.orEmpty())
                 Text(renderEmphasis(m.text, if (mine) Heart.onContainer.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant),
                     Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = if (mine) MaterialTheme.typography.bodyLarge else StoryText.copy(fontSize = 16.sp, lineHeight = 25.sp))
+                }
             }
             if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).
@@ -416,6 +429,36 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             m.milestone?.let { MilestoneBanner(it) }
         }
         if (mine && me != null) { Spacer(Modifier.width(8.dp)); CharacterAvatar(me, 34.dp) }
+    }
+}
+
+/** The picture the player shows, in their own bubble; a tap opens it large. */
+@Composable
+private fun ShownPhoto(name: String, seen: String) {
+    val img = rememberStoredImage(name, 800)
+    var full by remember { mutableStateOf(false) }
+    if (img != null) androidx.compose.foundation.Image(img, seen.ifBlank { tr("Dein Foto", "Your photo") },
+        Modifier.padding(4.dp).fillMaxWidth().aspectRatio((img.width.toFloat() / img.height).coerceIn(0.7f, 1.9f)).clip(RoundedCornerShape(16.dp)).clickable { full = true },
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    if (full) FullscreenImage(name, "") { full = false }
+}
+
+/** The chosen photo above the input line. */
+@Composable
+fun PhotoToShow(name: String, who: String, onRemove: () -> Unit) {
+    val img = rememberStoredImage(name, 256)
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(tr("$who bekommt das zu sehen", "$who will see this"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("Zum Ansehen geht es über den Velthar-Server an Claude (Anthropic). Der Server speichert es nicht.", "To be looked at, it goes through the Velthar server to Claude (Anthropic). The server doesn't store it."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onRemove) { Icon(Icons.Default.Close, tr("Foto weglassen", "Leave the photo out")) }
+        }
     }
 }
 

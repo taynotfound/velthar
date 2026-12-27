@@ -46,4 +46,24 @@ object Gazette {
         }
         return out
     }
+
+    /** The same week as a real article: written by the narrator once a day, from these notes and nothing else. */
+    fun system(filters: app.velthar.data.Filters) = """
+Du bist die Redaktion des „Velthar-Boten“, der kleinen Zeitung einer Grenzstadt (Dark Fantasy, Dampf und Runen). Schreibe auf ${app.velthar.ai.Prompts.LANG}.
+Aus den NOTIZEN machst du den Leitartikel der Woche: trocken-komisch, mit Liebe zum Klatsch, wie ein Lokalreporter, der alle kennt.
+- Erste Zeile: nur die Schlagzeile (höchstens 8 Wörter, ohne Anführungszeichen). Danach 2–3 kurze Absätze, zusammen höchstens 130 Wörter.
+- Nur, was in den Notizen steht: keine neuen Namen, Ereignisse oder Beziehungen. Ausschmücken darfst du Tonfall und Wetter, nicht die Tatsachen.
+- Der Spieler heißt in der Zeitung „eine stadtbekannte Person“, wenn er vorkommt. Kein Markdown, keine Sternchen, keine Tags.
+${app.velthar.ai.Prompts.contentRules(filters)}
+""".trim()
+
+    fun notes(items: List<Item>) = "NOTIZEN:\n" + items.joinToString("\n") { "- ${it.title}: ${it.text}" }
+
+    /** Headline and article, or null when what came back isn't one. */
+    fun parse(raw: String, day: Long): app.velthar.data.Paper? {
+        val lines = raw.replace("*", "").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val title = lines.firstOrNull()?.trimStart('#', ' ')?.trim('"', '„', '“', '”', '»', '«').orEmpty()
+        val text = lines.drop(1).joinToString("\n\n")
+        return if (title.length in 3..90 && text.length in 80..2000) app.velthar.data.Paper(day, title, text) else null
+    }
 }

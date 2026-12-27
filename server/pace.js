@@ -24,13 +24,13 @@ const dayBudget = (left, dailyMax, daysLeft = HORIZON) => Math.max(0, Math.min(d
 /** [days]: {players, replies, usd}, today last. Even if everyone uses up everything, [budget] holds. */
 function freeMessages({ budget, days, min, max }) {
   const sum = k => days.reduce((n, d) => n + (d[k] || 0), 0);
-  const perReply = (sum('usd') + GUESS.usd * GUESS.replies) / (sum('replies') + GUESS.replies);
+  const perReply = (sum('usd') - sum('extra') + GUESS.usd * GUESS.replies) / (sum('replies') - sum('nicer') + GUESS.replies);
   const players = Math.max(FEWEST_PLAYERS, Math.ceil(1.25 * Math.max(0, ...days.map(d => d.players || 0))));
   const n = Math.floor(budget / (players * perReply * REPLIES) / 5) * 5;
   return { free: Math.max(min, Math.min(max, n)), players, perReply };
 }
 
-/** [cfg]: paid (is there a Claude key), resetDay (until one is set on /tech), budget and daily ($), min and max (messages), price ($ per million tokens: in, out). */
+/** [cfg]: paid (is there a Claude key), resetDay (until one is set on /tech), budget and daily ($), min and max (messages), price: model → $ per million tokens {in, out, read: a cache read's share of in}. */
 function createPace(dir, cfg, clock = Date.now) {
   const SPEND = path.join(dir, 'claude-spend.json'), DAYS = path.join(dir, 'pace.json');
   const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -51,24 +51,26 @@ function createPace(dir, cfg, clock = Date.now) {
       const since = iso(cycle(spend.resetDay, now).from);
       if (spend.since !== since) { if (spend.since) { spend.total = 0; console.log(`[ai] new credit from ${since}`); } spend.since = since; save(); }
     }
-    if (days.at(-1)?.day !== day) { days = [...days, { day, players: 0, in: 0, replies: 0, failed: 0, helper: 0, ms: 0, usd: spend.today, tokensIn: 0, cacheRead: 0, cacheWrite: 0, tokensOut: 0, models: {} }].slice(-KEPT); players.clear(); }
+    if (days.at(-1)?.day !== day) { days = [...days, { day, players: 0, in: 0, replies: 0, failed: 0, helper: 0, ms: 0, usd: spend.today, extra: 0, nicer: 0, photos: 0, booksGiven: 0, booksUsed: 0, tokensIn: 0, cacheRead: 0, cacheWrite: 0, tokensOut: 0, models: {} }].slice(-KEPT); players.clear(); }
     return days.at(-1);
   }
   const daysLeft = () => spend.resetDay ? Math.ceil((cycle(spend.resetDay, clock()).to - Date.parse(iso(clock()))) / DAY) : HORIZON;
   const budgetToday = () => { today(); return dayBudget(cfg.budget - spend.total + spend.today, cfg.daily, daysLeft()); };
   const allowed = () => { today(); return spend.total < cfg.budget && spend.today < budgetToday(); };
-  function spent(u) {
+  /** [extra]: for something nicer than the plain reply; paid from what the free messages leave over. */
+  function spent(u, model, extra = false) {
+    const price = cfg.price[model] || Object.values(cfg.price)[0];
     const d = today(), write = u.cache_creation_input_tokens || 0, cached = u.cache_read_input_tokens || 0;
-    const usd = (((u.input_tokens || 0) + write * 1.25 + cached * 0.1) * cfg.price.in + (u.output_tokens || 0) * cfg.price.out) / 1e6;
+    const usd = (((u.input_tokens || 0) + write * 1.25 + cached * price.read) * price.in + (u.output_tokens || 0) * price.out) / 1e6;
     if (Math.floor(spend.total + usd) > Math.floor(spend.total)) console.log(`[ai] Claude spend passed $${Math.floor(spend.total + usd)} of $${cfg.budget}`);
-    spend.total += usd; spend.today += usd; spend.ever += usd; d.usd += usd;
+    spend.total += usd; spend.today += usd; spend.ever += usd; d.usd += usd; if (extra) d.extra = (d.extra || 0) + usd;
     d.tokensIn += u.input_tokens || 0; d.cacheWrite += write; d.cacheRead += cached; d.tokensOut += u.output_tokens || 0; save();
   }
   /** A request came in: a player's message, or a helper job (summary, tags) that belongs to one. */
   function asked(device, helper) { const d = today(); players.add(device); d.players = Math.max(d.players, players.size); if (helper) d.helper++; else d.in++; save(); }
-  function answered(helper, ok, model, ms) {
+  function answered(helper, ok, model, ms, extra = false) {
     const d = today(); if (ok) d.models[model] = (d.models[model] || 0) + 1;
-    if (!helper) { if (ok) { d.replies++; d.ms += ms; } else d.failed++; } save();
+    if (!helper) { if (ok) { d.replies++; d.ms += ms; if (extra) d.nicer = (d.nicer || 0) + 1; } else d.failed++; } save();
   }
   function free() {
     today();
@@ -76,17 +78,22 @@ function createPace(dir, cfg, clock = Date.now) {
     const f = freeMessages({ budget: budgetToday(), days: recent, min: cfg.min, max: cfg.max });
     return !cfg.paid || spend.total >= cfg.budget ? { ...f, free: cfg.min } : f;
   }
+  /** What today's share still has for extras once every player's free messages are set aside. */
+  function spare() { const f = free(), aside = f.players * f.free * f.perReply * REPLIES, d = today(); return Math.max(0, budgetToday() - aside - (d.extra || 0)); }
+  const photo = () => { today().photos = (today().photos || 0) + 1; save(); };
+  /** A reply had a passage from the library to draw on; [used]: something of it turned up in the reply. */
+  function books(used) { const d = today(); d.booksGiven = (d.booksGiven || 0) + 1; if (used) d.booksUsed = (d.booksUsed || 0) + 1; save(); }
   /** Everything for the statistics page. The forecast takes the mean of the last seven full days, or today's pace on the first day. */
   function stats() {
     const now = clock(), f = free(), full = days.slice(0, -1).filter(d => Date.parse(d.day) > now - (WEEK + 1) * DAY);
     const perDay = full.length ? full.reduce((n, d) => n + d.usd, 0) / full.length : spend.today / Math.max(0.1, (now % DAY) / DAY);
     const c = spend.resetDay ? cycle(spend.resetDay, now) : null, rest = c ? (c.to - now) / DAY : HORIZON;
-    return { free: f.free, min: cfg.min, max: cfg.max, plannedPlayers: f.players, perReply: f.perReply, budget: cfg.budget, dailyMax: cfg.daily, budgetToday: budgetToday(), spentToday: spend.today, spent: spend.total, spentEver: spend.ever,
+    return { free: f.free, min: cfg.min, max: cfg.max, plannedPlayers: f.players, perReply: f.perReply, budget: cfg.budget, dailyMax: cfg.daily, budgetToday: budgetToday(), spareToday: spare(), spentToday: spend.today, spent: spend.total, spentEver: spend.ever,
       resetDay: spend.resetDay, since: spend.since, resetsOn: c ? iso(c.to) : null, daysLeft: daysLeft(), perDay, projected: spend.total + perDay * rest, unused: Math.max(0, cfg.budget - spend.total - perDay * rest), days };
   }
   /** The credit renews on this day of the month (0 = unknown). What has been spent so far stays with the current credit. */
   function setResetDay(n) { if (!Number.isInteger(n) || n < 0 || n > 31) return false; spend.resetDay = n; spend.since = ''; today(); save(); return true; }
-  return { allowed, spent, asked, answered, free, stats, setResetDay, flush };
+  return { allowed, spent, asked, answered, free, extras: () => cfg.paid && allowed() && spare() > 0, photo, books, stats, setResetDay, flush };
 }
 
 module.exports = { createPace, dayBudget, freeMessages, cycle };

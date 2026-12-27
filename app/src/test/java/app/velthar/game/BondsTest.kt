@@ -56,5 +56,17 @@ class BondsTest {
         val items = Gazette.week(listOf(a, b), listOf(talk), now)
         assertTrue(items.joinToString { it.title }, items.any { it.emoji == "🤝" } && items.any { it.emoji == "👂" } && items.any { it.emoji == "🗞️" })
         assertTrue(Gazette.week(listOf(a, b), emptyList(), now + 30 * 86_400_000L).none { it.emoji == "🤝" })   // old news is not printed
+        val p = Gazette.parse("## „Brann und Juna versöhnt“\n\n" + "Man sah sie *wieder* in der Taverne. ".repeat(4) + "\nMehr nächste Woche.", 7)!!
+        assertEquals("Brann und Juna versöhnt", p.title); assertTrue('*' !in p.text && p.text.endsWith("\n\nMehr nächste Woche."))
+        assertNull(Gazette.parse("Entschuldigung, das geht nicht.", 7))
+        assertTrue(Gazette.notes(items).lines().size == items.size + 1)
+    }
+
+    @Test fun aShownPhotoIsToldInWords() {
+        val m = app.velthar.data.ChatMessage("user", "Schau mal!", photo = "a.jpg", seen = "Ein Hund im Schnee.")
+        assertTrue(m.told().text.startsWith("Schau mal! [") && "Ein Hund im Schnee." in m.told().text)
+        assertTrue("Erfinde nicht" in m.copy(seen = null).told().text)
+        assertTrue("Ein Hund" in app.velthar.ai.ContextWindow.summaryPrompt("", listOf(m)))
+        assertEquals("Hi", app.velthar.data.ChatMessage("user", "Hi").told().text)
     }
 }

@@ -201,7 +201,17 @@ data class ChatMessage(
     val song: String? = null,                  // companion chat: id of a song played with this reply
     val fix: Fix? = null,                      // live lesson: how the player's last sentence is said properly
     val drill: Drill? = null,                  // language lesson or adventure: the sentence this reply is about
-)
+    val photo: String? = null,                 // a photo the player shows (file in filesDir/images)
+    val seen: String? = null,                  // … and what can be seen on it, in words; null = nobody has looked yet
+) {
+    /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
+    fun told(): ChatMessage = if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
+        (seen ?: "nichts Klares, es ist verwackelt und viel zu dunkel. Erfinde nicht, was darauf sein könnte") + "]").trim())
+}
+
+/** The town paper as it was written on [day] (game/Gazette.kt). */
+@Serializable
+data class Paper(val day: Long = 0, val title: String = "", val text: String = "")
 
 /**
  * The card under a reply in a language lesson (game/Course.kt). [key] = the sentence in Profile.memory, [options] = the
@@ -348,6 +358,7 @@ data class Profile(
     val freeMessagesHeard: Long = 0,                  // the day it last said so
     val lastLoginDay: Long = 0,
     val bondsAt: Long = 0,
+    val paper: Paper? = null,
     val talks: List<Talk> = emptyList(),   // overheard conversations among companions (newest last)                 // meetings between companions are counted up to here
     val dailyAnswered: Long = 0,
     val prefs: Preferences = Preferences(),

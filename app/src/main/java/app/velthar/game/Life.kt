@@ -197,6 +197,12 @@ object Life {
 
     /** Still out there with you (ship, adventure)? Then they are there – not wherever the day plan would put them. */
     fun inScene(c: Character, now: Long = System.currentTimeMillis()) = c.scene.isNotBlank() && now - c.sceneAt < SCENE_MS
+    /** Where the two of you are after a reply. [where]: what the model noted. A scene from days ago is over, whatever is left of it in the save. */
+    fun sceneAfter(c: Character, said: String, where: String?, nudge: Boolean = false, now: Long = System.currentTimeMillis()): String { val old = if (inScene(c, now)) c.scene else ""
+        return when { where != null -> if (where.trim().lowercase() in PARTED) "" else where.trim(); nudge -> old; else -> placeSaid(said)?.takeIf { app.velthar.ui.roomFor(it) != null } ?: if (old.startsWith(STORY_SCENE) || !leaves(said)) old else "" } }
+    private val PARTED = setOf("getrennt", "weg", "allein", "parted", "apart", "-", "none")
+    /** The place a message is remembered by: only one you went to together, not an adventure and not a walk through your town. */
+    fun placeOf(scene: String, now: Long = System.currentTimeMillis()): app.velthar.data.Where? = scene.takeIf { it.isNotBlank() && !it.startsWith(STORY_SCENE) && !Partner.walking(it) }?.let { app.velthar.data.Where(it, clock(now)) }
     private const val SLOT_MS = 90 * 60_000L
     private const val HOUR = 3_600_000L
 

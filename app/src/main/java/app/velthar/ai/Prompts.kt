@@ -301,7 +301,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     fun selfReminder(c: Character): String =
         " | DU SELBST: " + (genderOf(c)?.let { "${c.name} ist $it – nie verwechseln. " } ?: "") +
             "Trägt gerade: ${c.outfit.ifBlank { "wie unter Aussehen beschrieben" }} – bleib dabei. Ändert sich die Kleidung in der Szene (ausgezogen, umgezogen, nass, zerrissen), hänge <outfit>neuer Zustand, kurz</outfit> an. " +
-            (if (c.scene.isNotBlank() && !c.scene.startsWith(app.velthar.game.Life.STORY_SCENE)) "Ihr seid gerade: ${c.scene}. "
+            (if (app.velthar.game.Life.inScene(c) && !c.scene.startsWith(app.velthar.game.Life.STORY_SCENE)) "Ihr seid gerade: ${c.scene}. "
             // A scene the player simply starts somewhere ("we're on the ship") never "went" anywhere: the map kept the day plan.
             else "Spielt ihr an einem bestimmten Ort (auch wenn der Spieler die Szene dort einfach beginnt), hänge einmal <where>Ort, kurz</where> an. ") +
             "Geht ihr gemeinsam woanders hin, hänge <where>Ort, kurz</where> an; trennt ihr euch, <where>getrennt</where>. " +

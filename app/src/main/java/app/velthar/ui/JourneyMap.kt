@@ -5,8 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -86,6 +89,20 @@ private fun DrawScope.sketch(o: Offset, what: Int) { val u = 1.dp.toPx(); val in
         0 -> drawPath(Path().apply { moveTo(o.x - 13 * u, o.y + 6 * u); lineTo(o.x - 4 * u, o.y - 8 * u); lineTo(o.x + 2 * u, o.y + 2 * u); lineTo(o.x + 6 * u, o.y - 4 * u); lineTo(o.x + 14 * u, o.y + 6 * u) }, ink, style = st)
         1 -> for (k in 0..1) { val x = o.x + k * 11 * u; val y = o.y + k * 4 * u; drawPath(Path().apply { moveTo(x - 4 * u, y + 5 * u); lineTo(x, y - 7 * u); lineTo(x + 4 * u, y + 5 * u); close(); moveTo(x, y + 5 * u); lineTo(x, y + 9 * u) }, ink, style = st) }
         else -> for (k in 0..2) { val x = o.x + k * 9 * u; val y = o.y - (k % 2) * 5 * u; drawPath(Path().apply { moveTo(x - 4 * u, y - 2 * u); quadraticTo(x - 1.5f * u, y - 3 * u, x, y); quadraticTo(x + 1.5f * u, y - 3 * u, x + 4 * u, y - 2 * u) }, ink, style = st) } } }
+
+/** Where the two of you have been, as a row of small pictures; tap one to read it again. */
+@Composable
+internal fun PlacesTogether(vm: app.velthar.AppViewModel, c: Character, modifier: Modifier = Modifier, open: (Journey.Been) -> Unit) { val chat = vm.chatFor(c.id).messages; val stories = vm.profile.stories
+    val been = remember(chat, stories) { Journey.together(c, chat, stories).take(30) }; if (been.isEmpty()) return; val cs = MaterialTheme.colorScheme
+    val day = remember { java.text.SimpleDateFormat(tr("d. MMMM", "MMMM d"), if (Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN) }
+    Column(modifier) { Text(tr("Eure Orte", "Your places"), style = MaterialTheme.typography.titleLargeEmphasized)
+        LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { items(been) { b -> val v = remember(b) { viewOf(b.where, b.world) ?: View(Room.LOOKOUT, nightFor(b.where.time) ?: 0.3f, Weather.CLEAR, b.world, b.at) }
+            Surface({ open(b) }, Modifier.width(168.dp), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Column {
+                ScenePainting(v, Modifier.fillMaxWidth().height(96.dp))
+                Column(Modifier.padding(horizontal = Gap.m, vertical = Gap.s)) { Text(b.where.place.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(b.story?.let { "»$it«" } ?: day.format(java.util.Date(b.time)), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } } } } } } }
+/** Back to the page where that was. */
+internal fun reread(vm: app.velthar.AppViewModel, b: Journey.Been, go: (app.velthar.Screen) -> Unit) { vm.jump = b.id to b.at; go(if (b.story == null) app.velthar.Screen.Chat(b.id) else app.velthar.Screen.Play(b.id)) }
 
 /** Over a page that plays somewhere new: the name of the place, and – once you have moved on – a picture of it. */
 @Composable

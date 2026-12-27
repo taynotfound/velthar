@@ -32,7 +32,6 @@ private const val AI_TIMEOUT_MS = 300_000L
 /** A group that popped up by itself disappears after this long without a message. */
 const val AUTO_GROUP_FADE_MS = 2 * 86_400_000L
 /** What a reply's <where> says when the two of you part ways. */
-private val PARTED = setOf("getrennt", "weg", "allein", "parted", "apart", "-", "none")
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
@@ -1879,12 +1878,13 @@ ${Prompts.contentRules(profile.filters)}
                 val meLost = myAfter?.let { Items.removed(myBefore, it) }.orEmpty()
                 val known = character(charId)?.milestones.orEmpty()
                 val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
+                val scene = Life.sceneAfter(character(charId) ?: c, userText, parsed.where, nudge != null)
                 val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
                 val song = songFrom(c, parsed, userText)
                 val all = history.answered(chatFor(charId).messages).let { h -> val i = h.indexOfLast { it.role == "user" }; if (nudge != null || i < 0) h else h.mapIndexed { k, m -> if (k == i) m.copy(mark = parsed.react) else m } } + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
                     gained = gained, lost = after?.let { Items.removed(had, it) }.orEmpty(),
                     fix = if (check != null) check.fix else parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
-                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill)
+                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill, place = Life.placeOf(scene))
                 drill?.let(::meet)
                 // Where items came from, so gifts carry their story.
                 val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
@@ -1916,9 +1916,7 @@ ${Prompts.contentRules(profile.filters)}
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 outfit = parsed.outfit ?: it.outfit,
-                                scene = parsed.where?.let { w -> if (w.lowercase() in PARTED) "" else w } ?: if (nudge != null || it.scene.startsWith(Life.STORY_SCENE)) it.scene
-                                    else if (Life.leaves(userText)) "" else Life.placeSaid(userText)?.takeIf { w -> app.velthar.ui.roomFor(w) != null } ?: it.scene,
-                                sceneAt = System.currentTimeMillis(),
+                                scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
                                 playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
                             ) else it
                         },

@@ -194,7 +194,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         if (n > 0) listState.animateScrollToItem(n - 1)
     }
 
-    val meeting = remember(c.scene, c.sceneAt) { meetingPlace(c) }
+    val meeting = remember(c.scene, c.sceneAt) { meetingPlace(c) }; val meetings = remember(chat.messages) { app.velthar.game.Journey.meetings(chat.messages) }
     if (meeting != null) HearScene(vm, meeting, "velthar", weatherFor(c.scene), rememberNight(), 2)
 
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
@@ -325,6 +325,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                         onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
                     Spacer(Modifier.height(8.dp))
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth())
+                    PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { b -> if (b.id == id) { hideChat = false; listState.requestScrollToItem(b.at) } else reread(vm, b, go) }
                     // Their life with the others: who they meet on the map and how that's going.
                     val bonds = c.bonds.filter { b -> vm.character(b.id)?.dead == false }.sortedByDescending { it.score }
                     if (bonds.isNotEmpty()) Surface(Modifier.fillMaxWidth().padding(top = 12.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
@@ -360,6 +361,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 itemsIndexed(chat.messages) { i, m ->
                     val isLast = i == chat.messages.lastIndex
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
+                    meetings[m]?.let { w -> Arrival(w, app.velthar.game.Life.mapOf(c).id, picture = w.place != c.scene || meeting == null || !vm.data.settings.sceneBanner, Modifier.padding(horizontal = 40.dp).padding(bottom = Gap.s)) }
                     SwipeToQuote(c.canDm && m.role != "image", { quote = m }, Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
                         onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
                         onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) }

@@ -100,6 +100,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                         Text(tr("Du & ${c.name}", "You & ${c.name}"), style = MaterialTheme.typography.headlineMedium, color = OnImage)
                     }
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth().padding(top = 12.dp), details = false)
+                    PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { reread(vm, it, go) }
                 }
             }
             sections.forEach { (title, entries) ->

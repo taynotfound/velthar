@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 
 @Composable
@@ -42,7 +43,8 @@ fun Scaffolded(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         titleIcon?.let { it(); Spacer(Modifier.width(10.dp)) }
                         Column {
-                            Text(title, maxLines = 1, style = if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            // A long title gets smaller before it gets cut off.
+                            Text(title, maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = (if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized).fontSize), style = if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }

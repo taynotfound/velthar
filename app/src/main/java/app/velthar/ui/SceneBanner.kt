@@ -44,7 +44,7 @@ private val PLACES: List<Pair<Regex, Room>> = listOf(
     "schloss|burg|festung|palast|thronsaal|halle|saal\\b|herrenhaus|villa|castle|fortress|palace|hall\\b|manor" to Room.HALL,
     "zimmer|kammer|schlafgemach|wohnung|hütte|haus\\b|room\\b|chamber|bedroom|flat\\b|apartment|cabin|cottage|house\\b|kajüte" to Room.CHAMBER,
     "markt|market|basar|bazaar" to Room.MARKET,
-    "hafen|ufer|fluss|see\\b|strand|meer|küste|deck\\b|schiff|boot|steg|harbou?r|river|lake|beach|sea\\b|coast|shore|ship\\b|boat|pier|dock" to Room.WATERSIDE,
+    "hafen|brücke|bridge\\b|\\bfurt\\b|\\bford\\b|ufer|fluss|see\\b|strand|meer|küste|deck\\b|schiff|boot|steg|harbou?r|river|lake|beach|sea\\b|coast|shore|ship\\b|boat|pier|dock" to Room.WATERSIDE,
     "wald|hain|lichtung|dickicht|dschungel|sumpf|moor|forest|woods?\\b|grove|glade|jungle|swamp" to Room.WOODS,
     "garten|park\\b|wiese|feld\\b|felder|garden|meadow|field" to Room.GARDEN,
     "tor\\b|stadttor|mauer|gate\\b|wall\\b" to Room.GATEWAY,

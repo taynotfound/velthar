@@ -8,7 +8,7 @@ class SceneBannerTest {
         assertEquals("the first word decides", Room.TAVERN, roomFor("Taverne am Hafen"))
         assertEquals(Room.WATERSIDE, roomFor("Hafen von Graufurt")); assertEquals(Room.WOODS, roomFor("Flüsterwald")); assertEquals(Room.LIBRARY, roomFor("The old library"))
         assertEquals(Room.MARKET, roomFor("Marktplatz")); assertEquals(Room.LOOKOUT, roomFor("Glockenturm")); assertEquals(Room.CHAMBER, roomFor("Ysoldes Haus"))
-        assertNull(roomFor("")); assertNull(roomFor("Irgendwo im Nichts"))
+        assertEquals(Room.WATERSIDE, roomFor("Brücke von Rabenfurt")); assertNull("a town by a ford is still a town", roomFor("Rabenfurt")); assertNull(roomFor("")); assertNull(roomFor("Irgendwo im Nichts"))
     }
     @Test fun hoursAndWeather() {
         assertEquals(1f, nightFor("Mitternacht")); assertEquals(0f, nightFor("Mittag")); assertEquals(0f, nightFor("Nachmittag")); assertEquals(1f, nightFor("tief in der Nacht")); assertEquals(0.5f, nightFor("Abenddämmerung"))

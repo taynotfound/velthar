@@ -12,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -96,7 +95,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val s = vm.story(id) ?: run { back(); return }
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
-    var showBag by remember { mutableStateOf(false) }
+    var showBag by remember { mutableStateOf(false) }; var follow by remember { mutableStateOf<String?>(null) }
     var held by remember { mutableStateOf<ChatMessage?>(null) }   // a page under the finger
     val clipboard = LocalClipboardManager.current
     val ctx = androidx.compose.ui.platform.LocalContext.current; val book = { f: java.io.File -> BookPrint.share(ctx, f) }
@@ -127,12 +126,12 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val stand = s.state.takeIf { it.beat.isNotBlank() }?.let { listOf(tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1], it.beat).joinToString(" · ") }
     Scaffolded(s.title, back, subtitle = stand, actions = {
         IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
-        IconButton({ showBag = true }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
-        IconButton({ showState = !showState }) { Icon(if (showState) Icons.Default.Info else Icons.Outlined.Info, tr("Zustand", "Status")) }
+        IconButton({ showState = true }) { Icon(Icons.AutoMirrored.Filled.MenuBook, tr("Reisetagebuch", "Travel journal")) }
         Box {
             var menu by remember { mutableStateOf(false) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
             DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(tr("Taschen", "Bags")) }, { menu = false; showBag = true }, leadingIcon = { Icon(Icons.Default.Backpack, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})", "Music off (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("story:$id", vm.moodForStory(s)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 // David's idea: one call that brings the whole crew over – whether each one follows is theirs to decide.
@@ -167,16 +166,15 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
             if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
             if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
-            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }) { it, check ->
+            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }) { it, check ->
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it, check = check)
             }
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) }, vm.profile.bag) { MetPeople(vm, s, 12, talk, Modifier.padding(top = Gap.s)) }
             if (recap) RecapCard(s) { recap = false }
             // Where the scene plays; out of the way while you type.
-            if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0 && !showState)
+            if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
                 SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp),
                     told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces)
             // The story is a page: a sheet of paper (by night, dark vellum) the narrator writes on.
@@ -192,6 +190,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     }
     held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }) }
     ShareWhenDone(vm)
+    if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },
+        onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null) { showState = false; showBag = true }
     if (showBag) {
         val comps = s.companionIds.mapNotNull { vm.character(it) }
         InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes)) +
@@ -199,88 +199,6 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     }
     if (showImport) ImportDialog(onDismiss = { showImport = false }) { speaker, text ->
         showImport = false; vm.importChat(id, speaker, text)
-    }
-}
-
-@Composable
-private fun StatePanel(s: Story, companions: List<Character>, bag: List<String>, people: @Composable () -> Unit) {
-    val st = s.state
-    Card(Modifier.fillMaxWidth().padding(8.dp).heightIn(max = 420.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) {
-            // At a glance: how you are, what you can pay, where you are.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatTile("❤", tr("Zustand", "Health"), st.health.ifBlank { tr("unverletzt", "unhurt") }, Modifier.weight(1f))
-                StatTile(shown("🪙"), tr("Gold", "Gold"), "${st.gold}", Modifier.weight(1f))
-                StatTile("📍", tr("Ort", "Place"), st.location.ifBlank { "–" }, Modifier.weight(1f))
-            }
-            listOf(st.time, st.weather).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Text("🕰 " + it.joinToString(" · "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
-            Text(tr("Deine Tasche", "Your bag"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-            Text(if (bag.isEmpty()) tr("leer", "empty") else bag.joinToString("  ") { itemEmoji(it) + " " + itemLabel(it) }, style = MaterialTheme.typography.bodySmall)
-            if (companions.isNotEmpty()) {
-                Text(tr("Begleiter", "Companions"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                companions.forEach { c ->
-                    Text(buildString {
-                        append("${c.emoji.ifBlank { "•" }} ${c.name.substringBefore(' ')}")
-                        c.petOf?.let { append(tr(" · mit ", " · with ") + it.line()) }
-                        if (c.items.isNotEmpty()) append("\n   🎒 " + c.items.joinToString("  ") { itemEmoji(it) + " " + itemLabel(it) })
-                    }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
-                }
-            }
-            Text(tr("💡 Kaufen, handeln, tauschen geht immer: tippe „Selbst schreiben“, z. B. „Ich kaufe die Kräuter für 3 Gold“. Händler haben nur, was zu ihrem Stand passt – und Gold reicht nicht für alles.",
-                "💡 Buying, haggling and trading always work: tap \"Write it yourself\", e.g. \"I buy the herbs for 3 gold\". Merchants only have what fits their stall – and gold doesn't stretch to everything."),
-                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
-            if (st.conflict.isNotBlank()) {
-                Text("⚔️ ${st.conflict}", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(tr("Auftakt", "Setup"), tr("Konfrontation", "Confrontation"), tr("Auflösung", "Resolution")).forEachIndexed { i, n ->
-                        val on = i + 1 <= st.act
-                        Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.small,
-                            color = if (i + 1 == st.act) MaterialTheme.colorScheme.primary else if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = if (i + 1 == st.act) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant) {
-                            Text("${i + 1} · $n", Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                }
-                if (st.beat.isNotBlank()) Text("➜ ${st.beat}", style = MaterialTheme.typography.bodySmall)
-            }
-            if (st.threads.isNotEmpty()) {
-                Text(tr("Offene Fäden", "Open threads"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-                st.threads.forEach { Text("🧵 $it", style = MaterialTheme.typography.bodySmall) }
-            }
-            if (st.reputation.isNotEmpty()) {
-                Text(tr("Ruf", "Reputation"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-                st.reputation.forEach { (n, v) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$n", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Text(when { v <= -50 -> tr("verhasst", "hated"); v < -10 -> tr("misstrauisch", "wary"); v < 10 -> tr("neutral", "neutral"); v < 50 -> tr("geschätzt", "liked"); else -> tr("verehrt", "revered") } + " ($v)",
-                            style = MaterialTheme.typography.labelMedium, color = if (v < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
-            people()
-            if (st.factions.isNotEmpty()) {
-                Text(tr("Fraktionen", "Factions"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-                st.factions.forEach { (n, d) ->
-                    val clock = Regex("(\\d+)\\s*/\\s*(\\d+)").find(d)?.destructured?.let { (a, b) -> a.toFloat() / b.toFloat().coerceAtLeast(1f) }
-                    Text("🏴 $n – $d", style = MaterialTheme.typography.bodySmall)
-                    if (clock != null) LinearProgressIndicator({ clock.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(vertical = 2.dp))
-                }
-            }
-            if (st.quests.isNotEmpty()) Text("Quests: ${st.quests.joinToString(" | ")}", style = MaterialTheme.typography.bodySmall)
-            if (st.relations.isNotEmpty()) Text(tr("Beziehungen: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}", "Relations: ${st.relations.entries.joinToString { "${it.key}: ${it.value}" }}"), style = MaterialTheme.typography.bodySmall)
-            if (st.obligations.isNotEmpty()) Text(tr("Verpflichtungen: ${st.obligations.joinToString()}", "Obligations: ${st.obligations.joinToString()}"), style = MaterialTheme.typography.bodySmall)
-            if (st.knowledge.isNotEmpty()) Text(tr("Wissen: ${st.knowledge.joinToString()}", "Knowledge: ${st.knowledge.joinToString()}"), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
-@Composable
-private fun StatTile(icon: String, label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-            Text("$icon $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
-            Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
     }
 }
 
@@ -317,9 +235,11 @@ private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = F
  * While writing, the cards fold away so the keyboard has room.
  */
 @Composable
-fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, act: (String, Checks.Check?) -> Unit) {
+fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, act: (String, Checks.Check?) -> Unit) {
     var writing by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
+    // Something picked up elsewhere (an open thread in the journal) lands here as a draft, behind what is already written.
+    LaunchedEffect(draft) { if (draft != null) { input = (input.trimEnd() + " " + draft).trim(); drafted = null; writing = true; onDraft() } }
     val cs = MaterialTheme.colorScheme
     val numerals = listOf("I", "II", "III", "IV")
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {

@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.game.Checks
 import app.velthar.data.ChatMessage
 import androidx.compose.ui.unit.sp
 import app.velthar.data.label
@@ -136,6 +137,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 }, leadingIcon = { Icon(Icons.Default.Campaign, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.sceneBanner) tr("Szenenbild oben ausblenden", "Hide the scene at the top") else tr("Szenenbild oben zeigen", "Show the scene at the top")) },
                     { menu = false; vm.updateSettings { it.copy(sceneBanner = !it.sceneBanner) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
+                DropdownMenuItem({ Text(if (vm.data.settings.dice) tr("Ohne Würfel spielen", "Play without dice") else tr("Mit Würfeln spielen", "Play with dice")) },
+                    { menu = false; vm.updateSettings { it.copy(dice = !it.dice) } }, leadingIcon = { Icon(Icons.Default.Casino, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
                     menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")
@@ -153,8 +156,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
-            StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued) {
-                if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it)
+            StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }) { it, check ->
+                if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) vm.retryStory(id) else vm.storyAction(id, it, check = check)
             }
         }
     }) { pad ->
@@ -294,46 +297,47 @@ private fun ImportDialog(onDismiss: () -> Unit, onImport: (String, String) -> Un
  * While writing, the cards fold away so the keyboard has room.
  */
 @Composable
-fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, act: (String) -> Unit) {
+fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, act: (String, Checks.Check?) -> Unit) {
     var writing by remember { mutableStateOf(false) }
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf("") }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
     val cs = MaterialTheme.colorScheme
     val numerals = listOf("I", "II", "III", "IV")
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         if (!writing) {
-            options.take(4).forEachIndexed { i, o ->
+            options.take(4).forEachIndexed { i, raw -> val (found, o) = Checks.split(raw); val check = found.takeIf { skills != null }
                 // A choice is a gilded card with a roman numeral, like an entry in an old gamebook.
                 Surface(
-                    onClick = { act(o) }, enabled = enabled,
+                    onClick = { act(o, check) }, enabled = enabled,
                     shape = RoundedCornerShape(14.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).hairline(RoundedCornerShape(14.dp), strong = i == 0),
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(numerals[i % numerals.size], Modifier.width(30.dp), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
-                        Text(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) { Text(o, style = MaterialTheme.typography.bodyMedium); check?.let { Odds(it, skills.orEmpty(), Modifier.padding(top = 4.dp)) } }
                         // Take a move as a draft: it lands in the text field to be changed before it is sent.
-                        if (freeText) IconButton({ input = o; writing = true }, Modifier.size(36.dp), enabled = enabled) {
+                        if (freeText) IconButton({ input = o; drafted = check; writing = true }, Modifier.size(36.dp), enabled = enabled) {
                             Icon(Icons.Default.Edit, tr("Anpassen", "Adjust"), Modifier.size(18.dp), tint = cs.onSurfaceVariant)
                         }
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (options.isEmpty()) FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)")) }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
+                if (options.isEmpty()) FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
                     Text(tr("Weiter", "Continue"))
                 }
-                if (freeText) OutlinedButton({ writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
+                if (freeText) OutlinedButton({ drafted = null; writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
                     Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Selbst schreiben", "Write it yourself"))
                 }
             }
         } else {
+            drafted?.let { Odds(it, skills.orEmpty(), Modifier.padding(start = 52.dp, bottom = 4.dp)) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
+                OutlinedTextField(input, { input = it; if (it.isBlank()) drafted = null }, Modifier.weight(1f), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
                     maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton({ act(input.trim()); input = ""; writing = false }, shapes = IconButtonDefaults.shapes(),
+                FilledIconButton({ act(input.trim(), drafted); input = ""; drafted = null; writing = false }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = input.isNotBlank() && enabled) {
                     Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
                 }
@@ -384,9 +388,10 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, drill: @Compo
     val cs = MaterialTheme.colorScheme
     when {
         m.image != null -> MessageBubble(m)
-        m.role == "user" -> Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.End) {
+        m.role == "user" -> Column(Modifier.fillMaxWidth().padding(start = 48.dp, top = 6.dp, bottom = 2.dp), horizontalAlignment = Alignment.End) {
             Text("— " + m.text.replace("*", ""), style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 15.sp, lineHeight = 22.sp),
                 color = Heart.color, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            m.roll?.let { RollCard(it, fresh = System.currentTimeMillis() - m.time < 2500, Modifier.padding(top = 6.dp)) }
         }
         else -> Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
             Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp)

@@ -2261,17 +2261,19 @@ ${Prompts.contentRules(profile.filters)}
         val last = s.messages.lastOrNull()
         if (last != null && last.role != "user") return
         if (last != null) saveStory(s.copy(messages = s.messages.dropLast(1)))
-        storyAction(storyId, last?.text ?: storyStart(s), charge = false)
+        storyAction(storyId, last?.text ?: storyStart(s), charge = false, thrown = last?.roll)
     }
     private fun storyStart(s: Story) = if (Templates.STORIES.any { it.title == s.title })
         tr("(Starte die erste Szene. Bietet das Szenario Rollen an, lass mich zuerst meine Rolle wählen.)", "(Start the first scene. If the scenario offers roles, let me choose my role first.)")
         else tr("(Starte die erste Szene.)", "(Start the first scene.)")
 
-    fun storyAction(storyId: String, action: String, charge: Boolean = true) {
+    /** [check]: what a risky choice takes; the dice fall here. [thrown]: they already fell, the turn is only told again. */
+    fun storyAction(storyId: String, action: String, charge: Boolean = true, check: app.velthar.game.Checks.Check? = null, thrown: app.velthar.data.Roll? = null) {
         if (isWaiting("story:$storyId") || story(storyId) == null || (charge && !isSafety(action) && !spendMessage())) return
         story(storyId)?.takeIf { it.learn.isNotBlank() }?.let { usedInTalk(it.learn, action, it.messages.lastOrNull { m -> m.role == "assistant" }) }
         val s = story(storyId) ?: return
-        val history = s.messages + ChatMessage("user", action)
+        val roll = thrown ?: check?.let { app.velthar.game.Checks.roll(it, profile.skills) }
+        val history = s.messages + ChatMessage("user", action, roll = roll)
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.
         if (!s.sharedBag) {
@@ -2279,7 +2281,7 @@ ${Prompts.contentRules(profile.filters)}
             if (merged.isNotEmpty()) updateProfile { it.copy(inventory = it.bag + merged) }
         }
         saveStory(s.copy(messages = history, options = emptyList(), lastPlayed = System.currentTimeMillis(), sharedBag = true))
-        if (!action.startsWith("(")) sfx(Sfx.CHOICE)
+        if (!action.startsWith("(")) sfx(if (roll != null && thrown == null) Sfx.DICE else Sfx.CHOICE)
         aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …"), key = "story:$storyId") {
             run {
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
@@ -2303,10 +2305,10 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    Prompts.STORY_REMINDER + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
-                val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos)
+                val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
                 fun said(t: String) = if (s.learn.isNotBlank()) app.velthar.game.Course.unstar(t, spoken?.code, spoken?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
                     .map { if (it.role == "assistant") it.copy(text = said(it.text)) else it }
@@ -2323,7 +2325,7 @@ ${Prompts.contentRules(profile.filters)}
                 drill?.let(::meet)
                 // XP with diminishing returns: practising the same skill turn after turn teaches less and less.
                 val recent = s.state.recentXp.takeLast(6)
-                val (granted, stale) = Skills.damp(parsed.xp, recent)
+                val (granted, stale) = Skills.damp(roll?.takeIf { r -> parsed.xp.none { it.key.equals(r.skill, true) && it.value > 0 } }?.let { parsed.xp + (it.skill to 1) } ?: parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 val song = storySong(comps, parsed, action)
                 if (data.settings.autoRead) speak(null, parsed.text, narrator = true, learn = s.learn, auto = true)
@@ -2348,7 +2350,7 @@ ${Prompts.contentRules(profile.filters)}
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,
                         fix = if (check != null) check.fix else parsed.fix?.takeIf { s.learn.isNotBlank() }?.let { app.velthar.game.Lessons.parseFix(it, action, s.learn) }),
                     options = parsed.options.take(4),
-                    state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
+                    state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys + listOfNotNull(roll?.skill?.takeIf { r -> parsed.xp.none { it.key.equals(r, true) && it.value > 0 } })).takeLast(8)),
                 ))
                 storyMoment(storyId, s.state.location)
                 // The model forgot the choices (or ran out of tokens): ask a helper for three, in the background.

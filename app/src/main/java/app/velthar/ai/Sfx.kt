@@ -23,6 +23,7 @@ enum class Sfx {
     MILESTONE,     // relationship milestone / new stage: harp arpeggio with shimmer
     SECRET,        // a secret is revealed: inharmonic bell
     LEVEL_UP,      // level / skill up: little fanfare
+    DICE,          // a die rattles over the table and comes to rest
 }
 
 /**
@@ -79,7 +80,7 @@ object SfxSynth {
 
     fun render(s: Sfx): FloatArray {
         val rnd = Random(s.ordinal + 11)
-        val sec = when (s) { Sfx.MILESTONE, Sfx.SECRET, Sfx.LEVEL_UP -> 1.8; Sfx.WARMER, Sfx.COOLER -> 1.1; else -> 0.6 }
+        val sec = when (s) { Sfx.MILESTONE, Sfx.SECRET, Sfx.LEVEL_UP -> 1.8; Sfx.WARMER, Sfx.COOLER -> 1.1; Sfx.DICE -> 0.75; else -> 0.6 }
         val o = DoubleArray((RATE * sec).toInt())
         fun at(t: Double) = (t * RATE).toInt()
         when (s) {
@@ -98,6 +99,7 @@ object SfxSynth {
             Sfx.SECRET -> listOf(0.0 to 69, 0.35 to 64).forEach { (t, m) ->
                 tone(o, at(t), hz(m), 0.22, 2.6, listOf(1.0 to 1.0, 2.76 to 0.45, 5.4 to 0.25, 8.9 to 0.1))      // inharmonic = bell
             }
+            Sfx.DICE -> listOf(0.0, 0.07, 0.13, 0.21, 0.31, 0.43, 0.5).forEachIndexed { i, t -> tone(o, at(t), 900.0 + rnd.nextDouble() * 900, 0.30 - i * 0.03, 75.0, listOf(1.0 to 1.0, 2.63 to 0.5)); noise(o, at(t), 0.02, 0.4 - i * 0.04, 0.5, 0.3, rnd) }
             Sfx.LEVEL_UP -> {
                 listOf(0.0 to 67, 0.11 to 72, 0.22 to 76).forEach { (t, m) -> tone(o, at(t), hz(m), 0.2, 9.0, listOf(1.0 to 1.0, 2.0 to 0.35, 3.0 to 0.15)) }
                 tone(o, at(0.36), hz(79), 0.22, 2.8, listOf(1.0 to 1.0, 2.0 to 0.35, 3.0 to 0.15))

@@ -202,6 +202,7 @@ data class ChatMessage(
     val fix: Fix? = null,                      // live lesson: how the player's last sentence is said properly
     val drill: Drill? = null,                  // language lesson or adventure: the sentence this reply is about
     val photo: String? = null,                 // a photo the player shows (file in filesDir/images)
+    val roll: Roll? = null,                    // story: the dice behind this move (game/Checks.kt)
     val seen: String? = null,                  // … and what can be seen on it, in words; null = nobody has looked yet
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
@@ -308,6 +309,10 @@ data class World(
     val lore: String = "",          // world bible / sources pasted by the user
     val builtIn: Boolean = false,
 )
+
+/** A d20 thrown for a risky move: [die] + [bonus] against [need]. */
+@Serializable
+data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, val need: Int = 12)
 
 @Serializable
 data class SkillProgress(val skill: String, val world: String, val level: Int = 0, val xp: Int = 0)
@@ -538,6 +543,7 @@ data class AppSettings(
     val keepMemories: Boolean = true,                  // stickers of what you experience go into an album by themselves
     val stickerTarget: String = "off",                // where new stickers go by themselves: off | gallery | whatsapp | telegram
     val streetView: Boolean = false,                   // towns in third person instead of from above
+    val dice: Boolean = true,                          // risky choices in a story are rolled for (game/Checks.kt)
     val sceneBanner: Boolean = true,                   // the painted scene over a story
     val dynamicColor: Boolean = false,                 // Material You colours from the wallpaper (off: Velthar's own colours)
     val themeMode: String = "system",                  // system | dark | light

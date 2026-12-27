@@ -1,0 +1,44 @@
+package app.velthar.game
+
+import app.velthar.data.Roll
+import app.velthar.data.SkillProgress
+import app.velthar.data.tr
+
+/**
+ * Dice in a text adventure: the narrator marks a risky choice with the skill it takes ("[Klingenkampf mittel] Ich …"),
+ * the app shows the chance and rolls a d20, and the narrator has to tell exactly that outcome. So skills count,
+ * and nobody is lucky or unlucky just because the AI feels like it.
+ */
+object Checks {
+    enum class Hard(val need: Int, val de: String, val en: String) { EASY(8, "leicht", "easy"), MEDIUM(12, "mittel", "medium"), HARD(16, "schwer", "hard"); val label get() = tr(de, en) }
+    data class Check(val skill: String, val hard: Hard)
+    enum class End(val de: String, val en: String, val told: String) {
+        TRIUMPH("Meisterhaft!", "Masterful!", "TRIUMPH: Es gelingt glänzend und bringt einen unerwarteten Vorteil dazu"),
+        SUCCESS("Gelungen", "Success", "GELUNGEN: Es klappt wie gewollt"),
+        PRICE("Gelungen, aber …", "Success, but …", "GELUNGEN MIT PREIS: Es klappt, kostet aber etwas oder bringt eine Komplikation"),
+        FAIL("Misslungen", "Failed", "MISSLUNGEN: Es klappt nicht. Es geht trotzdem weiter, mit einer neuen Lage oder Gefahr, nie als Sackgasse"),
+        FUMBLE("Patzer!", "Fumble!", "PATZER: Es geht auf denkwürdige, gern komische Weise schief und macht die Lage schlimmer, aber nicht aussichtslos");
+        val label get() = tr(de, en); val good get() = this <= PRICE
+    }
+
+    private val TAG = Regex("^\\s*[\\[(]\\s*(?:Probe|Check)?\\s*:?\\s*([\\p{L}][\\p{L} \\-]{2,29}?)\\s*[,:|·–-]?\\s*(leicht|mittel|schwer|easy|medium|hard)\\s*[\\])]\\s*[:–-]?\\s*", RegexOption.IGNORE_CASE)
+    /** A choice as the narrator wrote it: the check it takes, if any, and the words to show. */
+    fun split(option: String): Pair<Check?, String> { val m = TAG.find(option) ?: return null to option; val text = option.substring(m.range.last + 1).trim(); if (text.isEmpty()) return null to option
+        val skill = m.groupValues[1].trim(); val hard = m.groupValues[2].lowercase()
+        return Check(Skills.def(skill)?.name ?: skill.replaceFirstChar { it.uppercase() }, Hard.entries.first { it.de == hard || it.en == hard }) to text }
+
+    /** Every three levels are worth a point, up to ten. */
+    fun bonus(skills: List<SkillProgress>, skill: String) = ((skills.filter { it.skill.equals(skill, true) }.maxOfOrNull { it.level } ?: 0) + 2).div(3).coerceIn(0, 10)
+    /** How often it works out in some way, in percent. A 1 always fails and a 20 always wins. */
+    fun chance(c: Check, skills: List<SkillProgress>): Int { val b = bonus(skills, c.skill); return (1..20).count { end(Roll(c.skill, it, b, c.hard.need)).good } * 5 }
+    fun roll(c: Check, skills: List<SkillProgress>, random: kotlin.random.Random = kotlin.random.Random.Default) = Roll(c.skill, random.nextInt(1, 21), bonus(skills, c.skill), c.hard.need)
+    fun end(r: Roll) = when { r.die >= 20 -> End.TRIUMPH; r.die <= 1 -> End.FUMBLE; r.die + r.bonus >= r.need -> End.SUCCESS; r.die + r.bonus >= r.need - 3 -> End.PRICE; else -> End.FAIL }
+    /** What the narrator is told about the roll. */
+    fun told(r: Roll) = " | WÜRFELPROBE auf ${r.skill}, der Ausgang steht fest und ist genau so zu erzählen: ${end(r).told}. Zeig ihn im Geschehen, ohne Würfel, Zahlen oder das Wort Probe zu nennen."
+
+    /** At the end of every turn, where the model looks last: without it the brackets are gone after the first scene. */
+    const val REMIND = " Riskante Optionen brauchen die Klammer: \"OPTION: [Geschick mittel] Ich …\" (Fähigkeit, dann leicht, mittel oder schwer), meist 1 oder 2 der 3."
+
+    fun rules(skills: List<SkillProgress>) = "- PROBEN: Ist der Ausgang einer Option wirklich ungewiss und riskant, setz direkt hinter \"OPTION: \" die nötige Fähigkeit und Schwierigkeit in eckige Klammern: \"OPTION: [Diplomatie mittel] Ich überrede die Wache.\" Schwierigkeit nur leicht, mittel oder schwer. Meist 1 oder 2 der 3 Optionen, nie alle; Reden, Umsehen und Gefahrloses bleiben ohne Klammer. Fähigkeiten bevorzugt aus dieser Liste, sonst ein einzelnes treffendes Wort: " +
+        (skills.sortedByDescending { it.level * 100 + it.xp }.take(6).map { it.skill } + Skills.trees.getValue("velthar").map { it.name } + listOf("Heimlichkeit", "Kraft", "Geschick", "Wahrnehmung")).distinctBy { it.lowercase() }.joinToString() + ". Steht im ZUSTAND eine WÜRFELPROBE, gilt ihr Ausgang."
+}

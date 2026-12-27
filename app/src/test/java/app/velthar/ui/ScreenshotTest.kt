@@ -633,6 +633,16 @@ class ScreenshotTest {
     }
 
     // The painted scene over a story: place, hour and weather come from the story itself.
+    @Test fun storyDice() = screen("21b_story_dice", { vm -> PlayScreen(vm, "s2") {} }) { vm -> diced(vm) }
+    @Test fun storyDiceLight() = screen("21c_story_dice_light", { vm -> PlayScreen(vm, "s2") {} }, "light") { vm -> diced(vm) }
+    private fun diced(vm: AppViewModel) { vm.updateSettings { it.copy(sceneBanner = false) }; vm.updateProfile { it.copy(skills = listOf(app.velthar.data.SkillProgress("Diplomatie", "velthar", 9, 4), app.velthar.data.SkillProgress("Klingenkampf", "velthar", 2))) }
+        fun you(t: String, s: String, d: Int, b: Int, n: Int) = app.velthar.data.ChatMessage("user", t, time = 0, roll = app.velthar.data.Roll(s, d, b, n))
+        fun told(t: String) = app.velthar.data.ChatMessage("assistant", t, time = 0)
+        vm.createStory(app.velthar.data.Story(id = "s2", title = "Die Brücke von Rabenfurt", messages = listOf(told("Die Brückenwache verschränkt die Arme. „Zoll ist Zoll.“"), you("Ich nenne ihn beim Namen seiner Mutter und lächle.", "Diplomatie", 11, 3, 12), told("Der Mann blinzelt. „Woher kennst du Hedda?“ Die Hellebarde sinkt eine Handbreit."),
+            you("Ich schlüpfe unter der Schranke durch.", "Heimlichkeit", 1, 0, 12), told("Dein Mantel bleibt am Haken hängen, die Schranke kippt, und sechs Gänse schreien Alarm. Hinter dir klirrt Stahl.")),
+            options = listOf("[Klingenkampf schwer] Ich ziehe blank und halte die Brückenmitte.", "[Diplomatie leicht] Ich schiebe alles auf die Gänse.", "Ich hebe die Hände und frage, was sie wollen."))) }
+    @Test fun aRiskyChoiceIsRolledOnce() { val vm = vm(); vm.createStory(app.velthar.data.Story(id = "r", title = "R", messages = listOf(app.velthar.data.ChatMessage("assistant", "Los.")))); vm.storyAction("r", "Ich springe.", charge = false, check = app.velthar.game.Checks.Check("Kraft", app.velthar.game.Checks.Hard.MEDIUM))
+        val r = vm.story("r")!!.messages.last().roll!!; assertEquals("Kraft", r.skill); assertTrue(r.die in 1..20); vm.retryStory("r"); assertEquals(r, vm.story("r")!!.messages.last { it.role == "user" }.roll) }
     private fun played(name: String, place: String, time: String, weather: String, world: String = "velthar") = screen(name, { vm -> PlayScreen(vm, "sc") {} }) { vm ->
         settle(vm, world)
         vm.createStory(app.velthar.data.Story(id = "sc", title = "Pims großer Tausch", worldId = world, companionIds = vm.profile.characters.takeLast(3).map { it.id }, lastPlayed = System.currentTimeMillis(),

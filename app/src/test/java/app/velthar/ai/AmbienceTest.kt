@@ -19,9 +19,9 @@ class AmbienceTest {
 
     @Test fun everyLayerIsCleanAndNeitherLoudNorLost() {
         val layers = mapOf("wind" to Scape(wind = 1f), "rain" to Scape(rain = 1f), "rain inside" to Scape(rain = 1f, inside = true), "voices" to Scape(voices = 1f), "fire" to Scape(fire = 1f),
-            "water" to Scape(water = 1f), "birds" to Scape(birds = 1f), "crickets" to Scape(crickets = 1f), "hum" to Scape(hum = 1f))
+            "water" to Scape(water = 1f), "birds" to Scape(birds = 1f), "crickets" to Scape(crickets = 1f), "hum" to Scape(hum = 1f), "bustle" to Scape(bustle = 1f))
         layers.forEach { (n, s) -> val x = hear(s); assertTrue("$n has NaN", x.none { it.isNaN() }); val l = loud(x); println("ambience $n ${"%.4f".format(l)} peak ${"%.2f".format(x.maxOf { abs(it) })}")
-            assertTrue("$n too quiet: $l", l > 0.003); assertTrue("$n too loud: $l", l < 0.16); assertTrue("$n clips", x.all { abs(it) < 0.8f }) }
+            assertTrue("$n too quiet: $l", l > 0.002); assertTrue("$n too loud: $l", l < 0.16); assertTrue("$n clips", x.all { abs(it) < 0.8f }) }
     }
     @Test fun itGlidesInAndFallsSilent() {
         val a = AmbienceSynth(rate); a.set(Scape(wind = 1f, rain = 1f, voices = 1f)); val buf = FloatArray(rate / 50); a.render(buf); assertTrue(buf.all { abs(it) < 0.05f })
@@ -30,20 +30,27 @@ class AmbienceTest {
     @Test fun stepsAreHeardAndEveryFloorAnswersDifferently() {
         Floor.entries.forEach { f -> (0..3).forEach { k -> val x = AmbienceSynth.footfall(f, k, rate); assertTrue("$f", x.maxOf { abs(it) } in 0.05f..1.2f); assertTrue(abs(x.last()) < 0.01f) } }
         assertEquals(4, Floor.entries.map { AmbienceSynth.footfall(it, 0, rate).toList() }.distinct().size)
-        assertTrue(loud(hear(Scape(), walk = true)) > 0.004); assertEquals(0.0, loud(hear(Scape())), 1e-6)
+        assertTrue(loud(hear(Scape(), walk = true)) > 0.002); assertEquals(0.0, loud(hear(Scape())), 1e-6)
     }
     @Test fun thePlaceDecidesWhatYouHear() {
         val day = Climate.CLEAR; val snow = Climate(cover = 0.9f, flakes = 0.5f); val rain = Climate(rain = 0.8f)
         val town = scapeOf(null, "velthar", day, 0f, 8); assertTrue(town.birds > 0 && town.crickets == 0f && town.voices > 0.2f && town.floor == Floor.STONE)
         val late = scapeOf(Room.WOODS, "velthar", day, 1f, 1); assertTrue(late.crickets > 0 && late.birds == 0f && late.floor == Floor.GRASS)
         val white = scapeOf(null, "velthar", snow, 0f, 3); assertTrue(white.birds == 0f && white.floor == Floor.SNOW)
-        val inn = scapeOf(Room.TAVERN, "velthar", rain, 1f, 4); assertTrue(inn.inside && inn.fire > 0 && inn.voices >= 0.6f && inn.rain > 0 && inn.floor == Floor.WOOD && inn.birds == 0f)
+        val inn = scapeOf(Room.TAVERN, "velthar", rain, 1f, 4); assertTrue(inn.inside && inn.fire > 0 && inn.voices >= 0.6f && inn.bustle > 0 && inn.rain > 0 && inn.floor == Floor.WOOD && inn.birds == 0f)
         assertEquals(0f, scapeOf(Room.LIBRARY, "velthar", day, 0f, 6).voices); assertTrue(scapeOf(Room.WATERSIDE, "velthar", day, 0f, 0).water > 0.5f)
     }
-    /** For listening: set VELTHAR_HEAR to a folder. */
+    /** A town must not sound like a haunted house: hardly anything deep, and no wind to speak of. */
+    @Test fun aTownIsBrightAndLively() {
+        listOf(null, Room.MARKET, Room.TAVERN).forEach { r -> val s = scapeOf(r, "velthar", Climate(cover = 0.9f, flakes = 0.6f), 0f, 6); assertTrue(s.wind <= 0.1f && s.bustle > 0.5f && s.voices > 0.4f)
+            val x = hear(s, 10); var low = 0.0; var deep = 0.0; var all = 0.0; x.forEach { v -> low += (v - low) * 0.034; deep += low * low; all += v * v }        // below about 120 Hz
+            println("ambience deep $r ${"%.3f".format(deep / all)}"); assertTrue("$r rumbles: ${deep / all}", deep / all < 0.12) }
+    }
+    /** For listening: set VELTHAR_HEAR to a folder. With the music that plays there in the app. */
     @Test fun recordForTheEar() {
-        val dir = System.getenv("VELTHAR_HEAR") ?: return
-        mapOf("markt" to scapeOf(Room.MARKET, "velthar", Climate.CLEAR, 0f, 7), "taverne" to scapeOf(Room.TAVERN, "velthar", Climate(rain = 0.8f), 1f, 6), "wald" to scapeOf(Room.WOODS, "velthar", Climate.CLEAR, 1f, 1), "schnee" to scapeOf(null, "velthar", Climate(cover = 0.9f, flakes = 0.6f), 0f, 5))
-            .forEach { (n, s) -> val x = hear(s, 12, walk = true); val b = java.nio.ByteBuffer.allocate(x.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN); x.forEach { b.putShort((it * 32000).toInt().toShort()) }; java.io.File(dir, "$n.raw").writeBytes(b.array()) }
+        val dir = System.getenv("VELTHAR_HEAR") ?: return; val snow = Climate(cover = 0.9f, flakes = 0.6f)
+        listOf(Triple("strasse", scapeOf(null, "velthar", snow, 0f, 6), Mood.CALM), Triple("markt", scapeOf(Room.MARKET, "velthar", Climate.CLEAR, 0f, 7), Mood.CALM), Triple("taverne", scapeOf(Room.TAVERN, "velthar", snow, 1f, 6), Mood.TAVERN)).forEach { (n, s, m) ->
+            val x = hear(s, 14, walk = true); val music = MusicSynth(rate); music.setMood(m); val b = FloatArray(rate / 10); val y = FloatArray(x.size); var i = 0; repeat(30) { music.render(b) }; while (i < y.size) { music.render(b); b.copyInto(y, i, 0, minOf(b.size, y.size - i)); i += b.size }
+            for ((k, mix) in listOf("" to 0f, "_musik" to 0.6f)) { val o = java.nio.ByteBuffer.allocate(x.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN); x.indices.forEach { o.putShort(((x[it] + y[it] * mix).coerceIn(-1f, 1f) * 32000).toInt().toShort()) }; java.io.File(dir, "$n$k.raw").writeBytes(o.array()) } }
     }
 }

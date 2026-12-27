@@ -487,6 +487,8 @@ internal fun SkinList(vm: AppViewModel) {
 internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: () -> Unit, room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, sheet: Boolean, onSheet: (Boolean) -> Unit,
     onThing: (String) -> Unit, onFigure: (Figure) -> Unit, more: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    // An inn plays its own tune.
+    if (room == Room.TAVERN) DisposableEffect(vm.data.settings.music) { vm.scoreScene("menu", app.velthar.ai.Mood.TAVERN); onDispose { vm.scoreScene("menu", vm.menuMood()) } }
     Box(Modifier.fillMaxSize()) {
         app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure)
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {

@@ -15,7 +15,9 @@ enum class Floor { STONE, SNOW, WOOD, GRASS }
 /** What there is to hear at a place, each from 0 (nothing) to 1. */
 data class Scape(
     val wind: Float = 0f, val rain: Float = 0f, val voices: Float = 0f, val fire: Float = 0f, val water: Float = 0f,
-    val birds: Float = 0f, val crickets: Float = 0f, val hum: Float = 0f, val inside: Boolean = false, val floor: Floor = Floor.STONE,
+    val birds: Float = 0f, val crickets: Float = 0f, val hum: Float = 0f,
+    /** A town at work: hammer, hooves, a shop door, somebody laughing. */
+    val bustle: Float = 0f, val inside: Boolean = false, val floor: Floor = Floor.STONE,
 )
 
 /**
@@ -25,38 +27,44 @@ data class Scape(
 class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
     private val rnd = Random(seed)
     @Volatile private var want = Scape()
-    private val now = FloatArray(8)
+    private val now = FloatArray(9)
     private var t = 0L
     private var windLow = 0.0; private var windLow2 = 0.0; private var rainLow = 0.0; private var rainDull = 0.0; private var waterLow = 0.0; private var waterLow2 = 0.0; private var rumble = 0.0
     private var drop = 0.0; private var dropFreq = 0.0; private var dropPhase = 0.0
     private var crackle = 0.0; private var crackleLow = 0.0
     private var chirp = -1.0; private var chirpFrom = 0.0; private var chirpTo = 0.0; private var chirpPhase = 0.0; private var chirpsLeft = 0; private var pause = 0.6
-    /** People talking somewhere: each has a pitch, a throat (two resonances) and a rhythm of syllables. */
+    /** People chatting somewhere: light, breathy voices that rise and fall in phrases and stop for breath, never one long low note. */
     private inner class Mouth(val pitch: Double, val pace: Double) {
-        var phase = 0.0; var beat = rnd.nextDouble(); var loud = 0.0; var aim = 0.0; var f1 = 500.0; var f2 = 1400.0
-        val a = DoubleArray(2); val b = DoubleArray(2); var bend = 1.0
+        var phase = 0.0; var beat = rnd.nextDouble(); var loud = 0.0; var aim = 0.0; var f1 = 500.0; var f2 = 1600.0; var left = rnd.nextInt(8); var rest = 0; var tune = 1.0; var glide = 1.0
+        val a = DoubleArray(2); val b = DoubleArray(2)
         fun next(): Double {
             beat += pace / rate
-            if (beat >= 1) { beat = 0.0; aim = if (rnd.nextInt(5) == 0) 0.0 else 0.4 + 0.6 * rnd.nextDouble(); f1 = 320 + 430 * rnd.nextDouble(); f2 = 950 + 1100 * rnd.nextDouble(); bend = 0.9 + 0.25 * rnd.nextDouble() }
-            loud += (aim * sin(PI * beat) - loud) * 0.004
-            phase += pitch * bend / rate; if (phase >= 1) phase -= 1
-            val throat = (1 - 2 * phase) * 0.5 + (rnd.nextDouble() - 0.5) * 0.12
-            return (ring(a, throat, f1) + 0.55 * ring(b, throat, f2)) * loud
+            if (beat >= 1) {
+                beat = 0.0
+                if (rest > 0) { rest--; aim = 0.0; if (rest == 0) { left = 4 + rnd.nextInt(8); tune = 1.12 + 0.12 * rnd.nextDouble() } }
+                else if (--left <= 0) { rest = 3 + rnd.nextInt(9); aim = 0.0 }
+                else { aim = 0.45 + 0.55 * rnd.nextDouble(); f1 = 380 + 420 * rnd.nextDouble(); f2 = 1300 + 1200 * rnd.nextDouble(); tune = (tune * 0.965).coerceAtLeast(0.88) * (0.95 + 0.1 * rnd.nextDouble()); if (left == 1 && rnd.nextInt(3) == 0) tune *= 1.25 }
+            }
+            loud += (aim * sin(PI * beat) - loud) * 0.012; glide += (tune - glide) * 0.0009
+            phase += pitch * glide / rate; if (phase >= 1) phase -= 1
+            val throat = (sin(2 * PI * phase) + 0.5 * sin(4 * PI * phase) + 0.3 * sin(6 * PI * phase) + 0.2 * sin(10 * PI * phase)) * 0.3 + (rnd.nextDouble() - 0.5) * 0.7
+            return (0.6 * ring(a, throat, f1) + ring(b, throat, f2)) * loud
         }
-        private fun ring(s: DoubleArray, x: Double, f: Double): Double { val w = 2 * sin(PI * f / rate); s[0] += w * s[1]; val high = x - s[0] - 0.22 * s[1]; s[1] += w * high; return s[1] * 0.22 }
+        private fun ring(s: DoubleArray, x: Double, f: Double): Double { val w = 2 * sin(PI * f / rate); s[0] += w * s[1]; val high = x - s[0] - 0.3 * s[1]; s[1] += w * high; return s[1] * 0.3 }
     }
-    private val mouths = listOf(98.0 to 3.6, 124.0 to 4.4, 187.0 to 4.9, 214.0 to 4.1, 151.0 to 5.3).map { (p, v) -> Mouth(p, v) }
+    private val mouths = listOf(168.0 to 5.6, 232.0 to 6.3, 205.0 to 5.9, 262.0 to 6.8, 149.0 to 5.2, 288.0 to 6.1, 190.0 to 6.6).map { (p, v) -> Mouth(p, v) }
+    private var nextLife = 1.4
     private class Step(val sound: FloatArray, val gain: Float) { var at = 0 }
     private val steps = ArrayList<Step>()
 
     fun set(s: Scape) { want = s }
     fun fadeOut() { want = Scape(inside = want.inside, floor = want.floor) }
-    val silent get() = now.all { it < 0.004f } && synchronized(steps) { steps.isEmpty() } && want.run { wind + rain + voices + fire + water + birds + crickets + hum } == 0f
+    val silent get() = now.all { it < 0.004f } && synchronized(steps) { steps.isEmpty() } && want.run { wind + rain + voices + fire + water + birds + crickets + hum + bustle } == 0f
     /** A foot comes down. */
-    fun step(run: Boolean) { val s = Step(footfall(want.floor, rnd.nextInt(4), rate), if (run) 0.5f else 0.34f); synchronized(steps) { if (steps.size < 4) steps += s } }
+    fun step(run: Boolean) { val s = Step(footfall(want.floor, rnd.nextInt(4), rate), if (run) 0.3f else 0.2f); synchronized(steps) { if (steps.size < 6) steps += s } }
 
     fun render(buf: FloatArray) {
-        val w = want; val aim = floatArrayOf(w.wind, w.rain, w.voices, w.fire, w.water, w.birds, w.crickets, w.hum)
+        val w = want; val aim = floatArrayOf(w.wind, w.rain, w.voices, w.fire, w.water, w.birds, w.crickets, w.hum, w.bustle)
         val walls = if (w.inside) 1 else 0
         for (i in buf.indices) {
             if (i % 32 == 0) for (k in now.indices) now[k] += (aim[k] - now[k]) * 0.0022f
@@ -65,8 +73,9 @@ class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
             var v = 0.0
             if (now[0] > 0.002f) {
                 val gust = 0.55 + 0.3 * sin(2 * PI * 0.071 * s) + 0.15 * sin(2 * PI * 0.193 * s + 1)
-                windLow += (noise - windLow) * (0.018 + 0.03 * gust); windLow2 += (windLow - windLow2) * 0.06
-                v += windLow2 * gust * now[0] * if (walls == 1) 0.9 else 2.1
+                windLow += (noise - windLow) * (0.018 + 0.03 * gust); windLow2 += (windLow - windLow2) * 0.02
+                // The deep part is what howls: only the airy rest is left.
+                v += (windLow - windLow2) * gust * now[0] * if (walls == 1) 0.25 else 0.8
             }
             if (now[1] > 0.002f) {
                 rainLow += (noise - rainLow) * 0.35; rainDull += (noise - rainDull) * 0.05
@@ -74,9 +83,9 @@ class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
                 if (rnd.nextDouble() < 26.0 * now[1] / rate) { drop = 0.5 + rnd.nextDouble() * 0.5; dropFreq = 900 + rnd.nextDouble() * 1900 }
                 drop *= 1 - 95.0 / rate; dropPhase += dropFreq / rate; v += sin(2 * PI * dropPhase) * drop * drop * 0.05 * now[1]
             }
-            if (now[2] > 0.002f) { var people = 0.0; for (m in mouths) people += m.next(); v += people * 0.34 * now[2] }
+            if (now[2] > 0.002f) { var people = 0.0; for (m in mouths) people += m.next(); v += people * 0.42 * now[2] }
             if (now[3] > 0.002f) {
-                rumble += (noise - rumble) * 0.012; v += rumble * 0.5 * now[3]
+                rumble += (noise - rumble) * 0.012; v += rumble * 0.12 * now[3]
                 if (rnd.nextDouble() < 9.0 / rate) crackle = 0.25 + rnd.nextDouble() * rnd.nextDouble()
                 crackle *= 1 - 420.0 / rate; crackleLow += (noise * crackle - crackleLow) * 0.5; v += crackleLow * 0.5 * now[3]
             }
@@ -97,6 +106,10 @@ class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
                 val beat = (s * (1.15 + k * 0.27) + k * 0.4) % 1.0; if (beat < 0.32) v += sin(2 * PI * (4150.0 + k * 340) * s) * (0.5 - 0.5 * sin(2 * PI * 34 * s)) * sin(PI * beat / 0.32) * 0.028 * now[6]
             }
             if (now[7] > 0.002f) v += (sin(2 * PI * 50 * s) + 0.5 * sin(2 * PI * 100.4 * s) + 0.22 * sin(2 * PI * 150.9 * s) * (0.6 + 0.4 * sin(2 * PI * 0.23 * s))) * 0.05 * now[7]
+            if (now[8] > 0.05f) {
+                nextLife -= 1.0 / rate
+                if (nextLife <= 0) { nextLife = 1.6 + rnd.nextDouble() * 3.6; val what = if (w.inside) Life.LAUGH else Life.entries[rnd.nextInt(Life.entries.size)]; synchronized(steps) { if (steps.size < 6) steps += Step(sound(what, rnd.nextInt(3), rate), now[8] * (0.55f + 0.45f * rnd.nextFloat())) } }
+            }
             buf[i] = v.toFloat()
         }
         synchronized(steps) {
@@ -106,19 +119,37 @@ class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
         for (i in buf.indices) buf[i] = tanh(buf[i] * 1.5f) * 0.8f
     }
 
+    private enum class Life { HAMMER, HOOVES, SHOP, LAUGH }
+
     companion object {
+        private val life = java.util.concurrent.ConcurrentHashMap<Int, FloatArray>()
+        /** A moment of town life some houses away; three of each. */
+        private fun sound(l: Life, which: Int, rate: Int): FloatArray = life.getOrPut((rate * 4 + l.ordinal) * 4 + which) {
+            val r = Random(l.ordinal * 17 + which + 3); val out = DoubleArray((rate * if (l == Life.HOOVES) 2.4 else 1.5).toInt())
+            fun ping(at: Double, f: Double, gain: Double, decay: Double, parts: List<Pair<Double, Double>>) { val from = (at * rate).toInt(); for (i in from until out.size) { val s = (i - from).toDouble() / rate; if (s * decay > 9) break; for ((k, g) in parts) out[i] += sin(2 * PI * f * k * s) * exp(-s * decay * (0.6 + 0.4 * k)) * g * gain * minOf(1.0, s * 900) } }
+            when (l) {
+                Life.HAMMER -> { val f = 1180.0 + which * 90; for (k in 0..2 + which % 2) ping(k * 0.34 + r.nextDouble() * 0.02, f, if (k % 2 == 0) 0.075 else 0.045, 11.0, listOf(1.0 to 1.0, 2.41 to 0.6, 3.9 to 0.3)) }
+                Life.HOOVES -> { var at = 0.05; var k = 0; while (at < 2.1) { ping(at, if (k % 2 == 0) 640.0 else 520.0, 0.11 * sin(PI * at / 2.2), 55.0, listOf(1.0 to 1.0, 1.7 to 0.5)); at += if (k % 2 == 0) 0.16 else 0.2; k++ } }
+                Life.SHOP -> for (k in 0..3) ping(k * 0.11 + r.nextDouble() * 0.03, 2093.0 * listOf(1.0, 1.26, 1.5, 1.26)[k], 0.032, 7.0, listOf(1.0 to 1.0, 2.0 to 0.2))
+                Life.LAUGH -> { val p = 230.0 + which * 45; var a0 = 0.0; var a1 = 0.0; var ph = 0.0
+                    for (i in out.indices) { val s = i.toDouble() / rate; val k = (s / 0.17).toInt(); if (k > 4) break; val q = (s % 0.17) / 0.17; ph += p * (1.25 - 0.06 * k) / rate
+                        val x = (sin(2 * PI * ph) + 0.6 * sin(4 * PI * ph) + 0.4 * sin(6 * PI * ph)) * 0.35 + (r.nextDouble() - 0.5) * 0.5; val w = 2 * sin(PI * 820 / rate); a0 += w * a1; a1 += w * (x - a0 - 0.35 * a1); out[i] = a1 * sin(PI * minOf(1.0, q / 0.65)) * (1 - 0.15 * k) * 0.06 } }
+            }
+            val d = (0.09 * rate).toInt(); for (i in d until out.size) out[i] += out[i - d] * 0.25      // the houses answer
+            FloatArray(out.size) { (out[it] * 2.2 * minOf(1.0, (out.size - 1 - it) / 400.0)).toFloat() }
+        }
         private val feet = java.util.concurrent.ConcurrentHashMap<Int, FloatArray>()
         /** One step on [floor]; four of each, so that a walk does not sound like a machine. */
         fun footfall(floor: Floor, which: Int, rate: Int = 22_050): FloatArray = feet.getOrPut((rate * 4 + floor.ordinal) * 4 + which) {
             val r = Random(floor.ordinal * 31 + which); val out = FloatArray((rate * if (floor == Floor.SNOW) 0.2 else 0.13).toInt()); var low = 0.0; var lower = 0.0
-            val cut = when (floor) { Floor.STONE -> 0.30; Floor.SNOW -> 0.22; Floor.WOOD -> 0.13; Floor.GRASS -> 0.16 } * (0.9 + 0.2 * r.nextDouble()); val thud = (if (floor == Floor.WOOD) 118.0 else 82.0) * (0.92 + 0.16 * r.nextDouble())
+            val cut = when (floor) { Floor.STONE -> 0.30; Floor.SNOW -> 0.22; Floor.WOOD -> 0.13; Floor.GRASS -> 0.16 } * (0.9 + 0.2 * r.nextDouble()); val thud = (if (floor == Floor.WOOD) 172.0 else 140.0) * (0.92 + 0.16 * r.nextDouble())
             for (i in out.indices) {
                 val s = i.toDouble() / rate; val p = i.toDouble() / out.size
                 // Snow gives way grain by grain instead of answering with a click.
                 val x = if (floor == Floor.SNOW) (if (r.nextInt(5) == 0) r.nextDouble() * 4 - 2 else 0.0) else r.nextDouble() * 2 - 1
                 low += (x - low) * cut; lower += (low - lower) * 0.03
                 val shape = when (floor) { Floor.SNOW -> sin(PI * p); Floor.GRASS -> sin(PI * p) * 0.6; else -> exp(-s * 48) }
-                val body = when (floor) { Floor.WOOD -> 0.75; Floor.STONE -> 0.4; else -> 0.16 }
+                val body = when (floor) { Floor.WOOD -> 0.34; Floor.STONE -> 0.12; else -> 0.03 }
                 out[i] = (((low - lower) * shape * 0.9 + sin(2 * PI * thud * s) * exp(-s * 34) * body) * minOf(1.0, i / 24.0) * minOf(1.0, (out.size - 1 - i) / 60.0)).toFloat()
             }
             out

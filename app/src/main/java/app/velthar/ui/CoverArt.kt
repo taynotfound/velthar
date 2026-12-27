@@ -31,10 +31,10 @@ private val VIEWS: Map<String, Triple<Room, Float, Weather>> = mapOf(
     "maskenball" to Triple(Room.HALL, 1f, Weather.CLEAR), "frost" to Triple(Room.WOODS, 0.3f, Weather.SNOW), "jahrmarkt" to Triple(Room.MARKET, 1f, Weather.CLEAR),
     "lehrjahre" to Triple(Room.WORKSHOP, 0.4f, Weather.CLEAR), "hafen" to Triple(Room.WATERSIDE, 0.5f, Weather.CLEAR), "abend" to Triple(Room.CHAMBER, 1f, Weather.CLEAR),
     "pim" to Triple(Room.WOODS, 0f, Weather.CLEAR), "carmesin" to Triple(Room.STAGE, 1f, Weather.CLEAR), "atmendes_haus" to Triple(Room.HALL, 1f, Weather.STORM),
-    "stille_glocke" to Triple(Room.TEMPLE, 0.6f, Weather.CLEAR), "unterwurzel" to Triple(Room.BUNKER, 1f, Weather.CLEAR), "brief" to Triple(Room.CHAMBER, 0f, Weather.CLEAR),
+    "stille_glocke" to Triple(Room.TEMPLE, 0.6f, Weather.CLEAR), "unterwurzel" to Triple(Room.CAVE, 1f, Weather.CLEAR), "brief" to Triple(Room.CHAMBER, 0f, Weather.CLEAR),
     "verlobung" to Triple(Room.GARDEN, 0.4f, Weather.CLEAR), "schatten" to Triple(Room.PLAZA, 0.9f, Weather.CLEAR), "wettkochen" to Triple(Room.BAKERY, 0f, Weather.CLEAR),
     "bruecke" to Triple(Room.WATERSIDE, 0.9f, Weather.FOG), "glasheide" to Triple(Room.LOOKOUT, 0.4f, Weather.CLEAR), "markttag" to Triple(Room.MARKET, 0f, Weather.CLEAR),
-    "spaeti" to Triple(Room.SHOP, 1f, Weather.CLEAR), "mitbewohner" to Triple(Room.CHAMBER, 0.6f, Weather.CLEAR), "wasser" to Triple(Room.RUINS, 0f, Weather.CLEAR),
+    "spaeti" to Triple(Room.SHOP, 1f, Weather.CLEAR), "mitbewohner" to Triple(Room.CHAMBER, 0.6f, Weather.CLEAR), "wasser" to Triple(Room.DESERT, 0f, Weather.CLEAR),
     "karawane" to Triple(Room.CAMP, 0.7f, Weather.CLEAR), "wahrheit" to Triple(Room.COUNCIL, 0f, Weather.CLEAR), "sonntag" to Triple(Room.PLAZA, 0f, Weather.CLEAR),
     "kueche" to Triple(Room.BAKERY, 0.5f, Weather.CLEAR), "liedmark" to Triple(Room.THEATRE, 0.6f, Weather.CLEAR), "gaesteliste" to Triple(Room.GATEWAY, 1f, Weather.RAIN),
     "jacke" to Triple(Room.TAVERN, 0.8f, Weather.CLEAR), "karaoke" to Triple(Room.THEATRE, 1f, Weather.CLEAR))

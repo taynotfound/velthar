@@ -59,6 +59,7 @@ import kotlin.random.Random
 enum class Room {
     HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER, COUNCIL,
     MARKET, WOODS, WATERSIDE, GARDEN, GATEWAY, PLAZA, CAMP, RUINS, STAGE, LOOKOUT,
+    CAVE, SHIP, DESERT, PASS,   // only adventures lead here
 }
 
 /** The inside that belongs to a place: by what it is, and failing that by the model it is built from. */
@@ -532,6 +533,8 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
     fun open(horizon: Float, hills: Boolean = true) {
         fl = h * horizon; dim = 1.0f
         d.drawRect(Brush.verticalGradient(listOf(lerp(sky, Color(0xFF3F7FC4), 0.35f * (1f - t)), sky, lerp(sky, Color(0xFFFFE2B4), 0.7f * (1f - t))), endY = fl), size = Size(w, fl))
+        val dusk = ((4f * t * (1f - t)) - 0.35f).coerceAtLeast(0f) / 0.65f   // when the sun goes the sky burns: violet above, rose, then gold
+        if (dusk > 0f) d.drawRect(Brush.verticalGradient(0f to Color(0xFF3F3A7A).copy(alpha = 0.75f * dusk), 0.45f to Color(0xFFB0567F).copy(alpha = 0.72f * dusk), 0.8f to Color(0xFFF58A5A).copy(alpha = 0.85f * dusk), 1f to Color(0xFFFFCB78).copy(alpha = 0.9f * dusk), endY = fl), size = Size(w, fl))
         stars(0f, 0f, w, fl * 0.8f, 46)
         val sun = Offset(w * 0.84f, u * 1.5f)
         d.drawCircle(Brush.radialGradient(listOf((if (t < 0.5f) Color(0xFFFFF0B8) else Color(0xFFBFD0FF)).copy(alpha = 0.55f), Color.Transparent), sun, u * 3.2f), u * 3.2f, sun)
@@ -559,6 +562,101 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
         val rnd = Random(seed + 9)
         repeat(46) { val y = fl + rnd.nextFloat() * (h - fl); val k = 0.5f + (y - fl) / (h - fl); oval(rnd.nextFloat() * w, y, u * 0.5f * k, u * 0.2f * k, sh(land.path, 0.1f)) }
     }
+    /** The same scene under other colours: sand, or snow. */
+    private fun under(l: Land, white: Boolean, horizon: Float) { fl = h * horizon; dim = 1f; Scene(d, t, clock, seed, l, white).open(horizon, hills = false) }
+
+    /** Rock that hangs down or stands up: ragged, lit on one side. [up]: from the floor. */
+    private fun spike(x: Float, base: Float, half: Float, long: Float, rock: Color, up: Boolean) { val s = if (up) -1f else 1f
+        d.drawPath(Path().apply { moveTo(x - half, base); quadraticTo(x - half * 0.35f, base + s * long * 0.35f, x + half * 0.05f, base + s * long); quadraticTo(x + half * 0.3f, base + s * long * 0.4f, x + half, base); close() }, across(rock, x - half, x + half))
+        for (q in listOf(0.16f, 0.34f)) line(x - half * (0.72f - q), base + s * long * q, x + half * (0.62f - q), base + s * long * (q + 0.04f), u * 0.03f, sh(rock, 0.25f)) }
+    /** Crystals that glow by themselves. */
+    private fun crystals(x: Float, by: Float, k: Float, color: Color) { val o = Offset(x, by - k * 0.5f); val beat = 0.85f + 0.15f * sin(clock * 1.1f + x)
+        d.drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.5f * beat), Color.Transparent), o, k * 2.6f), k * 2.6f, o)
+        for ((dx, tall, lean) in listOf(Triple(-0.42f, 0.7f, -0.28f), Triple(0.4f, 0.82f, 0.24f), Triple(0f, 1.3f, 0.02f))) { val bx = x + dx * k; val hw = k * 0.19f; val tx = bx + lean * k; val ty = by - tall * k
+            val left = Path().apply { moveTo(bx - hw, by); lineTo(tx - hw, ty + k * 0.24f); lineTo(tx, ty); lineTo(tx, by); close() }; val right = Path().apply { moveTo(tx, by); lineTo(tx, ty); lineTo(tx + hw, ty + k * 0.24f); lineTo(bx + hw, by); close() }
+            d.drawPath(left, lerp(color, Color.White, 0.42f)); d.drawPath(right, lerp(color, Color(0xFF101830), 0.22f)); d.drawLine(Color.White.copy(alpha = 0.7f * beat), Offset(tx, ty), Offset(tx, by), u * 0.025f) } }
+
+    /** Deep under the hill: a hall of stone, a still pool, crystals for light. */
+    fun cave() {
+        fl = h * 0.66f; dim = 0.35f; val rock = Color(0xFF4C5068); val rnd = Random(seed + 21); val glow = listOf(Color(0xFF58D6E8), Color(0xFFB183F2), Color(0xFF6FE0A4))[Math.floorMod(seed, 3)]; val other = listOf(Color(0xFFB183F2), Color(0xFF58D6E8), Color(0xFFFFC66B))[Math.floorMod(seed, 3)]
+        d.drawRect(Brush.verticalGradient(listOf(Color(0xFF12131F), Color(0xFF262A40), Color(0xFF191B2A)))); val eye = Offset(w * 0.52f, fl - u * 1.6f)
+        d.drawRect(Brush.radialGradient(listOf(lerp(glow, Color.White, 0.25f).copy(alpha = 0.42f), glow.copy(alpha = 0.14f), Color.Transparent), eye, w * 0.42f))
+        for (range in 0..2) { val col = lerp(Color(0xFF39405C), rock, range / 2.4f); val gap = w * (0.16f + range * 0.11f)   // walls that draw back towards the light
+            for (side in listOf(-1f, 1f)) d.drawPath(Path().apply { val ex = if (side < 0) 0f else w; moveTo(ex, 0f); val x0 = w * 0.52f + side * gap; lineTo(x0 + side * u * 0.5f, 0f); var y = 0f; while (y < fl + u * 0.3f) { lineTo(x0 + side * u * (rnd.nextFloat() * 1.1f - 0.2f), y); y += u * 0.7f }; lineTo(x0 + side * u * 0.2f, fl + u * 0.4f); lineTo(ex, fl + u * 0.4f); close() },
+                Brush.horizontalGradient(if (side < 0) listOf(c(sh(col, 0.42f)), c(li(col, 0.06f))) else listOf(c(li(col, 0.06f)), c(sh(col, 0.42f))), if (side < 0) 0f else w * 0.52f + gap, if (side < 0) w * 0.52f - gap else w)) }
+        d.drawRect(Brush.verticalGradient(listOf(c(lerp(rock, glow, 0.16f)), c(sh(rock, 0.2f)), c(sh(rock, 0.5f))), fl, h), Offset(0f, fl), Size(w, h - fl))
+        repeat(26) { val q = rnd.nextFloat(); val y = fl + (h - fl) * q; oval(rnd.nextFloat() * w, y, u * (0.4f + q), u * (0.1f + q * 0.16f), if (it % 2 == 0) sh(rock, 0.34f) else li(rock, 0.05f)) }
+        // The pool holds the light of the hall; now and then a drop falls into it.
+        val px = w * 0.52f; val py = fl + u * 0.75f; d.drawOval(Brush.radialGradient(listOf(lerp(glow, Color.White, 0.35f).copy(alpha = 0.85f), lerp(glow, Color(0xFF14304A), 0.6f), Color(0xFF14233A)), Offset(px, py), w * 0.2f), Offset(px - w * 0.19f, py - u * 0.5f), Size(w * 0.38f, u))
+        val p = (clock * 0.45f) % 1f; d.drawOval(Color.White.copy(alpha = (1f - p) * 0.5f), Offset(px - u * 1.7f * p, py - u * 0.36f * p), Size(u * 3.4f * p, u * 0.72f * p), style = Stroke(u * 0.03f)); if (p > 0.8f) d.drawLine(Color.White.copy(alpha = 0.6f), Offset(px, py * (p - 0.8f) * 5f), Offset(px, py * (p - 0.8f) * 5f + u * 0.2f), u * 0.03f)
+        for (i in 0..13) { val x = w * (i + rnd.nextFloat() * 0.8f) / 14f; val near = i % 3 == 0; spike(x, -u * 0.1f, u * (if (near) 0.42f else 0.26f), u * ((if (near) 1.5f else 0.8f) + rnd.nextFloat() * 1.3f), if (near) sh(rock, 0.22f) else rock, up = false) }
+        crystals(w * 0.2f, fl + u * 0.45f, u * 1.05f, glow); crystals(w * 0.82f, fl + u * 0.8f, u * 1.3f, other); crystals(w * 0.7f, fl + u * 0.15f, u * 0.6f, glow)
+        for ((x, k) in listOf(0.05f to 1.5f, 0.3f to 0.8f, 0.94f to 1.9f)) spike(w * x, fl + u * (0.5f + k * 0.5f), u * 0.5f * k, u * 1.5f * k, sh(rock, 0.12f), up = true)
+        for (i in 0..3) { val x = w * (0.36f + i * 0.022f); val y = fl + u * (1.9f + (i % 2) * 0.2f); val r = u * (0.16f + (i % 3) * 0.05f); line(x, y, x, y - r * 1.8f, r * 0.4f, LINEN); d.drawArc(lerp(other, Color.White, 0.15f), 180f, 180f, true, Offset(x - r, y - r * 2.7f), Size(r * 2, r * 1.9f)); d.drawCircle(Brush.radialGradient(listOf(other.copy(alpha = 0.35f), Color.Transparent), Offset(x, y - r * 2), r * 4), r * 4, Offset(x, y - r * 2)) }
+        for (i in 0..9) d.drawCircle(lerp(glow, Color.White, 0.5f).copy(alpha = 0.25f + 0.45f * abs(sin(clock * 0.9f + i * 1.7f))), u * 0.045f, Offset(w * ((i * 0.107f + clock * 0.004f) % 1f), fl - u * (0.2f + (i * 1.37f) % 3.6f) + sin(clock * 0.5f + i) * u * 0.2f))
+    }
+
+    /** On deck, the sea all around, wind in the sail. */
+    fun ship() {
+        open(0.4f, hills = false); val sway = sin(clock * 0.7f) * u * 0.1f; val deck = h - u * 2.5f
+        d.drawRect(Brush.verticalGradient(listOf(c(lerp(AQUA, sky, 0.55f)), c(lerp(AQUA, Color(0xFF1E5A86), 0.45f)), c(lerp(AQUA, Color(0xFF12395C), 0.75f))), fl, deck), Offset(0f, fl - u * 0.12f), Size(w, deck - fl + u))
+        val isle = lerp(land.leaf, sky, 0.55f); d.drawPath(Path().apply { moveTo(w * 0.06f, fl); quadraticTo(w * 0.12f, fl - u * 1.0f, w * 0.17f, fl - u * 0.7f); quadraticTo(w * 0.2f, fl - u * 1.5f, w * 0.24f, fl - u * 0.6f); quadraticTo(w * 0.28f, fl - u * 0.4f, w * 0.31f, fl); close() }, c(isle, 0.6f))
+        val sun = w * 0.84f; for (i in 0..9) { val q = i / 9f; val half = u * (0.3f + q * 0.9f) * (0.8f + 0.2f * sin(clock * 2f + i)); val y = fl + (deck - fl) * (0.06f + q * 0.8f); d.drawLine((if (t < 0.5f) Color(0xFFFFF3C4) else Color(0xFFD5DEFF)).copy(alpha = 0.55f - q * 0.3f), Offset(sun - half, y), Offset(sun + half, y), u * 0.05f, StrokeCap.Round) }
+        for (row in 0..3) { val y = fl + (deck - fl) * (0.16f + row * 0.24f) + sway * 0.6f; val step = u * (0.9f + row * 0.5f); val shift = (clock * (0.12f + row * 0.05f) * u) % (step * 2)   // waves, larger the nearer
+            d.drawPath(Path().apply { moveTo(-step * 2 + shift, y); var x = -step * 2 + shift; while (x < w + step * 2) { quadraticTo(x + step * 0.5f, y - u * (0.1f + row * 0.07f), x + step, y); quadraticTo(x + step * 1.5f, y + u * (0.06f + row * 0.05f), x + step * 2, y); x += step * 2 } }, Color.White.copy(alpha = (0.2f + row * 0.07f) * (1f - t * 0.55f)), style = Stroke(u * 0.045f)) }
+        if (t < 0.7f) for (i in 0..3) { val x = w * ((0.12f + i * 0.17f + clock * 0.006f * (1 + i % 2)) % 1f); val y = u * (1.4f + (i * 0.8f) % 1.7f); val f = sin(clock * 5f + i) * u * 0.1f; d.drawPath(Path().apply { moveTo(x - u * 0.3f, y - f); quadraticTo(x - u * 0.12f, y - u * 0.16f, x, y); quadraticTo(x + u * 0.12f, y - u * 0.16f, x + u * 0.3f, y - f) }, c(LINEN), style = Stroke(u * 0.055f, cap = StrokeCap.Round)) }
+        // The rail and the deck run towards you.
+        rect(0f, deck - u * 0.95f, w, u * 0.2f, TIMBER); line(0f, deck - u * 0.95f, w, deck - u * 0.95f, u * 0.04f, li(TIMBER, 0.3f)); var x = u * 0.35f; while (x < w) { round(x, deck - u * 0.8f, u * 0.2f, u * 0.9f, u * 0.08f, OAK); x += u * 0.95f }
+        d.drawRect(Brush.verticalGradient(listOf(c(sh(PLANKS, 0.24f)), c(PLANKS), c(li(PLANKS, 0.08f))), deck, h), Offset(0f, deck), Size(w, h - deck)); for (i in 0..18) { val a = w * i / 18f; line(a, deck, w / 2 + (a - w / 2) * 1.8f, h, u * 0.035f, sh(PLANKS, 0.36f)) }; rect(0f, deck - u * 0.02f, w, u * 0.16f, sh(TIMBER, 0.15f))
+        // The mast with its yard, a full sail and the shrouds.
+        val mx = w * 0.3f; val top = -u * 0.4f; val belly = u * (0.75f + 0.12f * sin(clock * 1.1f)); for (i in -2..2) if (i != 0) line(mx, u * 0.4f, mx + i * u * 1.15f, deck - u * 0.85f, u * 0.03f, sh(STRAW, 0.42f)); for (i in 1..5) { val q = i / 6f; line(mx - u * 2.3f * q, u * 0.4f + (deck - u * 1.25f) * q, mx - u * 1.15f * q, u * 0.4f + (deck - u * 1.25f) * q, u * 0.022f, sh(STRAW, 0.42f)) }
+        d.drawPath(Path().apply { moveTo(mx - u * 2.0f, u * 0.75f); lineTo(mx + u * 2.2f, u * 0.75f); quadraticTo(mx + u * 2.2f + belly, u * 1.9f, mx + u * 2.0f, u * 3.1f); quadraticTo(mx + u * 0.2f, u * 2.65f, mx - u * 1.9f, u * 3.1f); quadraticTo(mx - u * 2.0f + belly * 0.5f, u * 1.9f, mx - u * 2.0f, u * 0.75f); close() }, across(LINEN, mx - u * 2.2f, mx + u * 2.7f))
+        val dye = DYES[Math.floorMod(seed, DYES.size)]; for (q in listOf(0.22f, 0.62f)) d.drawPath(Path().apply { val a = mx - u * 2.0f + u * 4.2f * q; moveTo(a, u * 0.75f); lineTo(a + u * 0.6f, u * 0.75f); quadraticTo(a + u * 0.6f + belly * q, u * 1.9f, a + u * 0.55f, u * 2.86f); lineTo(a, u * 2.84f); quadraticTo(a + belly * q, u * 1.9f, a, u * 0.75f); close() }, c(dye).copy(alpha = 0.85f))
+        d.drawRect(across(TIMBER, mx - u * 0.2f, mx + u * 0.2f), Offset(mx - u * 0.18f, top), Size(u * 0.36f, deck + u * 0.5f - top)); line(mx - u * 2.3f, u * 0.68f, mx + u * 2.5f, u * 0.68f, u * 0.2f, TIMBER); oval(mx - u * 0.42f, deck + u * 0.36f, u * 0.84f, u * 0.26f, sh(TIMBER, 0.3f))
+        // The wheel, and what one has on deck.
+        val wx = w * 0.72f; val wy = deck - u * 0.45f; val turn = sin(clock * 0.5f) * 0.5f; poly(OAK, wx - u * 0.24f, deck + u * 0.9f, wx - u * 0.14f, wy, wx + u * 0.14f, wy, wx + u * 0.24f, deck + u * 0.9f)
+        for (i in 0..7) { val a = turn + i * 0.7854f; line(wx, wy, wx + cos(a) * u * 0.98f, wy + sin(a) * u * 0.98f, u * 0.09f, OAK); dot(wx + cos(a) * u * 0.98f, wy + sin(a) * u * 0.98f, u * 0.08f, li(OAK, 0.2f)) }; d.drawCircle(c(TIMBER), u * 0.7f, Offset(wx, wy), style = Stroke(u * 0.15f)); d.drawCircle(c(GOLD), u * 0.7f, Offset(wx, wy), style = Stroke(u * 0.035f)); dot(wx, wy, u * 0.17f, GOLD)
+        keg(w * 0.9f, deck + u * 1.15f, u * 0.46f); crate(w * 0.1f, deck + u * 1.35f); for (i in 0..2) d.drawOval(c(sh(STRAW, 0.12f + i * 0.08f)), Offset(w * 0.5f - u * (0.62f - i * 0.14f), deck + u * (0.72f - i * 0.09f)), Size(u * (1.24f - i * 0.28f), u * (0.42f - i * 0.08f)), style = Stroke(u * 0.09f))
+        val lx = mx + u * 0.62f; line(mx, deck - u * 1.9f, lx, deck - u * 1.9f, u * 0.06f, IRON); round(lx - u * 0.14f, deck - u * 1.82f, u * 0.28f, u * 0.42f, u * 0.08f, IRON); d.drawCircle(FLAME, u * 0.1f, Offset(lx, deck - u * 1.6f)); light(lx, deck - u * 1.6f, u * 2.2f)
+    }
+
+    /** Dunes to the horizon, a well under palms, something old half in the sand. */
+    fun desert() {
+        val sand = Color(0xFFDDB878); under(land.copy(near = sand, far = Color(0xFFE8CB95), path = Color(0xFFEFD7A4), leaf = Color(0xFFD9B274), leafLight = Color(0xFFF0D6A0), tuft = Color(0xFFC49D5E), flowers = false, pines = false), false, 0.5f)
+        val rnd = Random(seed + 31); val haze = lerp(Color(0xFFF3DDB0), sky, 0.25f)
+        for (i in 0..1) { val x = w * (0.2f + i * 0.2f); val k = u * (1.5f - i * 0.5f); poly(lerp(sand, haze, 0.55f), x - k, fl + u * 0.1f, x, fl - k * 0.95f, x + k * 0.2f, fl + u * 0.1f); poly(lerp(sh(sand, 0.24f), haze, 0.45f), x, fl - k * 0.95f, x + k, fl + u * 0.1f, x + k * 0.2f, fl + u * 0.1f) }   // tombs of kings nobody remembers
+        for (r in 0..3) { val y = fl + u * (0.1f + r * r * 0.42f + r * 0.3f); val tall = u * (0.7f + r * 0.35f); val x0 = w * (rnd.nextFloat() * 0.5f - 0.1f); val lw = w * (0.8f + rnd.nextFloat() * 0.3f); val crest = x0 + lw * (0.35f + rnd.nextFloat() * 0.25f)
+            for ((a, b) in listOf(x0 to x0 + lw, x0 - lw * 0.94f to x0 + lw * 0.06f, x0 + lw * 0.9f to x0 + lw * 1.9f)) { val cr = a + (crest - x0); d.drawPath(Path().apply { moveTo(a, y + tall); quadraticTo(a + (cr - a) * 0.6f, y + tall * 0.7f, cr, y); quadraticTo(cr + (b - cr) * 0.3f, y + tall * 0.75f, b, y + tall); lineTo(b, h); lineTo(a, h); close() }, Brush.verticalGradient(listOf(c(lerp(li(sand, 0.24f), haze, 0.4f - r * 0.12f)), c(sand), c(sh(sand, 0.08f))), y, y + tall * 2.4f))
+                d.drawPath(Path().apply { moveTo(cr, y); quadraticTo(cr + (b - cr) * 0.3f, y + tall * 0.75f, b, y + tall); lineTo(cr + (b - cr) * 0.1f, y + tall); quadraticTo(cr - u * 0.3f, y + tall * 0.5f, cr, y); close() }, Brush.verticalGradient(listOf(c(sh(sand, 0.26f)).copy(alpha = 0.6f), c(sh(sand, 0.2f)).copy(alpha = 0f)), y, y + tall)) } }
+        for (i in 0..13) { val y = h - u * (0.2f + (i % 7) * 0.24f); val x = rnd.nextFloat() * w; d.drawPath(Path().apply { moveTo(x, y); quadraticTo(x + u * 0.6f, y - u * 0.1f, x + u * 1.3f, y) }, c(sh(sand, 0.14f)), style = Stroke(u * 0.035f, cap = StrokeCap.Round)) }
+        // The well.
+        val ox = w * 0.76f; val oy = fl + u * 2.1f; d.drawOval(Brush.verticalGradient(listOf(c(lerp(AQUA, sky, 0.4f)), c(sh(AQUA, 0.2f))), oy - u * 0.35f, oy + u * 0.35f), Offset(ox - u * 1.7f, oy - u * 0.32f), Size(u * 3.4f, u * 0.7f)); d.drawOval(c(Color(0xFF8FA45A)), Offset(ox - u * 1.8f, oy - u * 0.36f), Size(u * 3.6f, u * 0.78f), style = Stroke(u * 0.12f))
+        for ((dx, tall) in listOf(-1.25f to 2.9f, 1.15f to 3.5f)) { val bx = ox + dx * u; val by = oy - u * 0.1f; val lean = -dx * 0.42f * u; val tx = bx + lean; val ty = by - tall * u; val bark = Color(0xFF8B6540)
+            d.drawPath(Path().apply { moveTo(bx, by); quadraticTo(bx - lean * 0.4f, by - tall * u * 0.5f, tx, ty) }, c(bark), style = Stroke(u * 0.24f, cap = StrokeCap.Round)); for (i in 1..6) { val q = i / 7f; val yy = by - tall * u * q; val xx = (1 - q) * (1 - q) * bx + 2 * q * (1 - q) * (bx - lean * 0.4f) + q * q * tx; line(xx - u * 0.1f, yy, xx + u * 0.1f, yy + u * 0.03f, u * 0.03f, sh(bark, 0.35f)) }
+            for (i in 0..6) { val a = 3.1416f + i * 0.5236f; val sw = sin(clock * 0.9f + i) * u * 0.07f; val ex = tx + cos(a) * u * 1.35f; val ey = ty + sin(a) * u * 0.55f + u * 0.5f + sw; d.drawPath(Path().apply { moveTo(tx, ty); quadraticTo(tx + cos(a) * u * 0.7f, ty + sin(a) * u * 0.95f - u * 0.15f, ex, ey); quadraticTo(tx + cos(a) * u * 0.6f, ty + sin(a) * u * 0.5f + u * 0.05f, tx, ty); close() }, c(if (i % 2 == 0) Color(0xFF5F8F45) else Color(0xFF7DAA55))) }; for (i in -1..1) dot(tx + i * u * 0.14f, ty + u * 0.16f, u * 0.09f, Color(0xFF7A4B2A)) }
+        // A head of stone, asleep for a thousand years.
+        val sx = w * 0.2f; val sy = h - u * 1.15f; val st = Color(0xFFC9A873); d.drawPath(Path().apply { moveTo(sx - u * 1.1f, sy); quadraticTo(sx - u * 1.3f, sy - u * 1.9f, sx, sy - u * 2.0f); quadraticTo(sx + u * 1.0f, sy - u * 1.95f, sx + u * 0.95f, sy - u * 1.0f); lineTo(sx + u * 1.15f, sy - u * 0.62f); lineTo(sx + u * 0.9f, sy - u * 0.5f); lineTo(sx + u * 0.85f, sy); close() }, across(st, sx - u * 1.2f, sx + u * 1.1f))
+        for (i in 0..3) line(sx - u * (0.95f - i * 0.12f), sy - u * 0.2f, sx - u * (0.75f - i * 0.22f), sy - u * (1.55f + i * 0.09f), u * 0.05f, sh(st, 0.25f)); line(sx + u * 0.3f, sy - u * 1.12f, sx + u * 0.72f, sy - u * 1.1f, u * 0.07f, sh(st, 0.5f)); line(sx + u * 0.42f, sy - u * 0.32f, sx + u * 0.86f, sy - u * 0.34f, u * 0.05f, sh(st, 0.45f)); oval(sx - u * 1.7f, sy - u * 0.16f, u * 3.2f, u * 0.5f, li(sand, 0.06f))
+    }
+
+    /** High in the mountains: peaks above the clouds, a path between snow and drop. */
+    fun pass() {
+        val ice = Color(0xFFEFF5FC); val rock = Color(0xFF77829A); under(land.copy(near = Color(0xFFE6EEF7), far = Color(0xFFD5E1EF), path = Color(0xFFC9D4E2), leaf = Color(0xFF7D95A0), leafLight = Color(0xFFD9E5F0), tuft = Color(0xFFC4D2E0), flowers = false, pines = true), true, 0.6f)
+        val rnd = Random(seed + 41); val haze = lerp(Color(0xFFCFDFEE), sky, 0.45f)
+        for (range in 0..2) { val col = lerp(haze, rock, 0.3f + range * 0.28f); val n = 4 - range; for (i in 0..n) { val x = w * ((i + 0.2f + rnd.nextFloat() * 0.6f) / (n + 1)); val tall = u * (4.4f - range * 0.95f) * (0.72f + rnd.nextFloat() * 0.32f); val half = tall * 0.78f; val foot = fl + u * 0.2f; val py = foot - tall
+            poly(col, x - half, foot, x, py, x + half, foot); poly(sh(col, 0.2f), x, py, x + half, foot, x + half * 0.18f, foot, x + half * 0.1f, foot - tall * 0.5f)
+            val cap = 0.36f; d.drawPath(Path().apply { moveTo(x, py); lineTo(x - half * cap, py + tall * cap); lineTo(x - half * cap * 0.6f, py + tall * cap * 0.8f); lineTo(x - half * cap * 0.3f, py + tall * cap * 1.12f); lineTo(x, py + tall * cap * 0.82f); lineTo(x + half * cap * 0.36f, py + tall * cap * 1.15f); lineTo(x + half * cap * 0.62f, py + tall * cap * 0.82f); lineTo(x + half * cap, py + tall * cap); close() }, c(lerp(ice, haze, 0.35f - range * 0.15f))) }
+            for (i in 0..3) { val cx = ((i * 0.29f + range * 0.13f + clock * 0.005f) % 1.3f - 0.15f) * w; val o = Offset(cx, fl - u * (0.5f - range * 0.2f)); d.drawOval(Brush.radialGradient(listOf(c(Color.White).copy(alpha = 0.55f), Color.Transparent), o, u * 2f), Offset(o.x - u * 2f, o.y - u * 0.5f), Size(u * 4f, u)) } }
+        d.drawPath(Path().apply { moveTo(0f, fl + u * 0.3f); quadraticTo(w * 0.25f, fl - u * 0.15f, w * 0.5f, fl + u * 0.35f); quadraticTo(w * 0.8f, fl + u * 0.1f, w, fl + u * 0.4f); lineTo(w, h); lineTo(0f, h); close() }, Brush.verticalGradient(listOf(c(ice), c(Color(0xFFDCE7F3)), c(Color(0xFFBECDE0))), fl, h))
+        d.drawPath(Path().apply { moveTo(w * 0.52f, fl + u * 0.36f); cubicTo(w * 0.66f, fl + u * 0.9f, w * 0.34f, fl + u * 1.3f, w * 0.36f, h); lineTo(w * 0.62f, h); cubicTo(w * 0.5f, fl + u * 1.5f, w * 0.7f, fl + u * 0.9f, w * 0.535f, fl + u * 0.36f); close() }, c(Color(0xFFAFBCCD)))
+        val firs = Scene(d, t, clock, seed, land.copy(leaf = Color(0xFF9DB4BE)), true); firs.dim = 1f; for ((x, y, k) in listOf(Triple(0.08f, 0.9f, 1.0f), Triple(0.17f, 0.6f, 0.65f), Triple(0.9f, 1.0f, 1.15f), Triple(0.8f, 0.6f, 0.6f))) firs.tree(w * x, fl + u * y, u * k, pine = true)
+        // A pile of stones with a lantern shows the way; prayer flags in the wind.
+        val kx = w * 0.7f; val ky = fl + u * 1.75f; shadow(kx, ky, u * 0.7f); for ((i, r) in listOf(0.62f, 0.5f, 0.38f, 0.27f).withIndex()) { round(kx - r * u, ky - u * (0.34f + i * 0.31f), r * u * 2, u * 0.35f, u * 0.16f, if (i % 2 == 0) rock else li(rock, 0.12f)); d.drawLine(c(ice), Offset(kx - r * u * 0.7f, ky - u * (0.34f + i * 0.31f)), Offset(kx + r * u * 0.7f, ky - u * (0.34f + i * 0.31f)), u * 0.07f, StrokeCap.Round) }
+        round(kx - u * 0.16f, ky - u * 1.72f, u * 0.32f, u * 0.44f, u * 0.08f, IRON); d.drawCircle(FLAME, u * 0.11f, Offset(kx, ky - u * 1.5f)); light(kx, ky - u * 1.5f, u * 2.4f)
+        val a = Offset(w * 0.22f, fl - u * 1.5f); val b = Offset(kx, ky - u * 1.75f); line(a.x, fl + u * 1.0f, a.x, a.y, u * 0.1f, TIMBER); val mid = Offset((a.x + b.x) / 2, maxOf(a.y, b.y) + u * 0.5f); d.drawPath(Path().apply { moveTo(a.x, a.y); quadraticTo(mid.x, mid.y, b.x, b.y) }, c(TIMBER), style = Stroke(u * 0.03f))
+        for (i in 1..9) { val q = i / 10f; val x = (1 - q) * (1 - q) * a.x + 2 * q * (1 - q) * mid.x + q * q * b.x; val y = (1 - q) * (1 - q) * a.y + 2 * q * (1 - q) * mid.y + q * q * b.y; val wind = sin(clock * 3f + i) * u * 0.09f; poly(DYES[i % DYES.size], x - u * 0.15f, y, x + u * 0.17f, y, x + u * 0.17f + wind, y + u * 0.36f, x - u * 0.15f + wind, y + u * 0.36f) }
+    }
+
     /** A way that leads off into the distance. */
     fun lane(x: Float, far: Float, near: Float) = poly(land.path, x - far, fl, x + far, fl, x + near, h, x - near, h)
     fun farHouse(x: Float, hw: Float, hh: Float, tiles: Color) {
@@ -877,6 +975,10 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
                 line(w * 0.9f, fl + u * 1.6f, w * 0.9f, fl - u * 1.4f, u * 0.14f, TIMBER); line(w * 0.9f, fl - u * 0.6f, w * 0.96f, fl - u * 1.5f, u * 0.08f, TIMBER); line(w * 0.9f, fl - u * 0.2f, w * 0.84f, fl - u * 1.1f, u * 0.08f, TIMBER)   // a dead tree
                 for (i in 0..6) dot(w * (0.3f + i * 0.07f), fl + u * (2.2f + (i % 3) * 0.4f), u * (0.14f + (i % 2) * 0.08f), sh(STONEWORK, 0.15f))
             }
+            Room.CAVE -> cave()
+            Room.SHIP -> ship()
+            Room.DESERT -> desert()
+            Room.PASS -> pass()
             Room.STAGE -> {
                 open(0.6f)
                 rect(u * 0.6f, fl - u * 4.4f, w - u * 1.2f, u * 4.6f, Color(0xFF3B2F3A))                                   // the back cloth

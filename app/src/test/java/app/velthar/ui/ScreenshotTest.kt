@@ -296,6 +296,8 @@ open class ScreenshotTest {
             Room.entries.forEach { RoomScene(it, listOf(Figure("x", it.name.lowercase(), "", Figure.Kind.COMPANION)), Modifier.width(131.dp).height(90.dp), seed = it.ordinal, world = world) }
         }
     }) }
+    @Test fun farPlaces() = screen("50b_far_places", { FlowRow(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(Room.PASS, Room.DESERT, Room.SHIP, Room.CAVE).forEach { r -> for (n in listOf(0f, 0.5f, 1f)) RoomScene(r, emptyList(), Modifier.width(if (n == 0f) 400.dp else 197.dp).height(if (n == 0f) 118.dp else 84.dp), seed = r.ordinal + (n * 3).toInt(), night = n) } } })
     @Test fun roomsDay() = rooms("50_rooms_day", "velthar", 0f)
     @Test fun roomsNight() = rooms("51_rooms_night", "halvern", 1f)
 

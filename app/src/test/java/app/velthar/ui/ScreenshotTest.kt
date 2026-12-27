@@ -117,6 +117,14 @@ class ScreenshotTest {
     /** Places under the open sky, from behind your shoulder. */
     @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
     @Test fun gateStreet() = street("89_gate_street", 0.45f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "gate", {}, {}) }
+    /** The town remembers what the text adventure told. */
+    private fun told(vm: AppViewModel) { village(vm); val d = app.velthar.game.VillageTown.of(hamlet); val who = errandIn(vm).second; val id = vm.playVisit(d, who.site, who.who); vm.cancelAi()
+        val n = who.who.name.substringBefore(' ')
+        vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id != id) it else it.copy(state = it.state.copy(quests = listOf("Den Taschendieb von Schwanenbühl finden")),
+            messages = it.messages + app.velthar.data.ChatMessage("assistant", "Der Regen lässt nach. $n steckt dir einen Knopf aus Messing zu. „Der lag am Tatort.“ Dann geht die Glocke.")) }) } }
+    @Test fun theyKnowYouByNow() = lit(0f) { screen("70_known_meet", { vm -> val (d, s) = androidx.compose.runtime.remember { errandIn(vm) }; Meet(vm, d, s) {} }) { told(it) } }
+    @Test fun theTownRemembers() = lit(0f) { screen("71_known_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { told(it) } }
+    @Test fun theStreetRemembers() = street("92_known_street", 0f, { told(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
     private fun duo(vm: AppViewModel) { val ids = settle(vm, "velthar"); village(vm); vm.travelWith(ids[1]); vm.remarked(app.velthar.game.VillageTown.of(hamlet), null, "Kesselsuppe, die seit vierzig Jahren nie leer wird. Ich frag lieber nicht.") }
     @Test fun travellingTogether() = lit(0f) { screen("69_together_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { vm -> duo(vm) } }
     @Test fun travellingTogetherStreet() = street("91_together_street", 0.45f, { duo(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }

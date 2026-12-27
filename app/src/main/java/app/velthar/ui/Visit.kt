@@ -37,6 +37,7 @@ import app.velthar.game.Build
 import app.velthar.game.Cities
 import app.velthar.game.Destination
 import app.velthar.game.Errands
+import app.velthar.game.Known
 import app.velthar.data.Kind
 import app.velthar.data.kindOf
 import app.velthar.game.Life
@@ -109,8 +110,8 @@ private fun PartnerSheet(vm: AppViewModel, said: String?, close: () -> Unit, go:
 }
 
 /** A sign over the heads that matter: where the errand leads, and who would like a hand. */
-private fun signOf(vm: AppViewModel, d: Destination, s: Stay): String? { val e = vm.profile.errand
-    return if (e != null) "❗".takeIf { e.place == d.id && Errands.next(e, vm.profile)?.first == s.who.id || e.kind == app.velthar.data.Errand.FETCH && e.place == d.id && e.item !in vm.profile.bag && e.item in s.who.wares }
+private fun signOf(vm: AppViewModel, d: Destination, s: Stay, known: Set<String> = emptySet()): String? { val e = vm.profile.errand
+    return if (s.who.id in known && !(e?.place == d.id && Errands.next(e, vm.profile)?.first == s.who.id)) "💬" else if (e != null) "❗".takeIf { e.place == d.id && Errands.next(e, vm.profile)?.first == s.who.id || e.kind == app.velthar.data.Errand.FETCH && e.place == d.id && e.item !in vm.profile.bag && e.item in s.who.wares }
         else "🤝".takeIf { s.who.needs && !s.asleep && vm.errandsLeft > 0 && !vm.helpedThisWeek(s.who.id) } }
 
 /** In the town hall: every place you can travel to. [toTown] opens one of the own towns. */
@@ -188,14 +189,15 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     val sites = remember(d, stays) { visitSites(d, stays) }
     val roads = remember(d) { roadsOf(d.plan) }
     val counts = remember(stays) { stays.groupingBy { it.site }.eachCount() }
+    val story = vm.visitOf(d); val known = remember(story?.messages?.size, d) { Known.people(story, d.staysAt(now).map { it.who }) }
     // A market with fifty people would hide itself: the first few stand outside, the rest are met inside. Sleepers stay in bed.
-    val shown = remember(stays, vm.profile.errand) { stays.filter { !it.asleep }.sortedBy { if (signOf(vm, d, it) == "❗") 0 else 1 }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (modelOf(d, site).wide) 4 else 2) } }
+    val shown = remember(stays, vm.profile.errand, known) { stays.filter { !it.asleep }.sortedBy { when (signOf(vm, d, it, known)) { "❗" -> 0; "💬" -> 1; else -> 2 } }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (modelOf(d, site).wide) 4 else 2) } }
     var meet by remember { mutableStateOf<String?>(null) }
     var jump by remember { mutableStateOf<Offset?>(null) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val walker = vm.walker(d.id)
-    val signs = shown.associate { it.who.id to signOf(vm, d, it) }.let { all -> val first = shown.filter { all[it.who.id] == "🤝" }.distinctBy { it.site }.map { it.who.id }.toSet(); all.filter { (id, sign) -> sign != "🤝" || id in first } }   // one per place, or the whole town would be waving
+    val signs = shown.associate { it.who.id to signOf(vm, d, it, known) }.let { all -> val first = shown.filter { all[it.who.id] == "🤝" }.distinctBy { it.site }.map { it.who.id }.toSet(); all.filter { (id, sign) -> sign != "🤝" || id in first } }   // one per place, or the whole town would be waving
     val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }, signs[s.who.id]) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")) + listOfNotNull(partnerFigure(vm, d, null, WITH_ME))
     val running = vm.visitOf(d)
     LaunchedEffect(d.id) { vm.keepMemory("visit:${d.id}", "🗺️", tr("Ich war in ${d.name}!", "I was in ${d.name}!"), app.velthar.stickers.Mood.COOL) }
@@ -221,6 +223,11 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             ViewSwitch(vm)
         }
         ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = Gap.xs)) { site -> if (street) go(Screen.VisitInside(d.id, site)) else (d.plan.places.firstOrNull { it.id == site }?.let { it.x to it.y } ?: d.homes.firstOrNull { it.id == site }?.let { it.x to it.y })?.let { (x, y) -> jump = Offset(x, y) } }
+        // In the streets the way back into the running adventure hangs up here; on the map it lies above the places.
+        if (street && running != null) FilledTonalButton({ go(Screen.Play(running.id)) }, Modifier.padding(start = Gap.page, end = Gap.page, top = Gap.xs).heightIn(min = 48.dp)) {
+            Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+            Text(Known.open(running).firstOrNull() ?: tr("Deine Szene hier weiterspielen", "Continue your scene here"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         }
         // Whoever or whatever you stand next to: one button to go in or say hello.
         val near by remember(sites, stays) { derivedStateOf { walker.at?.takeIf { !walker.moving || walker.stick != Offset.Zero }?.let { at ->
@@ -231,7 +238,8 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
         if (!street) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
             verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (running != null) FilledTonalButton({ go(Screen.Play(running.id)) }, Modifier.padding(horizontal = Gap.page).heightIn(min = 48.dp)) {
-                Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Deine Szene hier weiterspielen", "Continue your scene here"))
+                Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Column(Modifier.weight(1f, fill = false)) { Text(tr("Deine Szene hier weiterspielen", "Continue your scene here"))
+                    Known.open(running).firstOrNull()?.let { Text(tr("Offen: ", "Open: ") + it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             }
             // The same places as a list, for everyone who'd rather not hunt on a map.
             LazyRow(contentPadding = PaddingValues(horizontal = Gap.page), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
@@ -252,14 +260,15 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val d = rememberDestination(vm, id, back) ?: return
     val cs = MaterialTheme.colorScheme
     val now = rememberNow()
-    val here = remember(d, now, site, vm.profile.errand) { d.staysAt(now).filter { it.site == site }.sortedBy { if (signOf(vm, d, it) == "❗") 0 else 1 } }
+    val story = vm.visitOf(d); val known = remember(story?.messages?.size, d) { Known.people(story, d.staysAt(now).map { it.who }) }
+    val here = remember(d, now, site, vm.profile.errand, known) { d.staysAt(now).filter { it.site == site }.sortedBy { when (signOf(vm, d, it, known)) { "❗" -> 0; "💬" -> 1; else -> 2 } } }
     val look = remember(d, site) { modelOf(d, site) }
     var meet by remember { mutableStateOf<String?>(null) }
     var all by remember(site) { mutableStateOf(false) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val front = here.take(6)
-    val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s).takeIf { it != "🤝" || s === front.firstOrNull { f -> signOf(vm, d, f) == "🤝" } }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter) + listOfNotNull(partnerFigure(vm, d, site, if (vm.streetView) WITH_ME else site))
+    val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s, known).takeIf { it != "🤝" || s === front.firstOrNull { f -> signOf(vm, d, f) == "🤝" } }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter) + listOfNotNull(partnerFigure(vm, d, site, if (vm.streetView) WITH_ME else site))
     val rest: @Composable () -> Unit = {
         d.notesAt(site).forEach { n ->
             Column(Modifier.padding(top = Gap.xs)) {
@@ -273,7 +282,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
         if (d.villageId != null && site == "townhall") NoticeRow(Icons.Default.MenuBook, tr("Das Einwohnerregister", "The residents' register"),
             tr("Alle Leute, Aufträge und Gerüchte zum Nachlesen. Vorsicht: Es kennt auch Geheimnisse.", "Everyone, every job and rumour to look up. Careful: it knows secrets too."), cs.secondary) { go(Screen.VillageDetail(d.villageId)) }
         if (here.isNotEmpty()) SectionTitle(tr("Wer ist hier?", "Who is here?"))
-        (if (all) here else here.take(12)).forEach { s -> Person(s, signOf(vm, d, s)) { meet = s.who.id } }
+        (if (all) here else here.take(12)).forEach { s -> Person(s, signOf(vm, d, s, known)) { meet = s.who.id } }
         if (!all && here.size > 12) TextButton({ all = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("${here.size - 12} weitere zeigen", "Show ${here.size - 12} more")) }
     }
     var sheet by remember { mutableStateOf(false) }
@@ -343,8 +352,13 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onTalk: (Boolean) -
             }
         }
         var reply by remember(who.id) { mutableStateOf<String?>(null) }   // what they say to what you just did for them
-        val line = reply ?: who.line
+        val story = vm.visitOf(d); val last = remember(story?.messages?.size, who.id) { story?.takeIf { who.id in Known.people(it, d.staysAt(System.currentTimeMillis()).map { l -> l.who }) }?.let { Known.last(it, who) } }
+        val line = reply ?: if (last != null && who.talk && !s.asleep) Known.hello(who, System.currentTimeMillis() / 86_400_000L) else who.line
         Text(tr("„$line“", "“$line”"), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
+        if (last != null) Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = cs.surfaceContainerHigh) { Column(Modifier.padding(Gap.m)) {
+            Text(tr("Zuletzt in deiner Geschichte", "Last in your story"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+            Text(last, style = MaterialTheme.typography.bodyMedium)
+        } }
         who.about.forEach { (title, text) ->
             Text(title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
             Text(text, style = MaterialTheme.typography.bodyMedium)
@@ -365,7 +379,7 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onTalk: (Boolean) -
         }
         // Talking comes first with everyone; their trouble can become a text adventure; the errand is the small thing beside it.
         if (who.talk) Button({ onTalk(false) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
-            Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else tr("Ansprechen", "Talk to them"))
+            Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else if (last != null) tr("Weiterreden", "Go on talking") else tr("Ansprechen", "Talk to them"))
         }
         if (who.trouble.isNotEmpty() && !s.asleep) FilledTonalButton({ onTalk(true) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Dabei helfen: Abenteuer beginnen", "Help with it: begin an adventure"))

@@ -99,6 +99,7 @@ class ScreenshotTest {
             characters = p.characters.map { if (it.id in ids) it.copy(homeWorld = world) else it }) }
         return ids
     }
+    init { paintInline = true }
     private fun lit(night: Float, shot: () -> Unit) { forcedNight = night; try { shot() } finally { forcedNight = null } }
 
     @Test fun homeTown() = lit(0f) { screen("40_home_town", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "velthar") } }
@@ -125,9 +126,11 @@ class ScreenshotTest {
     /** A whole destination at its real size, to see that nothing overlaps. */
     private fun whole(name: String, d: app.velthar.game.Destination) = lit(0.1f) { screen(name, { _ ->
         val stays = d.staysAt(java.util.Calendar.getInstance().apply { set(2026, 9, 14, 11, 0, 0) }.timeInMillis)
-        androidx.compose.foundation.layout.Box(Modifier.requiredSize(760.dp, 900.dp)) { TownScene(visitSites(d, stays), roadsOf(d.plan), emptyList(), Modifier.fillMaxSize(), d.id, framed = false, scale = 1.3f) }
+        androidx.compose.foundation.layout.Box(Modifier.requiredSize(760.dp, 900.dp)) { TownScene(visitSites(d, stays), roadsOf(d.plan), emptyList(), Modifier.fillMaxSize(), d.id, framed = false, scale = 1.3f, walls = wallsOf(d)) }
     }) }
     @Test @org.robolectric.annotation.Config(qualifiers = "w760dp-h900dp-mdpi") fun wholeVillage() = whole("67_whole_village", app.velthar.game.VillageTown.of(hamlet))
+    @Test @org.robolectric.annotation.Config(qualifiers = "w760dp-h900dp-mdpi") fun wholeNeonia() { val d = app.velthar.game.Cities.of("neonia")!!; lit(1f) { screen("69_whole_neonia", { _ ->
+        androidx.compose.foundation.layout.Box(Modifier.requiredSize(760.dp, 900.dp)) { TownScene(visitSites(d, d.staysAt(0L)), roadsOf(d.plan), emptyList(), Modifier.fillMaxSize(), d.id, framed = false, scale = 1.3f, walls = wallsOf(d)) } }) } }
     @Test @org.robolectric.annotation.Config(qualifiers = "w760dp-h900dp-mdpi") fun wholeCity() = whole("68_whole_wahrstadt", app.velthar.game.Cities.of("wahrstadt")!!)
 
     @Test fun aVisitIsOneStoryPerPlace() {
@@ -468,6 +471,18 @@ class ScreenshotTest {
             options = listOf("Ich öffne Pims Tasche und zeige den Feen, was summt.", "Ich ziehe mich vorsichtig hinter die Wurzeln zurück.", "Ich biete den Feen einen Tausch an – meinen Messingknopf."),
             state = app.velthar.data.GameState(conflict = "Was hat Pim getauscht – und wem gehört es?", act = 1, beat = "Die Feen holen auf")))
     }
+
+    // The painted scene over a story: place, hour and weather come from the story itself.
+    private fun played(name: String, place: String, time: String, weather: String, world: String = "velthar") = screen(name, { vm -> PlayScreen(vm, "sc") {} }) { vm ->
+        settle(vm, world)
+        vm.createStory(app.velthar.data.Story(id = "sc", title = "Pims großer Tausch", worldId = world, companionIds = vm.profile.characters.takeLast(3).map { it.id }, lastPlayed = System.currentTimeMillis(),
+            messages = listOf(app.velthar.data.ChatMessage("assistant", "Der Regen trommelt. Pim zieht die Kapuze tiefer und zeigt nach vorn. *Da ist jemand.*\n\nZwischen den Schatten bewegt sich ein Licht, klein und warm, als hätte es auf euch gewartet.")),
+            options = listOf("Ich gehe auf das Licht zu.", "Ich warte ab."), state = app.velthar.data.GameState(location = place, time = time, weather = weather)))
+    }
+    @Test fun sceneWoods() = played("71_scene_woods", "Flüsterwald, am alten Pfad", "Nacht", "Regen")
+    @Test fun sceneTavern() = played("72_scene_tavern", "Taverne am Hafen", "Abend, 21:30", "Schneefall")
+    @Test fun sceneHarbour() = played("73_scene_harbour", "Hafen von Graufurt", "früher Morgen", "Nebel")
+    @Test fun sceneSquare() = played("74_scene_square", "Marktplatz", "Mittag", "Schnee")
 
     @Test fun editor() = screen("22_editor", { vm -> CharacterEditor(vm, vm.profile.characters.first().id, false) {} }) { vm ->
         vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)

@@ -129,6 +129,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                     vm.storyAction(id, tr("*Ich gebe das Signal der Crew und rufe alle zu mir.* (Jeder Begleiter entscheidet selbst nach Bindung, Laune und Lage, ob und wie schnell er folgt – manche vielleicht gar nicht.)",
                         "*I give the crew signal and call everyone to me.* (Each companion decides by bond, mood and situation whether and how fast to follow – some maybe not at all.)"))
                 }, leadingIcon = { Icon(Icons.Default.Campaign, null) })
+                DropdownMenuItem({ Text(if (vm.data.settings.sceneBanner) tr("Szenenbild oben ausblenden", "Hide the scene at the top") else tr("Szenenbild oben zeigen", "Show the scene at the top")) },
+                    { menu = false; vm.updateSettings { it.copy(sceneBanner = !it.sceneBanner) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
                     menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")
@@ -154,6 +156,9 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) }, vm.profile.bag)
             if (recap) RecapCard(s) { recap = false }
+            // Where the scene plays; out of the way while you type.
+            if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0 && !showState)
+                SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp))
             // The story is a page: a sheet of paper (by night, dark vellum) the narrator writes on.
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {

@@ -1,0 +1,92 @@
+package app.velthar.ui
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.velthar.data.Character
+import app.velthar.data.GameState
+import app.velthar.data.kindOf
+import app.velthar.data.Kind
+
+/*
+ * The picture over a story: where the scene plays, who is with you, what hour and weather it is. Painted from the
+ * story's own state, so it is there from the first line, changes with the place, and needs neither net nor AI.
+ */
+
+/** What falls from the sky in a scene. */
+enum class Weather { CLEAR, RAIN, SNOW, FOG, STORM }
+
+private val PLACES: List<Pair<Regex, Room>> = listOf(
+    "taverne|kneipe|schenke|schänke|wirtshaus|gasthaus|gasthof|krug|bar\\b|tavern|inn\\b|pub\\b|café|cafe|imbiss|salon|club" to Room.TAVERN,
+    "bibliothek|archiv|library|archive|skriptorium|studierzimmer|lesesaal|akademie|academy|hörsaal|schule|school" to Room.LIBRARY,
+    "schmiede|werkstatt|forge|smithy|workshop|labor|laborator|maschinenraum|engine room" to Room.WORKSHOP,
+    "tempel|kirche|kapelle|kathedrale|schrein|krypta|gruft|temple|church|chapel|cathedral|shrine|crypt|tomb" to Room.TEMPLE,
+    "rathaus|ratssaal|town hall|council" to Room.COUNCIL,
+    "bäckerei|bakery|küche|kitchen" to Room.BAKERY,
+    "badehaus|therme|bathhouse|baths\\b" to Room.BATH,
+    "sternwarte|observator" to Room.OBSERVATORY,
+    "stall\\b|ställe|scheune|stable|barn\\b" to Room.STABLE,
+    "büro|kontor|office|wache\\b|wachstube" to Room.OFFICE,
+    "bunker|kerker|verlies|gefängnis|zelle\\b|keller|dungeon|prison|cellar|vault|tunnel|kanalisation|sewer|mine\\b|stollen|höhle|cave" to Room.BUNKER,
+    "bühne|theater|theatre|oper\\b|opera|zirkus|circus|arena" to Room.THEATRE,
+    "laden\\b|geschäft|shop\\b|store\\b|händler|apotheke" to Room.SHOP,
+    "schloss|burg|festung|palast|thronsaal|halle|saal\\b|herrenhaus|villa|castle|fortress|palace|hall\\b|manor" to Room.HALL,
+    "zimmer|kammer|schlafgemach|wohnung|hütte|haus\\b|room\\b|chamber|bedroom|flat\\b|apartment|cabin|cottage|house\\b|kajüte" to Room.CHAMBER,
+    "markt|market|basar|bazaar" to Room.MARKET,
+    "hafen|ufer|fluss|see\\b|strand|meer|küste|deck\\b|schiff|boot|steg|harbou?r|river|lake|beach|sea\\b|coast|shore|ship\\b|boat|pier|dock" to Room.WATERSIDE,
+    "wald|hain|lichtung|dickicht|dschungel|sumpf|moor|forest|woods?\\b|grove|glade|jungle|swamp" to Room.WOODS,
+    "garten|park\\b|wiese|feld\\b|felder|garden|meadow|field" to Room.GARDEN,
+    "tor\\b|stadttor|mauer|gate\\b|wall\\b" to Room.GATEWAY,
+    "lager\\b|lagerfeuer|zelt|camp" to Room.CAMP,
+    "ruine|trümmer|friedhof|schlachtfeld|ruins?\\b|rubble|graveyard|cemetery|battlefield|wüste|desert|ödland|wasteland" to Room.RUINS,
+    "turm|dach\\b|dächer|gipfel|berg|klippe|pass\\b|tower|roof|peak|mountain|cliff" to Room.LOOKOUT,
+    "platz|gasse|straße|strasse|stadt|dorf|brunnen|square|street|alley|city|town|village|plaza" to Room.PLAZA,
+).map { (words, room) -> Regex(words, RegexOption.IGNORE_CASE) to room }
+
+/** The room or view that fits a place the narrator named; null when nothing does. The word that comes first decides: "Taverne am Hafen" is a tavern. */
+fun roomFor(location: String): Room? = PLACES.mapNotNull { (r, room) -> r.find(location)?.let { it.range.first to room } }.minByOrNull { it.first }?.second
+
+/** How dark it is at an hour told in words, or null when the narrator didn't say. */
+fun nightFor(time: String): Float? {
+    Regex("(\\d{1,2})[:.](\\d{2})").find(time)?.let { m -> return app.velthar.game.Town.night(m.groupValues[1].toInt().coerceIn(0, 23) + m.groupValues[2].toInt() / 60f) }
+    return when {
+        Regex("nachmittag|vormittag|mittag|afternoon|noon|midday|tag\\b", RegexOption.IGNORE_CASE).containsMatchIn(time) && !Regex("mitternacht|midnight", RegexOption.IGNORE_CASE).containsMatchIn(time) -> 0f
+        Regex("nacht|mitternacht|night", RegexOption.IGNORE_CASE).containsMatchIn(time) -> 1f
+        Regex("abend|dämmer|evening|dusk|dawn|sunset|sunrise|sonnenauf|sonnenunter|morgengrauen", RegexOption.IGNORE_CASE).containsMatchIn(time) -> 0.5f
+        Regex("morgen|früh|morning|day\\b", RegexOption.IGNORE_CASE).containsMatchIn(time) -> 0f
+        else -> null
+    }
+}
+
+fun weatherFor(text: String): Weather = when {
+    Regex("gewitter|sturm|storm|thunder", RegexOption.IGNORE_CASE).containsMatchIn(text) -> Weather.STORM
+    Regex("schnee|snow|blizzard", RegexOption.IGNORE_CASE).containsMatchIn(text) -> Weather.SNOW
+    Regex("regen|niesel|rain|drizzle", RegexOption.IGNORE_CASE).containsMatchIn(text) -> Weather.RAIN
+    Regex("nebel|dunst|fog|mist", RegexOption.IGNORE_CASE).containsMatchIn(text) -> Weather.FOG
+    else -> Weather.CLEAR
+}
+
+@Composable
+fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier) {
+    val room = remember(state.location) { roomFor(state.location) } ?: return
+    val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) }
+    Box(modifier) {
+        Crossfade(room to state.location, label = "scene") { (r, where) ->
+            RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, night = nightFor(state.time), weather = weatherFor(state.weather), names = false)
+        }
+        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)), MaterialTheme.shapes.large).padding(horizontal = Gap.m, vertical = Gap.s)) {
+            Text(state.location, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            listOf(state.time, state.weather).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = OnImage.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}

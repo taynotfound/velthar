@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,9 +54,27 @@ internal fun roomAt(d: Destination, site: String): Room = roomOf(d.kind(site), m
 
 internal fun visitSites(d: Destination, stays: List<Stay>): List<Site> {
     val busy = stays.filter { !it.asleep }.map { it.site }.toSet()
-    return d.plan.places.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, seed = (d.id + it.id).hashCode()) } +
+    val taken = d.homes.map { it.x to it.y }.toSet()
+    val city = d.villageId == null
+    val filler = Build.freeSpots(d.plan).filter { it !in taken && (!city || it.second < d.plan.byId("gate").y - 0.085f && it.second > 0.13f) }.mapIndexed { i, (x, y) ->
+        val seed = Math.floorMod((d.id + i).hashCode() / 3, 9973); val rim = maxOf(kotlin.math.abs(x - 0.5f), kotlin.math.abs(y - 0.5f)) > 0.36f
+        // Nobody lives there for you, but a village has more roofs than names. Farmland lies at the rim, houses inside.
+        val look = when {
+            d.id == "neonia" -> if (seed % 5 == 0) Look.STONE else Look.BLOCK
+            city -> if (seed % 3 == 0) Look.COTTAGE else Look.STONE
+            rim && seed % 3 != 0 -> Look.FIELD
+            rim && seed % 2 == 0 -> Look.WINDMILL
+            else -> if (seed % 4 == 0) Look.HUT else Look.COTTAGE
+        }
+        Site("extra$i", x, y, look, "", seed, scale = if (look == Look.BLOCK) 0.95f + seed % 3 * 0.12f else 0.8f, lit = seed % 3 != 0)
+    }.let { all -> val mills = all.filter { it.look == Look.WINDMILL }.drop(1).toSet(); all.filter { it !in mills } }
+    return filler + d.plan.places.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, seed = (d.id + it.id).hashCode()) } +
         d.homes.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, scale = 0.85f, lit = it.id in busy) }
 }
+
+/** The cities of other worlds have walls, with the gate in the south; a village lies open. */
+internal fun wallsOf(d: Destination): androidx.compose.ui.geometry.Rect? =
+    if (d.villageId != null) null else androidx.compose.ui.geometry.Rect(0.035f, 0.075f, 0.965f, d.plan.byId("gate").y)
 
 private fun figure(s: Stay, says: String? = null) = Figure(s.who.id, s.who.name.substringBefore(' '), s.site, Figure.Kind.FOLK, face = s.who.face, about = s.who.job + ", " + s.doing, says = says)
 
@@ -131,14 +150,16 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     var jump by remember { mutableStateOf<Offset?>(null) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
-    val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }) }
+    val walker = vm.walker(d.id)
+    val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you"))
     val running = vm.visitOf(d)
     Box(Modifier.fillMaxSize()) {
         key(d.id) {
             val gate = d.plan.byId("gate")
-            PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp) {
-                TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f,
-                    onSite = { go(Screen.VisitInside(d.id, it.id)) }, onFigure = { meet = it.id })
+            PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
+                TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f, walker = walker, greet = true, walls = wallsOf(d),
+                   
+                    onSite = { go(Screen.VisitInside(d.id, it.id)) }, onFigure = { if (it.kind != Figure.Kind.ME) meet = it.id })
             }
         }
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent)))
@@ -149,6 +170,12 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
                 Text(Life.clock(now) + " · " + d.about, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+        // Whoever or whatever you stand next to: one button to go in or say hello.
+        val near by remember(sites, stays) { derivedStateOf { walker.at?.takeIf { !walker.moving || walker.stick != Offset.Zero }?.let { at ->
+            sites.filter { it.name.isNotBlank() }.map { it to Walker.dist(at, Offset(it.x * Build.W, it.y * Build.H + 22f)) }.minByOrNull { it.second }?.takeIf { it.second < 85f }?.first } } }
+        WalkStick(walker, Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = if (running != null) 150.dp else 92.dp))
+        near?.let { n -> Button({ go(Screen.VisitInside(d.id, n.id)) }, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = if (running != null) 150.dp else 92.dp).widthIn(max = 220.dp).heightIn(min = 52.dp)) {
+            Icon(Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
             verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (running != null) FilledTonalButton({ go(Screen.Play(running.id)) }, Modifier.padding(horizontal = Gap.page).heightIn(min = 48.dp)) {
@@ -191,8 +218,8 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             Spacer(Modifier.height(Gap.xs))
             val front = here.take(5)
-            RoomScene(roomAt(d, site), front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }) }, Modifier.fillMaxWidth().aspectRatio(1.45f),
-                seed = Math.floorMod((d.id + site).hashCode(), 10_000), world = d.id) { meet = it.id }
+            RoomScene(roomAt(d, site), front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter), Modifier.fillMaxWidth().aspectRatio(1.45f),
+                seed = Math.floorMod((d.id + site).hashCode(), 10_000), world = d.id, walk = true) { meet = it.id }
             d.notesAt(site).forEach { n ->
                 Column(Modifier.padding(top = Gap.xs)) {
                     Text(n.title, style = MaterialTheme.typography.labelLarge, color = cs.primary)

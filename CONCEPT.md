@@ -247,7 +247,7 @@ Beide Städte sind dieselbe gemalte Karte von oben: Wege, Häuser mit Dächern, 
 6. **Bauen heißt Bedeutung.** Was der Spieler baut, ist kein Schmuck. Ein Gebäude ist ein neuer Ort im Tag der Begleiter – sie gehen hin, treffen sich dort, erzählen davon.
 
 ### Bildsprache: die Modelle ✅
-- **Gebäude** sind gezeichnete Modelle, keine Symbole: Wand mit Schattenseite, Sockel, Ziegeldach mit heller und dunkler Seite, Tür mit Knauf, Fenster mit Kreuz, Schornstein. 29 Modelle: Rathaus mit Uhrturm und Anschlagbrett, Fachwerkhaus, Steinhaus, Hütte, dein Haus mit Turm und Fahne, Laden mit Markise, Wohnblock, Gasthaus mit Schild und Fässern, Rabenturm, Tempel mit Spitzturm, Säulenhalle (Bibliothek, Uni, Kirche), Maskenhaus, Werkstatt/Stall, Stadttor mit Mauer, Brunnenplatz, Brunnen, Marktstände, Hain, Flussufer mit Steg und Boot, Gärten, Bauplatz, Badehaus, Bühne, Sternwarte, Aussichtsturm, Zeltlager, Ruinen, Glimmerkrater, Bunker.
+- **Gebäude** sind gezeichnete Modelle, keine Symbole: Wand mit Schattenseite, Sockel, Ziegeldach mit heller und dunkler Seite, Tür mit Knauf, Fenster mit Kreuz, Schornstein. 31 Modelle (seit 27.12. mit Feldern und Windmühle): Rathaus mit Uhrturm und Anschlagbrett, Fachwerkhaus, Steinhaus, Hütte, dein Haus mit Turm und Fahne, Laden mit Markise, Wohnblock, Gasthaus mit Schild und Fässern, Rabenturm, Tempel mit Spitzturm, Säulenhalle (Bibliothek, Uni, Kirche), Maskenhaus, Werkstatt/Stall, Stadttor mit Mauer, Brunnenplatz, Brunnen, Marktstände, Hain, Flussufer mit Steg und Boot, Gärten, Bauplatz, Badehaus, Bühne, Sternwarte, Aussichtsturm, Zeltlager, Ruinen, Glimmerkrater, Bunker.
 - **Figuren** haben einen Körper: Umhang in der eigenen Farbe, das Porträt als Kopf. Tiere liegen flach am Boden. Der Begleiter eines Spielers läuft als kleinere Figur neben ihm. Gehen wippt, Stehen atmet.
 - **Welten** haben ihren eigenen Boden: Velthar ist grün, mit Fluss und Tannen; Halvern ist gepflastert; die Aschezeit ist Staub und Schrott.
 - **Licht** folgt der echten Uhrzeit: Abends sinken die Farben ins Blaue, Fenster und Laternen glühen. Ein Fenster bleibt dunkel und der Schornstein kalt, wenn niemand zu Hause ist.
@@ -321,6 +321,15 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 - **Umsehen ist gratis und ohne KI.** Erst „Ansprechen“ oder „Hier eine Szene spielen“ beginnt eine Szene. Pro Ort läuft **eine** Story weiter; die erste Szene ist frei, danach zählt jede wie eine normale Nachricht.
 - **Fremde erzählen nicht alles:** Man sieht Beruf, Gerede, Ware und Sorgen, aber keine Geheimnisse; wer krumme Dinge dreht, sagt es nicht. Das Einwohnerregister im Dorfrathaus kennt alles.
 - **Kinder** gehören zum Dorfbild, werden aber nicht angesprochen und kommen in Liebesdingen nicht vor.
+
+## 4e. Laufen, Räume und Bilder von selbst (27.12.2026) ✅
+**Ein Satz:** Man ist in der Stadt, statt auf sie zu schauen.
+
+- **Laufen:** Die eigene Figur steht in jeder Stadt (`ui/Walk.kt`). Boden, Tür oder Leute antippen: Sie geht über die Straßen dorthin, die Kamera folgt. In Dörfern und Städten gibt es dazu einen Steuerknüppel; steht man vor einem Haus, erscheint der Knopf zum Eintreten. Kein Weg dauert länger als rund zwei Sekunden.
+- **Räume:** Man kommt zur Tür herein und läuft auch drinnen umher: Boden antippen, oder jemanden, um hinzugehen und zu reden. Kaminfeuer, Kerzen, Licht und Mond durch die Fenster, Vorhänge, Kronleuchter, eine schlafende Katze.
+- **Das Szenenbild über jeder Story** (`ui/SceneBanner.kt`) malt Ort, Stunde und Wetter aus dem Spielstand, mit dir und deinen Begleitern: sofort, offline, ohne KI. Regen und Schnee fallen, drinnen sieht man sie durchs Fenster. Nennt der Erzähler einen Ort, den kein Raum trifft, bleibt es weg. Abschaltbar im Menü der Story.
+- **Bilder von selbst:** An einem neuen Ort oder nach einer Weile malt das Bildmodell ungefragt ein Bild und legt es zu der Nachricht, die es zeigt. Standard „Wenn gratis“: nie mit bezahltem Guthaben. In Carmesin gar nicht. Fehler bleiben still.
+- **Leistung:** Die Stadt wird einmal im Hintergrund gemalt und als Bild behalten; nur was lebt (Rauch, Mühle, Passanten, Vögel, Wolken) wird laufend gezeichnet.
 
 ---
 

@@ -63,7 +63,7 @@ fun PortraitAvatar(key: String, portrait: String?, emoji: String, fallback: Stri
 /** Floating progress card while a picture is being painted (doesn't block the app). */
 @Composable
 fun ImageJobBar(vm: AppViewModel, modifier: Modifier = Modifier) {
-    AnimatedVisibility(vm.imageJob != null, modifier, enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it } + fadeIn(),
+    AnimatedVisibility(vm.imageJob?.quiet == false, modifier, enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it } + fadeIn(),
         exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it } + fadeOut()) {
         val job = vm.imageJob ?: return@AnimatedVisibility
         ElevatedCard(Modifier.fillMaxWidth().padding(12.dp), shape = MaterialTheme.shapes.extraLarge,
@@ -150,6 +150,10 @@ fun ImageModelSetup(vm: AppViewModel) {
     Text(tr("Porträts deiner Begleiter und Bilder von Szenen.", "Portraits of your companions and pictures of scenes."), style = MaterialTheme.typography.bodySmall)
     ChoiceGroup(listOf("local" to tr("Handy", "Phone"), "free" to tr("Gratis-Cloud", "Free cloud"), "cloud" to tr("Premium", "Premium")), s.imageEngine,
         { e -> vm.updateSettings { it.copy(imageEngine = e) } }, Modifier.padding(top = 6.dp))
+    Text(tr("Bilder von selbst", "Pictures by themselves"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 10.dp))
+    ChoiceGroup(listOf("off" to tr("Aus", "Off"), "free" to tr("Wenn gratis", "When free"), "always" to tr("Immer", "Always")), s.autoPictures, { a -> vm.updateSettings { it.copy(autoPictures = a) } })
+    Text(tr("Kommt eine Story an einen neuen Ort oder passiert im Chat etwas, malt die App ab und zu ungefragt ein Bild davon. „Immer“ malt auch mit Premium (kostet Guthaben).",
+        "When a story reaches a new place or something happens in a chat, the app now and then paints it without being asked. \"Always\" also paints with Premium (costs credit)."), style = MaterialTheme.typography.bodySmall)
     if (s.imageEngine == "free") {
         Text(
             tr("Malt kostenlos und ohne Konto über Pollinations (Modell: Sana). Deutlich besser als SD 1.5 und läuft auf jedem Handy. " +

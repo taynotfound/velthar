@@ -98,6 +98,13 @@ internal class HomeTown(val map: LifeMap, val residents: List<Character>, val sp
     }
 }
 
+/** Fields and a mill on the farthest free spots, as long as nobody needs them for a house. */
+private fun outskirts(town: HomeTown): List<Site> {
+    if (town.map.id == Life.CITY.id) return emptyList()
+    val free = Build.houses(town.map, Build.layout(town.map).buildings.size, 999).drop(town.residents.size + 4)
+    return free.takeLast(3).mapIndexed { i, (x, y) -> Site("land$i", x, y, if (i == 0 && town.map.id == Life.VELTHAR.id) Look.WINDMILL else Look.FIELD, "", seed = i, scale = 0.95f) }
+}
+
 /** The ways a house can be built; the player picks one inside the house. */
 private val HOUSE_STYLES = listOf(Look.COTTAGE, Look.STONE, Look.HUT)
 private fun styleName(l: Look) = when (l) { Look.COTTAGE -> tr("Fachwerk", "Timber frame"); Look.STONE -> tr("Stein", "Stone"); else -> tr("Hütte", "Hut") }
@@ -133,7 +140,8 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     val towns = Life.MAPS.filter { it.id in worlds || it.id == mapId }
     // Not on every recomposition: each spot plays out the whole cast's day plan.
     val town = remember(now, people, p.chats, p.built, mapId) { vm.homeTown(mapId, now) }
-    val sites = remember(town) { town.sites() }
+    val sites = remember(town) { town.sites() + outskirts(town) }
+    val walker = vm.walker(mapId)
     val roads = remember(town.map) { roadsOf(town.map) }
     var sheet by remember { mutableStateOf<String?>(null) }      // "today" | "build" | "gate" | "pip"
     var picked by remember { mutableStateOf<String?>(null) }
@@ -158,8 +166,9 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
         key(mapId) {
             // What lies over the town (header above; buttons, residents and the picked one's card below) must never hide a building for good.
             PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y), Modifier.fillMaxSize(), jump,
-                top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp) {
-                TownScene(sites, roads, figures, Modifier.fillMaxSize(), mapId, picked, framed = false, scale = 1.3f,
+                top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp, walker = walker) {
+                TownScene(sites, roads, figures, Modifier.fillMaxSize(), mapId, picked, framed = false, scale = 1.3f, walker = walker, longest = 1.1f,   // this town is also the menu: never a long way
+                   
                     onSite = { s ->
                         when (s.id) {
                             HomeTown.LOT -> sheet = "build"
@@ -448,7 +457,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
     var wardrobe by remember { mutableStateOf<String?>(null) }   // whose wardrobe is open
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val figures = buildList {
-        if (site == town.mySite) add(Figure(HomeTown.ME, p.name, site, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
+        add(Figure(HomeTown.ME, p.name, site, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
         here.forEachIndexed { n, i ->
             val s = town.spots[i]
             add(Figure(s.c.id, shortName(s.c), site, Figure.Kind.COMPANION, character = s.c, about = s.doing, pet = s.c.kindOf == Kind.PET, says = if (turn % (here.size + 1) == n) s.doing else null))
@@ -484,7 +493,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             Spacer(Modifier.height(Gap.xs))
-            if (model != null) RoomScene(roomOf(site, model.look), figures, Modifier.fillMaxWidth().aspectRatio(1.45f), seed = model.seed, world = mapId) { f -> if (f.kind == Figure.Kind.COMPANION) go(Screen.Chat(f.id)) }
+            if (model != null) RoomScene(roomOf(site, model.look), figures, Modifier.fillMaxWidth().aspectRatio(1.45f), seed = model.seed, world = mapId, walk = true) { f -> if (f.kind == Figure.Kind.COMPANION) go(Screen.Chat(f.id)) }
             when {
                 site == HomeTown.ME -> {
                     here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }

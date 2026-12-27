@@ -626,7 +626,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     val imageCapable: Boolean get() = ImageGen.capable(deviceInfo)
 
-    data class ImageJob(val title: String, val phase: String, val progress: Float)
+    data class ImageJob(val title: String, val phase: String, val progress: Float, val quiet: Boolean = false)
     var imageJob by mutableStateOf<ImageJob?>(null)
         private set
     /** Bumps whenever a new image is stored, so image lists refresh. */
@@ -660,10 +660,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val freeImages: Boolean get() = data.settings.imageEngine == "free"
     val canPaint: Boolean get() = freeImages || cloudImages || imageReady
 
-    private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, seed: Int? = null, reference: String? = null, done: (String) -> Unit) {
+    private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, seed: Int? = null, reference: String? = null, quiet: Boolean = false, done: (String) -> Unit) {
         if (imageJob != null) return
         if (!canPaint) { error = tr("Bilder brauchen das Bildmodell auf dem Handy oder Cloud-Bilder – die Gratis-Cloud geht ohne Schlüssel (System → KI-Anbieter → Bilder).", "Pictures need the phone image model or cloud pictures – the free cloud needs no key (System → AI providers → Images)."); return }
-        imageJob = ImageJob(title, tr("Bild wird beschrieben …", "Describing picture …"), 0f)
+        imageJob = ImageJob(title, tr("Bild wird beschrieben …", "Describing picture …"), 0f, quiet)
         viewModelScope.launch {
             try {
                 val prompt = describe()
@@ -688,7 +688,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val name = ImageGen.save(getApplication(), bmp, "${newId()}.jpg")
                 done(name)
                 imageVersion++
-            } catch (e: Throwable) { val c = e.cause ?: e; error = tr("Bild konnte nicht erzeugt werden: ", "Couldn't create picture: ") + (c.message ?: c.javaClass.simpleName) }
+            } catch (e: Throwable) { val c = e.cause ?: e; if (!quiet) error = tr("Bild konnte nicht erzeugt werden: ", "Couldn't create picture: ") + (c.message ?: c.javaClass.simpleName) }
             imageJob = null
         }
     }
@@ -752,9 +752,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }) { name -> updateProfile { it.copy(itemImages = it.itemImages + (app.velthar.ui.ItemArt.key(item) to name)) } }
     }
 
-    fun generateChatScene(charId: String) {
+    /** May the app paint unasked? Only where it costs nothing, unless the player wants it always. */
+    private val paintsUnasked: Boolean get() = canPaint && imageJob == null && when (data.settings.autoPictures) { "always" -> true; "free" -> !cloudImages; else -> false }
+
+    /** A picture nobody asked for, at a moment worth one: the first scene, or a new place – and never two in quick succession. */
+    private fun storyMoment(storyId: String, before: String) {
+        val s = story(storyId) ?: return
+        if (!paintsUnasked || s.worldId == "carmesin") return
+        val since = s.messages.takeLastWhile { it.role != "image" }.count { it.role == "assistant" }
+        val first = s.messages.none { it.role == "image" }
+        if (first || (since >= 3 && s.state.location.isNotBlank() && !s.state.location.equals(before, true)) || since >= 10) generateStoryScene(storyId, quiet = true)
+    }
+    /** The same for a chat: when something is done, not only said, and the last picture is a good while back. */
+    private fun chatMoment(charId: String) {
+        if (!paintsUnasked) return
+        val msgs = chatFor(charId).messages
+        val since = msgs.takeLastWhile { it.role != "image" }.count { it.role == "assistant" }
+        val acted = Regex("\\*([^*]{40,})\\*").containsMatchIn(msgs.lastOrNull { it.role == "assistant" }?.text.orEmpty())
+        if (since >= 12 && acted) generateChatScene(charId, quiet = true)
+    }
+    /** Puts a picture right after the message it shows, even if the talk has moved on while it was painted. */
+    private fun List<ChatMessage>.illustrated(after: ChatMessage?, picture: ChatMessage): List<ChatMessage> {
+        val i = if (after == null) lastIndex else indexOfLast { it.time == after.time && it.role == after.role }
+        return if (i < 0) this + picture else take(i + 1) + picture + drop(i + 1)
+    }
+
+    fun generateChatScene(charId: String, quiet: Boolean = false) {
         val c = character(charId) ?: return
-        val msgs = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6)
+        val msgs = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6); val shownAt = msgs.lastOrNull()
         val recent = msgs.joinToString("\n") { it.text }
         val latest = msgs.takeLast(2).joinToString("\n") { it.text }
         runImageJob(tr("Szene mit ", "Scene with ") + c.name, portrait = false, describe = {
@@ -765,15 +790,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
             // Latest lines first: what is happening now beats what happened five messages ago.
             ImagePrompt.compose(lookTags(c, save = true), ImagePrompt.cues(latest).ifEmpty { ImagePrompt.cues(recent) }, scene)
-        }, seed = seedFor(charId), reference = c.portrait ?: Portraits.forTemplate(c.fromTemplate)) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages + ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name))) }
+        }, seed = seedFor(charId), reference = c.portrait ?: Portraits.forTemplate(c.fromTemplate), quiet = quiet) { name -> val ch = chatFor(charId); saveChat(ch.copy(messages = ch.messages.illustrated(shownAt, ChatMessage("image", tr("Szene mit ", "Scene with ") + c.name, image = name)))) }
     }
 
-    fun generateStoryScene(storyId: String) {
-        val s = story(storyId) ?: return
+    fun generateStoryScene(storyId: String, quiet: Boolean = false) {
+        val s = story(storyId) ?: return; val shownAt = s.messages.lastOrNull()
         val recent = s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString("\n") { it.text }
         // Companions who appear in the scene keep their fixed looks (max two, the prompt is short).
         val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.substringBefore(' '), true) }.take(2)
-        runImageJob(s.title, portrait = false, reference = shown.firstOrNull()?.let { it.portrait ?: Portraits.forTemplate(it.fromTemplate) }, describe = {
+        runImageJob(s.title, portrait = false, quiet = quiet, reference = shown.firstOrNull()?.let { it.portrait ?: Portraits.forTemplate(it.fromTemplate) }, describe = {
             val looks = shown.map { lookTags(it, save = true) }
             val scene = suggestTags(
                 "Describe the current scene of this fantasy story as Stable Diffusion tags, max 8 tags: place, action, mood, light" +
@@ -783,7 +808,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val cues = ImagePrompt.cues(s.state.location + "\n" + recent)
             if (looks.isEmpty()) ImagePrompt.compose(scene.take(3), cues, scene.drop(3))
             else ImagePrompt.compose(looks.first(), cues, scene, others = looks.drop(1))
-        }) { name -> story(storyId)?.let { cur -> saveStory(cur.copy(messages = cur.messages + ChatMessage("image", s.state.location.ifBlank { s.title }, image = name))) } }
+        }) { name -> story(storyId)?.let { cur -> saveStory(cur.copy(messages = cur.messages.illustrated(shownAt, ChatMessage("image", s.state.location.ifBlank { s.title }, image = name)))) } }
     }
 
     /** All generated pictures (portraits + scenes), newest first. */
@@ -1508,6 +1533,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (secret && data.settings.notifyCompanions)
                     Notify.show(getApplication(), Notify.CH_REPLY, 4500 + (charId.hashCode() and 0xfff), "🔓 ${c.name}", milestone!!, charId, null)
                 saveChat(chatFor(charId).copy(messages = all, ideas = parsed.ideas))
+                chatMoment(charId)
                 val cur = chatFor(charId)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n ->
                     saveChat(chatFor(charId).copy(summary = sum, summarizedCount = n))
@@ -1972,6 +1998,7 @@ ${Prompts.contentRules(profile.filters)}
                     options = parsed.options.take(4),
                     state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys).takeLast(8)),
                 ))
+                storyMoment(storyId, s.state.location)
                 // The model forgot the choices (or ran out of tokens): ask a helper for three, in the background.
                 if (parsed.options.isEmpty()) suggestOptions(storyId)
                 story(storyId)?.let { st ->
@@ -2111,6 +2138,9 @@ ${Prompts.contentRules(profile.filters)}
 
     /** Where the player last looked in each village and city they visited (x, y, zoom). */
     private val visitCams = mutableMapOf<String, FloatArray>()
+    private val walkers = mutableMapOf<String, app.velthar.ui.Walker>()
+    /** Where the player stands in a town, own or visited. */
+    fun walker(id: String) = walkers.getOrPut(id) { app.velthar.ui.Walker() }
     fun visitCam(id: String) = visitCams.getOrPut(id) { floatArrayOf(Float.NaN, 0f, 1f) }
 
     /** The running visit to [d], if there is one. */

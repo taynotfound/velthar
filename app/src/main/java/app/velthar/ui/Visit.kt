@@ -206,7 +206,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
         key(d.id) {
             val gate = d.plan.byId("gate")
             val onSite = { it: Site -> go(Screen.VisitInside(d.id, it.id)) }; val onFigure = { it: Figure -> if (it.kind != Figure.Kind.ME) meet = it.id }
-            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, d.id, walker, wallsOf(d), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), onSite, onFigure)
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, d.id, walker, wallsOf(d), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, onSite, onFigure)
             else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f, walker = walker, greet = true, walls = wallsOf(d),
 
@@ -488,7 +488,7 @@ internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: (
     onThing: (String) -> Unit, onFigure: (Figure) -> Unit, more: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
-        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), back, onThing, onFigure)
+        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure)
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Hinaus", "Outside")) }
             Column(Modifier.weight(1f)) {

@@ -236,7 +236,7 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
                 if (v) vm.scoreScene("menu", vm.menuMood()) else app.velthar.ai.Music.stopAll()
             }
             if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), (s.musicVolume * 10).toInt(), 0, 10) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
-            SwitchRow(tr("Soundeffekte (Senden, Antworten, Herzen, Münzen, Meilensteine)", "Sound effects (send, replies, hearts, coins, milestones)"), s.sfx) { v ->
+            SwitchRow(tr("Soundeffekte (Senden, Antworten, Münzen … und Geräusche in der 3D-Stadt)", "Sound effects (send, replies, coins … and what you hear in the 3D town)"), s.sfx) { v ->
                 vm.updateSettings { it.copy(sfx = v) }; if (v) vm.sfx(app.velthar.ai.Sfx.WARMER)
             }
             SwitchRow(tr("Leichtes Vibrieren bei schönen Momenten", "Light vibration for good moments"), s.haptics) { v -> vm.updateSettings { it.copy(haptics = v) } }

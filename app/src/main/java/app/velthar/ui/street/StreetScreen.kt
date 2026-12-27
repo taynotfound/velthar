@@ -67,7 +67,7 @@ internal var streetStandIn: (@Composable (Ground, Frame?) -> Unit)? = null
  */
 @Composable
 internal fun StreetScreen(
-    sites: List<Site>, roads: List<Pair<Offset, Offset>>, figures: List<Figure>, world: String, walker: Walker, walls: Rect?, modifier: Modifier = Modifier, skin: Skin = Skin.REAL,
+    sites: List<Site>, roads: List<Pair<Offset, Offset>>, figures: List<Figure>, world: String, walker: Walker, walls: Rect?, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false,
     onSite: (Site) -> Unit, onFigure: (Figure) -> Unit,
 ) {
     // A new house or a light that goes on means a new town; people alone do not.
@@ -78,23 +78,23 @@ internal fun StreetScreen(
             else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
         }
     }
-    ThirdPerson(street, sites, figures, walker, modifier, skin, onSite, onFigure)
+    ThirdPerson(street, sites, figures, walker, modifier, skin, null, sound, onSite, onFigure)
 }
 
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
-internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit) {
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit) {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things) {
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards")); Street(r).also { s -> s.climate = Climate.of(world, System.currentTimeMillis())
             if (was == null) s.enter((r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
-    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
+    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
 }
 
 @Composable
-private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit) {
+private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit) {
     val look by rememberUpdatedState(skin)
     val cs = MaterialTheme.colorScheme
     val night = rememberUpdatedState(rememberNight())
@@ -114,11 +114,13 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
         val standIn = streetStandIn
         if (standIn != null) { if (s != null) { drawn; standIn(s.town, renderer.frame) } } else if (able) StreetSurface(renderer, Modifier.fillMaxSize()) { view = it }
-        if (s != null) LaunchedEffect(s, view) {
-            renderer.town = s.town; var last = 0L; var n = 0
+        if (sound && s != null) Hear(scapeOf(room, s.town.world, s.climate, night.value, figures.size))
+        if (s != null) LaunchedEffect(s, view, sound) {
+            renderer.town = s.town; var last = 0L; var n = 0; var feet = (s.phase / Math.PI).toInt()
             while (true) withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceIn(0f, 0.05f); last = now
                 s.skin = look; s.step(dt, walker.stick); walker.at = s.onMap(); walker.yaw = s.yaw; walker.moving = false
+                val f = (s.phase / Math.PI).toInt(); if (f != feet) { feet = f; if (sound) app.velthar.ai.Ambience.step(s.stride > 0.8f) }
                 renderer.frame = s.frame(wide / high, night.value); view?.requestRender(); if (standIn != null) drawn++
                 if (n++ % 2 == 0) tags = s.tags()
                 if (n % 8 == 0) { talk = s.nearPerson(); door = s.nearSite() }
@@ -164,6 +166,18 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             door?.let { d -> Button({ walker.stick = Offset.Zero; onSite(d) }, Modifier.heightIn(min = 52.dp)) { Icon(if (d.id == RoomTown.EXIT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }
     }
+}
+
+/** The place can be heard while its screen is open and in front. */
+@Composable
+private fun Hear(scape: app.velthar.ai.Scape) {
+    val me = remember { Any() }; val owner = LocalLifecycleOwner.current; val now by rememberUpdatedState(scape)
+    var front by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(owner) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) { front = false; app.velthar.ai.Ambience.leave(me) } else if (e == Lifecycle.Event.ON_START) { front = true; app.velthar.ai.Ambience.enter(me, now) } }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); app.velthar.ai.Ambience.leave(me) }
+    }
+    LaunchedEffect(scape) { if (front) app.velthar.ai.Ambience.enter(me, scape) }
 }
 
 @Composable

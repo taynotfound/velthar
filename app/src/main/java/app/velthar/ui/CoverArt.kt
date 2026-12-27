@@ -65,7 +65,11 @@ fun GoOn(vm: app.velthar.AppViewModel, s: Story, modifier: Modifier = Modifier, 
 internal fun lastWords(s: Story): String { val t = s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty().replace("*", "").replace(Regex("\\s+"), " ").trim(); if (t.length <= 130) return t
     var out = ""; for (x in t.split(Regex("(?<=[.!?…»“\"])\\s")).reversed()) { if (out.isNotEmpty() && out.length + x.length > 130) break; out = if (out.isEmpty()) x else "$x $out" }; return out }
 
+/** An adventure with friends as a picture: its book if it came off the shelf, else what title and premise speak of. */
+fun viewOf(r: app.velthar.ai.Multiplayer.Room): View = Templates.STORIES.firstOrNull { it.title == r.title }?.let(::viewOf)
+    ?: "${r.title}. ${r.premise}".let { View(roomFor(it) ?: Room.WOODS, 0.5f, weatherFor(it), "velthar", visualSeed(r.id)) }
+
 /** A story as a small book on the shelf. */
 @Composable
 fun SmallBook(key: String, v: View, emoji: String, width: Dp) = BookCover(visualSeed(key), Modifier.width(width).height(width * 1.38f), art = { CoverArt(v, 0.8f) }) {
-    Spacer(Modifier.weight(1f)); Text(emoji, fontSize = (width.value * 0.3f).sp, maxLines = 1) }
+    Spacer(Modifier.weight(1f)); Text(emoji, Modifier.wrapContentWidth(unbounded = true), fontSize = (width.value * 0.3f).sp, maxLines = 1, softWrap = false) }

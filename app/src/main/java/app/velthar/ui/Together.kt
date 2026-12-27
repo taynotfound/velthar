@@ -340,9 +340,10 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
             var invite by remember { mutableStateOf(player?.let { "@" + it.handle } ?: "") }
             var public by remember { mutableStateOf(true) }
             AlertDialog(close, title = { Text(tr("Neues Abenteuer", "New adventure")) },
-                text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PartyBooks(title) { title = it.title; premise = it.hook }
                     OutlinedTextField(title, { title = it }, singleLine = true, label = { Text(tr("Titel", "Title")) })
-                    OutlinedTextField(premise, { premise = it }, minLines = 2, label = { Text(tr("Worum geht's? (optional)", "What's it about? (optional)")) })
+                    OutlinedTextField(premise, { premise = it }, minLines = 2, maxLines = 6, label = { Text(tr("Worum geht's? (optional)", "What's it about? (optional)")) })
                     OutlinedTextField(invite, { invite = it }, singleLine = true, label = { Text(tr("Einladen: @ana, @ben", "Invite: @ana, @ben")) })
                     SwitchRow(tr("Offener Tisch in der Taverne (jeder kann dazu)", "Open table in the tavern (anyone can join)"), public) { public = it }
                     err?.let { Text(it, color = cs.error) }
@@ -563,7 +564,8 @@ internal fun RoomRow(r: Multiplayer.Room, unread: Boolean, subtitle: String? = n
     val cs = MaterialTheme.colorScheme
     Card(onClick = onClick, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(r.title, if (r.adventure) cs.tertiaryContainer else cs.secondaryContainer, if (r.adventure) "⚔️" else r.nameOf(r.title).take(1).uppercase())
+            if (r.adventure) Box(Modifier.size(56.dp, 64.dp).clip(RoundedCornerShape(12.dp))) { ScenePainting(remember(r.title, r.premise) { viewOf(r) }, Modifier.fillMaxSize()) }
+            else Avatar(r.title, cs.secondaryContainer, r.nameOf(r.title).take(1).uppercase())
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(if (r.adventure) r.title else r.nameOf(r.title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -801,6 +803,22 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             })
     }
     notice?.let { n -> AlertDialog({ notice = null }, text = { Text(n) }, confirmButton = { TextButton({ notice = null }) { Text("OK") } }) }
+}
+
+/** Scenarios that suit a table of friends or strangers: the romantic ones stay between you and your companions. */
+internal fun partyStories() = app.velthar.data.Templates.STORIES.filter { t -> t.tags.none { it in setOf("Romantik", "Flirt", "Zuneigung") } }
+
+/** The story shelf inside the "new adventure" dialog: a tap fills in title and premise, both stay editable. */
+@Composable
+internal fun PartyBooks(picked: String, onPick: (app.velthar.data.StoryTemplate) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Gap.xs)) {
+    val cs = MaterialTheme.colorScheme; val books = remember(app.velthar.data.Lang.en) { partyStories().shuffled() }
+    Text(tr("Nimm ein Buch aus dem Regal oder denk dir selbst etwas aus.", "Take a book off the shelf or make something up."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { items(books, key = { it.id }) { t -> val on = t.title == picked
+        Column(Modifier.width(92.dp).clip(MaterialTheme.shapes.medium).background(if (on) cs.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onPick(t) }.padding(Gap.xs), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Gap.xs)) {
+            SmallBook(t.id, remember(t.id) { viewOf(t) }, t.emoji, 76.dp)
+            Text(t.title, style = MaterialTheme.typography.labelSmall, color = if (on) cs.onSecondaryContainer else cs.onSurface, maxLines = 3, minLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        } } }
 }
 
 /** Who of your own people comes into an adventure with friends. The others see their name and what they are, nothing else. */

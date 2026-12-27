@@ -79,14 +79,14 @@ internal fun StreetScreen(
     ThirdPerson(street, sites, figures, walker, modifier, onSite, onFigure)
 }
 
-/** The inside of a house, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
+/** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
 internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit) {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things) {
         val was = value
-        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r = RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")); Street(r).also { s ->
-            if (was == null) s.enter(r.start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
+        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards")); Street(r).also { s ->
+            if (was == null) s.enter((r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
 }
@@ -103,6 +103,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
     var broken by remember { mutableStateOf(!able && streetStandIn == null) }
     var drawn by remember { mutableIntStateOf(0) }           // only for the stand-in
     val renderer = remember { StreetRenderer { broken = true } }
+    if (!paintInline) LaunchedEffect(Unit) { withContext(Dispatchers.Default) { repeat(PersonMesh.COUNT) { PersonMesh.of(it) } } }      // so that nobody new makes a picture late
     BoxWithConstraints(modifier.background(Color(0xFF101626))) {
         val density = LocalDensity.current; val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
         val s = street
@@ -192,7 +193,7 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
     private class Shape(val vao: Int, val buffer: Int, val count: Int)
     private class Program(val id: Int) { val at = HashMap<String, Int>() }
     private var shown: Ground? = null
-    private val shapes = arrayOfNulls<Shape>(5)      // 0 the town, 1..3 people, pets, sails, 4 sprites
+    private val shapes = arrayOfNulls<Shape>(Street.PEOPLE + PersonMesh.COUNT)      // 0 the town, 2 pets, 3 sails, 4 sprites, 10.. people
     private var shadow: Program? = null; private var solid: Program? = null; private var sky: Program? = null; private var sprite: Program? = null
     private var shadowMap = 0; private var shadowBuffer = 0; private var w = 1; private var h = 1; private var dead = false
 
@@ -200,7 +201,7 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         shown = null; shapes.fill(null); dead = false
         try {
             shadow = program(Shaders.SHADOW_V, Shaders.SHADOW_F); solid = program(Shaders.TOWN_V, Shaders.TOWN_F); sky = program(Shaders.SKY_V, Shaders.SKY_F); sprite = program(Shaders.SPRITE_V, Shaders.SPRITE_F)
-            shapes[Street.PERSON] = upload(Builder.person()); shapes[Street.PET] = upload(Builder.pet()); shapes[Street.SAILS] = upload(Builder.sails())
+            shapes[Street.PET] = upload(Builder.pet()); shapes[Street.SAILS] = upload(Builder.sails())
             val id = IntArray(1); GLES30.glGenTextures(1, id, 0); shadowMap = id[0]; GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowMap); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_DEPTH_COMPONENT24, SIZE, SIZE)
             for ((k, v) in listOf(GLES30.GL_TEXTURE_COMPARE_MODE to GLES30.GL_COMPARE_REF_TO_TEXTURE, GLES30.GL_TEXTURE_COMPARE_FUNC to GLES30.GL_LEQUAL, GLES30.GL_TEXTURE_MIN_FILTER to GLES30.GL_LINEAR, GLES30.GL_TEXTURE_MAG_FILTER to GLES30.GL_LINEAR, GLES30.GL_TEXTURE_WRAP_S to GLES30.GL_CLAMP_TO_EDGE, GLES30.GL_TEXTURE_WRAP_T to GLES30.GL_CLAMP_TO_EDGE)) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, k, v)
             GLES30.glGenFramebuffers(1, id, 0); shadowBuffer = id[0]; GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowBuffer); GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, shadowMap, 0); GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
@@ -226,7 +227,7 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         use(p, f); set(p, "uModel", ONE); set(p, "uAnim", STILL); set(p, "uCloth", WHITE); set(p, "uHair", WHITE); set(p, "uSkin", WHITE); draw(0)
         for (q in f.pieces) { set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); draw(q.mesh) }
     }
-    private fun draw(i: Int) { val s = shapes[i] ?: return; if (s.count == 0) return; GLES30.glBindVertexArray(s.vao); GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.count) }
+    private fun draw(i: Int) { val s = shapes[i] ?: (if (i >= Street.PEOPLE) upload(PersonMesh.of(i - Street.PEOPLE)).also { shapes[i] = it } else return); if (s.count == 0) return; GLES30.glBindVertexArray(s.vao); GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.count) }
     private fun use(p: Program, f: Frame) { GLES30.glUseProgram(p.id); f.uniforms.forEach { (k, v) -> set(p, k, v) } }
     private fun set(p: Program, name: String, v: FloatArray) {
         val at = p.at.getOrPut(name) { GLES30.glGetUniformLocation(p.id, name) }; if (at < 0) return

@@ -103,6 +103,8 @@ enum class Look {
 data class Site(
     val id: String, val x: Float, val y: Float, val look: Look, val name: String, val seed: Int = id.hashCode(),
     val scale: Float = 1f, val badge: String? = null, val lit: Boolean = true,
+    /** What the sign under it says, when the whole name is too long for one. */
+    val sign: String = name,
 ) {
     /** Every other house shows its other side, so a street is not one house many times. */
     val flip get() = look in setOf(Look.COTTAGE, Look.STONE, Look.HUT) && Math.floorMod(seed, 2) == 1
@@ -991,8 +993,8 @@ fun TownScene(
             val here = figures.count { it.place == site.id }
             Box(Modifier.offset(w * site.x - bw / 2, h * site.y - lot * 1.5f).size(bw, lot * 1.5f + 15.dp)
                 .then(if (enter != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = site.name) { enter(site) } else Modifier)) {
-                if (site.name.isNotBlank() && (!compact || here > 0)) Text(site.name, Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 5.dp),
-                    style = MaterialTheme.typography.labelSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (site.name.isNotBlank() && (!compact || here > 0)) Text(site.sign, Modifier.align(Alignment.BottomCenter).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 5.dp),
+                    style = MaterialTheme.typography.labelSmall, color = OnImage, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 site.badge?.let { b ->
                     Text(b, Modifier.align(Alignment.TopEnd).clip(CircleShape).background(cs.primary).padding(horizontal = 6.dp), style = MaterialTheme.typography.labelSmall, color = cs.onPrimary)
                 }

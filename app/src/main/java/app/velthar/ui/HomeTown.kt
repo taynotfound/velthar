@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.ui.street.RoomTown
-import app.velthar.ui.street.indoors
 import app.velthar.Screen
 import app.velthar.Tab
 import app.velthar.ai.Multiplayer
@@ -580,7 +579,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
     var sheet by remember { mutableStateOf(false) }
     val room = model?.let { roomOf(site, it.look) }
     val mine = site == HomeTown.ME; val whose = town.residents.getOrNull(owner)?.id
-    if (vm.streetView && model != null && room != null && room.indoors) RoomPage(vm, title, subtitle, back, room, model.seed, mapId, figures,
+    if (vm.streetView && model != null && room != null) RoomPage(vm, title, subtitle, back, room, model.seed, mapId, figures,
         remember(site, whose, app.velthar.data.Lang.en) {
             when {
                 mine -> buildMap { if (vm.playerCharacter != null) put(RoomTown.WARDROBE, tr("Kleiderschrank", "Wardrobe")); put(RoomTown.CHEST, tr("Tasche", "Bag")); put(RoomTown.BOOKS, tr("Chronik", "Chronicle")) }

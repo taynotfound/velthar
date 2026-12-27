@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.ui.street.RoomTown
-import app.velthar.ui.street.indoors
 import app.velthar.Screen
 import app.velthar.data.tr
 import app.velthar.game.Build
@@ -71,7 +70,7 @@ internal fun visitSites(d: Destination, stays: List<Stay>): List<Site> {
         Site("extra$i", x, y, look, "", seed, scale = if (look == Look.BLOCK) 0.95f + seed % 3 * 0.12f else 0.8f, lit = seed % 3 != 0)
     }.let { all -> val mills = all.filter { it.look == Look.WINDMILL }.drop(1).toSet(); all.filter { it !in mills } }
     return filler + d.plan.places.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, seed = (d.id + it.id).hashCode()) } +
-        d.homes.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, scale = 0.85f, lit = it.id in busy) }
+        d.homes.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, sign = it.name.removePrefix("Haus ").removeSuffix(" house"), scale = 0.85f, lit = it.id in busy) }
 }
 
 /** The cities of other worlds have walls, with the gate in the south; a village lies open. */
@@ -231,7 +230,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     }
     var sheet by remember { mutableStateOf(false) }
     val room = roomAt(d, site)
-    if (vm.streetView && room.indoors) RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
+    if (vm.streetView) RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
         remember(d.villageId, site, app.velthar.data.Lang.en) { if (d.villageId != null && site == "townhall") mapOf(RoomTown.BOOKS to tr("Einwohnerregister", "Residents' register")) else emptyMap() },
         sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { meet = it.id }, more = rest)
     else Column(Modifier.fillMaxSize()) {
@@ -284,7 +283,7 @@ private fun MeetSheet(s: Stay, onClose: () -> Unit, onTalk: () -> Unit) {
 internal fun Meet(s: Stay, onTalk: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val who = s.who
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.s, bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Face(who, 60.dp)
             Spacer(Modifier.width(Gap.m))

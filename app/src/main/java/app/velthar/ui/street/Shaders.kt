@@ -8,19 +8,34 @@ object Shaders {
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aCol; layout(location=3) in vec2 aUv; layout(location=4) in float aMat;
 uniform mat4 uModel; uniform float uTime;
-uniform vec4 uAnim;   // stride phase, how much of a stride, 1 for a living thing, which hat
+uniform vec4 uAnim;   // stride phase, how much of a stride, 1 for a living thing, 1 with other hair than their own, below 0 an animal
 vec3 turnX(vec3 p, float y, float a) { p.y -= y; float c = cos(a), s = sin(a); p = vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); p.y += y; return p; }
 vec3 pose(vec3 p, inout vec3 n) {
   if (uAnim.z > 0.5) {
-    float part = aUv.x; float a = 0.0, hip = 0.0;
-    if (part > 9.5) { if (abs(part - 10.0 - uAnim.w) > 0.5) return vec3(0.0, -50.0, 0.0); }
-    else if (part > 0.5) {
-      float side = (part < 1.5 || (part > 3.5 && part < 4.5)) ? 1.0 : -1.0;
-      hip = part < 2.5 ? 0.62 : 1.12;
-      a = sin(uAnim.x) * side * uAnim.y * (part < 2.5 ? 0.85 : 0.7);
-      p = turnX(p, hip, a); n = turnX(n, 0.0, a);
+    float part = aUv.x; bool pet = uAnim.w < -0.5;
+    float own = uTime + uAnim.x * 7.0, calm = 1.0 - clamp(uAnim.y * 2.0, 0.0, 1.0);
+    if (part > 19.5 && uAnim.w > 0.5) return vec3(0.0, -50.0, 0.0);
+    if (part > 8.5 && part < 9.5) {                                // a cloak blows back and sways
+      float low = clamp(1.4 - p.y, 0.0, 1.2); p.z -= low * low * uAnim.y * 0.32; p.x += sin(own * 1.3 + p.y * 3.0) * 0.018 * low; p.z += sin(own * 1.7 + p.x * 5.0) * 0.014 * low;
+    } else if (part > 4.5 && (part < 6.5 || part > 10.5)) {        // the head, and what is worn on it
+      if (part > 5.5 && part < 6.5) { float k = fract(own / 3.7); float shut = smoothstep(0.0, 0.018, k) - smoothstep(0.022, 0.045, k); p.y = mix(p.y, aUv.y, shut * 0.92); }
+      float hang = smoothstep(1.28, 1.46, p.y);                    // long hair stays on the shoulders
+      float t = (sin(own * 0.43) + sin(own * 0.29 + 1.7)) * 0.2 * calm * hang; float c = cos(t), s = sin(t);
+      p.xz = vec2(c * p.x + s * p.z, c * p.z - s * p.x); n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x);
+      p = turnX(p, 1.47, sin(own * 0.61) * 0.05 * calm * hang);
+    } else if (part > 0.5) {
+      float less = part > 6.5 ? 0.4 : 1.0; if (part > 6.5) part -= 6.0;
+      float side = (part < 1.5 || part > 3.5) ? 1.0 : -1.0; float s = sin(uAnim.x) * side, c = cos(uAnim.x) * side;
+      if (pet) { p = turnX(p, 0.45, s * uAnim.y * 0.7); }
+      else if (part < 2.5) {
+        float knee = uAnim.y * less * (0.12 + 1.05 * max(0.0, -c)) * smoothstep(0.54, 0.44, p.y); p = turnX(p, 0.49, knee); n = turnX(n, 0.0, knee);
+        float hip = s * uAnim.y * 0.72 * less; p = turnX(p, 0.9, hip); n = turnX(n, 0.0, hip);
+      } else {
+        float bend = -(0.16 + 0.95 * uAnim.y + 0.05 * sin(own * 0.9 + side)) * smoothstep(1.17, 1.06, p.y); p = turnX(p, 1.12, bend); n = turnX(n, 0.0, bend);
+        float a = s * uAnim.y * 0.75 + sin(own * 0.8 + side) * 0.03; p = turnX(p, 1.385, a); n = turnX(n, 0.0, a);
+      }
     }
-    p.y += abs(cos(uAnim.x)) * 0.05 * uAnim.y + sin(uTime * 1.7 + uAnim.x) * 0.006 * p.y;
+    p.y += abs(cos(uAnim.x)) * 0.035 * uAnim.y + sin(uTime * 1.7 + uAnim.x) * 0.006 * p.y;
     p.z += uAnim.y * 0.07 * p.y;                                   // leans into the walk
   } else if (aMat > 8.5 && aMat < 9.5) {
     p.x += sin(uTime * 1.1 + p.x * 0.4 + p.z * 0.3) * 0.012 * p.y; p.z += cos(uTime * 0.9 + p.x * 0.5) * 0.01 * p.y;   // the wind
@@ -44,7 +59,7 @@ out vec3 vPos, vNor, vCol; out vec2 vUv; out vec4 vLight; flat out float vMat;
 void main() {
   vec3 n = aNor; vec4 w = uModel * vec4(pose(aPos, n), 1.0);
   vPos = w.xyz; vNor = normalize(mat3(uModel) * n); vCol = aCol; vUv = aUv; vMat = aMat;
-  if (aMat > 19.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : uAnim.w > 8.0 ? uCloth * 0.7 : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vMat = 0.0; }   // a cloak in another colour than the coat
+  if (aMat > 19.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : uAnim.w < -0.5 ? uCloth * 0.7 : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vCol *= aCol / vec3(0.922, 0.867, 0.753); vMat = 0.0; }   // hair and skin may be shaded; a cloak in another colour than the coat
   vLight = uLightVP * vec4(vPos + vNor * 0.06, 1.0);
   gl_Position = uVP * w;
 }

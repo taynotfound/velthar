@@ -114,6 +114,9 @@ class ScreenshotTest {
         assertNotNull("nothing was drawn", seen)
         if (dir != null) app.velthar.ui.street.writeFrame(dir, name, town!!, seen!!, 1080f / 2338f)
     }
+    /** Places under the open sky, from behind your shoulder. */
+    @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
+    @Test fun gateStreet() = street("89_gate_street", 0.45f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "gate", {}, {}) }
     @Test fun homeStreet() = street("80_home_street", 0f, { settle(it, "velthar") }) { vm -> HomeScreen(vm, {}) {} }
     @Test fun villageStreet() = street("81_village_street", 0.45f, { village(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
     @Test fun cityStreet() = street("82_neonia_street", 1f) { vm -> VisitScreen(vm, "neonia", {}, {}) }

@@ -224,22 +224,6 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     }
 
     companion object {
-        /** A person, 1.75 m tall. uv.x tells the shader which limb swings; the cloth, hair and skin take their colour there. */
-        fun person(): FloatArray { val m = Mesh()
-            for ((x, p) in listOf(0.12f to 1f, -0.12f to 2f)) { m.round(x, 0f, 0.1f, 0.09f, 0.66f, 0.12f, 8, IRON, Mat.CLOTH_DARK, part = p); m.ball(x, 0.1f, 0.05f, 0.1f, 0.1f, 0.17f, Color(0xFF3A2A1E), n = 8, part = p) }
-            m.round(0f, 0f, 0.5f, 0.33f, 0.86f, 0.23f, 14, LIME, Mat.CLOTH, cap = false, part = 0f); m.round(0f, 0f, 0.5f, 0.345f, 0.56f, 0.33f, 14, GILT, cap = false, part = 0f); m.round(0f, 0f, 0.84f, 0.235f, 0.93f, 0.235f, 14, Color(0xFF4A3020), cap = false, part = 0f); m.ball(0f, 0.885f, 0.235f, 0.05f, 0.05f, 0.03f, GILT, n = 6, part = 0f)
-            m.round(0f, 0f, 0.93f, 0.235f, 1.2f, 0.25f, 14, LIME, Mat.CLOTH, cap = false, part = 0f); m.round(0f, 0f, 1.2f, 0.25f, 1.32f, 0.09f, 14, LIME, Mat.CLOTH, part = 0f)
-            m.round(0f, -0.05f, 0.34f, 0.42f, 1.24f, 0.27f, 12, LIME, Mat.CLOTH_DARK, cap = false, from = 1.75f, to = 4.53f, part = 0f); m.round(0f, -0.02f, 1.2f, 0.3f, 1.34f, 0.17f, 14, LIME, Mat.CLOTH_DARK, cap = false, part = 0f)   // cloak and collar
-            for ((x, p) in listOf(0.31f to 3f, -0.31f to 4f)) { m.round(x, 0f, 0.74f, 0.085f, 1.2f, 0.1f, 8, LIME, Mat.CLOTH, part = p); m.ball(x, 1.2f, 0f, 0.11f, 0.1f, 0.11f, LIME, Mat.CLOTH, 8, part = p); m.ball(x, 0.68f, 0.01f, 0.075f, 0.085f, 0.075f, LIME, Mat.SKIN, 8, part = p) }
-            m.round(0f, 0f, 1.28f, 0.08f, 1.38f, 0.08f, 8, LIME, Mat.SKIN, cap = false, part = 0f); m.ball(0f, 1.56f, 0f, 0.22f, 0.235f, 0.215f, LIME, Mat.SKIN, 16, part = 0f); m.ball(0f, 1.52f, 0.215f, 0.028f, 0.03f, 0.035f, LIME, Mat.SKIN, 6, part = 0f)
-            for (x in listOf(-0.08f, 0.08f)) { m.ball(x, 1.575f, 0.193f, 0.032f, 0.042f, 0.018f, Color(0xFF241A14), n = 8, part = 0f); m.ball(x + 0.012f, 1.59f, 0.21f, 0.01f, 0.012f, 0.006f, Color.White, n = 6, part = 0f) }
-            m.ball(0f, 1.6f, -0.035f, 0.245f, 0.245f, 0.235f, LIME, Mat.HAIR, 16, 0.42f, 1f, part = 0f); m.ball(0f, 1.52f, -0.09f, 0.22f, 0.25f, 0.18f, LIME, Mat.HAIR, 14, part = 0f)
-            // Hats, of which the shader shows one: 11 a hood, 12 a wide hat, 13 a helmet, 14 long hair.
-            m.ball(0f, 1.58f, -0.05f, 0.285f, 0.3f, 0.27f, LIME, Mat.CLOTH_DARK, 16, 0.38f, 1f, part = 11f); m.ball(0f, 1.62f, -0.24f, 0.13f, 0.13f, 0.17f, LIME, Mat.CLOTH_DARK, 10, part = 11f)
-            m.round(0f, 0f, 1.7f, 0.42f, 1.72f, 0.42f, 18, Color(0xFF6B4A2C), part = 12f); m.round(0f, 0f, 1.72f, 0.24f, 1.96f, 0.16f, 14, Color(0xFF6B4A2C), part = 12f); m.round(0f, 0f, 1.72f, 0.25f, 1.78f, 0.24f, 14, DYE[0], cap = false, part = 12f)
-            m.ball(0f, 1.62f, 0f, 0.265f, 0.27f, 0.265f, Color(0xFFA9B0B6), 0f, 16, 0.52f, 1f, part = 13f); m.round(0f, 0f, 1.6f, 0.275f, 1.66f, 0.275f, 16, GILT, cap = false, part = 13f); m.round(0f, 0f, 1.88f, 0.05f, 2.08f, 0.02f, 6, DYE[0], part = 13f)
-            m.ball(0f, 1.36f, -0.13f, 0.21f, 0.34f, 0.12f, LIME, Mat.HAIR, 14, part = 14f)
-            return m.trimmed() }
         /** Four legs, a tail, ears. */
         fun pet(): FloatArray { val m = Mesh()
             m.ball(0f, 0.5f, 0f, 0.2f, 0.2f, 0.42f, LIME, Mat.CLOTH, 14, part = 0f); m.ball(0f, 0.78f, 0.42f, 0.19f, 0.18f, 0.19f, LIME, Mat.CLOTH, 14, part = 0f); m.ball(0f, 0.72f, 0.6f, 0.08f, 0.07f, 0.09f, LIME, Mat.SKIN, 8, part = 0f); m.ball(0f, 0.75f, 0.69f, 0.03f, 0.025f, 0.02f, IRON, n = 6, part = 0f)

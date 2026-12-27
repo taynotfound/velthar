@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
 
 /** Keyword → emoji, German and English. First match wins, so specific words come first. */
 private val ITEM_ICONS = listOf(
+    listOf("helm") to "⛑️", listOf("kochtopf", "cooking pot", "kessel", "cauldron") to "🍲", listOf("riemen", "strap", "gürtel", "belt") to "🎗️", listOf("schuh", "shoe", "stiefel", "boots") to "🥾",
+    listOf("tafel", "tablet") to "📝", listOf("gambeson", "rüstung", "armour", "armor") to "🦺", listOf("beil", "hatchet") to "🪓", listOf("seife", "soap") to "🧼", listOf("nadel", "needle", "garn", "thread") to "🧵",
     listOf("ring") to "💍", listOf("knopf", "knöpf", "button") to "🔘", listOf("löffel", "spoon") to "🥄",
     listOf("käfer", "beetle", "insekt") to "🐞", listOf("karte", "map") to "🗺️", listOf("kompass", "compass") to "🧭",
     listOf("bogen", "bow") to "🏹", listOf("pfeil", "arrow") to "🏹", listOf("schwert", "sword", "klinge", "blade") to "⚔️",
@@ -52,6 +54,8 @@ private val ITEM_ICONS = listOf(
     listOf("laterne", "lantern", "lampe") to "🏮", listOf("kerze", "candle") to "🕯️", listOf("decke", "blanket", "umhang", "cloak", "mantel") to "🧣",
     listOf("tasche", "pouch", "beutel", "sack", "bag") to "👝", listOf("knochen", "bone", "schädel", "skull") to "🦴", listOf("muschel", "shell") to "🐚",
     listOf("stein", "stone", "kiesel", "pebble") to "🪨", listOf("spiegel", "mirror") to "🪞", listOf("uhr", "clock", "zahnrad", "gear") to "⚙️",
+    // Short words last: they hide in others.
+    listOf("angelzeug", "angelrute", "fishing") to "🎣", listOf("haken", "hook") to "⛏️", listOf("öl", "oil") to "🏺", listOf("tee", "tea") to "🍵", listOf("salz", "salt") to "🧂", listOf("amulett", "amulet") to "📿",
 )
 
 private val SHINY_WORDS = listOf("glänz", "shiny", "gold", "ring", "edelstein", "gem", "juwel", "jewel", "kristall", "crystal", "magisch", "magic", "silber", "silver", "rune")

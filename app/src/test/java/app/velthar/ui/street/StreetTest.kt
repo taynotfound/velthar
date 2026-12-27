@@ -58,8 +58,8 @@ class StreetTest {
         assertTrue(s.tags().all { it.x in -0.1f..1.1f })
     }
 
-    private fun inside(r: Room, seed: Int = 7): Street { val t = RoomTown(r, seed, if (r == Room.OFFICE) "neonia" else "velthar", listOf(RoomTown.WARDROBE, RoomTown.CHEST, RoomTown.BOOKS, RoomTown.MAP).associateWith { it }, "out"); val s = Street(t); s.enter(t.start, 0f); s.populate((0..5).map { Figure("p$it", "P$it", "", Figure.Kind.FOLK) }); return s }
-    private val rooms = Room.entries.filter { it.indoors }
+    private fun inside(r: Room, seed: Int = 7, world: String = "velthar"): Street { if (!r.indoors) return PlaceTown(r, seed, world, "out").let { t -> Street(t).also { s -> s.enter(t.start, 0f); s.populate((0..7).map { Figure("p$it", "P$it", "", Figure.Kind.FOLK) }) } }; val t = RoomTown(r, seed, if (r == Room.OFFICE) "neonia" else "velthar", listOf(RoomTown.WARDROBE, RoomTown.CHEST, RoomTown.BOOKS, RoomTown.MAP).associateWith { it }, "out"); val s = Street(t); s.enter(t.start, 0f); s.populate((0..5).map { Figure("p$it", "P$it", "", Figure.Kind.FOLK) }); return s }
+    private val rooms = Room.entries.toList()
     @Test fun everyRoomCanBeWalked() = rooms.forEach { r ->
         val s = inside(r); val t = s.town; assertTrue(t.mesh.all { it.isFinite() } && t.sprites.all { it.isFinite() }); assertTrue("$r: you start in the furniture", t.free(Offset(s.x, s.z), 0.3f)); assertEquals("$r: the camera is squeezed", 0f, s.yaw, 0.8f)
         // A flood over the floor in steps of 20 cm: everything you can use and everyone you can meet can be reached.
@@ -70,6 +70,16 @@ class StreetTest {
         repeat(200) { s.step(0.05f, Offset(kotlin.math.sin(it * 0.05f), kotlin.math.cos(it * 0.13f))); assertTrue("$r: out through the wall", t.bounds.inflate(0.05f).contains(Offset(s.x, s.z))) }
     }
     @Test fun theHouseHasWhatItsDoorsPromise() { for (r in listOf(Room.HALL, Room.CHAMBER)) { val ids = inside(r).town.stands.map { it.site.id }; assertTrue("$r $ids", ids.containsAll(listOf(RoomTown.WARDROBE, RoomTown.CHEST, RoomTown.BOOKS, RoomTown.EXIT))) }; assertTrue(inside(Room.COUNCIL).town.stands.map { it.site.id }.containsAll(listOf(RoomTown.MAP, RoomTown.BOOKS))) }
+    @Test fun wordsBecomeBodies() {
+        fun who(s: String, world: String = "velthar") = setOf(folkOf(s, 0, world), folkOf(s, 1, world), folkOf(s, 6, world), folkOf(s, 9, world))
+        assertEquals(setOf(Folk.KEEPER), who("👨‍🍳 Wirt")); assertEquals(setOf(Folk.COOK), who("👩‍🍳 innkeeper")); assertEquals(setOf(Folk.GUARD), who("💂 Torwache")); assertEquals(setOf(Folk.GRANNY), who("👵 Apfelfrau")); assertEquals(setOf(Folk.ELDER), who("👴"))
+        assertEquals(setOf(Folk.CHILD), who("👧")); assertEquals(setOf(Folk.MAGE), who("🧙 Verzauberer")); assertEquals(setOf(Folk.FARMER), who("👨‍🌾 Händler")); assertEquals(setOf(Folk.CITY_WOMAN), who("👩 taxi", "neonia"))
+        assertTrue(who("adult woman with kind eyes and a blue coat").all { it.female == true }); assertTrue(who("Ein Mann, kurzes Haar").all { it.female == false })
+        assertTrue(dressOf("grauer Vollbart").beard); assertFalse(dressOf("kein Bart").beard)
+    }
+    @Test fun everyBodyIsWholeAndLight() { for (i in 0 until PersonMesh.COUNT) { val a = PersonMesh.of(i); val n = a.size / Mesh.STRIDE; assertTrue("$i: $n corners", n in 300..34000 && n % 3 == 0); assertTrue("$i", a.all { it.isFinite() })
+        if (i < 2 * PersonMesh.FOLK) { val y = (0 until n).map { a[it * Mesh.STRIDE + 1] }; assertTrue("$i stands on the ground", y.min() in -0.06f..0.08f); assertTrue("$i is ${y.max()} tall", y.max() in 1.75f..2.0f); assertTrue(PersonMesh.of(i % PersonMesh.FOLK).size > PersonMesh.of(i % PersonMesh.FOLK + PersonMesh.FOLK).size * 2) } } }
+    @Test fun onlyTheNearestTurnsToYou() { val s = inside(Room.PLAZA); val p = s.people[0]; s.enter(Offset(p.x, p.z + 1f), 0f); repeat(60) { s.step(0.05f, Offset.Zero) }; assertTrue(s.people.count { kotlin.math.abs(it.yaw - it.home) > 0.05f } <= 1) }
     @Test fun wordsBecomeClothes() {
         val d = dressOf("adult woman bard, short copper red hair, dark skin, green eyes, blue travelling coat"); assertEquals(0f, d.hat); assertEquals(dressOf("copper hair").hair, d.hair); assertEquals(dressOf("blauer Mantel").cloth, d.cloth); assertNotNull(d.skin)
         assertEquals(4f, dressOf("lange schwarze Haare").hat); val none = dressOf(""); assertNull(none.cloth); assertNull(none.hair); assertNull(none.hat)
@@ -78,7 +88,7 @@ class StreetTest {
     @Test fun export() {
         val dir = System.getenv("VELTHAR_STREET")?.let(::File) ?: return; dir.mkdirs()
         fun bin(name: String, a: FloatArray) = bin(dir, name, a)
-        bin("person.bin", Builder.person()); bin("pet.bin", Builder.pet()); bin("sails.bin", Builder.sails())
+        val t0 = System.nanoTime(); (0 until PersonMesh.COUNT).forEach { bin("person$it.bin", PersonMesh.of(it)) }; println("people: ${(System.nanoTime() - t0) / 1000000} ms");  bin("pet.bin", Builder.pet()); bin("sails.bin", Builder.sails())
         for ((n, src) in mapOf("shadow.v" to Shaders.SHADOW_V, "shadow.f" to Shaders.SHADOW_F, "town.v" to Shaders.TOWN_V, "town.f" to Shaders.TOWN_F, "sky.v" to Shaders.SKY_V, "sky.f" to Shaders.SKY_F, "sprite.v" to Shaders.SPRITE_V, "sprite.f" to Shaders.SPRITE_F)) File(dir, n).writeText(src)
         val shots = StringBuilder("["); var first = true
         fun shot(name: String, town: Int, s: Street, t: Float, aspect: Float = 0.5625f) { s.step(0.02f, Offset.Zero); val f = s.frame(aspect, t); if (!first) shots.append(","); first = false
@@ -90,7 +100,18 @@ class StreetTest {
             val inn = s.town.stands.firstOrNull { it.site.look == Look.INN } ?: sq; s.enter(inn.front + Offset(kotlin.math.sin(inn.yaw), kotlin.math.cos(inn.yaw)) * 5f, inn.yaw + 0.35f); repeat(30) { s.step(0.05f, Offset.Zero) }; shot("${i}_inn", i, s, 1f)
             s.enter(Offset(0f, 8f), 0.6f); s.pitch = 0.95f; s.zoom = 60f; repeat(200) { s.step(0.05f, Offset.Zero) }; shot("${i}_above", i, s, if (i == 1) 0.8f else 0f, 1.2f)
         }
-        rooms.forEachIndexed { i, r -> val s = inside(r, 7 + i); bin("room$i.bin", s.town.mesh); bin("roomsprites$i.bin", s.town.sprites); repeat(20) { s.step(0.05f, Offset.Zero) }; val f = s.frame(0.75f, if (i % 3 == 2) 1f else 0f); shots.append(",").append(frameJson("r_${r.name}", "room$i", "roomsprites$i", 0.75f, f)) }
+        rooms.forEachIndexed { i, r -> val s = inside(r, 7 + i); bin("room$i.bin", s.town.mesh); bin("roomsprites$i.bin", s.town.sprites); repeat(20) { s.step(0.05f, Offset.Zero) }; val f = s.frame(0.75f, if (i % 3 == 2) 1f else 0f); shots.append(",").append(frameJson("r_${r.name}", "room$i", "roomsprites$i", 0.75f, f)); if (!r.indoors) shots.append(",").append(frameJson("n_${r.name}", "room$i", "roomsprites$i", 0.75f, s.frame(0.75f, if (i % 3 == 2) 0f else 1f))) }
+        for ((r, at, look) in listOf(Triple(Room.WATERSIDE, Offset(0f, -9.5f), 0f), Triple(Room.WATERSIDE, Offset(0f, -13f), 2.7f), Triple(Room.GATEWAY, Offset(0f, -10f), 0f), Triple(Room.LOOKOUT, Offset(0f, 3f), 0f), Triple(Room.GARDEN, Offset(3f, 1f), 1f))) { val i = rooms.indexOf(r); val s = inside(r, 7 + i); s.enter(at, look); repeat(20) { s.step(0.05f, Offset.Zero) }; shots.append(",").append(frameJson("v_${r.name}_${(look * 10).toInt()}", "room$i", "roomsprites$i", 0.75f, s.frame(0.75f, if (r == Room.WATERSIDE) 0.5f else 0f))) }
+        // Everybody in a row, from the front, from behind, in mid-stride, and their faces.
+        run { val i = rooms.indexOf(Room.PLAZA); val s = inside(Room.PLAZA, 7 + i)
+            val cloths = listOf(0xFF8C5A44, 0xFF5F7686, 0xFF6F7D5E, 0xFF7A4B63, 0xFF9A7A3C).map { androidx.compose.ui.graphics.Color(it) }; val hairs = listOf(0xFF5A3A22, 0xFFC79A55, 0xFF2B211C, 0xFF9A3F24).map { androidx.compose.ui.graphics.Color(it) }; val skins = listOf(0xFFF0CDB0, 0xFFE3B48F, 0xFFC68E66, 0xFF7E5236).map { androidx.compose.ui.graphics.Color(it) }
+            for (half in 0..1) for ((n, back) in listOf("front" to 0f, "back" to 3.1416f, "side" to 1.3f)) { s.enter(Offset(0f, 9f), 0f); s.zoom = 1.6f; repeat(60) { s.step(0.05f, Offset.Zero) }
+                val f = s.frame(1.9f, 0f); val grey = androidx.compose.ui.graphics.Color(0xFFB9B4AC); fun a(c: androidx.compose.ui.graphics.Color) = floatArrayOf(c.red, c.green, c.blue)
+                val row = (0..7).map { k -> val who = Folk.entries[half * 8 + k]; Piece(Street.PEOPLE + who.ordinal, M4.place((k - 3.5f) * 0.86f + 0.3f, 0.06f, 7.2f, back, who.tall), floatArrayOf(k * 1.3f, if (n == "side") 0.8f else 0f, 1f, 0f), a(cloths[(k + half) % 5]), a(if (who.grey) grey else hairs[k % 4]), a(skins[(k + half) % 4])) }
+                shots.append(",").append(frameJson("p_${half}_$n", "room$i", "roomsprites$i", 1.9f, Frame(f.uniforms, row)))
+                if (n == "front") for (k in 0..7) { s.enter(Offset(0f, 9f), 0f); s.zoom = 0.3f; s.pitch = 0f; repeat(5) { s.step(0.02f, Offset.Zero) }; val g = s.frame(0.8f, 0f); val who = Folk.entries[half * 8 + k]; val tall = who.tall
+                    shots.append(",").append(frameJson("h_${half * 8 + k + 10}", "room$i", "roomsprites$i", 0.8f, Frame(g.uniforms, listOf(Piece(Street.PEOPLE + who.ordinal, M4.place(0.35f, 1.62f - 1.6f * tall, 8.25f, 0.35f, tall), floatArrayOf(1.1f, 0f, 1f, 0f), a(cloths[(k + half) % 5]), a(if (who.grey) grey else hairs[k % 4]), a(skins[(k + half) % 4])))))) }
+            } }
         File(dir, "shots.json").writeText(shots.append("]").toString())
     }
 }

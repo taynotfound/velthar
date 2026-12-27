@@ -51,6 +51,8 @@ internal interface Ground {
     val indoors get() = ceiling > 0f
     /** Where people stand in a room, and which way they look. */
     val spots: List<Pair<Offset, Float>> get() = emptyList()
+    /** Where the house cat sits and which way it looks, if there is one. */
+    val cat: Pair<Offset, Float>? get() = null
 
     fun stand(id: String) = stands.firstOrNull { it.site.id == id }
     fun free(o: Offset, r: Float) = solids.none { it.holds(o.x, o.y, r) }
@@ -60,6 +62,15 @@ internal interface Ground {
         repeat(3) { for (s in solids) s.out(p.x, p.y, r)?.let { p = it } }
         return Offset(p.x.coerceIn(bounds.left, bounds.right), p.y.coerceIn(bounds.top, bounds.bottom))
     }
+}
+
+/** Two ranges of mountains round the edge of the world. */
+internal fun mountains(m: Mesh, far: Color) {
+    val stone = lerp(Color(0xFF6E7C8A), far, 0.2f)
+    for (range in 0..1) { val base = 330f + range * 90f; val hs = FloatArray(61) { i -> (if (range == 0) 34f else 70f) * (0.6f + Mesh.hash((i % 60) * 1.37f + range * 5f) * 0.6f) }
+        for (i in 0 until 60) { val a = Mesh.TAU * i / 60; val b = Mesh.TAU * (i + 1) / 60; val mid = (a + b) / 2; fun q(t: Float, r: Float, y: Float) = Mesh.p3(sin(t) * r, y, cos(t) * r)
+            val peak = q(mid, base + 16f, hs[i]); val l = q(a, base, 8f); val r = q(b, base, 8f); val s0 = q(a, base + 26f, (hs[i] + hs[(i + 59) % 60]) * 0.33f); val s1 = q(b, base + 26f, (hs[i] + hs[(i + 1) % 60]) * 0.33f)
+            m.tri(r, l, peak, stone, Mat.ROCK); m.tri(l, s0, peak, dark(stone, 0.12f), Mat.ROCK); m.tri(s1, r, peak, pale(stone, 0.05f), Mat.ROCK); m.tri(q(b, base - 20f, -2f), q(a, base - 20f, -2f), l, stone, Mat.ROCK); m.tri(q(b, base - 20f, -2f), l, r, stone, Mat.ROCK) } }
 }
 
 /** A square made of one point six times; the shader pulls it apart towards the camera. The normal carries seed and size. */
@@ -178,11 +189,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         val rings = floatArrayOf(0f, 40f, 70f, 85f, 95f, 105f, 116f, 130f, 146f, 165f, 190f, 220f, 260f, 310f, 380f); val n = 72
         fun p(r: Float, i: Int): FloatArray { val a = Mesh.TAU * i / n; val x = sin(a) * r; val z = cos(a) * r; return Mesh.p3(x, height(x, z), z) }
         for (k in 0 until rings.size - 1) for (i in 0 until n) { val c = lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val a = p(rings[k], i); val b = p(rings[k + 1], i); val d = p(rings[k + 1], i + 1); val e = p(rings[k], i + 1); m.tri(a, b, d, c, Mat.GRASS); if (k > 0) m.tri(a, d, e, c, Mat.GRASS) }
-        val stone = lerp(Color(0xFF6E7C8A), land.far, 0.2f)
-        for (range in 0..1) { val base = 330f + range * 90f; val hs = FloatArray(61) { i -> (if (range == 0) 34f else 70f) * (0.6f + Mesh.hash((i % 60) * 1.37f + range * 5f) * 0.6f) }
-            for (i in 0 until 60) { val a = Mesh.TAU * i / 60; val b = Mesh.TAU * (i + 1) / 60; val mid = (a + b) / 2; fun q(t: Float, r: Float, y: Float) = Mesh.p3(sin(t) * r, y, cos(t) * r)
-                val peak = q(mid, base + 16f, hs[i]); val l = q(a, base, 8f); val r = q(b, base, 8f); val s0 = q(a, base + 26f, (hs[i] + hs[(i + 59) % 60]) * 0.33f); val s1 = q(b, base + 26f, (hs[i] + hs[(i + 1) % 60]) * 0.33f)
-                m.tri(r, l, peak, stone, Mat.ROCK); m.tri(l, s0, peak, dark(stone, 0.12f), Mat.ROCK); m.tri(s1, r, peak, pale(stone, 0.05f), Mat.ROCK); m.tri(q(b, base - 20f, -2f), q(a, base - 20f, -2f), l, stone, Mat.ROCK); m.tri(q(b, base - 20f, -2f), l, r, stone, Mat.ROCK) } }
+        mountains(m, land.far)
     }
 
     private fun green(m: Mesh, b: Builder, rnd: Random, rect: Rect?) {

@@ -341,7 +341,9 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 - **Bilder ohne Handy prüfen:** Mit `VELTHAR_STREET=<Ordner>` schreiben `StreetTest` und `ScreenshotTest` Stadt, Shader und Kamera heraus; ein Browser mit WebGL 2 zeichnet daraus dasselbe Bild.
 - **Hinter der Tür:** 16 Arten von Räumen in 3D (`RoomTown.kt`): Wohnhaus, Kammer, Taverne, Bibliothek, Werkstatt, Tempel, Theater, Laden, Backstube, Bad, Sternwarte, Stall … Fenster sind echte Öffnungen, durch die Sonne fällt und man hinaussieht. Möbel sind Türen: Schrank (Kleiderschrank), Truhe (Tasche), Bücherregal (Chronik, im Dorfrathaus das Einwohnerregister), die Karte im Rathaus (Reisen). Alles Übrige eines Ortes liegt unter „Mehr“.
 - **Figuren sehen aus wie beschrieben:** Haar, Haut, Kleidung und Hut kommen aus dem Aussehen des Charakters (`Dress.kt`, Wörter auf Deutsch und Englisch). Sagt der Text nichts, bleibt es bei den Farben der Figur.
-- **Noch nicht:** Orte unter freiem Himmel (Tor, Markt, Hain) zeigen beim Betreten weiter das gemalte Bild; Velthar selbst; Wetter und Jahreszeiten.
+- **Orte unter freiem Himmel** (`ui/street/PlaceTown.kt`): Markt, Wald, Wasser (mit Steg zum Hinauslaufen), Garten, Tor, Platz, Lager, Ruinen, Bühne und Aussichtspunkt sind eigene Szenen in 3D, man betritt sie wie ein Haus und geht am Wegweiser wieder hinaus.
+- **Menschen statt Puppen** (`ui/street/People.kt`): 16 Körper mit eigener Kleidung und Frisur (Wirt, Köchin, Bauer, Schmied, Wache, Greis, Großmutter, Magier, Adliger, Kind, Stadtleute …). Welcher es wird, sagen Beruf, Emoji oder die Beschreibung der Figur; Haarlänge, Bart, Hut, Kapuze, Helm und Farben kommen ebenfalls aus der Beschreibung. Sie blinzeln, sehen sich um und beugen Knie und Ellbogen. Nur wer am nächsten steht, wendet sich dir zu: Ein ganzer Platz, der starrt, war gruselig.
+- **Noch nicht:** Velthar selbst; Wetter und Jahreszeiten.
 
 ---
 

@@ -13,20 +13,30 @@ object Journey {
     fun name(w: Where) = w.place.substringBefore(",").substringBefore(" (").substringBefore(" – ").trim().ifEmpty { w.place.trim() }
     private fun key(w: Where) = name(w).lowercase().replace(Regex("^(im|in|am|an|auf|vor|bei|beim|unter|der|die|das|dem|den|the|at|on)\\s+|^(in|an|auf|vor|bei|unter|at|on)\\s+(der|dem|den|die|das|the)\\s+"), "").replace(Regex("^(der|die|das|dem|den|the)\\s+"), "")
 
+    /** The name on the sign: »Zum Krummen Krug«. */
+    private fun sign(t: String) = Regex("[»„“\"«]([^»„“”\"«]{4,})[«“”\"»]").find(t)?.groupValues?.get(1)?.lowercase()
+    private val SMALL = setOf("der", "die", "das", "dem", "den", "des", "von", "vom", "zum", "zur", "am", "im", "an", "in", "the", "of", "at")
+    /** "Hafen" and "Hafen von Graufurt" are one place, "Brücke" and "Gasthaus an der Brücke" are two. */
+    fun same(a: Where, b: Where): Boolean { val x = key(a); val y = key(b); if (x == y) return true; val words = { t: String -> t.split(Regex("[^\\p{L}\\d]+")).filter { it.isNotEmpty() && it !in SMALL } }
+        sign(a.place)?.let { if (it == sign(b.place)) return true }
+        val p = words(x); val q = words(y); return p.isNotEmpty() && q.isNotEmpty() && p[0] == q[0] && (q.containsAll(p) || p.containsAll(q)) }
+    /** For the narrator: what the places of this tale are called, so that coming back means the same name again. */
+    fun known(s: Story): String = of(s).stops.takeLast(8).takeIf { it.isNotEmpty() }?.joinToString("; ", " | BEKANNTE ORTE (seid ihr dort oder kehrt ihr dorthin zurück, schreibe location wortgleich so; ein neuer Ort bekommt einen neuen Namen): ") { it.where.place }.orEmpty()
+
     fun of(s: Story): Road { val stops = mutableListOf<Stop>(); val steps = mutableListOf<Pair<Int, Int>>(); var at = -1
         s.messages.forEachIndexed { i, m -> val w = m.place?.takeIf { it.place.isNotBlank() } ?: return@forEachIndexed
-            var k = stops.indexOfFirst { key(it.where) == key(w) }; if (k < 0) { stops += Stop(w, i); k = stops.lastIndex }
+            var k = stops.indexOfFirst { same(it.where, w) }; if (k < 0) { stops += Stop(w, i); k = stops.lastIndex }
             if (at >= 0 && k != at && (at to k) !in steps) steps += at to k; at = k }
         return Road(stops, steps, at) }
 
     /** The message that brings you to a new place, for a heading over that page; not over the very first. */
-    fun arrivals(s: Story): Map<ChatMessage, Where> { var last: String? = null; val out = java.util.IdentityHashMap<ChatMessage, Where>()
-        s.messages.forEach { m -> val w = m.place?.takeIf { it.place.isNotBlank() } ?: return@forEach; if (last != null && key(w) != last) out[m] = w; last = key(w) }
+    fun arrivals(s: Story): Map<ChatMessage, Where> { var last: Where? = null; val out = java.util.IdentityHashMap<ChatMessage, Where>()
+        s.messages.forEach { m -> val w = m.place?.takeIf { it.place.isNotBlank() } ?: return@forEach; if (last?.let { same(it, w) } == false) out[m] = w; last = w }
         return out }
 
     /** In a talk: the reply with which you both arrive somewhere. After a goodbye the same place counts anew. */
-    fun meetings(all: List<ChatMessage>): Map<ChatMessage, Where> { var last: String? = null; val out = java.util.IdentityHashMap<ChatMessage, Where>()
-        all.filter { it.role == "assistant" }.forEach { m -> val w = m.place?.takeIf { it.place.isNotBlank() }; if (w != null && key(w) != last) out[m] = w; last = w?.let(::key) }
+    fun meetings(all: List<ChatMessage>): Map<ChatMessage, Where> { var last: Where? = null; val out = java.util.IdentityHashMap<ChatMessage, Where>()
+        all.filter { it.role == "assistant" }.forEach { m -> val w = m.place?.takeIf { it.place.isNotBlank() }; if (w != null && last?.let { same(it, w) } != true) out[m] = w; last = w }
         return out }
     /** Somewhere the two of you have been: in a talk, or on the adventure called [story]. [id] and [at] lead back to the page. */
     data class Been(val where: Where, val time: Long, val id: String, val at: Int, val story: String? = null, val world: String = "velthar")
@@ -34,7 +44,7 @@ object Journey {
     fun together(c: Character, chat: List<ChatMessage>, stories: List<Story>): List<Been> { val met = meetings(chat)
         val talks = chat.mapIndexedNotNull { i, m -> met[m]?.let { Been(it, m.time, c.id, i, world = Life.mapOf(c).id) } }
         val roads = stories.filter { c.id in it.companionIds }.flatMap { s -> of(s).stops.map { Been(it.where, s.messages[it.page].time, s.id, it.page, s.title, s.worldId) } }
-        return (talks + roads).sortedByDescending { it.time }.distinctBy { key(it.where) } }
+        val out = mutableListOf<Been>(); (talks + roads).sortedByDescending { it.time }.forEach { b -> if (out.none { same(it.where, b.where) }) out += b }; return out }
 
     /** The last [n] places when the way got long; the steps between them stay. */
     fun last(r: Road, n: Int): Road { if (r.stops.size <= n) return r; val keep = r.stops.indices.sortedByDescending { if (it == r.now) Int.MAX_VALUE else it }.take(n).sorted(); val to = keep.withIndex().associate { it.value to it.index }

@@ -499,6 +499,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
                     Door(Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories")) { go(Screen.Gallery) },
                     Door(Icons.Default.EmojiEmotions, tr("Sticker machen", "Make stickers")) { go(Screen.Stickers) },
                     Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle()) },
+                    Door(Icons.Default.EditNote, tr("Lebensbuch", "Life book")) { go(Screen.LifeBook) },
                     Door(Icons.Default.Favorite, tr("Vorlieben", "Preferences")) { go(Screen.Preferences) },
                     Door(Icons.Default.Settings, tr("Einstellungen", "Settings")) { go(Screen.Settings) },
                     Door(Icons.Default.Groups, tr("Alle Bewohner", "All residents")) { switchTab(Tab.COMPANIONS) },

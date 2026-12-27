@@ -34,6 +34,7 @@ const mock = http.createServer((req, res) => {
     const last = body.messages.at(-1)?.content;
     if (req.url === '/claude') {
       const say = (text, stop = 'end_turn') => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ model: body.model, stop_reason: stop, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }], usage: { input_tokens: 100, output_tokens: 20 } })); };
+      if (Array.isArray(last) && /shopping receipts/.test(JSON.stringify(body.system))) return say('{"shop":"REWE","total":"5.18","items":[' + Array(60).fill('{"n":"Milch","eur":"1.19"}').join() + ']}');
       if (Array.isArray(last)) return say(last[0].source.data.endsWith('BAD=') ? 'NO' : 'Ein Hund im Schnee.');
       if (last.startsWith('PASSAGES:')) return say(last.includes('Quacksalber') ? '0' : '2, 1, 99'); if (last === 'tell a story') return say('Es war einmal.'); if (last === 'remember this') return say('FAKTEN: Pim mag Löffel.'); if (last === 'refused story') return body.model.includes('sonnet') ? say('', 'refusal') : say('Haiku erzählt weiter.');
       // Claude only answers the test that asks for it; everywhere else it is down and the chain goes on as before.
@@ -298,6 +299,7 @@ test('extras: Sonnet for stories, Claude for the memory, photos described and ne
   const jpg = '/9j/' + 'A'.repeat(40), r = await call('POST', '/v1/look', { image: jpg, lang: 'de' });
   assert.equal(r.status, 200); assert.equal(r.json.text, 'Ein Hund im Schnee.'); assert.equal(last().messages[0].content[0].source.data, jpg); assert.match(last().system[0].text, /German/);
   assert.equal((await call('POST', '/v1/look', { image: jpg + 'BAD=' })).status, 422); assert.equal((await call('POST', '/v1/look', { image: 'https://x.y/a.jpg' })).status, 400);
+  const bill = await call('POST', '/v1/look', { image: jpg, lang: 'de', kind: 'receipt' }); assert.equal(bill.status, 200); assert.equal(JSON.parse(bill.json.text).items.length, 60); assert.equal(last().max_tokens, 1500);
   assert.ok(!fs.readdirSync(process.env.DATA_DIR).some(f => /jpe?g|photo|look/.test(f)));
 });
 

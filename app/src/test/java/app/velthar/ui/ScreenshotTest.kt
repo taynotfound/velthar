@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.canDm
 import android.app.Application
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -647,6 +648,27 @@ class ScreenshotTest {
             app.velthar.data.ChatMessage("assistant", "*zieht eine Braue hoch* Natürlich nicht. Und das Summen in deiner Tasche ist auch nicht der Löffel.", speaker = ys.name),
         )) }) }
     }
+
+    private fun lived(vm: AppViewModel, drafts: Boolean, listening: Boolean = false) { settle(vm, "velthar"); val who = vm.profile.characters.first { !it.isPlayer && it.canDm }; val d = java.time.LocalDate.of(2026, 11, 28).toEpochDay()
+        fun spend(what: String, c: Long, cat: String, ago: Long) = app.velthar.data.BookEntry(kind = "spend", what = what, cents = c, category = cat, day = d - ago)
+        fun meet(ago: Long, min: Int, e: Int, vararg p: String) = app.velthar.data.BookEntry(kind = "meet", people = p.toList(), minutes = min, energy = e, day = d - ago, what = "Kaffee")
+        val now = app.velthar.data.localDay()
+        vm.updateProfile { it.copy(lifeBook = app.velthar.data.LifeBook(who.id, listening, listOf(app.velthar.data.BookEntry(kind = "income", what = "Gehalt", cents = 185000, day = d - 27), spend("Miete", 62000, "HOME", 26), spend("REWE", 5423, "FOOD", 3), spend("Edeka", 8210, "FOOD", 12), spend("Kino", 2400, "FUN", 5), spend("Pizzeria", 3150, "OUT", 8), spend("Monatskarte", 4900, "MOVE", 25),
+            meet(1, 180, 1, "Mia"), meet(9, 120, 1, "Mia", "Jo"), meet(14, 60, -1, "Kai"), meet(20, 45, 0, "Oma"), meet(5, 150, 1, "Bo"), app.velthar.data.BookEntry(kind = "do", what = "Momo", minutes = 320, day = d - 2, energy = 1), app.velthar.data.BookEntry(kind = "do", what = "Gitarre üben", minutes = 140, day = d - 6)),
+            if (drafts) listOf(app.velthar.data.BookEntry(kind = "spend", what = "REWE", cents = 2340, category = "FOOD", day = now, receipt = true, items = listOf(app.velthar.data.LifeItem("Milch", 119), app.velthar.data.LifeItem("Käse", 2221))), app.velthar.data.BookEntry(kind = "meet", people = listOf("Mia"), what = "Spaziergang", minutes = 90, energy = 1, productive = false, day = now)) else emptyList(),
+            chapters = mapOf("2026-11" to "Der Monat, in dem Momo wartete\n\nDu hast diesen November öfter gelacht als geseufzt, und ich habe es aufgeschrieben. Mia war da, zweimal, und beide Male bist du leichter nach Hause gegangen."))) } }
+    private val november = java.time.YearMonth.of(2026, 11)
+    @Test fun lifeBookNew() = screen("80_lifebook_new", { vm -> LifeBookScreen(vm, {}, {}) }) { vm -> settle(vm, "velthar") }
+    @Test fun lifeBookMonth() = screen("81_lifebook_month", { vm -> LifeBookScreen(vm, {}, {}, november) }) { vm -> lived(vm, false) }
+    @Test fun lifeBookChapter() { val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; lived(vm, false); compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { LifeBookScreen(vm, {}, {}, november) } } }; compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("chapter"); compose.mainClock.advanceTimeBy(1_000); compose.onRoot().captureRoboImage("build/outputs/roborazzi/82_lifebook_chapter.png") }
+    @Test fun lifeBookLight() = screen("83_lifebook_light", { vm -> LifeBookScreen(vm, {}, {}, november) }, "light") { vm -> lived(vm, true) }
+    @Test fun lifeBookChat() = screen("84_lifebook_chat", { vm -> ChatScreen(vm, vm.profile.lifeBook!!.keeper, {}, {}) }) { vm -> lived(vm, true, true); val id = vm.profile.lifeBook!!.keeper
+        vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(id, listOf(app.velthar.data.ChatMessage("user", "Rewe 23,40, Spaziergang mit Mia 1,5 h, tat gut"), app.velthar.data.ChatMessage("assistant", "*klappt das Buch auf und leckt die Feder an* Anderthalb Stunden mit Mia, und du kommst zurück wie frisch gelüftet. Wo wart ihr?"))))) } }
+    @Test fun lifeBookDrafts() { val vm = vm(); lived(vm, true); val n = vm.profile.lifeBook!!.entries.size; val e = vm.profile.lifeBook!!.drafts[0]; vm.saveLifeEntry(e.copy(cents = 2500)); assertEquals(1, vm.profile.lifeBook!!.drafts.size); assertEquals(n + 1, vm.profile.lifeBook!!.entries.size)
+        vm.saveLifeEntry(e.copy(cents = 2600)); assertEquals(n + 1, vm.profile.lifeBook!!.entries.size); assertEquals(2600L, vm.profile.lifeBook!!.entries.last().cents); vm.keepLifeDrafts(); assertEquals(n + 2, vm.profile.lifeBook!!.entries.size); assertTrue(vm.profile.lifeBook!!.drafts.isEmpty())
+        vm.deleteLifeEntry(e.id); assertEquals(n + 1, vm.profile.lifeBook!!.entries.size); vm.deleteLifeBook(); assertNull(vm.profile.lifeBook) }
 
     @Test fun chronicle() = screen("25_chronicle", { vm -> ChronicleScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)

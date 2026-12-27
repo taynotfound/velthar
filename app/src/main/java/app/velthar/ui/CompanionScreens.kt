@@ -215,6 +215,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     DropdownMenuItem({ Text(tr("${shortName(c)}s Lieder", "${shortName(c)}'s songs") + vm.songsBy(id).size.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()) },
                         { menu = false; showSongs = true }, leadingIcon = { Icon(Icons.Default.MusicNote, null) })
                 DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
+                if (c.canDm && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Text(tr("Lebensbuch", "Life book")) }, { menu = false; if (vm.profile.lifeBook?.keeper == id) vm.lifeBookListens(true) else go(Screen.LifeBook) }, leadingIcon = { Icon(Icons.Default.EditNote, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; vm.clearChat(id) }, leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
                 DropdownMenuItem({ Text(tr("Ganz von vorn (alles vergessen)", "Start over (forget everything)"), color = MaterialTheme.colorScheme.error) }, { menu = false; showReset = true },
@@ -245,6 +246,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     TextButton({ vm.endLesson() }) { Text(tr("Beenden", "End")) }
                 }
             }
+            LifeBookBar(vm, id) { go(Screen.LifeBook) }
             val waiting = vm.isWaiting(id)
             // The last message got no answer (error, cancel, app closed): fetch it – free, and gone once it's there.
             if (vm.missingReply(id)) FilledTonalButton({ vm.fetchMissingReply(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {

@@ -383,6 +383,7 @@ data class Profile(
     val onboarded: Boolean = false,
     val inventory: List<String>? = null,     // the player's own bag in private chats; null = starter items
     val itemNotes: Map<String, String> = emptyMap(),  // item -> where it came from
+    val lifeBook: LifeBook? = null,          // the player's real life, only if they asked for it (game/LifeBook.kt)
     val streak: Int = 0,                     // days in a row in Velthar (one forgiven gap per week)
     val graceWeek: Long = -1,                // week in which the forgiven gap was used
     val lastGift: String = "",               // today's companion gift, shown once on the home screen
@@ -404,6 +405,33 @@ data class Profile(
     val level: Int get() = 1 + xp / 100
     val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null }
 }
+
+/** One line of a receipt. */
+@Serializable
+data class LifeItem(val name: String = "", val cents: Long = 0)
+
+/** Something from the player's real life: money spent or earned, time with people, time for oneself. [day] counts from 1970. */
+@Serializable
+data class BookEntry(
+    val id: String = newId(), val kind: String = SPEND, val day: Long = 0, val what: String = "",
+    val cents: Long = 0, val category: String = "",                 // money (game/LifeBook.kt, Spent)
+    val people: List<String> = emptyList(), val minutes: Int = 0,
+    val energy: Int = 0,                                            // 1 did good, -1 cost energy, 0 not said
+    val productive: Boolean? = null,                                // got something done, or just company
+    val items: List<LifeItem> = emptyList(), val receipt: Boolean = false, val at: Long = System.currentTimeMillis(),
+) {
+    companion object { const val SPEND = "spend"; const val INCOME = "income"; const val MEET = "meet"; const val DO = "do" }
+}
+
+/** The player's life book. Stays in this save on the phone; [drafts] wait until the player has checked them. */
+@Serializable
+data class LifeBook(
+    val keeper: String = "",                                        // the companion who keeps it
+    val listening: Boolean = false,                                 // messages to the keeper are read for entries
+    val entries: List<BookEntry> = emptyList(), val drafts: List<BookEntry> = emptyList(),
+    val chapters: Map<String, String> = emptyMap(),                 // "2026-12" -> the month as a chapter
+    val noteDay: Long = 0, val notes: Int = 0,                      // how many notes the AI has read today
+)
 
 /** One outfit in a character's wardrobe: the description and, once painted, its picture. */
 @Serializable

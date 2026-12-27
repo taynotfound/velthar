@@ -78,8 +78,9 @@ object VeltharApi {
     }
 
     /** What a photo shows, in a few sentences. The server passes it to Claude and keeps nothing. 422 = not a picture for this place. */
-    suspend fun look(jpeg: ByteArray): String = withContext(Dispatchers.IO) {
-        val body = buildJsonObject { put("image", Base64.encodeToString(jpeg, Base64.NO_WRAP)); put("lang", if (app.velthar.data.Lang.en) "en" else "de") }
+    /** What a photo shows. [receipt]: what a receipt says, as JSON (game/LifeBook.kt); a server that doesn't know that yet describes the photo. */
+    suspend fun look(jpeg: ByteArray, receipt: Boolean = false): String = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("image", Base64.encodeToString(jpeg, Base64.NO_WRAP)); put("lang", if (app.velthar.data.Lang.en) "en" else "de"); if (receipt) put("kind", "receipt") }
         json.parseToJsonElement(request("POST", "$V1/look", body.toString(), timeout = 45_000).decodeToString()).jsonObject.getValue("text").jsonPrimitive.content
     }
 

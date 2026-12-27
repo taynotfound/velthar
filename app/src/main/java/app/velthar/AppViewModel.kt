@@ -1554,7 +1554,8 @@ ${Prompts.contentRules(profile.filters)}
     /** Has a newly shown photo described, once. Without a look the talk goes on: then the picture was too dark to make anything out. */
     private suspend fun lookedAt(charId: String, history: List<ChatMessage>): List<ChatMessage> {
         val m = history.lastOrNull { it.role == "user" }?.takeIf { it.photo != null && it.seen == null } ?: return history
-        val seen = try {
+        val bill = if (keepsBook(charId)) { val mine = profile.id; receiptOn(m.photo!!) { f -> if (profile.id == mine) book(f) } } else null
+        val seen = bill ?: try {
             VeltharApi.look(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.ImageGen.file(getApplication(), m.photo!!).readBytes() })
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) {
@@ -1584,7 +1585,58 @@ ${Prompts.contentRules(profile.filters)}
         val history = chat.messages + ChatMessage("user", said, photo = photo)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
         sfx(Sfx.SEND)
+        if (keepsBook(charId) && photo == null && !isSafety(text)) noteDown(text)
         replyAsCompanion(c, history, said)
+    }
+
+    // ---------------------------------------------------------------- the life book (game/LifeBook.kt): the player's real life, only on this phone
+    var lifeBookBusy by mutableStateOf(false); private set
+    /** One line on what came of the last note. */
+    var lifeBookSays by mutableStateOf<String?>(null); private set
+    private fun keepsBook(charId: String) = profile.lifeBook?.let { it.listening && it.keeper == charId } == true
+    private fun book(f: (app.velthar.data.LifeBook) -> app.velthar.data.LifeBook) = updateProfile { p -> p.lifeBook?.let { p.copy(lifeBook = f(it)) } ?: p }
+    fun startLifeBook(charId: String) = updateProfile { p -> p.copy(lifeBook = (p.lifeBook ?: app.velthar.data.LifeBook()).copy(keeper = charId)) }
+    fun lifeBookListens(on: Boolean) { lifeBookSays = null; book { it.copy(listening = on) } }
+    fun deleteLifeBook() { lifeBookSays = null; updateProfile { it.copy(lifeBook = null) } }
+    fun deleteLifeEntry(id: String) = book { b -> b.copy(entries = b.entries.filter { it.id != id }) }
+    fun dropLifeDraft(id: String) = book { b -> b.copy(drafts = b.drafts.filter { it.id != id }) }
+    /** Checked by the player: a draft moves into the book, an entry is corrected in its place. */
+    fun saveLifeEntry(e: app.velthar.data.BookEntry) { book { b -> b.copy(drafts = b.drafts.filter { it.id != e.id }, entries = if (b.entries.any { it.id == e.id }) b.entries.map { if (it.id == e.id) e else it } else b.entries + e) }; sfx(Sfx.PAGE) }
+    fun keepLifeDrafts() { lifeBookSays = null; book { b -> b.copy(entries = b.entries + b.drafts, drafts = emptyList()) }; sfx(Sfx.PAGE) }
+    /** Runs [work] for the book of the save it was started in: whoever switches saves meanwhile gets nothing of it. */
+    private fun forBook(work: suspend (done: ((app.velthar.data.LifeBook) -> app.velthar.data.LifeBook) -> Unit) -> Unit) {
+        if (lifeBookBusy || profile.lifeBook == null) return
+        lifeBookBusy = true; lifeBookSays = null; val mine = profile.id
+        viewModelScope.launch { try { work { f -> if (profile.id == mine) book(f) } } finally { lifeBookBusy = false } }
+    }
+    fun noteDown(text: String) = forBook { done ->
+        val day = today(); val b = profile.lifeBook!!; val used = if (b.noteDay == day) b.notes else 0
+        val found = (if (anyProviderReady && used < app.velthar.game.LifeBooks.NOTES_PER_DAY) try {
+            done { it.copy(noteDay = day, notes = used + 1) }
+            app.velthar.game.LifeBooks.read(stripReasoning(router(Role.HELPER, skipLocal = !localReady).complete(app.velthar.game.LifeBooks.reader(day), listOf(ChatMessage("user", text.take(1500))), "low", 900)), day)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } else null) ?: app.velthar.game.LifeBooks.byHand(text, day)
+        if (found.isNotEmpty()) done { it.copy(drafts = (it.drafts + found).takeLast(40)) }
+        else if (!keepsBook(b.keeper)) lifeBookSays = tr("Darin war nichts zum Eintragen. „Von Hand“ geht immer.", "Nothing to enter in there. \"By hand\" always works.")
+    }
+    fun readReceipt(photo: String) = forBook { done -> try { receiptOn(photo, done) } finally { forgetPhoto(photo) } }.also { if (profile.lifeBook == null) forgetPhoto(photo) }
+    /** Reads a photo as a receipt into the drafts. Returns what the companion gets to know of the photo, or null when it has to be looked at as a photo. */
+    private suspend fun receiptOn(photo: String, done: ((app.velthar.data.LifeBook) -> app.velthar.data.LifeBook) -> Unit): String? {
+        val raw = try { VeltharApi.look(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.ImageGen.file(getApplication(), photo).readBytes() }, receipt = true) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { lifeBookSays = if ((e as? VeltharApi.ApiException)?.code == 429) tr("Für heute sind genug Fotos angesehen.", "Enough photos looked at for today.") else tr("Den Bon konnte gerade niemand lesen. „Von Hand“ geht immer.", "Nobody could read the receipt just now. \"By hand\" always works."); return null }
+        val e = app.velthar.game.LifeBooks.receipt(raw, today()) ?: run { lifeBookSays = tr("Auf dem Foto war kein lesbarer Bon.", "There was no readable receipt in the photo."); return raw.takeIf { it.length > 40 && '{' !in it } }
+        done { it.copy(drafts = (it.drafts + e).takeLast(40)) }
+        return tr("Ein Kassenbon von ${e.what}", "A receipt from ${e.what}") + e.items.take(6).takeIf { it.isNotEmpty() }?.let { l -> l.joinToString(prefix = ": ") { it.name } }.orEmpty() + "."
+    }
+    fun writeLifeChapter(month: java.time.YearMonth) = forBook { done ->
+        val m = app.velthar.game.LifeBooks.month(profile.lifeBook!!, month); val c = character(profile.lifeBook!!.keeper); val facts = app.velthar.game.LifeBooks.facts(m); var text: String? = null
+        // Made-up numbers have no place in a household book: one more try, then the plain page.
+        if (c != null && anyProviderReady) for (again in 0..1) {
+            val t = try { app.velthar.game.LifeBooks.chapter(stripReasoning(router(Role.MAIN, skipLocal = !localReady, story = true).complete(app.velthar.game.LifeBooks.teller(c), listOf(ChatMessage("user", facts)), "low", 700))) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } ?: continue
+            if (app.velthar.game.LifeBooks.invented(t, facts).isEmpty()) { text = t; break }
+        }
+        done { it.copy(chapters = it.chapters + (month.toString() to (text ?: app.velthar.game.LifeBooks.plain(m)))) }; sfx(Sfx.PAGE)
     }
 
     /**
@@ -1689,7 +1741,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.substringBefore(' ')) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t

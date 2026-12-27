@@ -9,6 +9,8 @@ object StoryBook {
     data class Move(val text: String, val roll: Roll?) : Part
     data class Plate(val image: String, val caption: String) : Part
 
+    /** From here on the tale plays somewhere else. */
+    data class Chapter(val n: Int, val where: Where) : Part
     data class Whisper(val name: String, val asked: String, val told: String) : Part
 
     /** An adventure played with friends, in the shape of a story: whose move it was stands in front of it. */
@@ -22,8 +24,10 @@ object StoryBook {
     /** What the player did, without what only the narrator was told about it. */
     fun move(m: ChatMessage): String? = if (m.text.startsWith("(")) null else m.text.replace(NOTE, "").replace("*", "").trim().takeIf { it.isNotEmpty() }
     fun parts(s: Story): List<Part> { var plates = 0
-        val quiet = s.asides.groupBy { it.at - 1 }
-        return s.messages.flatMapIndexed { i, m -> listOfNotNull(when {
+        val quiet = s.asides.groupBy { it.at - 1 }; val new = Journey.arrivals(s); var chapter = 0
+        // A tale that never leaves its place needs no chapters; otherwise the first one stands at the beginning too.
+        val start = if (new.isEmpty()) null else s.messages.firstOrNull { !it.place?.place.isNullOrBlank() }
+        return s.messages.flatMapIndexed { i, m -> listOfNotNull((new[m] ?: m.place.takeIf { m === start })?.let { Chapter(++chapter, it) }, when {
             m.image != null -> if (plates++ < PLATES) Plate(m.image, "") else null
             m.role == "image" || m.text.isBlank() -> null
             m.role == "user" -> move(m)?.let { Move(it, m.roll) }

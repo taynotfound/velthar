@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -25,9 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.velthar.data.*
 import app.velthar.game.Journey
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
 import kotlin.random.Random
 
 /** A place of a story as a picture, at its own hour and under its own sky. */
@@ -39,25 +39,34 @@ private val INK = Color(0xFF5B4128)
 @Composable
 internal fun JourneyMap(s: Story, modifier: Modifier = Modifier, onPage: ((Int) -> Unit)? = null) {
     val road = remember(s.messages) { Journey.last(Journey.of(s), 12) }; if (road.stops.size < 2) return
-    val rows = (road.stops.size + 2) / 3; val high = 128.dp
-    BoxWithConstraints(modifier.fillMaxWidth().height(high * rows + 20.dp).shadow(3.dp, MaterialTheme.shapes.large).clip(MaterialTheme.shapes.large)) {
-        val cell = maxWidth / 3; val rnd = remember(s.id) { val r = Random(s.id.hashCode()); List(road.stops.size) { r.nextFloat() - 0.5f to r.nextFloat() - 0.5f } }
-        // The road winds: left to right, then back again. A row that is not full stands towards the side it comes from.
-        fun x(i: Int) = cell * ((if (i / 3 % 2 == 0) i % 3 else 2 - i % 3) + 0.5f) + 10.dp * rnd[i].first
-        fun y(i: Int) = high * (i / 3) + 50.dp + 14.dp * rnd[i].second
-        Canvas(Modifier.matchParentSize()) {
-            parchment(s.id.hashCode())
-            fun at(i: Int) = Offset(x(i).toPx(), y(i).toPx())
-            road.steps.forEach { (a, b) -> trail(at(a), at(b), back = b < a) }
-            val r = Random(s.id.hashCode() + 5); repeat(rows * 5) { val o = Offset(r.nextFloat() * size.width, r.nextFloat() * size.height); if (road.stops.indices.none { val p = at(it); hypot(p.x - o.x, (p.y + 14.dp.toPx() - o.y) * 0.9f) < 64.dp.toPx() } && o.x < size.width - 58.dp.toPx() || rows > 1 && o.y > size.height) sketch(o, r.nextInt(3)) }
-        }
+    BoxWithConstraints(modifier.fillMaxWidth().height(mapHeight(road).dp).shadow(3.dp, MaterialTheme.shapes.large).clip(MaterialTheme.shapes.large)) {
+        val cell = maxWidth / 3; val at = remember(road, maxWidth) { spots(road, s.id, maxWidth.value) }
+        Canvas(Modifier.matchParentSize()) { ground(road, s.id, at) }
         road.stops.forEachIndexed { i, stop -> val here = i == road.now; val v = remember(stop.where) { viewOf(stop.where, s.worldId) }; val name = Journey.name(stop.where).replaceFirstChar { it.uppercase() }
-            Column(Modifier.offset(x(i) - cell / 2, y(i) - 36.dp).width(cell).semantics(mergeDescendants = true) { contentDescription = name + if (here) tr(", hier seid ihr", ", you are here") else "" }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.offset(at[i].x.dp - cell / 2, at[i].y.dp - 36.dp).width(cell).semantics(mergeDescendants = true) { contentDescription = name + if (here) tr(", hier seid ihr", ", you are here") else "" }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(72.dp).shadow(if (here) 6.dp else 2.dp, CircleShape).clip(CircleShape).border(if (here) 3.dp else 2.dp, if (here) Color(0xFFD9962B) else INK, CircleShape).then(if (onPage == null) Modifier else Modifier.clickable { onPage(stop.page) })) {
                     ScenePainting(v ?: View(Room.LOOKOUT, 0.3f, Weather.CLEAR, s.worldId, i), Modifier.requiredWidth(150.dp).fillMaxHeight()) }
                 Text(name, Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp).background(Color(0xFFEEDDB6).copy(alpha = 0.88f), MaterialTheme.shapes.small).padding(horizontal = 4.dp), style = MaterialTheme.typography.labelMedium, color = if (here) Color(0xFF8A4B12) else INK, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
     }
 }
+
+private const val ROW = 128f
+private fun mapHeight(r: Journey.Road) = ROW * ((r.stops.size + 2) / 3) + 20f
+/** Where each place stands, in dp. The road winds: left to right, then back again. */
+private fun spots(r: Journey.Road, id: String, width: Float): List<Offset> { val rnd = Random(id.hashCode()); return r.stops.indices.map { i -> val dx = rnd.nextFloat() - 0.5f; val dy = rnd.nextFloat() - 0.5f
+    Offset(width / 3 * ((if (i / 3 % 2 == 0) i % 3 else 2 - i % 3) + 0.5f) + 10 * dx, ROW * (i / 3) + 50 + 14 * dy) } }
+/** The parchment, the way, and the small drawings where nothing else is. */
+private fun DrawScope.ground(road: Journey.Road, id: String, at: List<Offset>) { parchment(id.hashCode()); val u = 1.dp.toPx(); val rows = (road.stops.size + 2) / 3
+    road.steps.forEach { (a, b) -> trail(at[a] * u, at[b] * u, back = b < a) }
+    val r = Random(id.hashCode() + 5); repeat(rows * 9) { val o = Offset(24 + r.nextFloat() * (size.width / u - 72), 20 + r.nextFloat() * (size.height / u - 44)); if (at.none { hypot(it.x - o.x, (it.y + 14 - o.y) * 0.9f) < 66 }) sketch(o * u, r.nextInt(3)) } }
+
+/** The whole map as a picture for the printed book; the names are set by the printer: each with the middle of its line and how wide it may be. */
+internal class MapPrint(s: Story, val road: Journey.Road, w: Int) { private val wide = 360f; val scale = w / wide; private val at = spots(road, s.id, wide)
+    val names = road.stops.mapIndexed { i, x -> Journey.name(x.where).replaceFirstChar { it.uppercase() } to Offset(at[i].x, at[i].y + 40) }; val cell = wide / 3 - 6
+    val picture: android.graphics.Bitmap = ImageBitmap(w, (mapHeight(road) * scale).toInt()).also { img -> androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(scale), androidx.compose.ui.unit.LayoutDirection.Ltr, Canvas(img), Size(img.width.toFloat(), img.height.toFloat())) {
+        ground(road, s.id, at); road.stops.forEachIndexed { i, x -> val c = at[i] * scale; val r = 36.dp.toPx(); val half = 75.dp.toPx()
+            clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }) { inset(c.x - half, c.y - r, size.width - c.x - half, size.height - c.y - r) { paintView(viewOf(x.where, s.worldId) ?: View(Room.LOOKOUT, 0.3f, Weather.CLEAR, s.worldId, i)) } }
+            drawCircle(INK, r, c, style = Stroke(2.dp.toPx())) } } }.asAndroidBitmap() }
 
 private fun DrawScope.parchment(seed: Int) { val r = Random(seed)
     drawRect(Brush.linearGradient(listOf(Color(0xFFF2E3C0), Color(0xFFE9D4A6), Color(0xFFEEDDB6))))

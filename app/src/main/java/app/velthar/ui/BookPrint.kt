@@ -59,12 +59,13 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
 
     fun print(to: Press): Int { press = to; val parts = StoryBook.parts(s); val images = parts.filterIsInstance<StoryBook.Plate>().map { it.image }.distinct().mapNotNull { i -> Portraits.load(ctx, i, 900)?.let { i to it } }.toMap()
         title(parts.firstNotNullOfOrNull { (it as? StoryBook.Plate)?.let { p -> images[p.image] } } ?: PageCard.paint(viewOf(s.copy(state = GameState())), 900, 620))
-        turn(); var first = true; y += 26f
+        map(); turn(); var first = true; if (parts.firstOrNull() !is StoryBook.Chapter) y += 26f
         parts.forEach { when (it) {
             is StoryBook.Told -> { told(it.text, first); first = false }
             is StoryBook.Move -> move(it)
             is StoryBook.Plate -> images[it.image]?.let(::plate)
             is StoryBook.Whisper -> whisper(it)
+            is StoryBook.Chapter -> chapter(it)
         } }
         last(); to.done(); return n }
 
@@ -99,6 +100,17 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
     private fun whisper(w: StoryBook.Whisper) { val inset = 26f; val wide = W - 2 * SIDE - 2 * inset; val asked = lay("— " + w.asked, ink(slanted, 9.5f, WINE), wide); if (y + asked.height + 70f > END) turn() else y += 6f
         flow(lay(if (w.name.isBlank()) tr("Beiseite", "Aside") else tr("Beiseite mit ${w.name}", "Aside with ${w.name}"), ink(strong, 7.5f, GOLD), wide), SIDE + inset, 4f); flow(asked, SIDE + inset, 3f)
         StoryBook.paragraphs(w.told).forEach { par -> val (plain, italic) = StoryBook.italics(par); val sp = SpannableString(plain); italic.forEach { sp.setSpan(Face(slanted), it.first, it.last + 1, 0) }; flow(lay(sp, ink(roman, 9.5f), wide), SIDE + inset, 3f) }; y += 9f }
+    /** A new place: its picture as a small frieze, its name, the hour. Never at the foot of a page. */
+    private fun chapter(ch: StoryBook.Chapter) { val view = if (ch.n > 40) null else viewOf(ch.where, s.worldId); val w = W - 2 * SIDE; val high = if (view == null) 0f else 92f; if (y + high + 120f > END) turn() else if (y > TOP + 1f) y += 16f
+        if (view != null) { picture(PageCard.paint(view, 960, (960 * high / w).toInt()), RectF(SIDE, y, W - SIDE, y + high)); y += high + 14f }
+        centred(numeral(ch.n), ink(strong, 8f, GOLD), 3f); centred(ch.where.place.replaceFirstChar { it.uppercase() }, ink(display, 16f), 3f)
+        listOf(ch.where.time, ch.where.weather).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotEmpty() }?.let { centred(it, ink(slanted, 9.5f, SOFT), 0f) }; y += 12f }
+    /** The way of the tale on a page of its own, behind the title. */
+    private fun map() { val road = Journey.last(Journey.of(s), 12); if (road.stops.size < 3) return; turn(); val m = MapPrint(s, road, 1100); val w = W - 2 * 34f; val k = w / 360f; val h = m.picture.height * w / m.picture.width
+        y = (H - h) / 2 - 44f; centred(tr("Der Weg", "The way"), ink(display, 20f), 16f); val top = y; val box = RectF(34f, top, 34f + w, top + h); picture(m.picture, box)
+        m.names.forEach { (name, at) -> val l = lay(name, ink(strong, 7.5f), m.cell * k, Layout.Alignment.ALIGN_CENTER, 1.15f); val x = 34f + at.x * k - l.width / 2f; val yy = top + at.y * k; val wide = (0 until minOf(l.lineCount, 2)).maxOf { l.getLineWidth(it) }
+            c.drawRoundRect(RectF(x + (l.width - wide) / 2 - 3, yy - 1, x + (l.width + wide) / 2 + 3, yy + l.getLineBottom(minOf(l.lineCount, 2) - 1) + 1), 3f, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE0EEDDB6.toInt() }); c.save(); c.translate(x, yy); c.clipRect(0f, 0f, l.width.toFloat(), l.getLineBottom(minOf(l.lineCount, 2) - 1).toFloat()); l.draw(c); c.restore() } }
+    private fun numeral(n: Int): String { var r = n; return buildString { listOf(50 to "L", 40 to "XL", 10 to "X", 9 to "IX", 5 to "V", 4 to "IV", 1 to "I").forEach { (v, t) -> while (r >= v) { append(t); r -= v } } } }
     private fun plate(b: Bitmap) { val w = W - 2 * SIDE; val h = (w * b.height / b.width).coerceIn(w * 0.56f, w * 1.15f); if (y + h > END) turn(); picture(b, RectF(SIDE, y + 4f, W - SIDE, y + 4f + h)); y += h + 18f }
     private fun last() { val e = s.ending
         if (e == null) { if (y + 60f > END) turn(); y += 12f; ornament(y); y += 14f; centred(tr("Fortsetzung folgt …", "To be continued …"), ink(slanted, 12f, SOFT)); return }

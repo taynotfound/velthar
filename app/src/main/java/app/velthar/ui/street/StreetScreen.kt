@@ -117,7 +117,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
         val standIn = streetStandIn
         if (standIn != null) { if (s != null) { drawn; standIn(s.town, renderer.frame) } } else if (able) StreetSurface(renderer, Modifier.fillMaxSize()) { view = it }
-        if (sound && s != null) Hear(scapeOf(room, s.town.world, s.climate, night.value, figures.size))
+        if (sound && s != null) app.velthar.ui.Hear(scapeOf(room, s.town.world, s.climate, night.value, figures.size))
         if (s != null) LaunchedEffect(s, view, sound) {
             renderer.town = s.town; var last = 0L; var n = 0; var feet = (s.phase / Math.PI).toInt()
             while (true) withFrameNanos { now ->
@@ -175,18 +175,6 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             door?.let { d -> Button({ walker.stick = Offset.Zero; onSite(d) }, Modifier.heightIn(min = 52.dp)) { Icon(if (d.id == RoomTown.EXIT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }
     }
-}
-
-/** The place can be heard while its screen is open and in front. */
-@Composable
-private fun Hear(scape: app.velthar.ai.Scape) {
-    val me = remember { Any() }; val owner = LocalLifecycleOwner.current; val now by rememberUpdatedState(scape)
-    var front by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
-    DisposableEffect(owner) {
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) { front = false; app.velthar.ai.Ambience.leave(me) } else if (e == Lifecycle.Event.ON_START) { front = true; app.velthar.ai.Ambience.enter(me, now) } }
-        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); app.velthar.ai.Ambience.leave(me) }
-    }
-    LaunchedEffect(scape) { if (front) app.velthar.ai.Ambience.enter(me, scape) }
 }
 
 @Composable

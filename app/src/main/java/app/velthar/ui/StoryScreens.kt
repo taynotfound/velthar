@@ -111,6 +111,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     DisposableEffect(Unit) { vm.focus = "story:$id"; onDispose { if (vm.focus == "story:$id") vm.focus = null; vm.stopSpeaking() } }
     // Music follows the scene: re-read the mood after every turn, fade out when leaving.
     LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
+    // … and so does what one hears there.
+    HearScene(vm, remember(s.state.location) { roomFor(s.state.location) }, s.worldId, weatherFor(s.state.weather), nightFor(s.state.time), s.companionIds.size + 1)
     // A song the scene just earned plays by itself (once); older ones wait for a tap.
     val newest = s.messages.lastOrNull()?.takeIf { it.song != null && System.currentTimeMillis() - it.time < 60_000 }
     LaunchedEffect(newest?.song) { if (vm.data.settings.autoPlaySongs) vm.song(newest?.song)?.let { app.velthar.ai.SongPlayer.play(it) } }
@@ -138,6 +140,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 DropdownMenuItem({ Text(tr("Taschen", "Bags")) }, { menu = false; showBag = true }, leadingIcon = { Icon(Icons.Default.Backpack, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})", "Music off (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("story:$id", vm.moodForStory(s)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
+                SceneSoundItem(vm) { menu = false }
                 // David's idea: one call that brings the whole crew over – whether each one follows is theirs to decide.
                 // Only with someone alive to call, and not while a turn is pending (it would stack behind it).
                 if (s.companionIds.any { vm.character(it)?.dead == false }) DropdownMenuItem({ Text(tr("Signal an die Crew", "Signal the crew")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = {

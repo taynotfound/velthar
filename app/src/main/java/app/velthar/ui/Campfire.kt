@@ -57,6 +57,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         listState.animateScrollToItem(g.messages.lastIndex + if (talking) 1 else 0)
     }
     DisposableEffect(Unit) { onDispose { vm.stopSpeaking(); vm.scoreScene("fire:$id", null) } }
+    HearScene(vm, Room.CAMP, "velthar", Weather.CLEAR, 1f)
     LaunchedEffect(g.messages.size, vm.data.settings.music) {
         val recent = g.messages.takeLast(3).joinToString("\n") { it.text }
         vm.scoreScene("fire:$id", app.velthar.ai.MusicSynth.moodOf(recent).let { if (it == app.velthar.ai.Mood.CALM) app.velthar.ai.Mood.CAMPFIRE else it })
@@ -69,6 +70,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("fire:$id", app.velthar.ai.Mood.CAMPFIRE) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
+                SceneSoundItem(vm) { menu = false }
                 DropdownMenuItem({ Text(tr("Feuer neu entfachen (leeren)", "Rekindle (clear)")) }, { menu = false; wipe = false }, enabled = g.messages.isNotEmpty(), leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
                 DropdownMenuItem({ Text(tr("Lagerfeuer löschen", "Delete campfire")) }, { menu = false; wipe = true }, leadingIcon = { Icon(Icons.Default.Delete, null) })
             }

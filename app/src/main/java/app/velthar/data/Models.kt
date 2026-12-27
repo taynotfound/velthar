@@ -563,6 +563,7 @@ data class AppSettings(
     val voiceSize: String = "auto",                    // auto (big model if the phone keeps up) | small | big
     val music: Boolean = true,                         // generative background music that follows the scene (menus too)
     val sfx: Boolean = true,                           // little sounds for sending, replies, hearts, coins, milestones
+    val sceneSound: Boolean = true,                    // stories and campfires: the sea, the fire, rain on the roof
     val haptics: Boolean = true,                       // a light tap with those moments
     val musicVolume: Float = 0.6f,                     // companions read their replies aloud (phone TTS)
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)

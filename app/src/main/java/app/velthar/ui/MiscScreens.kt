@@ -252,6 +252,7 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SwitchRow(tr("Soundeffekte (Senden, Antworten, Münzen … und Geräusche in der 3D-Stadt)", "Sound effects (send, replies, coins … and what you hear in the 3D town)"), s.sfx) { v ->
                 vm.updateSettings { it.copy(sfx = v) }; if (v) vm.sfx(app.velthar.ai.Sfx.WARMER)
             }
+            SwitchRow(tr("Geräusche des Orts in Abenteuern und am Lagerfeuer (Meer, Regen, Feuer …)", "Sounds of the place in adventures and by the campfire (sea, rain, fire …)"), s.sceneSound) { v -> vm.updateSettings { it.copy(sceneSound = v) } }
             SwitchRow(tr("Leichtes Vibrieren bei schönen Momenten", "Light vibration for good moments"), s.haptics) { v -> vm.updateSettings { it.copy(haptics = v) } }
             SwitchRow(tr("Antworten automatisch vorlesen", "Read replies aloud automatically"), s.autoRead) { v -> vm.updateSettings { it.copy(autoRead = v) } }
             SwitchRow(tr("Neue Lieder sofort abspielen", "Play new songs right away"), s.autoPlaySongs) { v -> vm.updateSettings { it.copy(autoPlaySongs = v) } }

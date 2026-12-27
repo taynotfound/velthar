@@ -601,6 +601,7 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                         scope.launch { try { met = vm.mpMet(id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (asking) recap = tr("Klappte nicht: ", "Didn't work: ") + e.message; asking = false } } }, enabled = !asking, leadingIcon = { Icon(Icons.Default.Groups, null) })
                     val music = vm.data.settings.music; val scene = vm.data.settings.sceneBanner
                     DropdownMenuItem({ Text(if (music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) }, { menu = false; vm.updateSettings { it.copy(music = !music) } }, leadingIcon = { Icon(if (music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
+                    SceneSoundItem(vm) { menu = false }
                     DropdownMenuItem({ Text(if (scene) tr("Szenenbild oben ausblenden", "Hide the scene at the top") else tr("Szenenbild oben zeigen", "Show the scene at the top")) }, { menu = false; vm.updateSettings { it.copy(sceneBanner = !scene) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
                     DropdownMenuItem({ Text(tr("Als Buch (PDF)", "As a book (PDF)")) }, { menu = false
                         scope.launch { runCatching { vm.bookOf(id, { here }) { BookPrint.share(ctx, it) } }.onFailure { recap = tr("Klappte nicht: ", "Didn't work: ") + it.message } } }, enabled = !vm.binding, leadingIcon = { Icon(Icons.Default.ImportContacts, null) })
@@ -709,6 +710,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     // Music follows the scene, as when you play alone. It fades when you leave, and nobody goes on reading.
     LaunchedEffect(adventure, msgs.size, vm.data.settings.music) { if (r != null && adventure) vm.scoreScene("room:$id", vm.moodForStory(app.velthar.game.StoryBook.ofRoom(r, msgs))) }
     DisposableEffect(id, adventure) { onDispose { if (adventure) { vm.scoreScene("room:$id", null); vm.stopSpeaking() } } }
+    if (r != null && adventure) remember(r.premise, msgs.size) { placeOf(r.premise, msgs) }?.let { (at, night, sky) -> HearScene(vm, at, "velthar", sky, night, r.members.size) }
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
     Column(modifier) {
         if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)

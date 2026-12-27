@@ -17,7 +17,7 @@ data class Scape(
     val wind: Float = 0f, val rain: Float = 0f, val voices: Float = 0f, val fire: Float = 0f, val water: Float = 0f,
     val birds: Float = 0f, val crickets: Float = 0f, val hum: Float = 0f,
     /** A town at work: hammer, hooves, a shop door, somebody laughing. */
-    val bustle: Float = 0f, val inside: Boolean = false, val floor: Floor = Floor.STONE,
+    val bustle: Float = 0f, val drip: Float = 0f, val thunder: Float = 0f, val inside: Boolean = false, val floor: Floor = Floor.STONE,
 )
 
 /**
@@ -27,8 +27,13 @@ data class Scape(
 class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
     private val rnd = Random(seed)
     @Volatile private var want = Scape()
-    private val now = FloatArray(9)
+    private val now = FloatArray(11)
+    /** How loud the whole place is: under a voice that reads aloud it steps back. */
+    @Volatile var level = 1f
+    private var levelNow = 1f
     private var t = 0L
+    private var ping = 0.0; private var pingFreq = 0.0; private var pingPhase = 0.0; private val hall = DoubleArray(rate * 23 / 100); private var hallAt = 0
+    private var roll = 0.0; private var rollUp = 0.0; private var rollLow = 0.0; private var rollLow2 = 0.0; private var nextRoll = 5.0
     private var windLow = 0.0; private var windLow2 = 0.0; private var rainLow = 0.0; private var rainDull = 0.0; private var waterLow = 0.0; private var waterLow2 = 0.0; private var rumble = 0.0
     private var drop = 0.0; private var dropFreq = 0.0; private var dropPhase = 0.0
     private var crackle = 0.0; private var crackleLow = 0.0
@@ -59,12 +64,12 @@ class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
 
     fun set(s: Scape) { want = s }
     fun fadeOut() { want = Scape(inside = want.inside, floor = want.floor) }
-    val silent get() = now.all { it < 0.004f } && synchronized(steps) { steps.isEmpty() } && want.run { wind + rain + voices + fire + water + birds + crickets + hum + bustle } == 0f
+    val silent get() = now.all { it < 0.004f } && synchronized(steps) { steps.isEmpty() } && want.run { wind + rain + voices + fire + water + birds + crickets + hum + bustle + drip + thunder } == 0f
     /** A foot comes down. */
     fun step(run: Boolean) { val s = Step(footfall(want.floor, rnd.nextInt(4), rate), if (run) 0.3f else 0.2f); synchronized(steps) { if (steps.size < 6) steps += s } }
 
     fun render(buf: FloatArray) {
-        val w = want; val aim = floatArrayOf(w.wind, w.rain, w.voices, w.fire, w.water, w.birds, w.crickets, w.hum, w.bustle)
+        val w = want; val aim = floatArrayOf(w.wind, w.rain, w.voices, w.fire, w.water, w.birds, w.crickets, w.hum, w.bustle, w.drip, w.thunder)
         val walls = if (w.inside) 1 else 0
         for (i in buf.indices) {
             if (i % 32 == 0) for (k in now.indices) now[k] += (aim[k] - now[k]) * 0.0022f
@@ -110,13 +115,23 @@ class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
                 nextLife -= 1.0 / rate
                 if (nextLife <= 0) { nextLife = 1.6 + rnd.nextDouble() * 3.6; val what = if (w.inside) Life.LAUGH else Life.entries[rnd.nextInt(Life.entries.size)]; synchronized(steps) { if (steps.size < 6) steps += Step(sound(what, rnd.nextInt(3), rate), now[8] * (0.55f + 0.45f * rnd.nextFloat())) } }
             }
+            if (now[9] > 0.002f) {   // water falls from the roof of a cave, and the cave answers
+                if (rnd.nextDouble() < 0.8 / rate) { ping = 0.6 + rnd.nextDouble() * 0.4; pingFreq = 780 + rnd.nextDouble() * 900; pingPhase = 0.0 }
+                ping *= 1 - 24.0 / rate; pingFreq *= 1 + 0.9 / rate; pingPhase += pingFreq / rate
+                val far = hall[hallAt]; val here = sin(2 * PI * pingPhase) * ping * ping * 0.11; hall[hallAt] = here * 0.55 + far * 0.52; hallAt = (hallAt + 1) % hall.size; v += (here + far) * now[9]
+            }
+            if (now[10] > 0.002f) {   // thunder, a good way off
+                nextRoll -= 1.0 / rate; if (nextRoll <= 0) { nextRoll = 11 + rnd.nextDouble() * 16; roll = 0.7 + rnd.nextDouble() * 0.3 }
+                roll *= 1 - 0.75 / rate; rollUp += (roll - rollUp) * 0.0004; rollLow += (noise - rollLow) * 0.03; rollLow2 += (rollLow - rollLow2) * 0.05
+                v += rollLow2 * rollUp * (0.75 + 0.25 * sin(2 * PI * 1.7 * s) * sin(2 * PI * 0.6 * s)) * 2.4 * now[10]
+            }
             buf[i] = v.toFloat()
         }
         synchronized(steps) {
             val it = steps.iterator()
             while (it.hasNext()) { val f = it.next(); val n = minOf(buf.size, f.sound.size - f.at); for (i in 0 until n) buf[i] += f.sound[f.at + i] * f.gain; f.at += n; if (f.at >= f.sound.size) it.remove() }
         }
-        for (i in buf.indices) buf[i] = tanh(buf[i] * 1.5f) * 0.8f
+        for (i in buf.indices) { levelNow += (level - levelNow) * 0.0004f; buf[i] = tanh(buf[i] * 1.5f) * 0.8f * levelNow }
     }
 
     private enum class Life { HAMMER, HOOVES, SHOP, LAUGH }
@@ -157,14 +172,14 @@ class AmbienceSynth(private val rate: Int = 22_050, seed: Int = 7) {
     }
 }
 
-/** Plays [AmbienceSynth] while you stand in a place in third person. Belongs to whoever [enter]ed last. */
+/** Plays [AmbienceSynth] while you stand in a place in third person, or a story is there. Belongs to whoever [enter]ed last. */
 object Ambience {
     private const val RATE = 22_050
     private val synth = AmbienceSynth(RATE)
     @Volatile private var owner: Any? = null
     @Volatile private var thread: Thread? = null
 
-    @Synchronized fun enter(who: Any, scape: Scape) { owner = who; synth.set(scape); if (thread == null) start() }
+    @Synchronized fun enter(who: Any, scape: Scape, level: Float = 1f) { owner = who; synth.level = level; synth.set(scape); if (thread == null) start() }
     @Synchronized fun leave(who: Any) { if (owner !== who) return; owner = null; synth.fadeOut() }
     fun step(run: Boolean) { if (owner != null && thread != null) synth.step(run) }
 

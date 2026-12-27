@@ -423,6 +423,16 @@ data class BookEntry(
     companion object { const val SPEND = "spend"; const val INCOME = "income"; const val MEET = "meet"; const val DO = "do" }
 }
 
+/** A training plan: what for ([aim], game/Trainings.kt), on which weekdays (1 = Monday), and what the diary has taught it. */
+@Serializable
+data class Training(
+    val aim: String = "FIT", val days: Set<Int> = setOf(1, 3, 5), val minutes: Int = 20, val level: Int = 0, val gym: Boolean = false,
+    val careful: List<String> = emptyList(), val steps: Map<String, Int> = emptyMap(), val log: List<Workout> = emptyList(), val since: Long = 0,
+)
+/** One page of the training diary. [effort]: -1 easy, 0 just right, 1 hard. */
+@Serializable
+data class Workout(val day: Long = 0, val done: Boolean = true, val effort: Int = 0, val hurts: String = "", val reason: String = "", val note: String = "", val minutes: Int = 0, val reply: String = "")
+
 /** The player's life book. Stays in this save on the phone; [drafts] wait until the player has checked them. */
 @Serializable
 data class LifeBook(
@@ -430,6 +440,7 @@ data class LifeBook(
     val listening: Boolean = false,                                 // messages to the keeper are read for entries
     val entries: List<BookEntry> = emptyList(), val drafts: List<BookEntry> = emptyList(),
     val chapters: Map<String, String> = emptyMap(),                 // "2026-12" -> the month as a chapter
+    val training: Training? = null,                                 // the training plan that is a diary (game/Trainings.kt)
     val noteDay: Long = 0, val notes: Int = 0,                      // how many notes the AI has read today
 )
 
@@ -468,6 +479,8 @@ data class WakeAlarm(
 
 /** Messages per day until the server has said how many there are today. */
 const val DAILY_FREE_MESSAGES = 40
+/** Free messages a photo costs, the reply to it included. */
+const val PHOTO_MESSAGES = 2
 /** For every new player who names you as the one who recommended the game. */
 const val RECOMMEND_COINS = 50
 const val MAX_CHARACTER_CREATIONS = 4

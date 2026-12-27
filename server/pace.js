@@ -7,7 +7,6 @@ const path = require('path');
 const HORIZON = 30;          // days the credit has to last while nobody has said on which day it renews
 const REPLIES = 2;           // paid replies one message can lead to (groups answer with several voices)
 const GUESS = { usd: 0.0005, replies: 200 };   // cost of a reply until enough have been measured (Haiku 5.5, ~4,500 tokens in)
-const LOOKS = 300;           // photos a day that need no spare budget (together at most about $0.25)
 const FEWEST_PLAYERS = 5;    // so a quiet day doesn't promise what a busy evening can't keep
 const DAY = 86_400_000;
 const WEEK = 7, KEPT = 35;   // days the calculation looks at · days kept for the statistics
@@ -95,8 +94,8 @@ function createPace(dir, cfg, clock = Date.now) {
   /** The credit renews on this day of the month (0 = unknown). What has been spent so far stays with the current credit. */
   function setResetDay(n) { if (!Number.isInteger(n) || n < 0 || n > 31) return false; spend.resetDay = n; spend.since = ''; today(); save(); return true; }
   return { allowed, spent, asked, answered, free, extras: () => cfg.paid && allowed() && spare() > 0,
-    // A look at a photo costs a fraction of a cent: some are always in, even on a day whose budget is set aside for messages.
-    looks: () => cfg.paid && allowed() && (spare() > 0 || (today().photos || 0) < LOOKS), photo, books, stats, setResetDay, flush };
+    // Looking at a photo is paid for with free messages in the app, so it comes out of the same share.
+    looks: () => cfg.paid && allowed(), photo, books, stats, setResetDay, flush };
 }
 
 module.exports = { createPace, dayBudget, freeMessages, cycle };

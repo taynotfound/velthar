@@ -126,6 +126,10 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                 tr("Beantworte die Tagesfragen und hol dir +20 Münzen. Deine Freinachrichten sind auch wieder aufgefüllt.", "Answer the daily questions and get +20 coins. Your free messages are topped up again too."))
         }
         if (!s.notifyCompanions) return Result.success()
+        // Whoever keeps the training diary asks on its days; then nobody else needs to.
+        profile.lifeBook?.let { b -> b.training?.takeIf { app.velthar.game.Trainings.due(it, today) }?.let { b.keeper } }?.let { id -> profile.characters.firstOrNull { it.id == id && !it.dead } }?.let { c ->
+            Notify.show(applicationContext, Notify.CH_COMPANION, 2500, "📔 ${c.name.substringBefore(' ')}", tr("Heute steht Training im Tagebuch. Wie läuft's?", "There's training in the diary today. How is it going?"), chatId = c.id); return Result.success()
+        }
         // Quiet for at least a day – someone who was just here doesn't need a nudge.
         val player = profile.characters.firstOrNull { it.isPlayer }?.name.orEmpty()
         val companion = profile.characters.filter { !it.isPlayer && !it.dead }

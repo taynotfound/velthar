@@ -83,7 +83,7 @@ REGELN: Nur, was wirklich dasteht und schon passiert ist: keine Pläne, keine Fr
         fun text(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
         val total = cents(text("total")) ?: return null
         val day = runCatching { LocalDate.parse(text("date").orEmpty()).toEpochDay() }.getOrNull()?.takeIf { it in today - 400..today } ?: today
-        val items = (o["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { i -> val n = clean((i["n"] as? JsonPrimitive)?.contentOrNull.orEmpty(), 50); val c = cents((i["eur"] as? JsonPrimitive)?.contentOrNull); if (n.isBlank() || c == null) null else LifeItem(n, c) }.take(60)
+        val items = (o["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { i -> val n = clean((i["n"] as? JsonPrimitive)?.contentOrNull.orEmpty(), 50); val price = (i["eur"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty(); val c = cents(price.trimStart('-', '−'))?.let { if (price.startsWith("-") || price.startsWith("−")) -it else it }; if (n.isBlank() || c == null) null else LifeItem(n, c) }.take(60)
         return BookEntry(kind = BookEntry.SPEND, day = day, what = clean(text("shop").orEmpty(), 60).ifBlank { tr("Einkauf", "Shopping") }, cents = total, category = Spent.of(text("cat").orEmpty()).name, items = items, receipt = true)
     }
     /** The items don't add up to the total (discounts, deposits, or something misread): worth a second look. */

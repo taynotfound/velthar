@@ -670,6 +670,25 @@ class ScreenshotTest {
         vm.saveLifeEntry(e.copy(cents = 2600)); assertEquals(n + 1, vm.profile.lifeBook!!.entries.size); assertEquals(2600L, vm.profile.lifeBook!!.entries.last().cents); vm.keepLifeDrafts(); assertEquals(n + 2, vm.profile.lifeBook!!.entries.size); assertTrue(vm.profile.lifeBook!!.drafts.isEmpty())
         vm.deleteLifeEntry(e.id); assertEquals(n + 1, vm.profile.lifeBook!!.entries.size); vm.deleteLifeBook(); assertNull(vm.profile.lifeBook) }
 
+    /** Three weeks of a training diary, seen on a Wednesday that still waits for its page. */
+    private val wednesday = java.time.LocalDate.of(2026, 12, 23).toEpochDay()
+    private fun trained(vm: AppViewModel, asking: Boolean) { lived(vm, false); val w = wednesday
+        fun p(ago: Long, effort: Int, note: String = "", reply: String = "", done: Boolean = true, reason: String = "") = app.velthar.data.Workout(w - ago, done, effort, "", reason, note, if (done) 20 else 0, reply)
+        val log = listOf(p(16, 1, "Dass ich überhaupt angefangen habe."), p(14, 0), p(12, 0, done = false, reason = "tired"), p(9, 0), p(7, -1), p(5, 0, "Im Park hinter dem Haus, alles voller Raureif.", "Raureif und du mittendrin, das hätte ich gern gesehen. Nimmst du mich nächstes Mal in der Jackentasche mit?"),
+            p(2, -1, "Die Brücke ging fast von allein.", "Fast von allein! Das merke ich mir für die Tage, an denen du es vergisst.")) + if (asking) emptyList() else listOf(p(0, 0, "Ich hab beim Käfer lachen müssen.", "Ein lachender Käfer! Den hebe ich mir für schlechte Tage auf."))
+        vm.updateProfile { it.copy(lifeBook = it.lifeBook!!.copy(training = app.velthar.data.Training(since = w - 20, log = log, careful = listOf("KNEE"), steps = mapOf("bridge" to 2, "wall" to 2)))) } }
+    @Test fun trainingNew() = screen("85_training_new", { vm -> TrainingScreen(vm, {}, wednesday) }) { vm -> lived(vm, false) }
+    @Test fun trainingAsks() { val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; trained(vm, true); compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { TrainingScreen(vm, {}, wednesday) } } }; compose.mainClock.advanceTimeBy(1_000)
+        fun tap(t: String) { compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("ask$wednesday"); compose.mainClock.advanceTimeBy(600); compose.onNodeWithText(t).performClick(); compose.mainClock.advanceTimeBy(800) }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/86_training_today.png"); tap("Ja"); tap("👌 genau richtig"); tap("Nein"); compose.onRoot().captureRoboImage("build/outputs/roborazzi/87_training_asks.png") }
+    @Test fun trainingPages() = screen("88_training_pages", { vm -> TrainingScreen(vm, {}, wednesday) }) { vm -> trained(vm, false) }
+    @Test fun aPageOfTheDiaryIsWrittenOnce() { val vm = vm(); trained(vm, true); val n = vm.profile.lifeBook!!.entries.size; val w = app.velthar.data.Workout(wednesday, effort = 1, note = " gut "); vm.writeWorkout(w); vm.writeWorkout(w)
+        assertEquals(8, vm.profile.lifeBook!!.training!!.log.size); assertEquals("gut", vm.profile.lifeBook!!.training!!.log.last().note); assertEquals(n + 1, vm.profile.lifeBook!!.entries.size); vm.deleteTraining(); assertNull(vm.profile.lifeBook!!.training); assertNotNull(vm.profile.lifeBook) }
+    @Test fun aPhotoNeedsTwoFreeMessages() { val vm = vm(); lived(vm, false); val id = vm.profile.lifeBook!!.keeper; fun left(n: Int) = vm.updateProfile { it.copy(freeMessagesLeft = n, freeMessagesDay = 20, lastLoginDay = app.velthar.data.localDay()) }
+        left(1); assertFalse(vm.sendToCompanion(id, "Schau mal", "weg.jpg")); assertEquals(1, vm.profile.freeMessagesLeft); assertNotNull(vm.error)
+        left(2); assertTrue(vm.sendToCompanion(id, "Schau mal", "weg.jpg")); assertTrue(vm.profile.freeMessagesLeft <= 1) }
+
     @Test fun chronicle() = screen("25_chronicle", { vm -> ChronicleScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         vm.updateProfile { p -> p.copy(

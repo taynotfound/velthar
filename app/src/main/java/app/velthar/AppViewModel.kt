@@ -374,7 +374,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Chat-Stop": so many messages a day, then a pause until midnight; nothing to buy. Returns false if blocked. */
     private fun canSpend(): Boolean { dailyLogin(); return profile.freeMessagesLeft > 0 }
-    private fun spendMessage(): Boolean {
+    private fun spendMessage(count: Int = 1): Boolean {
         dailyLogin()   // app left open past midnight: the new day's messages first
         askFree()
         val left = profile.freeMessagesLeft
@@ -382,10 +382,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             error = tr("Deine ${profile.freeMessagesDay} Nachrichten für heute sind aufgebraucht. Um Mitternacht gibt es neue. Spazieren gehen, Leute besuchen und Tagesfragen gehen weiter.", "Your ${profile.freeMessagesDay} messages for today are used up. New ones come at midnight. You can still walk around, visit people and answer the daily questions.")
             return false
         }
-        updateProfile { it.copy(freeMessagesLeft = left - 1) }
-        if (left == 6) celebrate("💬", tr("Noch 5 Nachrichten für heute. Um Mitternacht gibt es neue.", "5 messages left for today. New ones come at midnight."))
+        if (left < count) { error = tr("Ein Foto kostet $count Freinachrichten, du hast heute noch $left. Um Mitternacht gibt es neue.", "A photo costs $count free messages and you have $left left today. New ones come at midnight."); return false }
+        updateProfile { it.copy(freeMessagesLeft = left - count) }
+        if (left > 5 && left - count <= 5 && left - count > 3) celebrate("💬", tr("Noch ${left - count} Nachrichten für heute. Um Mitternacht gibt es neue.", "${left - count} messages left for today. New ones come at midnight."))
         return true
     }
+    /** Nobody could look at the photo: what it cost on top comes back. */
+    private fun giveBack(count: Int) = updateProfile { it.copy(freeMessagesLeft = (it.freeMessagesLeft + count).coerceAtMost(it.freeMessagesDay)) }
 
     private var freeAsked = 0L
     /** Asks the server how many messages there are today: once a day, and again now and then when they have run out. */
@@ -1559,6 +1562,7 @@ ${Prompts.contentRules(profile.filters)}
             VeltharApi.look(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.ImageGen.file(getApplication(), m.photo!!).readBytes() })
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) {
+            if (paidPhoto == m.photo) { paidPhoto = null; giveBack(PHOTO_MESSAGES - 1) }   // once, not again for every other reply
             error = when ((e as? VeltharApi.ApiException)?.code) {
                 422 -> tr("Dieses Foto wird hier nicht angesehen. Nimm lieber ein anderes.", "This photo won't be looked at here. Better pick another one.")
                 429 -> tr("Für heute sind genug Fotos angesehen. Morgen geht es weiter.", "Enough photos looked at for today. More tomorrow.")
@@ -1571,9 +1575,11 @@ ${Prompts.contentRules(profile.filters)}
         return history.told()
     }
 
-    fun sendToCompanion(charId: String, text: String, photo: String? = null) {
-        val c = character(charId) ?: return
-        if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage())) return
+    /** False when it could not be sent; then the words and the photo stay where they are. */
+    fun sendToCompanion(charId: String, text: String, photo: String? = null): Boolean {
+        val c = character(charId) ?: return false
+        if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage(if (photo != null) PHOTO_MESSAGES else 1))) return false
+        paidPhoto = photo?.takeIf { !isSafety(text) }
         // "Bring mir Italienisch bei": from this message on they do.
         app.velthar.game.Course.wish(text)?.takeIf { l -> c.kindOf != Kind.PET && profile.lesson?.let { it.charId == charId && app.velthar.game.Course.forTopic(it.topic) == l } != true }?.let { l ->
             updateProfile { it.copy(lesson = Lesson(charId, l.name, it.lesson?.tone ?: app.velthar.game.Lessons.FRIENDLY)) }
@@ -1587,6 +1593,7 @@ ${Prompts.contentRules(profile.filters)}
         sfx(Sfx.SEND)
         if (keepsBook(charId) && photo == null && !isSafety(text)) noteDown(text)
         replyAsCompanion(c, history, said)
+        return true
     }
 
     // ---------------------------------------------------------------- the life book (game/LifeBook.kt): the player's real life, only on this phone
@@ -1618,15 +1625,37 @@ ${Prompts.contentRules(profile.filters)}
         if (found.isNotEmpty()) done { it.copy(drafts = (it.drafts + found).takeLast(40)) }
         else if (!keepsBook(b.keeper)) lifeBookSays = tr("Darin war nichts zum Eintragen. „Von Hand“ geht immer.", "Nothing to enter in there. \"By hand\" always works.")
     }
-    fun readReceipt(photo: String) = forBook { done -> try { receiptOn(photo, done) } finally { forgetPhoto(photo) } }.also { if (profile.lifeBook == null) forgetPhoto(photo) }
+    fun readReceipt(photo: String) {
+        if (lifeBookBusy || profile.lifeBook == null || !spendMessage(PHOTO_MESSAGES)) return forgetPhoto(photo)
+        forBook { done -> val before = lookFailed; try { receiptOn(photo, done); if (lookFailed != before) giveBack(PHOTO_MESSAGES) } finally { forgetPhoto(photo) } }
+    }
+    private var lookFailed = 0
+    private var paidPhoto: String? = null
     /** Reads a photo as a receipt into the drafts. Returns what the companion gets to know of the photo, or null when it has to be looked at as a photo. */
     private suspend fun receiptOn(photo: String, done: ((app.velthar.data.LifeBook) -> app.velthar.data.LifeBook) -> Unit): String? {
         val raw = try { VeltharApi.look(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.ImageGen.file(getApplication(), photo).readBytes() }, receipt = true) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { lifeBookSays = if ((e as? VeltharApi.ApiException)?.code == 429) tr("Für heute sind genug Fotos angesehen.", "Enough photos looked at for today.") else tr("Den Bon konnte gerade niemand lesen. „Von Hand“ geht immer.", "Nobody could read the receipt just now. \"By hand\" always works."); return null }
+            catch (e: Exception) { lookFailed++; lifeBookSays = if ((e as? VeltharApi.ApiException)?.code == 429) tr("Für heute sind genug Fotos angesehen.", "Enough photos looked at for today.") else tr("Den Bon konnte gerade niemand lesen. „Von Hand“ geht immer.", "Nobody could read the receipt just now. \"By hand\" always works."); return null }
         val e = app.velthar.game.LifeBooks.receipt(raw, today()) ?: run { lifeBookSays = tr("Auf dem Foto war kein lesbarer Bon.", "There was no readable receipt in the photo."); return raw.takeIf { it.length > 40 && '{' !in it } }
         done { it.copy(drafts = (it.drafts + e).takeLast(40)) }
         return tr("Ein Kassenbon von ${e.what}", "A receipt from ${e.what}") + e.items.take(6).takeIf { it.isNotEmpty() }?.let { l -> l.joinToString(prefix = ": ") { it.name } }.orEmpty() + "."
+    }
+    fun planTraining(t: app.velthar.data.Training) = book { it.copy(training = t.copy(since = if (t.since == 0L) today() else t.since)) }
+    fun deleteTraining() = book { it.copy(training = null) }
+    /** A page of the training diary: the plan learns from it, the life book gets its line, and the companion says something to it. */
+    fun writeWorkout(w: app.velthar.data.Workout) {
+        val b = profile.lifeBook ?: return; val t = b.training ?: return; if (t.log.any { it.day == w.day }) return
+        val tasks = app.velthar.game.Trainings.session(t); val page = w.copy(note = w.note.trim().take(400), minutes = if (w.done) t.minutes else 0, reply = app.velthar.game.Trainings.plainly(w))
+        book { it.copy(training = app.velthar.game.Trainings.write(t, page), entries = if (w.done) it.entries + app.velthar.data.BookEntry(kind = app.velthar.data.BookEntry.DO, day = w.day, what = tr("Training", "Training"), minutes = t.minutes, energy = if (w.hurts.isNotEmpty()) 0 else -w.effort) else it.entries) }
+        sfx(if (w.done) Sfx.WARMER else Sfx.PAGE)
+        // When something hurts or somebody is ill, the careful words of the app stand.
+        val c = character(b.keeper) ?: return; if (w.hurts.isNotEmpty() || w.reason == "sick" || app.velthar.game.Trainings.touchy(page.note) || isSafety(page.note) || !anyProviderReady) return
+        val mine = profile.id
+        viewModelScope.launch {
+            val said = try { app.velthar.game.Partner.parse(stripReasoning(router(Role.MAIN, skipLocal = !localReady).complete(app.velthar.game.Trainings.coach(c), listOf(ChatMessage("user", app.velthar.game.Trainings.told(page, tasks))), "low", 200)), c.name, 260) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            if (said != null && profile.id == mine) book { x -> x.copy(training = x.training?.let { tr -> tr.copy(log = tr.log.map { if (it.day == w.day) it.copy(reply = said) else it }) }) }
+        }
     }
     fun writeLifeChapter(month: java.time.YearMonth) = forBook { done ->
         val m = app.velthar.game.LifeBooks.month(profile.lifeBook!!, month); val c = character(profile.lifeBook!!.keeper); val facts = app.velthar.game.LifeBooks.facts(m); var text: String? = null

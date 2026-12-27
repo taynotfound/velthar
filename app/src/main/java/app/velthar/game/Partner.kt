@@ -28,11 +28,11 @@ ${Prompts.contentRules(filters)}
     }
 
     /** One clean line, or null when what came back isn't one. */
-    fun parse(raw: String, name: String): String? {
+    fun parse(raw: String, name: String, most: Int = 150): String? {
         val plain = raw.substringBefore("<state").replace(Regex("<[^>]*>"), " "); val spoken = plain.replace(Regex("\\*[^*]*\\*(?!\\*)"), " ").takeIf { t -> t.any { it.isLetter() } } ?: plain
         val line = spoken.replace("*", "").replace(Regex("\\s+"), " ").trim().removePrefix("$name:").removePrefix("${name.substringBefore(' ')}:").trim().trim('"', '„', '“', '”', '»', '«').trim()
         // Too long for a bubble: as many whole sentences as fit.
-        val short = if (line.length <= 150) line else line.take(150).let { t -> t.substring(0, t.lastIndexOfAny(charArrayOf('.', '!', '?', '…')) + 1) }
+        val short = if (line.length <= most) line else line.take(most).let { t -> t.substring(0, t.lastIndexOfAny(charArrayOf('.', '!', '?', '…')) + 1) }
         return short.takeIf { t -> t.length >= 2 && t.any { it.isLetter() } }
     }
 }

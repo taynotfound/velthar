@@ -28,6 +28,10 @@ class LifeBookTest {
         assertEquals(today, LifeBooks.receipt("""{"total":"3","date":"2031-01-01"}""", today)!!.day)
         val b = LifeBook(entries = listOf(e)); assertTrue(LifeBooks.twin(b, e.copy(id = "neu"))); assertFalse(LifeBooks.twin(b, e.copy(id = "neu", cents = 519)))
     }
+    @Test fun aDiscountIsPartOfTheReceipt() {
+        val e = LifeBooks.receipt("""{"shop":"REWE","date":"2026-12-19","total":"10.68","items":[{"n":"MILCH","eur":"1.19"},{"n":"ROGGENBROT","eur":"3.49"},{"n":"GOUDA","eur":"2.79"},{"n":"BANANEN","eur":"1.51"},{"n":"SPUELMITTEL","eur":"1.95"},{"n":"PFAND","eur":"0.25"},{"n":"RABATT","eur":"-0.50"}]}""", today)!!
+        assertEquals(-50L, e.items.last().cents); assertEquals(e.cents, e.items.sumOf { it.cents }); assertFalse(LifeBooks.looksOff(e))
+    }
     @Test fun notesWorkWithoutAnyAi() {
         val e = LifeBooks.byHand("- Rewe 23,40\nKaffee mit Mia und Tom 1,5 h, tat gut\ngelesen: Momo 40 min\nGehalt 1.850 €\ngestern Kino 12 Euro\nMorgen wird schön", today)
         assertEquals(listOf("spend", "meet", "do", "income", "spend"), e.map { it.kind }); assertEquals(listOf(2340L, 0L, 0L, 185000L, 1200L), e.map { it.cents }); assertEquals("FOOD", e[0].category)

@@ -247,6 +247,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 }
             }
             LifeBookBar(vm, id) { go(Screen.LifeBook) }
+            TrainingAsk(vm, id) { go(Screen.Training) }
             val waiting = vm.isWaiting(id)
             // The last message got no answer (error, cancel, app closed): fetch it – free, and gone once it's there.
             if (vm.missingReply(id)) FilledTonalButton({ vm.fetchMissingReply(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {
@@ -283,7 +284,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 Spacer(Modifier.width(8.dp))
                 // Empty field + a conversation going: the button lets the character carry on by themselves.
                 val carryOn = input.isBlank() && photo == null && chat.messages.lastOrNull { it.role != "image" }?.role == "assistant"
-                FilledIconButton({ if (carryOn) vm.continueCompanion(id) else { vm.sendToCompanion(id, input.trim(), photo); input = ""; photo = null } }, shapes = IconButtonDefaults.shapes(),
+                FilledIconButton({ if (carryOn) vm.continueCompanion(id) else if (vm.sendToCompanion(id, input.trim(), photo)) { input = ""; photo = null } }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || carryOn || photo != null) && !waiting) {
                     if (carryOn) Icon(Icons.Default.FastForward, tr("Weiter erzählen lassen", "Let them go on"))
                     else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
@@ -455,7 +456,7 @@ fun PhotoToShow(name: String, who: String, onRemove: () -> Unit) {
                 if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(tr("$who bekommt das zu sehen", "$who will see this"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("$who bekommt das zu sehen · kostet ${app.velthar.data.PHOTO_MESSAGES} Freinachrichten", "$who will see this · costs ${app.velthar.data.PHOTO_MESSAGES} free messages"), style = MaterialTheme.typography.titleSmall)
                 Text(tr("Zum Ansehen geht es über den Velthar-Server an Claude (Anthropic). Der Server speichert es nicht.", "To be looked at, it goes through the Velthar server to Claude (Anthropic). The server doesn't store it."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

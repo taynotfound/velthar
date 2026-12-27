@@ -71,7 +71,7 @@ fun LifeBookScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit, fir
             }
         }
     }, titleIcon = keeper?.let { k -> { CharacterAvatar(k, 38.dp) } }) { pad ->
-        if (book == null || keeper == null || choose) Welcome(vm, Modifier.padding(pad), again = book != null) { choose = false } else Pages(vm, book, first, Modifier.padding(pad)) { edit = it }
+        if (book == null || keeper == null || choose) Welcome(vm, Modifier.padding(pad), again = book != null) { choose = false } else Pages(vm, book, first, Modifier.padding(pad), { go(Screen.Training) }) { edit = it }
     }
     edit?.let { e -> EntryDialog(e, onSave = { vm.saveLifeEntry(it); edit = null }, onDismiss = { edit = null }) }
     if (wipe) AlertDialog({ wipe = false }, title = { Text(tr("Ganzes Lebensbuch löschen?", "Delete the whole life book?")) },
@@ -108,11 +108,12 @@ private fun Welcome(vm: AppViewModel, modifier: Modifier, again: Boolean, done: 
 }
 
 @Composable
-private fun Pages(vm: AppViewModel, book: LifeBook, first: YearMonth, modifier: Modifier, onEdit: (BookEntry) -> Unit) {
+private fun Pages(vm: AppViewModel, book: LifeBook, first: YearMonth, modifier: Modifier, onTraining: () -> Unit, onEdit: (BookEntry) -> Unit) {
     val cs = MaterialTheme.colorScheme; var month by remember { mutableStateOf(first) }; val m = remember(book.entries, month) { LifeBooks.month(book, month) }; val today = localDay()
     LazyColumn(modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(bottom = Gap.xxl)) {
         item(key = "note") { NoteLine(vm, onHand = { onEdit(BookEntry(day = today)) }) }
         if (book.drafts.isNotEmpty()) item(key = "drafts") { DraftList(vm, book, onEdit, Modifier.padding(top = Gap.m)) }
+        item(key = "training") { TrainingCard(book, today, onTraining) }
         item(key = "month") {
             Row(Modifier.fillMaxWidth().padding(top = Gap.m), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Monat davor", "Previous month")) }
@@ -124,7 +125,7 @@ private fun Pages(vm: AppViewModel, book: LifeBook, first: YearMonth, modifier: 
         else {
             if (m.income + m.spent > 0) item(key = "money") { Money(m) }
             if (m.friends.isNotEmpty()) item(key = "people") { SectionTitle(tr("Deine Menschen", "Your people")); PeopleMap(m, today) }
-            if (m.interests.isNotEmpty()) item(key = "own") { SectionTitle(tr("Zeit für dich", "Time for you")); Panel { m.interests.take(6).forEach { (t, n, min) -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) { Text(t, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge); Text(if (min > 0) LifeBooks.span(min) else "$n×", color = cs.primary, style = MaterialTheme.typography.labelLarge) } } } }
+            if (m.interests.isNotEmpty()) item(key = "own") { SectionTitle(tr("Zeit für dich", "Time for you")); BookPanel { m.interests.take(6).forEach { (t, n, min) -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) { Text(t, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge); Text(if (min > 0) LifeBooks.span(min) else "$n×", color = cs.primary, style = MaterialTheme.typography.labelLarge) } } } }
             item(key = "chapter") { Chapter(vm, book, m) }
             item(key = "all") { SectionTitle(tr("Einträge", "Entries")) }
             items(m.entries, key = { it.id }) { e -> EntryRow(e, onClick = { onEdit(e) }) { vm.deleteLifeEntry(e.id) } }
@@ -144,7 +145,7 @@ private fun NoteLine(vm: AppViewModel, onHand: () -> Unit) {
             FilledIconButton({ vm.noteDown(text); text = "" }, Modifier.size(56.dp), enabled = text.isNotBlank() && !vm.lifeBookBusy) { if (vm.lifeBookBusy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.AutoMirrored.Filled.Send, tr("Eintragen", "Enter")) }
         }
         Row(Modifier.padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
-            if (vm.canShowPhotos) AssistChip({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { Text(tr("Kassenbon", "Receipt")) }, enabled = !vm.lifeBookBusy, leadingIcon = { Icon(Icons.Default.Receipt, null, Modifier.size(18.dp)) })
+            if (vm.canShowPhotos) AssistChip({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { Text(tr("Kassenbon · ${app.velthar.data.PHOTO_MESSAGES} Nachrichten", "Receipt · ${app.velthar.data.PHOTO_MESSAGES} messages")) }, enabled = !vm.lifeBookBusy, leadingIcon = { Icon(Icons.Default.Receipt, null, Modifier.size(18.dp)) })
             AssistChip(onHand, { Text(tr("Von Hand", "By hand")) }, leadingIcon = { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)) })
         }
         vm.lifeBookSays?.let { Text(it, Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
@@ -174,7 +175,7 @@ fun DraftList(vm: AppViewModel, book: LifeBook, onEdit: (BookEntry) -> Unit, mod
 @Composable private fun Modifier.verticalScrollable() = this.verticalScroll(rememberScrollState())
 
 private fun face(e: BookEntry) = when (e.kind) { BookEntry.INCOME -> "💰"; BookEntry.MEET -> "👥"; BookEntry.DO -> "📖"; else -> Spent.of(e.category).emoji }
-private fun dayName(day: Long): String { val t = localDay(); return when (day) { t -> tr("heute", "today"); t - 1 -> tr("gestern", "yesterday"); else -> LocalDate.ofEpochDay(day).let { tr("${it.dayOfMonth}.${it.monthValue}.", "${it.monthValue}/${it.dayOfMonth}") } } }
+internal fun dayName(day: Long): String { val t = localDay(); return when (day) { t -> tr("heute", "today"); t - 1 -> tr("gestern", "yesterday"); else -> LocalDate.ofEpochDay(day).let { tr("${it.dayOfMonth}.${it.monthValue}.", "${it.monthValue}/${it.dayOfMonth}") } } }
 
 @Composable
 private fun EntryRow(e: BookEntry, onClick: () -> Unit, onRemove: () -> Unit) {
@@ -193,10 +194,10 @@ private fun EntryRow(e: BookEntry, onClick: () -> Unit, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun Panel(content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Column(Modifier.padding(Gap.l), content = content) }
+internal fun BookPanel(content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Column(Modifier.padding(Gap.l), content = content) }
 
 @Composable
-private fun Money(m: LifeMonth) = Panel {
+private fun Money(m: LifeMonth) = BookPanel {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth()) {
         listOf(Triple(tr("Einnahmen", "Income"), m.income, GOOD), Triple(tr("Ausgaben", "Spent"), m.spent, cs.onSurface), Triple(tr("Übrig", "Left"), m.left, if (m.left < 0) HARD else cs.primary)).filter { it.first != tr("Übrig", "Left") || m.income > 0 }.forEach { (l, v, c) ->
@@ -218,7 +219,7 @@ private fun Money(m: LifeMonth) = Panel {
 private fun PeopleMap(m: LifeMonth, today: Long) {
     val cs = MaterialTheme.colorScheme; val people = m.friends.take(8); val end = minOf(today, m.month.atEndOfMonth().toEpochDay()); val most = people.maxOf { it.minutes }.coerceAtLeast(1)
     fun color(e: Int) = if (e > 0) GOOD else if (e < 0) HARD else cs.outline
-    Panel {
+    BookPanel {
         BoxWithConstraints(Modifier.fillMaxWidth().height(290.dp)) {
             val w = maxWidth; val h = maxHeight
             val at = people.mapIndexed { i, f -> val a = -PI / 2 + 2 * PI * i / people.size + 0.35; val far = 0.8f + 0.2f * ((end - f.last).coerceIn(0, 28) / 28f); Offset((cos(a) * far).toFloat() * 0.40f + 0.5f, (sin(a) * far).toFloat() * 0.37f + 0.47f) }
@@ -244,7 +245,7 @@ private fun PeopleMap(m: LifeMonth, today: Long) {
 private fun Chapter(vm: AppViewModel, book: LifeBook, m: LifeMonth) {
     val cs = MaterialTheme.colorScheme; val text = book.chapters[m.month.toString()]; val keeper = vm.character(book.keeper); val name = keeper?.let(::shortName).orEmpty(); val over = m.month < YearMonth.now()
     SectionTitle(tr("Das Kapitel", "The chapter"))
-    if (text != null) Panel {
+    if (text != null) BookPanel {
         Text(text.lineSequence().first(), style = MaterialTheme.typography.titleLargeEmphasized, color = cs.primary)
         Text(text.substringAfter('\n', "").trim(), Modifier.padding(top = Gap.s), style = StoryText)
         Text("— $name", Modifier.fillMaxWidth().padding(top = Gap.s), textAlign = TextAlign.End, fontStyle = FontStyle.Italic, color = cs.onSurfaceVariant)

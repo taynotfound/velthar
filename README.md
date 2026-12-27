@@ -130,7 +130,7 @@ Before downloading, the app asks about the network: Wi-Fi only, mobile too, or l
 - **Rolling summary:** each request carries a summary plus the last 10 messages, so it stays small however long the chat gets.
 - **Long-term memory by search (`ai/Recall.kt`):** before each reply the phone searches everything that is no longer sent: older chat turns, memories and the companion's own life. The 2–3 best-fitting moments go along as a note, with a time label ("3 weeks ago"). Mention the ship today, and Ysolde remembers your brother drowned. The search runs offline in a few milliseconds: BM25 with German stemming. Only words that appear in at most a tenth of the chat count, so "tavern" doesn't trigger something every time. On top of that, a meaning search (`ai/Embeddings.kt`) finds paraphrases: "boat" also finds the turn about the ship. The Velthar server turns texts into vectors (Gemini embeddings, 768 numbers); the phone caches them, so each old message is sent only once. It only runs while the Velthar server is switched on, and the word search keeps working offline. Group chats and stories use the same memory.
 - **Compact prompt:** the fixed part of the companion prompt stays under 13,000 characters. A test fails if it grows. State is sent only as changes. Claude caches the fixed part.
-- **Library by search, not in the prompt:** before each reply the server searches (BM25) for the book passages that best fit the message. Only good hits go into the prompt.
+- **Library by search instead of in the prompt:** when a message asks for knowledge ("What do you know about runes?"), the server finds the best passages (BM25, then whole words) and Claude picks at most two that really answer it. Small talk and actions trigger no search.
 
 ## Notifications
 

@@ -34,10 +34,10 @@ object Library {
             .also { known = it.size; checkedAt = System.currentTimeMillis() }
     }
 
-    /** [strict] (the default on the server) drops passages that share only a weak word with the query – for AI lookups. */
-    suspend fun search(q: String, limit: Int = 4, book: String = "", strict: Boolean = true): List<Hit> = withContext(Dispatchers.IO) {
+    /** [strict] = for an AI about to answer: the server looks only when [said], the player's own words, asks for knowledge, and hands out only what really answers it. */
+    suspend fun search(q: String, limit: Int = 4, book: String = "", strict: Boolean = true, said: String = ""): List<Hit> = withContext(Dispatchers.IO) {
         json.decodeFromString(Hits.serializer(), VeltharApi.request("GET",
-            "${VeltharApi.V1}/library/search?q=${enc(q.take(400))}&limit=$limit&strict=${if (strict) 1 else 0}" + (if (book.isNotBlank()) "&book=${enc(book)}" else ""), timeout = 6_000).decodeToString()).results
+            "${VeltharApi.V1}/library/search?q=${enc(q.take(400))}&limit=$limit&strict=${if (strict) 1 else 0}" + (if (book.isNotBlank()) "&book=${enc(book)}" else "") + (if (said.isNotBlank()) "&said=${enc(said.take(400))}" else ""), timeout = 6_000).decodeToString()).results
     }
 
     /** Textbook passages for a theme of the course: in the player's own language if there is such a book, else whatever explains it. */
@@ -65,15 +65,16 @@ object Library {
     fun queryFrom(userText: String, before: String = "") = (userText + " " + before.takeLast(200)).replace(Regex("\\*[^*]*\\*"), " ").trim()
 
     /**
-     * Prompt note with the best passages, or "" – never slows a reply by more than ~2.5 s and never fails it.
-     * Weak matches are left out, so the library only speaks up when it has something on topic.
+     * Prompt note with the best passages, or "" – never slows a reply by more than ~3 s and never fails it. Small talk and
+     * actions get "" at once; a question gets a passage only if one on the shelves answers it (decided by the server).
      */
-    suspend fun note(query: String, minScore: Double = 3.5): String {
+    suspend fun note(said: String, before: String = ""): String {
+        val query = queryFrom(said, before)
         if (query.length < 12) return ""
         if (known == 0 && System.currentTimeMillis() - checkedAt < 30 * 60_000) return ""
         if (known < 0 || System.currentTimeMillis() - checkedAt > 30 * 60_000) withTimeoutOrNull(2_000) { runCatching { books() } }
         if (known == 0) return ""
-        val hits = withTimeoutOrNull(2_500) { runCatching { search(query, 3) }.getOrNull() }.orEmpty().let { hs -> hs.filter { it.score >= maxOf(minScore, (hs.firstOrNull()?.score ?: 0.0) * 0.8) } }.take(2)
+        val hits = withTimeoutOrNull(3_000) { runCatching { search(query, 2, said = queryFrom(said)) }.getOrNull() }.orEmpty().take(2)
         if (hits.isEmpty()) return ""
         return " | AUS DER BIBLIOTHEK (Hintergrundwissen, nur nutzen, wenn es passt; in eigenen Worten und in der Rolle, nicht zitieren oder vorlesen, " +
             "nichts davon als eigene Erfindung ausgeben): " + hits.joinToString(" ‖ ") { h ->

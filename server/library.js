@@ -24,6 +24,28 @@ function tokens(s) {
     .map(w => w.length > 5 ? w.slice(0, 5) : w) ?? [];   // German bends words at the end: a 5-letter prefix finds härten/härtet, Entschuldigung/entschuldigen
 }
 
+/**
+ * Is somebody asking for knowledge, or telling a tale's worth of topic? Only then do the AIs look things up; small talk, feelings
+ * and actions ("Ich öffne die Tür") never do. Whether a passage really answers it is decided afterwards (server.js, pick).
+ */
+const ASKS = new RegExp('(?:^|[^\\p{L}])(?:' + [
+  'was (?:ist|sind|war|waren|bedeutet|bedeuten|heißt|besagt|passiert)', 'was (?:weißt|weisst|kannst) du', 'wer (?:ist|war|waren|hat|sind)', 'wie (?:\\p{L}+ ){0,2}(?:funktionier|entsteh|mach|bau|schmied|brau|koch|heil|stell|nenn|nannt|leb|kämpf|heiß|heiss|sah|war|wurd|wird|werd|geht das|geht ein)\\p{L}*',
+  'warum', 'wieso', 'weshalb', 'woher', 'woran', 'womit', 'wozu', 'wodurch', 'wofür', 'welche[rsnm]?', 'kennst du', 'weißt du', 'weisst du', 'erklär\\p{L}*', 'bring(?:st)? mir', 'lehr\\p{L}* mich',
+  'erzähl\\p{L}*(?: \\p{L}+){0,3} (?:von|vom|über|sage\\p{L}*|legende\\p{L}*|märchen|mythos|mythen|geschichte\\p{L}*)', '(?:sage|legende|märchen|mythos|mythen|rezept|bedeutung) (?:von|vom|über|für|der|des)',
+  'what (?:is|are|was|were|does|do you know)', 'who (?:is|was|were)', 'how (?:do|does|did|is|are|was|were|to)', 'why', 'where does', 'which', 'do you know', 'explain', 'teach me', 'tell me (?:about|of|more|a (?:story|tale|legend|myth)|the (?:story|tale|legend|myth))',
+].join('|') + ')(?=$|[^\\p{L}])', 'iu');
+const asksForKnowledge = s => ASKS.test(String(s).replace(/\*[^*]*\*/g, ' '));
+
+/** About 700 characters around the rarest word that was asked for, so the reader sees the place and not the start of the page. */
+function excerpt(text, words, size = 700) {
+  if (text.length <= size) return text;
+  const low = text.toLowerCase();
+  const at = [...words].sort((a, b) => b.idf - a.idf).map(w => low.search(new RegExp('(?<![\\p{L}\\p{N}])' + w.stem, 'u'))).find(i => i >= 0) ?? 0;
+  let from = Math.max(0, Math.min(at - 200, text.length - size));
+  if (from) { const s = text.slice(from, at).search(/[.!?]\s+\S/); from += s >= 0 ? s + 2 : Math.max(0, text.slice(from).indexOf(' ') + 1); }
+  return (from ? '… ' : '') + text.slice(from, from + size).trim();
+}
+
 /** Paragraphs grouped into ~1000-character passages; a heading (short line) travels with what follows. */
 function chunk(text) {
   const paras = String(text).replace(/\r/g, '').split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
@@ -117,7 +139,8 @@ function createLibrary(dataDir) {
 
   /** BM25 over passages. Returns the best passages, at most two per book so one long book can't drown the rest. */
   // strict (for AI lookups): small talk ("Ich liebe dich") finds nothing; a passage needs two shared words or a strong single match.
-  function search(q, { limit = 5, book = '', tag = '', lang = '', strict = false } = {}) {
+  // whole: ranked again by whole words – the five-letter stems find plenty, but "versch…" is not "verschwunden"; rare words count most.
+  function search(q, { limit = 5, book = '', tag = '', lang = '', strict = false, whole = false } = {}) {
     const terms = [...new Set(tokens(q))].slice(0, 24);
     if (!terms.length) return [];
     const N = alive || 1, k1 = 1.4, bb = 0.75, avg = aliveLen / N || 1;
@@ -135,7 +158,20 @@ function createLibrary(dataDir) {
       }
     }
     const perBook = new Map(); const out = [];
-    for (const [n, s] of [...score].sort((a, b) => b[1] - a[1])) {
+    let ranked = [...score].sort((a, b) => b[1] - a[1]);
+    let words = [];
+    if (whole) {
+      words = [...new Set((String(q).toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]{3,}/gu) || []).filter(w => !STOP.has(w)))].map(w => {
+        const df = (index.get(tokens(w)[0]) || []).length / 2;
+        return { stem: w.slice(0, Math.max(3, w.length - (w.length > 5 ? 2 : 1))), idf: df ? Math.log(1 + N / df) : 0 };
+      });
+      const most = words.reduce((n, w) => n + w.idf ** 2, 0) || 1;
+      ranked = ranked.slice(0, 400).map(([n, s]) => {
+        const c = pBook[n].chunks[pChunk[n]], text = ` ${pBook[n].title} ${c.heading} ${c.text}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ');
+        return [n, s * words.reduce((k, w) => k + (text.includes(' ' + w.stem) ? w.idf ** 2 : 0), 0) / most];
+      }).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+    }
+    for (const [n, s] of ranked) {
       const b = pBook[n], id = b.id;
       if (strict && (terms.length < 2 ? s < 5 : hits.get(n) < 2 && s < 3.5)) continue;   // a weak single shared word is chance, not a topic
       if (strict && !tag && !book && b.tags.includes('sprachkurs')) continue;   // "Guten Tag, wie geht es dir?" must not pull exercises into a chat; lessons ask by tag
@@ -143,7 +179,7 @@ function createLibrary(dataDir) {
       if ((perBook.get(id) || 0) >= 2) continue;
       perBook.set(id, (perBook.get(id) || 0) + 1);
       const c = b.chunks[pChunk[n]];
-      out.push({ book: id, title: b.title, author: b.author, passage: c.i, heading: c.heading, text: c.text, score: Math.round(s * 100) / 100 });
+      out.push({ book: id, title: b.title, author: b.author, passage: c.i, heading: c.heading, text: whole ? excerpt(c.text, words) : c.text, score: Math.round(s * 100) / 100 });
       if (out.length >= limit) break;
     }
     return out;
@@ -182,4 +218,4 @@ function createLibrary(dataDir) {
   };
 }
 
-module.exports = { createLibrary, tokens, chunk, stripGutenberg };
+module.exports = { asksForKnowledge, createLibrary, tokens, chunk, stripGutenberg };

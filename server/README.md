@@ -16,7 +16,7 @@ Backend for the app, running on the panel as server **velthar-api** (node *black
 - **Recommending** – `GET /get` leads to the newest APK. A new account (first 14 days, once per phone) names who sent it with `POST /v1/mp/me/recommended {handle}`; `GET /v1/mp/me` → `recommended` is the count from which the app pays the coins.
 - **Library** – books the companions and the story narrator can draw on. Public read API (rate-limited per IP):
   - `GET /v1/library` – all books (title, author, tags, licence, number of passages)
-  - `GET /v1/library/search?q=…&limit=4[&book=<id>&tag=…&lang=de]` – best passages (BM25, at most two per book)
+  - `GET /v1/library/search?q=…&limit=4[&book=<id>&tag=…&lang=de]` – best passages (BM25, at most two per book). Without `strict=0`, `book` or `tag` it is an AI about to answer (`said` = the player's own words): only a question is looked up, and Claude picks at most two passages that answer it, often none
   - `GET /v1/library/books/<id>` – details and table of contents; `GET /v1/library/books/<id>/<n>?count=3` – read from passage n
   - The app searches with the player's message before each reply and puts the best matches (score ≥ 4) into the prompt as background; players can switch it off under World → Library.
   - Only the admin adds books (stored in `data/library/`):

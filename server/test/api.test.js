@@ -35,7 +35,7 @@ const mock = http.createServer((req, res) => {
     if (req.url === '/claude') {
       const say = (text, stop = 'end_turn') => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ model: body.model, stop_reason: stop, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }], usage: { input_tokens: 100, output_tokens: 20 } })); };
       if (Array.isArray(last)) return say(last[0].source.data.endsWith('BAD=') ? 'NO' : 'Ein Hund im Schnee.');
-      if (last === 'tell a story') return say('Es war einmal.'); if (last === 'remember this') return say('FAKTEN: Pim mag Löffel.'); if (last === 'refused story') return body.model.includes('sonnet') ? say('', 'refusal') : say('Haiku erzählt weiter.');
+      if (last.startsWith('PASSAGES:')) return say(last.includes('Quacksalber') ? '0' : '2, 1, 99'); if (last === 'tell a story') return say('Es war einmal.'); if (last === 'remember this') return say('FAKTEN: Pim mag Löffel.'); if (last === 'refused story') return body.model.includes('sonnet') ? say('', 'refusal') : say('Haiku erzählt weiter.');
       // Claude only answers the test that asks for it; everywhere else it is down and the chain goes on as before.
       if (!['claude please', 'slow gemini'].includes(last)) { res.writeHead(529, { 'Content-Type': 'application/json' }); return res.end('{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -265,6 +265,26 @@ test('CLAUDE_MAIN: Claude writes main replies first; helper jobs are an extra, t
   assert.equal(seen.filter(s => s.url === '/claude').length, before + 1);                // … but it was asked first
   await call('POST', '/v1/chat/completions', { model: 'velthar-helper', messages: [{ role: 'user', content: 'fasse zusammen' }] });
   assert.equal(seen.filter(s => s.url === '/claude').length, before + 2);                // helper: asked too, and the free model answers
+});
+
+test('library: only questions look things up, and only what fits is handed out', async () => {
+  const { asksForKnowledge, createLibrary } = require('../library');  const { library } = require('../server');
+  for (const q of ['Was weißt du über Runen?', 'Wie schmiedet man ein Schwert?', 'Erzähl mir eine Sage über Drachen', 'Wer war Sunzi?', 'Who was Odin?', 'Welche Kräuter helfen?']) assert.ok(asksForKnowledge(q), q);
+  for (const q of ['Hi, was machst du gerade so?', 'Ich öffne die Tür zum Keller.', 'Ich liebe dich.', 'Wie geht es dir?', 'Willst du mit mir auf den Markt?', '*fragt sich, warum es regnet* Komm rein.']) assert.ok(!asksForKnowledge(q), q);
+  const L = createLibrary(fs.mkdtempSync(path.join(os.tmpdir(), 'lib-'))), filler = 'Am Abend saß man zusammen und erzählte von der Ernte und vom Wetter. '.repeat(12);
+  L.add({ title: 'Allerlei', text: filler + 'Der Verschwender verschlief den Drachentöter. ' + filler });
+  L.add({ title: 'Sagenbuch', text: filler + 'Der Drache vom Hochfels hütete einen verschwundenen Schatz. ' + filler });
+  const hit = L.search('Sage über den Drachen und den verschwundenen Schatz', { strict: true, whole: true })[0];
+  assert.equal(hit.title, 'Sagenbuch'); assert.ok(hit.text.length <= 710 && hit.text.includes('Hochfels'));
+  // through the API: Claude picks (the mock says 2, 1 and a number that doesn't exist), small talk never reaches it
+  const mk = (title, t) => library.add({ title, text: (t + ' ').repeat(12) }).id;
+  const ids = [mk('Pilzkunde', 'Der Mondpilz wächst im Zwielichtmoor und leuchtet bei Nebel.'), mk('Moorfibel', 'Im Zwielichtmoor findet man den Mondpilz unter Birken.')];
+  const look = (q, extra = '') => call('GET', '/v1/library/search?q=' + encodeURIComponent(q) + extra), asked = () => seen.filter(x => x.url === '/claude').length;
+  const r = (await look('Was ist ein Mondpilz im Zwielichtmoor?')).json.results; assert.equal(r.length, 2); assert.ok(r[0].score > 50);
+  const n = asked(); assert.equal((await look('Mondpilz im Zwielichtmoor')).json.results.length, 0);
+  assert.equal((await look('Schön hier. Was ist ein Mondpilz im Zwielichtmoor?', '&said=' + encodeURIComponent('Schön hier.'))).json.results.length, 0); assert.equal(asked(), n);
+  assert.equal((await look('Was ist ein Mondpilz im Zwielichtmoor? Quacksalber')).json.results.length, 0);
+  ids.forEach(library.remove);
 });
 
 test('extras: Sonnet for stories, Claude for the memory, photos described and never stored', async () => {

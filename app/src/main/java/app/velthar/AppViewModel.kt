@@ -1630,7 +1630,7 @@ ${Prompts.contentRules(profile.filters)}
                 val taught = profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Course.forTopic(it.topic) }
                 // In a language lesson the textbooks speak, not the novels.
                 val lib = if (data.settings.useLibrary && taught != null) courseTheme(taught)?.let { app.velthar.ai.Library.lessonNote(taught, it) }.orEmpty()
-                    else if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
+                    else if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty()) else ""
                 val planned = taught?.let { nextDrill(it, history) }
                 val check = taught?.takeIf { nudge == null }?.let { proofread(it, userText) }
                 val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
@@ -2094,7 +2094,7 @@ ${Prompts.contentRules(profile.filters)}
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
                 val (loreBlock, given) = loreExcerpts(world, s, action)
-                val lib = if (data.settings.useLibrary && !action.startsWith("(")) app.velthar.ai.Library.note(app.velthar.ai.Library.queryFrom(action, s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty())) else ""
+                val lib = if (data.settings.useLibrary && !action.startsWith("(")) app.velthar.ai.Library.note(action, s.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()) else ""
                 val spoken = app.velthar.game.Course.forTopic(s.learn).takeIf { s.learn.isNotBlank() }
                 val planned = spoken?.let { nextDrill(it, history) }
                 val check = spoken?.takeIf { !action.startsWith("(") }?.let { proofread(it, action) }

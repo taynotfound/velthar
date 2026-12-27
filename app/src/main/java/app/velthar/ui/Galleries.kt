@@ -271,11 +271,13 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             TabHeader(tr("Storys", "Stories"), tr("Wähle ein Abenteuer oder schreib dein eigenes.", "Pick an adventure or write your own."))
+            // First of all: on with the one you are in the middle of.
+            mine.filter { it.ending == null && it.messages.isNotEmpty() }.maxByOrNull { it.lastPlayed }?.let { s -> GoOn(vm, s, Modifier.padding(horizontal = Gap.page).padding(top = 12.dp)) { go(Screen.Play(s.id)) } }
             if (mine.any { it.messages.isNotEmpty() }) FindPill(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) { go(Screen.Find) }
             // Stories with other players start in Velthar, the town of all players; the ones you're in stand on this shelf too.
             Button({ go(Screen.Together) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Default.LocationCity, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(tr("Nach Velthar: Mitspieler & gemeinsame Abenteuer", "To Velthar: players & shared adventures"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Mit anderen spielen", "Play with others"), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             shared.take(3).forEach { r ->
                 Box(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp)) {
@@ -324,18 +326,17 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             ) { i ->
                 val t = shown[i]
                 // Each scenario is a book on the shelf: cloth cover, gilt frame, the title set in the middle.
-                BookCover(visualSeed(t.id), Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.medium), onClick = { preview = t }) {
+                val v = remember(t.id) { viewOf(t) }
+                BookCover(visualSeed(t.id), Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.medium), onClick = { preview = t }, art = { CoverArt(v, 0.7f) }) {
                     Column(Modifier.fillMaxSize().graphicsLayer { alpha = carouselTextAlpha() }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(t.genre.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.12.em), color = Gilt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.weight(1f))
-                        Text(t.emoji, fontSize = 34.sp)
-                        Text(t.title, style = MaterialTheme.typography.headlineSmallEmphasized, color = OnImage, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = Gap.s))
+                        Text(t.title, style = MaterialTheme.typography.headlineSmallEmphasized.copy(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.8f), blurRadius = 14f)), color = OnImage, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         Text(t.mood, style = StoryText.copy(fontSize = 13.sp, lineHeight = 18.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = OnImageDim,
                             maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = Gap.xs))
-                        Spacer(Modifier.weight(1f))
                         Text(t.hook, style = MaterialTheme.typography.bodySmall, color = OnImageDim, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = Gap.s))
                         Text(worldName(vm, t.worldId), style = MaterialTheme.typography.labelSmall, color = Gilt, modifier = Modifier.padding(top = Gap.s))
                     }
                 }
@@ -348,9 +349,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                 shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.padding(Gap.m), verticalAlignment = Alignment.CenterVertically) {
-                    BookCover(visualSeed(tpl?.id ?: s.id), Modifier.width(58.dp).height(80.dp)) {
-                        Spacer(Modifier.weight(1f)); Text(tpl?.emoji ?: "📖", fontSize = 20.sp); Spacer(Modifier.weight(1f))
-                    }
+                    SmallBook(tpl?.id ?: s.id, remember(s.state.location, s.state.time, s.state.weather) { viewOf(s) }, tpl?.emoji ?: "📖", 64.dp)
                     Spacer(Modifier.width(Gap.l))
                     Column(Modifier.weight(1f)) {
                         Text(s.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -375,7 +374,7 @@ private fun moodEmoji(l: Willingness.Level) = when (l) { Willingness.Level.GLAD 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: () -> Unit, onStart: (List<String>, List<String>, Boolean) -> Unit) {
+internal fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: () -> Unit, onStart: (List<String>, List<String>, Boolean) -> Unit) {
     var village by remember { mutableStateOf(t.village != null) }
     // Who comes along: the scenario's suggestions (pre-selected) plus every companion you already have.
     val own = vm.profile.characters.filter { !it.isPlayer && !it.dead }
@@ -390,8 +389,10 @@ private fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: ()
       // The start button stays pinned below the scrolling details, so nobody has to hunt for it.
       Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().height(140.dp).clip(MaterialTheme.shapes.extraLarge).background(artBrush(visualSeed(t.id))),
-                contentAlignment = Alignment.Center) { Text(t.emoji, fontSize = 64.sp) }
+            // The place itself, and in it whoever you are taking along.
+            val v = remember(t.id) { viewOf(t) }; val coming = own.filter { it.id in pickedOwn } + suggested.filter { it.id in pickedTpl }.map { it.toCharacter() }
+            RoomScene(v.room, listOf(Figure("me", vm.playerCharacter?.name ?: vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter)) + coming.map { Figure(it.fromTemplate ?: it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == app.velthar.data.Kind.PET) },
+                Modifier.fillMaxWidth().height(180.dp), seed = v.seed, world = v.world, night = v.night, weather = v.weather)
             Text(t.title, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 14.dp))
             Text("${label(t.genre)} · ${t.mood}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text("🌍 " + worldName(vm, t.worldId), style = MaterialTheme.typography.labelMedium,

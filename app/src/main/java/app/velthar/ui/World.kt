@@ -122,11 +122,12 @@ fun coverCloth(seed: Int) = COVER_CLOTH[seed % COVER_CLOTH.size]
 
 /** A story as a book: cloth cover, darker spine, a gilt frame, the title set in the middle. */
 @Composable
-fun BookCover(seed: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun BookCover(seed: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, art: (@Composable BoxScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val cloth = coverCloth(seed)
     val shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp)
     Box(modifier.clip(shape).background(Brush.linearGradient(listOf(cloth, lerpColor(cloth, Color.Black, 0.35f))))
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+        art?.invoke(this)
         // Spine: a darker band on the left with a light crease next to it.
         Box(Modifier.fillMaxHeight().width(12.dp).background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.1f)))))
         Box(Modifier.padding(start = 12.dp).fillMaxHeight().width(1.dp).background(Color.White.copy(alpha = 0.12f)))

@@ -96,6 +96,12 @@ open class ScreenshotTest {
 
     @Test fun companions() = appShot("11_companions", { it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[4]) }, tabIndex = 2)
     @Test fun stories() = appShot("12_stories", tabIndex = 3)
+    /** Every scenario's cover at once, and the sheet before it starts. */
+    @Test fun covers() = screen("12b_covers", { _ -> androidx.compose.foundation.layout.Column { app.velthar.data.Templates.STORIES.chunked(5).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { t -> SmallBook(t.id, viewOf(t), t.emoji, 72.dp) } } } } })
+    @Test fun storySheet() = screen("12c_story_sheet", { vm -> StoryTemplateSheet(vm, app.velthar.data.Templates.STORIES.first(), {}) { _, _, _ -> } })
+    @Test fun myStories() = appShot("12d_my_stories", { vm -> val y = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
+        listOf("Die Schönheit hat Zähne" to app.velthar.data.GameState(location = "Hafen, Pier 3", time = "22:10", weather = "Regen"), "Die Glasheide singt" to app.velthar.data.GameState(location = "Marktplatz", time = "Mittag"), "Das leere Fass" to app.velthar.data.GameState(location = "Kapelle", time = "Abend"))
+            .forEach { (n, st) -> vm.createStory(app.velthar.data.Story(title = n, state = st, companionIds = listOf(y.id), messages = listOf(app.velthar.data.ChatMessage("assistant", "Der Regen trommelt auf die Planken. Ysolde zieht dich hinter die Fässer. „Drei Laternen“, flüstert sie, „und keine davon gehört dem Hafenmeister.“ Dann geht die erste aus.")), lastPlayed = 1_000L * n.length)) } }, tabIndex = 3)
 
     // ---- The town is the interface (CONCEPT.md 4b): one picture per world, by day and by night, and what is behind the doors.
 

@@ -73,10 +73,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk velthar-nightly.apk
-          gh release delete nightly --cleanup-tag --yes || true
-          gh release create nightly velthar-nightly.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Nightly ($(date -u +%Y-%m-%d) · ${GITHUB_SHA::7})" \
-            --notes "Automatic build of the latest commit on main: ${GITHUB_SHA::7}"
+          # Builds of several pushes run side by side: an older one that finishes late must not replace a newer app,
+          # and two that publish in the same moment get in each other's way, so try again.
+          for try in 1 2 3; do
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/nightly...$GITHUB_SHA" --jq .status 2>/dev/null)" = "behind" ]; then echo "A newer nightly is out already."; exit 0; fi
+            gh release delete nightly --cleanup-tag --yes || true
+            if gh release create nightly velthar-nightly.apk --prerelease --target "$GITHUB_SHA" \
+              --title "Nightly ($(date -u +%Y-%m-%d) · ${GITHUB_SHA::7})" \
+              --notes "Automatic build of the latest commit on main: ${GITHUB_SHA::7}"; then exit 0; fi
+            sleep $((try * 20))
+          done
+          exit 1
 
       # A commit whose message starts with vX.X.X (e.g. "v0.11.0 English language") becomes a full release.
       - name: Versioned release

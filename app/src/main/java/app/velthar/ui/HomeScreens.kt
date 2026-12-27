@@ -158,7 +158,7 @@ fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -
             lastStory?.let { st ->
                 val hook = remember(st.messages) { app.velthar.notify.Notify.cliffhanger(st.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()) }
                 val tpl = app.velthar.data.Templates.STORIES.firstOrNull { it.title == st.title }
-                ContinueStory(st.id, tpl?.emoji ?: "📖", st.title, hook.ifBlank { st.state.location.ifBlank { st.genre } }) { go(Screen.Play(st.id)) }
+                ContinueStory(st.id, viewOf(st), tpl?.emoji ?: "📖", st.title, hook.ifBlank { st.state.location.ifBlank { st.genre } }) { go(Screen.Play(st.id)) }
             }
 
             if (vm.dailyQuestionsPending || p.prefs.lifeNow.isBlank() && p.prefs.lifeLoves.isBlank() && p.prefs.lifeHeavy.isBlank() && p.prefs.lifeNotes.isEmpty()) Spacer(Modifier.height(Gap.m))
@@ -265,14 +265,12 @@ private fun ContinueChat(c: app.velthar.data.Character, line: String, onClick: (
 
 /** The last story, as the book it is, with its cliffhanger. */
 @Composable
-private fun ContinueStory(id: String, emoji: String, title: String, hook: String, onClick: () -> Unit) {
+private fun ContinueStory(id: String, view: View, emoji: String, title: String, hook: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
         Row(Modifier.padding(Gap.m), verticalAlignment = Alignment.CenterVertically) {
-            BookCover(visualSeed(id), Modifier.width(64.dp).height(88.dp)) {
-                Spacer(Modifier.weight(1f)); Text(emoji, fontSize = 22.sp); Spacer(Modifier.weight(1f))
-            }
+            SmallBook(id, view, emoji, 68.dp)
             Column(Modifier.weight(1f).padding(start = Gap.l)) {
                 Text(title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2)
                 Text(hook, style = StoryText.copy(fontSize = 14.sp, lineHeight = 21.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),

@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -897,6 +898,14 @@ private class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed: 
     }
 }
 
+/** Snow lies on everything that is outside. */
+private fun grounded(land: Land, weather: Weather) = if (weather != Weather.SNOW) land else { val white = { c: Color, k: Float -> lerp(c, Color(0xFFF1F6FC), k) }; land.copy(near = white(land.near, 0.86f), far = white(land.far, 0.8f), tuft = white(land.tuft, 0.6f), path = white(land.path, 0.7f), leaf = white(land.leaf, 0.42f), leafLight = white(land.leafLight, 0.8f), flowers = false) }
+
+/** The same picture without people and standing still: for covers. */
+@Composable
+fun ScenePainting(v: View, modifier: Modifier = Modifier) { val ground = remember(v.world, v.weather) { grounded(landOf(v.world), v.weather) }
+    Canvas(modifier.clipToBounds()) { Scene(this, v.night, 1.3f, v.seed, ground, v.weather == Weather.SNOW).run { paint(v.room); fall(v.weather); finish() } } }
+
 /**
  * The inside of a place with whoever is there. [seed] makes two rooms of the same kind differ
  * (a companion's own colours); [world] gives the land outside its colours.
@@ -912,8 +921,7 @@ fun RoomScene(
     val cs = MaterialTheme.colorScheme
     val t = night ?: rememberNight()
     val land = remember(world) { landOf(world) }
-    // Snow lies on everything that is outside.
-    val ground = remember(land, weather) { if (weather != Weather.SNOW) land else { val white = { c: Color, k: Float -> lerp(c, Color(0xFFF1F6FC), k) }; land.copy(near = white(land.near, 0.86f), far = white(land.far, 0.8f), tuft = white(land.tuft, 0.6f), path = white(land.path, 0.7f), leaf = white(land.leaf, 0.42f), leafLight = white(land.leafLight, 0.8f), flowers = false) } }
+    val ground = remember(land, weather) { grounded(land, weather) }
     val clock = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { while (true) { delay(50); clock.floatValue += 0.05f } }   // fires flicker, steam rises
     val shape = MaterialTheme.shapes.large

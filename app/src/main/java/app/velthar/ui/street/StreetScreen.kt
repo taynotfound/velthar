@@ -115,6 +115,9 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         val density = LocalDensity.current; val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
         val s = street
         LaunchedEffect(s, figures) { s?.populate(figures) }
+        // Whoever is being read aloud talks as long as their voice does; while the narrator reads, nobody moves their lips.
+        val read = if (app.velthar.ai.Speech.speaking && !app.velthar.ai.Speech.paused) app.velthar.ai.Speech.by.orEmpty() else null
+        LaunchedEffect(s, figures, read) { s?.voice = read?.let { n -> figures.firstOrNull { f -> n.isNotEmpty() && (n.equals(f.character?.name, true) || n.equals(f.name, true) || n.equals(f.id.removePrefix("npc:"), true)) }?.id.orEmpty() } }
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
         val standIn = streetStandIn
         if (standIn != null) { if (s != null) { drawn; standIn(s.town, renderer.frame) } } else if (able) StreetSurface(renderer, Modifier.fillMaxSize()) { view = it }

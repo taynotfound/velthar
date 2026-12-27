@@ -70,6 +70,20 @@ class StreetTest {
         assertTrue(s.tags().all { it.x in -0.1f..1.1f })
     }
 
+    @Test fun whoeverSpeaksTurnsToYouAndTalks() { val t = PlaceTown(Room.PLAZA, 7, "velthar", "out"); val s = Street(t); s.begin = t.start; s.enter(t.start, 0f)
+        fun who(says: String?) = listOf(Figure("a", "A", app.velthar.ui.NEAR, Figure.Kind.COMPANION, says = says), Figure("b", "B", app.velthar.ui.NEAR, Figure.Kind.COMPANION))
+        val still = androidx.compose.ui.geometry.Offset.Zero
+        fun off(p: Person): Float { val d = kotlin.math.atan2(s.x - p.x, s.z - p.z) - p.yaw; return kotlin.math.abs(kotlin.math.atan2(kotlin.math.sin(d), kotlin.math.cos(d))) }
+        s.populate(who(null)); s.populate(who("Da vorn brennt noch Licht.")); repeat(60) { s.step(0.033f, still) }; val a = s.crowdForTest.first { it.id == "a" }; assertEquals(Act.TALK, a.now); assertTrue(off(a) < 0.1f)
+        s.populate(who("Da vorn brennt noch Licht.")); assertTrue("the same words are not said twice", s.crowdForTest.first { it.id == "a" }.talk < 1.5f)
+        s.voice = "b"; repeat(60) { s.step(0.033f, still) }; val b = s.crowdForTest.first { it.id == "b" }; assertEquals(Act.TALK, b.now); assertTrue(off(b) < 0.1f) }
+    @Test fun yourCompanionStepsBeforeYouToSpeak() { val t = PlaceTown(Room.HARBOUR, 7, "velthar", "out"); val s = Street(t); s.enter(t.start, 0f); val still = androidx.compose.ui.geometry.Offset.Zero
+        fun mate(says: String?) = listOf(Figure("m", "M", app.velthar.ui.WITH_ME, Figure.Kind.COMPANION, talks = says))
+        s.populate(mate(null)); repeat(60) { s.step(0.033f, still) }; val before = s.mateAt!!
+        s.populate(mate("Pass auf die Taue auf, die sehen im Dunkeln alle gleich aus.")); repeat(120) { s.step(0.033f, still) }; val at = s.mateAt!!
+        fun ahead(o: androidx.compose.ui.geometry.Offset) = -(o.x - s.x) * kotlin.math.sin(s.yaw) - (o.y - s.z) * kotlin.math.cos(s.yaw)
+        assertTrue("behind you before", ahead(before) < 0.6f); assertTrue("before you now: ${ahead(at)}", ahead(at) > 1.3f)
+        repeat(120) { s.step(0.033f, androidx.compose.ui.geometry.Offset(0f, -0.6f)) }; assertTrue("beside you again when you walk on", ahead(s.mateAt!!) < 0.6f) }
     private fun inside(r: Room, seed: Int = 7, world: String = "velthar"): Street { if (!r.indoors) return PlaceTown(r, seed, world, "out").let { t -> Street(t).also { s -> s.enter(t.start, 0f); s.populate((0..7).map { Figure("p$it", "P$it", "", Figure.Kind.FOLK) }) } }; val t = RoomTown(r, seed, if (r == Room.OFFICE) "neonia" else "velthar", listOf(RoomTown.WARDROBE, RoomTown.CHEST, RoomTown.BOOKS, RoomTown.MAP).associateWith { it }, "out"); val s = Street(t); s.enter(t.start, 0f); s.populate((0..5).map { Figure("p$it", "P$it", "", Figure.Kind.FOLK) }); return s }
     private val rooms = Room.entries.toList()
     @Test fun everyRoomCanBeWalked() = rooms.forEach { r ->

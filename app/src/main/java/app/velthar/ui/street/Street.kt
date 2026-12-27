@@ -24,6 +24,9 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     var act = Act.NONE; var now = Act.NONE; var into = 0f; var wave = 0f; var greeted = -99f
     fun pose(dt: Float, want: Act) { if (want != now) { into -= dt * 3.2f; if (into <= 0f) { into = 0f; now = want } } else into = (into + dt * 2.6f).coerceAtMost(1f); if (now == Act.NONE) into = 0f }
     val seated get() = act == Act.SIT
+    /** Seconds they go on talking; new words start it, as long as it takes to say them. */
+    var talk = 0f; val words get() = figure?.let { it.talks ?: it.says }?.takeIf { it.isNotBlank() }
+    fun heard(was: Person?): Person { talk = if (words == null) 0f else if (words == was?.words) was!!.talk else (1.2f + words!!.length * 0.055f).coerceAtMost(9f); return this }
 }
 /** One thing to draw on top of the town: which mesh, where, in which pose and colours. */
 class Piece(val mesh: Int, val model: FloatArray, val anim: FloatArray, val cloth: FloatArray, val hair: FloatArray, val skin: FloatArray, val pose: FloatArray = FloatArray(4))
@@ -51,14 +54,19 @@ class Tag(val id: String, val x: Float, val y: Float, val far: Float, val alpha:
 /** You in the street: walking, the camera behind you, who is near. No Android and no OpenGL in here. */
 internal class Street(val town: Ground) {
     /** For tests: where the companion beside you stands. */
+    val crowdForTest: List<Person> get() = people
     val mateAt: Offset? get() = mate?.let { Offset(it.x, it.z) }
     var skin = Skin.REAL; var climate = Climate.CLEAR
+    /** The id of whoever is being read aloud right now. */
+    var voice: String? = null
     var x = 0f; var z = 0f; var facing = PI.toFloat(); var phase = 0f; var stride = 0f
     var yaw = 0f; var pitch = 0.24f; var zoom = if (town.indoors) 4.3f else 6.2f; private var reach = zoom
     var time = 0f
     var people = listOf<Person>(); private set
     /** The companion who travels with you: keeps a step behind your shoulder, catches up when you run. */
-    private var mate: Person? = null; private var mateGo = false
+    private var mate: Person? = null; private var mateGo = false; private var mateSays = false
+    /** Where they stood before you to tell you something: face to face until you walk on. */
+    private var face: Offset? = null
     private val strollers = List(if (town.ways.isEmpty()) 0 else 12) { i -> person("walk$i" + town.world, 0f, 0f, 0f, null) }
     private val cat = town.cat?.let { (o, look) -> val p = town.push(o, 0.2f); val fur = FUR[Math.floorMod((town.bounds.width * 10).toInt() + town.solids.size, FUR.size)]; Person("cat", p.x, p.y, look, null, fur, fur, lerp(fur, Color.White, 0.4f), -1f, true, 0.42f) }
     private val sitters = town.seats.take(5).mapIndexed { i, s -> person("sit$i" + town.world, s.at.x, s.at.y, s.look, null).also { it.act = Act.SIT; it.now = Act.SIT; it.into = 1f } }
@@ -82,10 +90,10 @@ internal class Street(val town: Ground) {
     fun populate(all: List<Figure>) {
         val figures = all.filter { it.place != WITH_ME }
         mate = all.firstOrNull { it.place == WITH_ME }?.let { f -> val was = mate?.takeIf { it.id == f.id }; val o = was?.let { Offset(it.x, it.z) } ?: beside()
-            person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride } } }
+            person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride }; it.heard(was) } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
         if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map(::ahead); val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
-            people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; if (was != null) { it.phase = was.phase; it.yaw = was.yaw } } } }
+            people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; it.heard(was); if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.now = was.now; it.into = was.into } } } }
         else people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
             val s = town.stand(site) ?: return@flatMap emptyList()
             all.mapIndexed { i, f ->
@@ -98,7 +106,7 @@ internal class Street(val town: Ground) {
             }
         }
         if (town.spots.isEmpty()) people.forEach { if (!it.pet) { it.act = idle(it.id); it.now = it.act; it.into = 1f } }
-        val before = me; me = person("me", x, z, facing, figures.firstOrNull { it.kind == Figure.Kind.ME }).also { it.now = before.now; it.into = before.into }
+        val before = me; me = person("me", x, z, facing, figures.firstOrNull { it.kind == Figure.Kind.ME }).also { it.now = before.now; it.into = before.into; it.heard(before) }
     }
 
     private fun idle(id: String) = listOf(Act.TALK, Act.CROSSED, Act.NONE, Act.TALK, Act.HIPS)[Math.floorMod(id.hashCode() / 3, 5)]
@@ -118,9 +126,13 @@ internal class Street(val town: Ground) {
         val met = people.minByOrNull { hypot(it.x - x, it.z - z) }?.takeIf { hypot(it.x - x, it.z - z) < 3f }
         // Whoever you walk up to waves, one at a time and not every time.
         if (push > 0.1f && people.none { it.wave > 0f }) people.filter { !it.pet && it.figure != null && time - it.greeted > 45f && it.act != Act.SIT && hypot(it.x - x, it.z - z) in 2.6f..6.5f && (it.x - x) * sin(facing) + (it.z - z) * cos(facing) > 0f }.minByOrNull { hypot(it.x - x, it.z - z) }?.let { it.greeted = time; it.wave = 2.1f }
-        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if (p === met && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) else p.home, 2.6f * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else p.act) }
+        fun says(p: Person) = !p.pet && (if (voice != null) p.id == voice else p.talk > 0f)
+        me.talk -= dt; mate?.let { it.talk -= dt }; mateSays = mate?.let(::says) == true; val listen = mateSays || voice != null || people.any(::says)   // one speaks, the others listen
+        if (push > 0.1f || photo || mate == null) face = null else if (mateSays && face == null && !mate!!.pet) face = listOf(0.72f, -0.72f, 0.1f).map { k -> Offset(x - sin(yaw) * 1.75f + cos(yaw) * k, z - cos(yaw) * 1.75f - sin(yaw) * k) }.firstOrNull { town.free(it, 0.4f) && people.none { p -> hypot(p.x - it.x, p.z - it.y) < 0.8f } }
+        face?.let { facing = near(facing, atan2(it.x - x, it.y - z), 3f * dt) }
+        people.forEach { p -> p.wave -= dt; p.talk -= dt; p.yaw = near(p.yaw, if ((p === met || says(p)) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) else p.home, 2.6f * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (says(p) && !p.seated && p.act != Act.LEAN) Act.TALK else if (listen && p.act == Act.TALK) Act.NONE else p.act) }
         if (photo && turned && push <= 0.1f) facing = near(facing, yaw, 7f * dt)
-        me.pose(dt, if (photo && push <= 0.1f) pose else Act.NONE)
+        me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f && says(me)) Act.TALK else Act.NONE)
         mate?.let { follow(it, dt) }
         strollers.forEachIndexed { i, p ->
             val (a, b) = town.ways[(i * 5 + 1) % town.ways.size]; val len = StreetTown.dist(a, b).coerceAtLeast(1f); val v = 1.15f + i % 3 * 0.2f
@@ -129,10 +141,10 @@ internal class Street(val town: Ground) {
             if (hypot(o.x - x, o.y - z) < 0.9f) { val dd = o - Offset(x, z); o = Offset(x, z) + dd * (0.9f / dd.getDistance().coerceAtLeast(0.05f)) }
             o = town.push(o, 0.4f); p.x = o.x; p.z = o.y; p.yaw = near(p.yaw, atan2(u.x * s, u.y * s), 5f * dt); p.phase += v * dt * 3.1f; p.stride = 0.5f
         }
-        val free = room(); reach = if (free < reach) free else (reach + (free - reach) * (dt * 3.5f).coerceAtMost(1f))
+        val free = room(); reach = if (free < reach) (if (face != null && free > 3.6f) reach + (free - reach) * (dt * 2.5f).coerceAtMost(1f) else free) else (reach + (free - reach) * (dt * 3.5f).coerceAtMost(1f))
     }
     /** Where they like to walk: to the right of you, a little behind; on the other side when a wall is there. */
-    private fun beside(): Offset { val front = photo && turned; val c = cos(facing) * if (front) -1 else 1; val n = sin(facing) * if (front) -1 else 1
+    private fun beside(): Offset { face?.let { return it }; val front = photo && turned; val c = cos(facing) * if (front) -1 else 1; val n = sin(facing) * if (front) -1 else 1
         return listOf(-1f, 1f).map { k -> Offset(x + c * k * 0.95f - n * 0.55f, z - n * k * 0.95f - c * 0.55f) }.let { all -> all.firstOrNull { town.free(it, 0.35f) } ?: town.push(all[0], 0.35f) } }
     private fun follow(p: Person, dt: Float) {
         val to = beside(); val dx = to.x - p.x; val dz = to.y - p.z; val d = hypot(dx, dz)
@@ -145,15 +157,15 @@ internal class Street(val town: Ground) {
             o = town.push(o, 0.3f); val went = hypot(o.x - p.x, o.y - p.z); p.x = o.x; p.z = o.y
             p.phase += went * 2.5f; p.stride += ((went / dt.coerceAtLeast(1e-3f) / RUN * 1.25f).coerceIn(0f, 1.1f) - p.stride) * (dt * 9f).coerceAtMost(1f)
             p.yaw = near(p.yaw, if (d > 0.4f) atan2(dx, dz) else facing, 9f * dt)
-        } else { p.stride += (0f - p.stride) * (dt * 10f).coerceAtMost(1f); p.yaw = near(p.yaw, if (photo && turned) yaw else atan2(x - p.x, z - p.z), 2.2f * dt) }
-        p.pose(dt, if (photo && !mateGo && !p.pet) (if (pose == Act.CROSSED) Act.HIPS else pose) else Act.NONE)
+        } else { p.stride += (0f - p.stride) * (dt * 10f).coerceAtMost(1f); p.yaw = near(p.yaw, if (photo && turned) yaw else if (face != null) atan2(x + sin(yaw) * 1.6f - p.x, z + cos(yaw) * 1.6f - p.z) else atan2(x - p.x, z - p.z), 2.2f * dt) }
+        p.pose(dt, if (photo && !mateGo && !p.pet) (if (pose == Act.CROSSED) Act.HIPS else pose) else if (mateSays && !mateGo) Act.TALK else Act.NONE)
     }
     private fun crowd(o: Offset): Offset { var p = o; people.forEach { val d = hypot(p.x - it.x, p.y - it.z); if (d < 0.62f && d > 1e-3f) p = Offset(it.x + (p.x - it.x) / d * 0.62f, it.z + (p.y - it.z) / d * 0.62f) }; return p }
     private fun near(from: Float, to: Float, most: Float): Float { var d = (to - from) % Mesh.TAU; if (d > PI) d -= Mesh.TAU; if (d < -PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
 
     private fun eyeAt(r: Float) = floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
     /** How far back the camera can stand before a wall is in the way. */
-    private fun room(): Float { var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.indoors && e[1] > town.ceiling - 0.4f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) }) return r; r += 0.2f }; return zoom }
+    private fun room(): Float { val zoom = if (face != null) minOf(zoom, 3.7f) else zoom; var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.indoors && e[1] > town.ceiling - 0.4f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) }) return r; r += 0.2f }; return zoom }
 
     /** The one you could speak to, or the place you could enter. */
     fun nearPerson(): Figure? = people.filter { it.figure != null }.map { it to hypot(it.x - x, it.z - z) }.filter { it.second < 2.7f }.minByOrNull { it.second }?.first?.figure

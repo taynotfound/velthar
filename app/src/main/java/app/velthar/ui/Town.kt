@@ -79,6 +79,7 @@ data class Figure(
     val says: String? = null,              // speech bubble right now
     val about: String = "",                // for screen readers: where they are, what they do
     val pet: Boolean = false,              // animals have a low body instead of a cloak
+    val talks: String? = null,             // what they are saying when a page shows it and no bubble has to
     val badge: String? = null,             // a small sign over the head (a gift)
 ) { enum class Kind { ME, FRIEND, PLAYER, COMPANION, FOLK } }
 /** The [Figure.place] of whoever walks beside you instead of standing somewhere. */

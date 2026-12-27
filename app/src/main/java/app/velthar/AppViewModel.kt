@@ -2399,8 +2399,9 @@ ${Prompts.contentRules(profile.filters)}
                 }
                 val bagGained = Items.added(myBag, newBag); val bagLost = Items.removed(myBag, newBag)
                 val cur = story(storyId) ?: return@aiLaunch; val was = profile
+                val here = (parsed.state ?: cur.state).let { st -> st.location.takeIf { it.isNotBlank() }?.let { Where(it, st.time, st.weather) } }
                 saveStory(cur.copy(
-                    messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost,
+                    messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost, place = here,
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,

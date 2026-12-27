@@ -207,11 +207,16 @@ data class ChatMessage(
     val mark: String? = null,                  // an emoji pinned to it by the other one (game/Reacts.kt)
     val markedAt: Long = 0,
     val quote: String? = null,                 // the words this message answers
+    val place: Where? = null,                  // story: where and when this page plays
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
     fun told(): ChatMessage = if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
         (seen ?: "nichts Klares, es ist verwackelt und viel zu dunkel. Erfinde nicht, was darauf sein könnte") + "]").trim())
 }
+
+/** A place in a story, at an hour and under a sky, in the narrator's words. */
+@Serializable
+data class Where(val place: String, val time: String = "", val weather: String = "")
 
 /** Something the player does for someone in a village or city (game/Errands.kt). */
 @Serializable

@@ -23,7 +23,7 @@ internal object PageCard {
     fun paint(v: View, w: Int, h: Int): Bitmap { val img = androidx.compose.ui.graphics.ImageBitmap(w, h); CanvasDrawScope().draw(Density(w / 360f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w.toFloat(), h.toFloat())) { paintView(v) }; return img.asAndroidBitmap() }
 
     /** Where a page plays: the last one where the story is now, an older one where its own words say. */
-    fun viewAt(s: Story, m: ChatMessage): View { val now = viewOf(s); if (m === s.messages.lastOrNull { it.role == "assistant" }) return now; val r = roomFor(m.text) ?: return now
+    fun viewAt(s: Story, m: ChatMessage): View { val now = viewOf(s); if (m === s.messages.lastOrNull { it.role == "assistant" }) return now; m.place?.let { viewOf(it, s.worldId) }?.let { return it }; val r = roomFor(m.text) ?: return now
         return View(r, nightFor(m.text) ?: now.night, weatherFor(m.text), s.worldId, Math.floorMod(m.time.toInt(), 10_000)) }
 
     /** As much of [t] as makes one card: whole sentences from the start. */
@@ -52,7 +52,7 @@ internal object PageCard {
         val y = out.height - 58f; val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GOLD; strokeWidth = 2f }; c.drawLine(SIDE, y - 44f, W - SIDE, y - 44f, gold); small.textAlign = Paint.Align.LEFT; c.drawText(app.velthar.ui.street.Postcard.today(), SIDE, y, small); small.textAlign = Paint.Align.RIGHT; small.typeface = display; small.color = GOLD; c.drawText("Velthar", W - SIDE, y, small)
         return out }
 
-    fun ofStory(ctx: Context, s: Story, m: ChatMessage) = make(ctx, paint(viewAt(s, m), W, ART), s.title, if (m === s.messages.lastOrNull { it.role == "assistant" }) listOf(s.state.location, s.state.time).filter { it.isNotBlank() }.joinToString(" · ") else label(s.genre), m.text)
+    fun ofStory(ctx: Context, s: Story, m: ChatMessage) = make(ctx, paint(viewAt(s, m), W, ART), s.title, if (m === s.messages.lastOrNull { it.role == "assistant" }) listOf(s.state.location, s.state.time).filter { it.isNotBlank() }.joinToString(" · ") else m.place?.let { listOf(it.place, it.time).filter { x -> x.isNotBlank() }.joinToString(" · ") } ?: label(s.genre), m.text)
     fun ofWords(ctx: Context, c: Character, m: ChatMessage): Bitmap { val face = (c.portrait ?: app.velthar.ai.Portraits.forTemplate(c.fromTemplate))?.let { app.velthar.ai.Portraits.load(ctx, it, W) }; return make(ctx, face ?: paint(View(Room.CHAMBER, 0.7f, Weather.CLEAR, "velthar", visualSeed(c.id)), W, ART), c.name, c.tagline, m.text, if (face != null) 760 else ART) }
 }
 

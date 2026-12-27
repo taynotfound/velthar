@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import app.velthar.AppViewModel
 import app.velthar.ai.spokenIn
 import app.velthar.Screen
@@ -105,6 +106,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val ctx = androidx.compose.ui.platform.LocalContext.current; val book = { f: java.io.File -> BookPrint.share(ctx, f) }
     val listState = rememberLazyListState()
     val visible = remember(s.messages) { s.messages.filterNot { it.role == "user" && it.text.startsWith("(") } }
+    val arrivals = remember(s.messages) { app.velthar.game.Journey.arrivals(s) }; val turning = rememberCoroutineScope()
     LaunchedEffect(Unit) { vm.warmUp() }
     // A new story whose first scene couldn't start yet (another reply was running): start it as soon as the AI is free.
     LaunchedEffect(s.messages.isEmpty()) { if (s.messages.isEmpty() && !vm.isWaiting("story:$id")) vm.retryStory(id) }
@@ -194,7 +196,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Column { Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
+                    items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
@@ -208,7 +210,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     aside?.let { who -> AsideSheet(vm, s, who) { aside = null } }
     if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },
         onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null,
-        onAside = if (app.velthar.game.Asides.may(s, vm.profile) && !vm.isWaiting("story:$id")) ({ showState = false; aside = it }) else null) { showState = false; showBag = true }
+        onAside = if (app.velthar.game.Asides.may(s, vm.profile) && !vm.isWaiting("story:$id")) ({ showState = false; aside = it }) else null,
+        onPage = { i -> showState = false; s.messages.getOrNull(i)?.let { m -> visible.indexOfFirst { it === m }.takeIf { it >= 0 }?.let { k -> turning.launch { listState.animateScrollToItem(k) } } } }) { showState = false; showBag = true }
     if (showBag) {
         val comps = s.companionIds.mapNotNull { vm.character(it) }
         InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes)) +

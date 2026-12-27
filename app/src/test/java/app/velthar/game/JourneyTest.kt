@@ -1,0 +1,15 @@
+package app.velthar.game
+
+import app.velthar.data.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class JourneyTest {
+    private fun told(vararg p: String?) = Story(title = "x", messages = p.flatMap { listOf(ChatMessage("user", "weiter"), ChatMessage("assistant", "…", place = it?.let { n -> Where(n) })) })
+    @Test fun everyPlaceOnceAndTheWayBetween() { val r = Journey.of(told("Taverne", null, "Im Hafen, Pier 3", "Hafen, vor der Laterne", "Die Höhle", "Hafen"))
+        assertEquals(listOf("Taverne", "Im Hafen", "Die Höhle"), r.stops.map { Journey.name(it.where) }); assertEquals(listOf(0 to 1, 1 to 2, 2 to 1), r.steps); assertEquals("back at the harbour", 1, r.now); assertEquals(5, r.stops[1].page) }
+    @Test fun aHeadingOnlyWhereThePlaceIsNew() { val s = told("Taverne", "Taverne", "Hafen, Pier 3", "Hafen", "Taverne"); assertEquals(listOf("Hafen, Pier 3", "Taverne"), s.messages.mapNotNull { Journey.arrivals(s)[it]?.place }) }
+    @Test fun aLongWayKeepsItsEndAndWhereYouAre() { val r = Journey.last(Journey.of(told(*(1..20).map { "Ort $it" }.toTypedArray(), "Ort 2")), 12)
+        assertEquals(12, r.stops.size); assertEquals("Ort 2", r.stops[r.now].where.place); assertEquals("Ort 20", r.stops.last().where.place); assertTrue(r.steps.all { it.first in r.stops.indices && it.second in r.stops.indices }) }
+    @Test fun nothingKnownNothingDrawn() { val r = Journey.of(told(null, null)); assertTrue(r.stops.isEmpty()); assertEquals(-1, r.now) }
+}

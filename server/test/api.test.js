@@ -876,6 +876,7 @@ test('free messages follow the credit, the real cost and the number of players',
   // extras are paid from what the free messages leave over and never make them fewer
   const before = p.free().free; assert.ok(p.extras()); p.spent({ output_tokens: 1e5, cache_read_input_tokens: 1e6 }, 'big', true); assert.ok(Math.abs(p.stats().days.at(-1).extra - 1.1) < 1e-9); assert.equal(p.free().free, before);
   p.answered(false, true, 'big', 9, true); assert.equal(p.free().free, before); p.spent({ output_tokens: 3e5 }, 'big', true); assert.equal(p.extras(), false); assert.ok(p.allowed() && p.free().free === before);
+  assert.equal(p.looks(), true); for (let i = 0; i < 300; i++) p.photo(); assert.equal(p.looks(), false);
   p.flush(); now = Date.parse('2027-01-14T01:00Z'); s = p.stats(); assert.equal(s.spent, 0); assert.ok(s.spentEver > 60); assert.equal(s.resetsOn, '2027-02-14'); assert.equal(s.days.length, 2);
   const r = await call('GET', '/v1/limits'); assert.equal(r.status, 200); assert.equal(r.json.free, 15);   // the test budget is spent
 });

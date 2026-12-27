@@ -569,7 +569,7 @@ async function look(req, res) {
   const device = deviceOf(req);
   if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
   if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests, slow down', 'rate_minute');
-  if (!CFG.anthropicKey || !pace.extras()) return err(res, 503, 'Nobody can look at photos right now', 'no_look');
+  if (!CFG.anthropicKey || !pace.looks()) return err(res, 503, 'Nobody can look at photos right now', 'no_look');
   const body = await readBody(req, 3 * 1024 * 1024), image = String(body.image || '');
   if (!image.startsWith('/9j/') || !/^[A-Za-z0-9+/]+=*$/.test(image)) return err(res, 400, 'A JPEG picture is required');
   if (!count('look:' + device, CFG.dailyLooks)) return err(res, 429, 'Daily photo limit reached', 'rate_day');

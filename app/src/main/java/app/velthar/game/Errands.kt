@@ -75,7 +75,7 @@ object Errands {
         e.kind == Errand.FETCH && to == null -> tr("${e.item} für ${e.giverName} kaufen", "Buy ${e.item} for ${e.giverName}")
         e.kind == Errand.ASK && !e.asked -> tr("$to etwas fragen", "Ask $to something")
         e.kind == Errand.ASK -> tr("$to die Antwort bringen", "Take the answer to $to")
-        else -> tr("${e.item.substringBefore(" für ")} zu $to bringen", "Take ${e.item.substringBefore(" for ")} to $to")
+        else -> tr("${e.item.substringBefore(" für ")} zu $to bringen", "Take the ${e.item.substringBefore(" for ").replaceFirstChar(Char::lowercase)} to $to")
     } }
     /** What the button says when you stand in front of the right person; null = this isn't them, or the thing is gone. */
     fun action(e: Errand, p: Profile, who: String): String? = when {

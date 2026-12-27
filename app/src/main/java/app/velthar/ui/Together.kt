@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.velthar.data.canDm
 import app.velthar.AppViewModel
 import app.velthar.Screen
 import app.velthar.ai.Multiplayer
@@ -619,15 +620,18 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     if (heroing && r != null) {
         // Your own player character is the natural hero; you can write anything else instead.
         val pc = vm.playerCharacter
-        var hero by remember { mutableStateOf(r.heroes[me] ?: pc?.let { listOf(it.name, it.tagline).filter(String::isNotBlank).joinToString(", ") } ?: "") }
+        var hero by remember { mutableStateOf(r.heroes[me]?.let { Multiplayer.heroOf(it).first } ?: pc?.let { listOf(it.name, it.tagline).filter(String::isNotBlank).joinToString(", ") } ?: "") }
+        val friends = vm.profile.characters.filter { !it.isPlayer && !it.dead && it.canDm }
+        var along by remember { mutableStateOf(r.heroes[me]?.let { Multiplayer.heroOf(it).second }?.let { l -> friends.firstOrNull { l == it.name || l.startsWith(it.name + ",") } }?.id) }
         var err by remember { mutableStateOf<String?>(null) }
         AlertDialog({ heroing = false }, title = { Text(tr("Wen spielst du?", "Who do you play?")) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Der Erzähler kennt dann deine Figur.", "The narrator will know your character."), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(hero, { hero = it.take(300) }, minLines = 2, label = { Text(tr("Name, Art, Besonderheit", "Name, kind, what stands out")) })
+                if (friends.isNotEmpty()) TakeAlong(friends, along) { along = it }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             } },
-            confirmButton = { TextButton({ scope.launch { try { room = Multiplayer.hero(id, hero.trim()); heroing = false } catch (e: Exception) { err = e.message } } }) { Text(tr("Speichern", "Save")) } },
+            confirmButton = { TextButton({ scope.launch { try { room = Multiplayer.hero(id, Multiplayer.heroLine(hero, friends.firstOrNull { it.id == along })); heroing = false } catch (e: Exception) { err = e.message } } }) { Text(tr("Speichern", "Save")) } },
             dismissButton = { TextButton({ heroing = false }) { Text(tr("Abbrechen", "Cancel")) } })
     }
     recap?.let { text ->
@@ -699,7 +703,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
     Column(modifier) {
         if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
-            PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).height(170.dp))
+            PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).height(170.dp), vm.profile.characters)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (r?.kind == "lobby" && msgs.isEmpty()) item {
                 Text(if (r.id == Multiplayer.LOBBY) tr("Noch ist es still auf dem Marktplatz. Sag Hallo – oder geh zu einem anderen Ort der Stadt.", "The square is quiet so far. Say hi – or walk to another place in the city.")
@@ -747,7 +751,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
                     scope.launch {
                         try {
                             Multiplayer.say(id, text); if (roll != null) vm.sfx(app.velthar.ai.Sfx.DICE); thrown = null; check = null; poll()
-                            room?.takeIf { it.adventure }?.let { vm.mpPlayed(it) }
+                            room?.takeIf { it.adventure }?.let { vm.mpPlayed(it, msgs.lastOrNull { m -> m.role == "narrator" }?.text.orEmpty()) }
                             // The narrator answers once everyone has made a move; otherwise the bar above offers "narrate now".
                             room?.takeIf { it.adventure && Multiplayer.waitingFor(it, msgs).isEmpty() }?.let { vm.narrateTogether(it) }
                         } catch (e: Exception) { failed = e.message; input = plain }
@@ -799,6 +803,15 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     notice?.let { n -> AlertDialog({ notice = null }, text = { Text(n) }, confirmButton = { TextButton({ notice = null }) { Text("OK") } }) }
 }
 
+/** Who of your own people comes into an adventure with friends. The others see their name and what they are, nothing else. */
+@Composable
+internal fun TakeAlong(friends: List<app.velthar.data.Character>, along: String?, onPick: (String?) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Gap.xs)) {
+    Text(tr("Wer kommt mit?", "Who comes along?"), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { FilterChip(along == null, { onPick(null) }, { Text(tr("Allein", "Alone")) })
+        friends.take(12).forEach { c -> FilterChip(along == c.id, { onPick(c.id) }, { Text(shortName(c)) }, leadingIcon = { CharacterAvatar(c, 22.dp) }) } }
+    Text(tr("Der Erzähler spricht für die Figur. Die anderen sehen nur Name und Kurzbeschreibung, nichts aus euren Chats.", "The narrator speaks for them. The others only see the name and short description, nothing from your chats."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** Under a fresh page: a light bulb, and what it came up with. A tap puts the move into the line, to send or to change. */
 @Composable
 internal fun MoveIdeas(ideas: List<String>, musing: Boolean, onPick: (String) -> Unit, onAsk: () -> Unit) { Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs).animateContentSize()) {
@@ -813,11 +826,11 @@ internal fun placeOf(premise: String, msgs: List<Multiplayer.Msg>): Triple<Room,
 
 /** Everyone who plays along, standing where the story is. Whoever the others are waiting for has an hourglass. */
 @Composable
-internal fun PartyScene(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: String, my: app.velthar.data.Character?, modifier: Modifier) {
+internal fun PartyScene(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: String, my: app.velthar.data.Character?, modifier: Modifier, mates: List<app.velthar.data.Character> = emptyList()) {
     val (room, night, weather) = remember(r.premise, msgs.size) { placeOf(r.premise, msgs) } ?: return
     val moved = msgs.lastOrNull()?.role == "player"; val late = if (moved) Multiplayer.waitingFor(r, msgs).map { it.handle } else emptyList()
-    val figures = r.members.sortedBy { it.handle != me }.map { m -> Figure(m.handle, m.name, "", if (m.handle == me) Figure.Kind.ME else Figure.Kind.FRIEND, character = my.takeIf { m.handle == me }, badge = "⏳".takeIf { m.handle in late },
-        about = if (m.handle in late) tr("ist noch am Zug", "still to move") else "") }
+    val figures = r.members.sortedBy { it.handle != me }.flatMap { m -> val along = r.heroes[m.handle]?.let { Multiplayer.heroOf(it).second }?.substringBefore(","); listOfNotNull(Figure(m.handle, m.name, "", if (m.handle == me) Figure.Kind.ME else Figure.Kind.FRIEND, character = my.takeIf { m.handle == me }, badge = "⏳".takeIf { m.handle in late },
+        about = if (m.handle in late) tr("ist noch am Zug", "still to move") else ""), along?.let { n -> Figure("${m.handle}+", n.substringBefore(' '), "", Figure.Kind.COMPANION, character = mates.firstOrNull { it.name == n && m.handle == me }, about = tr("kommt mit ${m.name}", "comes with ${m.name}")) }) }
     RoomScene(room, figures, modifier, seed = Math.floorMod(r.id.hashCode(), 10_000), night = night, weather = weather) }
 
 @Composable

@@ -198,7 +198,7 @@ fun NotationPage(song: Song, onClose: () -> Unit) {
                 style = MaterialTheme.typography.titleSmall, color = cs.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
             LeadSheet(p)
         }
-        if (song.situation.isNotBlank()) Text("„${song.situation}“", style = MaterialTheme.typography.bodyMedium,
+        if (song.situation.isNotBlank()) Text(app.velthar.data.quoted(song.situation), style = MaterialTheme.typography.bodyMedium,
             fontStyle = FontStyle.Italic, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp))
         if (song.lyrics.isNotBlank()) {
             SectionTitle(tr("Text", "Lyrics"))

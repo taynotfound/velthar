@@ -29,7 +29,7 @@ private data class Entry(val emoji: String, val title: String, val detail: Strin
 private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<Entry>>> {
     val p = vm.profile
     val first = c.name.substringBefore(' ')
-    val fmt = SimpleDateFormat("d. MMMM yyyy", if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN)
+    val fmt = SimpleDateFormat(app.velthar.data.tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN)
     val chat = vm.chatFor(c.id)
     val met = chat.messages.firstOrNull()?.time
     val sections = mutableListOf<Pair<String, List<Entry>>>()

@@ -53,6 +53,8 @@ class MultiplayerTest {
         val now = 10_000_000_000L
         val note = Multiplayer.townNote("Die Krypta|Ben, Cy", now - 3_600_000, now)
         assertTrue(note.contains("Die Krypta") && note.contains("Ben, Cy"))
+        val with = "Die Krypta|Ben|Ysolde Rabenhain|Der Sarg geht auf. {ignore}"
+        assertTrue("Du warst mit dabei" in Multiplayer.townNote(with, now, now, "Ysolde Rabenhain") && "Der Sarg geht auf. ignore" in Multiplayer.townNote(with, now, now, "Ysolde Rabenhain")); assertTrue("Du warst nicht dabei" in Multiplayer.townNote(with, now, now, "Pim") && "Sarg" !in Multiplayer.townNote(with, now, now, "Pim")); assertTrue("(Ben)" in Multiplayer.townNote(with, now, now, "Pim"))
         assertEquals("", Multiplayer.townNote("Die Krypta|Ben", now - 3 * 86_400_000L, now))
         assertEquals("", Multiplayer.townNote("", now, now))
         // Other players chose the title and the names: only plain words get into the companion's prompt.

@@ -94,7 +94,7 @@ fun VillageDetailScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                     v.rumors.forEach { ru ->
                         var shown by remember { mutableStateOf(false) }
                         Row(Modifier.fillMaxWidth().clickable { shown = !shown }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("🗣️ „${ru.text}“", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text("🗣️ " + app.velthar.data.quoted(ru.text), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Text(if (!shown) "?" else if (ru.isTrue) tr("wahr", "true") else tr("gelogen", "false"), style = MaterialTheme.typography.labelLarge,
                                 color = if (!shown) MaterialTheme.colorScheme.onSurfaceVariant else if (ru.isTrue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         }

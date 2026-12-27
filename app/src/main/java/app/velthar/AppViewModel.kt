@@ -1364,9 +1364,9 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** The player just made a move in a shared adventure: their companions will know they were out with others. */
-    fun mpPlayed(room: Multiplayer.Room) {
+    fun mpPlayed(room: Multiplayer.Room, told: String = "") {
         val st = data.settings
-        val v = room.title + "|" + room.members.filter { it.handle != st.mpHandle }.joinToString { it.name }
+        val v = room.title + "|" + room.members.filter { it.handle != st.mpHandle }.joinToString { it.name } + "|" + (room.heroes[st.mpHandle]?.let { Multiplayer.heroOf(it).second }?.substringBefore(",").orEmpty()) + "|" + told.replace('|', ' ').take(400)
         if (st.mpLastAdventure != v || System.currentTimeMillis() - st.mpLastAt > 3_600_000L) updateSettings { it.copy(mpLastAdventure = v, mpLastAt = System.currentTimeMillis()) }
     }
 
@@ -2211,7 +2211,7 @@ ${Prompts.contentRules(profile.filters)}
                     "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" } + ChatMessage("user", cue)
-                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt))
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt, who = c.name))
                 val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 500, dyn)))
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)

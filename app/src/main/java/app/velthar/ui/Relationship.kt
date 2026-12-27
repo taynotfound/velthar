@@ -52,7 +52,7 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                 }
             }
             // A joke instead of another number: what this stage actually looks like.
-            Text("„" + BondHumor.line(c) + "“", style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            Text(app.velthar.data.quoted(BondHumor.line(c)), style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                 color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(12.dp))
             // Five segments; the current one fills with a gradient.

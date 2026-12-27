@@ -12,6 +12,9 @@ object Lang {
 /** Picks the German or English text for the current app language. */
 fun tr(de: String, en: String): String = if (Lang.en) en else de
 
+/** [t] in the quotation marks of the current app language. */
+fun quoted(t: String): String = tr("„$t“", "“$t”")
+
 /** Display label for words stored as German keys in saved data (categories, experiences, tags). */
 fun label(key: String): String = if (Lang.en) KEY_EN[key] ?: key else key
 

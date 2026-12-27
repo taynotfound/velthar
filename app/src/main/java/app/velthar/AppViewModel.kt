@@ -2584,9 +2584,14 @@ ${Prompts.contentRules(profile.filters)}
     /** A book is being set right now. */
     var binding by mutableStateOf(false); private set
     /** The adventure as a small printed book; [ready] gets the file, unless the player has left the story meanwhile. */
-    fun makeBook(storyId: String, ready: (java.io.File) -> Unit) { val s = story(storyId)?.takeIf { app.velthar.game.StoryBook.may(it) } ?: return; if (binding) return; binding = true
+    fun makeBook(storyId: String, ready: (java.io.File) -> Unit) { val s = story(storyId) ?: return
         val hero = Prompts.nameOf(profile, playerCharacter) ?: tr("ein Reisender", "a traveller"); val with = s.companionIds.mapNotNull { character(it)?.let(::shortName) }; val world = worlds.firstOrNull { it.id == s.worldId }?.name.orEmpty()
-        val ctx = getApplication<Application>(); viewModelScope.launch { try { val f = withContext(Dispatchers.IO) { BookPrint.file(ctx, s, hero, with, world) }; if (focus == "story:$storyId") { sfx(Sfx.MILESTONE); ready(f) } }
+        bind(s, hero, with, world, { focus == "story:$storyId" }, ready) }
+    /** The same for an adventure with friends, as far as the server still has it. */
+    suspend fun bookOf(roomId: String, wanted: () -> Boolean, ready: (java.io.File) -> Unit) { val page = Multiplayer.room(roomId, 0); val me = data.settings.mpHandle; val (mine, others) = page.room.members.partition { it.handle == me }
+        bind(app.velthar.game.StoryBook.ofRoom(page.room, page.msgs), mine.firstOrNull()?.name ?: me, others.map { it.name }, "Velthar", wanted, ready) }
+    private fun bind(s: Story, hero: String, with: List<String>, world: String, wanted: () -> Boolean, ready: (java.io.File) -> Unit) { if (binding || !app.velthar.game.StoryBook.may(s)) return; binding = true
+        val ctx = getApplication<Application>(); viewModelScope.launch { try { val f = withContext(Dispatchers.IO) { BookPrint.file(ctx, s, hero, with, world) }; if (wanted()) { sfx(Sfx.MILESTONE); ready(f) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { error = tr("Das Buch ließ sich nicht binden: ", "The book couldn't be bound: ") + (e.message ?: e.javaClass.simpleName) } finally { binding = false } } }
 
     fun exportStory(s: Story): String = buildString {

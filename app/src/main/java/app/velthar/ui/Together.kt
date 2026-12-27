@@ -580,23 +580,31 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     var room by remember { mutableStateOf<Multiplayer.Room?>(null) }
     var inviting by remember { mutableStateOf(false) }
     var heroing by remember { mutableStateOf(false) }
-    var recap by remember { mutableStateOf<String?>(null) }
+    var recap by remember { mutableStateOf<String?>(null) }; var menu by remember { mutableStateOf(false) }; var leaving by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current; var here by remember { mutableStateOf(true) }; DisposableEffect(id) { onDispose { here = false } }   // a book that is ready after you left stays shut
     val scope = rememberCoroutineScope()
     val me = vm.data.settings.mpHandle
     val r = room
     Scaffolded(title, back, actions = {
         if (r?.adventure == true && r.members.any { it.handle == me }) {
             IconButton({ heroing = true }) { Icon(Icons.Default.Shield, tr("Deine Figur", "Your hero")) }
-            IconButton({
-                recap = "…"
-                scope.launch { recap = runCatching { vm.catchUp(id) }.getOrElse { tr("Klappte nicht: ", "Didn't work: ") + it.message } }
-            }) { Icon(Icons.Default.History, tr("Was ist passiert?", "Catch me up")) }
             IconButton({ inviting = true }) { Icon(Icons.Default.PersonAdd, tr("Einladen", "Invite")) }
-            IconButton({ scope.launch { runCatching { Multiplayer.leave(id) }.onSuccess { back() } } }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, tr("Verlassen", "Leave")) }
+            Box { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text(tr("Was ist passiert?", "Catch me up")) }, { menu = false; recap = "…"
+                        scope.launch { recap = runCatching { vm.catchUp(id) }.getOrElse { tr("Klappte nicht: ", "Didn't work: ") + it.message } } }, leadingIcon = { Icon(Icons.Default.History, null) })
+                    DropdownMenuItem({ Text(tr("Als Buch (PDF)", "As a book (PDF)")) }, { menu = false
+                        scope.launch { runCatching { vm.bookOf(id, { here }) { BookPrint.share(ctx, it) } }.onFailure { recap = tr("Klappte nicht: ", "Didn't work: ") + it.message } } }, enabled = !vm.binding, leadingIcon = { Icon(Icons.Default.ImportContacts, null) })
+                    DropdownMenuItem({ Text(tr("Verlassen", "Leave")) }, { menu = false; leaving = true }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null, tint = MaterialTheme.colorScheme.error) })
+                } }
         }
     }) { pad ->
         RoomChat(vm, id, Modifier.padding(pad).fillMaxSize(), onRoom = { room = it; title = if (it.adventure) it.title else it.nameOf(it.title) })
     }
+    if (leaving) AlertDialog({ leaving = false }, title = { Text(tr("Abenteuer verlassen?", "Leave the adventure?")) },
+        text = { Text(if ((r?.members?.size ?: 2) <= 1) tr("Du bist die letzte Person hier. Mit dir verschwindet auch die Geschichte.", "You are the last one here. The story goes when you go.") else tr("Die anderen spielen ohne dich weiter. Zurück kommst du nur, wenn das Abenteuer offen ist oder dich jemand einlädt.", "The others play on without you. You can only come back if the adventure is open or somebody invites you.")) },
+        confirmButton = { TextButton({ leaving = false; scope.launch { runCatching { Multiplayer.leave(id) }.onSuccess { back() }.onFailure { recap = tr("Klappte nicht: ", "Didn't work: ") + it.message } } }) { Text(tr("Verlassen", "Leave"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ leaving = false }) { Text(tr("Bleiben", "Stay")) } })
     if (inviting) {
         var handle by remember { mutableStateOf("") }
         var err by remember { mutableStateOf<String?>(null) }

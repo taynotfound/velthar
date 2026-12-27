@@ -33,4 +33,11 @@ class StoryBookTest {
     @Test fun itIsPrintedPageByPage() { val pages = proof(story(plate())); assertTrue("${pages.size}", pages.size in 4..8)
         val dir = File("build/outputs/roborazzi").apply { mkdirs() }; pages.forEachIndexed { i, b -> File(dir, "book_$i.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
     @Test fun aLongTaleKeepsEveryLine() { val one = proof(story(end = false, turns = 2)).size; val long = proof(story(end = false, turns = 40)).size; assertTrue("$one $long", long > one + 9); assertTrue(proof(story(end = false).copy(messages = listOf(a("Wort ".repeat(4000))))).size > 10) }
+    @Test fun anAdventureWithFriendsIsABookToo() { val M = app.velthar.ai.Multiplayer.Member("david", "David"); val r = app.velthar.ai.Multiplayer.Room("r1", "adventure", "Die Zugbrücke", "Eine Burg, die niemanden hineinlässt.", listOf(app.velthar.ai.Multiplayer.Member("tay", "Tay"), M))
+        fun m(n: Int, who: String, role: String, t: String, gone: Boolean = false) = app.velthar.ai.Multiplayer.Msg(n, who, role, t, 1_790_000_000_000L + n, gone)
+        val s = StoryBook.ofRoom(r, listOf(m(1, "tay", "system", "Tay joined"), m(2, "tay", "narrator", "Die Zugbrücke ächzt. Regen läuft über die Ketten.\n\n„Losung!“, ruft jemand von oben. Es klingt, als hätte er sie selbst vergessen."),
+            m(3, "david", "player", app.velthar.game.Checks.line("Ich springe, bevor sie ganz oben ist!", Roll("Geschick", 20, 1, 12))), m(4, "tay", "player", "[removed by moderation]", true), m(5, "tay", "narrator", "David fliegt. Es sieht fast gewollt aus.")))
+        val p = StoryBook.parts(s); assertEquals(listOf("Told", "Move", "Told"), p.map { it.javaClass.simpleName }); assertEquals("David: Ich springe, bevor sie ganz oben ist!", (p[1] as StoryBook.Move).text); assertEquals(20, (p[1] as StoryBook.Move).roll?.die)
+        val pages = BookPrint.Proof(2f).also { BookPrint(androidx.test.core.app.ApplicationProvider.getApplicationContext(), s, "Tay", listOf("David"), "Velthar").print(it) }.pages; assertEquals(2, pages.size)
+        pages.forEachIndexed { i, b -> File("build/outputs/roborazzi/book_friends_$i.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
 }

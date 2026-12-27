@@ -504,6 +504,11 @@ open class ScreenshotTest {
     @Test fun ventureOffer() = screen("29b_venture", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { venture(it, false) }
     @Test fun ventureGoing() = screen("29c_venture_going", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { venture(it, true) }
 
+    @Test fun reacts() = screen("29f_reacts", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm -> val c = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
+        vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+            app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu, etwas zu schnell* Das ist eine Formel. Eine wichtige. Und nein, das ist kein Herz am Rand, das ist ein Runenfragment.", speaker = c.name, mark = "😂", markedAt = 5),
+            app.velthar.data.ChatMessage("user", "Mit einem T daneben?", quote = "das ist kein Herz am Rand, das ist ein Runenfragment.", mark = "👀"),
+            app.velthar.data.ChatMessage("assistant", "*wischt Tinte über die Stelle* T wie Tinte. Lach noch einmal, und du schreibst die Fußnoten.", speaker = c.name)), ideas = listOf("Ich lache gar nicht. *lacht*")))) } }
     @Test fun typing() = screen("29_typing", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val c = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", "Pim! Was hast du da im Maul?"))))) }
@@ -519,7 +524,7 @@ open class ScreenshotTest {
     })
 
     @Test fun messageMenu() = screen("32_message_menu", { vm ->
-        MessageMenu(app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu* Eine Formel, die nicht zurückbeißt."), {}, {}, {}, {})
+        MessageMenu(app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu* Eine Formel, die nicht zurückbeißt.", mark = "😂"), {}, {}, {}, {}, onPin = {}, onQuote = {}, onMark = {})
     })
 
     @Test fun inventory() {

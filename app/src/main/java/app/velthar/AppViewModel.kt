@@ -1598,7 +1598,7 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** False when it could not be sent; then the words and the photo stay where they are. */
-    fun sendToCompanion(charId: String, text: String, photo: String? = null): Boolean {
+    fun sendToCompanion(charId: String, text: String, photo: String? = null, quote: String? = null): Boolean {
         val c = character(charId) ?: return false
         if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage(if (photo != null) PHOTO_MESSAGES else 1))) return false
         paidPhoto = photo?.takeIf { !isSafety(text) }
@@ -1610,7 +1610,7 @@ ${Prompts.contentRules(profile.filters)}
         profile.lesson?.let { usedInTalk(it.topic, text, chatFor(charId).messages.lastOrNull { m -> m.role == "assistant" }) }
         val chat = chatFor(charId)
         val said = text.ifBlank { if (photo != null) tr("*Ich zeige dir ein Foto.*", "*I show you a photo.*") else text }
-        val history = chat.messages + ChatMessage("user", said, photo = photo)
+        val history = chat.messages + ChatMessage("user", said, photo = photo, quote = quote)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
         sfx(Sfx.SEND)
         if (keepsBook(charId) && photo == null && !isSafety(text)) noteDown(text)
@@ -1836,7 +1836,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.substringBefore(' ')) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.substringBefore(' ')) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
@@ -1870,7 +1870,7 @@ ${Prompts.contentRules(profile.filters)}
                 val milestone = parsed.milestone?.takeIf { m -> known.none { it.equals(m, true) } }
                 val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
                 val song = songFrom(c, parsed, userText)
-                val all = history.answered(chatFor(charId).messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
+                val all = history.answered(chatFor(charId).messages).let { h -> val i = h.indexOfLast { it.role == "user" }; if (nudge != null || i < 0) h else h.mapIndexed { k, m -> if (k == i) m.copy(mark = parsed.react) else m } } + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
                     gained = gained, lost = after?.let { Items.removed(had, it) }.orEmpty(),
                     fix = if (check != null) check.fix else parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
                     meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill)
@@ -2225,6 +2225,9 @@ ${Prompts.contentRules(profile.filters)}
         (if (m.role == "user") tr("Spieler", "Player") else c.name.substringBefore(' ')) + ": " + m.text.replace("*", "").replace(Regex("\\s+"), " ").trim().take(160)
 
     /** Long-press → "Lieblingsmoment": pinned lines go into the chronicle and the character remembers them (last 12 kept). */
+    /** Pins an emoji to something they said, or takes it off again. They see it with their next answer. */
+    fun markMessage(charId: String, m: ChatMessage, emoji: String) { val chat = chatFor(charId); val off = m.mark == emoji
+        saveChat(chat.copy(messages = chat.messages.map { if (it.time == m.time && it.role == m.role && it.text == m.text) it.copy(mark = emoji.takeUnless { off }, markedAt = System.currentTimeMillis()) else it })) }
     fun toggleMoment(charId: String, m: ChatMessage) {
         val c = character(charId) ?: return
         val line = momentOf(c, m)
@@ -2720,8 +2723,8 @@ ${Prompts.contentRules(profile.filters)}
     /** A sentence just met is asked for the first time a reply or two later. */
     private fun meet(d: Drill) { if (d.kind == Drill.MEET) updateProfile { p -> if (d.key in p.memory) p else p.copy(memory = p.memory + (d.key to Memo(0, today()))) } }
 
-    /** Cards answered while the reply was still being written keep their answer. */
-    private fun List<ChatMessage>.answered(now: List<ChatMessage>) = now.filter { it.drill?.right != null }.associateBy { it.time }.let { a -> if (a.isEmpty()) this else map { m -> a[m.time]?.let { m.copy(drill = it.drill) } ?: m } }
+    /** Cards answered and emojis pinned while the reply was still being written stay. */
+    private fun List<ChatMessage>.answered(now: List<ChatMessage>) = now.filter { it.drill?.right != null || it.markedAt > 0 }.associateBy { it.time }.let { a -> if (a.isEmpty()) this else map { m -> a[m.time]?.let { if (it.role == m.role) m.copy(drill = it.drill, mark = it.mark, markedAt = it.markedAt) else m } ?: m } }
 
     /** The card under [m] is answered: once, wherever the message lives. */
     fun answerDrill(m: ChatMessage, right: Boolean) {

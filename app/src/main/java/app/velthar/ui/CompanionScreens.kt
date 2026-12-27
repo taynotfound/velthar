@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -167,6 +168,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     DisposableEffect(id) { onDispose { photo?.let(vm::forgetPhoto) } }   // chosen but never sent
     LaunchedEffect(input) { if (input.isBlank()) vm.drafts.remove(id) else vm.drafts[id] = input }
     var menuFor by remember { mutableStateOf<Int?>(null) }
+    var quote by remember(id) { mutableStateOf<ChatMessage?>(null) }   // the line you are answering
     var hideChat by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }
     var showAlarms by remember { mutableStateOf(false) }
@@ -277,6 +279,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 tr("*Ich winke dir von weitem zu.*", "*I wave at you from afar.*")) else emptyList() }
             if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             // A photo to show: it waits above the line until it's sent, with a word on where it goes.
+            quote?.let { q -> QuoteBar(if (q.role == "user") tr("Du", "You") else shortName(c), app.velthar.game.Reacts.quoteOf(q)) { quote = null } }
             photo?.let { name -> PhotoToShow(name, shortName(c)) { vm.forgetPhoto(name); photo = null } }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
@@ -290,8 +293,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
                 // Empty field + a conversation going: the button lets the character carry on by themselves.
-                val carryOn = input.isBlank() && photo == null && chat.messages.lastOrNull { it.role != "image" }?.role == "assistant"
-                FilledIconButton({ if (carryOn) vm.continueCompanion(id) else if (vm.sendToCompanion(id, input.trim(), photo)) { input = ""; photo = null } }, shapes = IconButtonDefaults.shapes(),
+                val carryOn = input.isBlank() && photo == null && quote == null && chat.messages.lastOrNull { it.role != "image" }?.role == "assistant"
+                FilledIconButton({ if (carryOn) vm.continueCompanion(id) else if (vm.sendToCompanion(id, input.trim(), photo, quote?.let(app.velthar.game.Reacts::quoteOf))) { input = ""; photo = null; quote = null } }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = (input.isNotBlank() || carryOn || photo != null) && !waiting) {
                     if (carryOn) Icon(Icons.Default.FastForward, tr("Weiter erzählen lassen", "Let them go on"))
                     else Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"))
@@ -346,7 +349,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 itemsIndexed(chat.messages) { i, m ->
                     val isLast = i == chat.messages.lastIndex
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
-                    Box(Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
+                    SwipeToQuote(c.canDm && m.role != "image", { quote = m }, Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
                         onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
                         onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) }
                 }
@@ -360,6 +363,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     }
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
         onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
+        onQuote = if (c.canDm && m.role != "image") ({ quote = m }) else null, onMark = if (m.role == "assistant") ({ vm.markMessage(c.id, m, it) }) else null,
         pinned = vm.momentOf(c, m) in c.moments, onPin = { vm.toggleMoment(c.id, m) }) } }
     if (showBag) InventorySheet(listOf(
         BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes),
@@ -410,11 +414,13 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
             ) {
                 // Their lines are spoken: the book face. Yours stay in the plain face you type in.
                 Column {
+                m.quote?.let { QuotedWords(it, if (mine) Heart.onContainer else MaterialTheme.colorScheme.onSurface) }
                 if (m.photo != null) ShownPhoto(m.photo, m.seen.orEmpty())
                 Text(renderEmphasis(m.text, if (mine) Heart.onContainer.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant),
                     Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = if (mine) MaterialTheme.typography.bodyLarge else StoryText.copy(fontSize = 16.sp, lineHeight = 25.sp))
                 }
             }
+            m.mark?.let { PinnedMark(it, mine) }
             if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).
                 // While this message is being read, the same button stops it.
@@ -517,13 +523,16 @@ fun DayHeader(t: Long) {
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
 fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
-                pinned: Boolean = false, onPin: (() -> Unit)? = null) {
+                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
             Text(m.text.replace("*", "").take(140), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+            if (onMark != null) MarkRow(m.mark) { onMark(it); onDismiss() }
+            if (onQuote != null) ListItem({ Text(tr("Darauf antworten", "Reply to this")) }, Modifier.clickable { onQuote(); onDismiss() },
+                supportingContent = { Text(tr("Oder die Nachricht nach rechts wischen.", "Or swipe the message to the right.")) }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Reply, null) })
             ListItem({ Text(tr("Kopieren", "Copy")) }, Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(m.text)); onCopied(); onDismiss() },
                 leadingContent = { Icon(Icons.Default.ContentCopy, null) })
             if (onPin != null && m.role != "image") ListItem({ Text(if (pinned) tr("Kein Lieblingsmoment mehr", "Unpin favourite moment") else tr("Als Lieblingsmoment merken", "Save as favourite moment")) },

@@ -204,9 +204,12 @@ data class ChatMessage(
     val photo: String? = null,                 // a photo the player shows (file in filesDir/images)
     val roll: Roll? = null,                    // story: the dice behind this move (game/Checks.kt)
     val seen: String? = null,                  // … and what can be seen on it, in words; null = nobody has looked yet
+    val mark: String? = null,                  // an emoji pinned to it by the other one (game/Reacts.kt)
+    val markedAt: Long = 0,
+    val quote: String? = null,                 // the words this message answers
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
-    fun told(): ChatMessage = if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
+    fun told(): ChatMessage = if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
         (seen ?: "nichts Klares, es ist verwackelt und viel zu dunkel. Erfinde nicht, was darauf sein könnte") + "]").trim())
 }
 

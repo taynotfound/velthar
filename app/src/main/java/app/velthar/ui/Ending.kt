@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.ImportContacts
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +33,12 @@ internal fun EndPage(s: Story, companions: List<Character>, people: @Composable 
         people()
     }
 }
+
+/** The adventure as a printed book, to keep or to show around. */
+@Composable
+internal fun TakeBook(busy: Boolean, onTake: () -> Unit) = OutlinedButton(onTake, Modifier.fillMaxWidth().padding(top = Gap.l).heightIn(min = 52.dp), enabled = !busy) {
+    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.ImportContacts, null, Modifier.size(20.dp))
+    Spacer(Modifier.width(8.dp)); Text(if (busy) tr("Wird gebunden …", "Being bound …") else tr("Als Buch mitnehmen (PDF)", "Take it as a book (PDF)")) }
 
 /** In place of the choices once the book is closed. */
 @Composable

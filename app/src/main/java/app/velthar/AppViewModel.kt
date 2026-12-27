@@ -1,5 +1,6 @@
 package app.velthar
 
+import app.velthar.ui.BookPrint
 import app.velthar.game.Life
 
 import android.app.Application
@@ -2539,6 +2540,14 @@ ${Prompts.contentRules(profile.filters)}
         saveStory(s.copy(messages = s.messages + note))
         storyAction(storyId, tr("$speaker taucht auf.", "$speaker appears."))
     }
+
+    /** A book is being set right now. */
+    var binding by mutableStateOf(false); private set
+    /** The adventure as a small printed book; [ready] gets the file, unless the player has left the story meanwhile. */
+    fun makeBook(storyId: String, ready: (java.io.File) -> Unit) { val s = story(storyId)?.takeIf { app.velthar.game.StoryBook.may(it) } ?: return; if (binding) return; binding = true
+        val hero = Prompts.nameOf(profile, playerCharacter) ?: tr("ein Reisender", "a traveller"); val with = s.companionIds.mapNotNull { character(it)?.let(::shortName) }; val world = worlds.firstOrNull { it.id == s.worldId }?.name.orEmpty()
+        val ctx = getApplication<Application>(); viewModelScope.launch { try { val f = withContext(Dispatchers.IO) { BookPrint.file(ctx, s, hero, with, world) }; if (focus == "story:$storyId") { sfx(Sfx.MILESTONE); ready(f) } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { error = tr("Das Buch ließ sich nicht binden: ", "The book couldn't be bound: ") + (e.message ?: e.javaClass.simpleName) } finally { binding = false } } }
 
     fun exportStory(s: Story): String = buildString {
         appendLine("SPIELSTAND: ${s.title} (${s.worldId})")

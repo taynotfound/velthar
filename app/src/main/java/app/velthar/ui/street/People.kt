@@ -18,8 +18,12 @@ internal enum class Folk(val tall: Float, val female: Boolean?, val grey: Boolea
 }
 
 /** What the words can add to a body. */
-internal enum class Extra { HOOD, HAT, HELMET, SHORT, LONG, BEARD }
+internal enum class Extra { HOOD, HAT, HELMET, SHORT, LONG, BEARD, HORNS, EARS, FOX, SMALL_HORNS, SMALL_EARS, SMALL_FOX;
+    /** The same for the larger head of someone small. */
+    val small get() = when (this) { HORNS -> SMALL_HORNS; EARS -> SMALL_EARS; FOX -> SMALL_FOX; else -> null } }
 
+/** Beings no taller than a child. */
+internal val SMALL = Regex("gremlin|goblin|kobold|wichtel|\\bimp\\b|\\bfee\\b|\\bfairy|heinzelm")
 private val FEMALE = Regex("👩|👵|👧|👸|\\bfrau|\\bwoman|\\bfemale|weiblich|mädchen|\\bgirl|\\blady|\\bdame\\b|\\bshe\\b|schwester|\\bsister|mutter|\\bmother|königin|queen|hexe|witch|\\w{3,}erin\\b|\\bher\\b|\\bsie\\b")
 private val MALE = Regex("👨|👴|👦|🤴|\\bmann\\b|\\bman\\b|\\bmale\\b|männlich|\\bjunge\\b|\\bboy\\b|\\bherr\\b|\\bhe\\b|\\ber\\b|\\bhis\\b|bruder|\\bbrother|\\bvater|\\bfather|könig\\b|\\bking\\b")
 
@@ -30,16 +34,18 @@ internal fun folkOf(words: String, h: Int, world: String, more: String = ""): Fo
     val her = FEMALE.find(said)?.range?.first; val him = MALE.find(said)?.range?.first
     val f = if (her != null && (him == null || her < him)) true else if (him != null) false else h % 2 == 0; val city = world == "neonia"
     return when {
+        SMALL.containsMatchIn(s) -> Folk.CHILD
         has("👧|👦|🧒|\\b(ein|kleines) kind\\b|\\bchild\\b|kleines mädchen|kleiner junge|little (girl|boy)") -> Folk.CHILD
         has("👵|👴|🧓|\\balte[rs]?\\b (mann|frau)|greis|\\bold (man|woman)|\\belderly|großmutter|großvater|grandm|grandf") -> if (f) Folk.GRANNY else Folk.ELDER
-        has("💂|👮|wache|wächter|\\bguard|ritter|knight|paladin|soldat|soldier|söldner|mercenary") -> Folk.GUARD
+        has("💂|👮|wache|wächter|\\bguard|ritter|knight|paladin|soldat|soldier|söldner|mercenary|krieger|warrior|kettenhemd|chainmail|schildmaid|shieldmaiden") -> Folk.GUARD
         has("🧙|magier|zauber|hexe|witch|wizard|\\bmage\\b|sorcer|runen|\\brune|alchemi|orakel|oracle|priester|priest") -> Folk.MAGE
         city -> if (f) Folk.CITY_WOMAN else Folk.CITY_MAN
         has("🍳|\\bwirt|innkeep|\\bkoch|\\bcook|bäcker|baker") -> if (f) Folk.COOK else Folk.KEEPER
         has("🔧|🏭|schmied|smith|handwerk|zunft|guild") -> if (f) Folk.RANGER else Folk.SMITH
         has("🌾|bauer|bäuer|farmer|händler|merchant|gärtner|garden") -> if (f) Folk.WOMAN else Folk.FARMER
         has("waldläufer|ranger|jäger|hunter|dieb|thief|rogue|abenteu|adventur|barde|bard\\b|kämpfer|fighter|reise|travel|kapitän|captain") -> if (f) Folk.RANGER else Folk.ROVER
-        has("🤴|adel|adlig|noble|\\blord|\\bprinz|prince\\b|graf\\b|baron|händlerfürst|richter|judge") && !f -> Folk.NOBLE
+        has("🤴|adel|adlig|aristo|elegant|noble|\\blord|\\bprinz|prince\\b|graf\\b|baron|händlerfürst|richter|judge") && !f -> Folk.NOBLE
+        has("elegant|adel|adlig|aristo|noble|\\blady|gräfin|countess|prinzessin|princess|königin|queen|dämon|demon|vampir") && f -> Folk.MAGE
         f -> listOf(Folk.WOMAN, Folk.RANGER, Folk.WOMAN, Folk.COOK)[h / 2 % 4]
         else -> listOf(Folk.MAN, Folk.FARMER, Folk.ROVER, Folk.MAN, Folk.NOBLE)[h / 2 % 5]
     }
@@ -215,7 +221,14 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
         return m.trimmed()
     }
     /** Something to put on anyone's head, by what the description says. */
-    fun extra(e: Extra): FloatArray { when (e) { Extra.HOOD -> hood(5f); Extra.HAT -> head { hat(5f) }; Extra.HELMET -> head { helmet(5f) }; Extra.SHORT -> short(5f); Extra.LONG -> long(5f); Extra.BEARD -> beard(5f, 0.03f) }; return m.trimmed() }
+    fun extra(e: Extra): FloatArray { when (e) { Extra.HOOD -> hood(5f); Extra.HAT -> head { hat(5f) }; Extra.HELMET -> head { helmet(5f) }; Extra.SHORT -> short(5f); Extra.LONG -> long(5f); Extra.BEARD -> beard(5f, 0.03f); Extra.HORNS, Extra.SMALL_HORNS -> horns(); Extra.EARS -> ears(1f); Extra.SMALL_EARS -> ears(1.35f); Extra.FOX, Extra.SMALL_FOX -> foxEars() }; return m.trimmed() }
+    /** A tube along a curve that ends in a point; [flat]: how much thinner it is from front to back. */
+    private fun spike(mat: Float, wide: Float, flat: Float, tint: (Float, Float) -> Color, vararg q: FloatArray) = surf(10, 12, 5f, mat, tint = tint) { t, a -> val p = along(q, t); val w = wide * (1f - t * t).coerceAtLeast(0f); val n = along(q, (t + 0.04f).coerceAtMost(1f)); val o = along(q, (t - 0.04f).coerceAtLeast(0f)); val dx = n[0] - o[0]; val dy = n[1] - o[1]; val l = sqrt(dx * dx + dy * dy).coerceAtLeast(1e-4f)
+        p3(p[0] - dy / l * sin(a) * w, p[1] + dx / l * sin(a) * w, p[2] + cos(a) * w * flat) }
+    private fun pt(x: Float, y: Float, z: Float) = floatArrayOf(x, y, z, 0f, 0f)
+    private fun horns() = head { for (q in listOf(-1f, 1f)) spike(0f, 0.021f, 1f, { t, _ -> dark(Color(0xFF4A3E44), 0.35f * (0.5f + 0.5f * cos(t * 44f)) * (1f - t)) }, pt(q * 0.05f, 1.71f, 0.045f), pt(q * 0.082f, 1.775f, 0.05f), pt(q * 0.112f, 1.835f, 0.012f), pt(q * 0.1f, 1.9f, -0.03f), pt(q * 0.07f, 1.945f, -0.035f)) }
+    private fun ears(k: Float) = head { for (q in listOf(-1f, 1f)) spike(Mat.SKIN, 0.024f * k, 0.4f, { t, a -> if (cos(a) > 0.2f) dark(LIME, 0.16f * (1f - t)) else LIME }, pt(q * 0.082f, 1.603f, 0f), pt(q * (0.082f + 0.026f * k), 1.603f + 0.019f * k, -0.012f), pt(q * (0.082f + 0.06f * k), 1.603f + 0.049f * k, -0.03f), pt(q * (0.082f + 0.094f * k), 1.603f + 0.087f * k, -0.045f)) }
+    private fun foxEars() = head { for (q in listOf(-1f, 1f)) { spike(Mat.HAIR, 0.037f, 0.45f, { t, _ -> dark(LIME, 0.35f * t) }, pt(q * 0.056f, 1.715f, 0.012f), pt(q * 0.064f, 1.775f, 0.012f), pt(q * 0.076f, 1.855f, 0.006f)); spike(0f, 0.022f, 0.4f, { _, _ -> Color(0xFFE8C9B8) }, pt(q * 0.057f, 1.725f, 0.022f), pt(q * 0.064f, 1.775f, 0.022f), pt(q * 0.074f, 1.83f, 0.014f)) } }
     /** Open in front, close round the shoulders: it follows the body under it all the way up to the collar. */
     private fun jacket() { val zip = Color(0xFFC9CCD6)
         val cut = arrayOf(r(0.8f, 0f, -0.006f, 0.186f * wide + 0.012f * hips, 0.132f), r(1f, 0f, -0.006f, 0.186f * wide + 0.008f * hips, 0.132f), r(1.17f, 0f, -0.006f, 0.186f * wide + 0.003f * hips, 0.132f), r(1.29f, 0f, -0.006f, 0.187f * wide, 0.129f), r(1.35f, 0f, -0.008f, 0.182f * wide, 0.114f), r(1.4f, 0f, -0.012f, 0.148f * wide, 0.096f), r(1.428f, 0f, -0.016f, 0.1f, 0.089f))
@@ -233,5 +246,5 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
     companion object { const val NECK = 1.47f; private val made = arrayOfNulls<FloatArray>(COUNT)
         val FOLK = Folk.entries.size; val COUNT get() = Folk.entries.size * 2 + Extra.entries.size
         /** Made once and kept, the same for every town: first everybody, then everybody from afar, then the [Extra]s. */
-        fun of(i: Int): FloatArray = synchronized(made) { made[i] } ?: (if (i < FOLK) PersonMesh(Folk.entries[i]).build() else if (i < 2 * FOLK) PersonMesh(Folk.entries[i - FOLK], far = true).build() else PersonMesh(Folk.MAN).extra(Extra.entries[i - 2 * FOLK])).also { synchronized(made) { made[i] = it } } }
+        fun of(i: Int): FloatArray = synchronized(made) { made[i] } ?: (if (i < FOLK) PersonMesh(Folk.entries[i]).build() else if (i < 2 * FOLK) PersonMesh(Folk.entries[i - FOLK], far = true).build() else Extra.entries[i - 2 * FOLK].let { PersonMesh(if (it >= Extra.SMALL_HORNS) Folk.CHILD else Folk.MAN).extra(it) }).also { synchronized(made) { made[i] = it } } }
 }

@@ -84,7 +84,7 @@ internal class Street(val town: Ground) {
 
     /** Where this visit began; whoever came with you ([NEAR]) stands in a loose half circle ahead of it. */
     var begin: Offset? = null
-    private fun ahead(i: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = listOf(-1.5f to -2.1f, 1.7f to -2.4f, -0.5f to -4f, 2.7f to -0.9f, -2.6f to -0.7f, 1f to -5.2f, -2.3f to -3.9f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
+    private fun ahead(i: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = listOf(-1.5f to -2.1f, 1.7f to -2.4f, 0.65f to -4.1f, -1.2f to -4.6f, 2.5f to -4.7f, 2.7f to -0.9f, -2.6f to -0.7f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
 
     /** Who stands where: in front of the door, or round the open place; keeps those who were already there. */
     fun populate(all: List<Figure>) {
@@ -242,10 +242,10 @@ internal class Street(val town: Ground) {
         if (f?.pet == true) { val fur = d?.hair ?: d?.cloth ?: FUR[h % FUR.size]; return Person(id, px, pz, look, f, fur, fur, lerp(fur, Color.White, 0.35f), -1f, true, 1f) }
         val folk = if (id == "me" && d == null) Folk.ROVER else folkOf(f, h, town.world)
         val cloth = d?.cloth ?: if (id == "me") Color(0xFFE0A84A) else if (own) Color.hsv(Math.floorMod(f!!.id.hashCode(), 360).toFloat(), 0.5f, 0.68f) else CLOTHS[h % CLOTHS.size]
-        val hair = d?.hair ?: if (folk.grey) HAIRS[5] else if (id == "me") HAIRS[1] else HAIRS[h / 7 % 5]
+        val hair = d?.hair ?: f?.character?.let(Tones::hairOf) ?: if (folk.grey) HAIRS[5] else if (id == "me") HAIRS[1] else HAIRS[h / 7 % 5]
         // What the description says wins over what the body comes with.
-        val extras = if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> Extra.HAT; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })
-        return Person(id, px, pz, look, f, cloth, hair, d?.skin ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LONG in extras || Extra.SHORT in extras) 1f else 0f, false, folk.tall * (0.98f + h % 5 * 0.01f), folk, extras)
+        val extras = (if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> Extra.HAT; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })) + d?.marks.orEmpty().mapNotNull { if (folk == Folk.CHILD) it.small else it }
+        return Person(id, px, pz, look, f, cloth, hair, d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LONG in extras || Extra.SHORT in extras) 1f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
     }
 
     companion object {
@@ -256,7 +256,7 @@ internal class Street(val town: Ground) {
         private fun unit(a: Float, b: Float, c: Float): FloatArray { val l = kotlin.math.sqrt(a * a + b * b + c * c); return floatArrayOf(a / l, b / l, c / l) }
         private val CLOTHS = listOf(0xFF8C7458, 0xFF6F7D5E, 0xFF7A6A80, 0xFF8A5F52, 0xFF5F7686, 0xFF9A8450).map { Color(it) }
         private val HAIRS = listOf(0xFF2B211C, 0xFF5A3A22, 0xFF8A5A2E, 0xFFC79A55, 0xFF7A2F1E, 0xFFB9B4AC, 0xFF3A3438).map { Color(it) }
-        private val SKINS = listOf(0xFFF0CDB0, 0xFFE3B48F, 0xFFC68E66, 0xFF9A6644, 0xFF6E452E).map { Color(it) }
+        private val SKINS = Tones.SKINS
         private val FUR = listOf(0xFFC98A4B, 0xFF5B4A40, 0xFFD9CDBB, 0xFF8A8580).map { Color(it) }
         fun toStreet(map: Offset) = Offset(map.x / StreetTown.M - StreetTown.HX, map.y / StreetTown.M - StreetTown.HZ)
         val SIZE = Offset(Build.W, Build.H)

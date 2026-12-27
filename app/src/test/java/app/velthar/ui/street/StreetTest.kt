@@ -77,6 +77,12 @@ class StreetTest {
         s.populate(who(null)); s.populate(who("Da vorn brennt noch Licht.")); repeat(60) { s.step(0.033f, still) }; val a = s.crowdForTest.first { it.id == "a" }; assertEquals(Act.TALK, a.now); assertTrue(off(a) < 0.1f)
         s.populate(who("Da vorn brennt noch Licht.")); assertTrue("the same words are not said twice", s.crowdForTest.first { it.id == "a" }.talk < 1.5f)
         s.voice = "b"; repeat(60) { s.step(0.033f, still) }; val b = s.crowdForTest.first { it.id == "b" }; assertEquals(Act.TALK, b.now); assertTrue(off(b) < 0.1f) }
+    @Test fun aFigureWearsWhatItsWordsSay() { val y = dressOf("tall adult woman, raven black hair with silver streaks, slate grey eyes, dark blue travelling coat with brass clasps"); assertTrue("the coat is blue: ${y.cloth}", y.cloth!!.let { it.blue > it.red * 1.5f && it.blue > it.green * 1.3f }); assertEquals(dressOf("black hair").hair, y.hair)
+        assertEquals(dressOf("roter Mantel").cloth, dressOf("goldener Zahn, silberner Ring, roter Mantel").cloth) }
+    @Test fun hornsEarsAndBeardsAreSeen() { assertEquals(setOf(Extra.HORNS), dressOf("demon woman, glossy black obsidian horns, elegant dark dress").marks); assertEquals(setOf(Extra.EARS), dressOf("Waldelf mit grünem Umhang").marks); assertEquals(setOf(Extra.FOX), dressOf("Mädchen mit Fuchsohren").marks)
+        for (w in listOf("zwölf Narben, Trinkhorn am Gürtel", "a horn of mead, twelve rings", "die Hälfte des Gesichts vernarbt", "sie trägt ein Selfie-Shirt")) assertEquals(w, emptySet<Extra>(), dressOf(w).marks)
+        val dwarf = dressOf("short stout dwarf man, long braided grey beard"); assertTrue(dwarf.beard && dwarf.size < 0.8f && dwarf.hat != 4f)
+        assertEquals(Folk.CHILD, folkOf("tiny forest gremlin", 0, "velthar")); assertEquals(Folk.GUARD, folkOf("tall adult woman warrior, chainmail", 0, "velthar")); assertEquals(Folk.NOBLE, folkOf("slender adult man, elegant aristocrat", 0, "velthar")) }
     @Test fun yourCompanionStepsBeforeYouToSpeak() { val t = PlaceTown(Room.HARBOUR, 7, "velthar", "out"); val s = Street(t); s.enter(t.start, 0f); val still = androidx.compose.ui.geometry.Offset.Zero
         fun mate(says: String?) = listOf(Figure("m", "M", app.velthar.ui.WITH_ME, Figure.Kind.COMPANION, talks = says))
         s.populate(mate(null)); repeat(60) { s.step(0.033f, still) }; val before = s.mateAt!!

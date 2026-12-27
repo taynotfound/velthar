@@ -114,7 +114,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
     BoxWithConstraints(modifier.zIndex(if (photo) 9f else 0f).background(Color(0xFF101626))) {
         val density = LocalDensity.current; val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
         val s = street
-        LaunchedEffect(s, figures) { s?.populate(figures) }
+        LaunchedEffect(s, figures) { val new = figures.mapNotNull { it.character }.filterNot(Tones::known); if (new.isNotEmpty()) { if (paintInline) Tones.learn(ctx, new) else withContext(Dispatchers.IO) { Tones.learn(ctx, new) } }; s?.populate(figures) }
         // Whoever is being read aloud talks as long as their voice does; while the narrator reads, nobody moves their lips.
         val read = if (app.velthar.ai.Speech.speaking && !app.velthar.ai.Speech.paused) app.velthar.ai.Speech.by.orEmpty() else null
         LaunchedEffect(s, figures, read) { s?.voice = read?.let { n -> figures.firstOrNull { f -> n.isNotEmpty() && (n.equals(f.character?.name, true) || n.equals(f.name, true) || n.equals(f.id.removePrefix("npc:"), true)) }?.id.orEmpty() } }

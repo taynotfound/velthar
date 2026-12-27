@@ -158,7 +158,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             val gate = d.plan.byId("gate")
             PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f, walker = walker, greet = true, walls = wallsOf(d),
-                   
+
                     onSite = { go(Screen.VisitInside(d.id, it.id)) }, onFigure = { if (it.kind != Figure.Kind.ME) meet = it.id })
             }
         }

@@ -650,17 +650,28 @@ internal class Pen(val d: DrawScope, val s: Float, val t: Float, val land: Land)
             Look.GROVE -> listOf(-0.4f to -0.95f, 0.45f to -0.9f, -0.85f to -0.55f, 0.05f to -0.75f, 0.9f to -0.45f, -0.45f to -0.25f, 0.45f to -0.2f, -0.95f to 0.02f, 0.0f to 0.05f, 0.85f to 0.1f)
                 .forEachIndexed { i, (dx, dy) -> tree(cx + k * dx, by + k * dy, k * (0.3f + (i % 3) * 0.04f), land.pines && i % 2 == 0) }
             Look.WATERSIDE -> {
-                oval(cx - k * 0.5f, by - k * 0.82f, k * 2.2f, k * 1.1f, WATER)
-                oval(cx - k * 0.1f, by - k * 0.62f, k * 1.4f, k * 0.5f, lerp(WATER, WATER_LIGHT, 0.35f))
-                for (i in 0..4) line(cx - k * (0.62f - i * 0.07f), by - k * 0.1f, cx - k * (0.66f - i * 0.07f), by - k * (0.5f + (i % 2) * 0.12f), k * 0.03f, land.leaf)   // reeds
-                rect(cx - k * 0.3f, by - k * 0.3f, k * 0.95f, k * 0.13f, WOOD)                                // the jetty
-                for (i in 0..2) line(cx - k * 0.25f + i * k * 0.4f, by - k * 0.3f, cx - k * 0.25f + i * k * 0.4f, by - k * 0.04f, k * 0.04f, DOOR)
-                oval(cx + k * 0.75f, by - k * 0.5f, k * 0.5f, k * 0.18f, WOOD)                                // a boat
+                // A pond with a sandy rim, shallows and depth, lilies, a jetty and a boat tied to it.
+                oval(cx - k * 0.62f, by - k * 0.9f, k * 2.44f, k * 1.26f, lerp(EARTH, land.leafLight, 0.35f)); oval(cx - k * 0.56f, by - k * 0.86f, k * 2.32f, k * 1.18f, lerp(EARTH, WALL, 0.35f))
+                oval(cx - k * 0.5f, by - k * 0.82f, k * 2.2f, k * 1.1f, lerp(WATER, WATER_LIGHT, 0.45f)); oval(cx - k * 0.4f, by - k * 0.78f, k * 2.0f, k * 0.96f, WATER); oval(cx - k * 0.05f, by - k * 0.66f, k * 1.35f, k * 0.66f, shade(WATER, 0.14f))
+                for (i in 0..4) { val a = i * 1.27f + site.seed % 5; val x = cx + k * (0.6f + cos(a) * 0.72f); val y = by - k * (0.3f - sin(a) * 0.3f); oval(x, y, k * 0.16f, k * 0.075f, land.leafLight); if (i % 2 == 0) dot(x + k * 0.08f, y + k * 0.02f, k * 0.035f, Color(0xFFF2A9C4)) }
+                for (i in 0..6) { val x = cx - k * (0.68f - i * 0.055f); val y = by - k * (0.5f + (i % 3) * 0.12f); line(x, by - k * 0.1f, x - k * 0.03f, y, k * 0.026f, land.leaf); if (i % 2 == 0) line(x - k * 0.025f, y + k * 0.03f, x - k * 0.03f, y - k * 0.08f, k * 0.05f, WOOD) }
+                for (i in 0..2) line(cx - k * 0.25f + i * k * 0.4f, by - k * 0.3f, cx - k * 0.25f + i * k * 0.4f, by - k * 0.02f, k * 0.05f, DOOR)
+                rect(cx - k * 0.3f, by - k * 0.3f, k * 0.95f, k * 0.13f, WOOD); for (i in 1..8) line(cx - k * 0.3f + i * k * 0.105f, by - k * 0.3f, cx - k * 0.3f + i * k * 0.105f, by - k * 0.17f, k * 0.014f, shade(WOOD, 0.3f)); line(cx - k * 0.3f, by - k * 0.3f, cx + k * 0.65f, by - k * 0.3f, k * 0.022f, light(WOOD, 0.25f))
+                oval(cx + k * 0.78f, by - k * 0.38f, k * 0.56f, k * 0.14f, shade(WATER, 0.3f)); poly(WOOD, cx + k * 0.74f, by - k * 0.5f, cx + k * 1.3f, by - k * 0.5f, cx + k * 1.2f, by - k * 0.32f, cx + k * 0.84f, by - k * 0.32f)
+                oval(cx + k * 0.74f, by - k * 0.55f, k * 0.56f, k * 0.11f, shade(WOOD, 0.35f)); line(cx + k * 0.92f, by - k * 0.53f, cx + k * 0.92f, by - k * 0.45f, k * 0.05f, light(WOOD, 0.2f)); line(cx + k * 0.64f, by - k * 0.24f, cx + k * 0.76f, by - k * 0.46f, k * 0.016f, THATCH)
             }
             Look.GARDEN -> {
-                round(cx - k * 0.95f, by - k * 0.8f, k * 1.9f, k * 0.9f, k * 0.2f, shade(land.leaf, 0.1f))
-                round(cx - k * 0.82f, by - k * 0.7f, k * 1.64f, k * 0.7f, k * 0.14f, EARTH)
-                for (row in 0..2) for (col in 0..7) dot(cx - k * 0.7f + col * k * 0.2f, by - k * (0.58f - row * 0.2f), k * 0.055f, if (land.flowers) CLOTH[(row + col) % CLOTH.size] else land.leafLight)
+                // Beds behind a clipped hedge, a path to an arch full of roses, a bench under the tree.
+                shadow(cx, by, k * 1.1f)
+                round(cx - k * 0.98f, by - k * 0.86f, k * 1.96f, k * 0.96f, k * 0.2f, shade(land.leaf, 0.22f)); round(cx - k * 0.98f, by - k * 0.9f, k * 1.96f, k * 0.94f, k * 0.2f, land.leaf)
+                for (i in 0..15) dot(cx - k * 0.88f + i * k * 0.117f, by - k * 0.86f, k * 0.07f, land.leafLight)
+                round(cx - k * 0.8f, by - k * 0.76f, k * 1.6f, k * 0.72f, k * 0.1f, land.path)
+                for (side in 0..1) for (row in 0..2) {
+                    val x = cx - k * 0.72f + side * k * 0.82f; val y = by - k * (0.7f - row * 0.22f)
+                    round(x, y, k * 0.62f, k * 0.17f, k * 0.05f, EARTH); for (i in 0..6) { val fx = x + k * (0.05f + i * 0.087f); line(fx, y + k * 0.12f, fx, y + k * 0.03f, k * 0.025f, land.leaf); dot(fx, y + k * 0.02f, k * 0.042f, if (land.flowers) CLOTH[(row + side * 2) % CLOTH.size].let { if (i % 2 == 0) it else light(it, 0.25f) } else land.leafLight) }
+                }
+                for (i in 0..10) { val a = 3.1416f * (1f + i / 10f); dot(cx + cos(a) * k * 0.2f, by - k * 0.32f + sin(a) * k * 0.34f, k * 0.065f, if (i % 2 == 0) land.leaf else land.leafLight); if (land.flowers && i % 3 == 0) dot(cx + cos(a) * k * 0.2f, by - k * 0.34f + sin(a) * k * 0.34f, k * 0.032f, CLOTH[0]) }
+                for (side in listOf(-1f, 1f)) line(cx + side * k * 0.2f, by, cx + side * k * 0.2f, by - k * 0.34f, k * 0.05f, light(WOOD, 0.1f))
                 tree(cx + k * 1.12f, by - k * 0.1f, k * 0.3f)
             }
             Look.LOT -> {
@@ -671,17 +682,26 @@ internal class Pen(val d: DrawScope, val s: Float, val t: Float, val land: Land)
                 line(cx - k * 0.42f, by - k * 0.3f, cx - k * 0.42f, by - k * 0.82f, k * 0.04f, WOOD); rect(cx - k * 0.6f, by - k * 0.96f, k * 0.36f, k * 0.24f, WALL)   // the sign
             }
             Look.BATH -> {
-                house(cx - k * 0.55f, by - k * 0.42f, k * 0.72f, k * 0.74f, roof, STONEWALL, lit, chimney = false)
-                round(cx - k * 0.75f, by - k * 0.6f, k * 1.6f, k * 0.7f, k * 0.22f, STONE)
-                round(cx - k * 0.64f, by - k * 0.52f, k * 1.38f, k * 0.52f, k * 0.18f, lerp(WATER, WATER_LIGHT, 0.4f))
+                // A pool set in stone, columns round it, the bath house behind.
+                house(cx - k * 0.62f, by - k * 0.5f, k * 0.78f, k * 0.8f, roof, STONEWALL, lit, chimney = false)
+                shadow(cx + k * 0.1f, by, k * 0.95f)
+                oval(cx - k * 0.78f, by - k * 0.68f, k * 1.76f, k * 0.86f, shade(STONE, 0.25f)); oval(cx - k * 0.78f, by - k * 0.74f, k * 1.76f, k * 0.86f, light(STONE, 0.08f))
+                oval(cx - k * 0.62f, by - k * 0.65f, k * 1.44f, k * 0.66f, shade(WATER, 0.25f)); oval(cx - k * 0.6f, by - k * 0.6f, k * 1.4f, k * 0.6f, lerp(WATER, WATER_LIGHT, 0.4f)); oval(cx - k * 0.3f, by - k * 0.5f, k * 0.8f, k * 0.3f, lerp(WATER, WATER_LIGHT, 0.75f))
+                for (dx in listOf(0.28f, 0.68f, 0.98f)) { val x = cx + k * dx; val y = by - k * (0.62f - (dx - 0.28f) * 0.42f); face(across(WALL, x - k * 0.05f, x + k * 0.05f), x - k * 0.05f, y, x - k * 0.05f, y - k * 0.6f, x + k * 0.05f, y - k * 0.6f, x + k * 0.05f, y); rect(x - k * 0.08f, y - k * 0.65f, k * 0.16f, k * 0.06f, STONE); rect(x - k * 0.08f, y - k * 0.03f, k * 0.16f, k * 0.05f, STONE) }
             }
             Look.STAGE -> {
-                shadow(cx, by, k * 0.9f)
-                rect(cx - k * 0.75f, by - k * 1.05f, k * 1.5f, k * 0.8f, Color(0xFF3B2F3A))                   // the back cloth
-                rect(cx - k * 0.85f, by - k * 0.3f, k * 1.7f, k * 0.3f, WOODWALL); rect(cx - k * 0.85f, by - k * 0.3f, k * 1.7f, k * 0.06f, shade(WOODWALL, 0.25f))
-                rect(cx - k * 0.85f, by - k * 1.15f, k * 0.26f, k * 0.86f, CLOTH[0]); rect(cx + k * 0.59f, by - k * 1.15f, k * 0.26f, k * 0.86f, CLOTH[0])
-                rect(cx - k * 0.85f, by - k * 1.22f, k * 1.7f, k * 0.14f, shade(CLOTH[0], 0.2f))
-                for (i in 0..5) dot(cx - k * 0.62f + i * k * 0.25f, by - k * 1.06f, k * 0.04f, GLOW)
+                // A stage of boards with a painted cloth, gathered curtains and a peaked canopy.
+                shadow(cx, by, k * 1.0f)
+                rect(cx - k * 0.78f, by - k * 1.08f, k * 1.56f, k * 0.82f, Color(0xFF2C2740))
+                oval(cx + k * 0.18f, by - k * 0.98f, k * 0.24f, k * 0.24f, Color(0xFFF1E3B0)); poly(Color(0xFF453C63), cx - k * 0.78f, by - k * 0.26f, cx - k * 0.5f, by - k * 0.66f, cx - k * 0.2f, by - k * 0.42f, cx + k * 0.12f, by - k * 0.74f, cx + k * 0.46f, by - k * 0.4f, cx + k * 0.78f, by - k * 0.62f, cx + k * 0.78f, by - k * 0.26f)
+                poly(light(WOODWALL, 0.12f), cx - k * 0.78f, by - k * 0.42f, cx + k * 0.78f, by - k * 0.42f, cx + k * 0.92f, by - k * 0.24f, cx - k * 0.92f, by - k * 0.24f)
+                rect(cx - k * 0.92f, by - k * 0.24f, k * 1.84f, k * 0.24f, WOODWALL); for (i in 0..11) line(cx - k * 0.92f + i * k * 0.167f, by - k * 0.24f, cx - k * 0.92f + i * k * 0.167f, by, k * 0.016f, shade(WOODWALL, 0.35f))
+                for (side in listOf(-1f, 1f)) for (i in 0..3) { val x = cx + side * k * (0.88f - i * 0.085f); poly(if (i % 2 == 0) CLOTH[0] else shade(CLOTH[0], 0.2f), x, by - k * 1.2f, x - side * k * 0.13f, by - k * 1.2f, x - side * k * 0.02f + side * i * k * 0.03f, by - k * 0.62f, x - side * k * 0.09f + side * i * k * 0.03f, by - k * 0.28f, x + side * i * k * 0.03f, by - k * 0.28f) }
+                poly(shade(CLOTH[0], 0.12f), cx - k * 1.02f, by - k * 1.16f, cx, by - k * 1.62f, cx + k * 1.02f, by - k * 1.16f)
+                for (i in 0..5) if (i % 2 == 0) poly(WALL, cx - k * 1.02f + i * k * 0.34f, by - k * 1.16f, cx, by - k * 1.62f, cx - k * 1.02f + (i + 1) * k * 0.34f, by - k * 1.16f)
+                for (i in 0..11) dot(cx - k * 0.935f + i * k * 0.17f, by - k * 1.15f, k * 0.085f, if (i % 2 == 0) CLOTH[0] else WALL)
+                for (i in 0..6) dot(cx - k * 0.75f + i * k * 0.25f, by - k * 0.25f, k * 0.035f, GLOW)
+                line(cx, by - k * 1.62f, cx, by - k * 1.84f, k * 0.03f, WOOD); poly(CLOTH[1], cx, by - k * 1.84f, cx + k * 0.24f, by - k * 1.77f, cx, by - k * 1.7f)
             }
             Look.DOME -> {
                 shadow(cx, by, k * 0.5f)
@@ -700,21 +720,30 @@ internal class Pen(val d: DrawScope, val s: Float, val t: Float, val land: Land)
                 roof(cx, by - k * 1.98f, k * 1.0f, k * 0.38f, roof)
             }
             Look.TENTS -> {
-                shadow(cx, by, k * 1.0f)
-                listOf(-0.55f to 0.95f, 0.5f to 0.8f).forEachIndexed { i, (dx, sz) ->
-                    val x = cx + k * dx; val h = k * 0.9f * sz; val w = k * 0.6f * sz
-                    poly(CLOTH[(i * 2 + 2) % CLOTH.size], x - w, by, x, by - h, x + w, by)
-                    poly(shade(CLOTH[(i * 2 + 2) % CLOTH.size]), x, by - h, x + w, by, x, by)
-                    poly(FRAME, x - w * 0.22f, by, x, by - h * 0.5f, x + w * 0.22f, by)
+                shadow(cx, by, k * 1.15f)
+                listOf(-0.6f to 1.05f, 0.56f to 0.86f).forEachIndexed { i, (dx, sz) ->
+                    val x = cx + k * dx; val h = k * 0.98f * sz; val w = k * 0.56f * sz; val c = CLOTH[(i * 2 + 2) % CLOTH.size]
+                    // Striped canvas, with a side that runs back into the shade.
+                    poly(shade(c, 0.35f), x, by - h, x + w * 0.5f, by - h * 1.04f, x + w * 1.45f, by - k * 0.1f, x + w, by)
+                    for (j in 0..5) poly(if (j % 2 == 0) c else light(WALL, 0.05f), x - w + j * w / 3f, by, x, by - h, x - w + (j + 1) * w / 3f, by)
+                    poly(FRAME, x - w * 0.24f, by, x, by - h * 0.62f, x + w * 0.24f, by); poly(light(c, 0.15f), x - w * 0.24f, by, x, by - h * 0.62f, x - w * 0.36f, by - h * 0.1f)
+                    line(x, by - h, x, by - h - k * 0.22f, k * 0.03f, WOOD); poly(CLOTH[(i + 1) % CLOTH.size], x, by - h - k * 0.22f, x + k * 0.2f, by - h - k * 0.16f, x, by - h - k * 0.1f)
+                    for (q in listOf(-1f, 1f)) line(x + q * w, by, x + q * w * 1.18f, by + k * 0.04f, k * 0.03f, WOOD)
                 }
-                line(cx - k * 0.12f, by + k * 0.06f, cx + k * 0.1f, by - k * 0.02f, k * 0.06f, WOOD); line(cx + k * 0.12f, by + k * 0.06f, cx - k * 0.1f, by - k * 0.02f, k * 0.06f, WOOD)
+                for (i in 0..6) { val a = i / 7f * 6.283f; oval(cx + cos(a) * k * 0.17f - k * 0.045f, by + k * 0.05f + sin(a) * k * 0.07f - k * 0.03f, k * 0.09f, k * 0.06f, shade(STONE, 0.15f)) }
+                line(cx - k * 0.11f, by + k * 0.07f, cx + k * 0.09f, by, k * 0.06f, WOOD); line(cx + k * 0.11f, by + k * 0.07f, cx - k * 0.09f, by, k * 0.06f, WOOD)
             }
             Look.RUINS -> {
-                shadow(cx, by, k * 0.9f)
-                poly(STONE, cx - k * 0.85f, by, cx - k * 0.85f, by - k * 0.9f, cx - k * 0.6f, by - k * 0.7f, cx - k * 0.45f, by - k * 0.95f, cx - k * 0.3f, by - k * 0.4f, cx - k * 0.3f, by)
-                poly(shade(STONE, 0.12f), cx, by, cx, by - k * 0.5f, cx + k * 0.3f, by - k * 0.72f, cx + k * 0.5f, by - k * 0.3f, cx + k * 0.82f, by - k * 0.45f, cx + k * 0.82f, by)
-                window(cx - k * 0.72f, by - k * 0.56f, k * 0.14f, k * 0.18f, false)
-                for (i in 0..5) dot(cx - k * 0.5f + i * k * 0.22f, by + k * (0.04f + (i % 2) * 0.05f), k * 0.06f, shade(STONE, 0.2f))
+                // What is left of a hall: a gable with an empty arch, broken columns, ivy.
+                shadow(cx, by, k * 1.05f)
+                face(down(STONE, by - k * 1.2f, by), cx - k * 0.95f, by, cx - k * 0.95f, by - k * 0.95f, cx - k * 0.82f, by - k * 1.0f, cx - k * 0.72f, by - k * 1.22f, cx - k * 0.52f, by - k * 1.1f, cx - k * 0.4f, by - k * 0.78f, cx - k * 0.22f, by - k * 0.7f, cx - k * 0.14f, by - k * 0.34f, cx - k * 0.14f, by)
+                poly(shade(STONE, 0.32f), cx - k * 0.14f, by, cx - k * 0.14f, by - k * 0.34f, cx, by - k * 0.28f, cx, by - k * 0.06f)
+                for (r in 0..4) for (i in 0..3) if ((r * 3 + i + site.seed) % 3 != 0) round(cx - k * (0.9f - i * 0.19f - (r % 2) * 0.06f), by - k * (0.17f + r * 0.17f), k * 0.15f, k * 0.08f, k * 0.02f, if ((r + i) % 2 == 0) shade(STONE, 0.13f) else light(STONE, 0.1f))
+                oval(cx - k * 0.68f, by - k * 0.82f, k * 0.28f, k * 0.3f, FRAME); rect(cx - k * 0.68f, by - k * 0.67f, k * 0.28f, k * 0.26f, FRAME)
+                listOf(0.18f to 0.72f, 0.5f to 0.4f, 0.84f to 0.95f).forEach { (dx, h) -> val x = cx + k * dx; face(across(STONE, x - k * 0.09f, x + k * 0.09f), x - k * 0.09f, by, x - k * 0.09f, by - k * h, x - k * 0.02f, by - k * (h + 0.09f), x + k * 0.04f, by - k * (h - 0.03f), x + k * 0.09f, by - k * (h + 0.04f), x + k * 0.09f, by); rect(x - k * 0.13f, by - k * 0.08f, k * 0.26f, k * 0.09f, shade(STONE, 0.12f)); line(x - k * 0.02f, by - k * 0.1f, x - k * 0.02f, by - k * (h - 0.04f), k * 0.014f, shade(STONE, 0.25f)) }
+                face(across(shade(STONE, 0.06f), cx + k * 0.24f, cx + k * 0.7f), cx + k * 0.24f, by + k * 0.14f, cx + k * 0.24f, by, cx + k * 0.7f, by + k * 0.05f, cx + k * 0.7f, by + k * 0.18f)
+                for (i in 0..12) dot(cx - k * (0.93f - (i % 4) * 0.045f), by - k * (0.04f + i * 0.07f), k * 0.055f, if (i % 2 == 0) land.leaf else land.leafLight)
+                for (i in 0..5) dot(cx - k * 0.5f + i * k * 0.22f, by + k * (0.05f + (i % 2) * 0.05f), k * 0.05f, shade(STONE, 0.2f))
             }
             Look.FIELD -> {
                 // Rows of grain or greens behind a fence, a stack of hay beside them.
@@ -734,16 +763,25 @@ internal class Pen(val d: DrawScope, val s: Float, val t: Float, val land: Land)
                 oval(cx + k * 0.48f, by - k * 0.22f, k * 0.4f, k * 0.28f, THATCH)
             }
             Look.CRATER -> {
-                oval(cx - k * 0.95f, by - k * 0.62f, k * 1.9f, k * 0.8f, shade(EARTH, 0.4f))
-                oval(cx - k * 0.7f, by - k * 0.5f, k * 1.4f, k * 0.52f, Color(0xFF4E7A45))
-                for (i in 0..3) poly(shade(STONE, 0.3f), cx - k * (0.9f - i * 0.55f), by + k * 0.1f, cx - k * (0.8f - i * 0.55f), by - k * 0.25f, cx - k * (0.68f - i * 0.55f), by + k * 0.1f)
+                // The rim is thrown-up earth, the bowl glows, crystals have grown out of it.
+                oval(cx - k * 1.08f, by - k * 0.72f, k * 2.16f, k * 0.98f, shade(EARTH, 0.22f)); oval(cx - k * 0.98f, by - k * 0.68f, k * 1.96f, k * 0.82f, light(EARTH, 0.05f))
+                oval(cx - k * 0.84f, by - k * 0.6f, k * 1.68f, k * 0.66f, shade(EARTH, 0.55f)); oval(cx - k * 0.66f, by - k * 0.46f, k * 1.32f, k * 0.48f, Color(0xFF3F7A45)); oval(cx - k * 0.42f, by - k * 0.38f, k * 0.84f, k * 0.3f, Color(0xFF8CF06A))
+                for ((dx, dy, h) in listOf(Triple(-0.5f, -0.22f, 0.5f), Triple(-0.28f, -0.3f, 0.75f), Triple(0.1f, -0.34f, 0.95f), Triple(0.36f, -0.24f, 0.6f), Triple(0.62f, -0.16f, 0.36f), Triple(-0.08f, -0.08f, 0.4f))) {
+                    val x = cx + k * dx; val y = by + k * dy; val w = k * h * 0.16f; val gem = Color(0xFF7FE0A0)
+                    poly(gem, x - w, y, x - w * 0.8f, y - k * h * 0.7f, x, y - k * h, x + w * 0.1f, y); poly(shade(gem, 0.32f), x + w * 0.1f, y, x, y - k * h, x + w, y - k * h * 0.66f, x + w, y); line(x - w * 0.5f, y - k * h * 0.12f, x - w * 0.45f, y - k * h * 0.66f, k * 0.02f, light(gem, 0.6f))
+                }
+                for (i in 0..7) { val a = i / 8f * 6.283f; dot(cx + cos(a) * k * 1.0f, by - k * 0.24f + sin(a) * k * 0.42f, k * (0.05f + (i % 3) * 0.02f), shade(STONE, 0.25f)) }
             }
             Look.BUNKER -> {
-                shadow(cx, by, k * 0.9f)
-                poly(CONCRETE, cx - k * 0.85f, by, cx - k * 0.65f, by - k * 0.6f, cx + k * 0.65f, by - k * 0.6f, cx + k * 0.85f, by)
-                poly(shade(CONCRETE), cx + k * 0.4f, by - k * 0.6f, cx + k * 0.65f, by - k * 0.6f, cx + k * 0.85f, by, cx + k * 0.55f, by)
-                rect(cx - k * 0.16f, by - k * 0.42f, k * 0.32f, k * 0.42f, FRAME); dot(cx + k * 0.07f, by - k * 0.2f, k * 0.035f, GLOW)
-                rect(cx - k * 0.5f, by - k * 0.82f, k * 0.1f, k * 0.24f, shade(CONCRETE, 0.3f))
+                // Concrete grown into the hill: a round steel door, a vent, a mast, warning stripes.
+                shadow(cx, by, k * 1.1f)
+                poly(shade(land.leaf, 0.05f), cx - k * 1.1f, by, cx - k * 0.95f, by - k * 0.42f, cx - k * 0.6f, by - k * 0.78f, cx, by - k * 0.92f, cx + k * 0.6f, by - k * 0.78f, cx + k * 0.95f, by - k * 0.42f, cx + k * 1.1f, by)
+                for (i in 0..8) dot(cx - k * 0.8f + i * k * 0.2f, by - k * (0.52f + sin(i / 8f * 3.14f) * 0.36f), k * 0.09f, if (i % 2 == 0) land.leafLight else land.leaf)
+                face(down(CONCRETE, by - k * 0.68f, by), cx - k * 0.78f, by, cx - k * 0.62f, by - k * 0.62f, cx + k * 0.62f, by - k * 0.62f, cx + k * 0.78f, by); rect(cx - k * 0.68f, by - k * 0.7f, k * 1.36f, k * 0.1f, light(CONCRETE, 0.12f)); line(cx - k * 0.68f, by - k * 0.6f, cx + k * 0.68f, by - k * 0.6f, k * 0.025f, shade(CONCRETE, 0.35f))
+                dot(cx, by - k * 0.27f, k * 0.31f, shade(CONCRETE, 0.4f)); dot(cx, by - k * 0.27f, k * 0.26f, Color(0xFF6F7F86)); dot(cx, by - k * 0.27f, k * 0.17f, Color(0xFF55646B)); for (i in 0..7) { val a = i / 8f * 6.283f; dot(cx + cos(a) * k * 0.215f, by - k * 0.27f + sin(a) * k * 0.215f, k * 0.022f, shade(CONCRETE, 0.5f)) }
+                for (i in 0..1) line(cx + (if (i == 0) -k * 0.1f else 0f), by - k * (if (i == 0) 0.27f else 0.37f), cx + (if (i == 0) k * 0.1f else 0f), by - k * (if (i == 0) 0.27f else 0.17f), k * 0.035f, light(CONCRETE, 0.2f))
+                for (side in listOf(-1f, 1f)) for (i in 0..3) rect(cx + side * k * 0.52f - k * 0.07f, by - k * (0.12f + i * 0.1f), k * 0.14f, k * 0.05f, if (i % 2 == 0) Color(0xFFE0B23C) else FRAME)
+                rect(cx - k * 0.46f, by - k * 1.02f, k * 0.12f, k * 0.32f, shade(CONCRETE, 0.25f)); oval(cx - k * 0.5f, by - k * 1.06f, k * 0.2f, k * 0.1f, shade(CONCRETE, 0.1f)); line(cx + k * 0.4f, by - k * 0.7f, cx + k * 0.4f, by - k * 1.4f, k * 0.025f, FRAME); line(cx + k * 0.28f, by - k * 1.25f, cx + k * 0.52f, by - k * 1.25f, k * 0.02f, FRAME); dot(cx + k * 0.4f, by - k * 1.4f, k * 0.035f, CLOTH[0]); dot(cx, by - k * 0.62f, k * 0.045f, GLOW)
             }
         }
         // Lantern light around anything with windows once it gets dark.
@@ -1195,6 +1233,9 @@ private fun DrawScope.paintLand(o: PictureOrder, full: Size, margin: Float) {
     if (t > 0.5f) drawRect(Brush.linearGradient(listOf(Color(0xFF9FC4FF).copy(alpha = 0.13f * t), Color.Transparent), from, Offset(full.width * 0.8f, full.height * 0.8f)), from, whole)
 }
 
+/** Homespun: what people wear who are not from the story. */
+private val FOLK_CLOTH = listOf(Color(0xFF8C7458), Color(0xFF6F7D5E), Color(0xFF7A6A80), Color(0xFF8A5F52), Color(0xFF5F7686), Color(0xFF9A8450))
+
 /**
  * A little figure: a cloak in the person's own colour, the portrait (or emoji, or first letter) as the head.
  * Animals lie low. The companion walking with a player is a smaller face at their side.
@@ -1211,18 +1252,26 @@ fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean
         else -> cs.tertiaryContainer
     }
     val own = remember(f.id) { Color.hsv(Math.floorMod(f.id.hashCode(), 360).toFloat(), 0.42f, 0.74f) }
-    val cloak = when (f.kind) { Figure.Kind.ME -> cs.primary; Figure.Kind.FOLK -> Color(0xFF8C8172); else -> own }
+    val cloak = when (f.kind) { Figure.Kind.ME -> cs.primary; Figure.Kind.FOLK -> FOLK_CLOTH[Math.floorMod(f.id.hashCode(), FOLK_CLOTH.size)]; else -> own }
     Box(modifier.size(head * 1.2f, head * 1.62f).semantics(mergeDescendants = true) { contentDescription = f.name + if (f.about.isNotBlank()) " · " + f.about else "" }.drawBehind {
         val hd = head.toPx(); val cx = size.width / 2; val foot = size.height
         drawOval(Color.Black.copy(alpha = 0.2f), Offset(cx - hd * 0.42f, foot - hd * 0.16f), Size(hd * 0.84f, hd * 0.18f))
+        val dark = lerp(cloak, Color.Black, 0.36f); val bright = lerp(cloak, Color.White, 0.22f); val gold = Color(0xFFE3BE6A)
         if (f.pet) {
-            drawOval(cloak, Offset(cx - hd * 0.46f, hd * 0.84f), Size(hd * 0.92f, hd * 0.66f))
-            drawCircle(cloak, hd * 0.12f, Offset(cx + hd * 0.5f, hd * 1.0f))   // a tail
+            drawPath(Path().apply { moveTo(cx + hd * 0.36f, hd * 1.24f); quadraticTo(cx + hd * 0.78f, hd * 1.2f, cx + hd * 0.56f, hd * 0.8f) }, dark, style = Stroke(hd * 0.13f, cap = StrokeCap.Round))
+            for (dx in listOf(-0.3f, 0.12f)) drawOval(dark, Offset(cx + hd * dx, hd * 1.38f), Size(hd * 0.22f, hd * 0.16f))
+            drawOval(Brush.verticalGradient(listOf(bright, cloak, dark), hd * 0.84f, hd * 1.5f), Offset(cx - hd * 0.46f, hd * 0.84f), Size(hd * 0.92f, hd * 0.64f))
         } else {
-            val hem = foot - hd * 0.1f
-            drawPath(Path().apply { moveTo(cx - hd * 0.24f, hd * 0.8f); lineTo(cx + hd * 0.24f, hd * 0.8f); lineTo(cx + hd * 0.42f, hem); lineTo(cx - hd * 0.42f, hem); close() }, cloak)
-            drawPath(Path().apply { moveTo(cx + hd * 0.06f, hd * 0.8f); lineTo(cx + hd * 0.24f, hd * 0.8f); lineTo(cx + hd * 0.42f, hem); lineTo(cx + hd * 0.12f, hem); close() }, Color.Black.copy(alpha = 0.16f))
-            drawOval(Color(0xFF3A2E26), Offset(cx - hd * 0.3f, hem - hd * 0.04f), Size(hd * 0.24f, hd * 0.1f)); drawOval(Color(0xFF3A2E26), Offset(cx + hd * 0.06f, hem - hd * 0.04f), Size(hd * 0.24f, hd * 0.1f))
+            // A cloak that falls in folds, sleeves, a hood laid back round the neck, a hem and a clasp in gold.
+            val hem = foot - hd * 0.1f; val top = hd * 0.78f
+            for (dx in listOf(-0.3f, 0.06f)) drawOval(Color(0xFF3A2E26), Offset(cx + hd * dx, hem - hd * 0.05f), Size(hd * 0.24f, hd * 0.12f))
+            for (side in listOf(-1f, 1f)) { drawLine(if (side < 0) cloak else dark, Offset(cx + side * hd * 0.25f, top + hd * 0.16f), Offset(cx + side * hd * 0.4f, hem - hd * 0.24f), hd * 0.17f, StrokeCap.Round); drawCircle(Color(0xFFE8C3A0), hd * 0.06f, Offset(cx + side * hd * 0.42f, hem - hd * 0.18f)) }
+            val robe = Path().apply { moveTo(cx - hd * 0.26f, top); lineTo(cx + hd * 0.26f, top); quadraticTo(cx + hd * 0.34f, hem - hd * 0.3f, cx + hd * 0.42f, hem - hd * 0.02f); quadraticTo(cx, hem + hd * 0.08f, cx - hd * 0.42f, hem - hd * 0.02f); quadraticTo(cx - hd * 0.34f, hem - hd * 0.3f, cx - hd * 0.26f, top); close() }
+            drawPath(robe, Brush.horizontalGradient(listOf(cloak, bright, cloak, dark), cx - hd * 0.42f, cx + hd * 0.42f))
+            drawPath(Path().apply { moveTo(cx - hd * 0.05f, top); lineTo(cx + hd * 0.05f, top); lineTo(cx + hd * 0.11f, hem + hd * 0.02f); lineTo(cx - hd * 0.11f, hem + hd * 0.02f); close() }, dark.copy(alpha = 0.55f))
+            drawPath(Path().apply { moveTo(cx - hd * 0.405f, hem - hd * 0.07f); quadraticTo(cx, hem + hd * 0.03f, cx + hd * 0.405f, hem - hd * 0.07f) }, if (f.kind == Figure.Kind.FOLK) bright else gold, style = Stroke(hd * 0.045f))
+            drawOval(dark, Offset(cx - hd * 0.36f, top - hd * 0.02f), Size(hd * 0.72f, hd * 0.3f)); drawOval(cloak, Offset(cx - hd * 0.32f, top - hd * 0.02f), Size(hd * 0.64f, hd * 0.22f))
+            drawCircle(gold, hd * 0.05f, Offset(cx, top + hd * 0.25f))
         }
     }) {
         Box(Modifier.align(Alignment.TopCenter).size(head).clip(CircleShape).background(fill).border(if (me || picked) 2.5.dp else 1.5.dp, ring, CircleShape)

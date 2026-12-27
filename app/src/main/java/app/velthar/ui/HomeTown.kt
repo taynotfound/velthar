@@ -168,7 +168,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
             PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y), Modifier.fillMaxSize(), jump,
                 top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), mapId, picked, framed = false, scale = 1.3f, walker = walker, longest = 1.1f,   // this town is also the menu: never a long way
-                   
+
                     onSite = { s ->
                         when (s.id) {
                             HomeTown.LOT -> sheet = "build"

@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
+import app.velthar.data.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -920,7 +921,7 @@ fun RoomScene(
         val head = if (maxHeight < 190.dp) 30.dp else 42.dp
         val me = if (walk) figures.firstOrNull { it.kind == Figure.Kind.ME } else null
         val others = if (me == null) figures else figures.filter { it !== me }
-        val shown = others.take(((maxWidth - (if (me == null) 40.dp else 125.dp)) / (head * 1.45f)).toInt().coerceIn(1, 6))
+        val shown = others.take(((maxWidth - (if (me == null) 24.dp else 100.dp)) / (head * 1.45f)).toInt().coerceIn(1, 6))
         val scope = rememberCoroutineScope()
         val density = LocalDensity.current
         val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
@@ -943,8 +944,9 @@ fun RoomScene(
                         style = MaterialTheme.typography.labelSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (others.size > shown.size) Text("+${others.size - shown.size}", Modifier.clip(RoundedCornerShape(8.dp)).background(cs.surface).padding(horizontal = 6.dp), style = MaterialTheme.typography.labelMedium)
         }
+        if (others.size > shown.size) Text(tr("+${others.size - shown.size} weitere", "+${others.size - shown.size} more"), Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelMedium, color = OnImage)
         if (me != null) {
             Box(Modifier.fillMaxSize().onGloballyPositioned { spots["#"] = it.boundsInRoot().left })
             Figurine(me, head, Modifier.zIndex(if (at.value.y < 0.93f) 0.5f else 2f).offset { IntOffset((at.value.x * wide - (head * 0.6f).toPx()).toInt(), (at.value.y * high - (head * 1.62f).toPx()).toInt()) }.graphicsLayer {

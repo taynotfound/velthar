@@ -2233,7 +2233,7 @@ ${Prompts.contentRules(profile.filters)}
                     npcs = s.state.npcs.entries.toList().takeLast(12).associate { it.toPair() },
                     factions = s.state.factions.entries.toList().takeLast(6).associate { it.toPair() },
                 )) +
-                    " | FÄHIGKEITEN: " + Skills.summary(profile.skills) +
+                    " | BÖRSE: ${stateNow.gold} Gold | FÄHIGKEITEN: " + Skills.summary(profile.skills) +
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +

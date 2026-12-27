@@ -77,16 +77,17 @@ object StickerPacks {
 
     /** Saves [stickers] as PNG (every gallery shows those) in Pictures/Velthar; returns how many arrived. */
     fun toGallery(ctx: Context, pack: StickerPack, stickers: List<Sticker> = pack.stickers): Int = stickers.count { s ->
-        runCatching {
-            val b = BitmapFactory.decodeFile(file(ctx, pack.id, s.file).path) ?: error("no picture"); val name = "${pack.id}-${s.file.substringBefore('.')}.png"
-            if (Build.VERSION.SDK_INT >= 29) {
-                val r = ctx.contentResolver; val at = r.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply { put(MediaStore.Images.Media.DISPLAY_NAME, name); put(MediaStore.Images.Media.MIME_TYPE, "image/png"); put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Velthar"); put(MediaStore.Images.Media.IS_PENDING, 1) }) ?: error("no gallery")
-                try { (r.openOutputStream(at) ?: error("no file")).use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) }; r.update(at, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) } catch (e: Exception) { r.delete(at, null, null); throw e }
-            } else {
-                @Suppress("DEPRECATION") val f = File(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Velthar").apply { mkdirs() }, name); f.outputStream().use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) }; MediaScannerConnection.scanFile(ctx, arrayOf(f.path), arrayOf("image/png"), null)
-            }
-        }.isSuccess
+        BitmapFactory.decodeFile(file(ctx, pack.id, s.file).path)?.let { picture(ctx, it, "${pack.id}-${s.file.substringBefore('.')}.png") } == true
     }
+    /** One PNG into Pictures/Velthar. */
+    fun picture(ctx: Context, b: Bitmap, name: String): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val r = ctx.contentResolver; val at = r.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply { put(MediaStore.Images.Media.DISPLAY_NAME, name); put(MediaStore.Images.Media.MIME_TYPE, "image/png"); put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Velthar"); put(MediaStore.Images.Media.IS_PENDING, 1) }) ?: error("no gallery")
+            try { (r.openOutputStream(at) ?: error("no file")).use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) }; r.update(at, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) } catch (e: Exception) { r.delete(at, null, null); throw e }
+        } else {
+            @Suppress("DEPRECATION") val f = File(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Velthar").apply { mkdirs() }, name); f.outputStream().use { check(b.compress(Bitmap.CompressFormat.PNG, 100, it)) }; MediaScannerConnection.scanFile(ctx, arrayOf(f.path), arrayOf("image/png"), null)
+        }
+    }.isSuccess
 
     private fun installed(ctx: Context, vararg names: String) = names.firstOrNull { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess }
     /** "Add this pack?" in WhatsApp; must be started for a result, WhatsApp checks who asks. Null: not installed. */

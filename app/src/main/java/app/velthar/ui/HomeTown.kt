@@ -176,7 +176,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     else -> go(Screen.Inside(mapId, s.id))
                 }
             }
-            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, mapId, walker, null, Modifier.fillMaxSize(), app.velthar.ui.street.Skin.of(p.skin), vm.data.settings.sfx, onSite) { f -> go(Screen.Chat(f.id)) }
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, mapId, walker, null, Modifier.fillMaxSize(), app.velthar.ui.street.Skin.of(p.skin), vm.data.settings.sfx, onSite, town.map.name) { f -> go(Screen.Chat(f.id)) }
             else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y - 84f / Build.H),   // a little lower, so the library doesn't start out under the header
                 Modifier.fillMaxSize(), jump,
                 top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp, walker = walker) {

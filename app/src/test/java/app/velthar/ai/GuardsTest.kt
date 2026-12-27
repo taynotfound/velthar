@@ -41,6 +41,14 @@ class GuardsTest {
         assertEquals("Na?", p.text)
     }
 
+    @Test fun payingCostsWhatItCosts() {
+        for ((said, left) in listOf("14" to 14, "\"14 Gold\"" to 14, "\"-1 Kupfermünze\"" to 19, "-3" to 17, "\"+5\"" to 25, "\"1.200 Gold\"" to 1200, "\"leer\"" to 20, "null" to 20, "\"-99\"" to 0))
+            assertEquals(said, left, OutputParser.parse("Du zahlst.\n<state>{\"gold\": $said}</state>", GameState(gold = 20)).state!!.gold)
+    }
+    @Test fun oneOddFieldDoesNotCostTheState() {
+        val p = OutputParser.parse("Weiter.\n<state>{\"npcs\": {\"Mara\": [\"Wirtin\", \"will Ruhe\"], \"Odo\": {\"rolle\": \"Wache\"}}, \"rep\": {\"Dorf\": \"+5\"}, \"location\": \"Hof\", \"xp\": {\"Reden\": {}}}</state>", GameState())
+        assertEquals("Hof", p.state!!.location); assertEquals("Wirtin, will Ruhe", p.state!!.npcs["Mara"]); assertEquals("Wache", p.state!!.npcs["Odo"]); assertEquals(5, p.rep["Dorf"])
+    }
     @Test fun goldNeverNegativeAndThreadsKept() {
         val p = OutputParser.parse("Der Wirt lacht.\n<state>{\"gold\": -80, \"threads\": [\"Wem gehört der Ring?\"]}</state>", GameState(gold = 20))
         assertEquals(0, p.state!!.gold)

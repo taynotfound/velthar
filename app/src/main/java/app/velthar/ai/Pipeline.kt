@@ -77,6 +77,14 @@ data class Parsed(
 )
 
 object OutputParser {
+    /** The words of a field, also where a model sends a list or an object instead: one odd field must not cost the whole state. */
+    private fun JsonElement.words(): String? = when (this) { is JsonPrimitive -> contentOrNull; is JsonArray -> mapNotNull { it.words() }.joinToString(", "); is JsonObject -> values.mapNotNull { it.words() }.joinToString(" · ") }
+    /** "14" and "14 Gold" are the new total; "-3" and "+5 Gold" are what changed. */
+    internal fun purse(said: String?, had: Int): Int {
+        val m = Regex("([+\\-−–]?)\\s*(\\d{1,3}(?:[.,]\\d{3})+(?!\\d)|\\d+)").find(said ?: return had) ?: return had
+        val n = m.groupValues[2].filter { it.isDigit() }.toLongOrNull() ?: return had
+        return (when (m.groupValues[1]) { "" -> n; "+" -> had + n; else -> had - n }).coerceIn(0, 1_000_000_000).toInt()
+    }
     /** `{"title":…, "mood":…, "tempo":…, "minor":…, "motif":[…], "lyrics":…}` – lenient: anything missing is filled in. */
     fun songOf(body: String): app.velthar.data.Song? = runCatching {
         val o = json.parseToJsonElement(body.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()).jsonObject
@@ -219,37 +227,37 @@ object OutputParser {
             try {
                 val o = json.parseToJsonElement(body.trim()).jsonObject
                 val base = previous ?: GameState()
-                fun str(k: String, d: String) = o[k]?.jsonPrimitive?.contentOrNull ?: d
-                fun list(k: String, d: List<String>) = (o[k] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: d
+                fun str(k: String, d: String) = o[k]?.words() ?: d
+                fun list(k: String, d: List<String>) = (o[k] as? JsonArray)?.mapNotNull { it.words() } ?: d
                 state = base.copy(
                     location = str("location", base.location),
                     time = str("time", base.time),
                     weather = str("weather", base.weather),
                     health = str("health", base.health),
-                    gold = (o["gold"]?.jsonPrimitive?.intOrNull ?: base.gold).coerceAtLeast(0),   // debts are obligations, not negative gold
-                    inventory = (o["inventory"] as? JsonArray)?.let { a -> Items.cleanList(a.mapNotNull { it.jsonPrimitive.contentOrNull }) } ?: base.inventory,
-                    relations = (o["relations"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content } ?: base.relations,
+                    gold = purse(o["gold"]?.words(), base.gold),   // debts are obligations, not negative gold
+                    inventory = (o["inventory"] as? JsonArray)?.let { a -> Items.cleanList(a.mapNotNull { it.words() }) } ?: base.inventory,
+                    relations = (o["relations"] as? JsonObject)?.mapValues { it.value.words().orEmpty() } ?: base.relations,
                     quests = list("quests", base.quests),
                     knowledge = list("knowledge", base.knowledge),
                     obligations = list("obligations", base.obligations),
                     conflict = str("conflict", base.conflict),
                     threads = list("threads", base.threads).take(6),
-                    act = o["act"]?.jsonPrimitive?.intOrNull?.coerceIn(1, 3) ?: base.act,
+                    act = o["act"]?.words()?.toIntOrNull()?.coerceIn(1, 3) ?: base.act,
                     beat = str("beat", base.beat),
                     // NPCs and factions are merged: the model only sends new or changed entries.
-                    npcs = base.npcs + ((o["npcs"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
-                    factions = base.factions + ((o["factions"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty()),
+                    npcs = base.npcs + ((o["npcs"] as? JsonObject)?.mapValues { it.value.words().orEmpty() }.orEmpty()),
+                    factions = base.factions + ((o["factions"] as? JsonObject)?.mapValues { it.value.words().orEmpty() }.orEmpty()),
                     reputation = base.reputation + ((o["rep"] as? JsonObject)?.mapNotNull { (n, v) ->
-                        v.jsonPrimitive.intOrNull?.let { d -> n to ((base.reputation[n] ?: 0) + d.coerceIn(-25, 25)).coerceIn(-100, 100) }
+                        v.words()?.toIntOrNull()?.let { d -> n to ((base.reputation[n] ?: 0) + d.coerceIn(-25, 25)).coerceIn(-100, 100) }
                     }?.toMap().orEmpty()),
                 )
-                (o["rep"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.intOrNull?.let { rep[n] = it.coerceIn(-25, 25) } }
-                (o["bond"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.intOrNull?.let { bond[n] = it.coerceIn(-3, 3) } }
-                (o["milestones"] as? JsonObject)?.forEach { (n, v) -> v.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let { storyMilestones[n] = it } }
+                (o["rep"] as? JsonObject)?.forEach { (n, v) -> v.words()?.toIntOrNull()?.let { rep[n] = it.coerceIn(-25, 25) } }
+                (o["bond"] as? JsonObject)?.forEach { (n, v) -> v.words()?.toIntOrNull()?.let { bond[n] = it.coerceIn(-3, 3) } }
+                (o["milestones"] as? JsonObject)?.forEach { (n, v) -> v.words()?.takeIf { it.isNotBlank() }?.let { storyMilestones[n] = it } }
                 (o["companions"] as? JsonObject)?.forEach { (name, v) ->
-                    (v as? JsonArray)?.let { arr -> companionItems[name] = Items.cleanList(arr.mapNotNull { it.jsonPrimitive.contentOrNull }) }
+                    (v as? JsonArray)?.let { arr -> companionItems[name] = Items.cleanList(arr.mapNotNull { it.words() }) }
                 }
-                (o["xp"] as? JsonObject)?.forEach { (k, v) -> v.jsonPrimitive.intOrNull?.let { xp[k] = it.coerceIn(0, 2) } }
+                (o["xp"] as? JsonObject)?.forEach { (k, v) -> v.words()?.toIntOrNull()?.let { xp[k] = it.coerceIn(0, 2) } }
             } catch (_: Exception) { }
         }
         s = s.replace(Regex("<state>.*?</state>", RegexOption.DOT_MATCHES_ALL), "")

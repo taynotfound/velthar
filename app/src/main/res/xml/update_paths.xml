@@ -3,5 +3,6 @@
 <paths>
     <external-files-path name="updates" path="Download/" />
     <cache-path name="songs" path="songs/" />
+    <cache-path name="photos" path="photos/" />
     <files-path name="stickers" path="stickers/" />
 </paths>

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -68,7 +69,7 @@ internal var streetStandIn: (@Composable (Ground, Frame?) -> Unit)? = null
 @Composable
 internal fun StreetScreen(
     sites: List<Site>, roads: List<Pair<Offset, Offset>>, figures: List<Figure>, world: String, walker: Walker, walls: Rect?, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false,
-    onSite: (Site) -> Unit, onFigure: (Figure) -> Unit,
+    onSite: (Site) -> Unit, place: String = "Velthar", onFigure: (Figure) -> Unit,
 ) {
     // A new house or a light that goes on means a new town; people alone do not.
     val street by produceState<Street?>(null, sites, roads, world) {
@@ -78,23 +79,24 @@ internal fun StreetScreen(
             else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
         }
     }
-    ThirdPerson(street, sites, figures, walker, modifier, skin, null, sound, onSite, onFigure)
+    ThirdPerson(street, sites, figures, walker, modifier, skin, null, sound, place, onSite, onFigure)
 }
 
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
-internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false) {
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, place: String = "Velthar") {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things, feast) {
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards"), feast); Street(r).also { s -> s.climate = Climate.of(world, System.currentTimeMillis())
             if (was == null) s.enter((r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
-    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
+    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)
 }
 
 @Composable
-private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit) {
+private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, place: String, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit) {
+    var photo by remember { mutableStateOf(photoAtOnce) }
     val look by rememberUpdatedState(skin)
     val cs = MaterialTheme.colorScheme
     val night = rememberUpdatedState(rememberNight())
@@ -107,7 +109,8 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
     var drawn by remember { mutableIntStateOf(0) }           // only for the stand-in
     val renderer = remember { StreetRenderer { broken = true } }
     if (!paintInline) LaunchedEffect(Unit) { withContext(Dispatchers.Default) { repeat(PersonMesh.COUNT) { PersonMesh.of(it) } } }      // so that nobody new makes a picture late
-    BoxWithConstraints(modifier.background(Color(0xFF101626))) {
+    // While a picture is taken, the scene lies above everything the screen puts over it.
+    BoxWithConstraints(modifier.zIndex(if (photo) 9f else 0f).background(Color(0xFF101626))) {
         val density = LocalDensity.current; val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
         val s = street
         LaunchedEffect(s, figures) { s?.populate(figures) }
@@ -141,7 +144,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             }
         })
         val byId = remember(figures) { figures.associateBy { it.id } }; val places = remember(sites) { sites.associateBy { "@" + it.id } }
-        tags.sortedByDescending { it.far }.forEach { t -> key(t.id) {
+        if (!photo) tags.sortedByDescending { it.far }.forEach { t -> key(t.id) {
             val f = byId[t.id]; val site = places[t.id]
             Column(Modifier.zIndex(if (f?.place == WITH_ME) 1f else 0f).offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { translationX = -size.width / 2; translationY = -size.height; alpha = t.alpha; val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
                 .clip(RoundedCornerShape(12.dp)).clickable { f?.let(onFigure); site?.let(onSite) }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -159,9 +162,13 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             Text(if (broken) tr("Dieses Handy kann die Straßenansicht leider nicht zeichnen. Der Kartenknopf oben rechts bringt dich zurück.", "This phone can't draw the street view. The map button at the top right takes you back.")
                 else tr("Die Stadt wird aufgebaut …", "Building the town …"), Modifier.padding(top = Gap.m), color = OnImage, style = MaterialTheme.typography.bodyMedium)
         }
+        if (photo && s != null && !broken) { LaunchedEffect(Unit) { walker.stick = Offset.Zero }
+            PhotoControls(s, place, { got -> val done = { b: android.graphics.Bitmap -> android.os.Handler(android.os.Looper.getMainLooper()).post { got(b) }; Unit }; renderer.shot = done; view?.requestRender() }) { photo = false }
+            return@BoxWithConstraints }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.34f)))))
         WalkStick(walker, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = 28.dp))
         Column(Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = 32.dp).widthIn(max = 210.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+            if (s != null && !broken) FilledTonalIconButton({ photo = true }, Modifier.size(48.dp)) { Icon(Icons.Default.PhotoCamera, tr("Foto machen", "Take a picture")) }
             talk?.let { f -> FilledTonalButton({ walker.stick = Offset.Zero; onFigure(f) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             door?.let { d -> Button({ walker.stick = Offset.Zero; onSite(d) }, Modifier.heightIn(min = 52.dp)) { Icon(if (d.id == RoomTown.EXIT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }
@@ -210,6 +217,8 @@ private class Smooth : GLSurfaceView.EGLConfigChooser {
  */
 internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Renderer {
     @Volatile var town: Ground? = null
+    /** Gets the next finished picture, once. */
+    @Volatile var shot: ((android.graphics.Bitmap) -> Unit)? = null
     @Volatile var frame: Frame? = null
     private class Shape(val vao: Int, val buffer: Int, val count: Int)
     private class Program(val id: Int) { val at = HashMap<String, Int>() }
@@ -298,6 +307,8 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA); GLES30.glDepthMask(false); val sprite = programs["sprite"]!!; use(sprite, f); set(sprite, "uHdr", light); GLES30.glColorMask(true, true, true, false); draw(4); GLES30.glColorMask(true, true, true, true); GLES30.glDepthMask(true); GLES30.glDisable(GLES30.GL_BLEND)
         if (rich) finish(f)
         GLES30.glBindVertexArray(0)
+        shot?.let { give -> shot = null; into(null); GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 4); val px = java.nio.IntBuffer.allocate(w * h); GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, px)
+            give(picture(px.array(), w, h)) }
     }
     /** From light to picture. */
     private fun finish(f: Frame) {
@@ -343,3 +354,8 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
     }
     private companion object { const val SIZE = 2048; val DIRECT = setOf("shadow", "town", "sky", "sprite", "bake"); val UNITS = mapOf("uShadow" to 0, "uSkinA" to 1, "uSkinB" to 2, "uMirror" to 3, "uTex" to 4, "uAir" to 5, "uGlow" to 6, "uDepth" to 7); val ONE = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f); val STILL = FloatArray(4); val WHITE = floatArrayOf(1f, 1f, 1f) }
 }
+
+/** What the graphics chip hands over (bottom row first, red and blue the other way round, any alpha) as a picture. */
+internal fun picture(px: IntArray, w: Int, h: Int): android.graphics.Bitmap { val out = IntArray(w * h)
+    for (y in 0 until h) for (x in 0 until w) { val c = px[(h - 1 - y) * w + x]; out[y * w + x] = (0xFF shl 24) or (c and 0xFF shl 16) or (c and 0xFF00) or (c shr 16 and 0xFF) }
+    return android.graphics.Bitmap.createBitmap(out, w, h, android.graphics.Bitmap.Config.ARGB_8888) }

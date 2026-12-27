@@ -69,6 +69,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Lebensbuch:** Ein Begleiter führt auf Wunsch Buch über deinen echten Alltag. Du erzählst in Stichpunkten, fotografierst Kassenbons und bestätigst jeden Eintrag. Daraus werden ein Haushaltsbuch, eine Karte deiner Menschen und ein Kapitel über deinen Monat. Das Buch liegt nur auf deinem Handy; zum Lesen gehen Stichpunkte, Bonfotos und Monatszahlen an die KI.
 - **Trainingstagebuch:** Ein sanfter Plan im Lebensbuch, der fragt, wie es war, und aus den Antworten lernt. Was wehtut, wird geschont; das erfährt die KI nicht.
 - **Feste:** Jeder Ort mit einem Platz feiert einmal pro Woche, mit Girlanden, Musik, nachts Feuerwerk und einem Gerücht, aus dem ein Textabenteuer wird.
+- **Fotomodus**: Mit deinem Begleiter in der 3D-Welt posieren und das Bild als Karte mit Ort und Datum behalten.
 - **Sticker:** Zufällige Sticker-Pakete mit deinen Begleitern, Eulen, Katzen, Drachen und Würfeln, auf dem Handy gezeichnet. Auf Wunsch wandert jeder Wurf von selbst in die Galerie oder öffnet sich gleich in WhatsApp oder Telegram. Was du erlebst – Stufen, Serien, neue Freundschaften, besuchte Orte – wird von selbst zum Sticker mit Datum in deinem Album.
 - **Herumlaufen:** Deine Figur geht durch Stadt und Räume, zu Häusern und zu Leuten. Über jeder Story siehst du Ort, Uhrzeit und Wetter als gemalte Szene; auf Wunsch entstehen Bilder besonderer Momente von selbst.
 - **Quests bleiben stabil:** bestehende Ziele werden wortgleich übernommen, nicht jede Runde neu formuliert.

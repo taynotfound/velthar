@@ -118,6 +118,13 @@ class ScreenshotTest {
     /** Places under the open sky, from behind your shoulder. */
     @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
     @Test fun gateStreet() = street("89_gate_street", 0.45f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "gate", {}, {}) }
+    private fun photo(shot: () -> Unit) { app.velthar.ui.street.photoAtOnce = true; try { shot() } finally { app.velthar.ui.street.photoAtOnce = false } }
+    @Test fun photoMode() = photo { feast(app.velthar.game.Feast.LIGHTS) { street("97_photo", 1f, { duo(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "square", {}, {}) } } }
+    @Test fun aPostcard() { val ctx = ApplicationProvider.getApplicationContext<android.app.Application>(); val raw = app.velthar.ui.street.picture(intArrayOf(0x000000FF, 0x0000FF00, 0x00FF0000, 0x11223344), 2, 2)
+        assertEquals(0xFF0000FF.toInt(), raw.getPixel(0, 0)); assertEquals(0xFF443322.toInt(), raw.getPixel(1, 0)); assertEquals(0xFFFF0000.toInt(), raw.getPixel(0, 1)); assertEquals(0xFF00FF00.toInt(), raw.getPixel(1, 1))
+        val shot = System.getenv("VELTHAR_STREET")?.let { java.io.File(it, "97_photo.png") }?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } ?: android.graphics.Bitmap.createBitmap(540, 1169, android.graphics.Bitmap.Config.ARGB_8888)
+        val card = app.velthar.ui.street.Postcard.frame(ctx, shot, "Schwanenbühl", "27. Dezember 2026"); assertTrue(card.width > shot.width && card.height > shot.height); java.io.File("build/outputs/roborazzi/98_postcard.png").apply { parentFile?.mkdirs() }.outputStream().use { card.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+
     /** A feast in the village: the square from above, in the streets, close up by day and by night. */
     private fun feast(f: app.velthar.game.Feast, shot: () -> Unit) { app.velthar.game.Feast.forced = f; try { shot() } finally { app.velthar.game.Feast.forced = null } }
     @Test fun feastMap() = feast(app.velthar.game.Feast.HARVEST) { lit(0f) { screen("93_feast_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } } }

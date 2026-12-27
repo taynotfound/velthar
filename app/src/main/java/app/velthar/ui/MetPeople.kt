@@ -16,12 +16,12 @@ import app.velthar.game.Met
 
 /** The people the narrator brought in: each of them can stay in touch, and then you write to them like to anyone else. */
 @Composable
-internal fun MetPeople(vm: AppViewModel, s: Story, most: Int, talk: (String) -> Unit, modifier: Modifier = Modifier) {
-    val people = remember(s.state.npcs, s.companionIds, vm.profile.characters) { Met.people(s, vm.profile).take(most) }
+internal fun MetPeople(vm: AppViewModel, s: Story, most: Int, talk: (String) -> Unit, modifier: Modifier = Modifier, me: String? = null, title: Boolean = true) {
+    val people = remember(s.state.npcs, s.companionIds, vm.profile.characters) { Met.people(s, vm.profile).let { if (me != null) it.reversed() else it }.take(most) }
     if (people.isEmpty()) return
     val kept = Met.kept(s, vm.profile); val cs = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
-        Text(tr("Wen du getroffen hast", "Who you met"), style = MaterialTheme.typography.labelLarge)
+        if (title) Text(tr("Wen du getroffen hast", "Who you met"), style = MaterialTheme.typography.labelLarge)
         people.forEach { (name, _) -> val about = Met.about(s, name); val c = kept[name]; val asked = vm.isWaiting(Met.key(s.id, name))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (c != null) CharacterAvatar(c, 40.dp) else Avatar("${s.id}:$name", "", name, 40.dp)
@@ -31,7 +31,7 @@ internal fun MetPeople(vm: AppViewModel, s: Story, most: Int, talk: (String) -> 
                 }
                 if (c != null) FilledTonalButton({ talk(c.id) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Schreiben", "Write")) }
                 else if (asked) CircularProgressIndicator(Modifier.padding(horizontal = 20.dp).size(22.dp), strokeWidth = 2.dp, color = cs.primary)
-                else FilledTonalIconButton({ vm.keepInTouch(s.id, name) }) { Icon(Icons.Default.PersonAdd, tr("Mit $name in Kontakt bleiben", "Stay in touch with $name")) }
+                else FilledTonalIconButton({ if (me != null) vm.keepInTouch(s, name, me) else vm.keepInTouch(s.id, name) }) { Icon(Icons.Default.PersonAdd, tr("Mit $name in Kontakt bleiben", "Stay in touch with $name")) }
             }
         }
         if (people.any { it.first !in kept }) Text(tr("Tippe auf das Zeichen, und ihr bleibt in Kontakt: Wer dich aus dem Abenteuer kennt, schreibt dir danach. Kostet eine Nachricht.", "Tap the sign to stay in touch: whoever knows you from the adventure writes to you afterwards. Costs one message."),

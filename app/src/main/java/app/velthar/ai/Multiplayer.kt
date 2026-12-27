@@ -136,6 +136,16 @@ object Multiplayer {
     fun heroOf(line: String): Pair<String, String?> { val at = line.indexOf(ALONG.trimStart().let { if (line.startsWith(it)) it else ALONG }); return if (at < 0) line.trim() to null else line.substring(0, at).trim() to line.substringAfter("⁂").trim().ifBlank { null } }
     private fun plays(line: String): String { val (hero, along) = heroOf(line); return listOfNotNull(hero.ifBlank { null }?.let { "plays: $it" }, along?.let { "brings a companion whom you, the narrator, speak and act for: $it" }).joinToString("; ").let { if (it.isEmpty()) "" else " ($it)" } }
 
+    /** Who of the narrator's people is there to stay in touch with: one line each, "Name: who they are". */
+    fun folkSystem(room: Room, english: Boolean): String = "Below is a shared text adventure. List the side characters the narrator brought in and who spoke or acted, at most six, the most important first. " +
+        "Leave out the players and those they brought along (${ours(room).joinToString(", ")}), children and teenagers, crowds, animals without a name, and the dead. One per line as \"Name: who they are and what stood out, at most 14 words\". Use the exact name the story uses. " +
+        "Nothing else; if there is nobody, answer NONE. Write in ${if (english) "English" else "German"}."
+    private fun ours(room: Room) = room.members.flatMap { m -> val (hero, along) = heroOf(room.heroes[m.handle].orEmpty()); listOfNotNull(m.name, m.handle, hero.substringBefore(',').trim().ifBlank { null }, along?.substringBefore(',')?.trim()) }.distinct()
+    /** Only people the story really names, never a player or somebody they brought. */
+    fun folk(raw: String, room: Room, msgs: List<Msg>): Map<String, String> { val told = told(msgs).filter { it.role == "narrator" }.joinToString("\n") { it.text }; val met = app.velthar.game.Met; val us = ours(room)
+        return raw.lines().mapNotNull { l -> val line = l.trim().replace(Regex("^(?:[-*•–]|\\d+[.)])\\s*"), "").replace("*", ""); val name = line.substringBefore(':', "").trim().trim('"', '„', '“', '”'); val about = line.substringAfter(':', "").trim().take(160)
+            if (name.length !in 2..40 || about.isEmpty() || !met.named(told, name) || us.any { u -> u.equals(name, true) || u.substringBefore(' ').equals(name.substringBefore(' '), true) }) null else name to about }.distinctBy { it.first.lowercase() }.take(6).toMap() }
+
     /** The question for "what could I do?", and its answer taken apart into at most three moves. */
     fun ideaSystem(room: Room, me: String, english: Boolean): String = "You help one player of a shared text adventure who is stuck. The player is ${room.nameOf(me)}" +
         plays(room.heroes[me].orEmpty()) + ". Suggest exactly three different moves that fit the scene right now: one bold, one clever or careful, one that talks to somebody. " +

@@ -1374,6 +1374,12 @@ ${Prompts.contentRules(profile.filters)}
     suspend fun mpIdeas(room: Multiplayer.Room, msgs: List<Multiplayer.Msg>): List<String> = Multiplayer.ideas(stripReasoning(router(Role.HELPER).complete(
         Multiplayer.ideaSystem(room, data.settings.mpHandle, Lang.en), Multiplayer.narratorHistory(room, msgs.takeLast(8)), "low", 200)))
 
+    /** An adventure with friends as a story whose people can stay in touch, and what the player is called in it. */
+    suspend fun mpMet(roomId: String): Pair<Story, String> { val page = Multiplayer.room(roomId, 0); val s = app.velthar.game.StoryBook.ofRoom(page.room, page.msgs); val me = page.room.nameOf(data.settings.mpHandle)
+        if (s.messages.none { it.role == "assistant" }) return s to me
+        val told = page.msgs.filter { it.role != "system" && !it.removed }.takeLast(60).joinToString("\n") { (if (it.role == "narrator") "Narrator" else page.room.nameOf(it.from)) + ": " + it.text }
+        return s.copy(state = GameState(npcs = Multiplayer.folk(stripReasoning(router(Role.HELPER).complete(Multiplayer.folkSystem(page.room, Lang.en), listOf(ChatMessage("user", told)), "low", 400)), page.room, page.msgs))) to me }
+
     /** "What happened while I was away?": a short recap of a shared adventure, written by the player's own AI. */
     suspend fun catchUp(roomId: String): String {
         val page = Multiplayer.room(roomId, 0)
@@ -2452,17 +2458,19 @@ ${Prompts.contentRules(profile.filters)}
         } finally { if (!written) giveBack(1) } }
     }
     /** Somebody the narrator made up becomes a person you can write to, and writes first. Costs a message; given back if it fails. */
-    fun keepInTouch(storyId: String, name: String) {
-        val met = app.velthar.game.Met; val s = story(storyId) ?: return; val key = met.key(storyId, name)
+    fun keepInTouch(storyId: String, name: String) { keepInTouch(story(storyId) ?: return, name, null) }
+    /** [me]: what the player is called in an adventure with friends, null in one of their own. */
+    fun keepInTouch(s: Story, name: String, me: String?) {
+        val met = app.velthar.game.Met; val key = met.key(s.id, name)
         if (isWaiting(key) || name !in s.state.npcs || name in met.kept(s, profile)) return
         if (met.full(profile)) { error = tr("Du hältst schon zu ${met.MOST} Leuten aus Abenteuern Kontakt. Verabschiede dich erst von jemandem.", "You already stay in touch with ${met.MOST} people from adventures. Say goodbye to someone first."); return }
         if (!spendMessage()) return
         aiLaunch(tr("$name schreibt dir …", "$name is writing to you …"), key = key) { var there = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val sys = met.prompt(s, world, name, Prompts.nameOf(profile, playerCharacter)) + "\n" + Prompts.contentRules(profile.filters); var got: app.velthar.game.Met.Read = app.velthar.game.Met.Read.Unreadable
-            for (again in 0..1) { got = met.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", met.asked(s, name))), "low", 1700)), s, name); if (got !is app.velthar.game.Met.Read.Unreadable) break }
+            for (again in 0..1) { got = met.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", met.asked(s, name, me))), "low", 1700)), s, name); if (got !is app.velthar.game.Met.Read.Unreadable) break }
             when (val g = got) {
                 is app.velthar.game.Met.Read.Ok -> { val c = g.person.who
-                    if (story(storyId) == null || name in met.kept(s, profile) || !saveCharacter(c)) return@aiLaunch
+                    if (me == null && story(s.id) == null || name in met.kept(s, profile) || !saveCharacter(c)) return@aiLaunch
                     there = true; saveChat(PrivateChat(c.id, listOf(ChatMessage("assistant", g.person.hello)))); notifyReply(c.name, g.person.hello, chatId = c.id)
                     celebrate(c.emoji, tr("${shortName(c)} hat dir geschrieben!", "${shortName(c)} wrote to you!"), Sfx.MILESTONE, big = true)
                     keepMemory("met:${c.id}", c.emoji, tr("${shortName(c)} bleibt in Kontakt", "${shortName(c)} stays in touch"), app.velthar.stickers.Mood.GREET, c) }

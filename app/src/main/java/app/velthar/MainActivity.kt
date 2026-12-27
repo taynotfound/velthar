@@ -230,7 +230,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Library -> LibraryScreen(vm, back)
                     Screen.Town -> TownScreen(vm, go, null) { switchTab(Tab.START) }
                     Screen.Together -> TownScreen(vm, go, back) { switchTab(Tab.START) }
-                    is Screen.Room -> RoomScreen(vm, s.id, back)
+                    is Screen.Room -> RoomScreen(vm, s.id, back, go)
                     is Screen.Inside -> InsideScreen(vm, s.map, s.site, back, go) { switchTab(it) }
                     Screen.Community -> CommunityScreen(vm, back) { id -> go(Screen.Chat(id)) }
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }

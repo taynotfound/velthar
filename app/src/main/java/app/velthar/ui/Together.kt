@@ -578,7 +578,8 @@ internal fun RoomRow(r: Multiplayer.Room, unread: Boolean, subtitle: String? = n
 }
 
 @Composable
-fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit) {
+fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> Unit = {}) {
+    var met by remember { mutableStateOf<Pair<app.velthar.data.Story, String>?>(null) }; var asking by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("…") }
     var room by remember { mutableStateOf<Multiplayer.Room?>(null) }
     var inviting by remember { mutableStateOf(false) }
@@ -596,6 +597,8 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit) {
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(tr("Was ist passiert?", "Catch me up")) }, { menu = false; recap = "…"
                         scope.launch { recap = runCatching { vm.catchUp(id) }.getOrElse { tr("Klappte nicht: ", "Didn't work: ") + it.message } } }, leadingIcon = { Icon(Icons.Default.History, null) })
+                    DropdownMenuItem({ Text(tr("Wen ihr getroffen habt", "Who you met")) }, { menu = false; asking = true
+                        scope.launch { try { met = vm.mpMet(id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (asking) recap = tr("Klappte nicht: ", "Didn't work: ") + e.message; asking = false } } }, enabled = !asking, leadingIcon = { Icon(Icons.Default.Groups, null) })
                     val music = vm.data.settings.music; val scene = vm.data.settings.sceneBanner
                     DropdownMenuItem({ Text(if (music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) }, { menu = false; vm.updateSettings { it.copy(music = !music) } }, leadingIcon = { Icon(if (music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                     DropdownMenuItem({ Text(if (scene) tr("Szenenbild oben ausblenden", "Hide the scene at the top") else tr("Szenenbild oben zeigen", "Show the scene at the top")) }, { menu = false; vm.updateSettings { it.copy(sceneBanner = !scene) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
@@ -636,6 +639,10 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             confirmButton = { TextButton({ scope.launch { try { room = Multiplayer.hero(id, Multiplayer.heroLine(hero, friends.firstOrNull { it.id == along })); heroing = false } catch (e: Exception) { err = e.message } } }) { Text(tr("Speichern", "Save")) } },
             dismissButton = { TextButton({ heroing = false }) { Text(tr("Abbrechen", "Cancel")) } })
     }
+    if (asking) AlertDialog({ asking = false; met = null }, title = { Text(tr("Wen ihr getroffen habt", "Who you met")) },
+        text = { val m = met; if (m == null) LoadingIndicator() else if (app.velthar.game.Met.people(m.first, vm.profile).isEmpty()) Text(tr("Bisher hat sich hier noch niemand vorgestellt.", "Nobody has introduced themselves here yet."))
+            else Column(Modifier.verticalScroll(rememberScrollState())) { MetPeople(vm, m.first, 6, { asking = false; met = null; go(Screen.Chat(it)) }, me = m.second, title = false) } },
+        confirmButton = { TextButton({ asking = false; met = null }) { Text(tr("Schließen", "Close")) } })
     recap?.let { text ->
         AlertDialog({ recap = null }, title = { Text(tr("Bisher …", "So far …")) },
             text = { if (text == "…") LoadingIndicator() else Text(text) },

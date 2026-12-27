@@ -53,7 +53,7 @@ hello: ihre erste Nachricht an den Spieler nach dem Abenteuer, 25 bis 60 Wörter
 """.trim()
     private val ASK = listOf("Kernkonzept", "Aussehen", "Sprechstil & Attitüde", "Marotten & Gesten", "Persönliche Ziele", "Wunde & innerer Wunsch", "Geheimnis", "Job", "Humor & Running Gag", "Hasst")
 
-    fun asked(s: Story, name: String): String = "ABENTEUER: ${s.title}\nANFANG: ${s.hook}\nORT: ${s.state.location}\nDIE FIGUR: $name: ${about(s, name)}" +
+    fun asked(s: Story, name: String, me: String? = null): String = (me?.let { "MEHRERE SPIELER: Vor jeder Zeile steht, wer handelt. Die Figur schreibt nur an $it; was die anderen taten, taten die anderen.\n" } ?: "") + "ABENTEUER: ${s.title}\nANFANG: ${s.hook}\nORT: ${s.state.location}\nDIE FIGUR: $name: ${about(s, name)}" +
         (s.state.relations.entries.firstOrNull { same(it.key, name) }?.let { "\nBEZIEHUNG ZUM SPIELER: ${it.value}" } ?: "") + "\nBISHER: ${s.summary.take(1200)}" + (s.ending?.let { "\nSO GING ES AUS: ${it.text.take(900)}" } ?: "") + "\nSZENEN MIT IHR:\n" + scenes(s, name)
 
     fun read(raw: String, s: Story, name: String): Read {

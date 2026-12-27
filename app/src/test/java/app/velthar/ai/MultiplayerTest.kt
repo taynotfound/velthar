@@ -8,6 +8,13 @@ class MultiplayerTest {
     private val room = Multiplayer.Room("adv_1", "adventure", "Die Krypta", "Unter Velthar",
         listOf(Multiplayer.Member("ana", "Ana"), Multiplayer.Member("ben", "Ben")))
 
+    @Test fun thePeopleOfASharedAdventure() {
+        val r = Multiplayer.Room("r", "adventure", "Das Moor", members = listOf(Multiplayer.Member("tay", "Tay"), Multiplayer.Member("david", "David")), heroes = mapOf("tay" to "Tarek, Kartograf · ⁂ Ysolde Rabenhain, Runenmeisterin"))
+        val msgs = listOf(Multiplayer.Msg(1, "tay", "narrator", "Hedda Kranz winkt euch heran. Ysolde lacht, Tarek schweigt. Der alte Fährmann nickt."), Multiplayer.Msg(2, "david", "player", "Ich grüße Bodo."))
+        val got = Multiplayer.folk("1. **Hedda Kranz**: Zöllnerin mit einer Gans\n- Der alte Fährmann: nimmt nur Knöpfe\nYsolde: Runenmeisterin\nTarek: Kartograf\nDavid: Spieler\nBodo: gibt es nicht\nHedda Kranz: doppelt\nNONE", r, msgs)
+        assertEquals(mapOf("Hedda Kranz" to "Zöllnerin mit einer Gans", "Der alte Fährmann" to "nimmt nur Knöpfe"), got); assertTrue(Multiplayer.folk("NONE", r, msgs).isEmpty())
+        assertTrue("Tay, tay, Tarek, Ysolde Rabenhain, David, david" in Multiplayer.folkSystem(r, false)); val s = app.velthar.game.StoryBook.ofRoom(r, msgs).copy(state = app.velthar.data.GameState(npcs = got))
+        val ask = app.velthar.game.Met.asked(s, "Hedda Kranz", "Tay"); assertTrue("schreibt nur an Tay" in ask && "Hedda Kranz winkt" in ask && "Zöllnerin" in ask); assertTrue("MEHRERE" !in app.velthar.game.Met.asked(s, "Hedda Kranz")) }
     @Test fun handlesAreSplitAndCleaned() {
         assertEquals(listOf("ana", "ben", "cy_x"), Multiplayer.handles("@Ana, ben  @cy_x;ana"))
     }

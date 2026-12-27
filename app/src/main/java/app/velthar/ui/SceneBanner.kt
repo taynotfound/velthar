@@ -94,6 +94,20 @@ internal fun presentIn(told: String, npcs: Collection<String>, others: List<Stri
         .sortedBy { it.first }.map { it.second }.distinctBy { it.substringBefore(' ') }.take(2)
 }
 
+/** Where a talk has gone to, as a picture: null while nobody named a place one could paint, or when it was too long ago. */
+internal fun meetingPlace(c: Character, now: Long = System.currentTimeMillis()): Room? =
+    if (!app.velthar.game.Life.inScene(c, now) || c.scene.startsWith(app.velthar.game.Life.STORY_SCENE) || app.velthar.game.Partner.walking(c.scene)) null else roomFor(c.scene)
+
+/** The two of you, where the talk has led you. */
+@Composable
+internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: String, modifier: Modifier = Modifier, onFigure: ((Figure) -> Unit)? = null) = Box(modifier) {
+    val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me), Figure(c.id, shortName(c), "", Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET))
+    val world = remember(c.id, c.homeWorld) { app.velthar.game.Life.mapOf(c).id }
+    Crossfade(room to c.scene, label = "meeting") { (r, where) -> RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, weather = weatherFor(where), names = false, onFigure = onFigure) }
+    Text(c.scene.replaceFirstChar { it.uppercase() }, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.66f), Color.Transparent)), MaterialTheme.shapes.large).padding(horizontal = Gap.m, vertical = Gap.s),
+        style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
 @Composable
 fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onFigure: ((Figure) -> Unit)? = null) {
     val room = remember(state.location) { roomFor(state.location) } ?: return

@@ -194,6 +194,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         if (n > 0) listState.animateScrollToItem(n - 1)
     }
 
+    val meeting = remember(c.scene, c.sceneAt) { meetingPlace(c) }
+    if (meeting != null) HearScene(vm, meeting, "velthar", weatherFor(c.scene), rememberNight(), 2)
+
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
     Box(Modifier.fillMaxSize()) {
     ChatBackdrop(c, sharp = hideChat)
@@ -219,6 +222,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     leadingIcon = { Icon(if (vm.data.settings.autoRead) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("chat:$id", vm.moodForChat(id)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
+                if (meeting != null) { SceneSoundItem(vm) { menu = false }; val shows = vm.data.settings.sceneBanner
+                    DropdownMenuItem({ Text(if (shows) tr("Bild des Orts ausblenden", "Hide the picture of the place") else tr("Bild des Orts zeigen", "Show the picture of the place")) }, { menu = false; vm.updateSettings { it.copy(sceneBanner = !shows) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) }) }
                 if (c.canDm) DropdownMenuItem({ Text(tr("Wecker", "Wake-up alarm")) }, { menu = false; showAlarms = true }, leadingIcon = { Icon(Icons.Default.Alarm, null) })
                 DropdownMenuItem({ Text(tr("Wo ist ${shortName(c)}? (Karte)", "Where is ${shortName(c)}? (map)")) }, { menu = false; go(Screen.LifeMap(id)) }, leadingIcon = { Icon(Icons.Default.Map, null) })
                 if (app.velthar.ai.Chiptune.canCompose(c) || vm.songsBy(id).isNotEmpty())
@@ -346,7 +351,11 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 }
             }
         } else {
-            LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), state = listState) {
+            Column(Modifier.padding(pad).fillMaxSize()) {
+            // The talk has gone somewhere: there you both are. Out of the way while you type.
+            if (meeting != null && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
+                MeetingBanner(c, meeting, vm.playerCharacter, vm.profile.name, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(132.dp)) { f -> if (f.id == id) hideChat = true }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState) {
                 if (chat.messages.isEmpty() && vm.typingFor != id) item { ChatOpener(c) }
                 itemsIndexed(chat.messages) { i, m ->
                     val isLast = i == chat.messages.lastIndex
@@ -359,6 +368,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }
                 // Eigenleben: after a pause, where they are now (empty while you're together in the scene). Always the last item.
                 item { if (vm.typingFor != id && chat.messages.isNotEmpty()) WhereaboutsStrip(vm, c) { go(Screen.LifeMap(id)) } }
+            }
             }
         }
     }

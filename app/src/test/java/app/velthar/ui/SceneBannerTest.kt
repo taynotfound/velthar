@@ -15,6 +15,9 @@ class SceneBannerTest {
         assertEquals(Room.CHAMBER, roomFor("Kajüte des Kapitäns")); assertEquals(Room.DESERT, roomFor("Die Glaswüste")); assertEquals(Room.PASS, roomFor("Auf dem Berg")); assertEquals(Room.PASS, roomFor("Bergpass im Norden"))
         assertNull("no sails in space", roomFor("Raumschiff Aurora")); assertEquals(Room.GRAVEYARD, roomFor("Alter Friedhof")); assertEquals(Room.ALLEY, roomFor("Schwarze Gasse")); assertEquals(Room.WATERSIDE, roomFor("Seeufer")); assertEquals(Room.BUNKER, roomFor("Bunker 7")); assertNull("a vineyard has no snow", roomFor("Weinberg")); assertEquals(Room.DUNGEON, roomFor("Kerker unter der Burg"))
     }
+    @Test fun aTalkHasAPlaceOnceItWentSomewhere() { val c = app.velthar.data.Character(name = "Ysolde", scene = "am alten Hafen", sceneAt = 1_000L)
+        assertEquals(Room.HARBOUR, meetingPlace(c, 2_000L)); assertNull("half a day later she is home", meetingPlace(c, 1_000L + 13 * 3_600_000L)); assertNull(meetingPlace(c.copy(scene = ""), 2_000L)); assertNull("that is the story's own", meetingPlace(c.copy(scene = "in »Der Hafen«"), 2_000L))
+    }
     @Test fun hoursAndWeather() {
         assertEquals(1f, nightFor("Mitternacht")); assertEquals(0f, nightFor("Mittag")); assertEquals(0f, nightFor("Nachmittag")); assertEquals(1f, nightFor("tief in der Nacht")); assertEquals(0.5f, nightFor("Abenddämmerung"))
         assertEquals(1f, nightFor("Tag 3, 23:40")); assertEquals(0f, nightFor("Tag 2, 12:00")); assertNull(nightFor(""))

@@ -1916,7 +1916,8 @@ ${Prompts.contentRules(profile.filters)}
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 outfit = parsed.outfit ?: it.outfit,
-                                scene = parsed.where?.let { w -> if (w.lowercase() in PARTED) "" else w } ?: it.scene,
+                                scene = parsed.where?.let { w -> if (w.lowercase() in PARTED) "" else w } ?: if (nudge != null || it.scene.startsWith(Life.STORY_SCENE)) it.scene
+                                    else if (Life.leaves(userText)) "" else Life.placeSaid(userText)?.takeIf { w -> app.velthar.ui.roomFor(w) != null } ?: it.scene,
                                 sceneAt = System.currentTimeMillis(),
                                 playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
                             ) else it

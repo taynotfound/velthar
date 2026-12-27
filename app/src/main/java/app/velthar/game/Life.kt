@@ -188,6 +188,13 @@ object Life {
     const val SCENE_MS = 12 * 3_600_000L
     const val STORY_SCENE = "in »"
 
+    private val HERE = Regex("(?:^|[.!?*,;:–]\\s*|\\bund )(?:(?:jetzt|nun|dann|später|now|then) )?(?:wir|we)\\s?(?:stehen|sitzen|liegen|sind|schlendern|spazieren|stand|sit|lie|are|'re)\\s(?:(?:jetzt|gerade|nun|zusammen|gemeinsam|beide|endlich|wieder|now|both|together|finally)\\s)*((?:an|am|auf|im|in|bei|beim|vor|unter|on|at|aboard|by)\\s[^.,!?*;:–\\n]{3,48})([^.!?*\\n]*[.!?*]?)", RegexOption.IGNORE_CASE)
+    private val LEAVES = Regex("\\bich (?:muss|müsste|geh|gehe|fahre?)\\b[^.!?]{0,24}\\b(?:nach hause|heim)\\b|\\bich muss (?:jetzt |dann |leider |mal |langsam )*(?:los|weg)\\b|\\bbis (?:morgen|später|bald|dann)\\b\\s*(?:$|[.!,*])|\\bmach'?s gut\\b|\\bauf wiedersehen\\b|\\bi(?:'ve got| have|'ve| must| should| need)? ?(?:to )?(?:go home|head home|get going)\\b|\\bsee you (?:tomorrow|later|soon)\\b|\\bgoodbye\\b", RegexOption.IGNORE_CASE)
+    /** "We are standing on the deck of the Gull": the player just says where the two are, and the model may forget to note it. A question or a "not" is no place. */
+    fun placeSaid(text: String): String? = HERE.find(text)?.takeIf { !it.groupValues[2].endsWith("?") && !Regex("\\b(nicht|kein\\w*|not|no)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.value) }?.groupValues?.get(1)?.trim()?.substringBefore(" und ")?.substringBefore(" and ")
+    /** The player says goodbye: whatever place the two shared, it's over. */
+    fun leaves(text: String) = LEAVES.containsMatchIn(text)
+
     /** Still out there with you (ship, adventure)? Then they are there – not wherever the day plan would put them. */
     fun inScene(c: Character, now: Long = System.currentTimeMillis()) = c.scene.isNotBlank() && now - c.sceneAt < SCENE_MS
     private const val SLOT_MS = 90 * 60_000L

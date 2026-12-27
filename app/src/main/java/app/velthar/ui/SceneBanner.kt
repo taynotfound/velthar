@@ -4,6 +4,10 @@ import app.velthar.data.tr
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -133,18 +137,23 @@ internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: Str
         style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-@Composable
-fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onFigure: ((Figure) -> Unit)? = null) {
-    val room = remember(state.location) { roomFor(state.location, world) } ?: return
-    val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
+/** Everyone the narrator has on this page: you, your companions, and the people named in it. */
+internal fun sceneFigures(state: GameState, me: Character?, myName: String, companions: List<Character>, told: String, faces: Map<String, String>): List<Figure> =
+    listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
         presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { Figure("npc:$it", it.substringBefore(' '), "", Figure.Kind.FOLK, face = faces[it].orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
+
+@Composable
+fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onEnter: (() -> Unit)? = null, onFigure: ((Figure) -> Unit)? = null) {
+    val room = remember(state.location) { roomFor(state.location, world) } ?: return
+    val figures = sceneFigures(state, me, myName, companions, told, faces)
     Box(modifier) {
         Crossfade(room to state.location, label = "scene") { (r, where) ->
             RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, night = nightFor(state.time), weather = weatherFor(state.weather), names = false, onFigure = onFigure)
         }
-        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.5f), Color.Transparent)), MaterialTheme.shapes.large).padding(horizontal = Gap.m).padding(top = Gap.s, bottom = Gap.l)) {
+        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.5f), Color.Transparent)), MaterialTheme.shapes.large).padding(start = Gap.m, end = if (onEnter != null) 152.dp else Gap.m).padding(top = Gap.s, bottom = Gap.l)) {
             Text(state.location, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
             listOf(state.time, state.weather).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
+        if (onEnter != null) FilledTonalButton(onEnter, Modifier.align(Alignment.TopEnd).padding(Gap.xs).height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hineingehen", "Step inside")) }
     }
 }

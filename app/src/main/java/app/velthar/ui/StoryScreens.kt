@@ -114,7 +114,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     // Music follows the scene: re-read the mood after every turn, fade out when leaving.
     LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
     // … and so does what one hears there.
-    HearScene(vm, remember(s.state.location) { roomFor(s.state.location, s.worldId) }, s.worldId, weatherFor(s.state.weather), nightFor(s.state.time), s.companionIds.size + 1)
+    var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }; val ground = remember(s.state.location, s.worldId) { walkAs(roomFor(s.state.location, s.worldId), s.worldId) }
+    if (!within) HearScene(vm, remember(s.state.location) { roomFor(s.state.location, s.worldId) }, s.worldId, weatherFor(s.state.weather), nightFor(s.state.time), s.companionIds.size + 1)
     // A song the scene just earned plays by itself (once); older ones wait for a tap.
     val newest = s.messages.lastOrNull()?.takeIf { it.song != null && System.currentTimeMillis() - it.time < 60_000 }
     LaunchedEffect(newest?.song) { if (vm.data.settings.autoPlaySongs) vm.song(newest?.song)?.let { app.velthar.ai.SongPlayer.play(it) } }
@@ -186,7 +187,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             // Where the scene plays; out of the way while you type.
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
                 SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp),
-                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces,
+                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces, onEnter = if (ground != null) ({ within = true }) else null,
                     // Everyone in the picture can be spoken to: those at your side quietly, the others out loud.
                     onFigure = { f -> when { f.kind == Figure.Kind.ME -> showState = true
                         vm.isWaiting("story:$id") || !app.velthar.game.Asides.between(s) -> {}
@@ -204,6 +205,14 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             }
         }
     }
+    LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
+    if (within && ground != null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id") || s.messages.lastOrNull()?.role == "user" && vm.error == null
+        StepIn(vm, s, ground, sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces), page, busy,
+            onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
+                busy || !app.velthar.game.Asides.between(s) -> {}
+                f.kind == Figure.Kind.COMPANION -> aside = f.id
+                vm.profile.filters.freeText -> { follow = tr("Ich spreche ${f.name} an: ", "I speak to ${f.name}: "); within = false } } },
+            onWrite = if (vm.profile.filters.freeText) ({ follow = ""; within = false }) else null, act = { t, check -> vm.storyAction(id, t, check = check) }) { within = false } }
     ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
     held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null) }
     ShareWhenDone(vm)

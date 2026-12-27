@@ -661,6 +661,10 @@ open class ScreenshotTest {
     @Test fun storyEnd() = screen("21d_story_end", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm) }
     @Test fun storyEndLight() = screen("21e_story_end_light", { vm -> PlayScreen(vm, "s2") {} }, "light") { vm -> closed(vm) }
     @Test fun storyLastAct() = screen("21f_story_last_act", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm, end = false) }
+    private fun met(vm: AppViewModel) { closed(vm); val old = vm.story("s2")!!; vm.deleteStory("s2"); vm.createStory(old.copy(companionIds = emptyList(), ending = old.ending?.copy(text = "Als der Nebel sich hob, stand die Schranke offen, und niemand wollte sie je wieder schließen."), state = old.state.copy(npcs = mapOf("Hedda" to "Eierhändlerin mit Reibeisenstimme · will ihren Sohn vom Zoll wegholen · trägt immer einen Korb", "Brückenwache" to "breitschultrig, müde · will Feierabend · Messingmaske", "Gänsemagd Ilse" to "flüstert mit den Gänsen · sucht die siebte"))))
+        vm.saveCharacter(app.velthar.data.Character(id = "hedda", name = "Hedda Kranz", emoji = "🧺", metIn = old.title, categories = mapOf(app.velthar.game.Met.AS to "Hedda"))) }
+    @Test fun peopleYouMet() = screen("21k_met", { vm -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { MetPeople(vm, vm.story("s2")!!, 4, {}) } }) { vm -> met(vm) }
+    @Test fun peopleOnTheLastPage() = screen("21l_met_end", { vm -> PlayScreen(vm, "s2") {} }) { vm -> met(vm) }
     @Test fun renown() = screen("21i_renown", { vm -> ProfileScreen(vm, {}, {}) }) { vm -> closed(vm) }
     @Test fun skillDice() = screen("21j_skills", { vm -> SkillsScreen(vm) {} }) { vm -> closed(vm) }
     @Test fun aClosedBookGoesOnInASequel() { val vm = vm(); closed(vm); val n = vm.story("s2")!!.messages.size; vm.storyAction("s2", "Ich rede weiter.", charge = false); assertEquals(n, vm.story("s2")!!.messages.size)

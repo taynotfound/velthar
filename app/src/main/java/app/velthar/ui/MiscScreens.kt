@@ -139,7 +139,7 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
                     Column(Modifier.padding(vertical = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Text(label(d.name), Modifier.weight(1f), fontWeight = FontWeight.Medium); if (world != "lernen") DiceBonus(mine, d.name); Text("Lv $lvl/${Skills.MAX_LEVEL}") }
                         WavyProgress(lvl / Skills.MAX_LEVEL.toFloat())
-                        Text(d.milestones.mapIndexed { i, m -> if (lvl >= (i + 1) * 5) "✓ ${label(m)}" else "· ${label(m)}" }.joinToString("   "), style = MaterialTheme.typography.labelSmall)
+                        Text(d.milestones.mapIndexed { i, m -> ((if (lvl >= (i + 1) * 5) "✓ " else "· ") + label(m)).replace(' ', '\u00A0') }.joinToString("   "), style = MaterialTheme.typography.labelSmall)
                         Text(tr("Lernen bei: ", "Learn from: ") + label(d.teachers), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                     }
                 }

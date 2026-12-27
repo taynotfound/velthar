@@ -90,7 +90,7 @@ fun NewStoryScreen(vm: AppViewModel, back: () -> Unit, onCreated: (String) -> Un
 }
 
 @Composable
-fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, back: () -> Unit) {
+fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: (String) -> Unit = {}, back: () -> Unit) {
     val s = vm.story(id) ?: run { back(); return }
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
@@ -166,7 +166,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, back: 
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) }, vm.profile.bag)
+            if (showState) StatePanel(s, s.companionIds.mapNotNull { vm.character(it) }, vm.profile.bag) { MetPeople(vm, s, 12, talk, Modifier.padding(top = Gap.s)) }
             if (recap) RecapCard(s) { recap = false }
             // Where the scene plays; out of the way while you type.
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0 && !showState)
@@ -177,7 +177,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, back: 
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
                     items(visible) { m -> StoryTurn(m, vm.song(m.song), { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } }
-                    if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) }
+                    if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }
             }
         }
@@ -193,7 +193,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, back: 
 }
 
 @Composable
-private fun StatePanel(s: Story, companions: List<Character>, bag: List<String>) {
+private fun StatePanel(s: Story, companions: List<Character>, bag: List<String>, people: @Composable () -> Unit) {
     val st = s.state
     Card(Modifier.fillMaxWidth().padding(8.dp).heightIn(max = 420.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) {
@@ -247,10 +247,7 @@ private fun StatePanel(s: Story, companions: List<Character>, bag: List<String>)
                     }
                 }
             }
-            if (st.npcs.isNotEmpty()) {
-                Text(tr("Figuren", "Characters"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-                st.npcs.forEach { (n, d) -> Text("👤 $n – $d", style = MaterialTheme.typography.bodySmall) }
-            }
+            people()
             if (st.factions.isNotEmpty()) {
                 Text(tr("Fraktionen", "Factions"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
                 st.factions.forEach { (n, d) ->

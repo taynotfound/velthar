@@ -521,7 +521,7 @@ ${characterSheet(c, dynamic = false)}
 BEZIEHUNGSSTUFE JETZT: ${relationshipStage(c.affection, profile.filters.romance)}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 ${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
-${gossipBlock(c, profile)}
+${gossipBlock(c, profile)}${app.velthar.game.Met.chatNote(c, profile)}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 $ACTING
@@ -609,7 +609,7 @@ SZENARIO: ${story.title}. ${story.hook}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 ${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
 $PERSONAL_RULES
-BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile, story) }}
+BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile, story) }}${app.velthar.game.Met.storyNote(story, profile)}
 ${if (companions.isEmpty() && cameos.isEmpty()) "" else BOND_RULES}
 ${companions.firstOrNull { !it.dead && Chiptune.canCompose(it) }?.let { storySongRule(it.name, nameOf(profile, player)) } ?: ""}
 ${if (companions.isNotEmpty() && Worlds.foreign(world.id) && !profile.filters.crossover) Worlds.ALTER_EGO else ""}

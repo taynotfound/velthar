@@ -1106,7 +1106,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val exists = profile.characters.any { it.id == c.id }
         if (!c.isPlayer && c.name.trim().equals("Pip", true))
             foundEgg(EasterEggs.byId("pip"), tr("🦉 Pip: »Es gibt nur EINE Pip. Ich behalte dich im Auge.«", "🦉 Pip: \"There is only ONE Pip. I'm watching you.\""))
-        if (!exists && !c.isPlayer && c.fromTemplate == null && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
+        if (!exists && !c.isPlayer && c.fromTemplate == null && c.metIn == null && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
             error = tr("Maximal $MAX_CHARACTER_CREATIONS Charakter-Kreationen pro Spielstand.", "At most $MAX_CHARACTER_CREATIONS character creations per save.")
             return false
         }
@@ -2426,6 +2426,27 @@ ${Prompts.contentRules(profile.filters)}
             celebrate("📖", tr("Ende: ${e.title}", "The end: ${e.title}") + if (first) " · +${app.velthar.game.Endings.COINS} 🪙" else "", Sfx.MILESTONE, big = true)
             if (first) keepMemory("ending:$storyId", "📖", e.epithet.ifBlank { e.title }, app.velthar.stickers.Mood.COOL)
         } finally { if (!written) giveBack(1) } }
+    }
+    /** Somebody the narrator made up becomes a person you can write to, and writes first. Costs a message; given back if it fails. */
+    fun keepInTouch(storyId: String, name: String) {
+        val met = app.velthar.game.Met; val s = story(storyId) ?: return; val key = met.key(storyId, name)
+        if (isWaiting(key) || name !in s.state.npcs || name in met.kept(s, profile)) return
+        if (met.full(profile)) { error = tr("Du hältst schon zu ${met.MOST} Leuten aus Abenteuern Kontakt. Verabschiede dich erst von jemandem.", "You already stay in touch with ${met.MOST} people from adventures. Say goodbye to someone first."); return }
+        if (!spendMessage()) return
+        aiLaunch(tr("$name schreibt dir …", "$name is writing to you …"), key = key) { var there = false; try {
+            val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val sys = met.prompt(s, world, name, Prompts.nameOf(profile, playerCharacter)) + "\n" + Prompts.contentRules(profile.filters); var got: app.velthar.game.Met.Read = app.velthar.game.Met.Read.Unreadable
+            for (again in 0..1) { got = met.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", met.asked(s, name))), "low", 1700)), s, name); if (got !is app.velthar.game.Met.Read.Unreadable) break }
+            when (val g = got) {
+                is app.velthar.game.Met.Read.Ok -> { val c = g.person.who
+                    if (story(storyId) == null || name in met.kept(s, profile) || !saveCharacter(c)) return@aiLaunch
+                    there = true; saveChat(PrivateChat(c.id, listOf(ChatMessage("assistant", g.person.hello)))); notifyReply(c.name, g.person.hello, chatId = c.id)
+                    celebrate(c.emoji, tr("${shortName(c)} hat dir geschrieben!", "${shortName(c)} wrote to you!"), Sfx.MILESTONE, big = true)
+                    keepMemory("met:${c.id}", c.emoji, tr("${shortName(c)} bleibt in Kontakt", "${shortName(c)} stays in touch"), app.velthar.stickers.Mood.GREET, c) }
+                app.velthar.game.Met.Read.TooYoung -> error = tr("$name ist noch zu jung für Briefe an Reisende. Im Abenteuer trefft ihr euch weiter.", "$name is too young to write to travellers. You still meet in the adventure.")
+                app.velthar.game.Met.Read.Gone -> error = tr("Von $name kommt keine Antwort mehr. Manche bleiben in der Geschichte.", "No answer will come from $name. Some stay in the story.")
+                app.velthar.game.Met.Read.Unreadable -> error = tr("$name ließ nichts von sich hören. Versuch es gleich noch einmal.", "$name didn't get back to you. Try again in a moment.")
+            }
+        } finally { if (!there) giveBack(1) } }
     }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
     fun startSequel(storyId: String): String? { val s = story(storyId)?.takeIf { it.ending != null } ?: return null; val n = app.velthar.game.Endings.sequel(s).let { it.copy(tags = it.tags - GROUP_TAG) }

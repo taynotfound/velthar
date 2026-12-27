@@ -414,7 +414,7 @@ data class Profile(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
     )
     val level: Int get() = 1 + xp / 100
-    val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null }
+    val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null && it.metIn == null }
 }
 
 /** One line of a receipt. */

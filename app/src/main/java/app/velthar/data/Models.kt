@@ -301,7 +301,20 @@ data class Story(
     val learn: String = "",                            // language adventure: the language the people here speak (game/Lessons.kt)
     val ending: Ending? = null,                        // the last page, once the adventure is over (game/Endings.kt)
     val ended: Boolean = false,                        // it was closed once already: coins and keepsake only come the first time
+    val turn: Turn? = null,                            // what the last turn changed, so it can be taken back (game/Retell.kt)
+    val laid: List<Laid> = emptyList(),                // throws of moves that were taken back: the same move gets the same throw
 )
+
+/** The last turn of a story and how things stood before it. */
+@Serializable
+data class Turn(val at: Int = 0, val action: String = "", val roll: Roll? = null, val state: GameState = GameState(), val options: List<String> = emptyList(), val summary: String = "", val summarized: Int = 0,
+    val bag: List<String> = emptyList(), val bagNow: List<String> = emptyList(), val skills: List<SkillStep> = emptyList(), val people: List<PersonStep> = emptyList())
+@Serializable
+data class SkillStep(val was: SkillProgress, val now: SkillProgress)
+@Serializable
+data class PersonStep(val id: String, val warmer: Int = 0, val had: List<String>? = null, val hadNow: List<String>? = null, val milestones: List<String> = emptyList(), val opened: Boolean = false)
+@Serializable
+data class Laid(val action: String, val roll: Roll)
 
 /** How an adventure ended: [epithet] = what people call the player since, [next] = the spark for a sequel. */
 @Serializable

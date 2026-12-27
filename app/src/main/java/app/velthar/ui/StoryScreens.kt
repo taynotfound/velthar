@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -179,6 +180,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
                     items(visible) { m -> StoryTurn(m, vm.song(m.song), { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } }
+                    if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }
             }
@@ -295,6 +297,14 @@ private fun ImportDialog(onDismiss: () -> Unit, onImport: (String, String) -> Un
     )
 }
 
+
+/** At the foot of the last scene: one step back, or the same move told another way. */
+@Composable
+private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = FlowRow(Modifier.fillMaxWidth().padding(top = Gap.xs), horizontalArrangement = Arrangement.End) {
+    val quiet = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant); val tight = PaddingValues(horizontal = 10.dp)
+    if (back) TextButton(onBack, contentPadding = tight, colors = quiet) { Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Zurücknehmen", "Take back")) }
+    TextButton(onAgain, contentPadding = tight, colors = quiet) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Neu erzählen · 1 Nachricht", "Tell it anew · 1 message")) }
+}
 
 /**
  * What can I do now? Three prewritten moves as numbered cards plus "write it yourself".

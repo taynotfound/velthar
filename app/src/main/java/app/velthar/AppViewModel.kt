@@ -2264,6 +2264,11 @@ ${Prompts.contentRules(profile.filters)}
         if (last != null) saveStory(s.copy(messages = s.messages.dropLast(1)))
         storyAction(storyId, last?.text ?: storyStart(s), charge = false, thrown = last?.roll)
     }
+    /** Back to before the last move; its choices are there again. Free. */
+    fun takeBack(storyId: String) { if (isWaiting("story:$storyId") || story(storyId)?.let(app.velthar.game.Retell::mayTakeBack) != true) return; stopSpeaking(); app.velthar.game.Retell.undone(profile, storyId)?.let { p -> updateProfile { p } }; sfx(Sfx.PAGE) }
+    /** The same move with the same throw, told anew: one message. */
+    fun retellStory(storyId: String) { val t = story(storyId)?.takeIf(app.velthar.game.Retell::mayRetell)?.turn ?: return; if (isWaiting("story:$storyId") || !spendMessage()) return
+        val p = app.velthar.game.Retell.undone(profile, storyId) ?: return; stopSpeaking(); updateProfile { p }; storyAction(storyId, t.action, charge = false, thrown = t.roll) }
     private fun storyStart(s: Story) = if (Templates.STORIES.any { it.title == s.title })
         tr("(Starte die erste Szene. Bietet das Szenario Rollen an, lass mich zuerst meine Rolle wählen.)", "(Start the first scene. If the scenario offers roles, let me choose my role first.)")
         else tr("(Starte die erste Szene.)", "(Start the first scene.)")
@@ -2273,7 +2278,7 @@ ${Prompts.contentRules(profile.filters)}
         if (isWaiting("story:$storyId") || story(storyId)?.let { it.ending == null } != true || (charge && !isSafety(action) && !spendMessage())) return
         story(storyId)?.takeIf { it.learn.isNotBlank() }?.let { usedInTalk(it.learn, action, it.messages.lastOrNull { m -> m.role == "assistant" }) }
         val s = story(storyId) ?: return
-        val roll = thrown ?: check?.let { app.velthar.game.Checks.roll(it, profile.skills) }
+        val roll = thrown ?: check?.let { ch -> s.laid.firstOrNull { it.action == action && it.roll.skill == ch.skill }?.roll ?: app.velthar.game.Checks.roll(ch, profile.skills) }
         val history = s.messages + ChatMessage("user", action, roll = roll)
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.
@@ -2281,7 +2286,7 @@ ${Prompts.contentRules(profile.filters)}
             val merged = s.state.inventory.filter { i -> profile.bag.none { Items.same(it, i) } }
             if (merged.isNotEmpty()) updateProfile { it.copy(inventory = it.bag + merged) }
         }
-        saveStory(s.copy(messages = history, options = emptyList(), lastPlayed = System.currentTimeMillis(), sharedBag = true))
+        saveStory(s.copy(messages = history, options = emptyList(), turn = null, laid = if (s.turn == null) s.laid else emptyList(), lastPlayed = System.currentTimeMillis(), sharedBag = true))
         if (!action.startsWith("(")) sfx(if (roll != null && thrown == null) Sfx.DICE else Sfx.CHOICE)
         aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …"), key = "story:$storyId") {
             run {
@@ -2343,7 +2348,7 @@ ${Prompts.contentRules(profile.filters)}
                     newBag = newBag + bought.filter { b -> newBag.none { Items.same(it, b) } }
                 }
                 val bagGained = Items.added(myBag, newBag); val bagLost = Items.removed(myBag, newBag)
-                val cur = story(storyId) ?: return@aiLaunch
+                val cur = story(storyId) ?: return@aiLaunch; val was = profile
                 saveStory(cur.copy(
                     messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost,
                         bond = parsed.bond.filterValues { it != 0 },
@@ -2400,6 +2405,7 @@ ${Prompts.contentRules(profile.filters)}
                         )
                     })
                 }
+                story(storyId)?.let { saveStory(it.copy(turn = app.velthar.game.Retell.turn(was, profile, s, action, roll))) }
                 warmed.forEach { celebrate("💬", tr("${it.substringBefore(' ')} schreibt dir jetzt!", "${it.substringBefore(' ')} texts you now!"), Sfx.MILESTONE, big = true) }
                 checkUnlocks(storyId)
                 storyEgg?.let(::foundEgg)

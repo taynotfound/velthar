@@ -91,6 +91,8 @@ class StreetTest {
         assertEquals(at("2027-04-03", 9).rain, at("2027-04-03", 9).rain, 0f); assertTrue(Climate.drops.all { it.isFinite() })
     }
     @Test fun wordsBecomeBodies() {
+        val red = dressOf("red hair").hair!!; assertEquals(red, dressOf("dunkelrote Haare").hair)
+        app.velthar.data.Templates.companion("brann")!!.toCharacter().let(::dressOf).let { d -> assertTrue("weathered is not red", d.skin != red && d.hair != null && d.hair != red && d.beard) }
         for (c in app.velthar.data.Templates.COMPANIONS) { val woman = Regex("\\b(woman|she|her|girl)\\b").containsMatchIn(c.look); val man = Regex("\\b(man|nobleman|he|his|boy)\\b").containsMatchIn(c.look)
             for (h in 0..1) if (woman != man) folkOf(dressWords(c.toCharacter().copy(look = "")), h, "velthar", aboutWords(c.toCharacter())).female?.let { assertEquals(c.name, woman, it) } }
         fun who(s: String, world: String = "velthar") = setOf(folkOf(s, 0, world), folkOf(s, 1, world), folkOf(s, 6, world), folkOf(s, 9, world))

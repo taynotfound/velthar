@@ -725,7 +725,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             }
             items(msgs, key = { it.seq }) { m ->
                 val mine = m.from == me && m.role == "player"
-                Box(Modifier.combinedClickable(onClick = { if (m.role == "narrator") vm.speak(null, m.text, narrator = true) }, onLongClick = { if ((m.from != me || m.role == "narrator") && m.role != "system" && m.role != "staff" && !m.removed) { picked = m; reporting = m.role != "narrator" } })) {
+                Box(Modifier.combinedClickable(onClick = { if (m.role == "narrator") vm.speak(null, m.text, narrator = true, roles = vm.rolesOf(room)) }, onLongClick = { if ((m.from != me || m.role == "narrator") && m.role != "system" && m.role != "staff" && !m.removed) { picked = m; reporting = m.role != "narrator" } })) {
                     RoomLine(m, mine = mine, name = r?.members?.firstOrNull { it.handle == m.from }?.name ?: m.name.ifBlank { m.from }, showName = r?.kind != "dm")
                 }
             }
@@ -773,7 +773,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     if (choosing) RollDialog(vm.profile.skills, { choosing = false }) { check = it; choosing = false }
 
     picked?.takeIf { !reporting }?.let { m ->
-        MessageMenu(app.velthar.data.ChatMessage("assistant", m.text), { if (!reporting) picked = null }, onSpeak = { vm.speak(null, m.text, narrator = true) }, onDelete = null, onCopied = {},
+        MessageMenu(app.velthar.data.ChatMessage("assistant", m.text), { if (!reporting) picked = null }, onSpeak = { vm.speak(null, m.text, narrator = true, roles = vm.rolesOf(room)) }, onDelete = null, onCopied = {},
             onReport = if (m.from != me) ({ reporting = true }) else null,
             onShare = { val (place, night, weather) = placeOf(r?.premise.orEmpty(), listOf(m)) ?: placeOf(r?.premise.orEmpty(), msgs) ?: Triple(Room.WOODS, 0.35f, Weather.CLEAR)
                 val title = r?.title.orEmpty(); val with = r?.members.orEmpty().joinToString(" · ") { it.name }

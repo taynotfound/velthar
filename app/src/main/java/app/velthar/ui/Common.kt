@@ -106,8 +106,8 @@ fun SpeechBar(vm: AppViewModel) {
     Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (paused) tr("⏸ Vorlesen pausiert", "⏸ Reading paused") else tr("🔊 Wird vorgelesen …", "🔊 Reading aloud …"),
-                Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+            Text(if (paused) tr("⏸ Vorlesen pausiert", "⏸ Reading paused") else app.velthar.ai.Speech.by?.let { "🔊 $it" } ?: tr("🔊 Wird vorgelesen …", "🔊 Reading aloud …"),
+                Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             IconButton({ if (paused) app.velthar.ai.Speech.resume() else app.velthar.ai.Speech.pause() }) {
                 Icon(if (paused) androidx.compose.material.icons.Icons.Default.PlayArrow else androidx.compose.material.icons.Icons.Default.Pause,
                     if (paused) tr("Weiter vorlesen", "Resume") else tr("Pause", "Pause"))

@@ -41,7 +41,7 @@ object Voice {
             Log.i(TAG, "init status=$status")
             if (ready) {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) { Log.i(TAG, "speaking $id") }
+                    override fun onStart(id: String?) { Log.i(TAG, "speaking $id"); val p = id?.split('-').orEmpty(); if (p.size > 2 && p[1].toLongOrNull() == generation) p[2].toIntOrNull()?.let { i -> main.post { if (Speech.speaking) Speech.by = tones.getOrNull(i)?.second } } }
                     override fun onDone(id: String?) {
                         Log.i(TAG, "done $id")
                         // "velthar-<generation>-<sentence>": remember where we are, so pause/resume can continue there.
@@ -90,8 +90,12 @@ object Voice {
         return Style(pitch, rate, seed)
     }
 
+    /** How somebody in a page read with parts sounds: Android has one voice here, so pitch tells them apart. */
+    internal fun toneOf(r: RadioPlay.Role?): Style = when { r == null -> styleFor(null); r.who != null -> styleFor(r.who).let { it.copy(pitch = (it.pitch + (if (r.female == true) 0.06f else -0.04f)).coerceIn(0.85f, 1.18f)) }
+        else -> Style((if (r.female == true) 1.1f else if (r.female == false) 0.9f else 1.04f) + (abs(r.name.hashCode()) % 5 - 2) * 0.015f, 1f, abs(r.name.hashCode())) }
+
     /** Speaks [text]; [onError] gets a message the user can act on if the phone can't. */
-    fun speak(c: Character?, text: String, onError: (String) -> Unit = {}) {
+    fun speak(c: Character?, text: String, cast: List<RadioPlay.Line>? = null, onError: (String) -> Unit = {}) {
         val words = spokenPart(text).ifBlank { return }
         onErrorCb = onError
         val t = tts ?: return onError(tr("Sprachausgabe nicht bereit.", "Text-to-speech isn't ready."))
@@ -105,10 +109,9 @@ object Voice {
                 return@run
             }
             val style = styleFor(c)
-            t.setPitch(style.pitch)
-            t.setSpeechRate(style.rate)
             // Sentence by sentence, so a pause can resume where it stopped.
-            sentences = NaturalVoice.sentences(words).ifEmpty { listOf(words) }.map { it.take(TextToSpeech.getMaxSpeechInputLength() - 1) }
+            val said = cast?.flatMap { l -> NaturalVoice.sentences(l.text).map { it to l.role } }?.ifEmpty { null } ?: NaturalVoice.sentences(words).ifEmpty { listOf(words) }.map { it to null }
+            sentences = said.map { it.first.take(TextToSpeech.getMaxSpeechInputLength() - 1) }; tones = said.map { (_, r) -> (if (cast == null) style else toneOf(r)) to r?.name }
             generation = System.nanoTime(); next = 0
             Speech.started("phone")
             val r = speakFrom(0)
@@ -131,7 +134,7 @@ object Voice {
                 return@run
             }
             t.setPitch(1f); t.setSpeechRate(if (slow) 0.55f else 0.88f)
-            sentences = listOf(text); generation = System.nanoTime(); next = 0
+            tones = emptyList(); sentences = listOf(text); generation = System.nanoTime(); next = 0
             Speech.started("phone"); Speech.current = text
             if (speakFrom(0) != TextToSpeech.SUCCESS) { Speech.ended("phone"); onError(tr("Vorlesen fehlgeschlagen.", "Couldn't read aloud.")) }
         }
@@ -139,6 +142,8 @@ object Voice {
     }
 
     @Volatile private var sentences: List<String> = emptyList()
+    /** Pitch and tempo of each sentence and whose it is; empty = whatever is set. */
+    @Volatile private var tones: List<Pair<Style, String?>> = emptyList()
     @Volatile private var generation = 0L
     @Volatile private var next = 0
 
@@ -146,6 +151,7 @@ object Voice {
         val t = tts ?: return TextToSpeech.ERROR
         var r = TextToSpeech.SUCCESS
         sentences.drop(from).forEachIndexed { k, s ->
+            tones.getOrNull(from + k)?.first?.let { t.setPitch(it.pitch); t.setSpeechRate(it.rate) }   // taken along by the next speak()
             val res = t.speak(s, if (k == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "velthar-$generation-${from + k}")
             if (k == 0) r = res
         }

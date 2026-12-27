@@ -33,6 +33,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
+import app.velthar.ai.spokenIn
 import app.velthar.Screen
 import app.velthar.data.Story
 import app.velthar.data.Character
@@ -190,7 +191,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Column { Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn) } }
+                    items(visible) { m -> Column { Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
@@ -198,7 +199,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             }
         }
     }
-    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }) }
+    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }) }
     ShareWhenDone(vm)
     aside?.let { who -> AsideSheet(vm, s, who) { aside = null } }
     if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },
@@ -323,12 +324,6 @@ private fun RecapCard(s: Story, onClose: () -> Unit) {
     }
 }
 
-private val SPOKEN = Regex("„[^“”\"„]{1,800}[“”\"]|»[^«»]{1,800}«|“[^”“]{1,800}”|(?<![\\p{L}\\d])\"[^\"\\n]{1,800}\"")
-/** Where somebody speaks in [text]. [opened]: the first quotation mark stands before the text. */
-internal fun spokenIn(text: String, opened: Boolean = false): List<IntRange> {
-    val first = if (opened) text.indexOfFirst { it in "“”\"«" }.takeIf { it >= 0 } else null
-    return listOfNotNull(first?.let { 0..it }) + SPOKEN.findAll(text, first?.plus(1) ?: 0).map { it.range }
-}
 /** The narrator in the page's ink, what people say in a warmer one: a glance finds the voices. */
 private fun renderSpoken(s: String, cs: ColorScheme, opened: Boolean = false): AnnotatedString {
     val page = renderEmphasis(s, cs.onSurfaceVariant)

@@ -54,6 +54,10 @@ fun VoiceSetup(vm: AppViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 
+    SwitchRow(tr("Mit verteilten Rollen vorlesen", "Read with different voices"), s.voiceCast) { v -> vm.stopSpeaking(); vm.updateSettings { it.copy(voiceCast = v) } }
+    Text(if (s.voiceEngine == "online") tr("Im Abenteuer spricht jede Figur selbst, wie im Hörspiel. Online-Stimmen lesen weiterhin allein, sonst wäre das Kontingent schnell leer.", "In adventures everybody speaks for themselves, like in a radio play. Online voices still read alone, or the quota would soon be empty.")
+        else tr("Im Abenteuer spricht jede Figur selbst, wie im Hörspiel.", "In adventures everybody speaks for themselves, like in a radio play."), style = MaterialTheme.typography.bodySmall, color = muted)
+
     if (s.voiceEngine != "phone") Panel {
         Text(tr("Auf dem Handy", "On the phone"), style = MaterialTheme.typography.bodyLarge)
         val small = VoicePacks.of(ctx, own, false); val big = VoicePacks.of(ctx, own, true)

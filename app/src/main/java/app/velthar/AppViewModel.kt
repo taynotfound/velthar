@@ -2110,7 +2110,7 @@ ${Prompts.contentRules(profile.filters)}
      * a story teaches; in a chat it is the lesson's. Its sentences are read the way they are said there.
      * [auto]: nobody tapped, the reply is read because the setting says so. What keeps it from working is then said once.
      */
-    fun speak(c: Character?, text: String, narrator: Boolean = false, learn: String = "", auto: Boolean = false) {
+    fun speak(c: Character?, text: String, narrator: Boolean = false, learn: String = "", auto: Boolean = false, roles: List<app.velthar.ai.RadioPlay.Role> = emptyList()) {
         // Tapping what's being read right now stops it (speaker button, bubble, story page).
         if (Speech.isReading(text)) { stopSpeaking(); return }
         val ctx = getApplication<Application>()
@@ -2118,17 +2118,27 @@ ${Prompts.contentRules(profile.filters)}
         val l = app.velthar.game.Course.forTopic(learn.ifBlank { profile.lesson?.takeIf { it.charId == c?.id }?.topic.orEmpty() })
         // Older lesson replies may still have a foreign word in *stars*, which would be left out as an action.
         val clean = if (l == null) text else app.velthar.game.Course.unstar(text, l.code, courseBook(l.code))
-        val phone = { Voice.init(ctx); Voice.speak(c, if (narrator) clean.replace("*", "") else clean, onError); Speech.current = text }
+        // A page with parts: whoever speaks in it speaks with their own voice. Lessons keep one voice, they switch languages instead.
+        val lines = if (narrator && l == null && data.settings.voiceCast) app.velthar.ai.RadioPlay.cast(clean, roles).takeIf { p -> p.any { it.role != null } } else null
+        val phone = { Voice.init(ctx); Voice.speak(c, if (narrator) clean.replace("*", "") else clean, lines, onError); Speech.current = text }
         // Internet voice if chosen, natural voice on the phone when it is there, the phone's own TTS otherwise.
         val words = (if (narrator) clean.replace("*", "") else Voice.spokenPart(clean)).ifBlank { return }
         val own = if (Lang.en) "en" else "de"
         val parts = if (l == null) listOf(words to own) else app.velthar.game.Course.voices(words, l.code, own, courseBook(l.code))
-        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, clean, narrator)), onError) { viewModelScope.launch { phone() } }) {
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, clean, narrator)), onError, lines?.let { NaturalVoice.says(it, own) }) { viewModelScope.launch { phone() } }) {
             Speech.current = text; return
         }
         if (data.settings.voiceEngine == "natural") { onError(tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound).")); return }
         phone()
     }
+    /** Who may speak on a page of [s]: companions and the player in their voices, the narrator's people in one that fits what is known about them. */
+    fun rolesOf(s: Story?): List<app.velthar.ai.RadioPlay.Role> { if (s == null) return emptyList()
+        val mates = (s.companionIds.mapNotNull(::character) + listOfNotNull(playerCharacter)).map { app.velthar.ai.RadioPlay.Role(it.name, NaturalVoice.voiceFor(it), who = it) }; val kept = app.velthar.game.Met.kept(s, profile)
+        return mates + app.velthar.game.Met.people(s, profile).map { (n, _) -> val about = app.velthar.game.Met.about(s, n); val c = kept[n]; app.velthar.ai.RadioPlay.Role(n, c?.let(NaturalVoice::voiceFor), c?.let { NaturalVoice.voiceFor(it).female } ?: app.velthar.ai.RadioPlay.female(n, about), c, app.velthar.ai.RadioPlay.aliasOf(about)) } }
+    /** The same for an adventure with friends: only my own companion is known by voice here. */
+    fun rolesOf(room: Multiplayer.Room?): List<app.velthar.ai.RadioPlay.Role> = room?.members.orEmpty().flatMap { m -> val (hero, along) = Multiplayer.heroOf(room!!.heroes[m.handle].orEmpty()); listOfNotNull(hero.ifBlank { m.name }, along) }.map { line -> val n = line.substringBefore(',').trim()
+        val c = profile.characters.firstOrNull { it.name == n }; app.velthar.ai.RadioPlay.Role(n, c?.let(NaturalVoice::voiceFor), c?.let { NaturalVoice.voiceFor(it).female } ?: app.velthar.ai.RadioPlay.female(n, line.substringAfter(',', "")), c) }.distinctBy { it.name }
+
     /** Problems already reported while reading automatically (until the app restarts): a missing voice is news once, not with every message. */
     private val autoReadTold = mutableSetOf<String>()
     /** Internet voices only when the player chose them: then the text leaves the phone. */
@@ -2357,7 +2367,7 @@ ${Prompts.contentRules(profile.filters)}
                 val (granted, stale) = Skills.damp(roll?.takeIf { r -> parsed.xp.none { it.key.equals(r.skill, true) && it.value > 0 } }?.let { parsed.xp + (it.skill to 1) } ?: parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 val song = storySong(comps, parsed, action)
-                if (data.settings.autoRead) speak(null, parsed.text, narrator = true, learn = s.learn, auto = true)
+                if (data.settings.autoRead) speak(null, parsed.text, narrator = true, learn = s.learn, auto = true, roles = rolesOf(s))
                 // The player's bag after this turn. Nothing leaves it unless someone talks about it, and what the
                 // player buys or picks up goes to the player, not to the companion the narrator happened to book it on.
                 var newBag = parsed.state?.inventory ?: myBag

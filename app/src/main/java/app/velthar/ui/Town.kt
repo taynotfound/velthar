@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -1256,6 +1257,10 @@ private fun DrawScope.paintLand(o: PictureOrder, full: Size, margin: Float) {
 /** Homespun: what people wear who are not from the story. */
 private val FOLK_CLOTH = listOf(Color(0xFF8C7458), Color(0xFF6F7D5E), Color(0xFF7A6A80), Color(0xFF8A5F52), Color(0xFF5F7686), Color(0xFF9A8450))
 
+/** Is a line of [f] being read aloud right now? */
+internal fun isTalking(f: Figure): Boolean { val by = app.velthar.ai.Speech.by ?: return false
+    return by == f.character?.name || app.velthar.game.Met.calls(by).any { it in app.velthar.game.Met.calls(f.name) } }
+
 /**
  * A little figure: a cloak in the person's own colour, the portrait (or emoji, or first letter) as the head.
  * Animals lie low. The companion walking with a player is a smaller face at their side.
@@ -1264,7 +1269,9 @@ private val FOLK_CLOTH = listOf(Color(0xFF8C7458), Color(0xFF6F7D5E), Color(0xFF
 fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean = false, onClick: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val me = f.kind == Figure.Kind.ME
-    val ring = when { picked || me -> cs.primary; f.kind == Figure.Kind.FRIEND -> cs.tertiary; f.kind == Figure.Kind.FOLK -> cs.outline; else -> cs.surface }
+    val talking = isTalking(f)   // whose line is being read aloud stands out, and hops a little
+    val hop = if (talking) androidx.compose.animation.core.rememberInfiniteTransition(label = "talk").animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(420), androidx.compose.animation.core.RepeatMode.Reverse), label = "hop") else null
+    val ring = when { picked || me || talking -> cs.primary; f.kind == Figure.Kind.FRIEND -> cs.tertiary; f.kind == Figure.Kind.FOLK -> cs.outline; else -> cs.surface }
     val fill = when (f.kind) {
         Figure.Kind.ME -> cs.primaryContainer
         Figure.Kind.FOLK -> cs.surfaceContainerHighest
@@ -1273,7 +1280,7 @@ fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean
     }
     val own = remember(f.id) { Color.hsv(Math.floorMod(f.id.hashCode(), 360).toFloat(), 0.42f, 0.74f) }
     val cloak = when (f.kind) { Figure.Kind.ME -> cs.primary; Figure.Kind.FOLK -> FOLK_CLOTH[Math.floorMod(f.id.hashCode(), FOLK_CLOTH.size)]; else -> own }
-    Box(modifier.size(head * 1.2f, head * 1.62f).then(if (onClick != null) Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, androidx.compose.material3.ripple(bounded = false, radius = head * 0.8f), onClick = onClick) else Modifier).semantics(mergeDescendants = true) { contentDescription = f.name + if (f.about.isNotBlank()) " · " + f.about else "" }.drawBehind {
+    Box(modifier.then(if (hop != null) Modifier.graphicsLayer { translationY = -hop.value * head.toPx() * 0.07f } else Modifier).size(head * 1.2f, head * 1.62f).then(if (onClick != null) Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, androidx.compose.material3.ripple(bounded = false, radius = head * 0.8f), onClick = onClick) else Modifier).semantics(mergeDescendants = true) { contentDescription = f.name + if (f.about.isNotBlank()) " · " + f.about else "" }.drawBehind {
         val hd = head.toPx(); val cx = size.width / 2; val foot = size.height
         drawOval(Color.Black.copy(alpha = 0.2f), Offset(cx - hd * 0.42f, foot - hd * 0.16f), Size(hd * 0.84f, hd * 0.18f))
         val dark = lerp(cloak, Color.Black, 0.36f); val bright = lerp(cloak, Color.White, 0.22f); val gold = Color(0xFFE3BE6A)
@@ -1294,13 +1301,14 @@ fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean
             drawCircle(gold, hd * 0.05f, Offset(cx, top + hd * 0.25f))
         }
     }) {
-        Box(Modifier.align(Alignment.TopCenter).size(head).clip(CircleShape).background(fill).border(if (me || picked) 2.5.dp else 1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.TopCenter).size(head).clip(CircleShape).background(fill).border(if (talking) 3.5.dp else if (me || picked) 2.5.dp else 1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
             if (f.character != null) CharacterAvatar(f.character, head) else Text(f.face.ifBlank { f.name.take(1).uppercase() }, fontSize = (head.value * 0.5f).sp)
         }
         if (!f.buddy.isNullOrBlank()) Box(Modifier.align(Alignment.BottomEnd).offset(head * 0.2f, 0.dp).size(head * 0.62f).clip(CircleShape)
             .background(cs.secondaryContainer).border(1.dp, cs.surface, CircleShape), contentAlignment = Alignment.Center) { Text(f.buddy, fontSize = (head.value * 0.3f).sp) }
-        if (!f.badge.isNullOrBlank()) Box(Modifier.align(Alignment.TopCenter).offset(y = -head * 0.5f).size(head * 0.62f).clip(CircleShape).background(cs.surface).border(1.5.dp, cs.primary, CircleShape), contentAlignment = Alignment.Center) {   // above the head: next to it a neighbour would hide it
-            Text(f.badge, fontSize = (head.value * 0.36f).sp) }
+        val badge = if (talking) "🔊" else f.badge
+        if (!badge.isNullOrBlank()) Box(Modifier.align(Alignment.TopCenter).offset(y = -head * 0.5f).size(head * 0.62f).clip(CircleShape).background(cs.surface).border(1.5.dp, cs.primary, CircleShape), contentAlignment = Alignment.Center) {   // above the head: next to it a neighbour would hide it
+            Text(badge, fontSize = (head.value * 0.36f).sp) }
     }
 }
 

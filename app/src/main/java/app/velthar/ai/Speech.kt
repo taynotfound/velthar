@@ -15,15 +15,18 @@ object Speech {
         internal set
     /** The text being read right now – so its speaker button can turn into a stop button. */
     var current by mutableStateOf<String?>(null)
+    /** Whose line it is, in a page read with parts; null = the narrator, or a single voice. */
+    var by by mutableStateOf<String?>(null)
+        internal set
     /** Which engine is talking: "natural" or "phone". */
     @Volatile internal var engine: String? = null
 
-    internal fun started(e: String) { engine = e; paused = false; speaking = true }
-    internal fun ended(e: String) { if (engine == e) { speaking = false; paused = false; engine = null; current = null } }
+    internal fun started(e: String) { engine = e; paused = false; by = null; speaking = true }
+    internal fun ended(e: String) { if (engine == e) { speaking = false; paused = false; engine = null; current = null; by = null } }
     fun isReading(text: String) = speaking && current == text
 
     /** Stops whatever is talking, from anywhere (bar, bubble, leaving a screen). */
-    fun stop() { Voice.stop(); NaturalVoice.stop(); speaking = false; paused = false; engine = null; current = null }
+    fun stop() { Voice.stop(); NaturalVoice.stop(); speaking = false; paused = false; engine = null; current = null; by = null }
 
     fun pause() { if (!speaking || paused) return; paused = true; if (engine == "natural") NaturalVoice.pause() else Voice.pause() }
     fun resume() { if (!paused) return; paused = false; if (engine == "natural") NaturalVoice.resume() else Voice.resume() }

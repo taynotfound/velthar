@@ -27,12 +27,12 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     override val spots = mutableListOf<Spot>(); private val sit = mutableListOf<Spot>(); override val waters = mutableListOf<FloatArray>()
     override val mesh: FloatArray; override val tiles: List<Tile>; override val sprites: FloatArray
     /** Where you stand when you come. */
-    val start = Offset(0f, if (room == Room.LOOKOUT) -8.2f else R - 5.5f)
+    val start = Offset(if (room == Room.PLATFORM) -2.2f else 0f, if (room == Room.LOOKOUT) -8.2f else R - 5.5f)
 
     private val m = Mesh(); private val light = Mesh(); private var ox = 0f; private var oz = 0f; private var oy = 0f; private var oyaw = 0f
     private val b = Builder(m, { kind, x, y, z, size, c -> val co = cos(oyaw); val si = sin(oyaw); light.halo(kind, ox + co * x + si * z, oy + y, oz - si * x + co * z, size, c, Mesh.hash(x * 3f + z * 7f + ox + oz)) }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight)
     private val warm = Color(0xFFFFC27A)
-    private val paved = room in setOf(Room.MARKET, Room.PLAZA, Room.STAGE)
+    private val paved = room in setOf(Room.MARKET, Room.PLAZA, Room.STAGE, Room.ALLEY)
     /** Patches where nothing grows: middle and radius. */
     private val bare = mutableListOf<Triple<Float, Float, Float>>()
 
@@ -40,7 +40,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         terrain()
         when (room) {
             Room.MARKET -> market(); Room.WOODS -> woods(); Room.WATERSIDE -> lake(); Room.GARDEN -> garden(); Room.GATEWAY -> gateway()
-            Room.PLAZA -> plaza(); Room.CAMP -> camp(); Room.RUINS -> ruins(); Room.STAGE -> stage(); else -> lookout()
+            Room.PLAZA -> plaza(); Room.CAMP -> camp(); Room.RUINS -> ruins(); Room.STAGE -> stage(); Room.ALLEY -> alley(); Room.GRAVEYARD -> graves(); Room.BRIDGE -> bridge(); Room.SHIP -> deck(); Room.DESERT -> dunes(); Room.PLATFORM -> platform(); else -> lookout()
         }
         if (feast) feast()
         wayOut(exit)
@@ -53,7 +53,11 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private fun height(x: Float, z: Float): Float {
         val r = hypot(x, z)
         if (room == Room.LOOKOUT) { val k = ((r - R - 1f) / 26f).coerceIn(0f, 1f); val fall = -13f * k * k * (3f - 2f * k); val out = ((r - 165f) / 110f).coerceIn(0f, 1.8f); return fall + out * out * (20f + 9f * sin(x * 0.03f) + 7f * cos(z * 0.026f)) }
+        if (room == Room.SHIP) return -9f
         val out = ((r - 48f) / 90f).coerceIn(0f, 1.6f); val hills = out * out * (13f + 7f * sin(x * 0.031f + seed) + 6f * cos(z * 0.027f))
+        if (room == Room.BRIDGE) { val q = abs(z - RIVER); return if (q < 6f) -3.4f else if (q < 9.5f) -3.4f * (9.5f - q) / 3.5f else hills * ((q - 9.5f) / 46f).coerceAtMost(1f) }
+        if (room == Room.PLATFORM) return if (abs(x) < 60f || abs(z) < 60f) -1f + hills * ((abs(x) - 30f) / 60f).coerceIn(0f, 1f) else hills - 1f
+        if (room == Room.DESERT) return ((r - 13f) / 16f).coerceIn(0f, 1f) * (2.6f + 2.4f * sin(x * 0.13f + seed) + 1.8f * cos(z * 0.11f + x * 0.05f)) + hills * 0.5f
         if (room == Room.WATERSIDE) { val q = shore(x, z); if (q < 1f) return -1.3f * ((1f - q) * 5f).coerceAtMost(1f) }
         return hills
     }
@@ -65,11 +69,11 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for (k in 0 until rings.size - 1) for (i in 0 until n) {
             val a = p(rings[k], i); val b = p(rings[k + 1], i); val d = p(rings[k + 1], i + 1); val e = p(rings[k], i + 1)
             val sand = room == Room.WATERSIDE && shore((a[0] + d[0]) / 2, (a[2] + d[2]) / 2) < 1.09f
-            val c = if (sand) Color(0xFFD8C698) else lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val mat = if (sand) Mat.PLASTER else Mat.GRASS
+            val c = if (room == Room.DESERT) lerp(SAND, Color(0xFFD9AE78), (rings[k] / 160f).coerceAtMost(1f)) else if (sand) Color(0xFFD8C698) else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Color(0xFF8A8178) else lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val mat = if (sand || room == Room.DESERT) Mat.PLASTER else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Mat.COBBLE else Mat.GRASS
             m.tri(a, b, d, c, mat); if (k > 0) m.tri(a, d, e, c, mat)
         }
         if (paved) { m.disc(0f, 0f, 0.02f, R + 1.6f, R + 1.6f, dark(land.edge, 0.06f), Mat.COBBLE, 64); m.disc(0f, 0f, 0.04f, R + 0.9f, R + 0.9f, if (city) land.pave else dark(land.path, 0.1f), Mat.COBBLE, 64); bare += Triple(0f, 0f, R + 1.6f) }
-        mountains(m, land.far)
+        if (room != Room.SHIP) mountains(m, if (room == Room.DESERT) Color(0xFFC39A6E) else land.far)
     }
     /** A trodden path along [points]. */
     private fun path(w: Float, vararg points: Pair<Float, Float>) {
@@ -250,15 +254,130 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for (i in 0..5) rock(-9f + i * 3.4f + (if (i == 3) 2f else 0f), 5f + Mesh.hash(i * 2f) * 4f, 0.3f + i % 3 * 0.16f, i); spots(-1.9f to -11.8f, 3.6f to -10.6f, -5f to -8.6f, 3.4f to -6.2f, 3.6f to -1.4f, -3f to 3f, 4f to 4.6f, -1.8f to -4.6f)
     }
 
+    // ---- where only adventures lead
+    private fun wall(x: Float, z: Float, hw: Float, hd: Float, h: Float = 0f) { solids += Solid(x, z, hw, hd, 0f, h) }
+    /** Between the backs of the houses: washing overhead, barrels, one lamp and a wet gutter. */
+    private fun alley() {
+        val looks = listOf(Look.COTTAGE, Look.STONE, Look.HUT, Look.SHOP, Look.STONE, Look.COTTAGE)
+        for (q in listOf(-1f, 1f)) { var z = -R - 4f; var i = if (q > 0) 3 else 0; while (z < R + 7f) { val l = if (city) Look.BLOCK else looks[(i + seed) % 6]; val d = sizeOf(l); val mid = z + d[0] / 2; val x = q * (3.1f + d[1] / 2)
+            put(x, mid, -q * 1.5708f) { build(l, Math.floorMod(seed + i * 11, 97), true) }; shine(q * 2.7f, 2.4f, mid, 6f, land.glow[i % land.glow.size]); z += d[0] - 0.35f; i++ }; wall(q * 8f, 0f, 5f, 24f, 9f) }
+        house(0f, -R - 4.4f, Look.INN, 5); wall(0f, -R - 1f, 4f, 0.8f, 7f)
+        m.quad(p3(-0.22f, 0.055f, R + 2f), p3(0.22f, 0.055f, R + 2f), p3(0.22f, 0.055f, -R), p3(-0.22f, 0.055f, -R), dark(land.path, 0.3f), Mat.COBBLE)
+        for ((i, z) in listOf(5.6f, 0.6f, -4.6f, -9.4f).withIndex()) { val y = 4.6f + i % 2 * 0.7f; fun at(t: Float) = p3(-3.1f + 6.2f * t, y - 1.2f * t * (1f - t), z + (t - 0.5f) * (if (i % 2 == 0) 1.4f else -1.2f))
+            for (k in 0..11) { val a = at(k / 12f); val e = at((k + 1) / 12f); m.quad(p3(a[0], a[1] - 0.02f, a[2]), p3(e[0], e[1] - 0.02f, e[2]), p3(e[0], e[1] + 0.01f, e[2]), p3(a[0], a[1] + 0.01f, a[2]), IRON); m.quad(p3(e[0], e[1] - 0.02f, e[2]), p3(a[0], a[1] - 0.02f, a[2]), p3(a[0], a[1] + 0.01f, a[2]), p3(e[0], e[1] + 0.01f, e[2]), IRON) }
+            for (k in 0..4) { val a = at(0.12f + k * 0.16f); val w = 0.5f + k % 2 * 0.22f; val l = 0.75f + Mesh.hash(k * 2.3f + i) * 0.5f; val c = listOf(Color(0xFFF3ECDD), DYE[0], Color(0xFFDDE4E8), DYE[2], DYE[1])[(k + i * 2) % 5]; m.block(a[0], a[2], w, 0.03f, a[1] - l, a[1], c, Mat.CLOTH); if (k % 2 == 1) for (s in listOf(-1f, 1f)) m.block(a[0] + s * w * 0.62f, a[2], 0.2f, 0.03f, a[1] - 0.32f, a[1], c, Mat.CLOTH) } }
+        barrels(-2.7f, 3.4f); crate(2.4f, 6.2f, 1); crate(2.5f, -2.6f, 2); b.crate(2.45f, -2.6f, 0.65f, 0.5f, 3); barrels(1.6f, -8.2f); crate(-2.4f, -6.2f, 3); lamp(-2.5f, -1.4f, 0, 0f); lamp(2.6f, -11.6f, 1, PI.toFloat())
+        spots(-1.7f to 0.8f, 1.7f to -0.6f, -1.6f to -4.1f, 1.8f to -5.4f, -1.1f to -8.6f, 0.6f to -11f, 1.5f to 3.4f, -1.4f to 6f)
+    }
+    private fun stone(x: Float, z: Float, i: Int) { val c = lerp(ASHLAR, Color(0xFF6F7A72), Mesh.hash(i * 1.3f) * 0.7f); val lean = (Mesh.hash(i * 2.7f) - 0.5f) * 0.3f; put(x, z, lean) { m.block(0f, 0f, 0.9f, 0.4f, 0f, 0.14f, dark(c, 0.1f), Mat.STONE)
+        when (i % 4) { 0 -> { m.block(0f, 0f, 0.66f, 0.17f, 0.1f, 0.85f, c, Mat.STONE); m.round(0f, 0f, 0f, 0.01f, 0.01f, 0.01f, 3, c); for (k in 0 until 10) { val a = PI.toFloat() * k / 10; val e = PI.toFloat() * (k + 1) / 10; val f = { t: Float, o: Float -> p3(cos(t) * 0.33f, 0.85f + sin(t) * 0.33f, o) }; m.tri(p3(0f, 0.85f, 0.085f), f(a, 0.085f), f(e, 0.085f), c, Mat.STONE); m.tri(p3(0f, 0.85f, -0.085f), f(e, -0.085f), f(a, -0.085f), c, Mat.STONE); m.quad(f(a, 0.085f), f(a, -0.085f), f(e, -0.085f), f(e, 0.085f), c, Mat.STONE) } }
+            1 -> { m.block(0f, 0f, 0.17f, 0.16f, 0.1f, 1.55f, c, Mat.STONE); m.block(0f, 0f, 0.78f, 0.16f, 1.02f, 1.19f, c, Mat.STONE) }
+            2 -> { m.block(0f, 0f, 0.72f, 0.2f, 0.1f, 1.02f, c, Mat.STONE); m.block(0f, 0f, 0.86f, 0.3f, 1.02f, 1.12f, pale(c), Mat.STONE) }
+            else -> m.lump(0f, 0.4f, 0f, 0.5f, c, Mat.ROCK, i, 0.95f) }
+        for (k in 0..2) if (i % 4 == 0 || i % 4 == 2) m.block((k % 2) * 0.03f, if (i % 4 == 0) 0.088f else 0.102f, 0.42f - k * 0.08f, 0.01f, 0.78f - k * 0.14f, 0.82f - k * 0.14f, dark(c, 0.35f))
+        m.ball(0f, 0.02f, 0.95f, 0.42f, 0.16f, 0.72f, dark(land.path, 0.45f), Mat.GRASS, 10)
+        if (i % 3 == 0) { m.round(0.2f, 0.36f, 0.08f, 0.05f, 0.24f, 0.05f, 8, pale(LIME, 0.5f)); sprite(2f, 0.2f, 0.32f, 0.36f, 0.09f, Color(0xFFFFB04A)); sprite(0f, 0.2f, 0.32f, 0.36f, 0.7f, warm) } }; solid(x, z, 0.45f, 0.24f, 1f, lean) }
+    private fun bareTree(x: Float, z: Float, s: Float, i: Int) { val c = Color(0xFF4A4038); fun limb(a: FloatArray, dx: Float, dy: Float, dz: Float, r: Float, left: Int, k: Int) { val e = p3(a[0] + dx, a[1] + dy, a[2] + dz); val r1 = r * 0.62f
+            for (n in 0 until 6) { val p = n * 1.0472f; val q = p + 1.0472f; val f = { o: FloatArray, t: Float, w: Float -> p3(o[0] + cos(t) * w, o[1] - (dx * cos(t)) * w * 0.4f, o[2] + sin(t) * w) }; m.quad(f(a, q, r), f(a, p, r), f(e, p, r1), f(e, q, r1), c, Mat.PLANKS) }
+            if (left > 0) for (n in 0..2) { val t = k * 1.9f + n * 2.3f + i; limb(e, sin(t) * dy * 0.62f, dy * (0.5f + Mesh.hash(t) * 0.25f), cos(t) * dy * 0.62f, r1, left - 1, k * 3 + n + 1) } }
+        limb(p3(x, 0f, z), 0.2f * s, 1.9f * s, 0.1f * s, 0.24f * s, 3, 1); solid(x, z, 0.35f * s, 0.35f * s, 2.4f, round = true) }
+    private fun graves() {
+        path(1.4f, 0f to R + 26f, 0.3f to 6f, -0.3f to 0f, 0f to -8f); m.disc(0f, -8.6f, 0.075f, 3.4f, 2.6f, dark(land.path, 0.14f), Mat.COBBLE, 28); bare += Triple(0f, -8.6f, 3.4f)
+        var i = seed; for ((r, z) in listOf(6.4f, 3.2f, 0f, -3.2f, -6.4f).withIndex()) for (x in listOf(-9.6f, -7.2f, -4.8f, -2.6f, 2.6f, 4.8f, 7.2f, 9.6f)) { i++; if (Mesh.hash(i * 3.3f) < 0.16f) continue; stone(x + (Mesh.hash(i * 1.1f) - 0.5f) * 0.5f, z + (Mesh.hash(i * 1.9f) - 0.5f) * 0.5f + (if (abs(x) > 9f) r % 2 * 0.4f else 0f), i) }
+        // A crypt at the end of the path, with its door ajar and a light within.
+        put(0f, -12f) { val c = pale(ASHLAR, 0.05f); m.block(0f, 0f, 4.6f, 3.6f, 0f, 0.3f, c, Mat.STONE, floor = true); m.block(0f, -0.2f, 3.8f, 2.8f, 0.3f, 3.1f, c, Mat.STONE); for (q in listOf(-1.5f, -0.75f, 0.75f, 1.5f)) m.round(q, 1.4f, 0.3f, 0.17f, 2.9f, 0.14f, 12, pale(c)); m.block(0f, 0f, 4.4f, 3.6f, 2.9f, 3.15f, pale(c), Mat.STONE, floor = true)
+            for (s in listOf(1.8f, -1.8f)) { val a = p3(-2.2f, 3.15f, s); val e = p3(2.2f, 3.15f, s); val t = p3(0f, 4.3f, s); if (s > 0) m.tri(a, e, t, c, Mat.STONE) else m.tri(e, a, t, c, Mat.STONE) }; m.quad(p3(2.3f, 3.1f, 1.9f), p3(2.3f, 3.1f, -1.9f), p3(0f, 4.4f, -1.9f), p3(0f, 4.4f, 1.9f), dark(TILE[1], 0.3f), Mat.TILES); m.quad(p3(-2.3f, 3.1f, -1.9f), p3(-2.3f, 3.1f, 1.9f), p3(0f, 4.4f, 1.9f), p3(0f, 4.4f, -1.9f), dark(TILE[1], 0.3f), Mat.TILES)
+            m.block(0f, 1.21f, 1.1f, 0.04f, 0.3f, 2.4f, Color(0xFF14181C)); m.block(0.12f, 1.24f, 0.2f, 0.02f, 0.3f, 2.3f, if (city) land.glow[1] else Color(0xFF7FE3D0), Mat.GLOW); m.block(-0.3f, 1.27f, 0.62f, 0.08f, 0.3f, 2.4f, dark(OAK, 0.2f), Mat.PLANKS); sprite(0f, 0.12f, 1.4f, 1.4f, 2.2f, if (city) land.glow[1] else Color(0xFF7FE3D0)) }; solid(0f, -12f, 2.3f, 1.8f, 4f); shine(0.2f, 1.4f, -9.6f, 6f, Color(0xFF7FE3D0))
+        bareTree(-6f, -10.6f, 1.5f, 1); bareTree(7.4f, -9.4f, 1.25f, 4); bareTree(-12f, 4.6f, 1.35f, 7); bareTree(12.2f, 1.4f, 1.1f, 2); lamp(-2.2f, 8.4f, 0, 0f); lamp(2.2f, -5f, 1, PI.toFloat()); bench(-4.4f, 9.4f, 2.6f)
+        // An iron fence all round.
+        for (side in 0..3) for (k in -36..36) { val u = k * 0.4f; val o = R - 0.35f; if (side == 3 && abs(u) < 2.2f) continue; val x = when (side) { 1 -> -o; 2 -> o; else -> u }; val z = when (side) { 0 -> -o; 3 -> o; else -> u }; if (k % 9 == 0) { m.block(x, z, 0.4f, 0.4f, 0f, 1.7f, ASHLAR, Mat.STONE); m.block(x, z, 0.5f, 0.5f, 1.7f, 1.8f, pale(ASHLAR), Mat.STONE) } else { m.block(x, z, 0.04f, 0.04f, 0f, 1.45f, IRON); m.round(x, z, 1.45f, 0.05f, 1.62f, 0f, 4, IRON) }; if (k < 36) for (y in listOf(0.25f, 1.25f)) if (side == 0 || side == 3) { if (side == 0 || k !in -6..5) m.box(x, y, z - 0.02f, x + 0.4f, y + 0.05f, z + 0.02f, IRON) } else m.box(x - 0.02f, y, z, x + 0.02f, y + 0.05f, z + 0.4f, IRON) }
+        repeat(22) { k -> light.halo(3f, sin(k * 2.4f) * (3f + k * 0.42f), 0.5f + k % 4 * 0.4f, cos(k * 2.4f) * (3f + k * 0.42f) - 2f, 0.15f, Color(0xFF9FE8DC), Mesh.hash(k * 1.9f)) }
+        spots(-1.2f to 1.6f, 1.3f to -1.4f, -1.4f to -7.2f, 1.7f to -8f, 3.7f to 4.8f, -3.7f to 1.6f, 3.6f to -4.8f, -1f to 5f)
+    }
+    /** Stone arches over a river; you come from the south and the far bank is as walkable as this one. */
+    private fun bridge() {
+        path(1.7f, 0f to R + 26f, 0f to 5f); path(1.7f, 0f to -13f, 0.6f to -20f, -3f to -40f); m.quad(p3(-230f, -1.5f, RIVER + 9f), p3(230f, -1.5f, RIVER + 9f), p3(230f, -1.5f, RIVER - 9f), p3(-230f, -1.5f, RIVER - 9f), Color(0xFF2F6F8F), Mat.WATER); waters += floatArrayOf(0f, RIVER, -1.5f, 9f)
+        val c = pale(ASHLAR, 0.05f); val z0 = RIVER - 10f; val z1 = RIVER + 10f; val hw = 2.5f
+        m.box(-hw, -0.5f, z0, hw, 0.055f, z1, c, Mat.COBBLE, floor = true)
+        for (q in listOf(-1f, 1f)) { m.box(q * hw - 0.2f, 0f, z0, q * hw + 0.2f, 0.95f, z1, c, Mat.STONE); m.box(q * hw - 0.28f, 0.95f, z0 - 0.1f, q * hw + 0.28f, 1.08f, z1 + 0.1f, pale(c), Mat.STONE, floor = true); wall(q * hw, RIVER, 0.3f, 10.1f, 1f)
+            // Three arches, seen from the side.
+            for (k in 0..2) { val mid = RIVER + (k - 1) * 6.2f; for (n in 0 until 12) { val a = PI.toFloat() * n / 12; val e = PI.toFloat() * (n + 1) / 12; val x = q * (hw + 0.02f); val pa = p3(x, -2.9f + sin(a) * 2.3f, mid + cos(a) * 2.5f); val pe = p3(x, -2.9f + sin(e) * 2.3f, mid + cos(e) * 2.5f); val ta = p3(x, 0f, pa[2]); val te = p3(x, 0f, pe[2]); if (q > 0) m.quad(pa, ta, te, pe, c, Mat.STONE) else m.quad(ta, pa, pe, te, c, Mat.STONE); if (q > 0) { val fa = p3(-x, pa[1], pa[2]); val fe = p3(-x, pe[1], pe[2]); m.quad(pe, fe, fa, pa, dark(c, 0.2f), Mat.STONE); m.quad(pa, fa, fe, pe, dark(c, 0.2f), Mat.STONE) } } }
+            for (z in listOf(RIVER - 3.1f, RIVER + 3.1f)) { m.round(q * hw, z, -3.4f, 1.1f, -0.2f, 0.7f, 8, c, Mat.STONE); m.block(q * (hw + 0.35f), z, 0.9f, 1.3f, -0.2f, 1.08f, c, Mat.STONE, floor = true); put(q * (hw + 0.35f), z) { m.block(0f, 0f, 0.3f, 0.3f, 1.08f, 1.5f, IRON); m.at(0f, 0f, y = 1.8f) { lantern(if (z > RIVER) 0 else 1) }; sprite(0f, 0f, 1.8f, 0f, 1.8f, land.glow[0]) }; shine(q * hw, 2f, z, 9f) }
+            // No way down into the water.
+            wall(q * (hw + 8.2f), RIVER, 7.9f, 8.2f) }
+        // A toll hut with its bar, reeds, a boat below.
+        put(-4.6f, 8.4f, 1.2f) { m.block(0f, 0f, 1.7f, 1.5f, 0f, 2.5f, BOARD, Mat.PLANKS); m.block(0f, 0.76f, 0.95f, 0.05f, 0.1f, 2.1f, dark(OAK, 0.45f)); gable(1.7f, 1.5f, 2.5f, 0.8f, DYE[0], Mat.TILES, BOARD, Mat.PLANKS, 0.25f, 0.1f) }; solid(-4.6f, 8.4f, 0.85f, 0.75f, 3f, 1.2f); m.block(-2.3f, 7.4f, 0.2f, 0.2f, 0f, 1.2f, OAK); for (k in 0..7) { val f = { t: Int, o: Float, zz: Float -> p3(-2.3f + t * 0.14f + o, 1.05f + t * 0.42f, 7.4f + zz) }; val c = if (k % 2 == 0) Color(0xFFC8443C) else Color(0xFFF3ECDD); for ((x0, z0, x1, z1) in listOf(listOf(-0.07f, 0.06f, 0.07f, 0.06f), listOf(0.07f, 0.06f, 0.07f, -0.06f), listOf(0.07f, -0.06f, -0.07f, -0.06f), listOf(-0.07f, -0.06f, -0.07f, 0.06f))) m.quad(f(k, x0, z0), f(k, x1, z1), f(k + 1, x1, z1), f(k + 1, x0, z0), c) }; solid(-2.3f, 7.4f, 0.2f, 0.2f, 1.2f)
+        boat(6.4f, -1.5f, RIVER + 1f, 1.2f); repeat(60) { k -> val x = (if (k % 2 == 0) 1 else -1) * (3.6f + Mesh.hash(k * 1.7f) * 22f); val z = RIVER + (if (k % 4 < 2) 1 else -1) * (7.1f + Mesh.hash(k * 2.3f) * 0.8f); m.round(x, z, -2.4f, 0.035f, -0.3f + Mesh.hash(k * 2.7f) * 0.7f, 0.02f, 4, land.leaf, Mat.LEAF) }
+        for ((k, p) in listOf(-10f to 9f, 10.4f to 8.4f, 12.6f to 11.6f, -11.6f to -13f, 9f to -13.2f).withIndex()) tree(p.first, p.second, 1.3f + k % 3 * 0.2f, k); house(-20f, 16f, Look.COTTAGE, 1); house(17f, -26f, Look.TOWER, 2); house(-19f, -25f, Look.COTTAGE, 3)
+        crate(4.6f, 8.6f, 1); barrels(5.6f, 7.6f); spots(-1.6f to 2.4f, 1.6f to -0.4f, -1.5f to -4.2f, 1.5f to -7f, 3.2f to 9f, -2.4f to 9.6f, 0.8f to -12.6f, 1.4f to 4f)
+    }
+    /** The deck of a ship on the open sea, bow to the north. */
+    private fun deck() {
+        val sea = -2.6f; m.disc(0f, 0f, sea, 420f, 420f, Color(0xFF24617F), Mat.WATER, 96); waters += floatArrayOf(0f, 0f, sea, 60f); val hull = Color(0xFF7A5232)
+        fun half(z: Float) = if (z > -6f) 4.3f else 4.3f * kotlin.math.sqrt((1f - ((-6f - z) / 10.5f).let { it * it }).coerceAtLeast(0f))
+        var z = -16.4f; while (z < R + 1f) { val a = half(z); val e = half(z + 0.4f); if (e > 0.15f) { val c = if (((z + 40f) / 0.4f).toInt() % 3 == 0) dark(BOARD, 0.05f) else BOARD; m.quad(p3(-e, 0.05f, z + 0.4f), p3(e, 0.05f, z + 0.4f), p3(a, 0.05f, z), p3(-a, 0.05f, z), c, Mat.PLANKS)
+                for (q in listOf(-1f, 1f)) { val g = { h: Float, y: Float, w: Float, zz: Float -> p3(q * h * w, y, zz) }; val r = { a0: FloatArray, b0: FloatArray, c0: FloatArray, d0: FloatArray, col: Color -> m.quad(a0, b0, c0, d0, col, Mat.PLANKS); m.quad(b0, a0, d0, c0, col, Mat.PLANKS) }
+                    r(g(a, 0f, 1f, z), g(e, 0f, 1f, z + 0.4f), g(e, 0.95f, 1.02f, z + 0.4f), g(a, 0.95f, 1.02f, z), hull); r(g(a, -3f, 0.8f, z), g(e, -3f, 0.8f, z + 0.4f), g(e, 0f, 1f, z + 0.4f), g(a, 0f, 1f, z), dark(hull, 0.2f)); r(g(a, 0.95f, 0.98f, z), g(e, 0.95f, 0.98f, z + 0.4f), g(e, 0.98f, 1.07f, z + 0.4f), g(a, 0.98f, 1.07f, z), OAK)
+                    wall(q * (e + 5f), z + 0.2f, 5f, 0.3f) } }; z += 0.4f }
+        wall(0f, -16f, 4f, 1.2f); m.at(0f, -16.2f, 0f, 0.7f) { quad(p3(-0.14f, 0f, 0f), p3(0.14f, 0f, 0f), p3(0.05f, 2f, -5.6f), p3(-0.05f, 2f, -5.6f), OAK, Mat.PLANKS); quad(p3(0.14f, -0.24f, 0f), p3(-0.14f, -0.24f, 0f), p3(-0.05f, 1.9f, -5.6f), p3(0.05f, 1.9f, -5.6f), OAK, Mat.PLANKS) }
+        // Two masts with their sails, shrouds, a lantern and the wheel behind you.
+        for ((k, mz) in listOf(-5.4f, 3.4f).withIndex()) { val tall = 15f - k * 1.5f; m.round(0f, mz, 0f, 0.27f, tall, 0.12f, 12, OAK, Mat.PLANKS); solid(0f, mz, 0.34f, 0.34f, 3f, round = true)
+            for ((n, y) in listOf(5.2f, 10f).withIndex()) { val w = 4.6f - n * 1.1f; val hgt = 4f - n * 0.4f; for (yy in listOf(y, y + hgt)) m.box(-w - 0.2f, yy - 0.07f, mz - 0.07f - 0.28f, w + 0.2f, yy + 0.07f, mz + 0.07f - 0.28f, OAK, Mat.PLANKS)
+                for (i in 0 until 10) for (j in 0 until 5) { val f = { u: Int, v: Int -> val s = u / 5f - 1f; val t = v / 5f; p3(s * w, y + t * hgt, mz - 0.3f - (1f - s * s) * sin(t * PI.toFloat()) * 1.1f) }; val c = if (k == 0 && n == 0 && i in 3..6 && j in 1..3) DYE[Math.floorMod(seed, 4)] else Color(0xFFF1E8D4); m.quad(f(i, j), f(i + 1, j), f(i + 1, j + 1), f(i, j + 1), c, Mat.CLOTH); m.quad(f(i + 1, j), f(i, j), f(i, j + 1), f(i + 1, j + 1), dark(c, 0.06f), Mat.CLOTH) } }
+            for (q in listOf(-1f, 1f)) for (s in 0..3) { val foot = p3(q * 4.2f, 0.95f, mz + 0.4f + s * 0.55f); val top = p3(q * 0.1f, 9.6f, mz + 0.1f); m.quad(foot, p3(foot[0], foot[1], foot[2] + 0.05f), p3(top[0], top[1], top[2] + 0.05f), top, dark(OAK, 0.3f)); m.quad(p3(foot[0], foot[1], foot[2] + 0.05f), foot, top, p3(top[0], top[1], top[2] + 0.05f), dark(OAK, 0.3f)) }
+            m.tri(p3(0f, tall, mz), p3(0f, tall - 0.8f, mz), p3(-1.7f, tall - 0.4f, mz - 0.4f), DYE[1]); m.tri(p3(0f, tall, mz), p3(-1.7f, tall - 0.4f, mz - 0.4f), p3(0f, tall - 0.8f, mz), DYE[1]) }
+        put(0f, 3f) { m.at(0f, -0.42f, y = 2.3f) { lantern(0) }; sprite(0f, 0f, 2.3f, -0.42f, 2f, land.glow[0]) }; shine(0f, 2.3f, 2f, 10f); put(0f, -5.8f) { m.at(0f, -0.1f, y = 2.4f) { lantern(1) }; sprite(0f, 0f, 2.4f, -0.1f, 2f, land.glow[0]) }; shine(0f, 2.3f, -6.6f, 10f)
+        put(0f, 6.4f) { m.block(0f, 0f, 0.4f, 0.4f, 0f, 0.9f, OAK, Mat.PLANKS); for (k in 0 until 16) { val a = Mesh.TAU * k / 16; val e = Mesh.TAU * (k + 1) / 16; val f = { t: Float, r: Float, o: Float -> p3(sin(t) * r, 1.15f + cos(t) * r, -0.3f + o) }; for (o in listOf(0.04f, -0.04f)) { m.quad(f(a, 0.44f, o), f(e, 0.44f, o), f(e, 0.54f, o), f(a, 0.54f, o), BOARD, Mat.PLANKS); m.quad(f(e, 0.44f, o), f(a, 0.44f, o), f(a, 0.54f, o), f(e, 0.54f, o), BOARD, Mat.PLANKS) }; if (k % 2 == 0) { m.quad(f(a - 0.05f, 0f, 0f), f(a + 0.05f, 0.7f, 0f), f(a - 0.05f, 0.7f, 0f), f(a - 0.1f, 0f, 0f), OAK); m.quad(f(a - 0.05f, 0.7f, 0f), f(a + 0.05f, 0.7f, 0f), f(a + 0.03f, 0f, 0f), f(a - 0.03f, 0f, 0f), OAK) } }; m.ball(0f, 1.15f, -0.3f, 0.1f, 0.1f, 0.1f, GILT, n = 10) }; solid(0f, 6.4f, 0.55f, 0.4f, 1.6f)
+        barrels(2.6f, -1f); crate(-3.2f, 0.4f, 1); crate(-3.1f, 1.5f, 2); crate(3.2f, 8.4f, 3); m.block(0f, -1.1f, 1.7f, 1.7f, 0.05f, 0.3f, OAK, Mat.PLANKS); m.block(0f, -1.1f, 1.4f, 1.4f, 0.3f, 0.33f, Color(0xFF20262C)); for (k in -2..2) { m.block(k * 0.3f, -1.1f, 0.06f, 1.4f, 0.32f, 0.36f, BOARD); m.block(0f, -1.1f + k * 0.3f, 1.4f, 0.06f, 0.32f, 0.36f, BOARD) }; solid(0f, -1.1f, 0.9f, 0.9f, 0.4f)
+        for (k in 0..4) for (n in 0 until 12) { val a = Mesh.TAU * n / 12; m.lump(-2.6f + sin(a) * 0.4f, 0.1f + k * 0.07f, -8.4f + cos(a) * 0.4f, 0.09f, Color(0xFFC9AE7C), Mat.ROCK, n + k, 0.7f) }; solid(-2.6f, -8.4f, 0.5f, 0.5f, 0.5f, round = true)
+        // Cabin door at the way back; islands far off.
+        put(0f, R + 1.4f, PI.toFloat()) { m.block(0f, 0f, 8.6f, 1.6f, 0f, 2.9f, hull, Mat.PLANKS); m.block(0f, 0.82f, 1.1f, 0.06f, 0f, 2.1f, dark(OAK, 0.3f), Mat.PLANKS); for (q in listOf(-2.6f, 2.6f)) { m.block(q, 0.82f, 1f, 0.05f, 1f, 1.9f, OAK); m.block(q, 0.85f, 0.84f, 0.03f, 1.08f, 1.82f, land.glow[0], Mat.LIT) }; m.block(0f, 0f, 9f, 2f, 2.9f, 3.05f, OAK, Mat.PLANKS, floor = true) }; shine(0f, 2f, R - 1f, 7f)
+        for (k in 0..4) { val a = -1.1f + k * 0.62f + Mesh.hash(k + seed * 0.1f) * 0.3f; val r = 170f + k * 22f; m.lump(sin(a) * r, sea - 4f, -cos(a) * r, 16f + k % 3 * 7f, land.far, Mat.GRASS, k, 0.8f) }
+        spots(-2.4f to -2.6f, 2.6f to -3.4f, -2.9f to 3.6f, 1.8f to 4.6f, -1.4f to -10f, 1.5f to -9f, -2.4f to 7.6f, 2.2f to 1.2f)
+    }
+    /** Sand to all sides: a spring with two palms, old bones, columns someone forgot here. */
+    private fun dunes() {
+        val water = 0.075f; m.disc(5.4f, -6f, 0.04f, 4.1f, 3.3f, dark(SAND, 0.18f), Mat.PLASTER, 36); m.disc(5.4f, -6f, water, 3.3f, 2.5f, Color(0xFF3C8E9A), Mat.WATER, 36); waters += floatArrayOf(5.4f, -6f, water, 2.8f); solid(5.4f, -6f, 2.7f, 2f, 0.1f)
+        fun palm(x: Float, z: Float, s: Float, lean: Float) { for (k in 0..8) { val t = k / 9f; val u = (k + 1) / 9f; m.round(x + lean * t * t, z, t * 5f * s, 0.2f * s, u * 5f * s + 0.04f, 0.15f * s, 9, if (k % 2 == 0) Color(0xFF8D6B45) else Color(0xFF7B5B39), Mat.PLANKS) }; val cx = x + lean; val cy = 5f * s
+            for (k in 0..10) { val a = k * 0.571f; val dx = sin(a); val dz = cos(a); val droop = 0.9f + k % 3 * 0.4f; for (n in 0..4) { val f = { v: Int, side: Float -> val t = v / 5f; val w = 0.32f * sin((0.12f + t * 0.88f) * PI.toFloat()) * s + 0.02f; p3(cx + dx * t * 2.5f * s + dz * w * side, cy + (0.55f * t - droop * t * t * 1.5f) * s - abs(side) * 0.12f, z + dz * t * 2.5f * s - dx * w * side) }; val c = if (k % 2 == 0) Color(0xFF5E8A3C) else Color(0xFF7BA24A); for (side in listOf(-1f, 1f)) { m.quad(f(n, 0f), f(n + 1, 0f), f(n + 1, side), f(n, side), c, Mat.LEAF); m.quad(f(n, side), f(n + 1, side), f(n + 1, 0f), f(n, 0f), c, Mat.LEAF) } } }
+            for (k in 0..3) m.ball(cx + sin(k * 1.6f) * 0.2f, cy - 0.15f, z + cos(k * 1.6f) * 0.2f, 0.13f, 0.15f, 0.13f, Color(0xFF6B4A2C), n = 8); solid(x, z, 0.25f, 0.25f, 2.4f, round = true) }
+        palm(2.2f, -8.6f, 1.1f, -0.9f); palm(8.9f, -4f, 0.95f, 0.8f); palm(7.6f, -9.4f, 1.25f, 0.5f)
+        for (k in 0..26) { val a = k * 2.4f; val x = 5.4f + sin(a) * 3.5f; val z = -6f + cos(a) * 2.7f; val h = 0.4f + Mesh.hash(k * 1.7f) * 0.5f; for (n in 0..2) m.round(x + n * 0.07f, z + n % 2 * 0.08f, 0f, 0.025f, h + n * 0.1f, 0.01f, 4, Color(0xFF7E9A4C), Mat.LEAF) }
+        // The bones of something very large.
+        val bone = Color(0xFFEDE3CC); put(-7f, -5.4f, 0.5f) { for (k in 0..5) { val z = -3.2f + k * 1.3f; val r = 1.75f - abs(k - 2.2f) * 0.24f; for (q in listOf(-1f, 1f)) for (n in 0 until 12) { val f = { t: Int, o: Float, zz: Float -> val w = 0.6f + t * 0.17f; val rr = r + o * (1f - t / 15f); p3(q * sin(w) * rr, -0.35f + (1f - cos(w)) * r + (r - rr) * cos(w), z + zz * (1f - t / 15f) - t * 0.03f) }; for ((o0, z0, o1, z1) in listOf(listOf(0.09f, 0.08f, 0.09f, -0.08f), listOf(0.09f, -0.08f, -0.09f, -0.08f), listOf(-0.09f, -0.08f, -0.09f, 0.08f), listOf(-0.09f, 0.08f, 0.09f, 0.08f))) { m.quad(f(n, o0, z0), f(n, o1, z1), f(n + 1, o1, z1), f(n + 1, o0, z0), bone); m.quad(f(n, o1, z1), f(n, o0, z0), f(n + 1, o0, z0), f(n + 1, o1, z1), bone) } } }; for (k in 0..11) m.ball(0f, 0.12f, -3.8f + k * 0.62f, 0.17f, 0.2f, 0.22f, bone, n = 8); m.ball(0f, 0.45f, 4.6f, 0.7f, 0.55f, 1f, bone, n = 14); for (q in listOf(-1f, 1f)) { m.ball(q * 0.36f, 0.62f, 5.2f, 0.17f, 0.17f, 0.2f, Color(0xFF4A4034), n = 9); m.round(q * 0.5f, 4.4f, 0.75f, 0.13f, 1.6f, 0.02f, 8, bone) } }; solid(-7f, -5.4f, 1.6f, 4.6f, 2f, 0.5f)
+        for ((k, p) in listOf(-3.4f to -11.4f, -1f to -12.4f, 1.6f to -12.8f, -10.8f to 3.4f).withIndex()) { val h = listOf(4.4f, 2f, 3.6f, 1.2f)[k]; m.block(p.first, p.second, 1.4f, 1.4f, 0f, 0.35f, pale(SAND, 0.15f), Mat.STONE); m.round(p.first, p.second, 0.35f, 0.52f, h, 0.44f, 14, pale(SAND, 0.1f), Mat.STONE); if (k % 2 == 0) m.block(p.first, p.second, 1.3f, 1.3f, h, h + 0.35f, pale(SAND, 0.2f), Mat.STONE); solid(p.first, p.second, 0.75f, 0.75f, h, round = true) }
+        for (k in 0..13) { val a = k * 2.4f + 0.7f; val r = 8f + k * 0.55f; val x = sin(a) * r; val z = cos(a) * r; if (abs(x) > 2f && solids.none { it.holds(x, z, 0.8f) }) if (k % 3 == 0) put(x, z, k * 1f) { val g = Color(0xFF5F8A56); m.round(0f, 0f, 0f, 0.2f, 1.7f, 0.17f, 10, g); m.ball(0f, 1.7f, 0f, 0.17f, 0.17f, 0.17f, g, n = 10); for (q in listOf(-1f, 1f)) { m.ball(q * 0.35f, 0.8f + q * 0.15f, 0f, 0.3f, 0.11f, 0.11f, g, n = 9); m.round(q * 0.55f, 0f, 0.8f + q * 0.15f, 0.11f, 1.35f + q * 0.2f, 0.1f, 9, g) } }.also { solid(x, z, 0.3f, 0.3f, 1.8f, round = true) } else rock(x, z, 0.25f + Mesh.hash(k * 1.7f) * 0.4f, k) }
+        cart(-3.6f, 5.6f, 0.9f); fire(1.4f, -1.2f, 0.7f); log(-0.6f, -2.4f, 0.8f); spots(3f to -0.4f, 0.2f to 0.8f, 2.6f to -3f, -2.6f to -2.8f, -3.4f to 1.6f, 4.4f to 2.6f, -1.4f to -8.6f, 6.2f to -1.4f, towards = Offset(1.4f, -1.2f), warmth = Offset(1.4f, -1.2f))
+    }
+    /** A platform between two tracks: a train on the left with its doors open, nothing yet on the right. */
+    private fun platform() {
+        val e = 4.4f; val stone = Color(0xFFB9B3A8); m.box(-e, -1f, -70f, e, 0.05f, 24f, stone, Mat.COBBLE, floor = true); for (q in listOf(-1f, 1f)) { m.box(q * (e - 0.55f) - 0.12f, 0.05f, -70f, q * (e - 0.55f) + 0.12f, 0.056f, 24f, Color(0xFFF2EFE6), floor = true); m.box(q * e - 0.14f, -1f, -70f, q * e + 0.14f, 0.07f, 24f, pale(stone), Mat.STONE, floor = true); wall(q * (e + 5.1f), 0f, 5.2f, 30f, if (q < 0) 3.4f else 0f)
+            for (s in listOf(-0.72f, 0.72f)) m.block(q * 6.4f + s, -26f, 0.09f, 100f, -0.85f, -0.7f, Color(0xFF8E9296), floor = true); for (k in 0..90) m.block(q * 6.4f, 22f - k * 0.8f, 2.5f, 0.26f, -0.98f, -0.84f, OAK, Mat.PLANKS, floor = true) }
+        // The train.
+        val body = listOf(Color(0xFF8E3B46), Color(0xFF35607A), Color(0xFF4F7A58))[seed % 3]; for (c in 0..3) { val mid = 6f - c * 15.4f; put(-6.4f, mid, 1.5708f) { m.block(0f, 0f, 14.8f, 2.9f, -0.25f, 0.75f, body); m.block(0f, 0f, 14.8f, 2.9f, 0.75f, 0.85f, Color(0xFFE8D9B0)); m.block(0f, 0f, 14.8f, 2.9f, 1.85f, 2.6f, Color(0xFFEDE3CC)); m.block(0f, 0f, 14.7f, 2.7f, 0.85f, 1.85f, Color(0xFF2B3440)); m.block(0f, 0f, 14.9f, 3f, 2.6f, 2.72f, dark(body, 0.3f)); m.block(0f, 0f, 14.6f, 2.2f, 2.72f, 2.95f, Color(0xFF6A6F74))
+                for (k in 0..8) { val u = -5.6f + k * 1.4f; val door = k == 1 || k == 7; for (s in listOf(-1f, 1f)) { if (door) { m.block(u, s * 1.46f, 1.05f, 0.06f, 0.02f, 2.3f, if (c == 0) Color(0xFFFFDDA0) else dark(body, 0.15f), if (c == 0) Mat.LIT else Mat.PLAIN); m.block(u - 0.6f, s * 1.48f, 0.1f, 0.06f, 0f, 2.35f, Color(0xFFE8D9B0)); m.block(u + 0.6f, s * 1.48f, 0.1f, 0.06f, 0f, 2.35f, Color(0xFFE8D9B0)) } else { m.block(u, s * 1.41f, 1.08f, 0.06f, 0.95f, 1.78f, land.glow[0], Mat.LIT) }; m.block(u + 0.7f, s * 1.42f, 0.2f, 0.08f, 0.85f, 1.85f, body) } }
+                for (u in listOf(-5f, -3.8f, 3.8f, 5f)) for (s in listOf(-0.72f, 0.72f)) m.at(u, s, 0f, -0.42f) { for (n in 0 until 12) { val a = Mesh.TAU * n / 12; val q = Mesh.TAU * (n + 1) / 12; for (o in listOf(0.06f, -0.06f)) { tri(p3(0f, 0f, o), p3(cos(a) * 0.42f, sin(a) * 0.42f, o), p3(cos(q) * 0.42f, sin(q) * 0.42f, o), Color(0xFF3A3F44)); tri(p3(0f, 0f, o), p3(cos(q) * 0.42f, sin(q) * 0.42f, o), p3(cos(a) * 0.42f, sin(a) * 0.42f, o), Color(0xFF3A3F44)) } } } }; if (c < 2) for (k in listOf(-4.2f, 4.2f)) shine(-4.6f, 1.6f, mid + k, 6f) }
+        // A roof on iron posts, lamps, a clock, the name board and benches back to back.
+        for (z in listOf(9.6f, 4.2f, -1.2f, -6.6f, -12f, -17.4f)) { m.round(0f, z, 0f, 0.2f, 0.4f, 0.13f, 10, Color(0xFF3E5A50)); m.round(0f, z, 0.4f, 0.1f, 4f, 0.09f, 10, Color(0xFF3E5A50), cap = false); for (q in listOf(-1f, 1f)) for (k in 0..5) { val a = k * 0.26f; val f = a + 0.26f; val g = { t: Float, r: Float -> p3(q * (1.5f - cos(t) * r), 2.7f + sin(t) * r, z) }; m.quad(g(a, 1.4f), g(f, 1.4f), g(f, 1.52f), g(a, 1.52f), Color(0xFF3E5A50)); m.quad(g(f, 1.4f), g(a, 1.4f), g(a, 1.52f), g(f, 1.52f), Color(0xFF3E5A50)) }; m.block(0f, z, 6.6f, 0.14f, 4f, 4.2f, Color(0xFF3E5A50)); solid(0f, z, 0.24f, 0.24f, 2.4f, round = true) }
+        for (q in listOf(-1f, 1f)) { m.quad(p3(0f, 4.2f, 12.4f), p3(q * 3.7f, 4.75f, 12.4f), p3(q * 3.7f, 4.75f, -20f), p3(0f, 4.2f, -20f), Color(0xFFB8C6C0), Mat.PLANKS); m.quad(p3(q * 3.7f, 4.75f, 12.4f), p3(0f, 4.2f, 12.4f), p3(0f, 4.2f, -20f), p3(q * 3.7f, 4.75f, -20f), Color(0xFFB8C6C0), Mat.PLANKS); for (k in 0..80) m.block(q * 3.72f, 12.2f - k * 0.4f, 0.04f, 0.3f, 4.5f - k % 2 * 0.1f, 4.8f, Color(0xFFF2EFE6)) }
+        for (z in listOf(6.9f, 1.5f, -3.9f, -9.3f)) { m.block(0f, z, 0.5f, 1.4f, 3.7f, 3.78f, Color(0xFFFFE9BC), Mat.GLOW, floor = true); m.block(0f, z, 0.6f, 1.5f, 3.78f, 3.86f, IRON); shine(0f, 3.4f, z, 9f, warm) }
+        for (z in listOf(4.2f, -6.6f)) { bench(0.62f, z - 1.6f, 1.5708f); bench(-0.62f, z - 1.6f, -1.5708f) }; m.at(0f, 1.6f, 0f, 3f) { block(0f, 0f, 0.05f, 0.05f, 0.4f, 1.1f, IRON); for (s in listOf(1f, -1f)) for (k in 0 until 24) { val a = Mesh.TAU * k / 24; val f = Mesh.TAU * (k + 1) / 24; for ((r, o, c) in listOf(Triple(0.44f, 0.08f, IRON), Triple(0.38f, 0.1f, Color(0xFFFFF6DE)))) { val p = p3(s * sin(a) * r, cos(a) * r, s * o); val q = p3(s * sin(f) * r, cos(f) * r, s * o); tri(p3(0f, 0f, s * o), q, p, c, if (r < 0.4f) Mat.GLOW else 0f) } }; for (s in listOf(1f, -1f)) { block(0f, s * 0.11f, 0.03f, 0.01f, 0f, 0.3f, IRON); block(s * 0.1f, s * 0.11f, 0.2f, 0.01f, -0.015f, 0.015f, IRON) } }
+        for (z in listOf(-2.6f, 9f)) { for (q in listOf(-1.1f, 1.1f)) m.block(q + 2.1f, z, 0.08f, 0.08f, 0f, 2.3f, IRON); m.block(2.1f, z, 2.6f, 0.08f, 1.6f, 2.25f, Color(0xFF2F4E7C)); for (o in listOf(0.045f, -0.045f)) { m.block(2.1f, z + o, 1.9f, 0.01f, 1.88f, 1.98f, Color.White); m.block(2.1f, z + o, 1.2f, 0.01f, 1.74f, 1.79f, Color(0xFFC9D6EA)) }; solid(2.1f, z, 1.3f, 0.12f, 2.3f) }
+        for ((k, p) in listOf(-1.4f to 6.8f, 1.6f to -4.6f, 1.2f to 0.9f).withIndex()) put(p.first, p.second, k * 0.8f) { val c = listOf(Color(0xFFA0653C), Color(0xFF4F6E8C), Color(0xFF6B7A4A))[k]; m.block(0f, 0f, 0.75f, 0.26f, 0.05f, 0.6f, c, Mat.CLOTH); m.block(0f, 0f, 0.24f, 0.05f, 0.6f, 0.68f, OAK); for (q in listOf(-0.22f, 0.22f)) m.block(q, 0f, 0.05f, 0.28f, 0.05f, 0.61f, GILT) }.also { solid(p.first, p.second, 0.36f, 0.18f, 0.6f, k * 0.8f) }
+        for (k in 0..7) house(21f + k % 2 * 3f, 16f - k * 11f, listOf(Look.STONE, Look.COTTAGE, Look.INN)[k % 3], k); for (k in 0..18) { val x = 14f + k % 3 * 2f; val z = 20f - k * 4.4f; b.tree(x, z, 1f + k % 4 * 0.15f, k, false, null, height(x, z) - 0.1f, fine = false); b.tree(-14f - k % 3 * 2.4f, z, 1.1f + k % 3 * 0.2f, k + 20, false, null, height(-x, z) - 0.1f, fine = false) }
+        spots(-2.6f to 3.4f, 2.7f to 2.2f, -2.7f to -1.6f, 2.8f to -7f, -2.4f to -5.6f, 2.4f to 5.8f, -2.8f to 7.6f, 1.6f to -11f)
+    }
+
     /** The signpost at the path back. */
     private fun wayOut(name: String) {
         if (paved || room == Room.LOOKOUT) path(1.7f, 0f to R + (if (paved) 26f else 3f), 0f to R - 2f)
-        put(2.5f, R - 1.6f, -0.35f) { m.block(0f, 0f, 0.14f, 0.14f, 0f, 2.2f, OAK); m.box(-0.75f, 1.65f, -0.06f, 0.75f, 2.05f, 0.06f, BOARD, Mat.PLANKS); m.tri(p3(-0.75f, 1.65f, 0.06f), p3(-0.75f, 2.05f, 0.06f), p3(-1.02f, 1.85f, 0f), BOARD) }; solid(2.5f, R - 1.6f, 0.15f, 0.15f, 2f, round = true)
+        if (room != Room.SHIP && room != Room.PLATFORM && room != Room.ALLEY) put(2.5f, R - 1.6f, -0.35f) { m.block(0f, 0f, 0.14f, 0.14f, 0f, 2.2f, OAK); m.box(-0.75f, 1.65f, -0.06f, 0.75f, 2.05f, 0.06f, BOARD, Mat.PLANKS); m.tri(p3(-0.75f, 1.65f, 0.06f), p3(-0.75f, 2.05f, 0.06f), p3(-1.02f, 1.85f, 0f), BOARD) }; solid(2.5f, R - 1.6f, 0.15f, 0.15f, 2f, round = true)
         stands += Stand(Site(RoomTown.EXIT, 0f, 0f, Look.LOT, name, 0), 0f, R, PI.toFloat(), Offset(0f, R - 1.2f), 2.6f, false)
     }
     /** Trees and bushes just past where you can walk, so that the edge looks like one; grass and flowers everywhere else. */
     private fun green() {
-        fun open(x: Float, z: Float, r: Float) = bare.none { hypot(it.first - x, it.second - z) < it.third + r } && !(room == Room.WATERSIDE && shore(x, z) < 1.12f)
+        if (room == Room.SHIP || room == Room.DESERT || room == Room.PLATFORM) return
+        fun open(x: Float, z: Float, r: Float) = !(room == Room.BRIDGE && abs(z - RIVER) < 9.6f + r) && !(room == Room.ALLEY && hypot(x, z) < 26f) && bare.none { hypot(it.first - x, it.second - z) < it.third + r } && !(room == Room.WATERSIDE && shore(x, z) < 1.12f)
         if (room != Room.LOOKOUT) for (i in 0 until 90) { val a = i * 2.4f; val r = 40f + i * 0.9f; val x = sin(a) * r; val z = cos(a) * r; if (open(x, z, 2f) && (abs(x) > 5f || room != Room.GATEWAY)) b.tree(x, z, 1.2f + i % 5 * 0.16f, i, land.pines && i % 2 == 0, land.blossom?.takeIf { i % 9 == 0 }, height(x, z) - 0.1f, fine = false) }
         if (!paved && room !in setOf(Room.GARDEN, Room.LOOKOUT, Room.WOODS)) for (side in 1..3) for (i in -8..8) { val u = i * 2f + Mesh.hash(i * 3f + side) * 0.8f; val o = R + 0.9f; val x = if (side == 1) -o else if (side == 2) o else u; val z = if (side == 3) o else u; if (abs(x) > 3f && open(x, z, 0.4f)) b.bush(x, z, 0.75f + i.mod(3) * 0.14f, i + side * 31) }
         val blades = if (dust) 260 else if (paved) 500 else 1500
@@ -267,7 +386,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
                 if (land.flowers && k % 6 == 0) { round(0.1f, 0f, 0f, 0.012f, h, 0.01f, 3, g); ball(0.1f, h + 0.04f, 0f, 0.07f, 0.055f, 0.07f, if (k % 4 == 0) Color(0xFFF7F0DA) else DYE[k / 6 % 4], n = 6) } } }
     }
 
-    companion object { const val R = 14.5f }
+    companion object { const val R = 14.5f; const val RIVER = -4f; private val SAND = Color(0xFFE2C08A) }
 }
 
 /** Little coloured flags on a line that hangs through, or lanterns when [lit]. */

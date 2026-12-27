@@ -31,7 +31,7 @@ import app.velthar.ui.street.indoors
 
 /** For pictures: an adventure opens from within. */
 internal var withinAtOnce = false
-private val OPEN_AIR = setOf(Room.MARKET, Room.WOODS, Room.WATERSIDE, Room.GARDEN, Room.GATEWAY, Room.PLAZA, Room.CAMP, Room.RUINS, Room.STAGE, Room.LOOKOUT)
+private val OPEN_AIR = setOf(Room.MARKET, Room.WOODS, Room.WATERSIDE, Room.GARDEN, Room.GATEWAY, Room.PLAZA, Room.CAMP, Room.RUINS, Room.STAGE, Room.LOOKOUT, Room.ALLEY, Room.GRAVEYARD, Room.BRIDGE, Room.SHIP, Room.DESERT, Room.PLATFORM)
 /** The place to walk in for this view, and in which world it is built; null where nobody has built one yet. */
 internal fun walkAs(room: Room?, world: String): Pair<Room, String>? = when {
     room == null -> null; room.indoors || room in OPEN_AIR -> room to world

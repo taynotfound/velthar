@@ -137,7 +137,7 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
                     val p = mine.firstOrNull { it.skill == d.name }
                     val lvl = p?.level ?: 0
                     Column(Modifier.padding(vertical = 6.dp)) {
-                        Row { Text(label(d.name), Modifier.weight(1f), fontWeight = FontWeight.Medium); Text("Lv $lvl/${Skills.MAX_LEVEL}") }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Text(label(d.name), Modifier.weight(1f), fontWeight = FontWeight.Medium); if (world != "lernen") DiceBonus(mine, d.name); Text("Lv $lvl/${Skills.MAX_LEVEL}") }
                         WavyProgress(lvl / Skills.MAX_LEVEL.toFloat())
                         Text(d.milestones.mapIndexed { i, m -> if (lvl >= (i + 1) * 5) "✓ ${label(m)}" else "· ${label(m)}" }.joinToString("   "), style = MaterialTheme.typography.labelSmall)
                         Text(tr("Lernen bei: ", "Learn from: ") + label(d.teachers), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
@@ -147,11 +147,15 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
             val extra = mine.filter { Skills.def(it.skill) == null }
             if (extra.isNotEmpty()) {
                 item { SectionTitle(tr("Im Spiel erlernt", "Learned in play")) }
-                items(extra) { Text("${label(it.skill)}: Lv ${it.level}") }
+                items(extra) { Column(Modifier.padding(vertical = 6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Text(label(it.skill), Modifier.weight(1f), fontWeight = FontWeight.Medium); DiceBonus(mine, it.skill); Text("Lv ${it.level}/${Skills.MAX_LEVEL}") }; WavyProgress(it.level / Skills.MAX_LEVEL.toFloat()) } }
             }
         }
     }
 }
+
+/** What a skill adds to a roll in the adventures (game/Checks.kt). */
+@Composable
+private fun DiceBonus(skills: List<app.velthar.data.SkillProgress>, skill: String) { val b = app.velthar.game.Checks.bonus(skills, skill); if (b > 0) Text(tr("+$b beim Würfeln", "+$b on rolls"), Modifier.padding(end = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
 
 // ------------------------------------------------------------------ worlds
 

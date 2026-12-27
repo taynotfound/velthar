@@ -78,6 +78,7 @@ fun ProfileScreen(vm: AppViewModel, back: (() -> Unit)?, go: (Screen) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(p.name, style = MaterialTheme.typography.headlineMediumEmphasized)
                 Text(tr("Level ${p.level} · ${p.coins} Münzen", "Level ${p.level} · ${p.coins} coins"), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                app.velthar.game.Endings.renown(p).take(3).takeIf { it.isNotEmpty() }?.let { r -> Text(r.joinToString(" · ") { it.first }, style = MaterialTheme.typography.titleSmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = cs.primary) }
             }
         }
         Spacer(Modifier.height(12.dp))

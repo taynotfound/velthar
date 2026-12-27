@@ -45,6 +45,11 @@ REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. Ke
         return listOfNotNull(turns(s).let { "$it" to if (it == 1) tr("Zug", "move") else tr("Züge", "moves") }, rolls.size.takeIf { it > 0 }?.let { "$it" to if (it == 1) tr("Wurf", "roll") else tr("Würfe", "rolls") },
             ends.count { it.good }.takeIf { rolls.isNotEmpty() }?.let { "$it" to tr("gelungen", "worked out") }, ends.count { it == Checks.End.FUMBLE }.takeIf { it > 0 }?.let { "$it" to if (it == 1) tr("Patzer", "fumble") else tr("Patzer", "fumbles") }) }
 
+    /** What people call the player since their adventures, newest first: nickname to the story it comes from. */
+    fun renown(p: Profile): List<Pair<String, String>> = p.stories.filter { !it.ending?.epithet.isNullOrBlank() }.sortedByDescending { it.ending!!.time }.map { it.ending!!.epithet to it.title }.distinctBy { it.first.lowercase() }
+    /** Everybody you talk to has heard of it, but nobody rubs it in. */
+    fun renownNote(p: Profile): String = renown(p).take(2).takeIf { it.isNotEmpty() }?.joinToString(" und ", "\nRUF DES SPIELERS: Man erzählt sich von ", ". Wer davon gehört hat, darf den Beinamen selten und passend fallen lassen, bewundernd oder neckend, höchstens einmal im Gespräch.") { "»${it.second}« und nennt den Spieler seitdem „${it.first}“" }.orEmpty()
+
     private val ROMAN = listOf("II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
     fun nextTitle(title: String): String { val last = title.substringAfterLast(' '); val i = ROMAN.indexOf(last); return if (i < 0) "$title II" else title.substringBeforeLast(' ') + " " + (ROMAN.getOrNull(i + 1) ?: "${i + 3}") }
     /** The next book: the same people and the same standing, a new conflict. */

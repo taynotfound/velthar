@@ -520,7 +520,7 @@ ${petRules(c)}
 ${characterSheet(c, dynamic = false)}
 BEZIEHUNGSSTUFE JETZT: ${relationshipStage(c.affection, profile.filters.romance)}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
-${lifeBlock(profile.prefs, nameOf(profile, player))}
+${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
 ${gossipBlock(c, profile)}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
@@ -566,7 +566,7 @@ $LANG_STYLE
 FIGUREN:
 ${members.joinToString("\n") { compactSheet(it, profile) }}
 ${player?.let { "SPIELERFIGUR: ${it.name}" + (it.categories["Aussehen"]?.let { a -> " – $a" } ?: "") } ?: ""}
-${lifeBlock(profile.prefs, nameOf(profile, player))}
+${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 GRUPPENDYNAMIK:
@@ -607,7 +607,7 @@ ${if (profile.filters.crossover) "Crossover mit anderen Welten ist erlaubt, wenn
 Zeitfenster der Handlung: ${profile.filters.timeWindowYears} Jahre Weltgeschichte.
 SZENARIO: ${story.title}. ${story.hook}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
-${lifeBlock(profile.prefs, nameOf(profile, player))}
+${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
 $PERSONAL_RULES
 BEGLEITER: ${if (companions.isEmpty()) "keine" else companions.joinToString("\n") { companionInStory(it, profile, story) }}
 ${if (companions.isEmpty() && cameos.isEmpty()) "" else BOND_RULES}

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import app.velthar.data.Roll
 import app.velthar.data.SkillProgress
 import app.velthar.data.tr
+import app.velthar.data.label
 import app.velthar.game.Checks
 import kotlin.math.PI
 import kotlin.math.cos
@@ -34,7 +35,7 @@ import kotlin.math.sin
 @Composable
 internal fun Odds(c: Checks.Check, skills: List<SkillProgress>, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme; val p = Checks.chance(c, skills)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) { D20(null, 18.dp, cs.primary); Spacer(Modifier.width(6.dp)); Text("${c.skill} · ${c.hard.label} · $p %", style = MaterialTheme.typography.labelMedium, color = cs.primary) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) { D20(null, 18.dp, cs.primary); Spacer(Modifier.width(6.dp)); Text("${label(c.skill)} · ${c.hard.label} · $p %", style = MaterialTheme.typography.labelMedium, color = cs.primary) }
 }
 
 /** The die under your move. [fresh]: it has only just been thrown and still tumbles. */
@@ -45,11 +46,11 @@ internal fun RollCard(r: Roll, fresh: Boolean, modifier: Modifier = Modifier, on
     val lies = spin.value > 0.96f; val shown = if (lies) r.die else (r.die * 7 + (spin.value * 14).toInt() * 11) % 20 + 1
     // On a coloured bubble the outcome borrows from the text colour, so that it stays readable.
     val c = if (!lies) on.copy(alpha = 0.7f) else when (end) { Checks.End.TRIUMPH -> cs.primary; Checks.End.SUCCESS, Checks.End.PRICE -> lerp(cs.primary, on, 0.25f); else -> cs.error }.let { if (on == cs.onSurface) it else lerp(it, on, 0.45f) }
-    val said = "${r.skill}: ${r.die} + ${r.bonus} ${tr("gegen", "against")} ${r.need}, ${end.label}"
+    val said = "${label(r.skill)}: ${r.die} + ${r.bonus} ${tr("gegen", "against")} ${r.need}, ${end.label}"
     Row(modifier.clearAndSetSemantics { contentDescription = said }, verticalAlignment = Alignment.CenterVertically) {
         Column(horizontalAlignment = Alignment.End) {
             Text(if (lies) end.label else "…", style = MaterialTheme.typography.titleSmall, color = c)
-            Text(if (lies) "${r.skill} ${r.die}${if (r.bonus > 0) " + ${r.bonus}" else ""} ${tr("gegen", "vs")} ${r.need}" else r.skill, style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = 0.75f))
+            Text(if (lies) "${label(r.skill)} ${r.die}${if (r.bonus > 0) " + ${r.bonus}" else ""} ${tr("gegen", "vs")} ${r.need}" else label(r.skill), style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = 0.75f))
         }
         Spacer(Modifier.width(10.dp))
         D20(shown, 46.dp, c, on = on, modifier = Modifier.rotate((1f - spin.value) * 720f).scale(1f + 0.25f * sin(spin.value * PI.toFloat())), full = lies && (end == Checks.End.TRIUMPH || end == Checks.End.FUMBLE))
@@ -62,7 +63,7 @@ internal fun RollCard(r: Roll, fresh: Boolean, modifier: Modifier = Modifier, on
 internal fun RollDialog(skills: List<SkillProgress>, onClose: () -> Unit, onPick: (Checks.Check) -> Unit) {
     val known = remember { Checks.known(skills) }; var skill by remember { mutableStateOf(known.first()) }; var hard by remember { mutableStateOf(Checks.Hard.MEDIUM) }
     AlertDialog(onClose, title = { Text(tr("Worauf würfelst du?", "What do you roll for?")) }, confirmButton = { TextButton({ onPick(Checks.Check(skill, hard)) }) { Text(tr("Würfel bereitlegen", "Ready the die")) } }, dismissButton = { TextButton(onClose) { Text(tr("Abbrechen", "Cancel")) } }, text = {
-        Column { FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { known.forEach { FilterChip(it == skill, { skill = it }, { Text(it) }) } }
+        Column { FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { known.forEach { FilterChip(it == skill, { skill = it }, { Text(label(it)) }) } }
             FlowRow(Modifier.padding(top = Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { Checks.Hard.entries.forEach { FilterChip(it == hard, { hard = it }, { Text(it.label) }) } }
             Odds(Checks.Check(skill, hard), skills, Modifier.padding(top = Gap.s)); Text(tr("Gewürfelt wird beim Senden. Alle sehen das Ergebnis, und der Erzähler hält sich daran.", "The die is thrown when you send. Everyone sees the result, and the narrator sticks to it."), Modifier.padding(top = Gap.s), style = MaterialTheme.typography.bodySmall) }
     })

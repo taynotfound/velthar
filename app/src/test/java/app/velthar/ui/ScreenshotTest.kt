@@ -661,6 +661,8 @@ open class ScreenshotTest {
     @Test fun storyEnd() = screen("21d_story_end", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm) }
     @Test fun storyEndLight() = screen("21e_story_end_light", { vm -> PlayScreen(vm, "s2") {} }, "light") { vm -> closed(vm) }
     @Test fun storyLastAct() = screen("21f_story_last_act", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm, end = false) }
+    @Test fun renown() = screen("21i_renown", { vm -> ProfileScreen(vm, {}, {}) }) { vm -> closed(vm) }
+    @Test fun skillDice() = screen("21j_skills", { vm -> SkillsScreen(vm) {} }) { vm -> closed(vm) }
     @Test fun aClosedBookGoesOnInASequel() { val vm = vm(); closed(vm); val n = vm.story("s2")!!.messages.size; vm.storyAction("s2", "Ich rede weiter.", charge = false); assertEquals(n, vm.story("s2")!!.messages.size)
         val id = vm.startSequel("s2")!!; assertEquals("Die Brücke von Rabenfurt II", vm.story(id)!!.title); assertEquals(id, vm.startSequel("s2")); vm.reopenStory("s2"); assertEquals(null, vm.story("s2")!!.ending); assertTrue(vm.story("s2")!!.ended); vm.restartStory("s2", quiet = true); assertTrue(vm.story("s2")!!.ended) }
     private fun played(name: String, place: String, time: String, weather: String, world: String = "velthar") = screen(name, { vm -> PlayScreen(vm, "sc") {} }) { vm ->

@@ -2,6 +2,7 @@ package app.velthar.game
 
 import app.velthar.data.Roll
 import app.velthar.data.SkillProgress
+import app.velthar.data.label
 import app.velthar.data.tr
 
 /**
@@ -25,7 +26,7 @@ object Checks {
     /** A choice as the narrator wrote it: the check it takes, if any, and the words to show. */
     fun split(option: String): Pair<Check?, String> { val m = TAG.find(option) ?: return null to option; val text = option.substring(m.range.last + 1).trim(); if (text.isEmpty()) return null to option
         val skill = m.groupValues[1].trim(); val hard = m.groupValues[2].lowercase()
-        return Check(Skills.def(skill)?.name ?: skill.replaceFirstChar { it.uppercase() }, Hard.entries.first { it.de == hard || it.en == hard }) to text }
+        return Check(Skills.def(skill)?.name ?: Skills.trees.values.flatten().firstOrNull { label(it.name).equals(skill, true) }?.name ?: skill.replaceFirstChar { it.uppercase() }, Hard.entries.first { it.de == hard || it.en == hard }) to text }
 
     /** Every three levels are worth a point, up to ten. */
     fun bonus(skills: List<SkillProgress>, skill: String) = ((skills.filter { it.skill.equals(skill, true) }.maxOfOrNull { it.level } ?: 0) + 2).div(3).coerceIn(0, 10)

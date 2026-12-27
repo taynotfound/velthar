@@ -610,6 +610,13 @@ class ScreenshotTest {
             messages = listOf(app.velthar.data.ChatMessage("assistant", "Der Regen trommelt. Pim zieht die Kapuze tiefer und zeigt nach vorn. *Da ist jemand.*\n\nZwischen den Schatten bewegt sich ein Licht, klein und warm, als hätte es auf euch gewartet.")),
             options = listOf("Ich gehe auf das Licht zu.", "Ich warte ab."), state = app.velthar.data.GameState(location = place, time = time, weather = weather)))
     }
+    @Test fun voicesStandOut() { fun said(t: String) = spokenIn(t).map { t.substring(it) }
+        assertEquals(listOf("„Der lag da.“", "„Und jetzt?“"), said("Er nickt. „Der lag da.“ Pause. „Und jetzt?“ Stille.")); assertEquals(listOf("“Run!”"), said("She says “Run!” and runs."))
+        assertEquals(listOf("»Komm.«"), said("Sie: »Komm.«")); assertEquals(emptyList<String>(), said("Ein 5\" Rohr und noch ein 6\" Rohr.")); assertEquals(listOf(0..4), spokenIn("omm.“ Er geht.", opened = true))
+        screen("22_story_voices", { vm -> PlayScreen(vm, "v") {} }) { vm -> settle(vm, "velthar"); vm.createStory(app.velthar.data.Story(id = "v", title = "Schwanensenke", lastPlayed = System.currentTimeMillis(), companionIds = vm.profile.characters.takeLast(1).map { it.id },
+            messages = listOf(app.velthar.data.ChatMessage("user", "*Ich biete Lomo meine Hilfe an.*"), app.velthar.data.ChatMessage("assistant", "„Du bist also Tay. Man erzählt sich, du fragst erst und rennst dann. Oder war’s andersrum?“\n\nLomo zieht einen Pflock unter dem Tisch hervor, noch feucht und umwickelt mit roter Schnur.\n\n„Den hab ich vorgestern im Flüsterwald eingeschlagen. Heute früh lag er vor meiner Tür. *Sauber hingelegt.* Mit der Spitze zu mir.“\n\nAn der Spitze klebt rötliches Fell.")),
+            options = listOf("Ich nehme an, verlange aber Karte und Vorschuss.", "Ich untersuche Pflock und Fell genau."), state = app.velthar.data.GameState(location = "Schwanensenke · Marktplatz", time = "Mittag", weather = "Schnee", act = 1, beat = "Lomos Angebot am Markt", npcs = mapOf("Lomo Schwarzhand" to "Händler", "Siga Nebelfuß" to "lauscht")))) }
+        assertEquals(listOf("Siga Nebelfuß", "Lomo Schwarzhand"), presentIn("Siga sieht Lomos Stand. Tay wartet, Malte malt.", listOf("Lomo Schwarzhand", "Siga Nebelfuß", "Mal Birke", "Tay"), listOf("Tay"))) }
     @Test fun sceneWoods() = played("71_scene_woods", "Flüsterwald, am alten Pfad", "Nacht", "Regen")
     @Test fun sceneTavern() = played("72_scene_tavern", "Taverne am Hafen", "Abend, 21:30", "Schneefall")
     @Test fun sceneHarbour() = played("73_scene_harbour", "Hafen von Graufurt", "früher Morgen", "Nebel")

@@ -32,6 +32,7 @@ fun Scaffolded(
     actions: @Composable RowScope.() -> Unit = {},
     bottom: @Composable () -> Unit = {},
     titleIcon: (@Composable () -> Unit)? = null,
+    subtitle: String? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -40,7 +41,10 @@ fun Scaffolded(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         titleIcon?.let { it(); Spacer(Modifier.width(10.dp)) }
-                        Text(title, maxLines = 1, style = MaterialTheme.typography.titleLargeEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Column {
+                            Text(title, maxLines = 1, style = if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                     }
                 },
                 navigationIcon = {

@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -76,10 +77,19 @@ fun weatherFor(text: String): Weather = when {
     else -> Weather.CLEAR
 }
 
+/** Of the people the story knows ([npcs]), those the last page [told] of: they stand in the picture, too. At most two. */
+internal fun presentIn(told: String, npcs: Collection<String>, others: List<String>): List<String> {
+    val taken = others.map { it.substringBefore(' ').lowercase() }
+    return npcs.mapNotNull { n -> val first = n.substringBefore(' ')
+        if (first.length < 2 || first.lowercase() in taken) null else Regex("(?<![\\p{L}])" + Regex.escape(first) + "s?(?![\\p{L}])").find(told)?.let { it.range.first to n } }
+        .sortedBy { it.first }.map { it.second }.distinctBy { it.substringBefore(' ') }.take(2)
+}
+
 @Composable
-fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier) {
+fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap()) {
     val room = remember(state.location) { roomFor(state.location) } ?: return
-    val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) }
+    val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
+        presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { Figure("npc:$it", it.substringBefore(' '), "", Figure.Kind.FOLK, face = faces[it].orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
     Box(modifier) {
         Crossfade(room to state.location, label = "scene") { (r, where) ->
             RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, night = nightFor(state.time), weather = weatherFor(state.weather), names = false)

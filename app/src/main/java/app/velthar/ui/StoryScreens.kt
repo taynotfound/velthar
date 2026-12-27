@@ -112,7 +112,12 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
 
     var showRestart by remember { mutableStateOf(false) }
     if (showRestart) RestartStoryDialog(vm, id) { showRestart = false }
-    Scaffolded(s.title, back, actions = {
+    // On a visit the people of the place keep the faces they have in the street.
+    val faces = remember(s.tags, vm.profile.villages) { s.tags.firstOrNull { it.startsWith(app.velthar.game.Travel.tag("")) }?.let { app.velthar.game.Travel.find(it.removePrefix(app.velthar.game.Travel.tag("")), vm.profile.villages) }
+        ?.staysAt(System.currentTimeMillis())?.associate { it.who.name to it.who.face }.orEmpty() }
+    // Which act the story is in and where it stands, so that you are back in it at a glance.
+    val stand = s.state.takeIf { it.beat.isNotBlank() }?.let { listOf(tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1], it.beat).joinToString(" · ") }
+    Scaffolded(s.title, back, subtitle = stand, actions = {
         IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
         IconButton({ showBag = true }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
         IconButton({ showState = !showState }) { Icon(if (showState) Icons.Default.Info else Icons.Outlined.Info, tr("Zustand", "Status")) }
@@ -158,7 +163,8 @@ fun PlayScreen(vm: AppViewModel, id: String, back: () -> Unit) {
             if (recap) RecapCard(s) { recap = false }
             // Where the scene plays; out of the way while you type.
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0 && !showState)
-                SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp))
+                SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp),
+                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces)
             // The story is a page: a sheet of paper (by night, dark vellum) the narrator writes on.
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -356,6 +362,18 @@ private fun RecapCard(s: Story, onClose: () -> Unit) {
     }
 }
 
+private val SPOKEN = Regex("„[^“”\"„]{1,800}[“”\"]|»[^«»]{1,800}«|“[^”“]{1,800}”|(?<![\\p{L}\\d])\"[^\"\\n]{1,800}\"")
+/** Where somebody speaks in [text]. [opened]: the first quotation mark stands before the text. */
+internal fun spokenIn(text: String, opened: Boolean = false): List<IntRange> {
+    val first = if (opened) text.indexOfFirst { it in "“”\"«" }.takeIf { it >= 0 } else null
+    return listOfNotNull(first?.let { 0..it }) + SPOKEN.findAll(text, first?.plus(1) ?: 0).map { it.range }
+}
+/** The narrator in the page's ink, what people say in a warmer one: a glance finds the voices. */
+private fun renderSpoken(s: String, cs: ColorScheme, opened: Boolean = false): AnnotatedString {
+    val page = renderEmphasis(s, cs.onSurfaceVariant)
+    return androidx.compose.ui.text.buildAnnotatedString { append(page); spokenIn(page.text, opened).forEach { r -> addStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.primary, 0.62f)), r.first, r.last + 1) } }
+}
+
 
 /**
  * Story mode reads like a book: the narrator writes full-width pages in Literata with a gilded initial,
@@ -377,12 +395,12 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, drill: @Compo
             val idx = first?.let { text.indexOf(it) } ?: -1
             val page = androidx.compose.ui.text.buildAnnotatedString {
                 if (idx >= 0 && idx < 3) {
-                    append(text.substring(0, idx))
+                    if (idx > 0) { pushStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.primary, 0.62f))); append(text.substring(0, idx)); pop() }
                     // Gilded initial: the first letter in the display face, larger and gold.
                     pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = cs.primary))
                     append(text[idx]); pop()
-                    append(renderEmphasis(text.substring(idx + 1), cs.onSurfaceVariant))
-                } else append(renderEmphasis(text, cs.onSurfaceVariant))
+                    append(renderSpoken(text.substring(idx + 1), cs, opened = idx > 0 && text[idx - 1] in "„“\"»"))
+                } else append(renderSpoken(text, cs))
             }
             Text(page, style = StoryText, color = cs.onSurface, modifier = Modifier.clickable(onClick = onSpeak))
             song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }

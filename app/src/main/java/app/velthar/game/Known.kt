@@ -1,11 +1,12 @@
 package app.velthar.game
 
+import app.velthar.data.callName
 import app.velthar.data.Story
 import app.velthar.data.tr
 
 /** What the text adventures leave behind in the streets: who knows you by now, what they last had to do with you, what is still open. */
 object Known {
-    private fun first(name: String) = name.substringBefore(' ')
+    private fun first(name: String) = name.callName()
     private fun names(name: String) = Regex("(?<![\\p{L}])" + Regex.escape(first(name)) + "s?(?![\\p{L}])")
 
     /** People of [d] who have turned up in what the narrator told of the visit. */

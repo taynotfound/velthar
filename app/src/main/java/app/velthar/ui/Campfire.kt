@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -45,7 +46,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
     // Opened from the search: go to that place and stay there.
     val place = remember { vm.jump?.takeIf { it.first == id }?.second.also { vm.jump = null } }; var arrived by remember { mutableStateOf(place == null) }
     var quote by remember { mutableStateOf<app.velthar.data.ChatMessage?>(null) }; var menuFor by remember { mutableStateOf<app.velthar.data.ChatMessage?>(null) }
-    fun whose(m: app.velthar.data.ChatMessage) = if (m.role == "user") tr("Du", "You") else m.speaker.orEmpty().substringBefore(' ')
+    fun whose(m: app.velthar.data.ChatMessage) = if (m.role == "user") tr("Du", "You") else m.speaker.orEmpty().callName()
     menuFor?.let { m -> val who = members.firstOrNull { it.name == m.speaker }
         MessageMenu(m, { menuFor = null }, { vm.speak(who, m.text) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onQuote = { quote = m }, onShare = who?.let { c -> { vm.shareCard { PageCard.ofWords(it, c, m) } } },
             onListen = { vm.listen(vm.linesOf(g.messages, m) { x -> members.firstOrNull { it.name == x.speaker } }) }) }
@@ -114,7 +115,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
                 val speaker = members.firstOrNull { it.name == m.speaker }
                 SwipeToQuote(true, { quote = m }, Modifier.found(i == place)) { Column {
                     if (m.role == "assistant" && speaker != null)
-                        Text(speaker.name.substringBefore(' '), Modifier.padding(start = 46.dp, top = 6.dp), style = MaterialTheme.typography.labelMedium,
+                        Text(speaker.name.callName(), Modifier.padding(start = 46.dp, top = 6.dp), style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.tertiary)
                     MessageBubble(m, them = speaker, me = vm.playerCharacter, onSpeak = { vm.speak(speaker, it.text) }, onLongPress = { menuFor = m })
                 } }

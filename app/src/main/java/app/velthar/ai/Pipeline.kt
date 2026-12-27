@@ -1,5 +1,6 @@
 package app.velthar.ai
 
+import app.velthar.data.callName
 import app.velthar.data.tr
 
 import app.velthar.data.ChatMessage
@@ -333,7 +334,7 @@ object GroupParser {
         val lines = Regex("<say\\s+who\\s*=\\s*[\"']?([^\"'>]+)[\"']?\\s*>(.*?)(?:</say>|$)", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
             .findAll(text).mapNotNull { m ->
                 val who = m.groupValues[1].trim()
-                val name = names.firstOrNull { it.equals(who, true) } ?: names.firstOrNull { it.substringBefore(' ').equals(who.substringBefore(' '), true) } ?: who
+                val name = names.firstOrNull { it.equals(who, true) } ?: names.firstOrNull { it.callName().equals(who.callName(), true) } ?: who
                 val said = OutputParser.tidy(m.groupValues[2].replace(Regex("<[^>]+>"), "").trim())
                 if (said.isBlank()) null else Line(name, said)
             }.toList()
@@ -342,7 +343,7 @@ object GroupParser {
         // Model ignored the format: "Pim: …" lines, or one block for the first member.
         val colon = text.lines().mapNotNull { l ->
             val m = Regex("^\\s*\\**([^:*]{2,30})\\**\\s*:\\s*(.+)$").find(l) ?: return@mapNotNull null
-            val n = names.firstOrNull { it.substringBefore(' ').equals(m.groupValues[1].trim().substringBefore(' '), true) } ?: return@mapNotNull null
+            val n = names.firstOrNull { it.callName().equals(m.groupValues[1].trim().callName(), true) } ?: return@mapNotNull null
             Line(n, m.groupValues[2].trim())
         }
         if (colon.isNotEmpty()) return Result(colon, bond)

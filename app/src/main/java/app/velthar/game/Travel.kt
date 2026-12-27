@@ -1,5 +1,6 @@
 package app.velthar.game
 
+import app.velthar.data.callName
 import app.velthar.data.label
 import app.velthar.data.tr
 import java.util.Calendar
@@ -277,16 +278,16 @@ object VillageTown {
             else -> pick(listOf(tr("Fremde bringen Ärger. Oder Geld. Welches von beiden bist du?", "Strangers bring trouble. Or money. Which one are you?"),
                 tr("Setz dich hin, wo du willst, nur nicht auf meinen Platz.", "Sit wherever you like, just not in my seat."), tr("Gut, mal ein neues Gesicht zu sehen.", "Good to see a new face for once.")), n.id)
         }
-        val partner = n.partnerId?.let { byId[it]?.name }; val kids = n.childrenIds.mapNotNull { byId[it]?.name?.substringBefore(' ') }
+        val partner = n.partnerId?.let { byId[it]?.name }; val kids = n.childrenIds.mapNotNull { byId[it]?.name?.callName() }
         val about = if (child) emptyList() else buildList {
-            add(tr("Man erzählt", "People say") to "${n.name.substringBefore(' ')} ${n.background}.")
-            if (n.needsHelp) add(tr("Braucht Hilfe", "Needs help") to "${n.name.substringBefore(' ')} ${n.goal}.")
+            add(tr("Man erzählt", "People say") to "${n.name.callName()} ${n.background}.")
+            if (n.needsHelp) add(tr("Braucht Hilfe", "Needs help") to "${n.name.callName()} ${n.goal}.")
             if (partner != null) add(tr("Familie", "Family") to partner + if (kids.isEmpty()) "" else tr(" · Kinder: ", " · children: ") + kids.joinToString())
             n.pet?.let { add(tr("Haustier", "Pet") to it) }
         }
         val brief = "${n.age} J., ${n.gender}, ${if (n.role in HIDDEN) "verschweigt den Beruf" else if (head) "Dorfvorsteher, ${n.role}" else n.role}; ${n.background}; ${n.goal}" +
             if (n.forSale.isEmpty()) "" else "; verkauft NUR: ${n.forSale.joinToString()}"
         return Local(n.id, n.name, face, job + if (child) "" else ", ${n.age}", line, about, if (child) emptyList() else n.forSale, brief, talk = !child, needs = n.needsHelp && !child,
-            trouble = if (n.needsHelp && !child) "${n.name.substringBefore(' ')} ${n.goal}" else "")
+            trouble = if (n.needsHelp && !child) "${n.name.callName()} ${n.goal}" else "")
     }
 }

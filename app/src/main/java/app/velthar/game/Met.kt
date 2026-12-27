@@ -29,7 +29,7 @@ object Met {
 
     /** The people of [s] who could stay in touch, those met last first. Companions are there anyway. */
     fun people(s: Story, p: Profile): List<Pair<String, String>> { val mates = s.companionIds.mapNotNull { id -> p.characters.firstOrNull { it.id == id } }.map { it.name } + p.characters.filter { it.isPlayer }.map { it.name }
-        return s.state.npcs.entries.filter { (n, _) -> n.isNotBlank() && mates.none { m -> same(m, n) || same(m.substringBefore(' '), n) || same(m, n.substringBefore(' ')) } }.map { it.key to it.value }.reversed() }
+        return s.state.npcs.entries.filter { (n, _) -> n.isNotBlank() && mates.none { m -> same(m, n) || same(m.callName(), n) || same(m, n.callName()) } }.map { it.key to it.value }.reversed() }
     /** What the register says about somebody, without the notes that are only for the narrator. */
     fun about(s: Story, name: String) = s.state.npcs[name].orEmpty().substringBefore("; der Spieler hat").trim()
     fun full(p: Profile) = p.characters.count { it.fromTemplate == null && it.fromCommunity == null && it.metIn != null } >= MOST
@@ -66,7 +66,7 @@ hello: ihre erste Nachricht an den Spieler nach dem Abenteuer, 25 bis 60 Wörter
         val age = Regex("\\d+").find(words(o["age"], 20))?.value?.toIntOrNull(); if (kind != Kind.PET) { if (age == null || age == 0) return Read.Unreadable; if (age < 18) return Read.TooYoung }
         val called = words(o["name"], 40).trim('"', '„', '“', '.'); val hello = words(o["hello"], 700).trim('"', '„', '“'); val cats = (o["categories"] as? JsonObject).orEmpty().filterKeys { it in ASK }.mapValues { words(it.value, 500) }.filterValues { it.length > 3 && it != "…" }
         if (called.isEmpty() || called == "…" || hello.length < 15 || cats.size < 3) return Read.Unreadable
-        val bond = s.messages.sumOf { m -> m.bond.entries.filter { same(it.key, name) || same(it.key, called) || same(it.key, called.substringBefore(' ')) }.sumOf { it.value } }; val met = tr("Kennengelernt in »${s.title}«", "Met in \"${s.title}\"")
+        val bond = s.messages.sumOf { m -> m.bond.entries.filter { same(it.key, name) || same(it.key, called) || same(it.key, called.callName()) }.sumOf { it.value } }; val met = tr("Kennengelernt in »${s.title}«", "Met in \"${s.title}\"")
         return Read.Ok(Person(Character(name = called, tagline = words(o["tagline"], 80).trimEnd('.'), kind = kind, emoji = words(o["emoji"], 8).ifBlank { Kind.emoji(kind) },
             traits = (o["traits"] as? JsonObject).orEmpty().mapNotNull { (k, v) -> val t = TRAITS.firstOrNull { it.key == k } ?: return@mapNotNull null; k to ((v as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(t.min, t.max) }.toMap(),
             categories = cats + (Origins.ORIGIN to tr("Im Abenteuer »${s.title}« begegnet", "Met in the adventure \"${s.title}\"")) + (if (same(called, name)) emptyMap() else mapOf(AS to name)),

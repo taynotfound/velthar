@@ -1,5 +1,6 @@
 package app.velthar.notify
 
+import app.velthar.data.callName
 import app.velthar.data.tr
 
 import android.Manifest
@@ -128,7 +129,7 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         if (!s.notifyCompanions) return Result.success()
         // Whoever keeps the training diary asks on its days; then nobody else needs to.
         profile.lifeBook?.let { b -> b.training?.takeIf { app.velthar.game.Trainings.due(it, today) }?.let { b.keeper } }?.let { id -> profile.characters.firstOrNull { it.id == id && !it.dead } }?.let { c ->
-            Notify.show(applicationContext, Notify.CH_COMPANION, 2500, "📔 ${c.name.substringBefore(' ')}", tr("Heute steht Training im Tagebuch. Wie läuft's?", "There's training in the diary today. How is it going?"), chatId = c.id); return Result.success()
+            Notify.show(applicationContext, Notify.CH_COMPANION, 2500, "📔 ${c.name.callName()}", tr("Heute steht Training im Tagebuch. Wie läuft's?", "There's training in the diary today. How is it going?"), chatId = c.id); return Result.success()
         }
         // Quiet for at least a day – someone who was just here doesn't need a nudge.
         val player = profile.characters.firstOrNull { it.isPlayer }?.name.orEmpty()
@@ -146,7 +147,7 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         } else companion?.let { (c, _) ->
             // Where they are right now, so the ping reads like a moment from their own day ("🍺 Ysolde · in der Taverne").
             val w = app.velthar.game.Life.at(c)
-            val title = if (w.asleep) c.name else "${w.place.emoji} ${c.name.substringBefore(' ')} · ${w.place.at}"
+            val title = if (w.asleep) c.name else "${w.place.emoji} ${c.name.callName()} · ${w.place.at}"
             Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), title,
                 c.nextNudge.ifBlank { Notify.companionNudge(c, player, today) }, chatId = c.id)
         }

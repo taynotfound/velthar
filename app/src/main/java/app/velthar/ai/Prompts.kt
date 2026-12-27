@@ -437,7 +437,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
         val heard = profile.characters
             .filter { it.id != c.id && !it.isPlayer && !it.dead && it.playerFacts.isNotEmpty() }
             .sortedByDescending { it.affection }
-            .flatMap { other -> other.playerFacts.takeLast(4).map { other.name.substringBefore(' ') to it.trim() } }
+            .flatMap { other -> other.playerFacts.takeLast(4).map { other.name.callName() to it.trim() } }
             .filter { (_, f) -> f.isNotEmpty() && f.lowercase() !in mine }
             .distinctBy { (_, f) -> f.lowercase() }
             .take(4)

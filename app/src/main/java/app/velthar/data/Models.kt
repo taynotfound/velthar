@@ -721,7 +721,7 @@ object Items {
     private val ACQUIRE = Regex("\\b(kauf|nehm|nimm|pack|steck|sammel|pflück|heb|ergatter|erwerb|buy|take|grab|pick|collect|pocket)\\p{L}*", RegexOption.IGNORE_CASE)
     fun boughtByPlayer(action: String, compBefore: List<String>, compAfter: List<String>, compName: String): List<String> {
         if (!ACQUIRE.containsMatchIn(action)) return emptyList()
-        val short = compName.substringBefore(' ')
+        val short = compName.callName()
         if (Regex("\\b(für|to|for)\\s+$short\\b|\\b$short\\b.{0,20}\\b(geb|schenk|give)", RegexOption.IGNORE_CASE).containsMatchIn(action)) return emptyList()
         return added(compBefore, compAfter).filter { mentioned(action, it) }
     }

@@ -68,8 +68,8 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                 }
             }
             if (c.dmLocked && c.kindOf == Kind.HUMAN) Text(
-                tr("🌫️ Schreibt dir erst ab Zuneigung $DM_UNLOCK_AFFECTION. Nimm ${c.name.substringBefore(' ')} auf Abenteuer mit.",
-                    "🌫️ Texts you only from affection $DM_UNLOCK_AFFECTION. Take ${c.name.substringBefore(' ')} on adventures."),
+                tr("🌫️ Schreibt dir erst ab Zuneigung $DM_UNLOCK_AFFECTION. Nimm ${c.name.callName()} auf Abenteuer mit.",
+                    "🌫️ Texts you only from affection $DM_UNLOCK_AFFECTION. Take ${c.name.callName()} on adventures."),
                 style = MaterialTheme.typography.labelMedium, color = cs.primary, modifier = Modifier.padding(top = 10.dp))
             c.metIn?.let { Text(tr("Kennengelernt in »$it«", "Met in \"$it\""), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
             if (details) c.petOf?.let { p ->

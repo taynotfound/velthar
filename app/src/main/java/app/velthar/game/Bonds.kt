@@ -1,5 +1,6 @@
 package app.velthar.game
 
+import app.velthar.data.callName
 import app.velthar.data.Bond
 import app.velthar.data.Character
 import app.velthar.data.TRAITS
@@ -65,8 +66,8 @@ object Bonds {
         if (bs.isEmpty()) return ""
         return buildString {
             append("- Beziehungen zu anderen Begleitern (ihr lebt in derselben Welt und trefft euch auch ohne den Spieler; darauf darfst du dich beziehen): ")
-            append(bs.joinToString("; ") { "${it.name.substringBefore(' ')}: ${label(it.score)} (${it.met}× getroffen${if (it.place.isNotBlank()) ", zuletzt ${it.place}" else ""})" })
-            val heard = bs.flatMap { b -> b.heard.map { "von ${b.name.substringBefore(' ')}: $it" } }
+            append(bs.joinToString("; ") { "${it.name.callName()}: ${label(it.score)} (${it.met}× getroffen${if (it.place.isNotBlank()) ", zuletzt ${it.place}" else ""})" })
+            val heard = bs.flatMap { b -> b.heard.map { "von ${b.name.callName()}: $it" } }
             if (heard.isNotEmpty()) append("\n- Über den Spieler gehört (nicht von ihm selbst – darfst du verraten, woher du es weißt): " + heard.joinToString(" | "))
         }
     }
@@ -77,10 +78,10 @@ object Bonds {
      */
     fun drama(c: Character, userText: String, recentWith: Map<String, Int>): String {
         val words = app.velthar.ai.Recall.terms(userText).toSet()
-        fun named(b: Bond) = app.velthar.ai.Recall.terms(b.name.substringBefore(' ')).any { it in words }
+        fun named(b: Bond) = app.velthar.ai.Recall.terms(b.name.callName()).any { it in words }
         val out = mutableListOf<String>()
         c.bonds.forEach { b ->
-            val n = b.name.substringBefore(' ')
+            val n = b.name.callName()
             when {
                 b.score >= 25 && named(b) -> out += "$n und du seid ${label(b.score)}: redet der Spieler schlecht über $n, nimmst du $n in Schutz; redet er gut, freut es dich."
                 b.score < 0 && named(b) -> out += "Du und $n seid ${label(b.score)} – das darf man merken, wenn $n erwähnt wird."

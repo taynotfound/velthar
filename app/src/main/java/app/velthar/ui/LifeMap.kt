@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -45,7 +46,7 @@ fun AppViewModel.spotOf(c: Character, now: Long = System.currentTimeMillis()): S
     return Spot(c, w.place, w.doing, w.until, company)
 }
 
-private fun firstName(c: Character) = c.name.substringBefore(' ')
+private fun firstName(c: Character) = c.name.callName()
 
 /** "📚 in der Bibliothek · liest … · mit Brann" */
 fun Spot.line(): String = (place?.let { "${it.emoji} ${it.at} · " } ?: "💬 ") + doing +
@@ -138,7 +139,7 @@ private fun SpotCard(vm: AppViewModel, s: Spot, open: Boolean, now: Long, onPick
                 "Nothing told yet. Leave ${firstName(s.c)} alone for a while – next time you write, you'll hear what happened."),
                 style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = cs.onSurfaceVariant)
             log.forEach { e ->
-                Text("${e.place} · ${e.text}" + (e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr(" (mit ", " (with "), ")") { it.substringBefore(' ') } ?: ""),
+                Text("${e.place} · ${e.text}" + (e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr(" (mit ", " (with "), ")") { it.callName() } ?: ""),
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 2.dp))
             }
         }

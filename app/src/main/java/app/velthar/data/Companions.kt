@@ -85,7 +85,7 @@ object Willingness {
         val stage = app.velthar.ai.Prompts.stageOf(c.affection)
         var score = 1 + listOf(-2, 0, 1, 2, 3)[stage] + (if (love != null) 2 else 0) - (if (fear != null) 3 else 0)
         if (cast) score = maxOf(score, 0)
-        val name = c.name.substringBefore(' ')
+        val name = c.name.callName()
         return when {
             score >= 2 -> Verdict(Level.GLAD, when {
                 love != null -> tr("$name liebt ${label(love)} und packt schon", "$name loves ${label(love).lowercase()} and is already packing")
@@ -104,7 +104,7 @@ object Willingness {
 
     /** Refusals are jokes, not guilt trips. */
     fun excuse(c: Character, fear: String?, stage: Int): String {
-        val name = c.name.substringBefore(' ')
+        val name = c.name.callName()
         c.template?.excuse?.takeIf { fear != null && it.isNotBlank() }?.let { return "$name: $it" }
         if (fear == null && stage == 0) return tr("$name: »Mit dir? Ich zähl doch jetzt noch meine Löffel nach.«", "$name: \"With you? I'm still counting my spoons.\"")
         if (c.kindOf == Kind.PET) return tr("$name legt sich demonstrativ auf deine Stiefel. Nein heißt nein.", "$name lies down on your boots, pointedly. No means no.")

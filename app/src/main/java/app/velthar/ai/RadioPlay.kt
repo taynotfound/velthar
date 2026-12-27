@@ -1,5 +1,6 @@
 package app.velthar.ai
 
+import app.velthar.data.callName
 import app.velthar.data.Character
 
 private val SPOKEN = Regex("„[^“”\"„]{1,800}[“”\"]|»[^«»]{1,800}«|“[^”“]{1,800}”|(?<![\\p{L}\\d])\"[^\"\\n]{1,800}\"")
@@ -35,7 +36,7 @@ object RadioPlay {
     /** What a description or a name says about how somebody sounds. */
     fun female(name: String, about: String = ""): Boolean? { val t = "$name, ${about}"
         val w = WOMAN.findAll(t).count(); val m = MAN.findAll(t.lowercase()).count(); if (w != m) return w > m
-        return Regex("(?:a|ie|elle|ette|ild|run|gard)$").containsMatchIn(name.substringBefore(' ').lowercase()).takeIf { it } }
+        return Regex("(?:a|ie|elle|ette|ild|run|gard)$").containsMatchIn(name.callName().lowercase()).takeIf { it } }
 
     /** "Zöllnerin am Torhaus" is also called "die Zöllnerin". */
     fun aliasOf(about: String): List<String> = if (app.velthar.data.Lang.en) emptyList() else Regex("\\p{Lu}\\p{Ll}{3,}").find(about.substringBefore(',').substringBefore(';'))?.value?.takeIf { it.lowercase() !in NOBODY && PERSON.matches(it) || it.endsWith("in") || it.endsWith("er") }?.let(::listOf).orEmpty()

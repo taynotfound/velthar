@@ -206,13 +206,13 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         }
     }
     LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
-    if (within && ground != null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id") || s.messages.lastOrNull()?.role == "user" && vm.error == null
+    if (within && ground != null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
         StepIn(vm, s, ground, sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces), page, busy,
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}
                 f.kind == Figure.Kind.COMPANION -> aside = f.id
-                vm.profile.filters.freeText -> { follow = tr("Ich spreche ${f.name} an: ", "I speak to ${f.name}: "); within = false } } },
-            onWrite = if (vm.profile.filters.freeText) ({ follow = ""; within = false }) else null, act = { t, check -> vm.storyAction(id, t, check = check) }) { within = false } }
+                else -> {} } },
+            onRetry = if (!busy && s.messages.lastOrNull()?.role == "user") ({ vm.retryStory(id) }) else null, act = { t, check -> vm.storyAction(id, t, check = check) }) { within = false } }
     ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
     held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null) }
     ShareWhenDone(vm)

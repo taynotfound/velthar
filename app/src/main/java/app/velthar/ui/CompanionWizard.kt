@@ -79,7 +79,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     Avatar(t.id, t.emoji, t.name, 44.dp)
-                                    Text(t.name.substringBefore(' '), style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                                    Text(t.name.callName(), style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                                 }
                             }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

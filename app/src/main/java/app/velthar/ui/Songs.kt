@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,7 +60,7 @@ fun SongCard(song: Song, modifier: Modifier = Modifier, compact: Boolean = false
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("🎵 " + song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(song.byName.substringBefore(' '), Chiptune.moodOf(song).let { tr(it.de, it.en) }, clock(total)).filter { it.isNotBlank() }.joinToString(" · "),
+                    Text(listOf(song.byName.callName(), Chiptune.moodOf(song).let { tr(it.de, it.en) }, clock(total)).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
                 if (mine) IconButton({ SongPlayer.stop() }) { Icon(Icons.Default.Stop, tr("Stopp", "Stop")) }
@@ -116,14 +117,14 @@ fun SongsSheet(vm: AppViewModel, c: Character, onDismiss: () -> Unit) {
     }
     ModalBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text(tr("${c.name.substringBefore(' ')}s Lieder", "${c.name.substringBefore(' ')}'s songs"), style = MaterialTheme.typography.titleLarge)
-            Text(tr("Lieder, die ${c.name.substringBefore(' ')} für dich geschrieben hat – im 8-Bit-Klang.", "Songs ${c.name.substringBefore(' ')} wrote for you – in 8-bit."),
+            Text(tr("${c.name.callName()}s Lieder", "${c.name.callName()}'s songs"), style = MaterialTheme.typography.titleLarge)
+            Text(tr("Lieder, die ${c.name.callName()} für dich geschrieben hat – im 8-Bit-Klang.", "Songs ${c.name.callName()} wrote for you – in 8-bit."),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
             Button({ onDismiss(); vm.requestSong(c.id) }, enabled = !vm.isWaiting(c.id), modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.MusicNote, null); Spacer(Modifier.width(8.dp)); Text(tr("Neues Lied wünschen", "Ask for a new song"))
             }
-            if (songs.isEmpty()) Text(tr("Noch keine Lieder. Bitte ${c.name.substringBefore(' ')} um eins – oder wartet auf einen besonderen Moment.",
-                "No songs yet. Ask ${c.name.substringBefore(' ')} for one – or wait for a special moment."),
+            if (songs.isEmpty()) Text(tr("Noch keine Lieder. Bitte ${c.name.callName()} um eins – oder wartet auf einen besonderen Moment.",
+                "No songs yet. Ask ${c.name.callName()} for one – or wait for a special moment."),
                 fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
             LazyColumn(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(songs, key = { it.id }) { s ->
@@ -179,7 +180,7 @@ fun NotationPage(song: Song, onClose: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("🎼 " + song.title, style = MaterialTheme.typography.headlineSmall, fontFamily = DisplayFont)
                 Text(listOf(
-                    song.byName.substringBefore(' '),
+                    song.byName.callName(),
                     tr("Tonart", "Key") + " " + Notation.keyName(song),
                     "${plain.tempo} bpm",
                     tr(mood.de, mood.en),

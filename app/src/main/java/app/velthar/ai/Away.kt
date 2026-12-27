@@ -1,5 +1,6 @@
 package app.velthar.ai
 
+import app.velthar.data.callName
 import app.velthar.data.Character
 import app.velthar.data.Filters
 import kotlinx.serialization.json.Json
@@ -36,7 +37,7 @@ Antworte NUR mit JSON: [{"who":"Name","text":"1–2 Sätze, dritte Person, Verga
         val start = raw.indexOf('['); val end = raw.lastIndexOf(']')
         if (start < 0 || end <= start) return emptyList()
         val arr = runCatching { Json.parseToJsonElement(raw.substring(start, end + 1)).jsonArray }.getOrNull() ?: return emptyList()
-        fun find(n: String) = cast.firstOrNull { it.name.equals(n.trim(), true) || it.name.substringBefore(' ').equals(n.trim().substringBefore(' '), true) }
+        fun find(n: String) = cast.firstOrNull { it.name.equals(n.trim(), true) || it.name.callName().equals(n.trim().callName(), true) }
         val out = arr.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             val who = o["who"]?.jsonPrimitive?.content?.let(::find) ?: return@mapNotNull null

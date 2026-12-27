@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,7 +87,7 @@ internal fun visitSites(d: Destination, stays: List<Stay>, feast: Boolean = fals
 internal fun wallsOf(d: Destination): androidx.compose.ui.geometry.Rect? =
     if (d.villageId != null) null else androidx.compose.ui.geometry.Rect(0.035f, 0.075f, 0.965f, d.plan.byId("gate").y)
 
-private fun figure(s: Stay, says: String? = null, badge: String? = null) = Figure(s.who.id, s.who.name.substringBefore(' '), s.site, Figure.Kind.FOLK, face = s.who.face, about = s.who.job + ", " + s.doing, says = says, badge = badge)
+private fun figure(s: Stay, says: String? = null, badge: String? = null) = Figure(s.who.id, s.who.name.callName(), s.site, Figure.Kind.FOLK, face = s.who.face, about = s.who.job + ", " + s.doing, says = says, badge = badge)
 
 /** Whoever travels with you, and for a while after arriving what they think of the place. */
 @Composable

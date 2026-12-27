@@ -23,12 +23,12 @@ object Asides {
 
     /** Only the words: no tags, no name in front. */
     fun clean(raw: String, c: Character): String { val t = raw.replace(Regex("</?say\\b[^>]*>", RegexOption.IGNORE_CASE), "").replace(Regex("<(\\w+)[^>]*>.*?</\\1>", RegexOption.DOT_MATCHES_ALL), "").replace(Regex("</?\\w+[^>]*>"), "").trim()
-        return listOf(c.name, c.name.substringBefore(' ')).fold(t) { x, n -> x.replace(Regex("^\\**" + Regex.escape(n) + "\\**\\s*:\\s*\\**\\s*", RegexOption.IGNORE_CASE), "") }.trim().take(1400) }
+        return listOf(c.name, c.name.callName()).fold(t) { x, n -> x.replace(Regex("^\\**" + Regex.escape(n) + "\\**\\s*:\\s*\\**\\s*", RegexOption.IGNORE_CASE), "") }.trim().take(1400) }
 
     fun added(s: Story, a: Aside) = s.copy(asides = (s.asides + a.copy(at = a.at.coerceAtMost(s.messages.size))).takeLast(MOST))
 
     /** For the narrator's next turn. */
-    fun note(s: Story, people: List<Character>): String = s.asides.filter { it.at >= s.messages.size - RECENT }.takeLast(4).mapNotNull { a -> val n = people.firstOrNull { it.id == a.who }?.name?.substringBefore(' ') ?: return@mapNotNull null
+    fun note(s: Story, people: List<Character>): String = s.asides.filter { it.at >= s.messages.size - RECENT }.takeLast(4).mapNotNull { a -> val n = people.firstOrNull { it.id == a.who }?.name?.callName() ?: return@mapNotNull null
         "- ${if (a.at >= s.messages.size) "gerade eben" else "kurz zuvor"} mit $n: Spieler: „${a.asked.flat(300)}“ $n: „${a.told.flat(420)}“" }.takeIf { it.isNotEmpty() }
         ?.joinToString("\n", "\nBEISEITE GEFLÜSTERT (weiß nur, wer dabei war; die Figur hält sich an das, was sie zugesagt hat, oder bricht es aus einem Grund, den man sieht; nicht nacherzählen und nicht wiederholen, sondern wirken lassen):\n").orEmpty()
     private fun String.flat(n: Int) = replace("\n", " ").replace("*", "").take(n)

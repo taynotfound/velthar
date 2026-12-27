@@ -138,7 +138,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
     }
     // Taking someone along first asks how you know each other (skippable: then you're strangers).
     var origin by remember { mutableStateOf<CompanionTemplate?>(null) }
-    origin?.let { t -> OriginDialog(t.name.substringBefore(' '), vm.profile.filters.romance, { origin = null }) { rel, ori ->
+    origin?.let { t -> OriginDialog(t.name.callName(), vm.profile.filters.romance, { origin = null }) { rel, ori ->
         origin = null; val c = vm.adoptTemplate(t, rel, ori); go(Screen.Chat(c.id))
     } }
     preview?.let { t -> CompanionTemplateSheet(vm, t, onDismiss = { preview = null },
@@ -405,13 +405,13 @@ internal fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: (
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     suggested.forEach { c ->
                         FilterChip(pickedTpl.contains(c.id), { pickedTpl = if (c.id in pickedTpl) pickedTpl - c.id else pickedTpl + c.id },
-                            label = { Text(c.name.substringBefore(' ') + " " + moodEmoji(tplMood.getValue(c.id).level)) }, leadingIcon = { Avatar(c.id, c.emoji, c.name, 24.dp) }, shape = MaterialTheme.shapes.medium)
+                            label = { Text(c.name.callName() + " " + moodEmoji(tplMood.getValue(c.id).level)) }, leadingIcon = { Avatar(c.id, c.emoji, c.name, 24.dp) }, shape = MaterialTheme.shapes.medium)
                     }
                     own.forEach { c ->
                         val m = mood.getValue(c.id)
                         FilterChip(pickedOwn.contains(c.id), { pickedOwn = if (c.id in pickedOwn) pickedOwn - c.id else pickedOwn + c.id },
                             enabled = m.level != Willingness.Level.REFUSES,
-                            label = { Text(c.name.substringBefore(' ') + " " + moodEmoji(m.level)) }, leadingIcon = { CharacterAvatar(c, 24.dp) }, shape = MaterialTheme.shapes.medium)
+                            label = { Text(c.name.callName() + " " + moodEmoji(m.level)) }, leadingIcon = { CharacterAvatar(c, 24.dp) }, shape = MaterialTheme.shapes.medium)
                     }
                 }
                 // Why: one line per companion that isn't simply keen (refusals are jokes, not guilt trips).
@@ -457,7 +457,7 @@ private fun CompanionRow(vm: AppViewModel, c: Character, now: Long, onOpen: () -
                 spot?.let { sp -> Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(sp.line(), style = MaterialTheme.typography.labelMedium, color = cs.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } }
-                Text(chat.messages.lastOrNull()?.text?.replace("*", "") ?: if (!c.canDm) tr("Kennt dich noch kaum – nimm ${c.name.substringBefore(' ')} auf Abenteuer mit", "Barely knows you – take ${c.name.substringBefore(' ')} on adventures") else c.tagline,
+                Text(chat.messages.lastOrNull()?.text?.replace("*", "") ?: if (!c.canDm) tr("Kennt dich noch kaum – nimm ${c.name.callName()} auf Abenteuer mit", "Barely knows you – take ${c.name.callName()} on adventures") else c.tagline,
                     style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 AffectionBar(c.affection)
             }

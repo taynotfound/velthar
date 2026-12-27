@@ -1,5 +1,6 @@
 package app.velthar.game
 
+import app.velthar.data.callName
 import app.velthar.data.Character
 import app.velthar.data.Kind
 import app.velthar.data.Templates
@@ -411,7 +412,7 @@ object Life {
         val none = Pause("", emptyList(), emptyList(), null)
         if (lastMessage == null) return none
         val gap = now - lastMessage
-        val name = c.name.substringBefore(' ')
+        val name = c.name.callName()
         if (gap < 3 * 60_000L) return none
         // A chat scene holds; an adventure doesn't follow you into the private chat.
         if (gap >= TOGETHER_MS && inScene(c, now) && !c.scene.startsWith(STORY_SCENE)) return none.copy(note = " | ZEIT: Seit der letzten Nachricht sind ${duration(gap)} vergangen, jetzt ist ${daypart(now, tz)} (${clock(now, tz)}). " +
@@ -442,7 +443,7 @@ object Life {
     fun recent(c: Character, now: Long = System.currentTimeMillis()): String {
         val log = c.lifeLog.filter { now - it.time < 7 * 24 * HOUR }.takeLast(4)
         if (log.isEmpty()) return ""
-        val name = c.name.substringBefore(' ')
+        val name = c.name.callName()
         return " | ZULETZT ERLEBT (bleib dabei, greif es auf, wenn es passt; nichts widersprechen): " + log.joinToString(" / ") { e ->
             val ago = duration(now - e.time).let { if (now - e.time < HOUR) "eben" else "vor $it" }
             val told = if (e.by.isNotBlank() && !e.by.equals(name, true)) " (laut ${e.by})" else ""

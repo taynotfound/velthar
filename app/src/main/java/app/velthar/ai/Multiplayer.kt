@@ -1,5 +1,6 @@
 package app.velthar.ai
 
+import app.velthar.data.callName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -144,7 +145,7 @@ object Multiplayer {
     /** Only people the story really names, never a player or somebody they brought. */
     fun folk(raw: String, room: Room, msgs: List<Msg>): Map<String, String> { val told = told(msgs).filter { it.role == "narrator" }.joinToString("\n") { it.text }; val met = app.velthar.game.Met; val us = ours(room)
         return raw.lines().mapNotNull { l -> val line = l.trim().replace(Regex("^(?:[-*•–]|\\d+[.)])\\s*"), "").replace("*", ""); val name = line.substringBefore(':', "").trim().trim('"', '„', '“', '”'); val about = line.substringAfter(':', "").trim().take(160)
-            if (name.length !in 2..40 || about.isEmpty() || !met.named(told, name) || us.any { u -> u.equals(name, true) || u.substringBefore(' ').equals(name.substringBefore(' '), true) }) null else name to about }.distinctBy { it.first.lowercase() }.take(6).toMap() }
+            if (name.length !in 2..40 || about.isEmpty() || !met.named(told, name) || us.any { u -> u.equals(name, true) || u.callName().equals(name.callName(), true) }) null else name to about }.distinctBy { it.first.lowercase() }.take(6).toMap() }
 
     /** The question for "what could I do?", and its answer taken apart into at most three moves. */
     fun ideaSystem(room: Room, me: String, english: Boolean): String = "You help one player of a shared text adventure who is stuck. The player is ${room.nameOf(me)}" +

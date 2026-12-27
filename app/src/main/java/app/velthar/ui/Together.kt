@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -358,7 +359,7 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
             var bio by remember { mutableStateOf(card?.bio ?: "") }
             var lfg by remember { mutableStateOf(card?.lfg ?: false) }
             var face by remember { mutableStateOf(card?.emoji ?: "") }
-            var buddyId by remember { mutableStateOf(mates.firstOrNull { it.name.substringBefore(' ') == card?.buddy?.name }?.id) }
+            var buddyId by remember { mutableStateOf(mates.firstOrNull { it.name.callName() == card?.buddy?.name }?.id) }
             AlertDialog(close, title = { Text("@" + st.mpHandle) },
                 text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text(tr("Anzeigename", "Display name")) })
@@ -371,7 +372,7 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
                         Text(tr("Wer begleitet dich? Alle sehen Vorname und Emoji, sonst nichts.", "Who walks with you? Everyone sees first name and emoji, nothing else."), style = MaterialTheme.typography.labelLarge)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(buddyId == null, { buddyId = null }, label = { Text(tr("Niemand", "Nobody")) })
-                            mates.forEach { c -> FilterChip(buddyId == c.id, { buddyId = c.id }, label = { Text((c.emoji + " " + c.name.substringBefore(' ')).trim()) }) }
+                            mates.forEach { c -> FilterChip(buddyId == c.id, { buddyId = c.id }, label = { Text((c.emoji + " " + c.name.callName()).trim()) }) }
                         }
                     }
                     SwitchRow(tr("Suche Gruppe", "Looking for a group"), lfg) { lfg = it }
@@ -381,7 +382,7 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
                 confirmButton = { TextButton({ run {
                     val b = mates.firstOrNull { it.id == buddyId }
                     val p = Multiplayer.updateProfile(name.trim(), bio.trim(), lfg, myTags, emoji = face,
-                        buddy = b?.let { Multiplayer.Buddy(it.name.substringBefore(' ').take(30), it.emoji) }, noBuddy = b == null)
+                        buddy = b?.let { Multiplayer.Buddy(it.name.callName().take(30), it.emoji) }, noBuddy = b == null)
                     vm.updateSettings { it.copy(mpName = p.name) }
                     lobby = lobby?.copy(me = p)
                 } }, enabled = !busy) { Text(tr("Speichern", "Save")) } },
@@ -857,7 +858,7 @@ internal fun PartyScene(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: St
     val (room, night, weather) = remember(r.premise, msgs.size) { placeOf(r.premise, msgs) } ?: return
     val moved = msgs.lastOrNull()?.role == "player"; val late = if (moved) Multiplayer.waitingFor(r, msgs).map { it.handle } else emptyList()
     val figures = r.members.sortedBy { it.handle != me }.flatMap { m -> val along = r.heroes[m.handle]?.let { Multiplayer.heroOf(it).second }?.substringBefore(","); listOfNotNull(Figure(m.handle, m.name, "", if (m.handle == me) Figure.Kind.ME else Figure.Kind.FRIEND, character = my.takeIf { m.handle == me }, badge = "⏳".takeIf { m.handle in late },
-        about = if (m.handle in late) tr("ist noch am Zug", "still to move") else ""), along?.let { n -> Figure("${m.handle}+", n.substringBefore(' '), "", Figure.Kind.COMPANION, character = mates.firstOrNull { it.name == n && m.handle == me }, about = tr("kommt mit ${m.name}", "comes with ${m.name}")) }) }
+        about = if (m.handle in late) tr("ist noch am Zug", "still to move") else ""), along?.let { n -> Figure("${m.handle}+", n.callName(), "", Figure.Kind.COMPANION, character = mates.firstOrNull { it.name == n && m.handle == me }, about = tr("kommt mit ${m.name}", "comes with ${m.name}")) }) }
     RoomScene(room, figures, modifier, seed = Math.floorMod(r.id.hashCode(), 10_000), night = night, weather = weather) }
 
 @Composable

@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import app.velthar.data.label
 import app.velthar.data.tr
 
@@ -339,7 +340,7 @@ fun GazetteDialog(items: List<app.velthar.game.Gazette.Item>, paper: app.velthar
 fun OverheardCard(t: app.velthar.data.Talk, character: (String) -> app.velthar.data.Character?, onDismiss: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val a = character(t.a); val b = character(t.b)
-    fun short(id: String) = character(id)?.name?.substringBefore(' ') ?: "?"
+    fun short(id: String) = character(id)?.name?.callName() ?: "?"
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.secondary.copy(alpha = 0.45f))) {
         Column(Modifier.padding(start = Gap.l, top = Gap.m, bottom = Gap.m, end = if (onDismiss == null) Gap.l else 0.dp)) {

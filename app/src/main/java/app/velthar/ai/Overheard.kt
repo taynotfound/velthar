@@ -1,5 +1,6 @@
 package app.velthar.ai
 
+import app.velthar.data.callName
 import app.velthar.data.Bond
 import app.velthar.data.Character
 import app.velthar.data.Filters
@@ -55,7 +56,7 @@ Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"
         val start = raw.indexOf('{'); val end = raw.lastIndexOf('}')
         if (start < 0 || end <= start) return null
         val o = runCatching { Json.parseToJsonElement(raw.substring(start, end + 1)).jsonObject }.getOrNull() ?: return null
-        fun find(n: String) = listOf(a, b).firstOrNull { it.name.equals(n.trim(), true) || it.name.substringBefore(' ').equals(n.trim().substringBefore(' '), true) }
+        fun find(n: String) = listOf(a, b).firstOrNull { it.name.equals(n.trim(), true) || it.name.callName().equals(n.trim().callName(), true) }
         val lines = runCatching { o["lines"]!!.jsonArray }.getOrNull().orEmpty().mapNotNull { e ->
             val l = e as? JsonObject ?: return@mapNotNull null
             val c = l["who"]?.jsonPrimitive?.content?.let(::find) ?: return@mapNotNull null
@@ -74,7 +75,7 @@ Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"
     private val LABEL = Regex("^[\\s\"„“»*•-]*([\\p{L}][\\p{L}'’-]*)[^:\\n]{0,30}:\\s*\\S")
     private val ASKS = Regex("belausch|mitgehört|mitbekommen|gelauscht|overheard|eavesdrop", RegexOption.IGNORE_CASE)
 
-    private fun first(name: String) = name.trim().substringBefore(' ')
+    private fun first(name: String) = name.trim().callName()
     private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
     /** The stored talk [text] was copied from: at least one of its lines (however it was formatted) is in there. */

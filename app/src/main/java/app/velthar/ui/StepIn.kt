@@ -12,11 +12,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +42,11 @@ internal fun walkAs(room: Room?, world: String): Pair<Room, String>? = when {
 /** The narrator's weather, as it falls there. */
 internal fun skyOf(w: Weather) = when (w) { Weather.RAIN -> Climate(rain = 0.8f); Weather.STORM -> Climate(rain = 1f); Weather.SNOW -> Climate(cover = 0.9f, flakes = 0.8f); Weather.FOG -> Climate(rain = 0.05f); Weather.CLEAR -> Climate.CLEAR }
 
+/** For pictures: the scene opens with these words already typed. */
+internal var wordsAtOnce: String? = null
+/** Words for someone in the scene, as a move the narrator understands. */
+internal fun spokenTo(who: String, words: String) = tr("Ich sage zu $who: ", "I say to $who: ") + "»" + words.trim().trim('»', '«', '"', '„', '“', '”') + "«"
+
 /** The last thing everyone says on a page, for the bubble over their head: name (as the page knows it) to words. */
 internal fun saidOn(page: String, roles: List<app.velthar.ai.RadioPlay.Role>): Map<String, String> =
     app.velthar.ai.RadioPlay.cast(page, roles).mapNotNull { l -> l.role?.let { it.name to l.text.trim().trim('»', '«', '"', '„', '“', '”') } }.toMap()
@@ -49,15 +56,17 @@ internal fun saidOn(page: String, roles: List<app.velthar.ai.RadioPlay.Role>): M
  * beneath it; whoever you walk up to can be spoken to. When the story moves on, so does the place.
  */
 @Composable
-internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, onFigure: (Figure) -> Unit, onWrite: (() -> Unit)?, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
-    BackHandler(onBack = close)
+internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, onFigure: (Figure) -> Unit, onRetry: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
+    val free = vm.profile.filters.freeText; var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; var to by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }   // what you are about to say, and to whom
+    BackHandler { if (words != null) words = null else close() }
     val cs = MaterialTheme.colorScheme; val roles = remember(s.companionIds, s.state.npcs) { vm.rolesOf(s) }; val said = remember(page, roles) { saidOn(page, roles) }
     val mate = figures.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id
-    val here = remember(figures, said) { figures.map { f -> val words = said.entries.firstOrNull { (n, _) -> n.equals(f.character?.name ?: f.id.removePrefix("npc:"), true) }?.value?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it }
-        f.copy(place = if (f.id == mate) WITH_ME else f.place, says = words) } }
     var open by remember(page) { mutableStateOf(true) }
+    // While the page is open, whoever walks beside you does not say it twice.
+    val here = remember(figures, said, open) { figures.map { f -> val words = said.entries.firstOrNull { (n, _) -> n.equals(f.character?.name ?: f.id.removePrefix("npc:"), true) }?.value?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it }
+        f.copy(place = if (f.id == mate) WITH_ME else f.place, says = words.takeIf { !open || f.id != mate }) } }
     Box(Modifier.fillMaxSize().background(cs.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
-        key(room, s.state.location) { RoomStreet(room.first, Math.floorMod(s.state.location.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, onFigure, place = s.state.location, hour = nightFor(s.state.time), sky = skyOf(weatherFor(s.state.weather))) }
+        key(room, s.state.location) { RoomStreet(room.first, Math.floorMod(s.state.location.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { f -> if (f.kind == Figure.Kind.FOLK) { if (free && !waiting && onRetry == null && s.ending == null) { to = f.id.removePrefix("npc:"); if (words == null) words = "" } } else onFigure(f) }, place = s.state.location, hour = nightFor(s.state.time), sky = skyOf(weatherFor(s.state.weather))) }
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.4f), Color.Transparent))).statusBarsPadding().padding(bottom = Gap.xl)) {
             Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(close) { Icon(Icons.AutoMirrored.Filled.MenuBook, tr("Zurück ins Buch", "Back to the book"), tint = OnImage) }
@@ -72,13 +81,30 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
                 Column(Modifier.clickable { open = !open }.heightIn(max = if (open) 176.dp else 62.dp).then(if (open) Modifier.verticalScroll(scroll) else Modifier).padding(horizontal = Gap.m, vertical = Gap.s)) {
                     Text(storyPage(page), style = MaterialTheme.typography.bodyMedium, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis) }
             }
-            if (waiting) Row(Modifier.padding(start = Gap.l, top = Gap.s), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(16.dp), color = OnImage, strokeWidth = 2.dp); Spacer(Modifier.width(Gap.s)); Text(tr("Die Geschichte geht weiter …", "The story goes on …"), style = MaterialTheme.typography.labelLarge, color = OnImage) }
+            // How the dice fell for the move that led here.
+            s.messages.lastOrNull { it.role == "user" }?.let { m -> m.roll?.let { r -> key(m.time) { RollCard(r, fresh = System.currentTimeMillis() - m.time < 2500, Modifier.padding(start = Gap.m, end = Gap.m, top = Gap.s)) } } }
+            if (onRetry != null) Row(Modifier.padding(start = Gap.m, top = Gap.s, end = Gap.m), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Der Erzähler ist verstummt. Nochmal", "The narrator fell silent. Try again")) } }
+            else if (waiting) Row(Modifier.padding(start = Gap.l, top = Gap.s), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(16.dp), color = OnImage, strokeWidth = 2.dp); Spacer(Modifier.width(Gap.s)); Text(tr("Die Geschichte geht weiter …", "The story goes on …"), style = MaterialTheme.typography.labelLarge, color = OnImage) }
             else if (s.ending == null) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 itemsIndexed(s.options.take(4)) { i, raw -> val (check, text) = Checks.split(raw)
                     Surface({ act(text, check.takeIf { vm.data.settings.dice }) }, Modifier.width(232.dp).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.92f)) {
                         Row(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) { Text(listOf("I", "II", "III", "IV")[i], Modifier.padding(end = Gap.s), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary); Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
                 if (s.options.isEmpty()) item { FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, Modifier.heightIn(min = 52.dp)) { Text(tr("Weiter", "Continue")) } }
-                if (onWrite != null) item { FilledTonalButton(onWrite, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Selbst schreiben", "Write it yourself")) } }
+                item { FilledTonalButton({ act(tr("Ich sehe mich hier genau um.", "I take a close look around."), null) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Umsehen", "Look around")) } }
+                if (free) item { FilledTonalButton({ to = ""; if (words == null) words = "" }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Selbst schreiben", "Write it yourself")) } }
+            }
+        }
+        words?.let { w -> val field = remember { androidx.compose.ui.focus.FocusRequester() }; LaunchedEffect(Unit) { withFrameNanos {}; runCatching { field.requestFocus() } }
+            fun send() { val t = w.trim(); if (t.isEmpty() || waiting) return; act(if (to.isEmpty()) t else spokenTo(to, t), null); words = null; to = "" }
+            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding(), shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), color = cs.surface.copy(alpha = 0.96f)) {
+                Column(Modifier.navigationBarsPadding().padding(Gap.m)) {
+                    // Whoever is here can be spoken to; or you simply do something.
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { item { FilterChip(to.isEmpty(), { to = "" }, { Text(tr("Etwas tun", "Do something")) }) }
+                        val folk = figures.filter { it.kind == Figure.Kind.FOLK || it.kind == Figure.Kind.COMPANION }; items(folk.size) { i -> val n = folk[i].character?.name ?: folk[i].id.removePrefix("npc:"); FilterChip(to == n, { to = n }, { Text(tr("Zu ${folk[i].name}", "To ${folk[i].name}")) }) } }
+                    OutlinedTextField(w, { words = it }, Modifier.fillMaxWidth().padding(top = Gap.xs).then(Modifier.focusRequester(field)), placeholder = { Text(if (to.isEmpty()) tr("Was tust du?", "What do you do?") else tr("Was sagst du?", "What do you say?")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
+                        leadingIcon = { IconButton({ words = null }) { Icon(Icons.Default.Close, tr("Schließen", "Close")) } },
+                        trailingIcon = { if (w.isBlank()) VoiceInputButton { said -> words = said } else IconButton(::send) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"), tint = cs.primary) } })
+                }
             }
         }
     }

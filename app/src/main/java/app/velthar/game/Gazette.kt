@@ -1,5 +1,6 @@
 package app.velthar.game
 
+import app.velthar.data.callName
 import app.velthar.data.Character
 import app.velthar.data.Talk
 import app.velthar.data.tr
@@ -17,7 +18,7 @@ object Gazette {
     fun week(people: List<Character>, talks: List<Talk>, now: Long = System.currentTimeMillis()): List<Item> {
         val from = now - WEEK_MS
         val byId = people.associateBy { it.id }
-        fun n(id: String) = byId[id]?.name?.substringBefore(' ') ?: "?"
+        fun n(id: String) = byId[id]?.name?.callName() ?: "?"
         val pairs = people.flatMap { a -> a.bonds.filter { it.id in byId && a.id < it.id }.map { a to it } }
         val out = mutableListOf<Item>()
         pairs.filter { it.second.friendsSince >= from }.forEach { (a, b) ->
@@ -37,7 +38,7 @@ object Gazette {
         }
         people.flatMap { c -> c.lifeLog.filter { it.time >= from && it.with.size <= 1 && "geredet" !in it.text && "Talked with" !in it.text }.map { c to it } }
             .sortedByDescending { it.second.time }.take(3).forEach { (c, e) ->
-                out += Item("🗺️", c.name.substringBefore(' ') + (e.place.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), e.text)
+                out += Item("🗺️", c.name.callName() + (e.place.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), e.text)
             }
         // What friends passed on about the player – the town talks about you too.
         pairs.flatMap { (a, b) -> listOfNotNull(b.heard.lastOrNull()?.let { n(b.id) to (n(a.id) to it) }) }.firstOrNull()?.let { (teller, p) ->

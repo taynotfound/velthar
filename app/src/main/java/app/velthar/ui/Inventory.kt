@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -256,7 +257,7 @@ fun InventoryGrid(
 }
 
 /** Short owner label: "Pim", "Ysolde" … */
-fun shortName(c: Character) = c.name.substringBefore(' ')
+fun shortName(c: Character) = c.name.callName()
 
 fun bagTitle(name: String) = tr("${name}s Tasche", "$name's bag")
 

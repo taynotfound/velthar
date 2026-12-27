@@ -247,7 +247,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     tr("Was sagen sie?", "What do they say?"), 900) { raw -> app.velthar.ai.Overheard.parse(stripReasoning(raw), a, b) ?: error("no talk") }
             } catch (e: Exception) { return@launch }
             // Both remember the talk, so they can bring it up with the player ("Brann und ich haben über dich geredet …").
-            val entry = { me: Character, other: Character -> LifeEntry(time, place, tr("Mit ${other.name.substringBefore(' ')} geredet: $topic", "Talked with ${other.name.substringBefore(' ')}: $topic"), me.name.substringBefore(' '), listOf(other.name)) }
+            val entry = { me: Character, other: Character -> LifeEntry(time, place, tr("Mit ${other.name.callName()} geredet: $topic", "Talked with ${other.name.callName()}: $topic"), me.name.callName(), listOf(other.name)) }
             updateProfile { p -> p.copy(
                 talks = (p.talks + Talk(aId, bId, place, time, topic, lines)).takeLast(app.velthar.ai.Overheard.KEEP),
                 characters = p.characters.map { c -> when (c.id) {
@@ -284,8 +284,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 freeMessagesLeft = DAILY_FREE_MESSAGES, freeMessagesDay = DAILY_FREE_MESSAGES,
                 coins = it.coins + 10 + bonus,
                 inventory = gift?.let { g -> it.bag + g.second } ?: it.inventory,
-                itemNotes = gift?.let { g -> it.itemNotes + (g.second to tr("Geschenk von ${g.first.name.substringBefore(' ')} · ", "gift from ${g.first.name.substringBefore(' ')} · ") + dayLabel()) } ?: it.itemNotes,
-                lastGift = gift?.let { g -> "${g.first.id}|" + tr("${g.first.name.substringBefore(' ')} hat dir etwas dagelassen: ${g.second}", "${g.first.name.substringBefore(' ')} left you something: ${g.second}") } ?: "",
+                itemNotes = gift?.let { g -> it.itemNotes + (g.second to tr("Geschenk von ${g.first.name.callName()} · ", "gift from ${g.first.name.callName()} · ") + dayLabel()) } ?: it.itemNotes,
+                lastGift = gift?.let { g -> "${g.first.id}|" + tr("${g.first.name.callName()} hat dir etwas dagelassen: ${g.second}", "${g.first.name.callName()} left you something: ${g.second}") } ?: "",
             )
         }
         if (bonus > 0) celebrate("🔥", tr("$streak Tage in Velthar! +$bonus Münzen", "$streak days in Velthar! +$bonus coins"), Sfx.COIN, big = true)
@@ -314,12 +314,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             updateProfile { p -> p.copy(
                 characters = p.characters.map { ch ->
                     val mine = byWho[ch.id] ?: return@map ch
-                    val entries = mine.mapIndexed { i, a -> LifeEntry(from + span * (i + 1) / (mine.size + 1), tr("🗺️ Unterwegs", "🗺️ Out and about"), a.text, ch.name.substringBefore(' '), a.with) }
+                    val entries = mine.mapIndexed { i, a -> LifeEntry(from + span * (i + 1) / (mine.size + 1), tr("🗺️ Unterwegs", "🗺️ Out and about"), a.text, ch.name.callName(), a.with) }
                     ch.copy(lifeLog = (ch.lifeLog + entries).takeLast(30), level = (ch.level + mine.size).coerceAtMost(30),
                         inventory = (ch.items + mine.mapNotNull { it.item }).takeIf { mine.any { a -> a.item != null } } ?: ch.inventory)
                 },
                 awayNews = tr("Während du weg warst: ${byWho.size} Begleiter, ${list.size} Abenteuer. ", "While you were away: ${byWho.size} companions, ${list.size} adventures. ") +
-                    list.first().let { "${it.who.name.substringBefore(' ')}: ${it.text}" },
+                    list.first().let { "${it.who.name.callName()}: ${it.text}" },
             ) }
         }
     }
@@ -825,7 +825,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = story(storyId) ?: return; val shownAt = s.messages.lastOrNull()
         val recent = s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString("\n") { it.text }
         // Companions who appear in the scene keep their fixed looks (max two, the prompt is short).
-        val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.substringBefore(' '), true) }.take(2)
+        val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.callName(), true) }.take(2)
         runImageJob(s.title, portrait = false, quiet = quiet, reference = shown.firstOrNull()?.let { it.portrait ?: Portraits.forTemplate(it.fromTemplate) }, describe = {
             val looks = shown.map { lookTags(it, save = true) }
             val scene = suggestTags(
@@ -874,7 +874,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (profile.level > 1) keepMemory("level:${profile.level}", "⭐", tr("Stufe ${profile.level}!", "Level ${profile.level}!"), app.velthar.stickers.Mood.PARTY, dated = false)
         profile.characters.filter { !it.dead && Prompts.stageOf(it.affection) >= 2 }.sortedByDescending { it.affection }.take(8).forEach { stageMemory(it, it.affection, false) }
     }
-    private fun stageMemory(c: Character, affection: Int, dated: Boolean = true) = keepMemory("stage:${c.id}:${Prompts.stageOf(affection)}", Prompts.stageEmoji(affection), "${c.name.substringBefore(' ')}: ${Prompts.stageName(affection, profile.filters.romance)}", if (Prompts.stageOf(affection) == 4) app.velthar.stickers.Mood.LOVE else app.velthar.stickers.Mood.HAPPY, c, dated)
+    private fun stageMemory(c: Character, affection: Int, dated: Boolean = true) = keepMemory("stage:${c.id}:${Prompts.stageOf(affection)}", Prompts.stageEmoji(affection), "${c.name.callName()}: ${Prompts.stageName(affection, profile.filters.romance)}", if (Prompts.stageOf(affection) == 4) app.velthar.stickers.Mood.LOVE else app.velthar.stickers.Mood.HAPPY, c, dated)
 
     // ---------------------------------------------------------------- how the towns look in third person (ui/street, Skin)
     /** Buys something from a trader; it lies in the bag, so companions and the narrator know about it. */
@@ -1169,8 +1169,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             profile.prefs.lifeNow.isBlank() && profile.prefs.lifeNotes.isEmpty() ->
                 tr("Pip: »Ich weiß noch fast nichts über dich$n. Erzähl mir, was gerade los ist – tippe oben auf dein Gesicht, dann ›Dein Leben‹.«",
                     "Pip: “I hardly know anything about you$n. Tell me what's going on – tap your face up top, then ›Your life‹.”")
-            wrote != null -> tr("Pip: »${wrote.name.substringBefore(' ')} hat dir etwas geschrieben. Vor einer Stunde. Nur so nebenbei.«",
-                "Pip: “${wrote.name.substringBefore(' ')} wrote to you. An hour ago. Just saying.”")
+            wrote != null -> tr("Pip: »${wrote.name.callName()} hat dir etwas geschrieben. Vor einer Stunde. Nur so nebenbei.«",
+                "Pip: “${wrote.name.callName()} wrote to you. An hour ago. Just saying.”")
             profile.streak >= 3 -> tr("Pip: »${profile.streak} Tage in Folge$n. Ich zähle mit. Nicht, dass es einen Preis gäbe. Vielleicht doch.«",
                 "Pip: “${profile.streak} days in a row$n. I'm counting. Not that there's a prize. Maybe there is.”")
             else -> null
@@ -1487,7 +1487,7 @@ ${Prompts.contentRules(profile.filters)}
     /** Joins a gathering: the open group scene for the same people if there is one from today, else a new one. */
     fun joinGathering(place: app.velthar.game.Place, people: List<Character>): String {
         val ids = people.map { it.id }.toSet()
-        val names = people.joinToString(" & ") { it.name.substringBefore(' ') }
+        val names = people.joinToString(" & ") { it.name.callName() }
         profile.stories.firstOrNull { it.ending == null && it.tags.contains(GROUP_TAG) && it.companionIds.toSet() == ids && System.currentTimeMillis() - it.lastPlayed < 12 * 3_600_000L }
             ?.let { return it.id }
         val map = Life.mapOf(people.first())
@@ -1522,7 +1522,7 @@ ${Prompts.contentRules(profile.filters)}
      */
     private fun recordLived(c: Character, pause: app.velthar.game.Pause, lived: String?, at: Long) {
         if (lived == null || pause.now == null) return
-        val first = c.name.substringBefore(' ')
+        val first = c.name.callName()
         val where = (pause.meetings.lastOrNull()?.place ?: pause.route.lastOrNull { !it.asleep && "home" !in it.place.tags }?.place ?: pause.now.place).label
         val metIds = pause.meetings.map { it.other.id }.toSet()
         fun add(log: List<LifeEntry>, e: LifeEntry) = (log.filterNot { it.time == e.time && it.by == e.by } + e).takeLast(30)
@@ -1785,7 +1785,7 @@ ${Prompts.contentRules(profile.filters)}
             title = tr("Lied für ${playerName ?: "dich"}", "Song for ${playerName ?: "you"}"),
             mood = app.velthar.ai.MusicSynth.moodOf(action + " " + parsed.text).name, situation = action.take(160)) else return null
         // The narrator names who plays it ("by" in the tag); otherwise the first musician in the party does.
-        val who = musicians.firstOrNull { it.name.equals(raw.byName, true) || it.name.substringBefore(' ').equals(raw.byName, true) } ?: musicians.first()
+        val who = musicians.firstOrNull { it.name.equals(raw.byName, true) || it.name.callName().equals(raw.byName, true) } ?: musicians.first()
         return app.velthar.ai.Chiptune.normalize(raw.copy(by = who.id, byName = who.name, situation = raw.situation.ifBlank { action.take(160) }))
     }
 
@@ -1816,7 +1816,7 @@ ${Prompts.contentRules(profile.filters)}
         }
 
     private fun companionMemories(c: Character): List<app.velthar.ai.Recall.Doc> {
-        val first = c.name.substringBefore(' ')
+        val first = c.name.callName()
         return c.memories.dropLast(8).map { app.velthar.ai.Recall.Doc("$first erinnert sich: $it", 0L) } +   // the last 8 are in the sheet already
             c.lifeLog.map { app.velthar.ai.Recall.Doc("$first (${it.place}): ${it.text}", it.time) }
     }
@@ -1825,7 +1825,7 @@ ${Prompts.contentRules(profile.filters)}
         val charId = c.id
         val chat = chatFor(charId)
         val egg = EasterEggs.forChat(c, userText, profile.unlocks)
-        aiLaunch(tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …"), typing = charId) {
+        aiLaunch(tr("${c.name.callName()} schreibt …", "${c.name.callName()} is typing …"), typing = charId) {
             run {
                 val history = lookedAt(charId, before)
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
@@ -1836,7 +1836,7 @@ ${Prompts.contentRules(profile.filters)}
                     else if (data.settings.useLibrary && nudge == null) app.velthar.ai.Library.note(userText, history.lastOrNull { it.role == "assistant" }?.text.orEmpty()) else ""
                 val planned = taught?.let { nextDrill(it, history) }
                 val check = taught?.takeIf { nudge == null }?.let { proofread(it, userText) }
-                val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.substringBefore(' '), companionMemories(c)) else ""
+                val recall = if (nudge == null) recallNote(history, chat.summarizedCount, userText, c.name.callName(), companionMemories(c)) else ""
                 val drama = if (nudge == null) app.velthar.game.Bonds.drama(c, userText, recentPlayerMessages()) else ""
                 // A talk among companions the player listened in on: who said what, so nobody mistakes the player for one of them.
                 val overheard = app.velthar.ai.Overheard.note(c, history, profile.talks, lifeMates, Prompts.nameOf(profile, playerCharacter))
@@ -1846,7 +1846,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.substringBefore(' ')) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.substringBefore(' ')) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.substringBefore(' '), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
@@ -1888,7 +1888,7 @@ ${Prompts.contentRules(profile.filters)}
                 drill?.let(::meet)
                 // Where items came from, so gifts carry their story.
                 val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
-                val first = c.name.substringBefore(' ')
+                val first = c.name.callName()
                 val myNotes = meGained.associateWith { tr("von $first · $day", "from $first · $day") }
                 val theirNotes = gained.associateWith { g -> if (meLost.any { Items.same(it, g) }) tr("von dir · $day", "from you · $day") else tr("gefunden · $day", "found · $day") }
                 val secret = milestone != null && milestone.startsWith("Geheimnis", true)
@@ -1951,7 +1951,7 @@ ${Prompts.contentRules(profile.filters)}
         val c = character(charId) ?: return
         stopSpeaking()
         cancelFor(charId)
-        val first = c.name.substringBefore(' ')
+        val first = c.name.callName()
         val start = if (c.metIn != null) 5 else Origins.startAffection(c.categories[Origins.RELATION].orEmpty(), c.categories[Origins.ORIGIN].orEmpty())
         val gifts = if (dropGifts) profile.itemNotes.filterValues { it.startsWith(tr("von $first ", "from $first ")) }.keys else emptySet()
         updateProfile { p -> p.copy(
@@ -1988,7 +1988,7 @@ ${Prompts.contentRules(profile.filters)}
             unlocks = p.unlocks - p.characters.filter { it.id in metHere }.mapNotNull { it.fromTemplate?.let(Templates::unlockKey) }.toSet(),
             characters = p.characters.filterNot { it.id in metHere }.map { ch ->
                 if (ch.id !in s.companionIds) return@map ch
-                val short = ch.name.substringBefore(' ')
+                val short = ch.name.callName()
                 fun mine(k: String) = k.equals(ch.name, true) || k.equals(short, true)
                 val bond = s.messages.sumOf { m -> m.bond.entries.filter { mine(it.key) }.sumOf { it.value } }
                 val gone = storyMilestones.filter { mine(it.substringBefore(':').trim()) }.map { it.substringAfter(':').trim() }
@@ -2014,7 +2014,7 @@ ${Prompts.contentRules(profile.filters)}
     fun clearGroup(id: String) = group(id)?.let { saveGroup(it.copy(messages = emptyList(), summary = "", summarizedCount = 0)) }
 
     fun createGroup(memberIds: List<String>): String {
-        val names = memberIds.mapNotNull { character(it)?.name?.substringBefore(' ') }
+        val names = memberIds.mapNotNull { character(it)?.name?.callName() }
         val g = GroupChat(title = names.joinToString(", "), memberIds = memberIds)
         saveGroup(g)
         return g.id
@@ -2030,7 +2030,7 @@ ${Prompts.contentRules(profile.filters)}
         if (recent.isBlank()) return emptyList()
         return profile.characters.filter { o ->
             o.id != chatId && !o.isPlayer && !o.dead && o.canDm &&
-                Regex("\\b" + Regex.escape(o.name.substringBefore(' ')) + "\\b", RegexOption.IGNORE_CASE).containsMatchIn(recent)
+                Regex("\\b" + Regex.escape(o.name.callName()) + "\\b", RegexOption.IGNORE_CASE).containsMatchIn(recent)
         }.take(2)
     }
 
@@ -2052,7 +2052,7 @@ ${Prompts.contentRules(profile.filters)}
         return g.id
     }
 
-    private fun shortName(c: Character) = c.name.substringBefore(' ')
+    private fun shortName(c: Character) = c.name.callName()
 
     /** Traffic light and safeword: never cost a message – stopping must always be possible. */
     fun isSafety(text: String) = Prompts.signal(text, profile.filters.safeword) > 0
@@ -2089,7 +2089,7 @@ ${Prompts.contentRules(profile.filters)}
                 val cur = group(groupId) ?: return@aiLaunch
                 val all = cur.messages + replies
                 saveGroup(cur.copy(messages = all))
-                replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.substringBefore(' ')}: ${it.text}") }
+                replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.callName()}: ${it.text}") }
                 if (data.settings.autoRead) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
                 sfx(Sfx.RECEIVE)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
@@ -2230,7 +2230,7 @@ ${Prompts.contentRules(profile.filters)}
         // One greeting per absence: never again until the player has written something since.
         if (away < 3 * 3_600_000L || chat.greetedAt > lastUser || busy != null || !anyProviderReady) return
         saveChat(chat.copy(greetedAt = System.currentTimeMillis()))
-        aiLaunch(tr("${c.name.substringBefore(' ')} schreibt …", "${c.name.substringBefore(' ')} is typing …"), typing = charId) {
+        aiLaunch(tr("${c.name.callName()} schreibt …", "${c.name.callName()} is typing …"), typing = charId) {
             try {
                 val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
                 val daypart = when (hour) { in 5..10 -> "Morgen"; in 11..13 -> "Mittag"; in 14..17 -> "Nachmittag"; in 18..22 -> "Abend"; else -> "späte Nacht" }
@@ -2258,7 +2258,7 @@ ${Prompts.contentRules(profile.filters)}
 
     /** Line of a pinned favourite moment, as the character's prompt and the chronicle show it. */
     fun momentOf(c: Character, m: ChatMessage): String =
-        (if (m.role == "user") tr("Spieler", "Player") else c.name.substringBefore(' ')) + ": " + m.text.replace("*", "").replace(Regex("\\s+"), " ").trim().take(160)
+        (if (m.role == "user") tr("Spieler", "Player") else c.name.callName()) + ": " + m.text.replace("*", "").replace(Regex("\\s+"), " ").trim().take(160)
 
     /** Long-press → "Lieblingsmoment": pinned lines go into the chronicle and the character remembers them (last 12 kept). */
     /** Sets a page or a line as a picture, away from the screen's thread, and hands it to the system's share sheet. */
@@ -2455,7 +2455,7 @@ ${Prompts.contentRules(profile.filters)}
                     })
                 }
                 story(storyId)?.let { saveStory(it.copy(turn = app.velthar.game.Retell.turn(was, profile, s, action, roll))) }
-                warmed.forEach { celebrate("💬", tr("${it.substringBefore(' ')} schreibt dir jetzt!", "${it.substringBefore(' ')} texts you now!"), Sfx.MILESTONE, big = true) }
+                warmed.forEach { celebrate("💬", tr("${it.callName()} schreibt dir jetzt!", "${it.callName()} texts you now!"), Sfx.MILESTONE, big = true) }
                 checkUnlocks(storyId)
                 storyEgg?.let(::foundEgg)
             }
@@ -2574,10 +2574,10 @@ ${Prompts.contentRules(profile.filters)}
         if (turns < UNLOCK_TURNS) return
         val met = Templates.cameos(Templates.storyOf(s)?.id).filter { t ->
             Templates.unlockKey(t.id) !in profile.unlocks && profile.characters.none { it.fromTemplate == t.id } &&
-                (turns >= UNLOCK_TURNS * 2 || s.messages.any { m -> m.role == "assistant" && m.text.contains(t.name.substringBefore(' '), true) })
+                (turns >= UNLOCK_TURNS * 2 || s.messages.any { m -> m.role == "assistant" && m.text.contains(t.name.callName(), true) })
         }
         met.forEach { t ->
-            val short = t.name.substringBefore(' ')
+            val short = t.name.callName()
             val bond = s.messages.sumOf { m -> m.bond.entries.filter { it.key.equals(t.name, true) || it.key.equals(short, true) }.sumOf { it.value } }
             val c = t.toCharacter().copy(
                 affection = (5 + bond * 2).coerceIn(-30, 40), metIn = s.title, kind = t.kind,

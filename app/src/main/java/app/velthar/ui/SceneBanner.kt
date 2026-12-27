@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import app.velthar.data.tr
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -117,10 +118,10 @@ fun weatherFor(text: String): Weather = when {
 
 /** Of the people the story knows ([npcs]), those the last page [told] of: they stand in the picture, too. At most two. */
 internal fun presentIn(told: String, npcs: Collection<String>, others: List<String>): List<String> {
-    val taken = others.map { it.substringBefore(' ').lowercase() }
-    return npcs.mapNotNull { n -> val first = n.substringBefore(' ')
+    val taken = others.map { it.callName().lowercase() }
+    return npcs.mapNotNull { n -> val first = n.callName()
         if (first.length < 2 || first.lowercase() in taken) null else Regex("(?<![\\p{L}])" + Regex.escape(first) + "s?(?![\\p{L}])").find(told)?.let { it.range.first to n } }
-        .sortedBy { it.first }.map { it.second }.distinctBy { it.substringBefore(' ') }.take(2)
+        .sortedBy { it.first }.map { it.second }.distinctBy { it.callName() }.take(2)
 }
 
 /** Where a talk has gone to, as a picture: null while nobody named a place one could paint, or when it was too long ago. */
@@ -140,7 +141,7 @@ internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: Str
 /** Everyone the narrator has on this page: you, your companions, and the people named in it. */
 internal fun sceneFigures(state: GameState, me: Character?, myName: String, companions: List<Character>, told: String, faces: Map<String, String>): List<Figure> =
     listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
-        presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { Figure("npc:$it", it.substringBefore(' '), "", Figure.Kind.FOLK, face = faces[it].orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
+        presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { Figure("npc:$it", it.callName(), "", Figure.Kind.FOLK, face = faces[it].orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
 
 @Composable
 fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onEnter: (() -> Unit)? = null, onFigure: ((Figure) -> Unit)? = null) {

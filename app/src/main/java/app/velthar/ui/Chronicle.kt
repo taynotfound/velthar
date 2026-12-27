@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,7 +29,7 @@ private data class Entry(val emoji: String, val title: String, val detail: Strin
 /** Everything you two have been through, gathered from what the app already remembers. */
 private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<Entry>>> {
     val p = vm.profile
-    val first = c.name.substringBefore(' ')
+    val first = c.name.callName()
     val fmt = SimpleDateFormat(app.velthar.data.tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN)
     val chat = vm.chatFor(c.id)
     val met = chat.messages.firstOrNull()?.time
@@ -51,7 +52,7 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
     }
     if (c.lifeLog.isNotEmpty()) sections += tr("Eigenleben – während du weg warst", "Their own life – while you were away") to c.lifeLog.reversed().map { e ->
         Entry(e.place.substringBefore(' '), e.text, listOfNotNull(fmt.format(Date(e.time)),
-            e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr("mit ", "with ")) { it.substringBefore(' ') },
+            e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr("mit ", "with ")) { it.callName() },
             e.by.takeIf { it.isNotBlank() && !it.equals(first, true) }?.let { tr("erzählt von $it", "told by $it") }).joinToString(" · "))
     }
     if (c.moments.isNotEmpty()) sections += tr("Lieblingsmomente", "Favourite moments") to c.moments.reversed().map { Entry("⭐", it, accent = true) }

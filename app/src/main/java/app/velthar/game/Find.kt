@@ -24,8 +24,8 @@ object Find {
     fun search(p: Profile, query: String, you: String): List<Hit> { val w = words(query); if (w.isEmpty()) return emptyList(); val out = mutableListOf<Hit>()
         fun look(where: Where, id: String, title: String, m: List<ChatMessage>, teller: String) { var n = 0
             for (i in m.indices.reversed()) { if (n >= EACH) break; val x = m[i]; if (x.role == "image" || x.text.startsWith("(")) continue; val (t, marks) = cut(x.text, w) ?: continue; n++
-                out += Hit(where, id, i, title, if (x.role == "user") you else x.speaker?.takeIf { it.isNotBlank() }?.substringBefore(' ') ?: teller, t, marks, x.time) } }
-        p.chats.forEach { c -> p.characters.firstOrNull { it.id == c.characterId }?.let { look(Where.CHAT, it.id, it.name, c.messages, it.name.substringBefore(' ')) } }
+                out += Hit(where, id, i, title, if (x.role == "user") you else x.speaker?.takeIf { it.isNotBlank() }?.callName() ?: teller, t, marks, x.time) } }
+        p.chats.forEach { c -> p.characters.firstOrNull { it.id == c.characterId }?.let { look(Where.CHAT, it.id, it.name, c.messages, it.name.callName()) } }
         p.groups.forEach { look(Where.FIRE, it.id, it.title, it.messages, it.title) }
         p.stories.forEach { s -> look(Where.STORY, s.id, s.title, s.messages, tr("Erzähler", "Narrator")); s.ending?.let { e -> cut(e.title + ". " + e.text, w)?.let { (t, marks) -> out += Hit(Where.STORY, s.id, -1, s.title, tr("Die letzte Seite", "The last page"), t, marks, e.time) } } }
         return out.sortedByDescending { it.time }.take(MOST) }

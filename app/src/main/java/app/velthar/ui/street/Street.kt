@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.lerp
 import app.velthar.game.Build
 import app.velthar.ui.Figure
 import app.velthar.ui.Look
+import app.velthar.ui.NEAR
 import app.velthar.ui.Site
 import app.velthar.ui.WITH_ME
 import kotlin.math.PI
@@ -73,13 +74,18 @@ internal class Street(val town: Ground) {
         }; reach = room() }
     fun turn(dx: Float, dy: Float) { yaw -= dx; pitch = (pitch + dy).coerceIn(-0.12f, 1.05f); still = 0f }
 
+    /** Where this visit began; whoever came with you ([NEAR]) stands in a loose half circle ahead of it. */
+    var begin: Offset? = null
+    private fun ahead(i: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = listOf(-1.5f to -2.1f, 1.7f to -2.4f, -0.5f to -4f, 2.7f to -0.9f, -2.6f to -0.7f, 1f to -5.2f, -2.3f to -3.9f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
+
     /** Who stands where: in front of the door, or round the open place; keeps those who were already there. */
     fun populate(all: List<Figure>) {
         val figures = all.filter { it.place != WITH_ME }
         mate = all.firstOrNull { it.place == WITH_ME }?.let { f -> val was = mate?.takeIf { it.id == f.id }; val o = was?.let { Offset(it.x, it.z) } ?: beside()
             person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride } } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
-        if (town.spots.isNotEmpty()) { people = figures.filter { it.kind != Figure.Kind.ME }.take(town.spots.size).mapIndexed { i, f -> val (o, look, act) = town.spots[i]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; if (was != null) { it.phase = was.phase; it.yaw = was.yaw } } } }
+        if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map(::ahead); val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
+            people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; if (was != null) { it.phase = was.phase; it.yaw = was.yaw } } } }
         else people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
             val s = town.stand(site) ?: return@flatMap emptyList()
             all.mapIndexed { i, f ->

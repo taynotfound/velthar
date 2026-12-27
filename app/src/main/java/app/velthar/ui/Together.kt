@@ -589,7 +589,7 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     val ctx = androidx.compose.ui.platform.LocalContext.current; var here by remember { mutableStateOf(true) }; DisposableEffect(id) { onDispose { here = false } }   // a book that is ready after you left stays shut
     val scope = rememberCoroutineScope()
     val me = vm.data.settings.mpHandle
-    val r = room
+    val r = room; var stage by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     Scaffolded(title, back, actions = {
         if (r?.adventure == true && r.members.any { it.handle == me }) {
             IconButton({ heroing = true }) { Icon(Icons.Default.Shield, tr("Deine Figur", "Your hero")) }
@@ -610,8 +610,9 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 } }
         }
     }) { pad ->
-        RoomChat(vm, id, Modifier.padding(pad).fillMaxSize(), onRoom = { room = it; title = if (it.adventure) it.title else it.nameOf(it.title) })
+        RoomChat(vm, id, Modifier.padding(pad).fillMaxSize(), onRoom = { room = it; title = if (it.adventure) it.title else it.nameOf(it.title) }, onStage = { stage = it })
     }
+    stage?.invoke()
     if (leaving) AlertDialog({ leaving = false }, title = { Text(tr("Abenteuer verlassen?", "Leave the adventure?")) },
         text = { Text(if ((r?.members?.size ?: 2) <= 1) tr("Du bist die letzte Person hier. Mit dir verschwindet auch die Geschichte.", "You are the last one here. The story goes when you go.") else tr("Die anderen spielen ohne dich weiter. Zurück kommst du nur, wenn das Abenteuer offen ist oder dich jemand einlädt.", "The others play on without you. You can only come back if the adventure is open or somebody invites you.")) },
         confirmButton = { TextButton({ leaving = false; scope.launch { runCatching { Multiplayer.leave(id) }.onSuccess { back() }.onFailure { recap = tr("Klappte nicht: ", "Didn't work: ") + it.message } } }) { Text(tr("Verlassen", "Leave"), color = MaterialTheme.colorScheme.error) } },
@@ -659,7 +660,7 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (Multiplayer.Room) -> Unit = {}, onMessage: ((String) -> Unit)? = null,
-                     onLine: ((Multiplayer.Msg) -> Unit)? = null) {
+                     onLine: ((Multiplayer.Msg) -> Unit)? = null, onStage: (((@Composable () -> Unit)?) -> Unit)? = null) {
     val me = vm.data.settings.mpHandle
     var room by remember { mutableStateOf<Multiplayer.Room?>(null) }
     val msgs = remember(id) { mutableStateListOf<Multiplayer.Msg>() }
@@ -708,14 +709,37 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     LaunchedEffect(msgs.lastOrNull { it.role == "narrator" }?.seq) { ideas = emptyList() }   // moves for a scene that has passed
 
     val r = room; val adventure = r?.adventure == true
+    fun send(plain: String) {
+        val roll = thrown ?: check?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
+        input = ""; thrown = roll
+        scope.launch {
+            try {
+                Multiplayer.say(id, text); if (roll != null) vm.sfx(app.velthar.ai.Sfx.DICE); thrown = null; check = null; poll()
+                room?.takeIf { it.adventure }?.let { vm.mpPlayed(it, msgs.lastOrNull { m -> m.role == "narrator" }?.text.orEmpty()) }
+                // The narrator answers once everyone has made a move; otherwise the bar above offers "narrate now".
+                room?.takeIf { it.adventure && Multiplayer.waitingFor(it, msgs).isEmpty() }?.let { vm.narrateTogether(it) }
+            } catch (e: Exception) { failed = e.message; input = plain }
+        }
+    }
+    fun muse() { val r = room ?: return
+        musing = true; val at = msgs.lastOrNull { it.role == "narrator" }?.seq
+        scope.launch { try { val found = vm.mpIdeas(r, msgs.toList()); if (at == msgs.lastOrNull { it.role == "narrator" }?.seq) { ideas = found; if (found.isEmpty()) notice = tr("Gerade fiel niemandem etwas ein.", "Nobody had an idea just now.") } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { notice = e.message } finally { musing = false } }
+    }
+    // Inside the story: laid over the whole screen by whoever shows this room.
+    var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }
+    DisposableEffect(within, onStage) {
+        onStage?.invoke(if (!within) null else { { room?.let { r -> if (r.adventure && msgs.isNotEmpty()) PartyInside(vm, r, msgs.toList(), me, id in vm.mpNarrating, ideas, musing, ::muse, { vm.narrateTogether(r) }, ::send, input.takeIf { failed != null }.orEmpty()) { within = false } } } })
+        onDispose { onStage?.invoke(null) }
+    }
     // Music follows the scene, as when you play alone. It fades when you leave, and nobody goes on reading.
     LaunchedEffect(adventure, msgs.size, vm.data.settings.music) { if (r != null && adventure) vm.scoreScene("room:$id", vm.moodForStory(app.velthar.game.StoryBook.ofRoom(r, msgs))) }
     DisposableEffect(id, adventure) { onDispose { if (adventure) { vm.scoreScene("room:$id", null); vm.stopSpeaking() } } }
-    if (r != null && adventure) remember(r.premise, msgs.size) { placeOf(r.premise, msgs) }?.let { (at, night, sky) -> HearScene(vm, at, "velthar", sky, night, r.members.size) }
+    if (r != null && adventure) remember(r.premise, msgs.size) { placeOf(r.premise, msgs) }?.let { (at, night, sky) -> if (!within) HearScene(vm, at, "velthar", sky, night, r.members.size) }
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
     Column(modifier) {
         if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
-            PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).height(170.dp), vm.profile.characters)
+            PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).height(170.dp), vm.profile.characters, onEnter = if (onStage != null && member && msgs.any { it.role == "narrator" }) ({ within = true }) else null)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (r?.kind == "lobby" && msgs.isEmpty()) item {
                 Text(if (r.id == Multiplayer.LOBBY) tr("Noch ist es still auf dem Marktplatz. Sag Hallo – oder geh zu einem anderen Ort der Stadt.", "The square is quiet so far. Say hi – or walk to another place in the city.")
@@ -749,26 +773,13 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             else Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp)) {
               check?.let { c -> Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { Odds(c, vm.profile.skills); IconButton({ check = null }, enabled = thrown == null) { Icon(Icons.Default.Close, tr("Doch nicht würfeln", "Don't roll"), Modifier.size(18.dp)) } } }
               if (r?.adventure == true && input.isBlank() && waiting.any { it.handle == me }) MoveIdeas(ideas, musing, { input = it }) {
-                  musing = true; val at = msgs.lastOrNull { it.role == "narrator" }?.seq
-                  scope.launch { try { val found = vm.mpIdeas(r, msgs.toList()); if (at == msgs.lastOrNull { it.role == "narrator" }?.seq) { ideas = found; if (found.isEmpty()) notice = tr("Gerade fiel niemandem etwas ein.", "Nobody had an idea just now.") } }
-                      catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { notice = e.message } finally { musing = false } }
+                  muse()
               }
               Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r?.adventure == true) IconButton({ choosing = true }, enabled = thrown == null) { Icon(Icons.Default.Casino, tr("Würfeln", "Roll the dice")) }
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
                     placeholder = { Text(when { r?.adventure == true -> tr("Was tust du?", "What do you do?"); r?.id == Multiplayer.LOBBY -> tr("Auf dem Marktplatz etwas sagen", "Say something on the square"); r?.kind == "lobby" -> tr("Hier etwas sagen", "Say something here"); else -> tr("Nachricht", "Message") }) })
-                IconButton({
-                    val plain = input.trim(); val roll = thrown ?: check?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
-                    input = ""; thrown = roll
-                    scope.launch {
-                        try {
-                            Multiplayer.say(id, text); if (roll != null) vm.sfx(app.velthar.ai.Sfx.DICE); thrown = null; check = null; poll()
-                            room?.takeIf { it.adventure }?.let { vm.mpPlayed(it, msgs.lastOrNull { m -> m.role == "narrator" }?.text.orEmpty()) }
-                            // The narrator answers once everyone has made a move; otherwise the bar above offers "narrate now".
-                            room?.takeIf { it.adventure && Multiplayer.waitingFor(it, msgs).isEmpty() }?.let { vm.narrateTogether(it) }
-                        } catch (e: Exception) { failed = e.message; input = plain }
-                    }
-                }, enabled = input.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send")) }
+                IconButton({ send(input.trim()) }, enabled = input.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send")) }
               }
             }
         }
@@ -852,14 +863,19 @@ internal fun placeOf(premise: String, msgs: List<Multiplayer.Msg>): Triple<Room,
     val room = (told + premise).firstNotNullOfOrNull(::roomFor) ?: return null; val near = told.take(3).ifEmpty { listOf(premise) }
     return Triple(room, near.firstNotNullOfOrNull(::nightFor) ?: 0.35f, near.firstOrNull()?.let(::weatherFor) ?: Weather.CLEAR) }
 
+/** Everyone who plays along and whoever they brought. Whoever the others are waiting for has an hourglass. */
+internal fun partyFigures(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: String, my: app.velthar.data.Character?, mates: List<app.velthar.data.Character> = emptyList()): List<Figure> {
+    val moved = msgs.lastOrNull()?.role == "player"; val late = if (moved) Multiplayer.waitingFor(r, msgs).map { it.handle } else emptyList()
+    return r.members.sortedBy { it.handle != me }.flatMap { m -> val along = r.heroes[m.handle]?.let { Multiplayer.heroOf(it).second }?.substringBefore(","); listOfNotNull(Figure(m.handle, m.name, "", if (m.handle == me) Figure.Kind.ME else Figure.Kind.FRIEND, character = my.takeIf { m.handle == me }, badge = "⏳".takeIf { m.handle in late },
+        about = if (m.handle in late) tr("ist noch am Zug", "still to move") else ""), along?.let { n -> Figure("${m.handle}+", n.callName(), "", Figure.Kind.COMPANION, character = mates.firstOrNull { it.name == n && m.handle == me }, about = tr("kommt mit ${m.name}", "comes with ${m.name}")) }) }
+}
 /** Everyone who plays along, standing where the story is. Whoever the others are waiting for has an hourglass. */
 @Composable
-internal fun PartyScene(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: String, my: app.velthar.data.Character?, modifier: Modifier, mates: List<app.velthar.data.Character> = emptyList()) {
+internal fun PartyScene(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: String, my: app.velthar.data.Character?, modifier: Modifier, mates: List<app.velthar.data.Character> = emptyList(), onEnter: (() -> Unit)? = null) {
     val (room, night, weather) = remember(r.premise, msgs.size) { placeOf(r.premise, msgs) } ?: return
-    val moved = msgs.lastOrNull()?.role == "player"; val late = if (moved) Multiplayer.waitingFor(r, msgs).map { it.handle } else emptyList()
-    val figures = r.members.sortedBy { it.handle != me }.flatMap { m -> val along = r.heroes[m.handle]?.let { Multiplayer.heroOf(it).second }?.substringBefore(","); listOfNotNull(Figure(m.handle, m.name, "", if (m.handle == me) Figure.Kind.ME else Figure.Kind.FRIEND, character = my.takeIf { m.handle == me }, badge = "⏳".takeIf { m.handle in late },
-        about = if (m.handle in late) tr("ist noch am Zug", "still to move") else ""), along?.let { n -> Figure("${m.handle}+", n.callName(), "", Figure.Kind.COMPANION, character = mates.firstOrNull { it.name == n && m.handle == me }, about = tr("kommt mit ${m.name}", "comes with ${m.name}")) }) }
-    RoomScene(room, figures, modifier, seed = Math.floorMod(r.id.hashCode(), 10_000), night = night, weather = weather) }
+    val figures = partyFigures(r, msgs, me, my, mates)
+    Box(modifier) { RoomScene(room, figures, Modifier.fillMaxSize(), seed = Math.floorMod(r.id.hashCode(), 10_000), night = night, weather = weather)
+        if (onEnter != null && walkAs(room, "velthar") != null) StepInButton(onEnter, Modifier.align(Alignment.TopEnd)) } }
 
 @Composable
 internal fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName: Boolean) {

@@ -89,7 +89,7 @@ internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figu
     val street by produceState<Street?>(null, room, seed, world, things, feast) {
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards"), feast); Street(r).also { s -> s.climate = sky ?: Climate.of(world, System.currentTimeMillis())
-            if (was == null) s.enter(at ?: (r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
+            val o = at ?: (r as? RoomTown)?.start ?: (r as PlaceTown).start; s.begin = o; if (was == null) s.enter(o, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     LaunchedEffect(street, sky?.rain, sky?.flakes) { if (sky != null) street?.climate = sky }
     ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure)

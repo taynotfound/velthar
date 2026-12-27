@@ -83,6 +83,8 @@ data class Figure(
 ) { enum class Kind { ME, FRIEND, PLAYER, COMPANION, FOLK } }
 /** The [Figure.place] of whoever walks beside you instead of standing somewhere. */
 const val WITH_ME = "@me"
+/** Somebody who came here with you and stands about near you. */
+const val NEAR = "@near"
 
 /** What a building looks like from outside. */
 enum class Look {

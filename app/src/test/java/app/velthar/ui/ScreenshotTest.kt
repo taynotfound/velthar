@@ -491,6 +491,13 @@ open class ScreenshotTest {
     @Test fun chatAliveDark() = aliveChat("27_chat_alive_dark", "dark")
     @Test fun chatAliveLight() = aliveChat("28_chat_alive_light", "light")
 
+    private fun venture(vm: AppViewModel, going: Boolean) { val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(portrait = fakeImage(vm, 260f), affection = 24) else it }, chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+        app.velthar.data.ChatMessage("user", "Was ist das für eine Karte?"), app.velthar.data.ChatMessage("assistant", "*faltet sie auf, ganz vorsichtig* Eine Schatzkarte. Vielleicht. Die Tinte ist jünger als das Papier, und das stört mich.", speaker = c.name),
+        app.velthar.data.ChatMessage("user", "Dann lass uns zur Ruine gehen und nachsehen!"), app.velthar.data.ChatMessage("assistant", "*sieht zum Fenster* Bei dem Regen? Die Ruine steht seit dreihundert Jahren. … Gib mir zwei Minuten für die Stiefel.", speaker = c.name)))),
+        stories = if (going) listOf(app.velthar.data.Story(title = "Die nasse Karte", companionIds = listOf(c.id), tags = listOf(app.velthar.game.Venture.tag(c.id)))) else emptyList()) } }
+    @Test fun ventureOffer() = screen("29b_venture", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { venture(it, false) }
+    @Test fun ventureGoing() = screen("29c_venture_going", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { venture(it, true) }
+
     @Test fun typing() = screen("29_typing", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val c = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", "Pim! Was hast du da im Maul?"))))) }

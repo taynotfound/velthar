@@ -2448,6 +2448,21 @@ ${Prompts.contentRules(profile.filters)}
             }
         } finally { if (!there) giveBack(1) } }
     }
+    /** The adventure that just grew out of the chat on screen: the chat opens it and clears this. */
+    var ventured by mutableStateOf<String?>(null)
+    /** What you talk about becomes an adventure for two. One message; it comes back if nothing came of it. */
+    fun startVenture(charId: String) {
+        val v = app.velthar.game.Venture; val c = character(charId) ?: return; val key = v.key(charId); val chat = chatFor(charId)
+        if (c.dead || !v.may(chat.messages) || isWaiting(key) || isWaiting(charId) || !spendMessage()) return
+        aiLaunch(tr("Ihr packt eure Sachen …", "You're packing your things …"), key = key) { var there = false; try {
+            val home = Life.mapOf(c); val world = worlds.firstOrNull { it.id == home.id } ?: Prompts.BUILTIN_WORLDS.first(); var plan: app.velthar.game.Venture.Plan? = null
+            for (again in 0..1) { plan = v.read(stripReasoning(router(Role.MAIN, story = true).complete(v.prompt(c, world, profile.filters), listOf(ChatMessage("user", v.asked(c, chat, profile))), "low", 900))); if (plan != null) break }
+            val p = plan ?: run { error = tr("Daraus wurde diesmal nichts. Versuch es gleich noch einmal.", "Nothing came of it this time. Try again in a moment."); return@aiLaunch }
+            if (character(charId)?.dead != false) return@aiLaunch
+            val s = v.story(p, c, world.id, profile.stories.map { it.title }, chat.messages); there = true; createStory(s); storyAction(s.id, tr("*Ich breche mit ${shortName(c)} auf.*", "*I set out with ${shortName(c)}.*"), charge = false)
+            if (focus == charId) ventured = s.id else celebrate("🧭", tr("${shortName(c)} wartet: »${s.title}«", "${shortName(c)} is waiting: \"${s.title}\""), big = true)
+        } finally { if (!there) giveBack(1) } }
+    }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
     fun startSequel(storyId: String): String? { val s = story(storyId)?.takeIf { it.ending != null } ?: return null; val n = app.velthar.game.Endings.sequel(s).let { it.copy(tags = it.tags - GROUP_TAG) }
         profile.stories.firstOrNull { it.title == n.title && it.worldId == n.worldId }?.let { return it.id }

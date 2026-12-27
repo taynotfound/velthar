@@ -201,6 +201,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(if (hideChat) tr("Zurück zum Chat", "Back to chat") else tr("Charakterkarte", "Character card")) }, { menu = false; hideChat = !hideChat },
                     leadingIcon = { Icon(Icons.Default.Badge, null) })
+                if (c.canDm) { val may = app.velthar.game.Venture.may(chat.messages)
+                    DropdownMenuItem({ Column { Text(tr("Zusammen aufbrechen", "Set out together")); Text(if (may) tr("Aus eurem Gespräch wird ein Abenteuer · 1 Nachricht", "Your talk becomes an adventure · 1 message") else tr("Redet erst ein bisschen miteinander", "Talk a little first"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                        { menu = false; vm.startVenture(id) }, enabled = may && !vm.isWaiting(id) && !vm.isWaiting(app.velthar.game.Venture.key(id)), leadingIcon = { Icon(Icons.Default.Explore, null) }) }
                 DropdownMenuItem({ Text(tr("🟡 Gelb – langsamer", "🟡 Yellow – slow down")) }, { menu = false; vm.sendToCompanion(id, "🟡") })
                 DropdownMenuItem({ Text(tr("🔴 Rot – sofort stopp", "🔴 Red – stop now")) }, { menu = false; vm.sendToCompanion(id, "🔴") })
                 DropdownMenuItem({ Text(tr("Bearbeiten", "Edit")) }, { menu = false; go(Screen.EditCharacter(id)) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
@@ -247,6 +250,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 }
             }
             LifeBookBar(vm, id) { go(Screen.LifeBook) }
+            VentureBar(vm, c, chat, calm = input.isBlank() && photo == null) { go(Screen.Play(it)) }
             TrainingAsk(vm, id) { go(Screen.Training) }
             val waiting = vm.isWaiting(id)
             // The last message got no answer (error, cancel, app closed): fetch it – free, and gone once it's there.

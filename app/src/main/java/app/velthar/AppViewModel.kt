@@ -886,28 +886,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val partner: Character? get() = profile.partner.takeIf { it.isNotEmpty() }?.let { id -> lifeMates.firstOrNull { it.id == id } }
     fun travelWith(id: String) {
         val old = profile.partner
-        updateProfile { p -> p.copy(partner = id, characters = p.characters.map { if (it.id == old && old != id && it.scene.startsWith(tr("auf Reisen in", "travelling in"))) it.copy(scene = "") else it }) }
+        updateProfile { p -> p.copy(partner = id, characters = p.characters.map { if (it.id == old && old != id && app.velthar.game.Partner.walking(it.scene)) it.copy(scene = "") else it }) }
         if (id.isNotEmpty()) sfx(Sfx.CHOICE)
     }
     /** What they said about a place, by place; one short line each, asked once a day. */
     private val remarks = androidx.compose.runtime.mutableStateMapOf<String, String>()
     private var remarkDay = 0L; private var remarked = 0
-    private fun remarkKey(d: Destination, site: String?) = "${profile.partner}|${d.id}|$site|${today()}"
-    internal fun remarked(d: Destination, site: String?, line: String) { remarks[remarkKey(d, site)] = line; remarkDay = today() }
-    fun remarkAt(d: Destination, site: String?): String? = remarks[remarkKey(d, site)]?.takeIf { it.isNotEmpty() }
+    private fun remarkKey(place: String, site: String?) = "${profile.partner}|$place|$site|${today()}"
+    internal fun remarked(d: Destination, site: String?, line: String) = remarked(d.id, site, line)
+    internal fun remarked(place: String, site: String?, line: String) { remarks[remarkKey(place, site)] = line; remarkDay = today() }
+    fun remarkAt(place: String, site: String?): String? = remarks[remarkKey(place, site)]?.takeIf { it.isNotEmpty() }
     fun arriveTogether(d: Destination, site: String?) {
-        val c = partner ?: return
+        cameTo(d.id, site, tr("auf Reisen in ", "travelling in ") + d.name + (site?.let { d.nameOf(it) }?.let { " · $it" } ?: ""), always = true) {
+            app.velthar.game.Partner.place(d, site, d.staysAt(System.currentTimeMillis()).filter { !it.asleep && (site == null || it.site == site) }.filter { it.who.talk }) }
+    }
+    /** A walk through the town you live in; [at] is "in der Bibliothek", [here] who is there and what they do. */
+    fun strollTogether(map: String, town: String, site: String?, at: String?, here: List<Pair<String, String>>) =
+        cameTo("home:$map", site, tr("unterwegs ", "out and about ") + (at ?: "in $town"), always = false) { app.velthar.game.Partner.home(town, at, here) }
+    /** [always]: also when a scene from a chat is still going on; on a journey you have left that place, at home you haven't. */
+    private fun cameTo(place: String, site: String?, scene: String, always: Boolean, ask: () -> String) {
+        val c = partner ?: return; val now = System.currentTimeMillis()
+        if (!always && !app.velthar.game.Partner.walking(c.scene) && Life.inScene(c, now)) return
         // Their day plan waits while they are out with you, and a chat knows where you two are.
-        val scene = tr("auf Reisen in ", "travelling in ") + d.name + (site?.let { d.nameOf(it) }?.let { " · $it" } ?: "")
-        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(scene = scene, sceneAt = System.currentTimeMillis()) else it }) }
-        val key = remarkKey(d, site); val day = today(); if (day != remarkDay) { remarkDay = day; remarked = 0; remarks.clear() }
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(scene = scene, sceneAt = now) else it }) }
+        val key = remarkKey(place, site); val day = today(); if (day != remarkDay) { remarkDay = day; remarked = 0; remarks.clear() }
         if (key in remarks || remarked >= app.velthar.game.Partner.PER_DAY || !anyProviderReady) return
         remarked++; remarks[key] = ""
         viewModelScope.launch {
             try {
-                val here = d.staysAt(System.currentTimeMillis()).filter { !it.asleep && (site == null || it.site == site) }.filter { it.who.talk }
-                val raw = stripReasoning(router(Role.HELPER, skipLocal = true).complete(app.velthar.game.Partner.system(c, profile.filters), listOf(ChatMessage("user", app.velthar.game.Partner.place(d, site, here))), "low", 160))
-                
+                val raw = stripReasoning(router(Role.HELPER, skipLocal = true).complete(app.velthar.game.Partner.system(c, profile.filters), listOf(ChatMessage("user", ask())), "low", 160))
                 app.velthar.game.Partner.parse(raw, c.name)?.let { remarks[key] = it }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { /* then they just walk along */ }

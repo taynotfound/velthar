@@ -145,6 +145,14 @@ class ScreenshotTest {
     private fun duo(vm: AppViewModel) { val ids = settle(vm, "velthar"); village(vm); vm.travelWith(ids[1]); vm.remarked(app.velthar.game.VillageTown.of(hamlet), null, "Kesselsuppe, die seit vierzig Jahren nie leer wird. Ich frag lieber nicht.") }
     @Test fun travellingTogether() = lit(0f) { screen("69_together_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { vm -> duo(vm) } }
     @Test fun travellingTogetherStreet() = street("91_together_street", 0.45f, { duo(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
+    private fun stroll(vm: AppViewModel) { val ids = settle(vm, "velthar"); vm.travelWith(ids[1]); vm.remarked("home:velthar", null, "Der Brunnen tropft wieder. Ich hab nichts angefasst."); vm.remarked("home:velthar", "me", "Hier könnte mal jemand lüften.") }
+    @Test fun strollStreet() = street("98_stroll_street", 0.45f, { stroll(it) }) { vm -> HomeScreen(vm, {}) {} }
+    @Test fun strollHouse() = street("99_stroll_house", 0f, { stroll(it) }) { vm -> InsideScreen(vm, "velthar", "me", {}, {}, {}) }
+    @Test fun aWalkAtHomeKeepsOtherScenes() { val vm = vm(); val ids = settle(vm, "velthar"); vm.travelWith(ids[1])
+        vm.strollTogether("velthar", "Velthar", "tavern", "in der Taverne", emptyList()); assertEquals("unterwegs in der Taverne", vm.partner!!.scene)
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == ids[1]) it.copy(scene = "auf einem Schiff", sceneAt = System.currentTimeMillis()) else it }) }
+        vm.strollTogether("velthar", "Velthar", null, null, emptyList()); assertEquals("auf einem Schiff", vm.partner!!.scene)
+        vm.arriveTogether(app.velthar.game.VillageTown.of(hamlet), null); assertTrue(vm.partner!!.scene.startsWith("auf Reisen in")); vm.travelWith(""); assertEquals("", vm.character(ids[1])!!.scene); vm.cancelAi() }
     @Test fun whoComesAlongIsInTheScene() { val vm = vm(); duo(vm); val d = app.velthar.game.VillageTown.of(hamlet); val mate = vm.partner!!
         val id = vm.playVisit(d, "square"); vm.cancelAi(); assertEquals(listOf(mate.id), vm.story(id)!!.companionIds)
         vm.updateProfile { p -> p.copy(stories = p.stories.map { it.copy(messages = it.messages + app.velthar.data.ChatMessage("assistant", "Willkommen.")) }) }

@@ -146,7 +146,9 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         val byId = remember(figures) { figures.associateBy { it.id } }; val places = remember(sites) { sites.associateBy { "@" + it.id } }
         if (!photo) tags.sortedByDescending { it.far }.forEach { t -> key(t.id) {
             val f = byId[t.id]; val site = places[t.id]
-            Column(Modifier.zIndex(if (f?.place == WITH_ME) 1f else 0f).offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { translationX = -size.width / 2; translationY = -size.height; alpha = t.alpha; val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
+            Column(Modifier.zIndex(if (f?.place == WITH_ME) 1f else 0f).offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); val half = size.width * k / 2 + 6f; val at = t.x * wide
+                // Words stay on the screen as long as whoever says them does.
+                translationX = -size.width / 2 + if (at in 0f..wide && half * 2 < wide) at.coerceIn(half, wide - half) - at else 0f; translationY = -size.height; alpha = t.alpha; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
                 .clip(RoundedCornerShape(12.dp)).clickable { f?.let(onFigure); site?.let(onSite) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (f != null) {
                     if (!f.says.isNullOrBlank() && t.far < 9f) Surface(Modifier.widthIn(max = if (f.place == WITH_ME) 210.dp else 150.dp).padding(bottom = 3.dp), shape = RoundedCornerShape(10.dp), color = cs.surface.copy(alpha = 0.92f)) { Text(f.says, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = if (f.place == WITH_ME) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall, maxLines = if (f.place == WITH_ME) 4 else 2, overflow = TextOverflow.Ellipsis) }

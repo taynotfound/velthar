@@ -87,22 +87,25 @@ private fun figure(s: Stay, says: String? = null, badge: String? = null) = Figur
 
 /** Whoever travels with you, and for a while after arriving what they think of the place. */
 @Composable
-private fun partnerFigure(vm: AppViewModel, d: Destination, site: String?, place: String): Figure? {
+private fun partnerFigure(vm: AppViewModel, d: Destination, site: String?, place: String): Figure? = besideYou(vm, d.id, site, place) { vm.arriveTogether(d, site) }
+/** The same anywhere: [id] and [site] say where, [arrive] tells them that you two are there. */
+@Composable
+internal fun besideYou(vm: AppViewModel, id: String, site: String?, place: String = WITH_ME, arrive: () -> Unit): Figure? {
     val c = vm.partner
-    LaunchedEffect(c?.id, d.id, site) { vm.arriveTogether(d, site) }
-    val said = c?.let { vm.remarkAt(d, site) }
+    LaunchedEffect(c?.id, id, site) { arrive() }
+    val said = c?.let { vm.remarkAt(id, site) }
     var fresh by remember(said) { mutableStateOf(true) }
     LaunchedEffect(said) { if (said != null) { delay(14_000); fresh = false } }
-    return c?.let { Figure(it.id, shortName(it), place, Figure.Kind.COMPANION, character = it, face = it.emoji, says = said.takeIf { fresh }, pet = it.kindOf == Kind.PET, about = tr("reist mit dir", "travels with you")) }
+    return c?.let { Figure(it.id, shortName(it), place, Figure.Kind.COMPANION, character = it, face = it.emoji, says = said.takeIf { fresh }, pet = it.kindOf == Kind.PET, about = tr("ist mit dir unterwegs", "is out with you")) }
 }
 
 /** Your companion on the road: talk to them, or go on alone. */
 @Composable
-private fun PartnerSheet(vm: AppViewModel, said: String?, close: () -> Unit, go: (Screen) -> Unit) = ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+internal fun PartnerSheet(vm: AppViewModel, said: String?, close: () -> Unit, go: (Screen) -> Unit) = ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     val c = vm.partner
     if (c != null) Column(Modifier.fillMaxWidth().padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) { CharacterAvatar(c, 60.dp); Spacer(Modifier.width(Gap.m))
-            Column { Text(c.name, style = MaterialTheme.typography.headlineSmall); Text(tr("reist mit dir", "travels with you"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            Column { Text(c.name, style = MaterialTheme.typography.headlineSmall); Text(tr("ist mit dir unterwegs", "is out with you"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         if (said != null) Text(tr("„$said“", "“$said”"), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic)
         Button({ close(); go(Screen.Chat(c.id)) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Mit ${shortName(c)} reden", "Talk to ${shortName(c)}")) }
         OutlinedButton({ close(); vm.travelWith("") }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(tr("Allein weitergehen", "Go on alone")) }
@@ -268,7 +271,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             }
         }
     }
-    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d, null), { meet = null }, go)
+    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, null), { meet = null }, go)
     stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who, help))) } }
 }
 
@@ -334,7 +337,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
             Spacer(Modifier.height(Gap.xl))
         }
     }
-    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d, site), { meet = null }, go)
+    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, site), { meet = null }, go)
     here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, site, s.who, help))) } }
 }
 

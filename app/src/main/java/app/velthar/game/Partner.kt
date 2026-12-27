@@ -27,6 +27,16 @@ ${Prompts.contentRules(filters)}
         if (here.isNotEmpty()) append("\nDA SIND: ").append(here.take(4).joinToString("; ") { "${it.who.name} (${it.who.job}, ${it.doing})" })
     }
 
+    /** The same in the town you live in: [at] is "in der Bibliothek", [here] who is there and what they do. */
+    fun home(town: String, at: String?, here: List<Pair<String, String>>) = buildString {
+        append("ORT: ").append(town).append(", eure eigene Stadt. Ihr kennt sie beide gut und geht zusammen spazieren.")
+        if (at != null) append(" Ihr seid jetzt ").append(at).append(".")
+        if (here.isNotEmpty()) append("\nDA SIND: ").append(here.take(4).joinToString("; ") { (who, doing) -> "$who ($doing)" })
+    }
+    /** How a scene begins that only says where you two walk; anything else was made up in a chat and stays. */
+    private val OUT = listOf("auf Reisen in", "travelling in", "unterwegs ", "out and about ")
+    fun walking(scene: String) = scene.isBlank() || OUT.any { scene.startsWith(it) }
+
     /** One clean line, or null when what came back isn't one. */
     fun parse(raw: String, name: String, most: Int = 150): String? {
         val plain = raw.substringBefore("<state").replace(Regex("<[^>]*>"), " "); val spoken = plain.replace(Regex("\\*[^*]*\\*(?!\\*)"), " ").takeIf { t -> t.any { it.isLetter() } } ?: plain

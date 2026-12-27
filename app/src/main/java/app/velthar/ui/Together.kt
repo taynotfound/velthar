@@ -417,6 +417,7 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
 private fun SignUp(vm: AppViewModel, modifier: Modifier) {
     var handle by remember { mutableStateOf("") }
     var name by remember { mutableStateOf(vm.profile.name) }
+    var from by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -428,11 +429,17 @@ private fun SignUp(vm: AppViewModel, modifier: Modifier) {
         OutlinedTextField(handle, { handle = it.lowercase().filter { c -> c in 'a'..'z' || c in '0'..'9' || c == '_' }.take(20) }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(tr("Handle (a–z, 0–9, _)", "Handle (a–z, 0–9, _)")) }, prefix = { Text("@") })
         OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Anzeigename", "Display name")) })
+        OutlinedTextField(from, { from = it.trim().take(21) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Wer hat dich geschickt? (freiwillig)", "Who sent you? (optional)")) },
+            placeholder = { Text("@handle") }, supportingText = { Text(tr("Diese Person bekommt dafür ${app.velthar.data.RECOMMEND_COINS} Münzen.", "That player gets ${app.velthar.data.RECOMMEND_COINS} coins for it.")) })
         err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button({
             scope.launch {
                 busy = true; err = null
-                try { vm.mpSignIn(Multiplayer.register(handle, name.ifBlank { handle })) } catch (e: Exception) { err = e.message }
+                try {
+                    vm.mpSignIn(Multiplayer.register(handle, name.ifBlank { handle }))
+                    // The account stands either way; a wrong name can be corrected under the coins.
+                    if (from.length >= 3) sentBy(from)?.let { vm.error = tr("Dein Konto steht. Die Empfehlung ging nicht durch: $it Du kannst sie bei den Münzen nachtragen.", "Your account is ready. The recommendation didn't go through: $it You can add it later under coins.") }
+                } catch (e: Exception) { err = e.message }
                 busy = false
             }
         }, enabled = !busy && handle.length >= 3, modifier = Modifier.fillMaxWidth()) { Text(tr("Konto erstellen", "Create account")) }

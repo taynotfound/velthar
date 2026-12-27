@@ -30,6 +30,8 @@ object Met {
     /** The people of [s] who could stay in touch, those met last first. Companions are there anyway. */
     fun people(s: Story, p: Profile): List<Pair<String, String>> { val mates = s.companionIds.mapNotNull { id -> p.characters.firstOrNull { it.id == id } }.map { it.name } + p.characters.filter { it.isPlayer }.map { it.name }
         return s.state.npcs.entries.filter { (n, _) -> n.isNotBlank() && mates.none { m -> same(m, n) || same(m.substringBefore(' '), n) || same(m, n.substringBefore(' ')) } }.map { it.key to it.value }.reversed() }
+    /** What the register says about somebody, without the notes that are only for the narrator. */
+    fun about(s: Story, name: String) = s.state.npcs[name].orEmpty().substringBefore("; der Spieler hat").trim()
     fun full(p: Profile) = p.characters.count { it.fromTemplate == null && it.fromCommunity == null && it.metIn != null } >= MOST
 
     /** What the two of you went through: only the scenes they are in, the latest ones. */
@@ -51,7 +53,7 @@ hello: ihre erste Nachricht an den Spieler nach dem Abenteuer, 25 bis 60 Wörter
 """.trim()
     private val ASK = listOf("Kernkonzept", "Aussehen", "Sprechstil & Attitüde", "Marotten & Gesten", "Persönliche Ziele", "Wunde & innerer Wunsch", "Geheimnis", "Job", "Humor & Running Gag", "Hasst")
 
-    fun asked(s: Story, name: String): String = "ABENTEUER: ${s.title}\nANFANG: ${s.hook}\nORT: ${s.state.location}\nDIE FIGUR: $name: ${s.state.npcs[name].orEmpty()}" +
+    fun asked(s: Story, name: String): String = "ABENTEUER: ${s.title}\nANFANG: ${s.hook}\nORT: ${s.state.location}\nDIE FIGUR: $name: ${about(s, name)}" +
         (s.state.relations.entries.firstOrNull { same(it.key, name) }?.let { "\nBEZIEHUNG ZUM SPIELER: ${it.value}" } ?: "") + "\nBISHER: ${s.summary.take(1200)}" + (s.ending?.let { "\nSO GING ES AUS: ${it.text.take(900)}" } ?: "") + "\nSZENEN MIT IHR:\n" + scenes(s, name)
 
     fun read(raw: String, s: Story, name: String): Read {
@@ -75,7 +77,7 @@ hello: ihre erste Nachricht an den Spieler nach dem Abenteuer, 25 bis 60 Wörter
     /** For the chat: where they know you from, and how it stands there. They were not there for the rest. */
     fun chatNote(c: Character, p: Profile): String { if (c.metIn == null || c.fromTemplate != null) return ""; val s = p.stories.firstOrNull { it.title == c.metIn && c.id !in it.companionIds } ?: return ""
         val name = c.categories[AS] ?: c.name; val seen = scenes(s, name, 2).takeLast(1100)
-        return "\nWOHER IHR EUCH KENNT: ${c.name} ist dem Spieler im Abenteuer »${s.title}« begegnet und weiß davon nur, was sie oder er selbst miterlebt hat." + (s.state.npcs[name]?.let { " Dort: $it." } ?: "") + (if (seen.isBlank()) "" else " Zuletzt gemeinsam erlebt: $seen") + (if (s.ending != null) " Das Abenteuer ist vorbei." else " Das Abenteuer läuft noch.") }
+        return "\nWOHER IHR EUCH KENNT: ${c.name} ist dem Spieler im Abenteuer »${s.title}« begegnet und weiß davon nur, was sie oder er selbst miterlebt hat." + (about(s, name).takeIf { it.isNotEmpty() }?.let { " Dort: $it." } ?: "") + (if (seen.isBlank()) "" else " Zuletzt gemeinsam erlebt: $seen") + (if (s.ending != null) " Das Abenteuer ist vorbei." else " Das Abenteuer läuft noch.") }
 
     /** For the narrator: whoever writes to the player remembers it when they meet again in the story. */
     fun storyNote(s: Story, p: Profile): String = kept(s, p).filterValues { it.id !in s.companionIds && !it.dead }.entries.take(4).mapNotNull { (n, c) -> val chat = p.chats.firstOrNull { it.characterId == c.id } ?: return@mapNotNull null

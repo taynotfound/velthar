@@ -58,7 +58,7 @@ object Errands {
 
     private fun question(e: Errand) = QUESTIONS[Math.floorMod(e.topic, QUESTIONS.size)]
     /** The request in the giver's words. */
-    fun plea(e: Errand): String { val to = e.targetName; return when (e.kind) {
+    fun plea(e: Errand): String { val to = e.targetName.replace(Regex("\\s*[„“\"].*"), ""); return when (e.kind) {
         Errand.FETCH -> tr("Ich bräuchte dringend ${e.item}, komme hier aber nicht weg. Besorgst du mir das? Ich zahle dir mehr, als es kostet.", "I urgently need ${e.item}, but I can't get away. Would you get it for me? I'll pay you more than it costs.")
         Errand.ASK -> question(e).let { q -> tr("Kannst du $to etwas von mir fragen? ${q.de}. Ich traue mich nicht.", "Could you ask $to something for me? ${q.en}. I don't dare.") }
         else -> tr("Das hier muss zu $to. Meine Beine wollen heute nicht. Bringst du es hin?", "This has to get to $to. My legs won't have it today. Would you take it there?")

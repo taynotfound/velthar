@@ -280,7 +280,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
         }
     }
     if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, null), { meet = null }, go)
-    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who, help))) } }
+    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who, help))) } }
 }
 
 /** Inside a building of a village or city: who is there, what there is to find out, and the way into a scene. */
@@ -344,7 +344,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
         }
     }
     if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, site), { meet = null }, go)
-    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, site, s.who, help))) } }
+    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, site, s.who, help))) } }
 }
 
 @Composable
@@ -368,12 +368,12 @@ private fun Person(s: Stay, sign: String?, onClick: () -> Unit) {
 
 /** Someone up close: their first words, what one hears about them, what they sell. */
 @Composable
-private fun MeetSheet(vm: AppViewModel, d: Destination, s: Stay, onClose: () -> Unit, onTalk: (Boolean) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Meet(vm, d, s, onTalk) }
+private fun MeetSheet(vm: AppViewModel, d: Destination, s: Stay, onClose: () -> Unit, onWrite: (String) -> Unit, onTalk: (Boolean) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Meet(vm, d, s, onWrite, onTalk) }
 }
 
 @Composable
-internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onTalk: (Boolean) -> Unit) {
+internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onWrite: (String) -> Unit = {}, onTalk: (Boolean) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val who = s.who
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.s, bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
@@ -393,10 +393,10 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onTalk: (Boolean) -
             Text(tr("Zuletzt in deiner Geschichte", "Last in your story"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
             Text(last, style = MaterialTheme.typography.bodyMedium)
         } }
-        who.about.forEach { (title, text) ->
+        who.about.forEach { (title, text) -> Column {
             Text(title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
             Text(text, style = MaterialTheme.typography.bodyMedium)
-        }
+        } }
         if (who.wares.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Im Angebot", "For sale"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = cs.primary)
@@ -418,6 +418,7 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onTalk: (Boolean) -
         if (who.trouble.isNotEmpty() && !s.asleep) FilledTonalButton({ onTalk(true) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Dabei helfen: Abenteuer beginnen", "Help with it: begin an adventure"))
         }
+        if (who.talk && last != null && story != null) StayInTouch(vm, story, who.name, onWrite)
         ErrandCard(vm, d, s) { reply = it }
     }
 }

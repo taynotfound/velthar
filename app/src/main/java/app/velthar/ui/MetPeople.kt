@@ -22,7 +22,7 @@ internal fun MetPeople(vm: AppViewModel, s: Story, most: Int, talk: (String) -> 
     val kept = Met.kept(s, vm.profile); val cs = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
         Text(tr("Wen du getroffen hast", "Who you met"), style = MaterialTheme.typography.labelLarge)
-        people.forEach { (name, about) -> val c = kept[name]; val asked = vm.isWaiting(Met.key(s.id, name))
+        people.forEach { (name, _) -> val about = Met.about(s, name); val c = kept[name]; val asked = vm.isWaiting(Met.key(s.id, name))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (c != null) CharacterAvatar(c, 40.dp) else Avatar("${s.id}:$name", "", name, 40.dp)
                 Column(Modifier.weight(1f).padding(horizontal = Gap.s)) {
@@ -37,4 +37,15 @@ internal fun MetPeople(vm: AppViewModel, s: Story, most: Int, talk: (String) -> 
         if (people.any { it.first !in kept }) Text(tr("Tippe auf das Zeichen, und ihr bleibt in Kontakt: Wer dich aus dem Abenteuer kennt, schreibt dir danach. Kostet eine Nachricht.", "Tap the sign to stay in touch: whoever knows you from the adventure writes to you afterwards. Costs one message."),
             style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.7f))
     }
+}
+
+/** The same for somebody of a village or city you have already talked to, right where you meet them. */
+@Composable
+internal fun StayInTouch(vm: AppViewModel, s: Story, name: String, talk: (String) -> Unit) {
+    if (name !in s.state.npcs) return
+    val c = Met.kept(s, vm.profile)[name]; val asked = vm.isWaiting(Met.key(s.id, name)); val size = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+    if (c != null) OutlinedButton({ talk(c.id) }, size) { CharacterAvatar(c, 24.dp); Spacer(Modifier.width(8.dp)); Text(tr("Briefe an ${shortName(c)}", "Letters to ${shortName(c)}")) }
+    else OutlinedButton({ vm.keepInTouch(s.id, name) }, size, enabled = !asked) {
+        if (asked) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.PersonAdd, null, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp)); Text(if (asked) tr("Schreibt dir gerade …", "Writing to you …") else tr("In Kontakt bleiben · 1 Nachricht", "Stay in touch · 1 message")) }
 }

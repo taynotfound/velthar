@@ -129,6 +129,7 @@ fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -
                 Gathering(place, together) { go(Screen.Play(vm.joinGathering(place, together))) }
             }
 
+            p.errand?.let { e -> NoticeRow(Icons.Default.Assignment, app.velthar.game.Errands.task(e, p), tr("Dein Auftrag in ${e.placeName}", "Your errand in ${e.placeName}"), cs.primary) { go(Screen.Visit(e.place)) } }
             // Friendships among them: they meet on the map without you and tell each other things.
             val ids = people.map { it.id }.toSet()
             val bonds = remember(people) {

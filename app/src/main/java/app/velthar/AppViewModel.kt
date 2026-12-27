@@ -879,6 +879,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val p = app.velthar.game.Shop.buy(profile, item, tr("gekauft bei $from · ", "bought from $from · ") + dayLabel()) ?: return false
         updateProfile { p }; celebrate(app.velthar.ui.itemEmoji(item), tr("$item gehört jetzt dir", "$item is yours now"), Sfx.COIN); return true
     }
+    /** Errands for people in villages and cities. The reply is what they say to it. */
+    fun takeErrand(e: Errand) { app.velthar.game.Errands.take(profile, e, today())?.let { p -> updateProfile { p }; sfx(if (e.kind == Errand.BRING) Sfx.ITEM else Sfx.CHOICE) } }
+    fun dropErrand() = updateProfile { app.velthar.game.Errands.giveUp(it) }
+    fun doErrand(who: String): String? {
+        val s = app.velthar.game.Errands.step(profile, who, today()) ?: return null
+        updateProfile { if (s.finished != null) gainXp(s.profile, 8) else s.profile }
+        if (s.finished == null) sfx(Sfx.RECEIVE) else {
+            celebrate("🤝", tr("${s.finished.giverName} ist geholfen · +${s.finished.reward} Münzen", "You helped ${s.finished.giverName} · +${s.finished.reward} coins"), Sfx.COIN)
+            keepMemory("errand", "🤝", tr("Gern geschehen!", "You're welcome!"), app.velthar.stickers.Mood.HAPPY)
+        }
+        return s.reply
+    }
+    fun errandOffer(d: Destination, who: Local): Errand? = app.velthar.game.Errands.offer(d, who, System.currentTimeMillis(), today())?.takeIf { !app.velthar.game.Errands.helped(profile, who.id, today()) }
+    val errandsLeft: Int get() = app.velthar.game.Errands.left(profile, today())
+    fun helpedThisWeek(who: String) = app.velthar.game.Errands.helped(profile, who, today())
     fun ownsSkin(k: app.velthar.ui.street.Skin) = k.cost == 0 || k.key in profile.unlocks
     /** Puts [k] on, and buys it first if need be; false if the coins don't reach. */
     fun wearSkin(k: app.velthar.ui.street.Skin): Boolean {
@@ -2314,13 +2329,15 @@ ${Prompts.contentRules(profile.filters)}
      * Step up to [who] (or just look around) at [site] of a village or city: the narrator plays the scene. One story per
      * destination, so the place remembers you. The first scene is free like every story's; later ones are a normal turn.
      */
-    fun playVisit(d: Destination, site: String, who: Local? = null): String {
+    fun playVisit(d: Destination, site: String, who: Local? = null, help: Boolean = false): String {
         val place = d.plan.places.firstOrNull { it.id == site }
         val name = d.nameOf(site) ?: d.name
         val at = place?.at ?: tr("vor: $name", "outside $name")
         val action = if (who == null) tr("*Ich bin in ${d.name}, $at, und sehe mich um.*", "*I'm in ${d.name}, $at, looking around.*")
+            else if (help && who.trouble.isNotEmpty()) tr("*Ich bin in ${d.name}, $at, und biete ${who.name} meine Hilfe an. Ich habe gehört: ${who.trouble}.*", "*I'm in ${d.name}, $at, and offer ${who.name} my help. I've heard: ${who.trouble}.*")
             else tr("*Ich bin in ${d.name}, $at, und spreche ${who.name} an.*", "*I'm in ${d.name}, $at, and walk up to ${who.name}.*")
-        fun arrive(s: GameState) = s.copy(location = "${d.name} · $name", npcs = if (who == null) s.npcs else s.npcs - who.name + (who.name to who.brief))
+        fun arrive(s: GameState) = s.copy(location = "${d.name} · $name", npcs = if (who == null) s.npcs else s.npcs - who.name + (who.name to who.brief + app.velthar.game.Errands.brief(profile.errand, who.id) + (if (helpedThisWeek(who.id)) "; der Spieler hat dieser Person gerade erst geholfen, sie ist ihm dankbar" else "") +
+            (if (help && who.trouble.isNotEmpty()) "; der Spieler hat Hilfe bei »${who.trouble}« angeboten: Mach daraus ein richtiges Abenteuer mit Spuren, Hindernissen und einem Ende" else "")))
         val old = visitOf(d)
         if (old != null) {
             // Already standing there: go on where you were instead of paying for the same step twice.

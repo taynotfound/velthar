@@ -1282,7 +1282,8 @@ fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean
         }
         if (!f.buddy.isNullOrBlank()) Box(Modifier.align(Alignment.BottomEnd).offset(head * 0.2f, 0.dp).size(head * 0.62f).clip(CircleShape)
             .background(cs.secondaryContainer).border(1.dp, cs.surface, CircleShape), contentAlignment = Alignment.Center) { Text(f.buddy, fontSize = (head.value * 0.3f).sp) }
-        if (!f.badge.isNullOrBlank()) Text(f.badge, Modifier.align(Alignment.TopEnd).offset(head * 0.18f, -head * 0.2f), fontSize = (head.value * 0.42f).sp)
+        if (!f.badge.isNullOrBlank()) Box(Modifier.align(Alignment.TopCenter).offset(y = -head * 0.42f).size(head * 0.56f).clip(CircleShape).background(cs.surface).border(1.5.dp, cs.primary, CircleShape), contentAlignment = Alignment.Center) {   // above the head: next to it a neighbour would hide it
+            Text(f.badge, fontSize = (head.value * 0.3f).sp) }
     }
 }
 

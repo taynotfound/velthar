@@ -36,6 +36,7 @@ import app.velthar.ui.street.Skin
 import app.velthar.game.Build
 import app.velthar.game.Cities
 import app.velthar.game.Destination
+import app.velthar.game.Errands
 import app.velthar.game.Life
 import app.velthar.game.Local
 import app.velthar.game.Morality
@@ -79,7 +80,12 @@ internal fun visitSites(d: Destination, stays: List<Stay>): List<Site> {
 internal fun wallsOf(d: Destination): androidx.compose.ui.geometry.Rect? =
     if (d.villageId != null) null else androidx.compose.ui.geometry.Rect(0.035f, 0.075f, 0.965f, d.plan.byId("gate").y)
 
-private fun figure(s: Stay, says: String? = null) = Figure(s.who.id, s.who.name.substringBefore(' '), s.site, Figure.Kind.FOLK, face = s.who.face, about = s.who.job + ", " + s.doing, says = says)
+private fun figure(s: Stay, says: String? = null, badge: String? = null) = Figure(s.who.id, s.who.name.substringBefore(' '), s.site, Figure.Kind.FOLK, face = s.who.face, about = s.who.job + ", " + s.doing, says = says, badge = badge)
+
+/** A sign over the heads that matter: where the errand leads, and who would like a hand. */
+private fun signOf(vm: AppViewModel, d: Destination, s: Stay): String? { val e = vm.profile.errand
+    return if (e != null) "❗".takeIf { e.place == d.id && Errands.next(e, vm.profile)?.first == s.who.id || e.kind == app.velthar.data.Errand.FETCH && e.place == d.id && e.item !in vm.profile.bag && e.item in s.who.wares }
+        else "🤝".takeIf { s.who.needs && !s.asleep && vm.errandsLeft > 0 && !vm.helpedThisWeek(s.who.id) } }
 
 /** In the town hall: every place you can travel to. [toTown] opens one of the own towns. */
 @Composable
@@ -148,13 +154,13 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     val roads = remember(d) { roadsOf(d.plan) }
     val counts = remember(stays) { stays.groupingBy { it.site }.eachCount() }
     // A market with fifty people would hide itself: the first few stand outside, the rest are met inside. Sleepers stay in bed.
-    val shown = remember(stays) { stays.filter { !it.asleep }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (modelOf(d, site).wide) 4 else 2) } }
+    val shown = remember(stays, vm.profile.errand) { stays.filter { !it.asleep }.sortedBy { when (signOf(vm, d, it)) { "❗" -> 0; null -> 2; else -> 1 } }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (modelOf(d, site).wide) 4 else 2) } }
     var meet by remember { mutableStateOf<String?>(null) }
     var jump by remember { mutableStateOf<Offset?>(null) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val walker = vm.walker(d.id)
-    val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you"))
+    val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }, signOf(vm, d, s)) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you"))
     val running = vm.visitOf(d)
     LaunchedEffect(d.id) { vm.keepMemory("visit:${d.id}", "🗺️", tr("Ich war in ${d.name}!", "I was in ${d.name}!"), app.velthar.stickers.Mood.COOL) }
     val street = vm.streetView
@@ -169,14 +175,16 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
                     onSite = onSite, onFigure = onFigure)
             }
         }
-        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent)))
-            .padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xxl), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent))).padding(bottom = if (vm.profile.errand?.place == d.id) Gap.l else Gap.xxl)) {
+        Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
             Column(Modifier.weight(1f)) {
                 Text(d.name, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(Life.clock(now) + " · " + d.about, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = if (street) 1 else 2, overflow = TextOverflow.Ellipsis)
             }
             ViewSwitch(vm)
+        }
+        ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = Gap.xs)) { site -> if (street) go(Screen.VisitInside(d.id, site)) else (d.plan.places.firstOrNull { it.id == site }?.let { it.x to it.y } ?: d.homes.firstOrNull { it.id == site }?.let { it.x to it.y })?.let { (x, y) -> jump = Offset(x, y) } }
         }
         // Whoever or whatever you stand next to: one button to go in or say hello.
         val near by remember(sites, stays) { derivedStateOf { walker.at?.takeIf { !walker.moving || walker.stick != Offset.Zero }?.let { at ->
@@ -198,7 +206,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             }
         }
     }
-    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who))) } }
+    stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, s.site, s.who, help))) } }
 }
 
 /** Inside a building of a village or city: who is there, what there is to find out, and the way into a scene. */
@@ -207,14 +215,14 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val d = rememberDestination(vm, id, back) ?: return
     val cs = MaterialTheme.colorScheme
     val now = rememberNow()
-    val here = remember(d, now, site) { d.staysAt(now).filter { it.site == site } }
+    val here = remember(d, now, site, vm.profile.errand) { d.staysAt(now).filter { it.site == site }.sortedBy { if (signOf(vm, d, it) == "❗") 0 else 1 } }
     val look = remember(d, site) { modelOf(d, site) }
     var meet by remember { mutableStateOf<String?>(null) }
     var all by remember(site) { mutableStateOf(false) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val front = here.take(6)
-    val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter)
+    val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s)) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter)
     val rest: @Composable () -> Unit = {
         d.notesAt(site).forEach { n ->
             Column(Modifier.padding(top = Gap.xs)) {
@@ -228,14 +236,15 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
         if (d.villageId != null && site == "townhall") NoticeRow(Icons.Default.MenuBook, tr("Das Einwohnerregister", "The residents' register"),
             tr("Alle Leute, Aufträge und Gerüchte zum Nachlesen. Vorsicht: Es kennt auch Geheimnisse.", "Everyone, every job and rumour to look up. Careful: it knows secrets too."), cs.secondary) { go(Screen.VillageDetail(d.villageId)) }
         if (here.isNotEmpty()) SectionTitle(tr("Wer ist hier?", "Who is here?"))
-        (if (all) here else here.take(12)).forEach { s -> Person(s) { meet = s.who.id } }
+        (if (all) here else here.take(12)).forEach { s -> Person(s, signOf(vm, d, s)) { meet = s.who.id } }
         if (!all && here.size > 12) TextButton({ all = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("${here.size - 12} weitere zeigen", "Show ${here.size - 12} more")) }
     }
     var sheet by remember { mutableStateOf(false) }
     val room = roomAt(d, site)
-    if (vm.streetView) RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
+    if (vm.streetView) Box { RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
         remember(d.villageId, site, app.velthar.data.Lang.en) { if (d.villageId != null && site == "townhall") mapOf(RoomTown.BOOKS to tr("Einwohnerregister", "Residents' register")) else emptyMap() },
         sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { meet = it.id }, more = rest)
+        ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = 84.dp)) { if (it != site) back() } }
     else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück nach ${d.name}", "Back to ${d.name}")) }
@@ -247,14 +256,14 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
             Model(look, Modifier.size(56.dp), (d.id + site).hashCode(), d.id)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
-            Spacer(Modifier.height(Gap.xs))
+            ErrandBar(vm, d, now) { if (it != site) back() }
             RoomScene(roomAt(d, site), figures, Modifier.fillMaxWidth().aspectRatio(1.45f),
                 seed = Math.floorMod((d.id + site).hashCode(), 10_000), world = d.id, walk = true) { meet = it.id }
             rest()
             Spacer(Modifier.height(Gap.xl))
         }
     }
-    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, s, { meet = null }) { meet = null; go(Screen.Play(vm.playVisit(d, site, s.who))) } }
+    here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }) { help -> meet = null; go(Screen.Play(vm.playVisit(d, site, s.who, help))) } }
 }
 
 @Composable
@@ -263,13 +272,13 @@ private fun Face(who: Local, size: androidx.compose.ui.unit.Dp) = Box(Modifier.s
 }
 
 @Composable
-private fun Person(s: Stay, onClick: () -> Unit) {
+private fun Person(s: Stay, sign: String?, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).heightIn(min = 56.dp).padding(vertical = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
         Face(s.who, 44.dp)
         Spacer(Modifier.width(Gap.m))
         Column(Modifier.weight(1f)) {
-            Text(s.who.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.who.name + (sign?.let { " $it" } ?: ""), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(listOf(s.who.job, s.doing).distinct().joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
@@ -278,12 +287,12 @@ private fun Person(s: Stay, onClick: () -> Unit) {
 
 /** Someone up close: their first words, what one hears about them, what they sell. */
 @Composable
-private fun MeetSheet(vm: AppViewModel, s: Stay, onClose: () -> Unit, onTalk: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Meet(vm, s, onTalk) }
+private fun MeetSheet(vm: AppViewModel, d: Destination, s: Stay, onClose: () -> Unit, onTalk: (Boolean) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Meet(vm, d, s, onTalk) }
 }
 
 @Composable
-internal fun Meet(vm: AppViewModel, s: Stay, onTalk: () -> Unit) {
+internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onTalk: (Boolean) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val who = s.who
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.s, bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
@@ -295,7 +304,9 @@ internal fun Meet(vm: AppViewModel, s: Stay, onTalk: () -> Unit) {
                 Text(listOf(who.job, s.doing).distinct().joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
             }
         }
-        Text(tr("„${who.line}“", "“${who.line}”"), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
+        var reply by remember(who.id) { mutableStateOf<String?>(null) }   // what they say to what you just did for them
+        val line = reply ?: who.line
+        Text(tr("„$line“", "“$line”"), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
         who.about.forEach { (title, text) ->
             Text(title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
             Text(text, style = MaterialTheme.typography.bodyMedium)
@@ -314,10 +325,64 @@ internal fun Meet(vm: AppViewModel, s: Stay, onTalk: () -> Unit) {
                 }
             }
         }
-        if (who.talk) Button(onTalk, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
+        // Talking comes first with everyone; their trouble can become a text adventure; the errand is the small thing beside it.
+        if (who.talk) Button({ onTalk(false) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else tr("Ansprechen", "Talk to them"))
         }
+        if (who.trouble.isNotEmpty() && !s.asleep) FilledTonalButton({ onTalk(true) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Dabei helfen: Abenteuer beginnen", "Help with it: begin an adventure"))
+        }
+        ErrandCard(vm, d, s) { reply = it }
     }
+}
+
+/** What this person would like done, or what you came to them for. */
+@Composable
+private fun ErrandCard(vm: AppViewModel, d: Destination, s: Stay, onReply: (String?) -> Unit) {
+    val cs = MaterialTheme.colorScheme; val p = vm.profile; val e = p.errand
+    val act = e?.takeIf { it.place == d.id }?.let { Errands.action(it, p, s.who.id) }
+    val offer = if (e == null && act == null) remember(d, s.who.id, p.errandsDone) { vm.errandOffer(d, s.who) } else null
+    if (act == null && offer == null) {
+        if (vm.helpedThisWeek(s.who.id)) Text(tr("🤝 Du hast hier schon geholfen.", "🤝 You've already helped here."), style = MaterialTheme.typography.bodyMedium, color = cs.secondary)
+        return
+    }
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) {
+        Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+            if (act != null) {
+                Text(tr("❗ Dein Auftrag", "❗ Your errand"), style = MaterialTheme.typography.labelLarge)
+                Button({ onReply(vm.doErrand(s.who.id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !s.asleep) { Text(if (s.asleep) tr("Schläft gerade", "Asleep right now") else act, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            } else if (offer != null) {
+                Text(tr("🤝 Kleiner Auftrag", "🤝 A small errand"), style = MaterialTheme.typography.labelLarge)
+                Text(tr("„${Errands.plea(offer)}“", "“${Errands.plea(offer)}”"), style = MaterialTheme.typography.bodyMedium)
+                if (vm.errandsLeft <= 0) Text(tr("Für heute hast du genug geholfen. Morgen wieder.", "You've helped enough for today. Tomorrow again."), style = MaterialTheme.typography.labelMedium)
+                else OutlinedButton({ vm.takeErrand(offer); onReply(tr("Wusste ich doch, dass du ein gutes Gesicht hast.", "I knew you had a kind face.")) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !s.asleep,
+                    border = BorderStroke(1.dp, cs.onSecondaryContainer.copy(alpha = 0.6f)), colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.onSecondaryContainer)) {
+                    Text(if (s.asleep) tr("Schläft gerade", "Asleep right now") else tr("Mache ich · ${offer.reward} Münzen", "I'll do it · ${offer.reward} coins")) }
+            }
+        }
+    }
+}
+
+/** The running errand as a line under the title: what to do and where that person is right now. */
+@Composable
+internal fun ErrandBar(vm: AppViewModel, d: Destination, now: Long, modifier: Modifier = Modifier, onShow: (String) -> Unit) {
+    val p = vm.profile; val e = p.errand?.takeIf { it.place == d.id } ?: return
+    val cs = MaterialTheme.colorScheme
+    val who = Errands.next(e, p)?.first
+    val at = remember(d, now, e, p.inventory) { d.staysAt(now).firstOrNull { if (who != null) it.who.id == who else e.item in it.who.wares } }
+    val where = at?.let { (d.nameOf(it.site) ?: d.name) + if (it.asleep) tr(" (schläft)", " (asleep)") else "" }
+    var ask by remember { mutableStateOf(false) }
+    Surface({ at?.let { onShow(it.site) } }, modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.secondaryContainer.copy(alpha = 0.95f), contentColor = cs.onSecondaryContainer) {
+        Row(Modifier.padding(start = Gap.m), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = Gap.s)) {
+                Text("❗ " + Errands.task(e, p), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (where != null) Text(tr("Jetzt hier: $where", "Right now: $where") + if (who == null && at != null) " · ${at.who.name}" else "", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton({ ask = true }) { Icon(Icons.Default.Close, tr("Auftrag abgeben", "Give up the errand")) }
+        }
+    }
+    if (ask) AlertDialog({ ask = false }, title = { Text(tr("Auftrag abgeben?", "Give up the errand?")) }, text = { Text(tr("${e.giverName} nimmt es dir nicht übel. Du kannst später wieder fragen.", "${e.giverName} won't hold it against you. You can ask again later.")) },
+        confirmButton = { TextButton({ vm.dropErrand(); ask = false }) { Text(tr("Abgeben", "Give up")) } }, dismissButton = { TextButton({ ask = false }) { Text(tr("Weitermachen", "Keep going")) } })
 }
 
 /** From above, or in the middle of it; there also how it is drawn. */

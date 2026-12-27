@@ -117,6 +117,12 @@ class ScreenshotTest {
     /** Places under the open sky, from behind your shoulder. */
     @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
     @Test fun gateStreet() = street("89_gate_street", 0.45f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "gate", {}, {}) }
+    @Test fun theirTroubleBecomesAnAdventure() { val vm = vm(); village(vm); val (d, s) = errandIn(vm); vm.takeErrand(vm.errandOffer(d, s.who)!!)
+        val id = vm.playVisit(d, s.site, s.who, help = true); vm.cancelAi(); val story = vm.story(id)!!
+        assertTrue(s.who.trouble in story.messages.first { it.role == "user" }.text)
+        story.state.npcs[s.who.name]!!.let { assertTrue(it, "Abenteuer" in it && "Gefallen" in it) } }
+    @Test fun errandStreet() { var site = "square"
+        street("90_errand_street", 0f, { vm -> village(vm); val (d, s) = errandIn(vm); val e = vm.errandOffer(d, s.who)!!; vm.takeErrand(e); site = d.staysAt(System.currentTimeMillis()).first { it.who.id == e.target }.site }) { vm -> VisitInsideScreen(vm, hamlet.id, site, {}, {}) } }
     @Test fun homeStreet() = street("80_home_street", 0f, { settle(it, "velthar") }) { vm -> HomeScreen(vm, {}) {} }
     @Test fun villageStreet() = street("81_village_street", 0.45f, { village(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
     @Test fun cityStreet() = street("82_neonia_street", 1f) { vm -> VisitScreen(vm, "neonia", {}, {}) }
@@ -142,7 +148,11 @@ class ScreenshotTest {
     @Test fun visitTavern() = lit(0f) { screen("63_visit_tavern", { vm -> VisitInsideScreen(vm, hamlet.id, "tavern", {}, {}) }) { village(it) } }
     @Test fun visitHall() = lit(0f) { screen("64_visit_hall", { vm -> VisitInsideScreen(vm, hamlet.id, "townhall", {}, {}) }) { village(it) } }
     @Test fun meetSomeone() = lit(0f) { screen("65_meet", { vm -> val d = app.velthar.game.VillageTown.of(hamlet)
-        Meet(vm, d.staysAt(System.currentTimeMillis()).first { it.who.wares.isNotEmpty() }) {} }) }
+        Meet(vm, d, d.staysAt(System.currentTimeMillis()).first { it.who.wares.isNotEmpty() }) {} }) }
+    private fun errandIn(vm: AppViewModel): Pair<app.velthar.game.Destination, app.velthar.game.Stay> { val d = app.velthar.game.VillageTown.of(hamlet)
+        return d to d.staysAt(System.currentTimeMillis()).first { !it.asleep && vm.errandOffer(d, it.who)?.kind == app.velthar.data.Errand.BRING } }
+    @Test fun someoneNeedsAHand() = lit(0f) { screen("67_errand_offer", { vm -> val (d, s) = androidx.compose.runtime.remember { errandIn(vm) }; Meet(vm, d, s) {} }) }
+    @Test fun errandOnTheMap() = lit(0f) { screen("68_errand_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { vm -> village(vm); errandIn(vm).let { (d, s) -> vm.takeErrand(vm.errandOffer(d, s.who)!!) } } }
     @Test fun whatATraderSellsYouCanBuy() {
         val vm = vm(); val rope = "Seil (15 m)"; val cost = app.velthar.game.Shop.price(rope); vm.updateProfile { it.copy(coins = cost + 1) }
         assertTrue(vm.buyWare(rope, "Hila")); assertEquals(1, vm.profile.coins); assertTrue(rope in vm.profile.bag); assertTrue("Hila" in vm.profile.itemNotes[rope]!!)

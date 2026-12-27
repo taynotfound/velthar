@@ -115,7 +115,7 @@ object Cities {
         val ring = c.spots.drop(1).map { it.id }
         val plan = LifeMap(c.id, c.de, c.en, places, (ring + "gate").map { centre to it } + listOfNotNull(if (ring.size > 2) ring[0] to ring[2] else null, if (ring.size > 3) ring[1] to ring[3] else null))
         val people = c.spots.flatMap { s -> s.who.map { w ->
-            Stay(Local("${c.id}-${s.id}-${w.name}", w.name, w.face, tr(w.jobDe, w.jobEn), tr(w.de, w.en), brief = "${w.jobDe}, erwachsen; typischer Satz: »${w.de}«"), s.id, tr(w.jobDe, w.jobEn))
+            Stay(Local("${c.id}-${s.id}-${w.name}", w.name, w.face, tr(w.jobDe, w.jobEn), tr(w.de, w.en), brief = "${w.jobDe}, erwachsen; typischer Satz: »${w.de}«", needs = Math.floorMod(w.name.hashCode(), 3) == 0), s.id, tr(w.jobDe, w.jobEn))
         } }
         return Destination(c.id, tr(c.de, c.en), tr(c.aboutDe, c.aboutEn), c.id, null, plan, emptyList(), c.spots.associate { it.id to it.kind },
             { site -> c.spots.firstOrNull { it.id == site }?.let { listOf(Note("${it.emoji} " + tr(it.de, it.en), tr(it.textDe, it.textEn))) }.orEmpty() }, { people })

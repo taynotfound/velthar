@@ -209,6 +209,13 @@ data class ChatMessage(
         (seen ?: "nichts Klares, es ist verwackelt und viel zu dunkel. Erfinde nicht, was darauf sein könnte") + "]").trim())
 }
 
+/** Something the player does for someone in a village or city (game/Errands.kt). */
+@Serializable
+data class Errand(val place: String = "", val placeName: String = "", val giver: String = "", val giverName: String = "", val kind: String = BRING,
+    val target: String = "", val targetName: String = "", val item: String = "", val topic: Int = 0, val asked: Boolean = false, val reward: Int = 0) {
+    companion object { const val BRING = "bring"; const val ASK = "ask"; const val FETCH = "fetch" }
+}
+
 /** The town paper as it was written on [day] (game/Gazette.kt). */
 @Serializable
 data class Paper(val day: Long = 0, val title: String = "", val text: String = "")
@@ -359,6 +366,7 @@ data class Profile(
     val lastLoginDay: Long = 0,
     val bondsAt: Long = 0,
     val paper: Paper? = null,
+    val errand: Errand? = null, val errandsDone: Set<String> = emptySet(), val errandDay: Long = 0, val errandCount: Int = 0,
     val talks: List<Talk> = emptyList(),   // overheard conversations among companions (newest last)                 // meetings between companions are counted up to here
     val dailyAnswered: Long = 0,
     val prefs: Preferences = Preferences(),

@@ -143,7 +143,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                 .clip(RoundedCornerShape(12.dp)).clickable { f?.let(onFigure); site?.let(onSite) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (f != null) {
                     if (!f.says.isNullOrBlank() && t.far < 9f) Surface(Modifier.widthIn(max = 150.dp).padding(bottom = 3.dp), shape = RoundedCornerShape(10.dp), color = cs.surface.copy(alpha = 0.92f)) { Text(f.says, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.46f)).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(if (f.badge == "❗") Color(0xE6A8501A) else Color.Black.copy(alpha = 0.46f)).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { if (f.character != null) CharacterAvatar(f.character, 26.dp) else Text(f.face.ifBlank { f.name.take(1) }) }
                         Spacer(Modifier.width(5.dp)); Text(f.name + (f.badge?.let { " $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1)
                     }

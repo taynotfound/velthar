@@ -17,6 +17,8 @@ class Local(
     val wares: List<String> = emptyList(),
     val brief: String = "",                                // for the narrator, always German; the player can read it in the story's state
     val talk: Boolean = true,
+    val needs: Boolean = false,                            // would like a hand (game/Errands.kt)
+    val trouble: String = "",                              // what it is really about: enough for a whole text adventure
 )
 
 /** Where someone is right now, and what they are doing there. */
@@ -276,6 +278,7 @@ object VillageTown {
         }
         val brief = "${n.age} J., ${n.gender}, ${if (n.role in HIDDEN) "verschweigt den Beruf" else if (head) "Dorfvorsteher, ${n.role}" else n.role}; ${n.background}; ${n.goal}" +
             if (n.forSale.isEmpty()) "" else "; verkauft NUR: ${n.forSale.joinToString()}"
-        return Local(n.id, n.name, face, job + if (child) "" else ", ${n.age}", line, about, if (child) emptyList() else n.forSale, brief, talk = !child)
+        return Local(n.id, n.name, face, job + if (child) "" else ", ${n.age}", line, about, if (child) emptyList() else n.forSale, brief, talk = !child, needs = n.needsHelp && !child,
+            trouble = if (n.needsHelp && !child) "${n.name.substringBefore(' ')} ${n.goal}" else "")
     }
 }

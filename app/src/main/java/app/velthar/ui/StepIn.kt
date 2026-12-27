@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
@@ -33,11 +34,10 @@ import app.velthar.ui.street.indoors
 
 /** For pictures: an adventure opens from within. */
 internal var withinAtOnce = false
-private val OPEN_AIR = setOf(Room.MARKET, Room.WOODS, Room.WATERSIDE, Room.GARDEN, Room.GATEWAY, Room.PLAZA, Room.CAMP, Room.RUINS, Room.STAGE, Room.LOOKOUT, Room.ALLEY, Room.GRAVEYARD, Room.BRIDGE, Room.SHIP, Room.DESERT, Room.PLATFORM)
+private val OPEN_AIR = setOf(Room.MARKET, Room.WOODS, Room.WATERSIDE, Room.GARDEN, Room.GATEWAY, Room.PLAZA, Room.CAMP, Room.RUINS, Room.STAGE, Room.LOOKOUT, Room.ALLEY, Room.GRAVEYARD, Room.BRIDGE, Room.SHIP, Room.DESERT, Room.PLATFORM, Room.HARBOUR, Room.PASS)
 /** The place to walk in for this view, and in which world it is built; null where nobody has built one yet. */
 internal fun walkAs(room: Room?, world: String): Pair<Room, String>? = when {
-    room == null -> null; room.indoors || room in OPEN_AIR -> room to world
-    room == Room.HARBOUR -> Room.WATERSIDE to world; room == Room.PASS -> Room.LOOKOUT to world; room == Room.NEON -> Room.PLAZA to "neonia"; else -> null
+    room == null -> null; room.indoors || room in OPEN_AIR -> room to world; room == Room.NEON -> Room.PLAZA to "neonia"; else -> null
 }
 /** The narrator's weather, as it falls there. */
 internal fun skyOf(w: Weather) = when (w) { Weather.RAIN -> Climate(rain = 0.8f); Weather.STORM -> Climate(rain = 1f); Weather.SNOW -> Climate(cover = 0.9f, flakes = 0.8f); Weather.FOG -> Climate(rain = 0.05f); Weather.CLEAR -> Climate.CLEAR }
@@ -67,24 +67,11 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
         f.copy(place = if (f.id == mate) WITH_ME else f.place, says = words.takeIf { !open || f.id != mate }) } }
     Box(Modifier.fillMaxSize().background(cs.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
         key(room, s.state.location) { RoomStreet(room.first, Math.floorMod(s.state.location.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { f -> if (f.kind == Figure.Kind.FOLK) { if (free && !waiting && onRetry == null && s.ending == null) { to = f.id.removePrefix("npc:"); if (words == null) words = "" } } else onFigure(f) }, place = s.state.location, hour = nightFor(s.state.time), sky = skyOf(weatherFor(s.state.weather))) }
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.4f), Color.Transparent))).statusBarsPadding().padding(bottom = Gap.xl)) {
-            Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(close) { Icon(Icons.AutoMirrored.Filled.MenuBook, tr("Zurück ins Buch", "Back to the book"), tint = OnImage) }
-                Column(Modifier.weight(1f)) {
-                    Text(s.state.location, style = MaterialTheme.typography.titleMedium, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    listOf(s.state.time, s.state.weather).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = OnImageDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                IconButton({ open = !open }) { Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) tr("Text einklappen", "Fold the page") else tr("Text ausklappen", "Unfold the page"), tint = OnImage) }
-            }
-            if (page.isNotBlank()) Surface(Modifier.fillMaxWidth().padding(horizontal = Gap.m).animateContentSize(), shape = RoundedCornerShape(16.dp), color = cs.surface.copy(alpha = 0.9f)) {
-                val scroll = rememberScrollState(); LaunchedEffect(page) { scroll.scrollTo(0) }
-                Column(Modifier.clickable { open = !open }.heightIn(max = if (open) 176.dp else 62.dp).then(if (open) Modifier.verticalScroll(scroll) else Modifier).padding(horizontal = Gap.m, vertical = Gap.s)) {
-                    Text(storyPage(page), style = MaterialTheme.typography.bodyMedium, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis) }
-            }
+        InsideTop(s.state.location, listOf(s.state.time, s.state.weather).filter { it.isNotBlank() }.joinToString(" · "), Icons.AutoMirrored.Filled.MenuBook, tr("Zurück ins Buch", "Back to the book"), page, storyPage(page), open, { open = !open }, close) {
             // How the dice fell for the move that led here.
             s.messages.lastOrNull { it.role == "user" }?.let { m -> m.roll?.let { r -> key(m.time) { RollCard(r, fresh = System.currentTimeMillis() - m.time < 2500, Modifier.padding(start = Gap.m, end = Gap.m, top = Gap.s)) } } }
             if (onRetry != null) Row(Modifier.padding(start = Gap.m, top = Gap.s, end = Gap.m), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Der Erzähler ist verstummt. Nochmal", "The narrator fell silent. Try again")) } }
-            else if (waiting) Row(Modifier.padding(start = Gap.l, top = Gap.s), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(16.dp), color = OnImage, strokeWidth = 2.dp); Spacer(Modifier.width(Gap.s)); Text(tr("Die Geschichte geht weiter …", "The story goes on …"), style = MaterialTheme.typography.labelLarge, color = OnImage) }
+            else if (waiting) Going(tr("Die Geschichte geht weiter …", "The story goes on …"))
             else if (s.ending == null) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 itemsIndexed(s.options.take(4)) { i, raw -> val (check, text) = Checks.split(raw)
                     Surface({ act(text, check.takeIf { vm.data.settings.dice }) }, Modifier.width(232.dp).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.92f)) {
@@ -94,18 +81,68 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
                 if (free) item { FilledTonalButton({ to = ""; if (words == null) words = "" }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Selbst schreiben", "Write it yourself")) } }
             }
         }
-        words?.let { w -> val field = remember { androidx.compose.ui.focus.FocusRequester() }; LaunchedEffect(Unit) { withFrameNanos {}; runCatching { field.requestFocus() } }
-            fun send() { val t = w.trim(); if (t.isEmpty() || waiting) return; act(if (to.isEmpty()) t else spokenTo(to, t), null); words = null; to = "" }
-            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding(), shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), color = cs.surface.copy(alpha = 0.96f)) {
-                Column(Modifier.navigationBarsPadding().padding(Gap.m)) {
-                    // Whoever is here can be spoken to; or you simply do something.
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { item { FilterChip(to.isEmpty(), { to = "" }, { Text(tr("Etwas tun", "Do something")) }) }
-                        val folk = figures.filter { it.kind == Figure.Kind.FOLK || it.kind == Figure.Kind.COMPANION }; items(folk.size) { i -> val n = folk[i].character?.name ?: folk[i].id.removePrefix("npc:"); FilterChip(to == n, { to = n }, { Text(tr("Zu ${folk[i].name}", "To ${folk[i].name}")) }) } }
-                    OutlinedTextField(w, { words = it }, Modifier.fillMaxWidth().padding(top = Gap.xs).then(Modifier.focusRequester(field)), placeholder = { Text(if (to.isEmpty()) tr("Was tust du?", "What do you do?") else tr("Was sagst du?", "What do you say?")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
-                        leadingIcon = { IconButton({ words = null }) { Icon(Icons.Default.Close, tr("Schließen", "Close")) } },
-                        trailingIcon = { if (w.isBlank()) VoiceInputButton { said -> words = said } else IconButton(::send) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"), tint = cs.primary) } })
-                }
+        words?.let { SpeakBar(it, { w -> words = w }, figures.filter { f -> f.kind == Figure.Kind.FOLK || f.kind == Figure.Kind.COMPANION }.map { f -> f.name to (f.character?.name ?: f.id.removePrefix("npc:")) }, to, { n -> to = n }, !waiting, Modifier.align(Alignment.BottomCenter)) { t -> act(if (to.isEmpty()) t else spokenTo(to, t), null); words = null; to = "" } }
+    }
+}
+
+/** What you say or do, typed or spoken, at the lower edge of a scene. [folk]: whom you can turn to, short and full name; [set] to null closes it. */
+@Composable
+private fun SpeakBar(words: String, set: (String?) -> Unit, folk: List<Pair<String, String>>, to: String, choose: (String) -> Unit, ready: Boolean, modifier: Modifier, send: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme; val field = remember { androidx.compose.ui.focus.FocusRequester() }; LaunchedEffect(Unit) { withFrameNanos {}; runCatching { field.requestFocus() } }
+    Surface(modifier.fillMaxWidth().imePadding(), shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), color = cs.surface.copy(alpha = 0.96f)) {
+        Column(Modifier.navigationBarsPadding().padding(Gap.m)) {
+            // Whoever is here can be spoken to; or you simply do something.
+            if (folk.isNotEmpty()) LazyRow(Modifier.padding(bottom = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { item { FilterChip(to.isEmpty(), { choose("") }, { Text(tr("Etwas tun", "Do something")) }) }
+                items(folk.size) { i -> FilterChip(to == folk[i].second, { choose(folk[i].second) }, { Text(tr("Zu ${folk[i].first}", "To ${folk[i].first}")) }) } }
+            OutlinedTextField(words, { set(it) }, Modifier.fillMaxWidth().focusRequester(field), placeholder = { Text(if (folk.isNotEmpty() && to.isEmpty()) tr("Was tust du?", "What do you do?") else tr("Was sagst du?", "What do you say?")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
+                leadingIcon = { IconButton({ set(null) }) { Icon(Icons.Default.Close, tr("Schließen", "Close")) } },
+                trailingIcon = { if (words.isBlank()) VoiceInputButton { said -> set(said) } else IconButton({ if (ready) send(words.trim()) }, enabled = ready) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send"), tint = cs.primary) } })
+        }
+    }
+}
+
+/** The place, the hour and what was last written there, over the picture; [below] comes under the page. */
+@Composable
+private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.graphics.vector.ImageVector, back: String, page: String, text: androidx.compose.ui.text.AnnotatedString, open: Boolean, fold: () -> Unit, close: () -> Unit, below: @Composable ColumnScope.() -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.4f), Color.Transparent))).statusBarsPadding().padding(bottom = Gap.xl)) {
+        Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(close) { Icon(icon, back, tint = OnImage) }
+            Column(Modifier.weight(1f)) {
+                Text(place, style = MaterialTheme.typography.titleMedium, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.labelMedium, color = OnImageDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (page.isNotBlank()) IconButton(fold) { Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) tr("Text einklappen", "Fold the page") else tr("Text ausklappen", "Unfold the page"), tint = OnImage) }
+        }
+        if (page.isNotBlank()) Surface(Modifier.fillMaxWidth().padding(horizontal = Gap.m).animateContentSize(), shape = RoundedCornerShape(16.dp), color = cs.surface.copy(alpha = 0.9f)) {
+            val scroll = rememberScrollState(); LaunchedEffect(page) { scroll.scrollTo(0) }
+            Column(Modifier.clickable(onClick = fold).heightIn(max = if (open) 176.dp else 62.dp).then(if (open) Modifier.verticalScroll(scroll) else Modifier).padding(horizontal = Gap.m, vertical = Gap.s)) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis) }
+        }
+        below()
+    }
+}
+
+@Composable
+private fun Going(what: String) = Row(Modifier.padding(start = Gap.l, top = Gap.s), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(16.dp), color = OnImage, strokeWidth = 2.dp); Spacer(Modifier.width(Gap.s)); Text(what, style = MaterialTheme.typography.labelLarge, color = OnImage) }
+
+/** A meeting from within: the two of you walk where your talk has led you, and go on talking there. */
+@Composable
+internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, close: () -> Unit) {
+    var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }
+    val last = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.text.orEmpty(); var open by remember(last) { mutableStateOf(true) }; val busy = vm.isWaiting(c.id)
+    val here = remember(c, last, open) { listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET,
+        says = app.velthar.ai.Voice.spokenPart(last).takeIf { !open && it.isNotBlank() }?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it })) }
+    val talk = { if (!busy && c.canDm && words == null) words = "" }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
+        key(room, c.scene) { RoomStreet(room.first, Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { talk() }, place = c.scene, sky = weatherFor(c.scene).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
+        InsideTop(c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close) {
+            if (busy) Going(tr("${shortName(c)} antwortet …", "${shortName(c)} is answering …"))
+            else if (c.canDm) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+                item { FilledTonalButton({ talk() }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
+                items(ideas.size) { i -> Surface({ vm.sendToCompanion(c.id, ideas[i]) }, Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)) { Box(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), contentAlignment = Alignment.CenterStart) { Text(renderEmphasis(ideas[i], MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
             }
         }
+        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (vm.sendToCompanion(c.id, t)) words = null } }
     }
 }

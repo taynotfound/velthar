@@ -128,14 +128,18 @@ internal fun presentIn(told: String, npcs: Collection<String>, others: List<Stri
 internal fun meetingPlace(c: Character, now: Long = System.currentTimeMillis()): Room? =
     if (!app.velthar.game.Life.inScene(c, now) || c.scene.startsWith(app.velthar.game.Life.STORY_SCENE) || app.velthar.game.Partner.walking(c.scene)) null else roomFor(c.scene)
 
+@Composable
+private fun StepInButton(go: () -> Unit, modifier: Modifier) = FilledTonalButton(go, modifier.padding(Gap.xs).height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hineingehen", "Step inside")) }
+
 /** The two of you, where the talk has led you. */
 @Composable
-internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: String, modifier: Modifier = Modifier, onFigure: ((Figure) -> Unit)? = null) = Box(modifier) {
+internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: String, modifier: Modifier = Modifier, onEnter: (() -> Unit)? = null, onFigure: ((Figure) -> Unit)? = null) = Box(modifier) {
     val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me), Figure(c.id, shortName(c), "", Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET))
     val world = remember(c.id, c.homeWorld) { app.velthar.game.Life.mapOf(c).id }
     Crossfade(room to c.scene, label = "meeting") { (r, where) -> RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, weather = weatherFor(where), names = false, onFigure = onFigure) }
-    Text(c.scene.replaceFirstChar { it.uppercase() }, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.66f), Color.Transparent)), MaterialTheme.shapes.large).padding(horizontal = Gap.m, vertical = Gap.s),
+    Text(c.scene.replaceFirstChar { it.uppercase() }, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.66f), Color.Transparent)), MaterialTheme.shapes.large).padding(start = Gap.m, end = if (onEnter != null) 152.dp else Gap.m, top = Gap.s, bottom = Gap.s),
         style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (onEnter != null) StepInButton(onEnter, Modifier.align(Alignment.TopEnd))
 }
 
 /** Everyone the narrator has on this page: you, your companions, and the people named in it. */
@@ -155,6 +159,6 @@ fun SceneBanner(state: GameState, world: String, me: Character?, myName: String,
             Text(state.location, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
             listOf(state.time, state.weather).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        if (onEnter != null) FilledTonalButton(onEnter, Modifier.align(Alignment.TopEnd).padding(Gap.xs).height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Hineingehen", "Step inside")) }
+        if (onEnter != null) StepInButton(onEnter, Modifier.align(Alignment.TopEnd))
     }
 }

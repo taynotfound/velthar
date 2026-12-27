@@ -510,9 +510,11 @@ open class ScreenshotTest {
     @Test fun ventureOffer() = screen("29b_venture", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { venture(it, false) }
     @Test fun ventureGoing() = screen("29c_venture_going", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { venture(it, true) }
 
-    @Test fun meetingSomewhere() = lit(1f) { screen("29h_meeting", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm -> val c = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
+    private fun atTheHarbour(vm: AppViewModel) { val c = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
         vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(scene = "am alten Hafen, vor der letzten Laterne", sceneAt = System.currentTimeMillis()) else it }, chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
-            app.velthar.data.ChatMessage("user", "Komm, wir gehen zum Hafen. Ich will das Schiff sehen."), app.velthar.data.ChatMessage("assistant", "*zieht den Kragen hoch* Du willst das Schiff sehen. Um diese Zeit. *geht trotzdem voraus* Pass auf die Taue auf, die sehen im Dunkeln alle gleich aus.", speaker = c.name)), ideas = listOf("Welches ist es?", "*Ich halte dir die Hand hin.*")))) } } }
+            app.velthar.data.ChatMessage("user", "Komm, wir gehen zum Hafen. Ich will das Schiff sehen."), app.velthar.data.ChatMessage("assistant", "*zieht den Kragen hoch* Du willst das Schiff sehen. Um diese Zeit. *geht trotzdem voraus* Pass auf die Taue auf, die sehen im Dunkeln alle gleich aus.", speaker = c.name)), ideas = listOf("Welches ist es?", "*Ich halte dir die Hand hin.*")))) } }
+    @Test fun meetingSomewhere() = lit(1f) { screen("29h_meeting", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { atTheHarbour(it) } }
+    @Test fun meetingInside() { withinAtOnce = true; try { street("98d_meeting_inside", 1f, { atTheHarbour(it) }) { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) } } finally { withinAtOnce = false } }
     private fun been(vm: AppViewModel): String { val c = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!); val now = System.currentTimeMillis(); val d = 86_400_000L
         fun u(t: String, at: Long) = app.velthar.data.ChatMessage("user", t, time = at)
         fun a(t: String, at: Long, p: String?, h: String = "21:10") = app.velthar.data.ChatMessage("assistant", t, speaker = c.name, time = at, place = p?.let { app.velthar.data.Where(it, h) })

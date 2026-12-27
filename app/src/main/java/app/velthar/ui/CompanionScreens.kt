@@ -195,7 +195,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     }
 
     val meeting = remember(c.scene, c.sceneAt) { meetingPlace(c) }; val meetings = remember(chat.messages) { app.velthar.game.Journey.meetings(chat.messages) }
-    if (meeting != null) HearScene(vm, meeting, "velthar", weatherFor(c.scene), rememberNight(), 2)
+    var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }; val ground = remember(meeting, c.id, c.homeWorld) { walkAs(meeting, app.velthar.game.Life.mapOf(c).id) }; LaunchedEffect(ground == null) { if (ground == null) within = false }
+    if (meeting != null && !within) HearScene(vm, meeting, "velthar", weatherFor(c.scene), rememberNight(), 2)
 
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
     Box(Modifier.fillMaxSize()) {
@@ -355,7 +356,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             Column(Modifier.padding(pad).fillMaxSize()) {
             // The talk has gone somewhere: there you both are. Out of the way while you type.
             if (meeting != null && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
-                MeetingBanner(c, meeting, vm.playerCharacter, vm.profile.name, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(132.dp)) { f -> if (f.id == id) hideChat = true }
+                MeetingBanner(c, meeting, vm.playerCharacter, vm.profile.name, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(132.dp), onEnter = if (ground != null) ({ within = true }) else null) { f -> if (f.id == id) hideChat = true }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState) {
                 if (chat.messages.isEmpty() && vm.typingFor != id) item { ChatOpener(c) }
                 itemsIndexed(chat.messages) { i, m ->
@@ -375,6 +376,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }
     }
+    if (within && ground != null) MeetInside(vm, c, ground, chat.ideas) { within = false }
     ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
         onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },

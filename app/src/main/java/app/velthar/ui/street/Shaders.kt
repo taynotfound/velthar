@@ -419,11 +419,13 @@ uniform vec4 uLampPos[10]; uniform vec3 uLampCol[10]; out vec4 frag;
 """ + NOISE + SKY_FN + """
 float deep(vec2 uv) { float d = texture(uDepth, uv).r * 2.0 - 1.0; return 259.2 / (720.18 - d * 719.82); }
 vec3 ray(vec2 uv) { vec2 p = uv * 2.0 - 1.0; return uFront.xyz + uRight.xyz * p.x * uRight.w + uUp.xyz * p.y * uUp.w; }
+/** The middle of the depth pixel nearest to uv: depth and direction must belong to the same point, or flat ground gets stripes. */
+vec2 mid(vec2 uv) { vec2 s = vec2(textureSize(uDepth, 0)); return (floor(uv * s + 0.001) + 0.5) / s; }
 void main() {
-  float z = deep(vUv); vec3 d = ray(vUv); float l = length(d); vec3 w = d / l; float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); float end = min(z * l, uMist.z);
+  vec2 here = mid(vUv); float z = deep(here); vec3 d = ray(here); float l = length(d); vec3 w = d / l; float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); float end = min(z * l, uMist.z);
   // Corners: how much of the neighbourhood is in front of this point.
   float ao = 0.0; if (z < 60.0) { vec3 P = uEye + d * z; vec3 N = normalize(cross(dFdx(P), dFdy(P))); if (dot(N, w) > 0.0) N = -N; float r = 0.55 / z * 0.8;
-    for (int i = 0; i < 10; i++) { float a = (float(i) + grain) * 2.4, q = (float(i) + 0.5) / 10.0; vec2 o = vUv + vec2(cos(a) * uSize.x / uSize.y, sin(a)) * r * q; vec3 S = uEye + ray(o) * deep(o) - P; float t = length(S); ao += max(0.0, dot(S, N) / (t + 0.02) - 0.12) * smoothstep(1.1, 0.25, t); } ao = clamp(ao * 0.17, 0.0, 0.62); }
+    for (int i = 0; i < 10; i++) { float a = (float(i) + grain) * 2.4, q = (float(i) + 0.5) / 10.0; vec2 o = mid(here + vec2(cos(a) * uSize.x / uSize.y, sin(a)) * r * q); vec3 S = uEye + ray(o) * deep(o) - P; float t = length(S); ao += max(0.0, dot(S, N) / (t + 0.02) - 0.12) * smoothstep(1.1, 0.25, t); } ao = clamp(ao * 0.17, 0.0, 0.62); }
   float s = max(dot(w, uSunDir), 0.0); float phase = 0.10 + 0.55 * pow(s, 6.0) + 1.6 * pow(s, 40.0); vec3 sum = vec3(0.0); float left = 1.0; const float N = 16.0; float step1 = end / N; vec3 sky = mix(uHorizon, uZenith, 0.3) * (uInside > 0.5 ? 0.12 : 0.3);
   for (float i = 0.0; i < N; i++) { float t = (i + grain) * step1; vec3 p = uEye + w * t; float k = uMist.x * exp(-max(p.y, 0.0) * uMist.y) * (0.55 + 0.9 * noise(p.xz * 0.16 + vec2(uTime * 0.05, p.y * 0.3 - uTime * 0.02)));
     vec3 q = (uLightVP * vec4(p, 1.0)).xyz * 0.5 + 0.5; float sun = q.x < 0.01 || q.y < 0.01 || q.x > 0.99 || q.y > 0.99 ? (uInside > 0.5 ? 0.0 : 1.0) : texture(uShadow, vec3(q.xy, q.z - 0.0006)); float cut = exp(-k * step1); sum += left * (1.0 - cut) * (uSunCol * sun * phase * uMist.w + sky); left *= cut; }

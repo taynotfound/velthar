@@ -36,8 +36,12 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-night-xxhdpi")
-class ScreenshotTest {
-    @get:Rule val compose = createComposeRule()
+open class ScreenshotTest {
+    /** With -Dvelthar.split a full run shares the screens between this class and [ScreenshotOtherHalfTest], so two workers can draw at once. */
+    protected open val half = 0
+    @get:Rule(order = 0) val share = org.junit.rules.TestRule { base, d -> object : org.junit.runners.model.Statement() { override fun evaluate() {
+        org.junit.Assume.assumeTrue(if (System.getProperty("velthar.split") == null) half == 0 else Math.floorMod(d.methodName.hashCode(), 2) == half); base.evaluate() } } }
+    @get:Rule(order = 1) val compose = createComposeRule()
 
     private fun vm() = AppViewModel(ApplicationProvider.getApplicationContext<Application>())
 
@@ -787,3 +791,5 @@ class ScreenshotTest {
 /** Test helper: opens the companion wizard on a given page. */
 @androidx.compose.runtime.Composable
 private fun WizardJump(vm: AppViewModel, template: String?, page: Int) = CompanionWizardAt(vm, template, page)
+
+class ScreenshotOtherHalfTest : ScreenshotTest() { override val half = 1 }

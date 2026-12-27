@@ -59,7 +59,7 @@ private fun modelOf(d: Destination, site: String): Look = when {
 }
 internal fun roomAt(d: Destination, site: String): Room = roomOf(d.kind(site), modelOf(d, site))
 
-internal fun visitSites(d: Destination, stays: List<Stay>): List<Site> {
+internal fun visitSites(d: Destination, stays: List<Stay>, feast: Boolean = false): List<Site> {
     val busy = stays.filter { !it.asleep }.map { it.site }.toSet()
     val taken = d.homes.map { it.x to it.y }.toSet()
     val city = d.villageId == null
@@ -75,7 +75,7 @@ internal fun visitSites(d: Destination, stays: List<Stay>): List<Site> {
         }
         Site("extra$i", x, y, look, "", seed, scale = if (look == Look.BLOCK) 0.95f + seed % 3 * 0.12f else 0.8f, lit = seed % 3 != 0)
     }.let { all -> val mills = all.filter { it.look == Look.WINDMILL }.drop(1).toSet(); all.filter { it !in mills } }
-    return filler + d.plan.places.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, seed = (d.id + it.id).hashCode()) } +
+    return filler + d.plan.places.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, seed = (d.id + it.id).hashCode(), feast = feast && it.id == d.square) } +
         d.homes.map { Site(it.id, it.x, it.y, modelOf(d, it.id), it.name, sign = it.name.removePrefix("Haus ").removeSuffix(" house"), scale = 0.85f, lit = it.id in busy) }
 }
 
@@ -132,7 +132,8 @@ internal fun TravelBoard(vm: AppViewModel, mapId: String, go: (Screen) -> Unit, 
     if (p.villages.isEmpty()) Text(tr("Auf der Karte ist hier noch alles weiß. Schick einen Kundschafter los, er findet ein Dorf mit Familien, Händlern und Geheimnissen.",
         "This part of the map is still blank. Send out a scout to find a village with families, merchants and secrets."), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
     p.villages.asReversed().forEach { v ->
-        Journey(v.name, tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label}", "${v.population} residents · ${Morality.valueOf(v.morality).label}"), Look.COTTAGE, v.id.hashCode(), v.id) { go(Screen.Visit(v.id)) }
+        val d = app.velthar.game.VillageTown.of(v)
+        Journey(v.name, soon(d) + tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label}", "${v.population} residents · ${Morality.valueOf(v.morality).label}"), Look.COTTAGE, v.id.hashCode(), v.id) { go(Screen.Visit(v.id)) }
     }
     Text(tr("Kundschafter aussenden. Was für ein Dorf soll er suchen?", "Send out a scout. What kind of village should they look for?"), Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = cs.primary)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
@@ -144,7 +145,7 @@ internal fun TravelBoard(vm: AppViewModel, mapId: String, go: (Screen) -> Unit, 
     }
     SectionTitle(tr("Städte anderer Welten", "Cities of other worlds"))
     Cities.ids(p.filters.fsk).mapNotNull { Cities.of(it) }.forEach { d ->
-        Journey(d.name, d.about, modelOf(d, d.plan.places.first().id), d.id.hashCode(), d.id) { go(Screen.Visit(d.id)) }
+        Journey(d.name, soon(d) + d.about, modelOf(d, d.plan.places.first().id), d.id.hashCode(), d.id) { go(Screen.Visit(d.id)) }
     }
     SectionTitle(tr("Deine anderen Städte", "Your other towns"))
     Life.MAPS.filter { it.id != mapId }.forEach { m ->
@@ -170,6 +171,20 @@ private fun Journey(name: String, about: String, look: Look, seed: Int, world: S
     }
 }
 
+/** For the travel board: what is celebrated there today or tomorrow. */
+private fun soon(d: Destination): String { val day = app.velthar.game.Feast.day(System.currentTimeMillis())
+    return d.feastOn(day)?.let { tr("${it.emoji} Heute: ${it.title}\n", "${it.emoji} Today: ${it.title}\n") } ?: d.feastOn(day.plusDays(1))?.let { tr("${it.emoji} Morgen: ${it.title}\n", "${it.emoji} Tomorrow: ${it.title}\n") } ?: "" }
+
+/** Music that belongs to a feast, as long as you are there. */
+@Composable
+private fun FeastTune(vm: AppViewModel, on: Boolean) { if (on) DisposableEffect(vm.data.settings.music) { vm.scoreScene("menu", app.velthar.ai.Mood.TAVERN); onDispose { vm.scoreScene("menu", vm.menuMood()) } } }
+
+@Composable
+private fun FeastBar(f: app.velthar.game.Feast, modifier: Modifier, onClick: () -> Unit) = Surface(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+    Row(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) {
+        Text(f.emoji, style = MaterialTheme.typography.titleLarge); Spacer(Modifier.width(Gap.s))
+        Text(tr("Heute ist hier ${f.title}!", "It's the ${f.title} here today!"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall); Text(tr("Mitfeiern", "Join in"), style = MaterialTheme.typography.labelLarge); Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) } }
+
 /** A deleted village (or a link from an older version) leads back instead of to an empty screen. */
 @Composable
 private fun rememberDestination(vm: AppViewModel, id: String, back: () -> Unit): Destination? {
@@ -186,12 +201,13 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     val cs = MaterialTheme.colorScheme
     val now = rememberNow()
     val stays = remember(d, now) { d.staysAt(now) }
-    val sites = remember(d, stays) { visitSites(d, stays) }
+    val feast = d.feast(now)
+    val sites = remember(d, stays) { visitSites(d, stays, feast != null) }
     val roads = remember(d) { roadsOf(d.plan) }
     val counts = remember(stays) { stays.groupingBy { it.site }.eachCount() }
     val story = vm.visitOf(d); val known = remember(story?.messages?.size, d) { Known.people(story, d.staysAt(now).map { it.who }) }
     // A market with fifty people would hide itself: the first few stand outside, the rest are met inside. Sleepers stay in bed.
-    val shown = remember(stays, vm.profile.errand, known) { stays.filter { !it.asleep }.sortedBy { when (signOf(vm, d, it, known)) { "❗" -> 0; "💬" -> 1; else -> 2 } }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (modelOf(d, site).wide) 4 else 2) } }
+    val shown = remember(stays, vm.profile.errand, known) { stays.filter { !it.asleep }.sortedBy { when (signOf(vm, d, it, known)) { "❗" -> 0; "💬" -> 1; else -> 2 } }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (feast != null && site == d.square) 9 else if (modelOf(d, site).wide) 4 else 2) } }
     var meet by remember { mutableStateOf<String?>(null) }
     var jump by remember { mutableStateOf<Offset?>(null) }
     var turn by remember { mutableIntStateOf(0) }
@@ -201,6 +217,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }, signs[s.who.id]) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")) + listOfNotNull(partnerFigure(vm, d, null, WITH_ME))
     val running = vm.visitOf(d)
     LaunchedEffect(d.id) { vm.keepMemory("visit:${d.id}", "🗺️", tr("Ich war in ${d.name}!", "I was in ${d.name}!"), app.velthar.stickers.Mood.COOL) }
+    FeastTune(vm, feast != null)
     val street = vm.streetView
     Box(Modifier.fillMaxSize()) {
         key(d.id) {
@@ -222,6 +239,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             }
             ViewSwitch(vm)
         }
+        if (feast != null) FeastBar(feast, Modifier.padding(horizontal = Gap.page).padding(top = Gap.xs)) { go(Screen.VisitInside(d.id, d.square!!)) }
         ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = Gap.xs)) { site -> if (street) go(Screen.VisitInside(d.id, site)) else (d.plan.places.firstOrNull { it.id == site }?.let { it.x to it.y } ?: d.homes.firstOrNull { it.id == site }?.let { it.x to it.y })?.let { (x, y) -> jump = Offset(x, y) } }
         // In the streets the way back into the running adventure hangs up here; on the map it lies above the places.
         if (street && running != null) FilledTonalButton({ go(Screen.Play(running.id)) }, Modifier.padding(start = Gap.page, end = Gap.page, top = Gap.xs).heightIn(min = 48.dp)) {
@@ -267,9 +285,16 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     var all by remember(site) { mutableStateOf(false) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
-    val front = here.take(6)
+    val feast = d.feast(now).takeIf { site == d.square }; FeastTune(vm, feast != null)
+    if (feast != null) LaunchedEffect(d.id, feast) { vm.keepMemory("feast:${d.id}:$feast", feast.emoji, feast.title + " · " + d.name, app.velthar.stickers.Mood.COOL) }
+    val front = here.take(if (feast != null) 12 else 6)
     val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s, known).takeIf { it != "🤝" || s === front.firstOrNull { f -> signOf(vm, d, f) == "🤝" } }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter) + listOfNotNull(partnerFigure(vm, d, site, if (vm.streetView) WITH_ME else site))
     val rest: @Composable () -> Unit = {
+        if (feast != null) {
+            Text(feast.emoji + " " + feast.title, style = MaterialTheme.typography.titleLargeEmphasized, color = cs.primary); Text(feast.about, style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Man erzählt sich: ${feast.rumor}.", "Word is: ${feast.rumor}."), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
+            Button({ go(Screen.Play(vm.playVisit(d, site, feast = feast))) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Default.AutoStories, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Der Sache nachgehen", "Look into it")) }
+        }
         d.notesAt(site).forEach { n ->
             Column(Modifier.padding(top = Gap.xs)) {
                 Text(n.title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
@@ -289,7 +314,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val room = roomAt(d, site)
     if (vm.streetView) Box { RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
         remember(d.villageId, site, app.velthar.data.Lang.en) { if (d.villageId != null && site == "townhall") mapOf(RoomTown.BOOKS to tr("Einwohnerregister", "Residents' register")) else emptyMap() },
-        sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { meet = it.id }, more = rest)
+        sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { meet = it.id }, feast = feast != null, more = rest)
         ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = 84.dp)) { if (it != site) back() } }
     else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
@@ -485,19 +510,19 @@ internal fun SkinList(vm: AppViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: () -> Unit, room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, sheet: Boolean, onSheet: (Boolean) -> Unit,
-    onThing: (String) -> Unit, onFigure: (Figure) -> Unit, more: @Composable () -> Unit) {
+    onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, more: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     // An inn plays its own tune.
     if (room == Room.TAVERN) DisposableEffect(vm.data.settings.music) { vm.scoreScene("menu", app.velthar.ai.Mood.TAVERN); onDispose { vm.scoreScene("menu", vm.menuMood()) } }
     Box(Modifier.fillMaxSize()) {
-        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure)
+        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure, feast)
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Hinaus", "Outside")) }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            FilledTonalButton({ onSheet(true) }, Modifier.heightIn(min = 48.dp)) { Text(tr("Mehr", "More")) }
+            FilledTonalButton({ onSheet(true) }, Modifier.heightIn(min = 48.dp)) { Text(if (feast) tr("Zum Fest", "The feast") else tr("Mehr", "More")) }
             Spacer(Modifier.width(Gap.s)); ViewSwitch(vm, looks = false)   // the place's name needs the room
         }
     }

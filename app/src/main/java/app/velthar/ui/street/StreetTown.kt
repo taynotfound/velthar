@@ -143,8 +143,22 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         ways.forEach { (p, q) -> val l = dist(p, q); val k = (l / 15f).toInt(); val u = (q - p) / l.coerceAtLeast(0.1f)
             for (i in 0 until k) { val side = if (n % 2 == 0) 1f else -1f; val o = p + u * (l * (i + 0.5f) / k) + Offset(-u.y, u.x) * (3.0f * side)
                 if (free(o, 0.6f) && ways.all { toWay(o, it) > 2.6f } && posts.none { dist(it, o) < 9f }) { val yaw = atan2(-u.x * side, u.y * side); posts += o; put(o.x, o.y, yaw) { lamppost(0f, 0f, n, 0f) }; val arm = Offset(cos(yaw), -sin(yaw)) * 0.7f; lamps += Lamp(o.x + arm.x, 2.8f, o.y + arm.y, land.glow[n % land.glow.size]); solids += Solid(o.x, o.y, 0.16f, 0.16f, 0f, 3f, true) }; n++ } }
+        stands.filter { it.site.feast }.forEach { s -> feast(m, s) }
         green(m, b, rnd, rect)
         Tiles.of(m.trimmed()).let { mesh = it.first; tiles = it.second }; sprites = spriteMesh.trimmed()
+    }
+
+    /** Masts round the square, garlands from one to the next and across, more over the streets that lead there, fireworks behind. */
+    private fun feast(m: Mesh, s: Stand) {
+        fun ok(o: Offset) = free(o, 0.4f) && ways.all { toWay(o, it) > 2.5f } && stands.all { it === s || dist(it.front, o) > 1.6f }
+        fun mast(o: Offset) { m.round(o.x, o.y, 0f, 0.09f, 5.8f, 0.05f, 7, OAK, Mat.PLANKS); m.ball(o.x, 5.88f, o.y, 0.1f, 0.1f, 0.1f, GILT, n = 7); solids += Solid(o.x, o.y, 0.14f, 0.14f, 0f, 1.2f, true) }
+        val masts = (0..7).mapNotNull { i -> (0..7).map { k -> i * 0.785f + 0.2f + (if (k % 2 == 0) 1 else -1) * (k + 1) / 2 * 0.1f }.map { a -> Offset(s.x + sin(a) * 8.6f, s.z + cos(a) * 8.6f) }.firstOrNull(::ok) }
+        masts.forEach(::mast)
+        masts.forEachIndexed { i, p -> val q = masts[(i + 1) % masts.size]; if (masts.size > 1) garland(m, spriteMesh, land, p.x, p.y, q.x, q.y, 5.6f, i % 2 == 0, i, stony); masts.getOrNull(i + masts.size / 2)?.let { o -> garland(m, spriteMesh, land, p.x, p.y, o.x, o.y, 5.7f, i % 2 == 1, i + 3, stony) }
+            if (i % 2 == 0) lamps += Lamp(s.x + (p.x - s.x) * 0.7f, 4f, s.z + (p.y - s.z) * 0.7f, land.glow[i % land.glow.size], 10f) }
+        ways.filter { (p, q) -> dist(p, Offset(s.x, s.z)) < 2f || dist(q, Offset(s.x, s.z)) < 2f }.forEachIndexed { i, (p, q) -> val near = if (dist(p, Offset(s.x, s.z)) < 2f) p else q; val far = if (near == p) q else p; val l = dist(p, q); val u = (far - near) / l.coerceAtLeast(0.1f); val n = Offset(-u.y, u.x)
+            for (at in listOf(13f, 20f, 27f)) if (at < l - 6f) { val a = near + u * at + n * 3.1f; val b = near + u * at - n * 3.1f; if (ok(a) && ok(b)) { mast(a); mast(b); garland(m, spriteMesh, land, a.x, a.y, b.x, b.y, 5.6f, (i + at.toInt()) % 2 == 0, i, stony) } } }
+        spriteMesh.fireworks(s.x, s.z - 46f, s.site.seed and 0xff)
     }
 
     /** Every building looks onto its street and stands beside it, never on it; of sixteen ways to stand, the best. */

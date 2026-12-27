@@ -40,7 +40,15 @@ class Destination(
 ) {
     fun kind(site: String) = kinds[site] ?: site
     fun notesAt(site: String) = notes(site)
-    fun staysAt(now: Long) = stays(now)
+    /** Where the feasts are held; null where there is no square or market under the open sky. */
+    val square: String? = plan.places.firstOrNull { kind(it.id) == "square" }?.id ?: plan.places.firstOrNull { kind(it.id) == "market" }?.id
+    /** The feast of this day, also before it begins and after it is over. */
+    fun feastOn(day: java.time.LocalDate) = if (square == null) null else Feast.on(id, worldId, day)
+    /** The feast that is going on right now. */
+    fun feast(now: Long) = if (square == null) null else Feast.forced ?: feastOn(Feast.day(now))?.takeIf { Feast.hour(now) in Feast.HOURS }
+    fun staysAt(now: Long): List<Stay> { val all = stays(now); val f = feast(now) ?: return all; val hour = Feast.hour(now); val keep = all.groupBy { it.site }.mapNotNull { (site, l) -> l.first().who.id.takeIf { !site.startsWith("home:") && (l.size > 1 || kind(site) == "gate") } }.toSet()
+        // One stays behind in every shop and at the gate; whoever is ill-tempered or busy comes later.
+        return all.map { s -> if (s.asleep) s else if (s.site == square || s.who.id !in keep && Feast.comes(s.who.id, hour)) Stay(s.who, square!!, Feast.act(if (s.who.talk) f.acts else Feast.PLAY, s.who.id, hour)) else s } }
     fun nameOf(site: String) = plan.places.firstOrNull { it.id == site }?.name ?: homes.firstOrNull { it.id == site }?.name
 }
 

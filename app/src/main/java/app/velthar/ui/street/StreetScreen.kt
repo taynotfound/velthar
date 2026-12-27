@@ -83,11 +83,11 @@ internal fun StreetScreen(
 
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
-internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit) {
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false) {
     val walker = remember(room, seed) { Walker() }
-    val street by produceState<Street?>(null, room, seed, world, things) {
+    val street by produceState<Street?>(null, room, seed, world, things, feast) {
         val was = value
-        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards")); Street(r).also { s -> s.climate = Climate.of(world, System.currentTimeMillis())
+        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards"), feast); Street(r).also { s -> s.climate = Climate.of(world, System.currentTimeMillis())
             if (was == null) s.enter((r as? RoomTown)?.start ?: (r as PlaceTown).start, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure)

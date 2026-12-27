@@ -107,6 +107,8 @@ data class Site(
     val scale: Float = 1f, val badge: String? = null, val lit: Boolean = true,
     /** What the sign under it says, when the whole name is too long for one. */
     val sign: String = name,
+    /** Garlands, lanterns and fireworks: something is being celebrated here. */
+    val feast: Boolean = false,
 ) {
     /** Every other house shows its other side, so a street is not one house many times. */
     val flip get() = look in setOf(Look.COTTAGE, Look.STONE, Look.HUT) && Math.floorMod(seed, 2) == 1

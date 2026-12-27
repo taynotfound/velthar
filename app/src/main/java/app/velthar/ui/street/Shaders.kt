@@ -391,6 +391,10 @@ void main() {
   if (aMat < 0.5) a = 0.3 * smoothstep(0.15, 0.8, uNight) * (0.94 + 0.06 * sin(uTime * 9.0 + seed * 40.0));
   else if (aMat < 1.5) { float q = fract(uTime * 0.09 + seed); p += vec3(sin(q * 5.0 + seed * 9.0) * 0.4 + q * 1.6, q * 6.0, q * 0.5); size *= 0.35 + q * 1.5; a = 0.34 * smoothstep(0.0, 0.12, q) * (1.0 - q); }
   else if (aMat < 2.5) { size *= 0.85 + 0.25 * sin(uTime * 11.0 + seed * 30.0); p.x += sin(uTime * 7.0 + seed * 20.0) * 0.04; }
+  else if (aMat < 2.9) {                                           // a rocket: up, then a ball of sparks that sinks and goes out
+    float t = uTime * 0.21 + aNor.z, q = fract(t), b = (q - 0.22) / 0.62, turn = fract(floor(t) * 0.37); a = smoothstep(0.35, 0.75, uNight);
+    if (b < 0.0) { p.y -= 18.0 * pow(1.0 - q / 0.22, 2.0) + seed * 1.8; a *= 0.5 * step(seed, 0.12); size *= 0.8; }
+    else { float w = seed * 91.0 + turn * 6.0, y = fract(seed * 37.0) * 2.0 - 1.0; vec3 way = vec3(cos(w) * sqrt(1.0 - y * y), y, sin(w) * sqrt(1.0 - y * y)); p += way * 11.0 * (0.8 + 0.4 * turn) * (0.4 + 0.6 * sqrt(fract(seed * 57.0))) * (1.0 - exp(-5.0 * b)); p.y -= 5.0 * b * b; a *= b > 1.0 ? 0.0 : min(1.0, 0.12 + b * 6.0) * pow(1.0 - b, 1.2) * (0.7 + 0.3 * sin(uTime * 18.0 + seed * 200.0)); size *= 1.15 - 0.6 * b; } }
   else { p += vec3(sin(uTime * 0.5 + seed * 40.0) * 1.8, sin(uTime * 0.8 + seed * 70.0) * 0.6, cos(uTime * 0.4 + seed * 55.0) * 1.8); a = smoothstep(0.45, 0.9, uNight) * max(0.0, sin(uTime * 1.6 + seed * 80.0)); }
   p += (uRight.xyz * aUv.x + uUp.xyz * aUv.y) * size; vUv = aUv; vCol = vec4(aCol, a); vKind = aMat; gl_Position = uVP * vec4(p, 1.0);
 }

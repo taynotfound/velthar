@@ -2441,13 +2441,15 @@ ${Prompts.contentRules(profile.filters)}
      * Step up to [who] (or just look around) at [site] of a village or city: the narrator plays the scene. One story per
      * destination, so the place remembers you. The first scene is free like every story's; later ones are a normal turn.
      */
-    fun playVisit(d: Destination, site: String, who: Local? = null, help: Boolean = false): String {
+    fun playVisit(d: Destination, site: String, who: Local? = null, help: Boolean = false, feast: app.velthar.game.Feast? = null): String {
         val place = d.plan.places.firstOrNull { it.id == site }
         val name = d.nameOf(site) ?: d.name
         val at = place?.at ?: tr("vor: $name", "outside $name")
-        val action = if (who == null) tr("*Ich bin in ${d.name}, $at, und sehe mich um.*", "*I'm in ${d.name}, $at, looking around.*")
+        val now = feast ?: d.feast(System.currentTimeMillis()).takeIf { site == d.square }; val today = now?.let { tr(" Heute ist hier ${it.title}: ${it.about}", " It's the ${it.title} here today: ${it.about}") }.orEmpty()
+        val action = if (feast != null) tr("*Ich bin in ${d.name}, $at.$today Ich gehe einem Gerücht nach: ${feast.rumor}.*", "*I'm in ${d.name}, $at.$today I'm looking into a rumour: ${feast.rumor}.*")
+            else if (who == null) tr("*Ich bin in ${d.name}, $at, und sehe mich um.$today*", "*I'm in ${d.name}, $at, looking around.$today*")
             else if (help && who.trouble.isNotEmpty()) tr("*Ich bin in ${d.name}, $at, und biete ${who.name} meine Hilfe an. Ich habe gehört: ${who.trouble}.*", "*I'm in ${d.name}, $at, and offer ${who.name} my help. I've heard: ${who.trouble}.*")
-            else tr("*Ich bin in ${d.name}, $at, und spreche ${who.name} an.*", "*I'm in ${d.name}, $at, and walk up to ${who.name}.*")
+            else tr("*Ich bin in ${d.name}, $at, und spreche ${who.name} an.$today*", "*I'm in ${d.name}, $at, and walk up to ${who.name}.$today*")
         fun arrive(s: GameState) = s.copy(location = "${d.name} · $name", npcs = if (who == null) s.npcs else s.npcs - who.name + (who.name to who.brief + app.velthar.game.Errands.brief(profile.errand, who.id) + (if (helpedThisWeek(who.id)) "; der Spieler hat dieser Person gerade erst geholfen, sie ist ihm dankbar" else "") +
             (if (help && who.trouble.isNotEmpty()) "; der Spieler hat Hilfe bei »${who.trouble}« angeboten: Mach daraus ein richtiges Abenteuer mit Spuren, Hindernissen und einem Ende" else "")))
         val mate = partner

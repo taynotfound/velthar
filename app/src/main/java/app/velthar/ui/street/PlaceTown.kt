@@ -20,7 +20,7 @@ import kotlin.math.sin
  * A place under the open sky, seen from close by: the market with all its stalls, the lake with a jetty to walk out on, the
  * gate from in front. You come in from the south (+z) and look north, as in [RoomTown]; the middle is at 0.
  */
-internal class PlaceTown(val room: Room, val seed: Int, override val world: String, exit: String) : Ground {
+internal class PlaceTown(val room: Room, val seed: Int, override val world: String, exit: String, feast: Boolean = false) : Ground {
     private val land = landOf(world); private val city = world == "neonia"; private val dust = world == "aschezeit"
     override val stands = mutableListOf<Stand>(); override val solids = mutableListOf<Solid>(); override val lamps = mutableListOf<Lamp>(); override val mills = emptyList<FloatArray>()
     override val ways = emptyList<Pair<Offset, Offset>>(); override val bounds = Rect(-R, -R, R, R)
@@ -42,6 +42,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
             Room.MARKET -> market(); Room.WOODS -> woods(); Room.WATERSIDE -> lake(); Room.GARDEN -> garden(); Room.GATEWAY -> gateway()
             Room.PLAZA -> plaza(); Room.CAMP -> camp(); Room.RUINS -> ruins(); Room.STAGE -> stage(); else -> lookout()
         }
+        if (feast) feast()
         wayOut(exit)
         green()
         Tiles.of(m.trimmed()).let { mesh = it.first; tiles = it.second }; sprites = light.trimmed()
@@ -95,15 +96,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private fun fire(x: Float, z: Float, s: Float = 1f) { put(x, z) { for (i in 0..8) m.lump(sin(i * 0.698f) * 0.72f * s, 0.1f, cos(i * 0.698f) * 0.72f * s, 0.2f * s, ASHLAR, Mat.ROCK, i, 0.8f); for (i in 0..3) m.at(0f, 0f, i * 0.785f, 0.1f) { box(-0.5f * s, 0f, -0.07f, 0.5f * s, 0.14f, 0.07f, OAK, Mat.PLANKS) }; for (i in 0..2) sprite(2f, (i - 1) * 0.16f * s, 0.62f * s + i % 2 * 0.16f, 0.05f * i, 0.62f * s, Color(0xFFFF8A35)); sprite(0f, 0f, 0.7f, 0f, 2.4f * s, warm); sprite(1f, 0f, 1.2f, 0f, 0.7f, Color(0xFFB9B4AC)) }; solid(x, z, 0.85f * s, 0.85f * s, 0.6f, round = true); shine(x, 1.1f, z, 13f, Color(0xFFFF9A4A)) }
     private fun rock(x: Float, z: Float, r: Float, i: Int) { m.lump(x, r * 0.35f, z, r, ASHLAR, Mat.ROCK, i, 0.8f); if (r > 0.45f) solid(x, z, r * 0.85f, r * 0.85f, r, round = true) }
     private fun pole(x: Float, z: Float, h: Float) { m.round(x, z, 0f, 0.08f, h, 0.05f, 7, OAK, Mat.PLANKS); m.ball(x, h + 0.06f, z, 0.09f, 0.09f, 0.09f, GILT, n = 7); solid(x, z, 0.12f, 0.12f, 1.1f, round = true) }
-    /** Little coloured flags on a line that hangs through, or lanterns when [lit]. */
-    private fun string(x0: Float, z0: Float, x1: Float, z1: Float, h: Float, lit: Boolean = false) {
-        val l = hypot(x1 - x0, z1 - z0); val n = (l / if (lit) 1.3f else 0.62f).toInt(); val ux = (x1 - x0) / l; val uz = (z1 - z0) / l
-        fun at(t: Float) = p3(x0 + (x1 - x0) * t, h - 4f * t * (1f - t) * l * 0.055f, z0 + (z1 - z0) * t)
-        for (i in 0 until n) { val a = at(i / n.toFloat()); val e = at((i + 1f) / n); val w = 0.02f; for (s in listOf(1f, -1f)) { val p = p3(a[0], a[1] - w, a[2]); val q = p3(e[0], e[1] - w, e[2]); if (s > 0) m.quad(p, q, e, a, IRON) else m.quad(q, p, a, e, IRON) }
-            val c = at((i + 0.5f) / n)
-            if (lit) { val g = land.glow[i % land.glow.size]; m.ball(c[0], c[1] - 0.16f, c[2], 0.12f, 0.15f, 0.12f, if (city) g else Color(0xFFFFCF86), Mat.GLOW, 7); light.halo(0f, c[0], c[1] - 0.16f, c[2], 0.8f, g, Mesh.hash(i * 1.7f + x0)) }
-            else { val k = DYE[Math.floorMod(i + seed, 4)]; val p = p3(c[0] - ux * 0.2f, c[1], c[2] - uz * 0.2f); val q = p3(c[0] + ux * 0.2f, c[1], c[2] + uz * 0.2f); val d = p3(c[0], c[1] - 0.44f, c[2]); m.tri(p, d, q, k); m.tri(q, d, p, dark(k, 0.1f)) } }
-    }
+    private fun string(x0: Float, z0: Float, x1: Float, z1: Float, h: Float, lit: Boolean = false) = garland(m, light, land, x0, z0, x1, z1, h, lit, seed, city)
     private fun spots(vararg p: Pair<Float, Float>, towards: Offset? = null, warmth: Offset? = null) { p.forEachIndexed { i, (x, z) -> spots += Spot(Offset(x, z), if (towards != null) atan2(towards.x - x, towards.y - z) else if (i % 2 == 0) 0.5f else -0.6f, if (warmth != null && hypot(warmth.x - x, warmth.y - z) < 3.4f && i % 2 == 0) Act.WARM else null) }
         // Every other one has found a seat.
         sit.filterIndexed { i, _ -> i % 2 == 0 }.take(4).forEachIndexed { i, s -> spots.add((1 + i * 2).coerceAtMost(spots.size), s) } }
@@ -200,6 +193,16 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         row(23.5f, Look.STONE, Look.INN, Look.COTTAGE, Look.SPIRE, Look.MANOR, Look.SHOP, Look.COTTAGE)
         spots(-4.6f to -1f, 4.4f to -5f, -2.4f to 2.4f, 5f to 0.4f, 2.4f to 3f, -5.4f to -6f, 7f to 4f, -7f to 5.4f, towards = Offset(0f, -2f))
     }
+    /** Dressed up: masts with garlands and lanterns all round, stalls in the gaps, room for a crowd, and fireworks after dark. */
+    private fun feast() {
+        fun free(x: Float, z: Float, r: Float) = solids.none { it.holds(x, z, r) } && !(abs(x) < 2.4f && z > 5f)
+        val masts = (0..7).mapNotNull { i -> (0..5).map { k -> i * 0.785f + 0.39f + (if (k % 2 == 0) 1 else -1) * (k + 1) / 2 * 0.09f }.firstOrNull { a -> free(sin(a) * 11.4f, cos(a) * 11.4f, 0.4f) }?.let { a -> Offset(sin(a) * 11.4f, cos(a) * 11.4f) } }
+        masts.forEach { pole(it.x, it.y, 5.6f) }
+        masts.forEachIndexed { i, p -> val q = masts[(i + 1) % masts.size]; string(p.x, p.y, q.x, q.y, 5.4f, lit = i % 2 == 0); masts.getOrNull(i + masts.size / 2)?.let { o -> string(p.x, p.y, o.x, o.y, 5.5f, lit = i % 2 == 1) }; if (i % 2 == 0) shine(p.x * 0.8f, 3.9f, p.y * 0.8f, 9f, land.glow[i % land.glow.size]) }
+        var n = 0; for (i in 0..23) { val a = i * 0.2618f; val x = sin(a) * 9.9f; val z = cos(a) * 9.9f; if (n < 3 && z < 7f && free(x, z, 1.9f)) { val yaw = atan2(-x, -z); put(x, z, yaw) { stall(0f, 0f, 0f, seed + i) }; solid(x, z, 1.65f, 0.85f, 2.6f, yaw); shine(x * 0.86f, 2.1f, z * 0.86f, 6f, warm); n++ } }
+        for (i in 0..29) { val a = i * 2.4f; val r = 4.9f + i % 4 * 1.25f; val x = sin(a) * r; val z = cos(a) * r - 1f; if (spots.size < 14 && free(x, z, 0.6f) && spots.none { hypot(it.at.x - x, it.at.y - z) < 1.3f }) spots += Spot(Offset(x, z), atan2(-x, -3f - z) + if (i % 3 == 0) 2.4f else 0f, if (i % 4 == 1) Act.WAVE else if (i % 4 == 3) Act.TALK else null) }
+        light.fireworks(0f, -38f, seed)
+    }
     private fun camp() {
         path(1.3f, 0f to R + 26f, 0.4f to 7f, 0f to 1f); m.disc(0f, -3f, 0.075f, 6.4f, 5.8f, dark(land.path, 0.2f), Mat.PLASTER, 36); bare += Triple(0f, -3f, 6.2f)
         fire(0f, -3f, 1.15f); for ((x, z, yaw) in listOf(Triple(-2.7f, -3.2f, 1.6f), Triple(2.7f, -2.6f, 1.5f), Triple(-0.9f, -5.7f, 0.1f))) log(x, z, yaw)
@@ -266,3 +269,18 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
 
     companion object { const val R = 14.5f }
 }
+
+/** Little coloured flags on a line that hangs through, or lanterns when [lit]. */
+internal fun garland(m: Mesh, light: Mesh, land: app.velthar.ui.Land, x0: Float, z0: Float, x1: Float, z1: Float, h: Float, lit: Boolean, seed: Int, city: Boolean) {
+    val l = hypot(x1 - x0, z1 - z0); val n = (l / if (lit) 1.3f else 0.62f).toInt(); val ux = (x1 - x0) / l; val uz = (z1 - z0) / l
+    fun at(t: Float) = p3(x0 + (x1 - x0) * t, h - 4f * t * (1f - t) * l * 0.055f, z0 + (z1 - z0) * t)
+    for (i in 0 until n) { val a = at(i / n.toFloat()); val e = at((i + 1f) / n); val w = 0.02f; for (s in listOf(1f, -1f)) { val p = p3(a[0], a[1] - w, a[2]); val q = p3(e[0], e[1] - w, e[2]); if (s > 0) m.quad(p, q, e, a, IRON) else m.quad(q, p, a, e, IRON) }
+        val c = at((i + 0.5f) / n)
+        if (lit) { val g = land.glow[i % land.glow.size]; m.ball(c[0], c[1] - 0.16f, c[2], 0.12f, 0.15f, 0.12f, if (city) g else Color(0xFFFFCF86), Mat.GLOW, 7); light.halo(0f, c[0], c[1] - 0.16f, c[2], 0.8f, g, Mesh.hash(i * 1.7f + x0)) }
+        else { val k = DYE[Math.floorMod(i + seed, 4)]; val p = p3(c[0] - ux * 0.2f, c[1], c[2] - uz * 0.2f); val q = p3(c[0] + ux * 0.2f, c[1], c[2] + uz * 0.2f); val d = p3(c[0], c[1] - 0.44f, c[2]); m.tri(p, d, q, k); m.tri(q, d, p, dark(k, 0.1f)) } }
+}
+
+/** Rockets over ([x], [z]) that go up one after the other once it is dark (kind 2.8 in the shader). */
+internal fun Mesh.fireworks(x: Float, z: Float, seed: Int) { val dyes = listOf(Color(0xFFFFC45E), Color(0xFFFF6B7D), Color(0xFF7FD6FF), Color(0xFFB79BFF), Color(0xFF8DF0A8))
+    for (k in 0..4) { val h = Mesh.hash(seed * 0.13f + k * 5.1f); val cx = x + (k - 2) * 14f + h * 6f; val cz = z - k % 2 * 14f; val top = 21f + (k * 7 % 5) * 3f
+        for (i in 0 until 130) { val s = Mesh.hash(i * 1.31f + k * 17f); for ((u, v) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to -1f, 1f to 1f, -1f to 1f)) raw(cx, top, cz, s, 0.55f, k * 0.2f + 0.03f, if (i % 5 == 0) Color(0xFFFFF3D0) else dyes[(k + seed and 0xff) % 5], u, v, 2.8f) } } }

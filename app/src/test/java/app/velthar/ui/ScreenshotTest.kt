@@ -118,6 +118,15 @@ class ScreenshotTest {
     /** Places under the open sky, from behind your shoulder. */
     @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
     @Test fun gateStreet() = street("89_gate_street", 0.45f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "gate", {}, {}) }
+    /** A feast in the village: the square from above, in the streets, close up by day and by night. */
+    private fun feast(f: app.velthar.game.Feast, shot: () -> Unit) { app.velthar.game.Feast.forced = f; try { shot() } finally { app.velthar.game.Feast.forced = null } }
+    @Test fun feastMap() = feast(app.velthar.game.Feast.HARVEST) { lit(0f) { screen("93_feast_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } } }
+    @Test fun feastStreet() = feast(app.velthar.game.Feast.LIGHTS) { street("94_feast_street", 1f, { village(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) } }
+    @Test fun feastSquare() = feast(app.velthar.game.Feast.LIGHTS) { street("95_feast_square", 1f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "square", {}, {}) } }
+    @Test fun feastSquareDay() = feast(app.velthar.game.Feast.SOUP) { street("96_feast_day", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "square", {}, {}) } }
+    @Test fun aFeastStartsAnAdventure() = feast(app.velthar.game.Feast.SOUP) { val vm = vm(); village(vm); val d = app.velthar.game.VillageTown.of(hamlet); val id = vm.playVisit(d, "square", feast = app.velthar.game.Feast.SOUP); vm.cancelAi()
+        assertTrue(vm.story(id)!!.messages.first { it.role == "user" }.text.let { "Suppenfest" in it && "Kelle" in it }) }
+
     /** The town remembers what the text adventure told. */
     private fun told(vm: AppViewModel) { village(vm); val d = app.velthar.game.VillageTown.of(hamlet); val who = errandIn(vm).second; val id = vm.playVisit(d, who.site, who.who); vm.cancelAi()
         val n = who.who.name.substringBefore(' ')

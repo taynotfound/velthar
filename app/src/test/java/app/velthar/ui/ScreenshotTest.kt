@@ -660,7 +660,11 @@ open class ScreenshotTest {
         val msgs = listOf(m(1, "", "narrator", "Die Zugbrücke ächzt. Regen läuft über die Ketten, unter euch glitzert der Graben, und irgendetwas darin blinzelt.\n\n„Losung!“, ruft jemand von oben. Es klingt, als hätte er sie selbst vergessen."),
             m(2, "david", "player", "Ich springe, bevor sie ganz oben ist!", app.velthar.data.Roll("Geschick", 20, 1, 12)), m(3, "tay", "player", "Ich halte die Kette fest.", app.velthar.data.Roll("Kraft", 10, 0, 12)))
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) { PartyScene(r, msgs, "tay", null, androidx.compose.ui.Modifier.height(170.dp))
-            msgs.forEach { RoomLine(it, it.from == "tay", it.from.replaceFirstChar(Char::uppercase), true) } } }) { }
+            msgs.take(2).forEach { RoomLine(it, it.from == "tay", it.from.replaceFirstChar(Char::uppercase), true) }
+            MoveIdeas(listOf("Ich halte die Kette fest und stemme mich dagegen.", "Ich taste am Torpfosten nach einem Riegel.", "Ich rufe hinauf: „Die Losung ist Butterbrot!“"), false, {}) {} } }) { }
+    @Test fun aLongAdventureKeepsItsBeginning() { val M = app.velthar.ai.Multiplayer; fun m(n: Int) = app.velthar.ai.Multiplayer.Msg(seq = n, from = "a", role = if (n % 2 == 1) "narrator" else "player", text = "Seite $n beginnt. Und geht weiter.")
+        assertEquals("", M.earlier((1..30).map(::m))); val long = M.earlier((1..400).map(::m)); assertTrue(long.length < 1900); assertTrue(long.startsWith("Seite 1 beginnt. Und geht weiter.")); assertTrue("up to the part still read in full", "Seite 369 beginnt." in long); assertTrue("Zug" !in long)
+        assertEquals(listOf("Ich springe hinüber.", "Ich rufe die Wache.", "Ich warte noch ab."), M.ideas("Hier sind drei:\n1. Ich springe hinüber.\n- „Ich rufe die Wache.“\n\n• Ich warte noch ab.\nIch gehe wieder heim.")) }
     @Test fun theStoryNamesItsPlace() { fun n(t: String) = app.velthar.ai.Multiplayer.Msg(seq = 1, from = "", role = "narrator", text = t)
         assertEquals(Room.TAVERN, placeOf("Ein Wald.", listOf(n("Im Wald ist es Nacht."), n("Ihr betretet die Taverne.")))!!.first)
         assertEquals("the hour is the last one told", 1f, placeOf("", listOf(n("Im Wald ist es Nacht."), n("Niemand sagt etwas.")))!!.second); assertEquals(Room.WOODS, placeOf("Ein Wald.", emptyList())!!.first); assertNull(placeOf("Irgendwo.", listOf(n("Still.")))) }

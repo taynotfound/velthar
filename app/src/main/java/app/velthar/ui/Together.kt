@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -640,7 +641,9 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     // Dice for a risky move: chosen by the player, thrown when the line is sent. A line that didn't get through keeps its roll.
     var check by remember { mutableStateOf<Checks.Check?>(null) }; var thrown by remember { mutableStateOf<app.velthar.data.Roll?>(null) }; var choosing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
-    var picked by remember { mutableStateOf<Multiplayer.Msg?>(null) }
+    var picked by remember { mutableStateOf<Multiplayer.Msg?>(null) }; var reporting by remember { mutableStateOf(true) }   // a page of the story first offers what one does with a page
+    var ideas by remember { mutableStateOf<List<String>>(emptyList()) }; var musing by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current; ShareWhenDone(vm)
     var notice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
@@ -674,6 +677,8 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     val viewport by remember { derivedStateOf { list.layoutInfo.viewportSize.height } }
     LaunchedEffect(msgs.size, viewport) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.lastIndex) }
 
+    LaunchedEffect(msgs.lastOrNull { it.role == "narrator" }?.seq) { ideas = emptyList() }   // moves for a scene that has passed
+
     val r = room
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
     Column(modifier) {
@@ -691,7 +696,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             }
             items(msgs, key = { it.seq }) { m ->
                 val mine = m.from == me && m.role == "player"
-                Box(Modifier.combinedClickable(onClick = { if (m.role == "narrator") vm.speak(null, m.text, narrator = true) }, onLongClick = { if (m.from != me && m.role != "system" && m.role != "staff" && !m.removed) picked = m })) {
+                Box(Modifier.combinedClickable(onClick = { if (m.role == "narrator") vm.speak(null, m.text, narrator = true) }, onLongClick = { if ((m.from != me || m.role == "narrator") && m.role != "system" && m.role != "staff" && !m.removed) { picked = m; reporting = m.role != "narrator" } })) {
                     RoomLine(m, mine = mine, name = r?.members?.firstOrNull { it.handle == m.from }?.name ?: m.name.ifBlank { m.from }, showName = r?.kind != "dm")
                 }
             }
@@ -710,6 +715,11 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) { Text(tr("Mitspielen", "Join this adventure")) }
             else Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp)) {
               check?.let { c -> Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { Odds(c, vm.profile.skills); IconButton({ check = null }, enabled = thrown == null) { Icon(Icons.Default.Close, tr("Doch nicht würfeln", "Don't roll"), Modifier.size(18.dp)) } } }
+              if (r?.adventure == true && input.isBlank() && waiting.any { it.handle == me }) MoveIdeas(ideas, musing, { input = it }) {
+                  musing = true; val at = msgs.lastOrNull { it.role == "narrator" }?.seq
+                  scope.launch { try { val found = vm.mpIdeas(r, msgs.toList()); if (at == msgs.lastOrNull { it.role == "narrator" }?.seq) { ideas = found; if (found.isEmpty()) notice = tr("Gerade fiel niemandem etwas ein.", "Nobody had an idea just now.") } }
+                      catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { notice = e.message } finally { musing = false } }
+              }
               Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r?.adventure == true) IconButton({ choosing = true }, enabled = thrown == null) { Icon(Icons.Default.Casino, tr("Würfeln", "Roll the dice")) }
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
@@ -732,7 +742,14 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     }
     if (choosing) RollDialog(vm.profile.skills, { choosing = false }) { check = it; choosing = false }
 
-    picked?.let { m ->
+    picked?.takeIf { !reporting }?.let { m ->
+        MessageMenu(app.velthar.data.ChatMessage("assistant", m.text), { if (!reporting) picked = null }, onSpeak = { vm.speak(null, m.text, narrator = true) }, onDelete = null, onCopied = {},
+            onReport = if (m.from != me) ({ reporting = true }) else null,
+            onShare = { val (place, night, weather) = placeOf(r?.premise.orEmpty(), listOf(m)) ?: placeOf(r?.premise.orEmpty(), msgs) ?: Triple(Room.WOODS, 0.35f, Weather.CLEAR)
+                val title = r?.title.orEmpty(); val with = r?.members.orEmpty().joinToString(" · ") { it.name }
+                vm.shareCard { app -> PageCard.make(app, PageCard.paint(View(place, night, weather, "velthar", visualSeed(title)), PageCard.W, PageCard.ART), title, with, m.text) } })
+    }
+    picked?.takeIf { reporting }?.let { m ->
         var reason by remember { mutableStateOf("") }
         val who = m.name.ifBlank { r?.nameOf(m.from) ?: m.from }
         AlertDialog({ picked = null }, title = { Text(who + "  @" + m.from) },
@@ -764,6 +781,13 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     }
     notice?.let { n -> AlertDialog({ notice = null }, text = { Text(n) }, confirmButton = { TextButton({ notice = null }) { Text("OK") } }) }
 }
+
+/** Under a fresh page: a light bulb, and what it came up with. A tap puts the move into the line, to send or to change. */
+@Composable
+internal fun MoveIdeas(ideas: List<String>, musing: Boolean, onPick: (String) -> Unit, onAsk: () -> Unit) { Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs).animateContentSize()) {
+    if (ideas.isEmpty()) TextButton(onAsk, enabled = !musing) { if (musing) LoadingIndicator(Modifier.size(20.dp)) else Icon(Icons.Default.Lightbulb, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Was könnte ich tun?", "What could I do?")) }
+    else ideas.forEach { i -> Surface({ onPick(i) }, Modifier.fillMaxWidth().padding(vertical = 3.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))) {
+        Text(i, Modifier.padding(horizontal = Gap.l, vertical = Gap.m), style = MaterialTheme.typography.bodyMedium) } } } }
 
 /** Where the narrator last put you, for a story that keeps no state of its own: the newest page that names a place, else the premise. */
 internal fun placeOf(premise: String, msgs: List<Multiplayer.Msg>): Triple<Room, Float, Weather>? { val told = msgs.filter { it.role == "narrator" }.takeLast(6).map { it.text }.reversed()

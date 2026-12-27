@@ -113,13 +113,35 @@ object Multiplayer {
     /** Splits "@ana, ben  cy" into handles. */
     fun handles(s: String): List<String> = s.split(',', ' ', ';', '\n').map { it.trim().removePrefix("@").lowercase() }.filter { it.isNotBlank() }.distinct()
 
+    /** How many lines the narrator reads word for word. */
+    const val RECENT = 30
+    private fun told(msgs: List<Msg>) = msgs.filter { it.role != "system" && it.role != "staff" && !it.removed }
+    private fun firstSentence(t: String) = t.trim().let { x -> Regex("[.!?…][“\"»]?(?=\\s|$)").find(x)?.let { x.take(it.range.last + 1) } ?: x }.replace(Regex("\\s+"), " ").take(160)
+
+    /**
+     * What happened before the lines the narrator still reads word for word, so a long adventure doesn't forget its beginning:
+     * how it opened, then a sentence of each older page. When that is too much, the middle thins out evenly.
+     */
+    fun earlier(msgs: List<Msg>, most: Int = 1800): String {
+        val old = told(msgs).dropLast(RECENT).filter { it.role == "narrator" }.map { it.text }; if (old.isEmpty()) return ""
+        val open = old.first().replace(Regex("\\s+"), " ").take(400); val rest = old.drop(1).map(::firstSentence); val fits = ((most - open.length) / 161).coerceAtLeast(1)
+        val kept = if (rest.size <= fits) rest else List(fits) { rest[it * (rest.size - 1) / (fits - 1).coerceAtLeast(1)] }
+        return (listOf(open) + kept).joinToString("\n")
+    }
+
+    /** The question for "what could I do?", and its answer taken apart into at most three moves. */
+    fun ideaSystem(room: Room, me: String, english: Boolean): String = "You help one player of a shared text adventure who is stuck. The player is ${room.nameOf(me)}" +
+        (room.heroes[me]?.takeIf { it.isNotBlank() }?.let { " and plays: $it" } ?: "") + ". Suggest exactly three different moves that fit the scene right now: one bold, one clever or careful, one that talks to somebody. " +
+        "Each is one sentence of at most 12 words in the first person, spoken by the player, telling only what they try, never how it ends. One per line, no numbers, no headings. Write in ${if (english) "English" else "German"}."
+    fun ideas(raw: String): List<String> = raw.lines().map { it.trim().replace(Regex("^(?:[-*•–]|\\d+[.)])\\s*"), "").trim('"', '„', '“', '”', ' ') }.filter { it.length in 6..140 && !it.endsWith(":") }.distinct().take(3)
+
     /**
      * The chat history the narrator sees: its own lines as "assistant", players' lines as "user" with their name in front.
      * Consecutive player lines are merged, so every provider gets alternating turns.
      */
     fun narratorHistory(room: Room, msgs: List<Msg>): List<app.velthar.data.ChatMessage> {
         val out = mutableListOf<app.velthar.data.ChatMessage>()
-        for (m in msgs.filter { it.role != "system" && it.role != "staff" }.takeLast(30)) {
+        for (m in told(msgs).takeLast(RECENT)) {
             val role = if (m.role == "narrator") "assistant" else "user"
             val text = if (role == "user") "${room.nameOf(m.from)}: ${app.velthar.game.Checks.shared(m.text)}" else m.text
             val prev = out.lastOrNull()
@@ -161,10 +183,11 @@ object Multiplayer {
     /** Tags as the server stores them, to tell whether the profile is up to date. */
     fun serverTags(tags: Collection<String>): Set<String> = tags.map { it.trim().lowercase().take(24) }.filter { it.isNotEmpty() }.take(12).toSet()
 
-    fun narratorSystem(room: Room, english: Boolean): String =
+    fun narratorSystem(room: Room, english: Boolean, earlier: String = ""): String =
         "You are the narrator and game master of a shared fantasy adventure in the world of Velthar, played together by several real people: " +
             room.members.joinToString { m -> m.name + (room.heroes[m.handle]?.takeIf { it.isNotBlank() }?.let { " (plays: $it)" } ?: "") } +
             ".\nTitle: ${room.title}\n" + (if (room.premise.isNotBlank()) "Premise: ${room.premise}\n" else "") +
+            (if (earlier.isNotBlank()) "What happened long before (stay true to it, don't retell it):\n$earlier\n" else "") +
             "Each player message starts with the player's name. React to what the players just did, describe the scene vividly and give every " +
             "player something to respond to, by name. Never decide what a player does, says or feels. Keep it to 2–4 short paragraphs and end " +
             "with an open situation. If a line ends with (DICE …), that outcome is fixed: tell exactly it, without mentioning dice or numbers. Write in ${if (english) "English" else "German"}, without headings or lists."

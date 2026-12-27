@@ -16,7 +16,7 @@ import app.velthar.data.*
 
 /** One page of an adventure, or one thing somebody said, as a picture to pass on: the place or the face above, the words below. */
 internal object PageCard {
-    private const val W = 1080; private const val ART = 560; private const val SIDE = 84f
+    const val W = 1080; const val ART = 560; private const val SIDE = 84f
     private const val PAPER = 0xFFFBF6EA.toInt(); private const val INK = 0xFF2C2118.toInt(); private const val SOFT = 0xFF85735C.toInt(); private const val GOLD = 0xFFA9782A.toInt()
 
     /** The painted place as a picture of its own. */

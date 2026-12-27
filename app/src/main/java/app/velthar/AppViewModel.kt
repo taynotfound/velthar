@@ -1333,7 +1333,7 @@ ${Prompts.contentRules(profile.filters)}
         viewModelScope.launch {
             try {
                 val page = Multiplayer.room(room.id, 0)   // the whole story so far, fresh from the server
-                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en),
+                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)),
                     Multiplayer.narratorHistory(page.room, page.msgs), "low", 700)).trim()
                 // Two players may narrate at once: the server keeps only the first narrator line after the last seq we saw.
                 if (text.isNotBlank()) Multiplayer.say(room.id, text, narrator = true, after = page.msgs.lastOrNull()?.seq ?: 0)
@@ -1369,6 +1369,10 @@ ${Prompts.contentRules(profile.filters)}
         val v = room.title + "|" + room.members.filter { it.handle != st.mpHandle }.joinToString { it.name }
         if (st.mpLastAdventure != v || System.currentTimeMillis() - st.mpLastAt > 3_600_000L) updateSettings { it.copy(mpLastAdventure = v, mpLastAt = System.currentTimeMillis()) }
     }
+
+    /** "What could I do?": three moves that fit the scene, to send or to change. */
+    suspend fun mpIdeas(room: Multiplayer.Room, msgs: List<Multiplayer.Msg>): List<String> = Multiplayer.ideas(stripReasoning(router(Role.HELPER).complete(
+        Multiplayer.ideaSystem(room, data.settings.mpHandle, Lang.en), Multiplayer.narratorHistory(room, msgs.takeLast(8)), "low", 200)))
 
     /** "What happened while I was away?": a short recap of a shared adventure, written by the player's own AI. */
     suspend fun catchUp(roomId: String): String {

@@ -525,7 +525,7 @@ fun DayHeader(t: Long) {
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
 fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
-                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null) {
+                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onReport: (() -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -544,6 +544,7 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
             if (onShare != null) ListItem({ Text(tr("Als Bild teilen", "Share as a picture")) }, Modifier.clickable { onShare(); onDismiss() }, leadingContent = { Icon(Icons.Default.Image, null) })
             if (onSpeak != null && m.role != "user") ListItem({ Text(tr("Vorlesen", "Read aloud")) }, Modifier.clickable { onSpeak(); onDismiss() },
                 leadingContent = { Icon(Icons.Default.VolumeUp, null) })
+            if (onReport != null) ListItem({ Text(tr("Melden oder blockieren", "Report or block")) }, Modifier.clickable { onReport(); onDismiss() }, leadingContent = { Icon(Icons.Default.Flag, null, tint = MaterialTheme.colorScheme.error) })
             if (onDelete != null) ListItem({ Text(if (confirm) tr("Wirklich? Tippen zum Löschen", "Sure? Tap to delete") else tr("Ab hier löschen", "Delete from here")) },
                 Modifier.clickable { if (confirm) { onDelete(); onDismiss() } else confirm = true },
                 supportingContent = { Text(tr("Diese Nachricht und alles danach; Herzänderungen werden zurückgenommen.", "This message and everything after; heart changes are undone.")) },

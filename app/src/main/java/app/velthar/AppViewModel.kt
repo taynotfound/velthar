@@ -2131,6 +2131,22 @@ ${Prompts.contentRules(profile.filters)}
         if (data.settings.voiceEngine == "natural") { onError(tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound).")); return }
         phone()
     }
+    /** Reads several messages in a row, like an audiobook: narrator, companions and you, each in their own voice. Never over the internet, a whole evening would eat the quota. */
+    fun listen(lines: List<app.velthar.ai.RadioPlay.Line>) { if (lines.isEmpty()) return; val ctx = getApplication<Application>(); val first = lines.first().page
+        val play = if (data.settings.voiceCast) lines else lines.map { it.copy(role = null) }; val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }; val own = if (Lang.en) "en" else "de"
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(null), listOf(play.first().text to own), 1f, NaturalVoice.Plan(size = data.settings.voiceSize), onError, NaturalVoice.says(play, own))) { Speech.current = first; return }
+        if (data.settings.voiceEngine == "natural") { onError(tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound).")); return }
+        Voice.init(ctx); Voice.speak(null, play.joinToString(" ") { it.text }, play, onError); Speech.current = first }
+    /** How the player sounds: like their character, or steady by their name. */
+    private fun myRole() = playerCharacter.let { app.velthar.ai.RadioPlay.Role(it?.name ?: profile.name.ifBlank { tr("Du", "You") }, it?.let(NaturalVoice::voiceFor) ?: app.velthar.ai.RadioPlay.voiceOf(profile.name, null, setOf(NaturalVoice.voiceFor(null).id)), who = it) }
+    /** A story from [from] on. */
+    fun linesOf(s: Story, from: ChatMessage): List<app.velthar.ai.RadioPlay.Line> { val roles = rolesOf(s); val me = myRole()
+        return s.messages.dropWhile { it !== from && it != from }.filter { it.role != "image" }.flatMap { m -> if (m.role == "user") listOfNotNull(app.velthar.game.StoryBook.move(m)?.let { app.velthar.ai.RadioPlay.Line(it, me) }) else app.velthar.ai.RadioPlay.cast(m.text, roles).map { it.copy(page = m.text) } } }
+    /** A chat or an evening at the fire from [from] on; [who] names whoever said a line. */
+    fun linesOf(all: List<ChatMessage>, from: ChatMessage, who: (ChatMessage) -> Character?): List<app.velthar.ai.RadioPlay.Line> { val me = myRole()
+        return all.dropWhile { it !== from && it != from }.filter { it.role != "image" }.mapNotNull { m -> val said = Voice.spokenPart(m.text).takeIf { t -> t.any(Char::isLetterOrDigit) } ?: return@mapNotNull null
+            app.velthar.ai.RadioPlay.Line(said, if (m.role == "user") me else who(m)?.let { app.velthar.ai.RadioPlay.Role(it.name, NaturalVoice.voiceFor(it), who = it) }, m.text) } }
+
     /** Who may speak on a page of [s]: companions and the player in their voices, the narrator's people in one that fits what is known about them. */
     fun rolesOf(s: Story?): List<app.velthar.ai.RadioPlay.Role> { if (s == null) return emptyList()
         val mates = (s.companionIds.mapNotNull(::character) + listOfNotNull(playerCharacter)).map { app.velthar.ai.RadioPlay.Role(it.name, NaturalVoice.voiceFor(it), who = it) }; val kept = app.velthar.game.Met.kept(s, profile)

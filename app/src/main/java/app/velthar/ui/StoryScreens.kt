@@ -199,7 +199,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             }
         }
     }
-    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }) }
+    ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
+    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null) }
     ShareWhenDone(vm)
     aside?.let { who -> AsideSheet(vm, s, who) { aside = null } }
     if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },

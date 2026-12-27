@@ -19,12 +19,14 @@ object StoryBook {
     const val PLATES = 24        // so that a phone can hold them all at once
     fun may(s: Story) = s.messages.any { it.role == "assistant" && it.text.isNotBlank() }
     private val NOTE = Regex("\\s*\\([^()]{40,}\\)\\s*$")     // what only the narrator was told about a move
+    /** What the player did, without what only the narrator was told about it. */
+    fun move(m: ChatMessage): String? = if (m.text.startsWith("(")) null else m.text.replace(NOTE, "").replace("*", "").trim().takeIf { it.isNotEmpty() }
     fun parts(s: Story): List<Part> { var plates = 0
         val quiet = s.asides.groupBy { it.at - 1 }
         return s.messages.flatMapIndexed { i, m -> listOfNotNull(when {
             m.image != null -> if (plates++ < PLATES) Plate(m.image, "") else null
             m.role == "image" || m.text.isBlank() -> null
-            m.role == "user" -> if (m.text.startsWith("(")) null else m.text.replace(NOTE, "").replace("*", "").trim().takeIf { it.isNotEmpty() }?.let { Move(it, m.roll) }
+            m.role == "user" -> move(m)?.let { Move(it, m.roll) }
             else -> Told(m.text.trim())
         }) + quiet[i].orEmpty().map { Whisper(it.name, it.asked.replace("*", "").trim(), it.told.trim()) } } }
     fun paragraphs(text: String) = text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() }

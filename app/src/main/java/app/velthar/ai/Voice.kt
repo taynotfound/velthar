@@ -41,7 +41,7 @@ object Voice {
             Log.i(TAG, "init status=$status")
             if (ready) {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) { Log.i(TAG, "speaking $id"); val p = id?.split('-').orEmpty(); if (p.size > 2 && p[1].toLongOrNull() == generation) p[2].toIntOrNull()?.let { i -> main.post { if (Speech.speaking) Speech.by = tones.getOrNull(i)?.second } } }
+                    override fun onStart(id: String?) { Log.i(TAG, "speaking $id"); val p = id?.split('-').orEmpty(); if (p.size > 2 && p[1].toLongOrNull() == generation) p[2].toIntOrNull()?.let { i -> main.post { if (Speech.speaking) { Speech.by = tones.getOrNull(i)?.second; pages.getOrNull(i)?.let { Speech.current = it } } } } }
                     override fun onDone(id: String?) {
                         Log.i(TAG, "done $id")
                         // "velthar-<generation>-<sentence>": remember where we are, so pause/resume can continue there.
@@ -110,10 +110,10 @@ object Voice {
             }
             val style = styleFor(c)
             // Sentence by sentence, so a pause can resume where it stopped.
-            val said = cast?.flatMap { l -> NaturalVoice.sentences(l.text).map { it to l.role } }?.ifEmpty { null } ?: NaturalVoice.sentences(words).ifEmpty { listOf(words) }.map { it to null }
-            sentences = said.map { it.first.take(TextToSpeech.getMaxSpeechInputLength() - 1) }; tones = said.map { (_, r) -> (if (cast == null) style else toneOf(r)) to r?.name }
+            val said = cast?.flatMap { l -> NaturalVoice.sentences(l.text).map { l.copy(text = it) } }?.ifEmpty { null } ?: NaturalVoice.sentences(words).ifEmpty { listOf(words) }.map { RadioPlay.Line(it, null) }
+            sentences = said.map { it.text.take(TextToSpeech.getMaxSpeechInputLength() - 1) }; tones = said.map { (_, r) -> (if (cast == null) style else toneOf(r)) to r?.name }; pages = said.map { it.page }
             generation = System.nanoTime(); next = 0
-            Speech.started("phone")
+            Speech.started("phone", pages.any { it != null })
             val r = speakFrom(0)
             Log.i(TAG, "speak -> $r (${words.length} chars, pitch=${style.pitch}, rate=${style.rate})")
             if (r != TextToSpeech.SUCCESS) { Speech.ended("phone"); onError(tr("Vorlesen fehlgeschlagen.", "Couldn't read aloud.")) }
@@ -134,7 +134,7 @@ object Voice {
                 return@run
             }
             t.setPitch(1f); t.setSpeechRate(if (slow) 0.55f else 0.88f)
-            tones = emptyList(); sentences = listOf(text); generation = System.nanoTime(); next = 0
+            tones = emptyList(); pages = emptyList(); sentences = listOf(text); generation = System.nanoTime(); next = 0
             Speech.started("phone"); Speech.current = text
             if (speakFrom(0) != TextToSpeech.SUCCESS) { Speech.ended("phone"); onError(tr("Vorlesen fehlgeschlagen.", "Couldn't read aloud.")) }
         }
@@ -143,6 +143,7 @@ object Voice {
 
     @Volatile private var sentences: List<String> = emptyList()
     /** Pitch and tempo of each sentence and whose it is; empty = whatever is set. */
+    @Volatile private var pages: List<String?> = emptyList()
     @Volatile private var tones: List<Pair<Style, String?>> = emptyList()
     @Volatile private var generation = 0L
     @Volatile private var next = 0

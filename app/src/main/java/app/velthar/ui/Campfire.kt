@@ -47,8 +47,9 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
     var quote by remember { mutableStateOf<app.velthar.data.ChatMessage?>(null) }; var menuFor by remember { mutableStateOf<app.velthar.data.ChatMessage?>(null) }
     fun whose(m: app.velthar.data.ChatMessage) = if (m.role == "user") tr("Du", "You") else m.speaker.orEmpty().substringBefore(' ')
     menuFor?.let { m -> val who = members.firstOrNull { it.name == m.speaker }
-        MessageMenu(m, { menuFor = null }, { vm.speak(who, m.text) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onQuote = { quote = m }, onShare = who?.let { c -> { vm.shareCard { PageCard.ofWords(it, c, m) } } }) }
-    ShareWhenDone(vm)
+        MessageMenu(m, { menuFor = null }, { vm.speak(who, m.text) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onQuote = { quote = m }, onShare = who?.let { c -> { vm.shareCard { PageCard.ofWords(it, c, m) } } },
+            onListen = { vm.listen(vm.linesOf(g.messages, m) { x -> members.firstOrNull { it.name == x.speaker } }) }) }
+    ShareWhenDone(vm); ReadAlong(listState) { page -> g.messages.indexOfFirst { it.text == page } }
     val talking = vm.isWaiting("group:$id")
     LaunchedEffect(g.messages.size, talking) {
         if (g.messages.isEmpty()) return@LaunchedEffect

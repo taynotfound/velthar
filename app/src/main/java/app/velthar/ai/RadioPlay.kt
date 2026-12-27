@@ -16,8 +16,8 @@ internal fun spokenIn(text: String, opened: Boolean = false): List<IntRange> {
 object RadioPlay {
     /** Somebody who may speak: [female] null = unknown, [about] what is known about them (it often tells). */
     data class Role(val name: String, val voice: NaturalVoice.Speaker? = null, val female: Boolean? = voice?.female, val who: Character? = null, val alias: List<String> = emptyList())
-    /** A piece of the page; [role] null = the narrator. */
-    data class Line(val text: String, val role: Role?)
+    /** A piece of the page; [role] null = the narrator. [page]: the message it stands in, when several are read in a row. */
+    data class Line(val text: String, val role: Role?, val page: String? = null)
 
     private const val SAID = "sag|frag|flüster|murmel|ruf|rief|antwort|entgegn|erwider|meint|knurr|brumm|zisch|lach|kicher|seufz|schrei|schrie|brüll|raun|erklär|befiehl|befahl|stammel|stotter|spott|grins|lächel|krächz|hauch|wispel|wisper|sprach|spricht|warn|bemerk|fügt|fährt|fuhr|gesteht|gibt|gab|verkünd|droh|bitt|bat|" +
         "say|said|ask|whisper|mutter|call|repl|answer|growl|hiss|laugh|giggle|sigh|shout|yell|murmur|explain|order|stammer|grin|smile|croak|warn|add|remark|admit|announce|beg|snap"

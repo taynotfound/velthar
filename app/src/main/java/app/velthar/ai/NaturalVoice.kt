@@ -93,7 +93,7 @@ object NaturalVoice {
     }
 
     /** A piece of sound; [tempo] is how fast it is to be played (the pitch stays). */
-    class Sound(val samples: FloatArray, val rate: Int, val tempo: Float = 1f, val by: String? = null)
+    class Sound(val samples: FloatArray, val rate: Int, val tempo: Float = 1f, val by: String? = null, val page: String? = null)
 
     /** One sentence as sound, by the model [p]. [lang] matters: the same letters are read quite differently in French and in German. */
     internal fun sound(ctx: Context, p: VoicePacks.Pack, s: Speaker, text: String, lang: String, speed: Float): Sound = synchronized(lock) {
@@ -140,10 +140,10 @@ object NaturalVoice {
     }
 
     /** One line of a page read with parts, in somebody's voice; [by] is their name, null for the narrator. */
-    data class Say(val text: String, val lang: String, val s: Speaker, val speed: Float, val by: String? = null)
+    data class Say(val text: String, val lang: String, val s: Speaker, val speed: Float, val by: String? = null, val page: String? = null)
     /** A page with its parts as something to speak. Tempos stay close together: a new tempo would need a new loudspeaker, and that takes a breath too long. */
     fun says(lines: List<RadioPlay.Line>, lang: String): List<Say> { val me = voiceFor(null)
-        return lines.map { l -> val r = l.role; if (r == null) Say(l.text, lang, me, 1f) else Say(l.text, lang, r.voice ?: me, r.who?.let(::speedFor)?.coerceIn(0.97f, 1.03f) ?: 1f, r.name) } }
+        return lines.map { l -> val r = l.role; if (r == null) Say(l.text, lang, me, 1f, page = l.page) else Say(l.text, lang, r.voice ?: me, r.who?.let(::speedFor)?.coerceIn(0.97f, 1.03f) ?: 1f, r.name, l.page) } }
     internal fun cut(says: List<Say>): List<Say> = says.flatMapIndexed { i, y -> (if (i == 0) pieces(listOf(y.text to y.lang)).map { it.first } else sentences(y.text)).map { y.copy(text = it) } }
 
     /** What to use for a reading: the internet first if [online] is set, then the models on the phone in the wanted [size]. */
@@ -161,7 +161,7 @@ object NaturalVoice {
         if (plan.online == null && !here) return false
         val todo = (cast?.let(::cut) ?: pieces(parts).map { Say(it.first, it.second, s, speed) }).ifEmpty { return true }
         stop()
-        Speech.started("natural")
+        Speech.started("natural", cast?.any { it.page != null } == true)
         val run = ++runs
         // Each run checks it's still the current one: a stop (or a newer reply) makes an older run bow out quietly.
         fun live() = run == runs && !Thread.currentThread().isInterrupted
@@ -177,7 +177,7 @@ object NaturalVoice {
                             if (!here) throw Silent()
                             for (y in todo) {
                                 if (run != runs) break
-                                val a = sound(ctx, models[y.lang] ?: spare!!, y.s, y.text, y.lang, y.speed).let { Sound(it.samples, it.rate, it.tempo, y.by) }
+                                val a = sound(ctx, models[y.lang] ?: spare!!, y.s, y.text, y.lang, y.speed).let { Sound(it.samples, it.rate, it.tempo, y.by, y.page) }
                                 ready.put(a); ready.put(Sound(FloatArray(a.rate / 5), a.rate, a.tempo, y.by))   // a breath between sentences
                             }
                         }
@@ -245,6 +245,7 @@ object NaturalVoice {
             if (t == null || a.rate != rate || a.tempo != tempo) { finish(); open(a) }
             while (Speech.paused && live()) Thread.sleep(120)
             if (live() && Speech.by != a.by) Speech.by = a.by
+            if (live() && a.page != null && Speech.current != a.page) Speech.current = a.page
             if (live()) written += maxOf(0, t!!.write(a.samples, 0, a.samples.size, AudioTrack.WRITE_BLOCKING))
         }
         private fun open(a: Sound) {

@@ -363,11 +363,12 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }
     }
-    ShareWhenDone(vm)
+    ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
         onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
         onQuote = if (c.canDm && m.role != "image") ({ quote = m }) else null, onMark = if (m.role == "assistant") ({ vm.markMessage(c.id, m, it) }) else null,
         onShare = if (m.role == "assistant") ({ vm.shareCard { app.velthar.ui.PageCard.ofWords(it, c, m) } }) else null,
+        onListen = if (vm.profile.lesson?.charId == c.id) null else ({ vm.listen(vm.linesOf(chat.messages, m) { c }) }),
         pinned = vm.momentOf(c, m) in c.moments, onPin = { vm.toggleMoment(c.id, m) }) } }
     if (showBag) InventorySheet(listOf(
         BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes),
@@ -527,7 +528,7 @@ fun DayHeader(t: Long) {
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
 fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
-                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onReport: (() -> Unit)? = null) {
+                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -546,6 +547,8 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
             if (onShare != null) ListItem({ Text(tr("Als Bild teilen", "Share as a picture")) }, Modifier.clickable { onShare(); onDismiss() }, leadingContent = { Icon(Icons.Default.Image, null) })
             if (onSpeak != null && m.role != "user") ListItem({ Text(tr("Vorlesen", "Read aloud")) }, Modifier.clickable { onSpeak(); onDismiss() },
                 leadingContent = { Icon(Icons.Default.VolumeUp, null) })
+            if (onListen != null) ListItem({ Text(tr("Ab hier vorlesen", "Read aloud from here")) }, Modifier.clickable { onListen(); onDismiss() },
+                supportingContent = { Text(tr("Wie ein Hörspiel: alles bis zum Ende, jede Figur mit ihrer Stimme.", "Like a radio play: all of it to the end, everybody in their own voice.")) }, leadingContent = { Icon(Icons.Default.Headphones, null) })
             if (onReport != null) ListItem({ Text(tr("Melden oder blockieren", "Report or block")) }, Modifier.clickable { onReport(); onDismiss() }, leadingContent = { Icon(Icons.Default.Flag, null, tint = MaterialTheme.colorScheme.error) })
             if (onDelete != null) ListItem({ Text(if (confirm) tr("Wirklich? Tippen zum Löschen", "Sure? Tap to delete") else tr("Ab hier löschen", "Delete from here")) },
                 Modifier.clickable { if (confirm) { onDelete(); onDismiss() } else confirm = true },

@@ -98,11 +98,18 @@ fun BusyBar(vm: AppViewModel, compact: Boolean = false) {
     }
 }
 
+/** While several messages are read in a row, the page being heard is the page one sees. */
+@Composable
+fun ReadAlong(list: androidx.compose.foundation.lazy.LazyListState, find: (String) -> Int) { val page = app.velthar.ai.Speech.current.takeIf { app.velthar.ai.Speech.following }
+    LaunchedEffect(page) { if (page != null) find(page).takeIf { it >= 0 }?.let { list.animateScrollToItem(it) } } }
+
 /** While something is read aloud: pause / resume / stop. */
 @Composable
 fun SpeechBar(vm: AppViewModel) {
     if (!app.velthar.ai.Speech.speaking) return
     val paused = app.velthar.ai.Speech.paused
+    // Whoever listens doesn't touch the screen: it stays on until the reading ends or rests.
+    val view = androidx.compose.ui.platform.LocalView.current; DisposableEffect(paused) { view.keepScreenOn = !paused; onDispose { view.keepScreenOn = false } }
     Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

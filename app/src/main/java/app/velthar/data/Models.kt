@@ -449,6 +449,7 @@ data class AppSettings(
     val imageEngine: String = "local",                 // local (SD 1.5 on the phone) | free (Pollinations, no key) | cloud (OpenRouter image model)
     val cloudImageModel: String = "",                  // empty = CloudImage.DEFAULT_MODEL
     val autoPictures: String = "free",                 // pictures of key moments by themselves: off | free (only where they cost nothing) | always
+    val stickerTarget: String = "off",                // where new stickers go by themselves: off | gallery | whatsapp | telegram
     val streetView: Boolean = false,                   // towns in third person instead of from above
     val sceneBanner: Boolean = true,                   // the painted scene over a story
     val dynamicColor: Boolean = false,                 // Material You colours from the wallpaper (off: Velthar's own colours)

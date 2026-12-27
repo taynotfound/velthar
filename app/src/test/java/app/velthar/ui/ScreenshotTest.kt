@@ -1,6 +1,7 @@
 package app.velthar.ui
 
 import android.app.Application
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
@@ -437,6 +438,22 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2_000)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
+
+    // ---- stickers: drawn for real, then read back from the phone's storage like after a restart
+    private fun stickers(name: String, mode: String, count: Int, target: String = "off", scroll: Boolean = false) {
+        val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; settle(vm, "velthar"); vm.updateSettings { it.copy(stickerTarget = target) }
+        compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { AppSurface { StickerScreen(vm) {} } } }
+        fun wait(ok: () -> Boolean) { val end = System.currentTimeMillis() + 40_000; while (!ok() && System.currentTimeMillis() < end) { Thread.sleep(20); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(50) }; assertTrue("$name never finished", ok()) }
+        // Robolectric only finds the classes its native drawing needs when this thread draws, writes and reads a picture first.
+        val one = app.velthar.stickers.Recipe(app.velthar.stickers.Motif.OWL, app.velthar.stickers.Mood.HAPPY, "x", 1); val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val warm = app.velthar.stickers.StickerPacks.save(ctx, "x", listOf(app.velthar.stickers.StickerArt.paint(one, emptyList()) to one), "nobody", 1); android.graphics.BitmapFactory.decodeFile(app.velthar.stickers.StickerPacks.file(ctx, warm.id, "0.webp").path)!!.also { b -> b.copyPixelsToBuffer(java.nio.ByteBuffer.allocateDirect(b.byteCount)) }; app.velthar.stickers.StickerPacks.delete(ctx, warm)
+        if (count > 0) { vm.rollStickers(count, app.velthar.stickers.Motif.entries.toSet(), kotlin.random.Random(8)); wait { !vm.stickersBusy && vm.stickerPacks.size == 1 && vm.newStickers == null && vm.stickerFaces.size >= minOf(count, 9) } }
+        if (scroll) { compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("options") }
+        compose.mainClock.advanceTimeBy(6_000); compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+    @Test fun stickersFirst() = stickers("85_stickers_empty", "dark", 0)
+    @Test fun stickersPack() = stickers("86_stickers", "dark", 9, "gallery")
+    @Test fun stickersOptions() = stickers("87_stickers_options", "light", 15, scroll = true)
 
     // ---- David's ideas (December 2026): learning, the wardrobe, and the popup that announces them.
     @Test fun whatsNew() = screen("54_whats_new", { vm -> WhatsNewDialog(vm) }) { it.showWhatsNew = true }

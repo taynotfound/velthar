@@ -345,6 +345,13 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 
 ---
 
+## 4g. Zufalls-Sticker (27.12.2026) ✅
+
+- `stickers/StickerArt.kt` würfelt Rezepte (Motiv, Stimmung, Spruch, Saat) und zeichnet sie mit Canvas, 512 × 512, durchsichtig, weißer Rand. Kein Netz, keine KI, keine Kosten. Dasselbe Rezept gibt immer dasselbe Bild. In einem Wurf kommt keine Kombination aus Motiv und Stimmung doppelt vor. Begleiter tragen Haar- und Kleiderfarben aus ihrer Beschreibung; Porträts gibt es als Abzeichen.
+- `StickerPacks` legt Pakete in `files/stickers/<id>` ab, je Profil. Galerie: PNG im Album „Velthar“, ab Android 10 ohne Erlaubnis.
+- WhatsApp liest über `StickerProvider` (Regeln aus github.com/WhatsApp/stickers: 3–30 Stück, WebP unter 100 KB, Vorschau unter 50 KB). Telegram bekommt `CREATE_STICKER_PACK`. Alles andere über das Teilen-Menü.
+- „Von selbst“ heißt: Galerie sofort, Messenger öffnen sich nach dem Wurf. Die Bestätigung dort kann keine App überspringen.
+
 ## 5. Ideen aus den ursprünglichen Notizen – noch offen
 
 | Idee | Status | Kommentar |

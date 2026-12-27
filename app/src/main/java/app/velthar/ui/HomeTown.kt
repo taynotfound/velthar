@@ -391,6 +391,7 @@ private fun doorsOf(map: String, site: String, go: (Screen) -> Unit, switchTab: 
     "workshop", "studio" -> listOf(
         Door(Icons.Default.PersonAdd, tr("Begleiter erschaffen", "Create a companion")) { go(Screen.CompanionWizard()) },
         Door(Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories")) { go(Screen.Gallery) },
+        Door(Icons.Default.EmojiEmotions, tr("Sticker machen", "Make stickers")) { go(Screen.Stickers) },
         Door(Icons.Default.AccountTree, "Skills") { go(Screen.SkillsScreen) })
     "temple", "church" -> listOf(Door(Icons.Default.HistoryEdu, tr("Die Chronik", "The chronicle")) { go(Screen.Chronicle()) })
     "tavern", "cafe", "club" -> listOf(Door(Icons.Default.Groups, tr("Abenteuer mit anderen Spielern", "Adventures with other players")) { switchTab(Tab.TOWN) })
@@ -496,6 +497,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
                     vm.playerCharacter?.let { me -> Door(Icons.Default.Checkroom, tr("Kleiderschrank", "Wardrobe")) { wardrobe = me.id } },
                     Door(Icons.Default.Backpack, tr("Tasche", "Bag")) { go(Screen.Bag) },
                     Door(Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories")) { go(Screen.Gallery) },
+                    Door(Icons.Default.EmojiEmotions, tr("Sticker machen", "Make stickers")) { go(Screen.Stickers) },
                     Door(Icons.Default.HistoryEdu, tr("Chronik", "Chronicle")) { go(Screen.Chronicle()) },
                     Door(Icons.Default.Favorite, tr("Vorlieben", "Preferences")) { go(Screen.Preferences) },
                     Door(Icons.Default.Settings, tr("Einstellungen", "Settings")) { go(Screen.Settings) },

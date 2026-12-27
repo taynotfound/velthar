@@ -65,6 +65,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Vorgenerierte Dörfer** mit Familien, Händlern, Wachen, Geheimnissen und Quests. So hat nicht jeder Händler alles, und der Erzähler vergisst nichts.
 - **Dörfer und Städte zum Besuchen:** Im Rathaus hängt die Karte. Geh in ein Dorf oder die Stadt einer anderen Welt, tritt in die Gebäude und triff Leute, die der Uhrzeit folgen. Umsehen ist gratis und braucht keine KI.
 - **Dritte Person:** Ein Knopf wechselt von der Karte in die Straßen: dieselbe Stadt in 3D, du läufst mit dem Daumen, drehst die Kamera, sprichst Leute an und betrittst Häuser, die auch innen 3D sind: Schrank, Truhe und Bücherregal kann man benutzen.
+- **Sticker:** Zufällige Sticker-Pakete mit deinen Begleitern, Eulen, Katzen, Drachen und Würfeln, auf dem Handy gezeichnet. Auf Wunsch wandert jeder Wurf von selbst in die Galerie oder öffnet sich gleich in WhatsApp oder Telegram.
 - **Herumlaufen:** Deine Figur geht durch Stadt und Räume, zu Häusern und zu Leuten. Über jeder Story siehst du Ort, Uhrzeit und Wetter als gemalte Szene; auf Wunsch entstehen Bilder besonderer Momente von selbst.
 - **Quests bleiben stabil:** bestehende Ziele werden wortgleich übernommen, nicht jede Runde neu formuliert.
 - **Rückblick** nach einer Pause, Chat in eine Story importieren, Spielstand exportieren, von vorn beginnen.

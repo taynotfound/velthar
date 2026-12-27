@@ -11,11 +11,17 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Stickers into the gallery; from Android 10 on that needs no permission. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Android 11+ package visibility: find the phone's text-to-speech engine and speech recognizer. -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+        <!-- Sticker packs: is WhatsApp or a Telegram there to take them? -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <intent><action android:name="org.telegram.messenger.CREATE_STICKER_PACK" /><data android:mimeType="image/*" /></intent>
     </queries>
     <application
         android:allowBackup="false"
@@ -36,6 +42,12 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
         </provider>
+        <!-- WhatsApp reads sticker packs from here; only holders of its own permission may. -->
+        <provider
+            android:name=".stickers.StickerProvider"
+            android:authorities="${applicationId}.stickers"
+            android:exported="true"
+            android:readPermission="com.whatsapp.sticker.READ" />
         <receiver android:name=".notify.AlarmReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -21,7 +21,9 @@ import app.velthar.notify.Alarms
 import app.velthar.notify.AppVisibility
 import app.velthar.notify.Notify
 import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 
 /** Hard limit for one AI reply (the on-phone model on a slow device can otherwise take forever). */
@@ -197,6 +199,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val rest = data.profiles.filterNot { it.id == id }
         val active = data.activeProfileId.takeIf { a -> rest.any { it.id == a } }
         if (active == null) dropAiWork()
+        viewModelScope.launch(Dispatchers.IO) { app.velthar.stickers.StickerPacks.all(getApplication()).filter { it.owner == id }.forEach { app.velthar.stickers.StickerPacks.delete(getApplication(), it) } }
         commit(data.copy(profiles = rest, activeProfileId = active ?: rest.first().id))
     }
 
@@ -809,6 +812,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (looks.isEmpty()) ImagePrompt.compose(scene.take(3), cues, scene.drop(3))
             else ImagePrompt.compose(looks.first(), cues, scene, others = looks.drop(1))
         }) { name -> story(storyId)?.let { cur -> saveStory(cur.copy(messages = cur.messages.illustrated(shownAt, ChatMessage("image", s.state.location.ifBlank { s.title }, image = name)))) } }
+    }
+
+    // ---------------------------------------------------------------- stickers (stickers/, ui/Stickers.kt)
+    var stickerPacks by mutableStateOf<List<app.velthar.stickers.StickerPack>>(emptyList()); private set
+    var stickersBusy by mutableStateOf(false); private set
+    /** The pack that was just drawn and has not been sent on yet; the screen takes it from here, also after a rotation. */
+    var newStickers by mutableStateOf<app.velthar.stickers.StickerPack?>(null)
+    /** Decoded stickers, so scrolling and changing packs doesn't flicker. */
+    val stickerFaces = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(64, 0.75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>?) = size > 60 }
+
+    private suspend fun readStickers(owner: String) { val l = withContext(Dispatchers.IO) { app.velthar.stickers.StickerPacks.all(getApplication()).filter { it.owner == owner } }; if (owner == profile.id) stickerPacks = l }
+    fun loadStickers() { val owner = profile.id; stickerPacks = stickerPacks.filter { it.owner == owner }; viewModelScope.launch { readStickers(owner) } }
+    fun dropStickers(p: app.velthar.stickers.StickerPack) { viewModelScope.launch { withContext(Dispatchers.IO) { app.velthar.stickers.StickerPacks.delete(getApplication(), p) }; readStickers(p.owner) } }
+
+    /** Draws a new pack of [count] stickers off the main thread. */
+    fun rollStickers(count: Int, motifs: Set<app.velthar.stickers.Motif>, random: kotlin.random.Random = kotlin.random.Random.Default) {
+        if (stickersBusy) return
+        stickersBusy = true; val owner = profile.id; val ctx = getApplication<Application>(); val cast = profile.characters.filter { !it.dead && it.name.isNotBlank() }.map { app.velthar.ui.castOf(it) }
+        viewModelScope.launch {
+            try {
+                val pack = withContext(Dispatchers.Default) {
+                    val faces = HashMap<String, android.graphics.Bitmap?>()
+                    val pictures = app.velthar.stickers.StickerArt.roll(count, random, motifs, cast).map { r ->
+                        val portrait = if (r.motif != app.velthar.stickers.Motif.PORTRAIT) null else cast.firstOrNull { it.name == r.who }?.portrait?.let { n -> faces.getOrPut(n) { app.velthar.ai.Portraits.load(ctx, n, 512) } }
+                        app.velthar.stickers.StickerArt.paint(r, cast, portrait) to r
+                    }
+                    val number = (app.velthar.stickers.StickerPacks.all(ctx).mapNotNull { it.name.substringAfterLast(' ').toIntOrNull() }.maxOrNull() ?: 0) + 1
+                    app.velthar.stickers.StickerPacks.save(ctx, "Velthar $number", pictures, owner)
+                }
+                readStickers(owner); if (owner == profile.id) newStickers = pack
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { celebrate("⚠️", tr("Die Sticker konnten nicht gespeichert werden. Ist der Speicher voll?", "The stickers couldn't be saved. Is the storage full?"))
+            } finally { stickersBusy = false }
+        }
     }
 
     /** All generated pictures (portraits + scenes), newest first. */

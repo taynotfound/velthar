@@ -112,10 +112,12 @@ fun FullscreenImage(name: String, caption: String, onDismiss: () -> Unit) {
 
 /** All generated pictures ("Erinnerungen"). */
 @Composable
-fun GalleryScreen(vm: AppViewModel, back: () -> Unit) {
+fun GalleryScreen(vm: AppViewModel, back: () -> Unit, go: (app.velthar.Screen) -> Unit = {}) {
     val items = remember(vm.imageVersion, vm.profile) { vm.gallery() }
     var open by remember { mutableStateOf<Pair<String, String>?>(null) }
-    Scaffolded(tr("Bilder & Erinnerungen", "Pictures & memories"), back) { pad ->
+    Scaffolded(tr("Bilder & Erinnerungen", "Pictures & memories"), back, actions = {
+        TextButton({ go(app.velthar.Screen.Stickers) }) { Icon(Icons.Default.EmojiEmotions, null); Spacer(Modifier.width(6.dp)); Text(tr("Sticker", "Stickers")) }
+    }) { pad ->
         if (items.isEmpty()) Column(Modifier.padding(pad).fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
             Box(Modifier.size(96.dp).clip(MaterialShapes.Flower.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {

@@ -43,6 +43,7 @@ sealed class Screen {
     data object World : Screen()
     data object Preferences : Screen()
     data object Gallery : Screen()
+    data object Stickers : Screen()
     data object Bag : Screen()
     data class Chronicle(val charId: String? = null) : Screen()
     data class Group(val id: String) : Screen()
@@ -210,7 +211,8 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Profile -> PushedRoot(back) { ProfileScreen(vm, null, go) }
                     Screen.Settings -> SettingsScreen(vm, back)
                     Screen.Preferences -> PreferencesScreen(vm, back)
-                    Screen.Gallery -> GalleryScreen(vm, back)
+                    Screen.Gallery -> GalleryScreen(vm, back, go)
+                    Screen.Stickers -> StickerScreen(vm, back)
                     Screen.Bag -> BagScreen(vm, back)
                     is Screen.Chronicle -> ChronicleScreen(vm, s.charId, back, go)
                     is Screen.Group -> GroupChatScreen(vm, s.id, back, go)

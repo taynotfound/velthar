@@ -55,6 +55,7 @@ fun WorldHubScreen(go: (Screen) -> Unit) {
         HubItem(MaterialShapes.SoftBurst, Icons.Default.Public, tr("Welten & Quellen", "Worlds & sources"), tr("Velthar und eigene Welten mit Weltbibel", "Velthar and your own worlds with a world bible"), cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Worlds) }
         HubItem(MaterialShapes.Gem, Icons.Default.AccountTree, "Skills", tr("Skilltrees bis Stufe 30", "Skill trees up to level 30"), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.SkillsScreen) }
         HubItem(MaterialShapes.Flower, Icons.Default.Brush, tr("Bilder & Erinnerungen", "Pictures & memories"), tr("Porträts und gemalte Szenen", "Portraits and painted scenes"), cs.tertiaryContainer, cs.onTertiaryContainer) { go(Screen.Gallery) }
+        HubItem(MaterialShapes.Cookie9Sided, Icons.Default.EmojiEmotions, tr("Sticker", "Stickers"), tr("Zufällige Sticker für Galerie, WhatsApp und Telegram", "Random stickers for your gallery, WhatsApp and Telegram"), cs.secondaryContainer, cs.onSecondaryContainer) { go(Screen.Stickers) }
         HubItem(MaterialShapes.Sunny, Icons.Default.School, tr("Lernen", "Learn"), tr("Lerneinheiten für Skills und Münzen", "Lessons for skills and coins"), cs.primaryContainer, cs.onPrimaryContainer) { go(Screen.Learn) }
         Spacer(Modifier.height(24.dp))
     }

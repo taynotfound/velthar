@@ -677,6 +677,8 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     val r = room
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
     Column(modifier) {
+        if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
+            PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).height(170.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (r?.kind == "lobby" && msgs.isEmpty()) item {
                 Text(if (r.id == Multiplayer.LOBBY) tr("Noch ist es still auf dem Marktplatz. Sag Hallo – oder geh zu einem anderen Ort der Stadt.", "The square is quiet so far. Say hi – or walk to another place in the city.")
@@ -689,7 +691,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             }
             items(msgs, key = { it.seq }) { m ->
                 val mine = m.from == me && m.role == "player"
-                Box(Modifier.combinedClickable(onClick = {}, onLongClick = { if (m.from != me && m.role != "system" && m.role != "staff" && !m.removed) picked = m })) {
+                Box(Modifier.combinedClickable(onClick = { if (m.role == "narrator") vm.speak(null, m.text, narrator = true) }, onLongClick = { if (m.from != me && m.role != "system" && m.role != "staff" && !m.removed) picked = m })) {
                     RoomLine(m, mine = mine, name = r?.members?.firstOrNull { it.handle == m.from }?.name ?: m.name.ifBlank { m.from }, showName = r?.kind != "dm")
                 }
             }
@@ -763,6 +765,20 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     notice?.let { n -> AlertDialog({ notice = null }, text = { Text(n) }, confirmButton = { TextButton({ notice = null }) { Text("OK") } }) }
 }
 
+/** Where the narrator last put you, for a story that keeps no state of its own: the newest page that names a place, else the premise. */
+internal fun placeOf(premise: String, msgs: List<Multiplayer.Msg>): Triple<Room, Float, Weather>? { val told = msgs.filter { it.role == "narrator" }.takeLast(6).map { it.text }.reversed()
+    val room = (told + premise).firstNotNullOfOrNull(::roomFor) ?: return null; val near = told.take(3).ifEmpty { listOf(premise) }
+    return Triple(room, near.firstNotNullOfOrNull(::nightFor) ?: 0.35f, near.firstOrNull()?.let(::weatherFor) ?: Weather.CLEAR) }
+
+/** Everyone who plays along, standing where the story is. Whoever the others are waiting for has an hourglass. */
+@Composable
+internal fun PartyScene(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: String, my: app.velthar.data.Character?, modifier: Modifier) {
+    val (room, night, weather) = remember(r.premise, msgs.size) { placeOf(r.premise, msgs) } ?: return
+    val moved = msgs.lastOrNull()?.role == "player"; val late = if (moved) Multiplayer.waitingFor(r, msgs).map { it.handle } else emptyList()
+    val figures = r.members.sortedBy { it.handle != me }.map { m -> Figure(m.handle, m.name, "", if (m.handle == me) Figure.Kind.ME else Figure.Kind.FRIEND, character = my.takeIf { m.handle == me }, badge = "⏳".takeIf { m.handle in late },
+        about = if (m.handle in late) tr("ist noch am Zug", "still to move") else "") }
+    RoomScene(room, figures, modifier, seed = Math.floorMod(r.id.hashCode(), 10_000), night = night, weather = weather) }
+
 @Composable
 internal fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName: Boolean) {
     val cs = MaterialTheme.colorScheme; val (said, roll) = remember(m.text) { if (m.role == "player") Checks.lineOf(m.text) else m.text to null }
@@ -774,14 +790,11 @@ internal fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName:
                 Text(m.text, style = MaterialTheme.typography.bodyLarge, color = cs.onSecondaryContainer)
             }
         }
-        "narrator" -> Surface(shape = RoundedCornerShape(16.dp), color = cs.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp)) {
-                Text(tr("📜 Erzähler", "📜 Narrator"), style = MaterialTheme.typography.labelMedium, color = cs.onTertiaryContainer)
-                Text(m.text, style = MaterialTheme.typography.bodyLarge, color = cs.onTertiaryContainer)
-            }
-        }
-        else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-            Surface(shape = RoundedCornerShape(18.dp), color = if (mine) cs.primaryContainer else cs.surfaceContainerHigh, modifier = Modifier.widthIn(max = 300.dp)) {
+        // The same book as when you play alone.
+        "narrator" -> Column(Modifier.fillMaxWidth().padding(horizontal = Gap.xs, vertical = Gap.xs)) { Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp); Text(storyPage(m.text), style = StoryText, color = cs.onSurface) }
+        else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+            if (!mine && showName) { Avatar(m.from, "", name, 32.dp); Spacer(Modifier.width(Gap.s)) }
+            Surface(shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp), color = if (mine) Heart.container else cs.surfaceContainerHigh, contentColor = if (mine) Heart.onContainer else cs.onSurface, modifier = Modifier.widthIn(max = 300.dp)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     if (!mine && showName) Text(name, style = MaterialTheme.typography.labelMedium, color = cs.primary)
                     Text(said, style = MaterialTheme.typography.bodyLarge, fontStyle = if (m.removed) FontStyle.Italic else null, color = if (m.removed) cs.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified)

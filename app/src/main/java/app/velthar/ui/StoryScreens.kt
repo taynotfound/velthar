@@ -335,6 +335,23 @@ private fun renderSpoken(s: String, cs: ColorScheme, opened: Boolean = false): A
 }
 
 
+/** A page as the narrator wrote it: a gilded initial, voices in a warmer ink. */
+@Composable
+internal fun storyPage(told: String): AnnotatedString { val cs = MaterialTheme.colorScheme
+    val text = told.trimStart()
+    val first = text.firstOrNull { it.isLetter() }
+    val idx = first?.let { text.indexOf(it) } ?: -1
+    return androidx.compose.ui.text.buildAnnotatedString {
+        if (idx >= 0 && idx < 3) {
+            if (idx > 0) { pushStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.primary, 0.62f))); append(text.substring(0, idx)); pop() }
+            // Gilded initial: the first letter in the display face, larger and gold.
+            pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = cs.primary))
+            append(text[idx]); pop()
+            append(renderSpoken(text.substring(idx + 1), cs, opened = idx > 0 && text[idx - 1] in "„“\"»"))
+        } else append(renderSpoken(text, cs))
+    }
+}
+
 /**
  * Story mode reads like a book: the narrator writes full-width pages in Literata with a gilded initial,
  * your moves are short italic margin notes, pictures are plates. Turns are separated by a small ornament.
@@ -351,19 +368,7 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -
         }
         else -> Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
             Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp)
-            val text = m.text.trimStart()
-            val first = text.firstOrNull { it.isLetter() }
-            val idx = first?.let { text.indexOf(it) } ?: -1
-            val page = androidx.compose.ui.text.buildAnnotatedString {
-                if (idx >= 0 && idx < 3) {
-                    if (idx > 0) { pushStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.primary, 0.62f))); append(text.substring(0, idx)); pop() }
-                    // Gilded initial: the first letter in the display face, larger and gold.
-                    pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = cs.primary))
-                    append(text[idx]); pop()
-                    append(renderSpoken(text.substring(idx + 1), cs, opened = idx > 0 && text[idx - 1] in "„“\"»"))
-                } else append(renderSpoken(text, cs))
-            }
-            Text(page, style = StoryText, color = cs.onSurface, modifier = Modifier.combinedClickable(onLongClick = onHold, onLongClickLabel = tr("Mehr mit dieser Seite", "More with this page"), onClick = onSpeak))
+            Text(storyPage(m.text), style = StoryText, color = cs.onSurface, modifier = Modifier.combinedClickable(onLongClick = onHold, onLongClickLabel = tr("Mehr mit dieser Seite", "More with this page"), onClick = onSpeak))
             song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }
             drill()
             ItemChanges(m, null)

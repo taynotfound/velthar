@@ -117,6 +117,14 @@ class ScreenshotTest {
     /** Places under the open sky, from behind your shoulder. */
     @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
     @Test fun gateStreet() = street("89_gate_street", 0.45f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "gate", {}, {}) }
+    private fun duo(vm: AppViewModel) { val ids = settle(vm, "velthar"); village(vm); vm.travelWith(ids[1]); vm.remarked(app.velthar.game.VillageTown.of(hamlet), null, "Kesselsuppe, die seit vierzig Jahren nie leer wird. Ich frag lieber nicht.") }
+    @Test fun travellingTogether() = lit(0f) { screen("69_together_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { vm -> duo(vm) } }
+    @Test fun travellingTogetherStreet() = street("91_together_street", 0.45f, { duo(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
+    @Test fun whoComesAlongIsInTheScene() { val vm = vm(); duo(vm); val d = app.velthar.game.VillageTown.of(hamlet); val mate = vm.partner!!
+        val id = vm.playVisit(d, "square"); vm.cancelAi(); assertEquals(listOf(mate.id), vm.story(id)!!.companionIds)
+        vm.updateProfile { p -> p.copy(stories = p.stories.map { it.copy(messages = it.messages + app.velthar.data.ChatMessage("assistant", "Willkommen.")) }) }
+        vm.travelWith(""); vm.playVisit(d, "market"); vm.cancelAi(); assertEquals(emptyList<String>(), vm.story(id)!!.companionIds)
+        assertEquals("Riecht nach Ärger.", app.velthar.game.Partner.parse("*Er schnaubt und bleibt stehen.*\n\n**${mate.name}:** „Riecht nach Ärger.“\n<state>{}</state>", mate.name)) }
     @Test fun theirTroubleBecomesAnAdventure() { val vm = vm(); village(vm); val (d, s) = errandIn(vm); vm.takeErrand(vm.errandOffer(d, s.who)!!)
         val id = vm.playVisit(d, s.site, s.who, help = true); vm.cancelAi(); val story = vm.story(id)!!
         assertTrue(s.who.trouble in story.messages.first { it.role == "user" }.text)

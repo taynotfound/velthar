@@ -2,6 +2,7 @@ package app.velthar.ui.street
 
 import androidx.compose.ui.graphics.Color
 import app.velthar.data.Character
+import app.velthar.data.template
 import app.velthar.data.appearanceSource
 
 /** What the words about a character say of their looks; null where they say nothing. */
@@ -18,12 +19,16 @@ private fun colour(s: String) = COLOURS.mapNotNull { (r, c) -> r.find(s)?.let { 
 
 /** Reads hair, skin, coat and headwear from the description of [c], in German or English. */
 /** What [folkOf] reads to find a body for [c]. */
-internal fun dressWords(c: Character) = listOf(c.look, c.tagline, c.appearanceSource).joinToString(" | ")
-internal fun dressOf(c: Character): Dress = dressOf(c.appearanceSource)
+internal fun dressWords(c: Character) = listOf(c.look.ifBlank { c.template?.look.orEmpty() }, c.tagline, c.appearanceSource).joinToString(" | ")
+/** Where a look leaves open whether it is a woman or a man, the rest of the sheet often says it. */
+internal fun aboutWords(c: Character) = c.categories.filterKeys { it != "Aussehen" }.values.joinToString(" | ")
+/** What the sheet says; what it leaves open comes from the words the portrait was painted from. */
+internal fun dressOf(c: Character): Dress { val d = dressOf(c.appearanceSource); val p = dressOf(c.look.ifBlank { c.template?.look.orEmpty() })
+    return Dress(d.cloth ?: p.cloth, d.hair ?: p.hair, d.skin ?: p.skin, d.hat ?: p.hat, d.beard || p.beard) }
 internal fun dressOf(text: String): Dress {
     val parts = text.lowercase().split(Regex("[,;|.\\n]| und | and | mit | with ")).filter { it.isNotBlank() }
     val hair = parts.filter { HAIR_WORDS.containsMatchIn(it) }; val skin = parts.filter { SKIN_WORDS.containsMatchIn(it) }; val rest = parts - hair.toSet() - skin.toSet()
     val tone = skin.firstNotNullOfOrNull { s -> when { Regex("dunkel|dark|ebenholz|ebony|schwarz|black").containsMatchIn(s) -> Color(0xFF6E452E); Regex("braun|brown|bronze|oliv|gebräunt|tan").containsMatchIn(s) -> Color(0xFFB07A52); Regex("hell|blass|pale|fair|light|porzellan").containsMatchIn(s) -> Color(0xFFF3D6BF); else -> colour(s) } }
     val all = rest.joinToString(","); val hat = when { Regex("helm").containsMatchIn(all) -> 3f; Regex("\\bhut\\b|\\bhat\\b|krempe").containsMatchIn(all) -> 2f; Regex("kapuze|hood").containsMatchIn(all) -> 1f; hair.any { Regex("lang|long|hüft|waist|zopf|braid").containsMatchIn(it) } -> 4f; hair.any { Regex("kurz|short|bob").containsMatchIn(it) } -> 0f; else -> null }
-    return Dress(rest.filterNot { Regex("auge|eye").containsMatchIn(it) }.firstNotNullOfOrNull(::colour), hair.firstNotNullOfOrNull(::colour), tone, hat, Regex("\\bbart|vollbart|bärtig|\\bbeard").containsMatchIn(text.lowercase()) && !Regex("kein(en)? bart|bartlos|no beard|beardless").containsMatchIn(text.lowercase()))
+    return Dress(rest.filterNot { Regex("auge|eye").containsMatchIn(it) }.firstNotNullOfOrNull(::colour), (hair.ifEmpty { parts.filter { Regex("bart\\b|\\bbeard").containsMatchIn(it) } }).let { h -> h.firstNotNullOfOrNull(::colour) ?: Color(0xFF2B211C).takeIf { h.any { Regex("dunkel|dunkle|\\bdark").containsMatchIn(it) } } }, tone, hat, Regex("\\bbart|vollbart|bärtig|\\bbeard").containsMatchIn(text.lowercase()) && !Regex("kein(en)? bart|bartlos|no beard|beardless").containsMatchIn(text.lowercase()))
 }

@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -43,6 +44,7 @@ import app.velthar.ui.Gap
 import app.velthar.ui.OnImage
 import app.velthar.ui.Room
 import app.velthar.ui.Site
+import app.velthar.ui.WITH_ME
 import app.velthar.ui.WalkStick
 import app.velthar.ui.Walker
 import app.velthar.ui.paintInline
@@ -139,10 +141,10 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         val byId = remember(figures) { figures.associateBy { it.id } }; val places = remember(sites) { sites.associateBy { "@" + it.id } }
         tags.sortedByDescending { it.far }.forEach { t -> key(t.id) {
             val f = byId[t.id]; val site = places[t.id]
-            Column(Modifier.offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { translationX = -size.width / 2; translationY = -size.height; alpha = t.alpha; val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
+            Column(Modifier.zIndex(if (f?.place == WITH_ME) 1f else 0f).offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { translationX = -size.width / 2; translationY = -size.height; alpha = t.alpha; val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
                 .clip(RoundedCornerShape(12.dp)).clickable { f?.let(onFigure); site?.let(onSite) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (f != null) {
-                    if (!f.says.isNullOrBlank() && t.far < 9f) Surface(Modifier.widthIn(max = 150.dp).padding(bottom = 3.dp), shape = RoundedCornerShape(10.dp), color = cs.surface.copy(alpha = 0.92f)) { Text(f.says, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    if (!f.says.isNullOrBlank() && t.far < 9f) Surface(Modifier.widthIn(max = if (f.place == WITH_ME) 210.dp else 150.dp).padding(bottom = 3.dp), shape = RoundedCornerShape(10.dp), color = cs.surface.copy(alpha = 0.92f)) { Text(f.says, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = if (f.place == WITH_ME) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall, maxLines = if (f.place == WITH_ME) 4 else 2, overflow = TextOverflow.Ellipsis) }
                     Row(Modifier.clip(RoundedCornerShape(14.dp)).background(if (f.badge == "❗") Color(0xE6A8501A) else Color.Black.copy(alpha = 0.46f)).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { if (f.character != null) CharacterAvatar(f.character, 26.dp) else Text(f.face.ifBlank { f.name.take(1) }) }
                         Spacer(Modifier.width(5.dp)); Text(f.name + (f.badge?.let { " $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1)

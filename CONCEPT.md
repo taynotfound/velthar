@@ -170,6 +170,7 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 - **Vorlesen pausieren/fortsetzen/stoppen.**
 - **Händler verkaufen** ✅ (`game/Shop.kt`): Was „Im Angebot“ steht, kostet 5–20 Münzen, Magisches (✦) 30–50, und liegt danach in der Tasche. Begleiter und Erzähler wissen davon.
 - **Leuten helfen** ✅ (`game/Errands.kt`): Reden und Textabenteuer sind der Kern. Wer Hilfe braucht, bietet „Dabei helfen: Abenteuer beginnen“ (Szene um ihr Problem). Daneben kleine Aufträge ganz ohne KI, zu Fuß: bringen, fragen, besorgen; 15 Münzen, einer gleichzeitig, drei am Tag, pro Person einer die Woche. Die Szenen kennen den laufenden Auftrag.
+- **Zu zweit unterwegs** ✅ (`game/Partner.kt`): Im Rathaus „Wer kommt mit?“. Die Begleitfigur läuft auf der Karte und in 3D neben dir, sagt beim Ankommen einen Satz (KI, höchstens 12 am Tag, je Ort einmal) und ist in den Szenen dabei. Ihr Tagesplan wartet solange, und der private Chat weiß, wo ihr gerade seid.
 - **Pip erklärt** Münzen, Freinachrichten, Stufe, Flammen und Herzen (Antippen auf Start, „Was bringen die Herzen?“ bei den Begleitern).
 - **Sprachen lernen:** Fragt der Spieler nach einer echten Sprache oder harmlosem Wissen, bringt die Figur es korrekt bei (echte Wörter, Aussprache, Übungen) statt alles in Runen zu verwandeln; Code und gefährliche Anleitungen bleiben draußen.
 - **Rollenverwechslung** („erklär du mir“ → „erklär du mir“): Erinnerung „DU bist X, der Spieler ist du“ in jedem Zug. Abenteuer fließen mit der letzten Szene in den Chat ein.

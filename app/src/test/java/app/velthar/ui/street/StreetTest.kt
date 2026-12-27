@@ -53,6 +53,12 @@ class StreetTest {
         repeat(600) { s.step(0.05f, Offset(1f, 0.3f)) }; assertTrue(s.town.bounds.inflate(0.1f).contains(Offset(s.x, s.z)))
         assertEquals(s.x, Street.toStreet(s.onMap()).x, 0.01f); assertEquals(s.z, Street.toStreet(s.onMap()).y, 0.01f)
     }
+    @Test fun yourCompanionKeepsUpAndWalksThroughNoWall() = places.indices.forEach { i ->
+        val s = street(i); s.populate(listOf(Figure("mate", "Mate", app.velthar.ui.WITH_ME, Figure.Kind.COMPANION))); assertTrue(s.nearPerson() == null)
+        repeat(900) { n -> s.step(0.05f, if (n % 300 < 240) Offset(kotlin.math.sin(n * 0.01f), kotlin.math.cos(n * 0.013f)) else Offset.Zero); val m = s.mateAt!!
+            assertTrue("in a wall", s.town.free(m, 0.15f)); assertTrue("too far", StreetTown.dist(m, Offset(s.x, s.z)) < 13.5f) }
+        repeat(60) { s.step(0.05f, Offset.Zero) }; assertTrue("${places[i].name}: ${StreetTown.dist(s.mateAt!!, Offset(s.x, s.z))}", StreetTown.dist(s.mateAt!!, Offset(s.x, s.z)) < 3f)
+    }
     @Test fun youNeverArriveFacingTheInsideOfAWall() = places.indices.forEach { i ->
         val s = street(i); for (st in s.town.stands.filter { !it.open && it.site.name.isNotBlank() }) { s.enter(st.front, st.yaw + Math.PI.toFloat()); s.step(0.02f, Offset.Zero); val e = s.frame(0.5f, 0f).uniforms["uEye"]!!
             assertTrue("${places[i].name}: ${st.site.id}", kotlin.math.hypot(e[0] - s.x, e[2] - s.z) > 1.8f) }
@@ -85,6 +91,8 @@ class StreetTest {
         assertEquals(at("2027-04-03", 9).rain, at("2027-04-03", 9).rain, 0f); assertTrue(Climate.drops.all { it.isFinite() })
     }
     @Test fun wordsBecomeBodies() {
+        for (c in app.velthar.data.Templates.COMPANIONS) { val woman = Regex("\\b(woman|she|her|girl)\\b").containsMatchIn(c.look); val man = Regex("\\b(man|nobleman|he|his|boy)\\b").containsMatchIn(c.look)
+            for (h in 0..1) if (woman != man) folkOf(dressWords(c.toCharacter().copy(look = "")), h, "velthar", aboutWords(c.toCharacter())).female?.let { assertEquals(c.name, woman, it) } }
         fun who(s: String, world: String = "velthar") = setOf(folkOf(s, 0, world), folkOf(s, 1, world), folkOf(s, 6, world), folkOf(s, 9, world))
         assertEquals(setOf(Folk.KEEPER), who("👨‍🍳 Wirt")); assertEquals(setOf(Folk.COOK), who("👩‍🍳 innkeeper")); assertEquals(setOf(Folk.GUARD), who("💂 Torwache")); assertEquals(setOf(Folk.GRANNY), who("👵 Apfelfrau")); assertEquals(setOf(Folk.ELDER), who("👴"))
         assertEquals(setOf(Folk.CHILD), who("👧")); assertEquals(setOf(Folk.MAGE), who("🧙 Verzauberer")); assertEquals(setOf(Folk.FARMER), who("👨‍🌾 Händler")); assertEquals(setOf(Folk.CITY_WOMAN), who("👩 taxi", "neonia"))

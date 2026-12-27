@@ -80,6 +80,8 @@ data class Figure(
     val pet: Boolean = false,              // animals have a low body instead of a cloak
     val badge: String? = null,             // a small sign over the head (a gift)
 ) { enum class Kind { ME, FRIEND, PLAYER, COMPANION, FOLK } }
+/** The [Figure.place] of whoever walks beside you instead of standing somewhere. */
+const val WITH_ME = "@me"
 
 /** What a building looks like from outside. */
 enum class Look {
@@ -1040,6 +1042,19 @@ fun TownScene(
                 transformOrigin = TransformOrigin(0.5f, 1f)
                 if (walker.moving) { val o = walker.at ?: Offset.Zero; val f = (o.x + o.y) * 0.11f; translationY = -abs(sin(f)) * 4.dp.toPx(); rotationZ = sin(f) * 4f + (if (walker.left) -3f else 3f) } else { translationY = sin(c * 1.4f) * 0.6.dp.toPx() }
             }, true) { onFigure(me) }
+        // Your companion, a step behind you, and what they say above both of you.
+        val mate = figures.firstOrNull { it.place == WITH_ME }
+        if (walker != null && mate != null) {
+            Figurine(mate, head * 0.98f, Modifier.offset { val o = walker.at ?: Offset.Zero; IntOffset((o.x.dp + head * (if (walker.left) 0.35f else -1.6f)).roundToPx(), (o.y.dp - head * 1.7f).roundToPx()) }.zIndex(1.9f)
+                .graphicsLayer {
+                    val c = clock.floatValue; transformOrigin = TransformOrigin(0.5f, 1f)
+                    if (walker.moving) { val o = walker.at ?: Offset.Zero; val f = (o.x + o.y) * 0.11f + 1.3f; translationY = -abs(sin(f)) * 4.dp.toPx(); rotationZ = sin(f) * 4f + (if (walker.left) -3f else 3f) } else translationY = sin(c * 1.4f + 1f) * 0.6.dp.toPx()
+                }) { onFigure(mate) }
+            if (!mate.says.isNullOrBlank()) Box(Modifier.offset { val o = walker.at ?: Offset.Zero; IntOffset((o.x.dp - 110.dp).coerceIn(4.dp, (w - 224.dp).coerceAtLeast(4.dp)).roundToPx(), (o.y.dp - head * 1.95f).roundToPx()) }.width(220.dp).height(0.dp).zIndex(3f), contentAlignment = Alignment.BottomCenter) {
+                Surface(Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true), shape = RoundedCornerShape(12.dp), color = cs.surface, shadowElevation = 3.dp) {
+                    Text(mate.says, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+            }
+        }
         sites.forEach { site ->
             val more = figures.count { it.place == site.id } - crowdRow(site, city) * crowdRows(city)
             if (more > 0) Text("+$more", Modifier.offset(w * site.x + head * 2.2f, h * site.y + head).clip(CircleShape).background(cs.surface).padding(horizontal = 6.dp), style = MaterialTheme.typography.labelSmall)
@@ -1282,8 +1297,8 @@ fun Figurine(f: Figure, head: Dp, modifier: Modifier = Modifier, picked: Boolean
         }
         if (!f.buddy.isNullOrBlank()) Box(Modifier.align(Alignment.BottomEnd).offset(head * 0.2f, 0.dp).size(head * 0.62f).clip(CircleShape)
             .background(cs.secondaryContainer).border(1.dp, cs.surface, CircleShape), contentAlignment = Alignment.Center) { Text(f.buddy, fontSize = (head.value * 0.3f).sp) }
-        if (!f.badge.isNullOrBlank()) Box(Modifier.align(Alignment.TopCenter).offset(y = -head * 0.42f).size(head * 0.56f).clip(CircleShape).background(cs.surface).border(1.5.dp, cs.primary, CircleShape), contentAlignment = Alignment.Center) {   // above the head: next to it a neighbour would hide it
-            Text(f.badge, fontSize = (head.value * 0.3f).sp) }
+        if (!f.badge.isNullOrBlank()) Box(Modifier.align(Alignment.TopCenter).offset(y = -head * 0.5f).size(head * 0.62f).clip(CircleShape).background(cs.surface).border(1.5.dp, cs.primary, CircleShape), contentAlignment = Alignment.Center) {   // above the head: next to it a neighbour would hide it
+            Text(f.badge, fontSize = (head.value * 0.36f).sp) }
     }
 }
 

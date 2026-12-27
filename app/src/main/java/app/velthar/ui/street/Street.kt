@@ -7,6 +7,7 @@ import app.velthar.game.Build
 import app.velthar.ui.Figure
 import app.velthar.ui.Look
 import app.velthar.ui.Site
+import app.velthar.ui.WITH_ME
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -48,11 +49,15 @@ class Tag(val id: String, val x: Float, val y: Float, val far: Float, val alpha:
 
 /** You in the street: walking, the camera behind you, who is near. No Android and no OpenGL in here. */
 internal class Street(val town: Ground) {
+    /** For tests: where the companion beside you stands. */
+    val mateAt: Offset? get() = mate?.let { Offset(it.x, it.z) }
     var skin = Skin.REAL; var climate = Climate.CLEAR
     var x = 0f; var z = 0f; var facing = PI.toFloat(); var phase = 0f; var stride = 0f
     var yaw = 0f; var pitch = 0.24f; var zoom = if (town.indoors) 4.3f else 6.2f; private var reach = zoom
     var time = 0f
     var people = listOf<Person>(); private set
+    /** The companion who travels with you: keeps a step behind your shoulder, catches up when you run. */
+    private var mate: Person? = null; private var mateGo = false
     private val strollers = List(if (town.ways.isEmpty()) 0 else 12) { i -> person("walk$i" + town.world, 0f, 0f, 0f, null) }
     private val cat = town.cat?.let { (o, look) -> val p = town.push(o, 0.2f); val fur = FUR[Math.floorMod((town.bounds.width * 10).toInt() + town.solids.size, FUR.size)]; Person("cat", p.x, p.y, look, null, fur, fur, lerp(fur, Color.White, 0.4f), -1f, true, 0.42f) }
     private val sitters = town.seats.take(5).mapIndexed { i, s -> person("sit$i" + town.world, s.at.x, s.at.y, s.look, null).also { it.act = Act.SIT; it.now = Act.SIT; it.into = 1f } }
@@ -67,7 +72,10 @@ internal class Street(val town: Ground) {
     fun turn(dx: Float, dy: Float) { yaw -= dx; pitch = (pitch + dy).coerceIn(-0.12f, 1.05f); still = 0f }
 
     /** Who stands where: in front of the door, or round the open place; keeps those who were already there. */
-    fun populate(figures: List<Figure>) {
+    fun populate(all: List<Figure>) {
+        val figures = all.filter { it.place != WITH_ME }
+        mate = all.firstOrNull { it.place == WITH_ME }?.let { f -> val was = mate?.takeIf { it.id == f.id }; val o = was?.let { Offset(it.x, it.z) } ?: beside()
+            person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride } } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
         if (town.spots.isNotEmpty()) { people = figures.filter { it.kind != Figure.Kind.ME }.take(town.spots.size).mapIndexed { i, f -> val (o, look, act) = town.spots[i]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; if (was != null) { it.phase = was.phase; it.yaw = was.yaw } } } }
         else people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
@@ -103,6 +111,7 @@ internal class Street(val town: Ground) {
         // Whoever you walk up to waves, one at a time and not every time.
         if (push > 0.1f && people.none { it.wave > 0f }) people.filter { !it.pet && it.figure != null && time - it.greeted > 45f && it.act != Act.SIT && hypot(it.x - x, it.z - z) in 2.6f..6.5f && (it.x - x) * sin(facing) + (it.z - z) * cos(facing) > 0f }.minByOrNull { hypot(it.x - x, it.z - z) }?.let { it.greeted = time; it.wave = 2.1f }
         people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if (p === met && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) else p.home, 2.6f * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else p.act) }
+        mate?.let { follow(it, dt) }
         strollers.forEachIndexed { i, p ->
             val (a, b) = town.ways[(i * 5 + 1) % town.ways.size]; val len = StreetTown.dist(a, b).coerceAtLeast(1f); val v = 1.15f + i % 3 * 0.2f
             val q = (time * v / len + i * 0.37f) % 2f; val f = if (q < 1f) q else 2f - q; val s = if (q < 1f) 1f else -1f; val u = (b - a) / len
@@ -111,6 +120,23 @@ internal class Street(val town: Ground) {
             o = town.push(o, 0.4f); p.x = o.x; p.z = o.y; p.yaw = near(p.yaw, atan2(u.x * s, u.y * s), 5f * dt); p.phase += v * dt * 3.1f; p.stride = 0.5f
         }
         val free = room(); reach = if (free < reach) free else (reach + (free - reach) * (dt * 3.5f).coerceAtMost(1f))
+    }
+    /** Where they like to walk: to the right of you, a little behind; on the other side when a wall is there. */
+    private fun beside(): Offset { val c = cos(facing); val n = sin(facing)
+        return listOf(-1f, 1f).map { k -> Offset(x + c * k * 0.95f - n * 0.55f, z - n * k * 0.95f - c * 0.55f) }.let { all -> all.firstOrNull { town.free(it, 0.35f) } ?: town.push(all[0], 0.35f) } }
+    private fun follow(p: Person, dt: Float) {
+        val to = beside(); val dx = to.x - p.x; val dz = to.y - p.z; val d = hypot(dx, dz)
+        if (d > 13f) { p.x = to.x; p.z = to.y; return }                                   // lost behind a house: there again
+        if (d > 0.7f) mateGo = true else if (d < 0.15f) mateGo = false                     // small steps of yours don't make them shuffle
+        val v = if (mateGo) (d * 2.6f).coerceIn(0.8f, RUN * 1.15f) else 0f; val go = minOf(v * dt, d)
+        if (go > 0f && d > 1e-3f) {
+            var o = Offset(p.x + dx / d * go, p.z + dz / d * go)
+            hypot(o.x - x, o.y - z).let { r -> if (r < 0.62f && r > 1e-3f) o = Offset(x + (o.x - x) / r * 0.62f, z + (o.y - z) / r * 0.62f) }
+            o = town.push(o, 0.3f); val went = hypot(o.x - p.x, o.y - p.z); p.x = o.x; p.z = o.y
+            p.phase += went * 2.5f; p.stride += ((went / dt.coerceAtLeast(1e-3f) / RUN * 1.25f).coerceIn(0f, 1.1f) - p.stride) * (dt * 9f).coerceAtMost(1f)
+            p.yaw = near(p.yaw, if (d > 0.4f) atan2(dx, dz) else facing, 9f * dt)
+        } else { p.stride += (0f - p.stride) * (dt * 10f).coerceAtMost(1f); p.yaw = near(p.yaw, atan2(x - p.x, z - p.z) * 1f, 2.2f * dt) }
+        p.pose(dt, Act.NONE)
     }
     private fun crowd(o: Offset): Offset { var p = o; people.forEach { val d = hypot(p.x - it.x, p.y - it.z); if (d < 0.62f && d > 1e-3f) p = Offset(it.x + (p.x - it.x) / d * 0.62f, it.z + (p.y - it.z) / d * 0.62f) }; return p }
     private fun near(from: Float, to: Float, most: Float): Float { var d = (to - from) % Mesh.TAU; if (d > PI) d -= Mesh.TAU; if (d < -PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
@@ -162,7 +188,7 @@ internal class Street(val town: Ground) {
             "uRight" to floatArrayOf(view[0], view[4], view[8], far * aspect), "uUp" to floatArrayOf(view[1], view[5], view[9], far), "uFront" to floatArrayOf(f[0], f[1], f[2], 0f), "uLampPos" to pos, "uLampCol" to col)
         val pieces = buildList {
             me.x = x; me.z = z; me.yaw = facing; me.phase = phase; me.stride = stride; if (reach > 1.7f) addAll(pieces(me))
-            (people + strollers + sitters + listOfNotNull(cat)).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
+            (people + strollers + sitters + listOfNotNull(cat, mate)).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
             town.mills.forEach { m -> add(Piece(SAILS, M4.place(m[0], m[1], m[2], m[3], 1f, time * 0.5f), FloatArray(4), WHITE, WHITE, WHITE)) }
         }
         return Frame(u, pieces).also { fr -> if (glass > -50f) {
@@ -185,7 +211,7 @@ internal class Street(val town: Ground) {
             val n = (d / 0.8f).toInt().coerceIn(2, 60); for (i in 1 until n) { val q = i / n.toFloat(); val qx = eye[0] + (px - eye[0]) * q; val qz = eye[2] + (pz - eye[2]) * q; val qy = eye[1] + (py - eye[1]) * q; if (town.solids.any { it !== own && it.h > qy + 0.2f && it.h > 1.5f && it.holds(qx, qz, 0f) && !(own != null && it.holds(own.x, own.z, 0f)) }) return }
             add(Tag(id, sx, sy, d, ((most - d) / (most * 0.25f)).coerceIn(0f, 1f)))
         }
-        people.forEach { p -> if (p.figure != null) tag(p.id, p.x, if (p.pet) 1.35f else 2.12f * p.tall - (if (p.seated) 0.36f else 0f), p.z, if (p.figure.badge == "❗") 60f else 15f, null) }
+        (people + listOfNotNull(mate)).forEach { p -> if (p.figure != null) tag(p.id, p.x, if (p.pet) 1.35f else 2.12f * p.tall - (if (p.seated) 0.36f else 0f), p.z, if (p.figure.badge == "❗") 60f else 15f, null) }
         town.stands.forEach { s -> if (s.site.name.isNotBlank()) { val dx = if (s.open) 0f else sin(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val dz = if (s.open) 0f else cos(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val own = Solid(s.x, s.z, sizeOf(s.site.look)[0] / 2 + 0.2f, sizeOf(s.site.look)[1] / 2 + 0.2f, s.yaw, 0f); tag("@" + s.site.id, s.x + dx, if (town.indoors) s.h else if (s.open) 4f else 3.5f, s.z + dz, if (town.indoors) 12f else if (s.site.look.wide) 48f else 26f, if (s.open) null else own) } }
     }
 

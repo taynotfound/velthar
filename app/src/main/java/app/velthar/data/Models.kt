@@ -366,6 +366,7 @@ data class Profile(
     val lastLoginDay: Long = 0,
     val bondsAt: Long = 0,
     val paper: Paper? = null,
+    val partner: String = "",                          // the companion who travels with you (game/Partner.kt)
     val errand: Errand? = null, val errandsDone: Set<String> = emptySet(), val errandDay: Long = 0, val errandCount: Int = 0,
     val talks: List<Talk> = emptyList(),   // overheard conversations among companions (newest last)                 // meetings between companions are counted up to here
     val dailyAnswered: Long = 0,

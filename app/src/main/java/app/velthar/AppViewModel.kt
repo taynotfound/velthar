@@ -879,6 +879,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val p = app.velthar.game.Shop.buy(profile, item, tr("gekauft bei $from · ", "bought from $from · ") + dayLabel()) ?: return false
         updateProfile { p }; celebrate(app.velthar.ui.itemEmoji(item), tr("$item gehört jetzt dir", "$item is yours now"), Sfx.COIN); return true
     }
+    /** The companion walking beside you through villages and cities, if you asked one along. */
+    val partner: Character? get() = profile.partner.takeIf { it.isNotEmpty() }?.let { id -> lifeMates.firstOrNull { it.id == id } }
+    fun travelWith(id: String) {
+        val old = profile.partner
+        updateProfile { p -> p.copy(partner = id, characters = p.characters.map { if (it.id == old && old != id && it.scene.startsWith(tr("auf Reisen in", "travelling in"))) it.copy(scene = "") else it }) }
+        if (id.isNotEmpty()) sfx(Sfx.CHOICE)
+    }
+    /** What they said about a place, by place; one short line each, asked once a day. */
+    private val remarks = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    private var remarkDay = 0L; private var remarked = 0
+    private fun remarkKey(d: Destination, site: String?) = "${profile.partner}|${d.id}|$site|${today()}"
+    internal fun remarked(d: Destination, site: String?, line: String) { remarks[remarkKey(d, site)] = line; remarkDay = today() }
+    fun remarkAt(d: Destination, site: String?): String? = remarks[remarkKey(d, site)]?.takeIf { it.isNotEmpty() }
+    fun arriveTogether(d: Destination, site: String?) {
+        val c = partner ?: return
+        // Their day plan waits while they are out with you, and a chat knows where you two are.
+        val scene = tr("auf Reisen in ", "travelling in ") + d.name + (site?.let { d.nameOf(it) }?.let { " · $it" } ?: "")
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(scene = scene, sceneAt = System.currentTimeMillis()) else it }) }
+        val key = remarkKey(d, site); val day = today(); if (day != remarkDay) { remarkDay = day; remarked = 0; remarks.clear() }
+        if (key in remarks || remarked >= app.velthar.game.Partner.PER_DAY || !anyProviderReady) return
+        remarked++; remarks[key] = ""
+        viewModelScope.launch {
+            try {
+                val here = d.staysAt(System.currentTimeMillis()).filter { !it.asleep && (site == null || it.site == site) }.filter { it.who.talk }
+                val raw = stripReasoning(router(Role.HELPER, skipLocal = true).complete(app.velthar.game.Partner.system(c, profile.filters), listOf(ChatMessage("user", app.velthar.game.Partner.place(d, site, here))), "low", 160))
+                
+                app.velthar.game.Partner.parse(raw, c.name)?.let { remarks[key] = it }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { /* then they just walk along */ }
+        }
+    }
     /** Errands for people in villages and cities. The reply is what they say to it. */
     fun takeErrand(e: Errand) { app.velthar.game.Errands.take(profile, e, today())?.let { p -> updateProfile { p }; sfx(if (e.kind == Errand.BRING) Sfx.ITEM else Sfx.CHOICE) } }
     fun dropErrand() = updateProfile { app.velthar.game.Errands.giveUp(it) }
@@ -2338,13 +2369,18 @@ ${Prompts.contentRules(profile.filters)}
             else tr("*Ich bin in ${d.name}, $at, und spreche ${who.name} an.*", "*I'm in ${d.name}, $at, and walk up to ${who.name}.*")
         fun arrive(s: GameState) = s.copy(location = "${d.name} · $name", npcs = if (who == null) s.npcs else s.npcs - who.name + (who.name to who.brief + app.velthar.game.Errands.brief(profile.errand, who.id) + (if (helpedThisWeek(who.id)) "; der Spieler hat dieser Person gerade erst geholfen, sie ist ihm dankbar" else "") +
             (if (help && who.trouble.isNotEmpty()) "; der Spieler hat Hilfe bei »${who.trouble}« angeboten: Mach daraus ein richtiges Abenteuer mit Spuren, Hindernissen und einem Ende" else "")))
+        val mate = partner
+        // Whoever came along last time and isn't here now is not in the scene either.
+        fun Story.together(): Story { val was = tags.filter { it.startsWith(app.velthar.game.Partner.TAG) }.map { it.removePrefix(app.velthar.game.Partner.TAG) }
+            return copy(tags = tags.filterNot { it.startsWith(app.velthar.game.Partner.TAG) } + listOfNotNull(mate?.takeIf { it.id !in companionIds || it.id in was }?.let { app.velthar.game.Partner.TAG + it.id }),
+                companionIds = (companionIds - was.toSet() + listOfNotNull(mate?.id)).distinct()) }
         val old = visitOf(d)
         if (old != null) {
             // Already standing there: go on where you were instead of paying for the same step twice.
             if (isWaiting("story:${old.id}") || old.messages.lastOrNull { it.role == "user" }?.text == action) return old.id
             if (old.messages.none { it.role == "assistant" }) { retryStory(old.id); return old.id }
             if (!canSpend()) { spendMessage(); return old.id }
-            saveStory(old.copy(state = arrive(old.state)))
+            saveStory(old.copy(state = arrive(old.state)).together())
             storyAction(old.id, action)
             return old.id
         }
@@ -2352,7 +2388,7 @@ ${Prompts.contentRules(profile.filters)}
             hook = "BESUCH IN ${d.name}: Der Spieler läuft auf eigene Faust durch den Ort und spricht an, wen er will. Zwing ihm keinen großen Plot auf: Leute, Orte, Gerüchte und kleine Aufträge tragen die Szenen; " +
                 "aus einem Auftrag darf ein Abenteuer werden, wenn er ihn annimmt. Wechselt er den Ort oder den Gesprächspartner, beginnt dort eine neue Szene; der Ort merkt sich, was er getan hat.\nORTE: " +
                 d.plan.places.joinToString("; ") { p -> p.atPrompt + d.notesAt(p.id).takeIf { d.villageId == null && it.isNotEmpty() }?.joinToString(" ", " (", ")") { it.text }.orEmpty() })
-        createStory(s)
+        createStory(s.together())
         storyAction(s.id, action, charge = false)
         return s.id
     }

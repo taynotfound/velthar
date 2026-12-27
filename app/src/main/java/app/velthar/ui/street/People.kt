@@ -24,9 +24,10 @@ private val FEMALE = Regex("👩|👵|👧|👸|\\bfrau|\\bwoman|\\bfemale|weibl
 private val MALE = Regex("👨|👴|👦|🤴|\\bmann\\b|\\bman\\b|\\bmale\\b|männlich|\\bjunge\\b|\\bboy\\b|\\bherr\\b|\\bhe\\b|\\ber\\b|\\bhis\\b|bruder|\\bbrother|\\bvater|\\bfather|könig\\b|\\bking\\b")
 
 /** Which body suits [words]: a job, a face, a description, German or English. [h] decides where they leave it open. */
-internal fun folkOf(words: String, h: Int, world: String): Folk {
+internal fun folkOf(words: String, h: Int, world: String, more: String = ""): Folk {
     val s = words.lowercase(); fun has(r: String) = Regex(r).containsMatchIn(s)
-    val her = FEMALE.find(s)?.range?.first; val him = MALE.find(s)?.range?.first
+    val said = s.takeIf { FEMALE.containsMatchIn(it) || MALE.containsMatchIn(it) } ?: more.lowercase()
+    val her = FEMALE.find(said)?.range?.first; val him = MALE.find(said)?.range?.first
     val f = if (her != null && (him == null || her < him)) true else if (him != null) false else h % 2 == 0; val city = world == "neonia"
     return when {
         has("👧|👦|🧒|\\b(ein|kleines) kind\\b|\\bchild\\b|kleines mädchen|kleiner junge|little (girl|boy)") -> Folk.CHILD
@@ -46,7 +47,7 @@ internal fun folkOf(words: String, h: Int, world: String): Folk {
 internal fun folkOf(f: Figure?, h: Int, world: String): Folk {
     val c = f?.character
     if (f == null) return if (world == "neonia") listOf(Folk.CITY_MAN, Folk.CITY_WOMAN)[h % 2] else listOf(Folk.WOMAN, Folk.MAN, Folk.FARMER, Folk.COOK, Folk.CHILD, Folk.ELDER, Folk.RANGER, Folk.SMITH, Folk.GRANNY, Folk.NOBLE)[h % 10]
-    return folkOf(if (c != null) dressWords(c) else f.face + " " + f.about.substringBefore(", "), h, world)
+    return folkOf(if (c != null) dressWords(c) else f.face + " " + f.about.substringBefore(", "), h, world, c?.let(::aboutWords).orEmpty())
 }
 
 /**

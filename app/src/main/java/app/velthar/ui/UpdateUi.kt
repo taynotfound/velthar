@@ -16,7 +16,6 @@ import app.velthar.data.tr
 /** Settings: installed version, "look for updates", and – when there is one – what's new and an update button. */
 @Composable
 fun UpdateSection(vm: AppViewModel) {
-    SectionTitle(tr("App-Update", "App update"))
     Text(tr("Installiert: Version ${vm.appVersion}", "Installed: version ${vm.appVersion}"), style = MaterialTheme.typography.bodyMedium)
     val r = vm.update
     if (r != null) Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), shape = MaterialTheme.shapes.large,

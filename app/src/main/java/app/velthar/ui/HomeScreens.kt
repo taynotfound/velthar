@@ -97,7 +97,7 @@ fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -
         Column(Modifier.padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             Spacer(Modifier.height(Gap.xs))
             // Only what needs attention right now.
-            if (!vm.anyProviderReady) NoticeRow(Icons.Default.Bolt, tr("KI einrichten", "Set up AI"), tr("Kostenlos mit OpenRouter oder direkt auf dem Handy.", "Free with OpenRouter or right on the phone."), cs.error) { go(Screen.Settings) }
+            if (!vm.anyProviderReady) NoticeRow(Icons.Default.Bolt, tr("KI einrichten", "Set up AI"), tr("Kostenlos mit OpenRouter oder direkt auf dem Handy.", "Free with OpenRouter or right on the phone."), cs.error) { vm.settingsAt = "ai"; go(Screen.Settings) }
             vm.downloads.firstOrNull()?.let { d -> DownloadCard(vm, d) }
             UpdateBanner(vm)
             // Today's gift from a companion: a small surprise that says "someone thought of you".

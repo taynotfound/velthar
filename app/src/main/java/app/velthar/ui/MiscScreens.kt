@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -208,14 +209,55 @@ fun WorldsScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit) {
 // ------------------------------------------------------------------ settings
 
 @OptIn(ExperimentalLayoutApi::class)
+/** The rooms of the settings. [key]: what a hint elsewhere names to lead straight there. */
+private enum class SetPage(val key: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, private val de: String, private val en: String) {
+    LOOK("look", Icons.Default.Palette, "Sprache und Aussehen", "Language and appearance"), SOUND("sound", Icons.Default.MusicNote, "Klang", "Sound"), AI("ai", Icons.Default.Bolt, "KI-Anbieter", "AI providers"),
+    FILTER("filter", Icons.Default.Tune, "Filter", "Filters"), NOTES("notes", Icons.Default.Notifications, "Benachrichtigungen", "Notifications"), SAFE("safe", Icons.Default.Lock, "Sicherung und Code", "Backup and code"), UPDATE("update", Icons.Default.SystemUpdate, "Updates", "Updates");
+    val title get() = tr(de, en)
+}
+
+/** What is set there right now, so that you often need not open it. */
+private fun state(p: SetPage, vm: AppViewModel): String { val s = vm.data.settings; val f = vm.profile.filters
+    return when (p) {
+        SetPage.LOOK -> (if (Lang.en) "English" else "Deutsch") + " · " + when (s.themeMode) { "light" -> tr("Hell", "Light"); "dark" -> tr("Dunkel", "Dark"); else -> tr("wie das Handy", "same as the phone") }
+        SetPage.SOUND -> (if (s.music) tr("Musik an", "Music on") else tr("Musik aus", "Music off")) + " · " + if (s.autoRead) tr("liest vor", "reads aloud") else tr("Stimmen und Geräusche", "voices and effects")
+        SetPage.AI -> if (vm.anyProviderReady) tr("Bereit", "Ready") + " · " + app.velthar.ai.ProviderDefs.byId(vm.providerOrder.first()).label else tr("Noch nicht eingerichtet", "Not set up yet")
+        SetPage.FILTER -> "FSK ${f.fsk} · " + when (f.romance) { 0 -> tr("keine Romantik", "no romance"); 1 -> "Flirt"; else -> tr("Romantik", "Romance") }
+        SetPage.NOTES -> tr("Wer dich wann anschreiben darf", "Who may write to you, and when")
+        SetPage.SAFE -> if (s.pinHash != null) tr("Mit Code gesichert", "Protected with a code") else tr("Kein Code gesetzt", "No code set")
+        SetPage.UPDATE -> vm.update?.let { tr("Neu: Version ${it.version}", "New: version ${it.version}") } ?: "Version ${vm.appVersion}" } }
+
 @Composable
 fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
+    // Led here by a hint: back goes to where the hint was.
+    val led = remember { vm.settingsAt?.let { k -> SetPage.entries.firstOrNull { it.key == k } }.also { vm.settingsAt = null } }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(led) }
+    val up = { if (page == null || page == led) back() else page = null }
+    androidx.activity.compose.BackHandler(page != null) { up() }
+    val at = page
+    Scaffolded(at?.title ?: "System", up) { pad -> key(at) {
+        Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+            if (at == null) SetPage.entries.forEach { p -> SetDoor(p.icon, p.title, state(p, vm), alert = p == SetPage.AI && !vm.anyProviderReady || p == SetPage.UPDATE && vm.update != null) { page = p } }
+            else SettingsPage(vm, at)
+            Spacer(Modifier.height(40.dp))
+        } }
+    }
+}
+
+@Composable
+private fun SetDoor(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, state: String, alert: Boolean, onOpen: () -> Unit) { val cs = MaterialTheme.colorScheme
+    Surface(onOpen, Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Row(Modifier.heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(24.dp), tint = cs.primary); Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(state, style = MaterialTheme.typography.bodySmall, color = if (alert) cs.error else cs.onSurfaceVariant) }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant) } } }
+
+@Composable
+private fun SettingsPage(vm: AppViewModel, page: SetPage) {
     val s = vm.data.settings
     val f = vm.profile.filters
     fun filt(t: (app.velthar.data.Filters) -> app.velthar.data.Filters) = vm.updateProfile { it.copy(filters = t(it.filters)) }
-    var pin by remember { mutableStateOf("") }
-    Scaffolded("System", back) { pad ->
-        Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+    when (page) {
+        SetPage.LOOK -> {
             SectionTitle(tr("Sprache", "Language"))
             ChoiceGroup(listOf(false to "Deutsch", true to "English"), Lang.en, { vm.setLanguage(it) })
             SectionTitle(tr("Aussehen", "Appearance"))
@@ -223,34 +265,18 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SwitchRow(tr("Farben vom Hintergrundbild (Material You)", "Colours from the wallpaper (Material You)"), s.dynamicColor) { v -> vm.updateSettings { it.copy(dynamicColor = v) } }
             Text(tr("Textgröße", "Text size"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
             ChoiceGroup(listOf(0.9f to "A−", 1f to "A", 1.15f to "A+", 1.3f to "A++"), s.textScale, { v -> vm.updateSettings { it.copy(textScale = v) } })
-            SectionTitle(tr("Neu anfangen", "Start over"))
-            var resetAll by remember { mutableStateOf(false) }
-            Text(tr("Alle Chats und Storys auf Anfang – zum Testen oder für einen frischen Start. Einzelne Chats und Storys setzt du über ihr ⋮-Menü zurück.",
-                "Every chat and story back to the start – for testing or a fresh start. Single chats and stories reset from their ⋮ menu."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton({ resetAll = true }, Modifier.padding(top = 6.dp)) { Text(tr("Alles auf Anfang …", "Everything back to the start …"), color = MaterialTheme.colorScheme.error) }
-            if (resetAll) ResetAllDialog(vm) { resetAll = false }
-            SectionTitle(tr("Sicherung", "Backup"))
-            val saveLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { vm.exportBackup(it) } }
-            val loadLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackup(it) } }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton({ saveLauncher.launch("velthar-sicherung-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())}.json") }, shapes = ButtonDefaults.shapes()) { Text(tr("💾 Sichern", "💾 Back up")) }
-                OutlinedButton({ loadLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, shapes = ButtonDefaults.shapes()) { Text(tr("📦 Wiederherstellen", "📦 Restore")) }
-            }
-            Text(tr("Alle Spielstände, Chats und Storys in einer Datei – für ein neues Handy. API-Schlüssel und PIN werden nicht gesichert, Bilder auch nicht.",
-                "All saves, chats and stories in one file – for a new phone. API keys and PIN are not included, nor are pictures."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionTitle(tr("Ansicht", "View"))
             SwitchRow(tr("Klassische Leiste unten (Zuhause · Stadt · Begleiter · Storys) statt nur der Stadt", "Classic bar at the bottom (Home · Town · Companions · Stories) instead of the town only"), s.tabBar) { v ->
                 vm.updateSettings { it.copy(tabBar = v) }
             }
-            SectionTitle(tr("Klang", "Sound"))
+        }
+        SetPage.SOUND -> {
             SwitchRow(tr("Hintergrundmusik, die zur Szene passt", "Background music that fits the scene"), s.music) { v ->
                 vm.updateSettings { it.copy(music = v) }
                 // Switching it on plays right away, so you hear that it works.
                 if (v) vm.scoreScene("menu", vm.menuMood()) else app.velthar.ai.Music.stopAll()
             }
-            if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), (s.musicVolume * 10).toInt(), 0, 10) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
+            if (s.music) LabeledSlider(tr("Lautstärke", "Volume"), kotlin.math.round(s.musicVolume * 10).toInt(), 0, 10, tr("aus", "off") to tr("laut", "loud")) { v -> vm.updateSettings { it.copy(musicVolume = v / 10f) }; app.velthar.ai.Music.setVolume(v / 10f) }
             SwitchRow(tr("Soundeffekte (Senden, Antworten, Münzen … und Geräusche in der 3D-Stadt)", "Sound effects (send, replies, coins … and what you hear in the 3D town)"), s.sfx) { v ->
                 vm.updateSettings { it.copy(sfx = v) }; if (v) vm.sfx(app.velthar.ai.Sfx.WARMER)
             }
@@ -275,6 +301,8 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             Text(tr("Die Musik entsteht live auf dem Handy – offline, ohne Download. Sie wechselt mit der Stimmung: Taverne, Wald, Nacht, Gefahr, Kampf, Trauer, Romantik, Lagerfeuer …",
                 "The music is generated live on the phone – offline, no download. It follows the mood: tavern, forest, night, danger, battle, sorrow, romance, campfire …"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SetPage.AI -> {
             ProvidersSection(vm)
             SectionTitle(tr("Antworten", "Replies"))
             Text(tr("Antworttiefe (nur Claude)", "Reply depth (Claude only)"), style = MaterialTheme.typography.labelMedium)
@@ -282,35 +310,53 @@ fun SettingsScreen(vm: AppViewModel, back: () -> Unit) {
             SwitchRow(tr("Multi-KI-Pipeline (Drehbuch → Autor → Stil/Abgleich, 3 Aufrufe)", "Multi-AI pipeline (script → author → style/review, 3 calls)"), s.pipeline) { v -> vm.updateSettings { it.copy(pipeline = v) } }
             SwitchRow(tr("Datensparmodus (kürzere Antworten)", "Data saver (shorter replies)"), s.dataSaver) { v -> vm.updateSettings { it.copy(dataSaver = v) } }
 
-            SectionTitle("Filter")
+        }
+        SetPage.FILTER -> {
             Text(tr("Altersfreigabe", "Age rating"), style = MaterialTheme.typography.labelMedium)
             ChoiceGroup(listOf(12, 16, 18).map { it to "FSK $it" }, f.fsk, { a -> filt { it.copy(fsk = a) } })
             FskHint()
-            Text(tr("Romantik", "Romance"), style = MaterialTheme.typography.labelMedium)
+            Text(tr("Romantik", "Romance"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelMedium)
             ChoiceGroup(listOf(0 to tr("Keine", "None"), 1 to "Flirt", 2 to tr("Romantik", "Romance")), f.romance, { i -> filt { it.copy(romance = i) } })
-            Text(tr("Romantik blendet bei Intimität ab (Fade-to-black).", "Romance fades to black at intimate moments."), style = MaterialTheme.typography.labelSmall)
-            LabeledSlider(tr("Gewalt (0 keine – 3 drastisch)", "Violence (0 none – 3 graphic)"), f.violence, 0, 3) { v -> filt { it.copy(violence = v) } }
+            Text(tr("Romantik blendet bei Intimität ab (Fade-to-black).", "Romance fades to black at intimate moments."), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LabeledSlider(tr("Gewalt", "Violence"), f.violence, 0, 3, tr("keine", "none") to tr("drastisch", "graphic")) { v -> filt { it.copy(violence = v) } }
             SwitchRow(tr("Blut", "Blood"), f.blood) { v -> filt { it.copy(blood = v) } }
             SwitchRow(tr("Organe / Gore", "Organs / gore"), f.gore) { v -> filt { it.copy(gore = v) } }
             SwitchRow(tr("Beleidigungen", "Insults"), f.insults) { v -> filt { it.copy(insults = v) } }
             TriggerEditor(vm)
             SwitchRow(tr("Selbstgeschriebene Antworten", "Write your own replies"), f.freeText) { v -> filt { it.copy(freeText = v) } }
             SwitchRow(tr("Crossover zwischen Welten", "Crossover between worlds"), f.crossover) { v -> filt { it.copy(crossover = v) } }
-            LabeledSlider(tr("Zeitfenster der Weltgeschichte (Jahre)", "World history time window (years)"), f.timeWindowYears, 50, 150) { v -> filt { it.copy(timeWindowYears = v) } }
+            LabeledSlider(tr("Zeitfenster der Weltgeschichte (Jahre)", "World history time window (years)"), f.timeWindowYears, 50, 150, tr("50 Jahre", "50 years") to tr("150 Jahre", "150 years")) { v -> filt { it.copy(timeWindowYears = v) } }
 
-            SectionTitle(tr("Benachrichtigungen", "Notifications"))
-            NotificationSettings(vm)
-
-            UpdateSection(vm)
-
+        }
+        SetPage.NOTES -> NotificationSettings(vm)
+        SetPage.SAFE -> {
+            var pin by remember { mutableStateOf("") }
+            SectionTitle(tr("Sicherung", "Backup"))
+            val saveLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { vm.exportBackup(it) } }
+            val loadLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackup(it) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton({ saveLauncher.launch("velthar-sicherung-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())}.json") }, shapes = ButtonDefaults.shapes()) { Text(tr("💾 Sichern", "💾 Back up")) }
+                OutlinedButton({ loadLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, shapes = ButtonDefaults.shapes()) { Text(tr("📦 Wiederherstellen", "📦 Restore")) }
+            }
+            Text(tr("Alle Spielstände, Chats und Storys in einer Datei – für ein neues Handy. API-Schlüssel und PIN werden nicht gesichert, Bilder auch nicht.",
+                "All saves, chats and stories in one file – for a new phone. API keys and PIN are not included, nor are pictures."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionTitle(tr("Privatsphäre", "Privacy"))
             Text(if (s.pinHash != null) tr("Startbildschirm ist mit Code gesichert.", "Start screen is protected with a code.") else tr("Kein Code gesetzt.", "No code set."), style = MaterialTheme.typography.bodySmall)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(pin, { pin = it.filter(Char::isDigit) }, Modifier.weight(1f), placeholder = { Text(tr("Neuer Code (min. 4)", "New code (min. 4)")) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                TextButton({ vm.setPin(pin); pin = "" }, enabled = pin.length >= 4) { Text(tr("Setzen", "Set")) }
-                TextButton({ vm.setPin(null) }) { Text(tr("Entfernen", "Remove")) }
+            OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(12) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(tr("Neuer Code", "New code")) }, supportingText = { Text(tr("Mindestens 4 Ziffern", "At least 4 digits")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton({ vm.setPin(pin); pin = "" }, enabled = pin.length >= 4) { Text(if (s.pinHash != null) tr("Code ändern", "Change code") else tr("Code setzen", "Set code")) }
+                if (s.pinHash != null) TextButton({ vm.setPin(null) }) { Text(tr("Entfernen", "Remove")) }
             }
-            Spacer(Modifier.height(40.dp))
+            SectionTitle(tr("Neu anfangen", "Start over"))
+            var resetAll by remember { mutableStateOf(false) }
+            Text(tr("Alle Chats und Storys auf Anfang – zum Testen oder für einen frischen Start. Einzelne Chats und Storys setzt du über ihr ⋮-Menü zurück.",
+                "Every chat and story back to the start – for testing or a fresh start. Single chats and stories reset from their ⋮ menu."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton({ resetAll = true }, Modifier.padding(top = 6.dp)) { Text(tr("Alles auf Anfang …", "Everything back to the start …"), color = MaterialTheme.colorScheme.error) }
+            if (resetAll) ResetAllDialog(vm) { resetAll = false }
         }
+        SetPage.UPDATE -> UpdateSection(vm)
     }
 }

@@ -1048,6 +1048,18 @@ open class ScreenshotTest {
         vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(id, listOf(app.velthar.data.ChatMessage("user", "Was machst du, wenn es schneit?", time = then), app.velthar.data.ChatMessage("assistant", "*lacht leise* Dann stelle ich eine zweite Tasse hin. Nur für den Fall, dass jemand vorbeikommt.", time = then + 1),
             app.velthar.data.ChatMessage("user", "Bis morgen!", time = late), app.velthar.data.ChatMessage("assistant", "Schlaf gut. Ich lasse ein Licht an.", time = late + 1))))) } }
     @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h1700dp-night-xhdpi") fun hunchOnThePage() = screen("21j_hunch_page", { vm -> PlayScreen(vm, "s2") {} }) { vm -> suspicious(vm, false) }
+    @Test fun allSettings() = screen("26c_settings", { vm -> SettingsScreen(vm) {} }) { vm -> settle(vm, "velthar") }
+    private fun setPage(key: String, name: String) = screen(name, { vm -> androidx.compose.runtime.remember { vm.settingsAt = key; key }; SettingsScreen(vm) {} }) { vm -> settle(vm, "velthar") }
+    @Test fun setLook() = setPage("look", "26e_set_look")
+    @Test fun setSound() = setPage("sound", "26f_set_sound")
+    @Test fun setAi() = setPage("ai", "26g_set_ai")
+    @Test fun setFilter() = setPage("filter", "26h_set_filter")
+    @Test fun setNotes() = setPage("notes", "26i_set_notes")
+    @Test fun setSafe() = setPage("safe", "26j_set_safe")
+    @Test fun setUpdate() = setPage("update", "26k_set_update")
+    @Test fun aNewSaveGetsNoOldReplies() { val vm = vm(); settle(vm, "velthar"); val id = vm.profile.characters.first { !it.isPlayer }.id; vm.sendToCompanion(id, "Bist du da?"); assertEquals(true, vm.isWaiting(id))
+        vm.addProfile("Neu"); assertEquals(false, vm.isWaiting(id)); org.robolectric.shadows.ShadowLooper.idleMainLooper(); assertEquals(0, vm.chatFor(id).messages.size) }
+    @Test fun theLibrary() = screen("26d_library", { vm -> LibraryScreen(vm) {} }) { vm -> settle(vm, "velthar") }
     @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { aroundTheFire(it) }
 
     private fun lived(vm: AppViewModel, drafts: Boolean, listening: Boolean = false) { settle(vm, "velthar"); val who = vm.profile.characters.first { !it.isPlayer && it.canDm }; val d = java.time.LocalDate.of(2026, 11, 28).toEpochDay()

@@ -3,6 +3,8 @@ package app.velthar.ui
 import app.velthar.data.tr
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -134,7 +136,7 @@ fun SectionTitle(t: String) = Row(Modifier.fillMaxWidth().padding(top = Gap.xl, 
 }
 
 @Composable
-fun LabeledSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+fun LabeledSlider(label: String, value: Int, min: Int, max: Int, between: Pair<String, String>? = null, onChange: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -148,10 +150,9 @@ fun LabeledSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int)
             value = value.toFloat(), onValueChange = { onChange(kotlin.math.round(it).toInt()) },
             valueRange = min.toFloat()..max.toFloat(),
         )
-        // What the two ends mean: "Abweisend ↔ Liebevoll" → Abweisend … Liebevoll; a single word → none … very.
+        // What the two ends mean: "Abweisend ↔ Liebevoll" → Abweisend … Liebevoll; a single word → none … very. [between] says it outright.
         val ends = label.split("↔").map { it.substringBefore('(').trim() }
-        val (left, right) = if (ends.size == 2) ends[0] to ends[1]
-            else tr("gar nicht", "not at all") to tr("sehr ${label.substringBefore('(').trim().lowercase()}", "very ${label.substringBefore('(').trim().lowercase()}")
+        val (left, right) = between ?: if (ends.size == 2) ends[0] to ends[1] else tr("gar nicht", "not at all") to tr("sehr", "very")
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Text(left, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (min < 0) Text(tr("neutral", "neutral"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -163,10 +164,11 @@ fun LabeledSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int)
 
 @Composable
 fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    // The whole line switches, not only the little thumb.
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).toggleable(checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 52.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = Gap.m), style = MaterialTheme.typography.bodyMedium)
         Switch(
-            checked, onChange,
+            checked, null,
             thumbContent = if (checked) { { Icon(Icons.Default.Check, null, Modifier.size(SwitchDefaults.IconSize)) } } else null,
         )
     }

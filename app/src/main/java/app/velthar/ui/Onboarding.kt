@@ -218,7 +218,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         }
         var more by remember { mutableStateOf(false) }
         TextButton({ more = !more }) { Text(if (more) tr("Weniger anzeigen", "Show less") else tr("Andere Anbieter (Gemini, Groq, Claude, eigener Server)", "Other providers (Gemini, Groq, Claude, own server)")) }
-        AnimatedVisibility(more) { Column { ProvidersSection(vm) } }
+        AnimatedVisibility(more) { Column { SectionTitle(tr("KI-Anbieter", "AI providers")); ProvidersSection(vm) } }
         Text(tr("Fällt ein Anbieter aus oder ist sein Gratis-Limit voll, springt automatisch der nächste ein. Du kannst das auch später unter System einrichten.", "If a provider fails or its free limit is used up, the next one steps in automatically. You can also set this up later under System."),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -272,7 +272,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
         FskHint()
         Text(tr("Romantik", "Romance"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         ChoiceGroup(listOf(0 to tr("Keine", "None"), 1 to "Flirt", 2 to tr("Romantik", "Romance")), f.romance, { i -> filt { it.copy(romance = i) } })
-        LabeledSlider(tr("Gewalt (0 keine – 3 drastisch)", "Violence (0 none – 3 graphic)"), f.violence, 0, 3) { v -> filt { it.copy(violence = v) } }
+        LabeledSlider(tr("Gewalt", "Violence"), f.violence, 0, 3, tr("keine", "none") to tr("drastisch", "graphic")) { v -> filt { it.copy(violence = v) } }
         TriggerEditor(vm)
     }
 

@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 /** Setup for all AI providers: enable, order (= fallback priority), keys, models, on-device models. */
 @Composable
 fun ProvidersSection(vm: AppViewModel) {
-    SectionTitle(tr("KI-Anbieter", "AI providers"))
     Text(tr("Reihenfolge = Priorität. Ist ein Anbieter nicht erreichbar oder sein Gratis-Limit voll, antwortet automatisch der nächste.", "Order = priority. If a provider is unreachable or its free limit is used up, the next one answers automatically."), style = MaterialTheme.typography.bodySmall)
     SwitchRow(tr("Automatisch auf nächsten Anbieter ausweichen", "Automatically fall back to the next provider"), vm.data.settings.fallback) { v -> vm.updateSettings { it.copy(fallback = v) } }
     val order = vm.providerOrder

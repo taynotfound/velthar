@@ -189,9 +189,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // A reply still running or queued would land in the other save (chats for characters it doesn't have).
     private fun dropAiWork() { aiQueue.clear(); waitingFor = emptyList(); cancelAi() }
+    /** The page the settings open at when a hint leads there, read once. */
+    var settingsAt: String? = null
     fun switchProfile(id: String) { if (id != data.activeProfileId) dropAiWork(); commit(data.copy(activeProfileId = id)); dailyLogin() }
     fun addProfile(name: String) {
         val p = Profile(name = name.ifBlank { tr("Spielstand", "Save") + " ${data.profiles.size + 1}" })
+        dropAiWork()   // what is being written belongs to the save you are leaving
         commit(data.copy(profiles = data.profiles + p, activeProfileId = p.id))
     }
     fun deleteProfile(id: String) {
@@ -1590,7 +1593,7 @@ ${Prompts.contentRules(profile.filters)}
             } ?: throw IllegalStateException()
             val b = Json { ignoreUnknownKeys = true }.decodeFromString(AppData.serializer(), text)
             if (b.profiles.isEmpty()) throw IllegalStateException()
-            val keep = data.settings
+            val keep = data.settings; dropAiWork()
             commit(b.copy(settings = b.settings.copy(apiKey = keep.apiKey, pinHash = keep.pinHash, deviceId = keep.deviceId,
                 mpHandle = keep.mpHandle, mpName = keep.mpName, mpToken = keep.mpToken,
                 providers = b.settings.providers.mapValues { (k, v) -> v.copy(apiKey = keep.providers[k]?.apiKey.orEmpty()) } + keep.providers.filterKeys { it !in b.settings.providers })))

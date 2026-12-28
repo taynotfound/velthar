@@ -308,7 +308,7 @@ internal class StreetRenderer(private val seen: (Boolean) -> Unit = {}, private 
             try { val from = System.nanoTime(); do todo.removeFirst()() while (todo.isNotEmpty() && System.nanoTime() - from < 10_000_000L) } catch (e: Exception) { gone(e) }
             progress = 1f - (todo.size + 6f) / whole0; return }
         if (t == null || f == null) return
-        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = upload(t.mesh); shapes[4] = upload(if (t.indoors) t.sprites else t.sprites + Climate.drops); shown = t; last = 0L; if (!ready) { progress = 1f - 4f / whole0; return } }
+        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = place(t.mesh); shapes[4] = upload(if (t.indoors) t.sprites else t.sprites + Climate.drops); shown = t; last = 0L; if (!ready) { progress = 1f - 4f / whole0; return } }
         if (!ready) { val from = System.nanoTime(); f.pieces.filter { shapes[it.mesh] == null }.forEach { if (System.nanoTime() - from < 12_000_000L) shape(it.mesh) else return } }
         f.uniforms["uStyle"]!![0].let { if (it != style) { val was = style; style = it; if (hdr && (it > 2.5f) != (was > 2.5f)) size() } }
         watch(); val rich = hdr && whole != null; val solid = programs["town"]!!
@@ -359,6 +359,13 @@ internal class StreetRenderer(private val seen: (Boolean) -> Unit = {}, private 
     private fun set(p: Program, name: String, v: FloatArray) {
         val at = p.at.getOrPut(name) { GLES30.glGetUniformLocation(p.id, name) }; if (at < 0) return
         when { name == "uBone" -> GLES30.glUniform4fv(at, Figures.BONES * 3, v, 0); name == "uLampPos" -> GLES30.glUniform4fv(at, Shaders.LAMPS, v, 0); name == "uLampCol" -> GLES30.glUniform3fv(at, Shaders.LAMPS, v, 0); v.size == 16 -> GLES30.glUniformMatrix4fv(at, 1, false, v, 0); v.size == 4 -> GLES30.glUniform4fv(at, 1, v, 0); v.size == 3 -> GLES30.glUniform3fv(at, 1, v, 0); else -> GLES30.glUniform1f(at, v[0]) }
+    }
+    /** The town itself, packed. */
+    private fun place(a: FloatArray): Shape {
+        val v = IntArray(1); val b = IntArray(1); GLES30.glGenVertexArrays(1, v, 0); GLES30.glGenBuffers(1, b, 0); GLES30.glBindVertexArray(v[0]); GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0])
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, a.size / Mesh.STRIDE * Packed.BYTES, Packed.of(a), GLES30.GL_STATIC_DRAW); repeat(5) { GLES30.glEnableVertexAttribArray(it) }; val s = Packed.BYTES
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, s, 0); GLES30.glVertexAttribPointer(1, 4, GLES30.GL_INT_2_10_10_10_REV, true, s, 12); GLES30.glVertexAttribPointer(2, 3, GLES30.GL_UNSIGNED_BYTE, true, s, 16); GLES30.glVertexAttribPointer(3, 2, GLES30.GL_FLOAT, false, s, 20); GLES30.glVertexAttribPointer(4, 1, GLES30.GL_UNSIGNED_BYTE, false, s, 19)
+        GLES30.glBindVertexArray(0); return Shape(v[0], b[0], a.size / Mesh.STRIDE)
     }
     private fun upload(a: FloatArray, order: ShortArray? = null): Shape {
         val v = IntArray(1); val b = IntArray(1); GLES30.glGenVertexArrays(1, v, 0); GLES30.glGenBuffers(1, b, 0); GLES30.glBindVertexArray(v[0]); GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0])

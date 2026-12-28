@@ -34,6 +34,8 @@ class Mesh {
     var size = 0; private set
     val vertices get() = size / STRIDE
     fun trimmed(): FloatArray = data.copyOf(size)
+    /** Everything sorted into [Tiles]; what was collected is let go, for a town is large and a phone is not. */
+    fun tiled(): Pair<FloatArray, List<Tile>> = Tiles.of(data, size).also { data = FloatArray(0); size = 0 }
 
     // Where the next piece goes: moved, turned about the vertical axis, scaled.
     private var ox = 0f; private var oy = 0f; private var oz = 0f; private var co = 1f; private var si = 0f; private var sc = 1f
@@ -52,7 +54,7 @@ class Mesh {
 
     private fun put(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, c: Color, u: Float, v: Float, mat0: Float) {
         val mat = if (mat0 == Mat.PLAIN) known(c) else mat0
-        if (size + STRIDE > data.size) data = data.copyOf(data.size * 2)
+        if (size + STRIDE > data.size) data = data.copyOf(maxOf(1 shl 16, if (data.size < (1 shl 21)) data.size * 2 else data.size + data.size / 3))
         val d = data; var i = size
         d[i++] = ox + (co * x + si * z) * sc; d[i++] = oy + y * sc; d[i++] = oz + (-si * x + co * z) * sc
         d[i++] = co * nx + si * nz; d[i++] = ny; d[i++] = -si * nx + co * nz

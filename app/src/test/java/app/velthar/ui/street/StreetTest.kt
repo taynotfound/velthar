@@ -19,7 +19,9 @@ import java.nio.ByteOrder
 
 private fun arr(a: FloatArray) = a.joinToString(",", "[", "]")
 private fun frameJson(name: String, town: String, sprites: String, aspect: Float, f: Frame) = "{\"name\":\"$name\",\"town\":\"$town\",\"sprites\":\"$sprites\",\"aspect\":$aspect,\"u\":{" + f.uniforms.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "},\"p\":[" + f.pieces.withIndex().joinToString(",") { (n, it) -> "{\"m\":${it.mesh},\"model\":${arr(it.model)},\"anim\":${arr(it.anim)},\"cloth\":${arr(it.cloth)},\"hair\":${arr(it.hair)},\"skin\":${arr(it.skin)},\"pose\":${arr(it.pose)}${it.bones?.takeIf { b -> n == 0 || f.pieces[n - 1].bones !== b }?.let { b -> ",\"bones\":" + arr(b) }.orEmpty()}}" } + "]" + (f.mirror?.let { m -> ",\"mirror\":{" + m.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "}" } ?: "") + "}"
-private fun bin(dir: File, name: String, a: FloatArray) = File(dir, name).writeBytes(ByteBuffer.allocate(a.size * 4).order(ByteOrder.LITTLE_ENDIAN).also { b -> a.forEach { b.putFloat(it) } }.array())
+/** Towns are written the way the phone gives them to its graphics chip. */
+private val TOWN = Regex("(town|room)\\d+\\.bin|.*\\.town\\.bin")
+private fun bin(dir: File, name: String, a: FloatArray) = File(dir, name).writeBytes(if (TOWN.matches(name)) Packed.of(a).let { b -> ByteArray(b.remaining()).also { b.get(it) } } else ByteBuffer.allocate(a.size * 4).order(ByteOrder.LITTLE_ENDIAN).also { b -> a.forEach { b.putFloat(it) } }.array())
 /** One picture with its own town, for a browser to draw. */
 internal fun writeFrame(dir: File, name: String, town: Ground, f: Frame, aspect: Float) { dir.mkdirs(); bin(dir, "$name.town.bin", town.mesh); bin(dir, "$name.sprites.bin", if (town.indoors) town.sprites else town.sprites + Climate.drops); File(dir, "$name.frame.json").writeText(frameJson(name, "$name.town", "$name.sprites", aspect, f)) }
 
@@ -31,6 +33,10 @@ class StreetTest {
         val g = s.town.stand("gate")!!; s.enter(Offset(g.x, g.z - 5f), 0f)
         s.populate(stays.filter { !it.asleep }.groupBy { it.site }.flatMap { it.value.take(4) }.map { Figure(it.who.id, it.who.name, it.site, Figure.Kind.FOLK) }); return s
     }
+
+    @Test fun packedTownsKeepTheirLooks() { val m = street(2).town.mesh; val b = Packed.of(m); assertEquals(m.size / Mesh.STRIDE * Packed.BYTES, b.remaining()); fun dir(v: Int, s: Int) = ((v shl (22 - s)) shr 22) / 511f
+        for (i in 0 until m.size / Mesh.STRIDE step 97) { val o = i * Mesh.STRIDE; val p = i * Packed.BYTES; val d = b.getInt(p + 12); for (k in 0..2) { assertEquals(m[o + k], b.getFloat(p + 4 * k), 0f); assertEquals(m[o + 3 + k], dir(d, 10 * k), 0.002f); assertEquals(m[o + 6 + k], (b.get(p + 16 + k).toInt() and 255) / 255f, 0.003f) }
+            assertEquals("a material is a whole number", m[o + 11], (b.get(p + 19).toInt() and 255).toFloat(), 0f); assertEquals(m[o + 9], b.getFloat(p + 20), 0f); assertEquals(m[o + 10], b.getFloat(p + 24), 0f) } }
 
     @Test fun everyTownIsWhole() = places.indices.forEach { i ->
         val s = street(i); val t = s.town; val m = t.mesh

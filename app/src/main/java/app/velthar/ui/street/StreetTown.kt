@@ -145,7 +145,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
                 if (free(o, 0.6f) && ways.all { toWay(o, it) > 2.6f } && posts.none { dist(it, o) < 9f }) { val yaw = atan2(-u.x * side, u.y * side); posts += o; put(o.x, o.y, yaw) { lamppost(0f, 0f, n, 0f) }; val arm = Offset(cos(yaw), -sin(yaw)) * 0.7f; lamps += Lamp(o.x + arm.x, 2.8f, o.y + arm.y, land.glow[n % land.glow.size]); solids += Solid(o.x, o.y, 0.16f, 0.16f, 0f, 3f, true) }; n++ } }
         stands.filter { it.site.feast }.forEach { s -> feast(m, s) }
         green(m, b, rnd, rect)
-        Tiles.of(m.trimmed()).let { mesh = it.first; tiles = it.second }; sprites = spriteMesh.trimmed()
+        m.tiled().let { mesh = it.first; tiles = it.second }; sprites = spriteMesh.trimmed()
     }
 
     /** Masts round the square, garlands from one to the next and across, more over the streets that lead there, fireworks behind. */

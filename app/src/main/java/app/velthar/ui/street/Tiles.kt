@@ -16,15 +16,26 @@ class Tile(val first: Int, val count: Int, val x: Float, val y: Float, val z: Fl
     }
 }
 
+/** The mesh of a town for the graphics chip, 28 bytes for each corner instead of 48: place 3 floats, direction 10 bits each, colour and material a byte each, uv 2 floats. */
+internal object Packed {
+    const val BYTES = 28
+    private fun ten(v: Float) = Math.round(v.coerceIn(-1f, 1f) * 511f) and 0x3FF
+    fun direction(x: Float, y: Float, z: Float): Int = ten(x) or (ten(y) shl 10) or (ten(z) shl 20)
+    fun of(a: FloatArray): java.nio.ByteBuffer { val n = a.size / Mesh.STRIDE; val out = java.nio.ByteBuffer.allocateDirect(n * BYTES).order(java.nio.ByteOrder.nativeOrder()); var o = 0
+        fun byte(v: Float) = Math.round(v.coerceIn(0f, 1f) * 255f).toByte()
+        repeat(n) { out.putFloat(a[o]).putFloat(a[o + 1]).putFloat(a[o + 2]).putInt(direction(a[o + 3], a[o + 4], a[o + 5])).put(byte(a[o + 6])).put(byte(a[o + 7])).put(byte(a[o + 8])).put(Math.round(a[o + 11]).toByte()).putFloat(a[o + 9]).putFloat(a[o + 10]); o += Mesh.STRIDE }
+        out.position(0); return out }
+}
+
 /** Sorts a mesh by place, in squares of [SIDE] metres, so that what lies behind you need not be drawn. */
 internal object Tiles {
     private const val SIDE = 14f; private const val WIDE = 64
-    fun of(mesh: FloatArray): Pair<FloatArray, List<Tile>> {
-        val n = Mesh.STRIDE; val t = n * 3; val all = mesh.size / t; if (all == 0) return mesh to emptyList()
+    fun of(mesh: FloatArray, size: Int = mesh.size): Pair<FloatArray, List<Tile>> {
+        val n = Mesh.STRIDE; val t = n * 3; val all = size / t; if (all == 0) return FloatArray(0) to emptyList()
         val cell = IntArray(all) { i -> val o = i * t; val x = (mesh[o] + mesh[o + n] + mesh[o + 2 * n]) / 3; val z = (mesh[o + 2] + mesh[o + n + 2] + mesh[o + 2 * n + 2]) / 3
             (floor(x / SIDE).toInt() + WIDE / 2).coerceIn(0, WIDE - 1) * WIDE + (floor(z / SIDE).toInt() + WIDE / 2).coerceIn(0, WIDE - 1) }
         val start = IntArray(WIDE * WIDE + 1); cell.forEach { start[it + 1]++ }; for (i in 0 until WIDE * WIDE) start[i + 1] += start[i]
-        val next = start.copyOf(); val out = FloatArray(mesh.size); for (i in 0 until all) mesh.copyInto(out, next[cell[i]]++ * t, i * t, i * t + t)
+        val next = start.copyOf(); val out = FloatArray(size); for (i in 0 until all) mesh.copyInto(out, next[cell[i]]++ * t, i * t, i * t + t)
         val tiles = (0 until WIDE * WIDE).filter { start[it + 1] > start[it] }.map { k ->
             val lo = FloatArray(3) { Float.MAX_VALUE }; val hi = FloatArray(3) { -Float.MAX_VALUE }
             for (c in start[k] * 3 until start[k + 1] * 3) for (j in 0..2) { val v = out[c * n + j]; if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v }

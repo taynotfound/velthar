@@ -45,7 +45,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         if (feast) feast()
         wayOut(exit)
         green()
-        Tiles.of(m.trimmed()).let { mesh = it.first; tiles = it.second }; sprites = light.trimmed()
+        m.tiled().let { mesh = it.first; tiles = it.second }; sprites = light.trimmed()
     }
 
     // ---- the ground

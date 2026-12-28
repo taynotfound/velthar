@@ -15,16 +15,17 @@ object Endings {
     fun may(s: Story) = s.ending == null && s.learn.isBlank() && turns(s) >= LEAST
     fun ripe(s: Story) = may(s) && s.state.act >= 3
 
-    fun prompt(s: Story, world: World, companions: List<Character>) = """
+    /** [back]: somebody who was dead and returns on this page (game/Beyond.kt). */
+    fun prompt(s: Story, world: World, companions: List<Character>, back: Character? = null) = """
 Du schreibst die letzte Seite eines Text-Abenteuers in der Welt ${world.name}. Schreibe auf ${Prompts.LANG}.
 ${companions.joinToString("\n") { "BEGLEITER ${it.name}: ${it.tagline}" + if (it.dead) " (tot)" else "" }}
-Antworte NUR mit JSON: {"title":"…","epilogue":"…","epithet":"…","memories":{${companions.filter { !it.dead }.joinToString(",") { "\"${it.name}\":\"…\"" }}},"next":"…"}
+Antworte NUR mit JSON: {"title":"…","epilogue":"…","epithet":"…","memories":{${(companions.filter { !it.dead } + listOfNotNull(back)).joinToString(",") { "\"${it.name}\":\"…\"" }}},"next":"…"}
 title: Name dieses Endes, 2 bis 5 Wörter, kein Doppelpunkt.
 epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 oder 3 Absätzen. Löse den zentralen Konflikt so auf, wie es aus dem Erlebten folgt, zahl ein oder zwei offene Fäden aus und zeig, was aus den Leuten wurde. Der letzte Satz bleibt hängen. Kein billiges Happy End, keine Moral, keine neuen Hauptfiguren.
 epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …", lieber "Schrecken der Schranken").
 memories: jeden der Namen oben ausfüllen, je genau ein Satz, höchstens 25 Wörter, was er oder sie von diesem Abenteuer mit dem Spieler behält.
 next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb.
-REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. Keine Würfel, Zahlen oder Spielbegriffe.
+REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}
 """.trim()
 
     fun asked(s: Story): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nFIGUREN: " +

@@ -378,7 +378,7 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 | Rezepte/PDFs/Bücher hochladen, im Multiplayer verleihen, mit Erinnerung verknüpft | 💡 | PDFs als Weltbibel teilweise über Welten-Tab |
 | Multiplayer (rundenbasiert, Crossover der Szenarien) | 💡 | Braucht Server + Moderation (siehe 7.) |
 | Begleiter in Szenarien anderer bereitstellen (leveln, farmen, sterben) | 💡 | Multiplayer |
-| Tote Charaktere wählbar für Wiederbelebungs-Szenarien | 🟡 | Flag „verstorben“ existiert |
+| Tote Charaktere wählbar für Wiederbelebungs-Szenarien | ✅ | `game/Beyond.kt`: aus dem Chat ins Abenteuer auf die andere Seite, auf der letzten Seite kehren sie zu einem Preis zurück |
 | „Akademie“-Reiz (viele Figuren, Rollenwahl, moralisch grau) ohne Schule | ✅ | Carmesin |
 | Charakter stirbt in Story → Erinnerungen bleiben, Story geht weiter | 🟡 | Regel im Erzähler, kein eigenes System |
 | Jede Woche ein neuer Charakter ploppt auf | ✅ | 13 Gäste in deiner Stadt (`data/Guests.kt`) |

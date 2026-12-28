@@ -138,7 +138,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         if (!c.isPlayer) appendLine("- Inventar (trägt bei sich): " + itemsWithNotes(c.items, c.itemNotes))
         if (c.milestones.isNotEmpty()) appendLine("- Gemeinsame Meilensteine mit dem Spieler: " + c.milestones.joinToString(" → "))
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")
-        if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben.")
+        if (c.dead) appendLine("- Diese Figur ist in einer Story gestorben; ihre Erinnerungen bleiben. Im Chat spricht sie von der anderen Seite, wie in einem Traum: Sie weiß, dass sie tot ist, ist weder hier noch fort und kann nichts anfassen. Sie bleibt ganz sie selbst, mit ihrem Humor.")
         if (c.memories.isNotEmpty()) appendLine("- Erinnerungen: " + c.memories.takeLast(8).joinToString(" | "))
         app.velthar.game.Bonds.note(c).takeIf { it.isNotBlank() }?.let { appendLine(it) }
         if (c.moments.isNotEmpty()) appendLine("- Lieblingsmomente des Spielers mit dir (darfst du ab und zu liebevoll aufgreifen): " + c.moments.takeLast(5).joinToString(" | "))

@@ -201,6 +201,10 @@ object Heart {
     val onContainer: Color @Composable get() = if (isDarkScheme()) Color(0xFFFFDADB) else Color(0xFF400711)
 }
 
+/** For a button that cannot be pressed yet but says what is missing ("Tap somebody"): its words stay readable. */
+@Composable
+fun tellingButton() = androidx.compose.material3.ButtonDefaults.buttonColors(disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+
 @Composable
 fun isDarkScheme() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 

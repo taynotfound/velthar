@@ -90,7 +90,7 @@ fun TypingBubble(c: Character?, label: String) {
                     }
                 }
             }
-            Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 2.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(cs.surface.copy(alpha = 0.86f)).padding(horizontal = 8.dp, vertical = 2.dp))
         }
     }
 }

@@ -150,7 +150,7 @@ private fun Say(vm: AppViewModel, g: WolfGame, m: WolfSay) { val cs = MaterialTh
         Column { Text(if (s.id == ME) tr("Du", "You") else s.name, style = MaterialTheme.typography.labelMedium, color = cs.tertiary); Text(renderEmphasis(m.text, cs.onSurfaceVariant), style = MaterialTheme.typography.bodyMedium) } } }
 
 @Composable
-private fun Big(text: String, enabled: Boolean = true, click: () -> Unit) = Button(click, Modifier.fillMaxWidth().padding(horizontal = Gap.page).heightIn(min = 54.dp), enabled = enabled) { Text(text) }
+private fun Big(text: String, enabled: Boolean = true, click: () -> Unit) = Button(click, Modifier.fillMaxWidth().padding(horizontal = Gap.page).heightIn(min = 54.dp), enabled = enabled, colors = tellingButton()) { Text(text) }
 @Composable
 private fun Told(text: String) = Text(text, Modifier.fillMaxWidth().padding(horizontal = Gap.page), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
 

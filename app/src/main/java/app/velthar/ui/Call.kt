@@ -93,7 +93,7 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
             val doing = if (busy) mine?.let { Gesture.inside(it.text) } else null
             val here = remember(c, told, doing) { listOf(Figure(c.id, name, NEAR, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, does = Gesture.inside(told), talks = Voice.spokenPart(told))) }
             RoomStreet(place.room, Math.floorMod(c.id.hashCode(), 10_000), place.world, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = place.at, call = { flat = true })
-        } else { ChatBackdrop(c, sharp = false); if (on) PortraitFill(c, Modifier.fillMaxSize()) }
+        } else { ChatBackdrop(c, night = true); if (on) PortraitFill(c, Modifier.fillMaxSize()) }
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
         if (on) Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = Gap.page, vertical = Gap.m)) {
             Text(name, style = MaterialTheme.typography.headlineSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -137,7 +137,7 @@ internal fun WakeCall(vm: AppViewModel) { val w = vm.waking ?: return; val c = w
     BackHandler { vm.snooze() }
     val view = LocalView.current; DisposableEffect(w) { val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { view.keepScreenOn = was } }
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1018)).clickable(remember { MutableInteractionSource() }, null) {}) {
-        ChatBackdrop(c, sharp = false)
+        ChatBackdrop(c, night = true)
         Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(rememberNow().let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }, style = MaterialTheme.typography.displayLarge, color = OnImage)
             Text(tr("Dein Wecker", "Your alarm"), style = MaterialTheme.typography.titleMedium, color = OnImageDim) }

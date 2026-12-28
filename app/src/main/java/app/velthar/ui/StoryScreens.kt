@@ -318,10 +318,10 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                     Text(tr("Weiter", "Continue"))
                 }
                 if (freeText) OutlinedButton({ drafted = null; writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Selbst schreiben", "Write it yourself"), maxLines = 1)
+                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Selbst schreiben", "Write it yourself"), maxLines = 2)
                 }
                 if (onAside != null) OutlinedButton(onAside, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite nehmen", "Take aside"), maxLines = 1)
+                    Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite nehmen", "Take aside"), maxLines = 2)
                 }
                 if (onCast != null) FilledTonalIconButton(onCast, enabled = enabled) { Icon(Icons.Default.AutoFixHigh, tr("Zauber und Tiere", "Spells and animals"), Modifier.size(20.dp)) }
             }

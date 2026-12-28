@@ -41,7 +41,7 @@ open class ScreenshotTest {
     protected open val half = 0
     @get:Rule(order = 0) val share = org.junit.rules.TestRule { base, d -> object : org.junit.runners.model.Statement() { override fun evaluate() {
         org.junit.Assume.assumeTrue(if (System.getProperty("velthar.split") == null) half == 0 else Math.floorMod(d.methodName.hashCode(), 2) == half)
-        // VELTHAR_SMALL=1: the same pictures on a small phone with large letters.
+        // VELTHAR_SMALL=1: the same pictures on a small phone with large letters. VELTHAR_LIGHT=1: by day.
         if (System.getenv("VELTHAR_SMALL") != null) { org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-night-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.5f) }; base.evaluate() } } }
     @get:Rule(order = 1) val compose = createComposeRule()
 
@@ -727,10 +727,25 @@ open class ScreenshotTest {
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         setup(vm)
         compose.mainClock.autoAdvance = false
-        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { val d = androidx.compose.ui.platform.LocalDensity.current; androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, big)) { AppSurface { content(vm) } } } }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = if (System.getenv("VELTHAR_LIGHT") != null) "light" else mode)) { val d = androidx.compose.ui.platform.LocalDensity.current; androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, big)) { AppSurface { content(vm) } } } }
         compose.mainClock.advanceTimeBy(2_000)
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png"); if (System.getenv("VELTHAR_AUDIT") != null) audit(name)
     }
+
+    /** VELTHAR_AUDIT=1: what an eye tires of finding in three hundred pictures. Cut off words, words broken in the middle, ink that hardly stands out; one line each in build/outputs/audit. */
+    private fun audit(name: String) { val png = android.graphics.BitmapFactory.decodeFile("build/outputs/roborazzi/$name.png") ?: return; val out = java.io.File("build/outputs/audit").apply { mkdirs() }; val found = mutableListOf<String>()
+        fun lum(c: Int): Double { val f = { v: Int -> (v / 255.0).let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) } }; return 0.2126 * f(android.graphics.Color.red(c)) + 0.7152 * f(android.graphics.Color.green(c)) + 0.0722 * f(android.graphics.Color.blue(c)) }
+        for (n in compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes(false)) {
+            val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(l); val r = l.firstOrNull() ?: continue; val t = r.layoutInput.text.text; val b = n.boundsInRoot; if (t.isBlank() || b.width < 2 || b.height < 2) continue; val short = t.replace('\n', ' ').take(70)
+            if ((0 until r.lineCount).any { r.isLineEllipsized(it) }) found += "GEKÜRZT | $short" else if (r.multiParagraph.didExceedMaxLines) found += "ABGESCHNITTEN | $short"
+            if (b.width < r.size.width - 3) found += "SEITLICH WEG | $short"
+            for (i in 0 until r.lineCount - 1) { val e = r.getLineEnd(i); if (e in 1 until t.length && t[e - 1].isLetter() && t[e].isLetter()) { found += "WORT ZERTEILT | $short"; break } }
+            val ink = r.layoutInput.style.color; if (ink == androidx.compose.ui.graphics.Color.Unspecified || t.none { it.isLetterOrDigit() }) continue
+            val x0 = b.left.toInt().coerceIn(0, png.width - 1); val x1 = b.right.toInt().coerceIn(x0 + 1, png.width); val y0 = b.top.toInt().coerceIn(0, png.height - 1); val y1 = b.bottom.toInt().coerceIn(y0 + 1, png.height)
+            val seen = HashMap<Int, Int>(); for (y in y0 until y1 step 2) for (x in x0 until x1 step 2) { val c = png.getPixel(x, y) and 0xF8F8F8; seen[c] = (seen[c] ?: 0) + 1 }; val ground = seen.maxByOrNull { it.value }!!.key or (0xFF shl 24)
+            val a = ink.alpha; val mix = { f: Float, g: Int -> (f * 255 * a + g * (1 - a)).toInt().coerceIn(0, 255) }; val c = android.graphics.Color.rgb(mix(ink.red, android.graphics.Color.red(ground)), mix(ink.green, android.graphics.Color.green(ground)), mix(ink.blue, android.graphics.Color.blue(ground)))
+            val (hi, lo) = listOf(lum(c), lum(ground)).sortedDescending(); val ratio = (hi + 0.05) / (lo + 0.05); val truly = seen.keys.any { k -> listOf(16, 8, 0).all { sh -> kotlin.math.abs(((k shr sh) and 255) - ((c shr sh) and 255)) < 24 } } && lum(c).let { q -> kotlin.math.abs(q - lum(ground)) > 0.002 }; if (ratio < 3.6 && truly) found += "SCHWACH %.1f #%06X auf #%06X | %s".format(ratio, c and 0xFFFFFF, ground and 0xFFFFFF, short) }
+        if (found.isNotEmpty()) java.io.File(out, "$name.txt").writeText(found.distinct().joinToString("\n") + "\n") }
 
     private fun wait(ok: () -> Boolean) { val end = System.currentTimeMillis() + 40_000; while (!ok() && System.currentTimeMillis() < end) { Thread.sleep(20); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(50) }; assertTrue("never finished", ok()) }
     private fun warm() {
@@ -897,7 +912,7 @@ open class ScreenshotTest {
         vm.saveCharacter(app.velthar.data.Character(id = "hedda", name = "Hedda Kranz", emoji = "🧺", metIn = old.title, categories = mapOf(app.velthar.game.Met.AS to "Hedda"))) }
     @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h1500dp-night-xhdpi") fun travelJournal() = screen("21o_journal", { vm -> StoryJournal(vm, vm.story("s3")!!, {}, {}) {} }) { vm -> met(vm); vm.createStory(vm.story("s2")!!.copy(id = "s3", ending = null, ended = false, companionIds = vm.profile.characters.take(2).map { it.id }, state = app.velthar.data.GameState(location = "Brücke von Rabenfurt", time = "Abend", weather = "Nebel", health = "Schramme am Kinn", gold = 14, act = 2, beat = "Die Gänse schlagen Alarm",
         conflict = "Wer die Brücke hält, hält das Tal. Und seit gestern hält sie niemand, den man kennt.", quests = listOf("Den Zoll umgehen"), threads = listOf("Wer trägt die Messingmaske?", "Warum fürchten die Wachen Hedda?"), obligations = listOf("Hedda schuldest du ein Ei"),
-        reputation = mapOf("Rabenfurt" to 35, "Brückenwache" to -60), factions = mapOf("Brückenwache" to "will den Zoll verdoppeln · 4/6", "Gänse" to "sammeln sich (1/4)"), knowledge = listOf("Die Schranke klemmt bei Nebel.")))) }
+        reputation = mapOf("Rabenfurt" to 35, "Brückenwache" to -60), factions = mapOf("Brückenwache" to "will den Zoll verdoppeln · 4/6", "Gänse" to "sammeln sich (1/4)"), knowledge = listOf("Die Schranke klemmt bei Nebel."))).let { t -> t.copy(messages = t.messages + app.velthar.data.ChatMessage("assistant", "Hedda winkt euch durch.", echo = app.velthar.data.Echo(1, "Ich nenne ihn beim Namen seiner Mutter und lächle.", "Hedda hat davon gehört und winkt euch durch"))) }) }
     private val WAY = listOf("Taverne »Zum Krummen Krug«|Abend|", "Schwarze Gasse|Nacht|Regen", "Hafen, Pier 3|Nacht|Nebel", "An Deck der Seeschwalbe|Morgen|", "Alte Schmugglerhöhle|Morgen|", "Hafen, vor der Laterne|Abend|", "Friedhof von Graufurt|Nacht|Nebel", "Brücke von Rabenfurt|Abend|Nebel").map { val (a, b, c) = it.split("|"); app.velthar.data.Where(a, b, c) }
     private fun travelled(vm: AppViewModel) { met(vm); vm.createStory(vm.story("s2")!!.copy(id = "s6", ending = null, ended = false, lastPlayed = System.currentTimeMillis(), options = listOf("Ich gehe über die Brücke.", "Ich warte."), state = app.velthar.data.GameState("Brücke von Rabenfurt", "Abend", "Nebel", "Schramme am Kinn", 14, act = 2, beat = "Die Gänse schlagen Alarm", conflict = "Wer die Brücke hält, hält das Tal."),
         messages = WAY.flatMapIndexed { i, w -> listOf(app.velthar.data.ChatMessage("user", "Ich gehe weiter."), app.velthar.data.ChatMessage("assistant", "Der Weg führt euch weiter. Hier ist es still, und jemand hat vor kurzem ein Licht gelöscht. (Seite ${i + 1})", place = w)) })) }

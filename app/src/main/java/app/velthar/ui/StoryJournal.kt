@@ -63,6 +63,11 @@ internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, on
             val finds = remember(s.messages) { app.velthar.game.Finds.of(s) }
             var sheet by remember { mutableStateOf<Pair<Int, app.velthar.data.Written>?>(null) }; sheet?.let { (i, p) -> PaperView(p, { vm.sharing = it }, onPage?.let { go -> { sheet = null; go(i) } }) { sheet = null }; ShareWhenDone(vm) }
             if (finds.isNotEmpty()) Part(tr("Gefunden und gelesen", "Found and read")) { finds.takeLast(12).asReversed().forEach { (i, p) -> PaperCard(p, small = true, onClick = { sheet = i to p }) } }
+            val back = remember(s.messages) { app.velthar.game.Echoes.all(s) }
+            if (back.isNotEmpty()) Part(tr("Was auf dich zurückkam", "What came back to you")) { back.takeLast(8).asReversed().forEach { (i, e) ->
+                Surface({ onPage?.invoke(i) }, Modifier.fillMaxWidth(), enabled = onPage != null, shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Column(Modifier.heightIn(min = 52.dp).padding(horizontal = Gap.m, vertical = Gap.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("„${e.did}“", style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 14.sp, lineHeight = 20.sp), color = cs.onSurfaceVariant)
+                    if (e.back.isNotBlank()) Text(e.back.replaceFirstChar { it.uppercase() }, style = type.bodyMedium) } } } }
             val paths = remember(vm.profile.stories) { app.velthar.game.Paths.of(s, vm.profile.stories) }
             if (paths.size > 1) Part(tr("Wege dieser Geschichte", "Paths of this tale")) { paths.forEachIndexed { i, q -> PathRow(q, i + 1, q.id == s.id) { onPath(q.id) } } }
             val open = (st.quests + st.threads).map { it.trim() }.filter { it.isNotEmpty() }.distinct()

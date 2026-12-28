@@ -45,6 +45,8 @@ object Echoes {
 
     /** What the page keeps: only when a move was really due. */
     fun of(s: Story, said: String?): Echo? { val i = due(s) ?: return null; return said?.let { Echo(i, s.messages[i].text.replace("*", "").trim().take(200), it) } }
+    /** Everything that came back in this tale, with the page it came back on. */
+    fun all(s: Story): List<Pair<Int, Echo>> = s.messages.mapIndexedNotNull { i, m -> m.echo?.let { i to it } }
     /** Where the old move stands now; null when the page is gone. */
     fun page(s: Story, e: Echo): Int? = e.at.takeIf { s.messages.getOrNull(it)?.text?.replace("*", "")?.trim()?.take(200) == e.did }
 }

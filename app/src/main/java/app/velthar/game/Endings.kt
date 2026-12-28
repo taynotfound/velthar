@@ -29,7 +29,7 @@ REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. Ke
 """.trim()
 
     fun asked(s: Story): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nFIGUREN: " +
-        s.state.npcs.entries.toList().takeLast(8).joinToString(" | ") { "${it.key}: ${it.value}" } + "\nBISHER: ${s.summary}\nZULETZT:\n" +
+        s.state.npcs.entries.toList().takeLast(8).joinToString(" | ") { "${it.key}: ${it.value}" } + "" + Echoes.all(s).takeLast(4).let { l -> if (l.isEmpty()) "" else "\nTATEN MIT FOLGEN: " + l.joinToString(" | ") { (_, e) -> "${e.did} → ${e.back}" } } + "\nBISHER: ${s.summary}\nZULETZT:\n" +
         s.messages.filter { it.role != "image" && !it.text.startsWith("(") }.takeLast(14).joinToString("\n") { (if (it.role == "user") "Spieler: " else "Erzähler: ") + it.text.take(700) }
 
     fun read(raw: String): Told? {

@@ -451,13 +451,13 @@ private fun ErrandCard(vm: AppViewModel, d: Destination, s: Stay, onReply: (Stri
         Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (act != null) {
                 Text(tr("❗ Dein Auftrag", "❗ Your errand"), style = MaterialTheme.typography.labelLarge)
-                Button({ onReply(vm.doErrand(s.who.id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !s.asleep) { Text(if (s.asleep) tr("Schläft gerade", "Asleep right now") else act, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                Button({ onReply(vm.doErrand(s.who.id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !s.asleep, colors = tellingButton()) { Text(if (s.asleep) tr("Schläft gerade", "Asleep right now") else act, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
             } else if (offer != null) {
                 Text(tr("🤝 Kleiner Auftrag", "🤝 A small errand"), style = MaterialTheme.typography.labelLarge)
                 Text(tr("„${Errands.plea(offer)}“", "“${Errands.plea(offer)}”"), style = MaterialTheme.typography.bodyMedium)
                 if (vm.errandsLeft <= 0) Text(tr("Für heute hast du genug geholfen. Morgen wieder.", "You've helped enough for today. Tomorrow again."), style = MaterialTheme.typography.labelMedium)
                 else OutlinedButton({ vm.takeErrand(offer); onReply(tr("Wusste ich doch, dass du ein gutes Gesicht hast.", "I knew you had a kind face.")) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !s.asleep,
-                    border = BorderStroke(1.dp, cs.onSecondaryContainer.copy(alpha = 0.6f)), colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.onSecondaryContainer)) {
+                    border = BorderStroke(1.dp, cs.onSecondaryContainer.copy(alpha = 0.6f)), colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.onSecondaryContainer, disabledContentColor = cs.onSecondaryContainer.copy(alpha = 0.75f))) {
                     Text(if (s.asleep) tr("Schläft gerade", "Asleep right now") else tr("Mache ich · ${offer.reward} Münzen", "I'll do it · ${offer.reward} coins")) }
             }
         }

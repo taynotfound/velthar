@@ -49,6 +49,7 @@ private fun WithWhom(vm: AppViewModel, with: List<String>, back: () -> Unit) { v
             Text(tr("Mit wem?", "With whom?"), style = type.titleMedium); PickFolk(folk, who, 2) { now -> who = now.takeLast(1) }; Spacer(Modifier.height(Gap.m)) } } }
 
 private val LIE = Color(0xFFE0566B); private val TRUE = Color(0xFF4FA977)
+private val LIE_INK @Composable get() = if (isDarkScheme()) Color(0xFFF08A9A) else Color(0xFF9B2437); private val TRUE_INK @Composable get() = if (isDarkScheme()) Color(0xFF7FD0A2) else Color(0xFF1F6340)
 
 @Composable
 private fun FaceToFace(vm: AppViewModel, g: TruthGame, back: () -> Unit, go: (Screen) -> Unit) { val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val busy = vm.truthsBusy; val c = vm.character(g.who)
@@ -69,7 +70,7 @@ private fun FaceToFace(vm: AppViewModel, g: TruthGame, back: () -> Unit, go: (Sc
             if (line.isNotBlank()) Text(renderEmphasis(line, OnImageDim), Modifier.align(Alignment.BottomCenter).padding(Gap.m).background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(16.dp)).padding(horizontal = Gap.m, vertical = Gap.s).semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = OnImage, textAlign = TextAlign.Center) }
         Surface(Modifier.fillMaxWidth(), color = cs.surfaceContainerLow) { Column(Modifier.navigationBarsPadding().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.62f).dp).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page, vertical = Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             @Composable fun head(t: String) = Text(t, Modifier.fillMaxWidth(), style = type.titleMedium, textAlign = TextAlign.Center)
-            @Composable fun wide(t: String, on: Boolean = true, click: () -> Unit) = Button(click, Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = on) { Text(t) }
+            @Composable fun wide(t: String, on: Boolean = true, click: () -> Unit) = Button(click, Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = on, colors = tellingButton()) { Text(t) }
             when (g.phase) {
                 TruthPhase.THINK -> { head(if (busy) tr("${g.name} überlegt sich etwas …", "${g.name} is thinking of something …") else tr("${g.name} ist noch nichts eingefallen.", "${g.name} hasn't thought of anything yet.")); if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = Gap.m)) else wide(tr("Noch einmal fragen", "Ask again")) { vm.thinkOfTruths() } }
                 TruthPhase.GUESS -> { head(tr("Was davon ist gelogen?", "Which one is a lie?")); s?.lines?.forEachIndexed { i, t -> Said(t, i == pick, null) { pick = i } }; wide(tr("Das ist die Lüge", "That is the lie"), pick >= 0) { vm.pickTruth(pick) } }
@@ -91,5 +92,5 @@ private fun FaceToFace(vm: AppViewModel, g: TruthGame, back: () -> Unit, go: (Sc
 private fun Said(text: String, on: Boolean, true1: Boolean?, click: (() -> Unit)? = null) { val cs = MaterialTheme.colorScheme; val shape = RoundedCornerShape(18.dp)
     val color = when (true1) { true -> TRUE.copy(alpha = 0.22f); false -> LIE.copy(alpha = 0.26f); null -> if (on) cs.secondaryContainer else cs.surfaceContainerHigh }
     val inside: @Composable () -> Unit = { Column(Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = 12.dp)) { Text(text, style = MaterialTheme.typography.bodyLarge)
-        if (true1 != null) Text((if (true1) tr("Wahr", "True") else tr("Gelogen", "A lie")) + if (on) tr(" · getippt", " · picked") else "", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (true1) TRUE else LIE) } }
+        if (true1 != null) Text((if (true1) tr("Wahr", "True") else tr("Gelogen", "A lie")) + if (on) tr(" · getippt", " · picked") else "", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (true1) TRUE_INK else LIE_INK) } }
     if (click != null) Surface(on, click, Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = shape, color = color) { inside() } else Surface(Modifier.fillMaxWidth(), shape = shape, color = color) { inside() } }

@@ -36,7 +36,7 @@ import kotlin.math.sin
 @Composable
 internal fun Odds(c: Checks.Check, skills: List<SkillProgress>, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme; val p = Checks.chance(c, skills)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) { D20(null, 18.dp, cs.primary); Spacer(Modifier.width(6.dp)); Text("${label(c.skill)} · ${c.hard.label} · $p %", style = MaterialTheme.typography.labelMedium, color = cs.primary) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) { D20(null, 18.dp, cs.primary); Spacer(Modifier.width(6.dp)); Text("${label(c.skill)} · ${c.hard.label} · $p\u00A0%", style = MaterialTheme.typography.labelMedium, color = cs.primary) }
 }
 
 /** Somebody offers to help with a risky move; [on]: you have said yes. */

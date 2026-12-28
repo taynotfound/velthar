@@ -598,12 +598,14 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
  * readable (blur needs Android 12; older phones get the wash only). On the character card it stays sharper.
  */
 @Composable
-fun ChatBackdrop(c: Character, sharp: Boolean = false) {
-    val bg = MaterialTheme.colorScheme.background
+fun ChatBackdrop(c: Character, sharp: Boolean = false, night: Boolean = false) {
+    // A call is a dark screen with light words on it, whatever the theme.
+    val bg = if (night) androidx.compose.ui.graphics.Color(0xFF101218) else MaterialTheme.colorScheme.background; val day = !night && !isDarkScheme()
     val blur by androidx.compose.animation.core.animateDpAsState(if (sharp) 40.dp else 6.dp, label = "blur")
     Box(Modifier.fillMaxSize()) {
         PortraitFill(c, Modifier.fillMaxSize().blur(blur), maxPx = 480)
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            0f to bg.copy(alpha = 0.3f), 0.45f to bg.copy(alpha = 0.62f), 1f to bg.copy(alpha = 0.88f))))
+            // Name and buttons lie right on the picture: by day it needs more of the page over it than by night.
+            0f to bg.copy(alpha = if (day) 0.86f else 0.6f), 0.16f to bg.copy(alpha = if (day) 0.6f else 0.34f), 0.45f to bg.copy(alpha = 0.62f), 1f to bg.copy(alpha = 0.88f))))
     }
 }

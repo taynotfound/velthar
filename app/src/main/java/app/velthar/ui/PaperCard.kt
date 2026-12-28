@@ -20,6 +20,10 @@ import app.velthar.data.*
 import app.velthar.game.Finds
 import app.velthar.game.Finds.Kind
 import java.util.Random
+import androidx.compose.ui.graphics.layer.drawLayer
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 
 private val BROWN = Color(0xFF3B2A1A); private val SEAL = Color(0xFF9E2B2B); private val SOOT = Color(0xFF6B5132)
 
@@ -43,6 +47,25 @@ private fun DrawScope.nail(o: Offset) { val r = 5.5.dp.toPx(); drawCircle(Color.
         translate(1.5.dp.toPx(), 2.5.dp.toPx()) { drawPath(p, Color.Black.copy(alpha = 0.25f), style = Fill) }; drawPath(p, Brush.radialGradient(listOf(Color(0xFFC8473F), SEAL, Color(0xFF6E1A1C)), c - Offset(r * 0.35f, r * 0.4f), r * 1.7f)); drawPath(p, SEAL, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.cornerPathEffect(6.dp.toPx())))
         drawCircle(Color(0xFF6E1A1C).copy(alpha = 0.6f), r * 0.62f, c, style = Stroke(1.6.dp.toPx())); drawCircle(Color.White.copy(alpha = 0.16f), r * 0.62f, c + Offset(0.8.dp.toPx(), 1.dp.toPx()), style = Stroke(0.8.dp.toPx())) }, contentAlignment = Alignment.Center) {
     Text(letter, style = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF5B1214), shadow = Shadow(Color.White.copy(alpha = 0.35f), Offset(1f, 1.5f), 0f))) }
+
+/** The thing by itself, large, on a dark table: to read in peace, or to pass on as a picture. */
+@Composable
+internal fun PaperView(p: Written, share: (android.graphics.Bitmap) -> Unit, close: () -> Unit) = androidx.compose.ui.window.Dialog(close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { PaperTable(p, share, close) }
+@Composable
+internal fun PaperTable(p: Written, share: (android.graphics.Bitmap) -> Unit, close: () -> Unit) { val layer = androidx.compose.ui.graphics.rememberGraphicsLayer(); val scope = rememberCoroutineScope(); var from by remember { mutableIntStateOf(0) }; var high by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize().background(Color(0xFF140E09)).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val tall = maxHeight
+            Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = tall).drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }.drawBehind { clipRect { table() } }.padding(horizontal = Gap.page), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+              Column(Modifier.onPlaced { from = it.positionInParent().y.toInt(); high = it.size.height }.padding(vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PaperCard(p); Text("Velthar", Modifier.padding(top = 26.dp), style = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = Color(0xFFF0C878))) } } }
+        Row(Modifier.fillMaxWidth().padding(Gap.page), horizontalArrangement = Arrangement.spacedBy(Gap.m)) {
+            androidx.compose.material3.OutlinedButton(close, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(tr("Zurück", "Back"), color = Color(0xFFF3E6CC)) }
+            androidx.compose.material3.Button({ if (layer.size.width > 0 && layer.size.height > 0) scope.launch { val all = layer.toImageBitmap().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false); val y = from.coerceIn(0, all.height - 1); share(android.graphics.Bitmap.createBitmap(all, 0, y, all.width, high.coerceIn(1, all.height - y))) } }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(tr("Als Bild teilen", "Share as a picture")) } } } }
+/** Dark boards with their grain, and lamplight in the middle. */
+private fun DrawScope.table() { val r = Random(7); val board = 74.dp.toPx(); var y = 0f; while (y < size.height) { drawRect(lerp(Color(0xFF6A4528), Color(0xFF50331D), r.nextFloat()), Offset(0f, y), Size(size.width, board))
+        repeat(9) { val o = y + r.nextFloat() * board; val a = r.nextFloat() * size.width; drawLine(Color.Black.copy(alpha = 0.16f), Offset(a, o), Offset(a + size.width * (0.2f + r.nextFloat() * 0.5f), o + 2.dp.toPx() * (r.nextFloat() - 0.5f)), 1.dp.toPx()) }
+        drawLine(Color.Black.copy(alpha = 0.55f), Offset(0f, y), Offset(size.width, y), 2.dp.toPx()); drawLine(Color(0xFF6B4A2E).copy(alpha = 0.35f), Offset(0f, y + 2.dp.toPx()), Offset(size.width, y + 2.dp.toPx()), 1.dp.toPx()); y += board }
+    drawRect(Brush.radialGradient(listOf(Color(0xFFFFC36B).copy(alpha = 0.26f), Color.Transparent), center, size.maxDimension * 0.6f)); drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)), center, size.maxDimension * 0.62f)) }
 
 /** A blank sheet, and your hand: what you write here they get as a letter. */
 @Composable

@@ -392,12 +392,13 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var first by remember { mutableStateOf<String?>(null) }; LaunchedEffect(vm.answered) { vm.answered?.takeIf { it.first == id }?.let { first = it.second; calling = true; vm.answered = null } }
     if (calling && vm.answered == null) CallScreen(vm, c, first) { calling = false; first = null }
     if (within && ground != null) MeetInside(vm, c, ground, chat.ideas, { hands.listen() }) { within = false }
-    HandsFreeBar(vm, hands, shortName(c), vm.isWaiting(id), chat.messages.lastOrNull { it.role == "assistant" && it.image == null }, { chat.messages.lastOrNull { it.role == "assistant" && it.image == null }?.let { vm.speak(c, it.text) } }) { vm.sendToCompanion(id, it) }
+    HandsFreeBar(vm, hands, shortName(c), vm.isWaiting(id), chat.messages.lastOrNull { it.role == "assistant" && it.image == null }, { chat.messages.lastOrNull { it.role == "assistant" && it.image == null }?.let { vm.speak(c, app.velthar.game.Finds.aloud(it)) } }) { vm.sendToCompanion(id, it) }
     ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }
+    var sheet by remember { mutableStateOf<app.velthar.data.Written?>(null) }; sheet?.let { PaperView(it, { b -> vm.sharing = b }) { sheet = null } }
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
-        onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
+        onSpeak = { vm.speak(c, app.velthar.game.Finds.aloud(m)) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
         onQuote = if (c.canDm && m.role != "image") ({ quote = m }) else null, onMark = if (m.role == "assistant") ({ vm.markMessage(c.id, m, it) }) else null,
-        onShare = if (m.role == "assistant") ({ vm.shareCard { app.velthar.ui.PageCard.ofWords(it, c, m) } }) else null,
+        onPaper = m.paper?.let { p -> { sheet = p } }, onShare = if (m.role == "assistant") ({ vm.shareCard { app.velthar.ui.PageCard.ofWords(it, c, m) } }) else null,
         onListen = if (vm.profile.lesson?.charId == c.id) null else ({ vm.listen(vm.linesOf(chat.messages, m) { c }) }),
         pinned = vm.momentOf(c, m) in c.moments, onPin = { vm.toggleMoment(c.id, m) }) } }
     if (showBag) InventorySheet(listOf(
@@ -559,7 +560,7 @@ fun DayHeader(t: Long) {
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
 fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
-                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null, onFork: (() -> Unit)? = null) {
+                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onPaper: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null, onFork: (() -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -576,6 +577,7 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
                 supportingContent = { if (!pinned) Text(tr("Steht dann in der Chronik – und die Figur erinnert sich daran.", "Shows in the chronicle – and the character remembers it.")) },
                 leadingContent = { Icon(if (pinned) Icons.Default.StarOutline else Icons.Default.Star, null) })
             if (onShare != null) ListItem({ Text(tr("Als Bild teilen", "Share as a picture")) }, Modifier.clickable { onShare(); onDismiss() }, leadingContent = { Icon(Icons.Default.Image, null) })
+            if (onPaper != null) ListItem({ Text(tr("Schriftstück ansehen und teilen", "Look at the letter and share it")) }, Modifier.clickable { onPaper(); onDismiss() }, leadingContent = { Icon(Icons.Default.Mail, null) })
             if (onSpeak != null && m.role != "user") ListItem({ Text(tr("Vorlesen", "Read aloud")) }, Modifier.clickable { onSpeak(); onDismiss() },
                 leadingContent = { Icon(Icons.Default.VolumeUp, null) })
             if (onListen != null) ListItem({ Text(tr("Ab hier vorlesen", "Read aloud from here")) }, Modifier.clickable { onListen(); onDismiss() },

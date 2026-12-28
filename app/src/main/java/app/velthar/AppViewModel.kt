@@ -2184,10 +2184,10 @@ ${Prompts.contentRules(profile.filters)}
     private fun myRole() = playerCharacter.let { app.velthar.ai.RadioPlay.Role(it?.name ?: profile.name.ifBlank { tr("Du", "You") }, it?.let(NaturalVoice::voiceFor) ?: app.velthar.ai.RadioPlay.voiceOf(profile.name, null, setOf(NaturalVoice.voiceFor(null).id)), who = it) }
     /** A story from [from] on. */
     fun linesOf(s: Story, from: ChatMessage): List<app.velthar.ai.RadioPlay.Line> { val roles = rolesOf(s); val me = myRole()
-        return s.messages.dropWhile { it !== from && it != from }.filter { it.role != "image" }.flatMap { m -> if (m.role == "user") listOfNotNull(app.velthar.game.StoryBook.move(m)?.let { app.velthar.ai.RadioPlay.Line(it, me) }) else app.velthar.ai.RadioPlay.cast(m.text, roles).map { it.copy(page = m.text) } } }
+        return s.messages.dropWhile { it !== from && it != from }.filter { it.role != "image" }.flatMap { m -> if (m.role == "user") listOfNotNull(app.velthar.game.StoryBook.move(m)?.let { app.velthar.ai.RadioPlay.Line(it, me) }) else app.velthar.ai.RadioPlay.cast(app.velthar.game.Finds.aloud(m), roles).map { it.copy(page = m.text) } } }
     /** A chat or an evening at the fire from [from] on; [who] names whoever said a line. */
     fun linesOf(all: List<ChatMessage>, from: ChatMessage, who: (ChatMessage) -> Character?): List<app.velthar.ai.RadioPlay.Line> { val me = myRole()
-        return all.dropWhile { it !== from && it != from }.filter { it.role != "image" }.mapNotNull { m -> val said = Voice.spokenPart(m.text).takeIf { t -> t.any(Char::isLetterOrDigit) } ?: return@mapNotNull null
+        return all.dropWhile { it !== from && it != from }.filter { it.role != "image" }.mapNotNull { m -> val said = Voice.spokenPart(app.velthar.game.Finds.aloud(m)).takeIf { t -> t.any(Char::isLetterOrDigit) } ?: return@mapNotNull null
             app.velthar.ai.RadioPlay.Line(said, if (m.role == "user") me else who(m)?.let { app.velthar.ai.RadioPlay.Role(it.name, NaturalVoice.voiceFor(it), who = it) }, m.text) } }
 
     /** Who may speak on a page of [s]: companions and the player in their voices, the narrator's people in one that fits what is known about them. */
@@ -2285,17 +2285,18 @@ ${Prompts.contentRules(profile.filters)}
                 val hours = away / 3_600_000L
                 val greetAt = System.currentTimeMillis()
                 val pause = Life.pause(c, last.time, greetAt, lifeMates)
+                val post = app.velthar.game.Finds.postNote(c, hours, chat.messages.lastOrNull { it.role == "user" })
                 val cue = "(SYSTEM: Der Spieler öffnet den Chat nach ${if (hours >= 48) "${hours / 24} Tagen" else "$hours Stunden"} wieder. Es ist $daypart. " +
                     "Schreib DU zuerst, 1–3 Sätze: begrüße ihn passend zu Tageszeit und Beziehungsstufe und greif etwas Konkretes auf – einen offenen Faden, einen Fakt über ihn, etwas, das dir inzwischen passiert ist. " +
-                    "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
+                    post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
-                val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" } + ChatMessage("user", cue)
+                val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() } + ChatMessage("user", cue)
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt, who = c.name))
-                val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", 500, dyn)))
+                val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", if (post.isEmpty()) 500 else 750, dyn)))
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name), ideas = parsed.ideas))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name, paper = parsed.paper), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
                     parsed.later?.let { l -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = l) else it }) } }
                 }

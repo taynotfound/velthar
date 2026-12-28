@@ -2,6 +2,7 @@ package app.velthar.game
 
 import app.velthar.data.*
 import app.velthar.data.callName
+import app.velthar.data.Kind.PET as Kind_PET
 
 /** What somebody wrote and you now hold in your hands: letters, wanted posters, words cut into stone. The narrator gives the wording, the page shows the thing itself. */
 object Finds {
@@ -59,6 +60,9 @@ object Finds {
             " Der WORTLAUT steht nur in <doc kind=\"Brief|Notiz|Vertrag|Buchseite\" title=\"kurz\" by=\"${c.name.callName()}\">höchstens 80 Wörter</doc>, ganz in deiner Art zu schreiben, konkret auf euch beide bezogen, mit etwas, das du laut nie sagen würdest. Im Antworttext nur, wie du es übergibst." }
     /** You wrote to them. They have it in their hands now, and answer what it says. */
     fun letterNote(m: ChatMessage?) = if (m?.role != "user" || m.paper == null) "" else " | BRIEF: Der Spieler hat dir gerade diesen Brief geschrieben (<doc …>). Du liest ihn jetzt, vor seinen Augen. Geh auf zwei konkrete Stellen daraus ein, auch auf das, was zwischen den Zeilen steht, und zeig, wie du liest (schnell, zweimal, mit Abstand …) und was du mit dem Blatt machst. Zitiere höchstens ein paar Wörter."
+    /** Mail that was waiting: after two days away from somebody who likes you, or half a day after you wrote to them. */
+    fun postNote(c: Character, hours: Long, last: ChatMessage?): String = if (c.kindOf == Kind_PET || c.affection < 10) "" else (when { last?.paper != null && hours >= 12 -> "Er hat dir zuletzt einen Brief geschrieben; inzwischen hast du ihm geantwortet. "; c.affection >= 25 && hours >= 48 -> "Während er weg war, hast du ihm einen Brief geschrieben. "; else -> return "" }) +
+        "Dieser Brief liegt jetzt für ihn da: Sein WORTLAUT steht nur in <doc kind=\"Brief\" title=\"kurz\" by=\"${c.name.callName()}\">höchstens 90 Wörter</doc>, ganz in deiner Hand, mit etwas Bestimmtem aus diesen Tagen und etwas, das du ihm nicht ins Gesicht sagen würdest. Im Text davor nur, wie du ihn ihm gibst. "
     const val MOST = 1500
     /** What is read aloud: first the page, then what is written on the thing. */
     fun aloud(m: ChatMessage) = m.paper?.let { p -> into(m.text, p, listOf(p.title, p.text).filter { it.isNotBlank() }.joinToString(". ") { it.trimEnd('.') } + ".") } ?: m.text

@@ -230,7 +230,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         if (s.ending != null) false else if (pick == null && !vm.profile.filters.freeText) { vm.celebrate("🎙️", tr("Sag die Nummer der Möglichkeit, zum Beispiel „zwei“.", "Say the number of a move, for example “two”.")); false }
         else { vm.storyAction(id, pick?.second ?: said, check = pick?.first?.takeIf { vm.data.settings.dice }); vm.story(id)?.messages?.size != before } }
     ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
-    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null,
+    var sheet by remember { mutableStateOf<app.velthar.data.Written?>(null) }; sheet?.let { PaperView(it, { b -> vm.sharing = b }) { sheet = null } }
+    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onPaper = m.paper?.let { p -> { sheet = p } }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null,
         onFork = s.messages.indexOfFirst { it === m }.takeIf { app.velthar.game.Paths.may(s, it) }?.let { i -> { fork = i } }) }
     fork?.let { i -> ForkDialog(s, i, { fork = null }) { fork = null; vm.forkStory(id, i)?.let(open) } }
     ShareWhenDone(vm)

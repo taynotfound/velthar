@@ -395,9 +395,9 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
 /** A question and what they answered; [a] is one of the words below, [says] how they put it. */
 @Serializable data class GuessTurn(val q: String = "", val a: String = UNSURE, val says: String = "") { val counts get() = a != NONE
     companion object { const val YES = "ja"; const val NO = "nein"; const val PARTLY = "teils"; const val UNSURE = "weissnicht"; const val NONE = "keinefrage" } }
-/** [board]: ids of companions or templates, [secret] one of them; [down]: turned over by you, [missed]: named and wrong. */
+/** [board]: ids of companions or templates, [secret] one of them; [down]: turned over, [missed]: named and wrong. [mine]: you are the one who thinks of somebody and they ask; [ask]: their open question, [line]: what they said last. */
 @Serializable data class GuessGame(val who: String = "", val name: String = "", val seed: Long = 0, val board: List<String> = emptyList(), val secret: String = "",
-    val down: List<String> = emptyList(), val asked: List<GuessTurn> = emptyList(), val missed: List<String> = emptyList(), val over: Boolean = false, val won: Boolean = false)
+    val down: List<String> = emptyList(), val asked: List<GuessTurn> = emptyList(), val missed: List<String> = emptyList(), val over: Boolean = false, val won: Boolean = false, val mine: Boolean = false, val ask: String = "", val line: String = "")
 
 /** A book lent to [who]: [length] characters, read in [days] from [since] on; [told] once they have said that they are through. */
 @Serializable

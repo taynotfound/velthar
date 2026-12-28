@@ -244,6 +244,17 @@ class LiveAiTest {
                 report.appendLine("### 🧑 $q\n\n**${t?.a}** ${t?.says}\n\n`${raw.replace('\n', ' ')}`\n"); check("readable", t != null); t ?: continue; g = gu.answered(g, t); check("nothing slipped", t.says.isNotBlank()); truth.getOrNull(i)?.let { check("true", t.a == it, "${t.a} / $it") }; if (i == 4) check("no question", !t.counts || t.a == n, t.a) } }
         finish("guess") }
 
+    /** Who is it, the other way round: do they ask sensibly and get there? The answers come from the secret one's sheet. */
+    @Test fun theyGuess() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val gu = app.velthar.game.Guess; val all = Templates.COMPANIONS.map { it.toCharacter() }.distinctBy { it.name }; val c = all.first { it.fromTemplate == "ysolde" }; val board = listOf("brann", "mirelle", "kaelen", "dagny", "juna", "vex", "gorum", "saoirse", "ulf", "viola").map { t -> all.first { it.fromTemplate == t } }
+        for (secret in listOf(board[6], board[4])) { var g = GuessGame(mine = true, board = board.map { it.id }, secret = secret.id); report.appendLine("# Gesucht: ${secret.name}\n")
+            for (i in 0..9) { if (g.over) break; val open = board.filter { it.id !in g.missed }; val table = open.map { p -> p.name + " (" + Prompts.genderOf(p)?.substringBefore(' ') + "): " + p.tagline + " " + p.categories["Aussehen"].orEmpty().take(160) }
+                val raw = ask(gu.asking(Prompts.compactSheet(c, Profile(name = "Tay")), table, "", Prompts.LANG, g), listOf(ChatMessage("user", if (i == 0) "Ich habe jemanden im Kopf. Frag!" else "Weiter!")), null, 300); val m = gu.move(raw, open.associate { it.id to it.name }, gu.left(g) > 0); check("readable", m != null, raw.replace('\n', ' ')); m ?: continue
+                if (m.id != null) { report.appendLine("**Tipp: ${open.first { it.id == m.id }.name}** ${m.line}\n"); g = gu.tips(g, m.id, m.line) } else { val t = gu.read(ask(gu.system(Prompts.compactSheet(c, Profile()), Prompts.compactSheet(secret, Profile()), Prompts.genderOf(secret), "", Prompts.LANG, emptyList()), listOf(ChatMessage("user", m.ask!!)), null, 200), m.ask, emptyList()); check("a new question", g.asked.none { it.q == m.ask }); g = gu.reply(gu.asks(g, m.ask, m.line), t?.a ?: GuessTurn.UNSURE); report.appendLine("### ${m.ask} → ${t?.a}\n${m.line}\n") } }
+            check("found", g.over && !g.won, "${g.asked.size} questions, ${g.missed.size} wrong") }
+        finish("theyguess") }
+
     private fun finish(name: String) {
         report.insert(0, "Model: ${own ?: "Pollinations `openai` (free, keyless)"} · $passed passed · $failed failed\n\n")
         File(out, "$name.md").writeText(report.toString())

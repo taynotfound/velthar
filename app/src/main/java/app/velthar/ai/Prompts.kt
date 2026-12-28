@@ -115,7 +115,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
             Kind.PET -> "Tier/Haustier – spricht NICHT, nur Laute, Körpersprache und Handlungen"
             Kind.CREATURE -> "Fabelwesen – redet, aber nach eigener, nicht-menschlicher Logik"
             else -> "Mensch/Volk (spricht)"
-        })
+        } + (if (c.kindOf == Kind.PET) "" else genderOf(c)?.let { "; $it" } ?: ""))
         c.petOf?.let { appendLine("- ${petLine(it)}") }
         // Template companions adopted before new fields existed still get the template's depth.
         val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + c.categories.filterValues { it.isNotBlank() }
@@ -255,7 +255,7 @@ ${buildingSheet(built)}
 - Rathaus: die Karte zu anderen Orten. Dort ein Dorf oder eine Stadt antippen und hineingehen: Gebäude antippen heißt eintreten, Leute antippen heißt kennenlernen, „Ansprechen“ beginnt eine Szene. Ein Kundschafter findet dort neue Dörfer. Umsehen ist gratis.
 - Laufen: Boden, Haus oder Leute antippen, die Figur geht hin; in fremden Orten auch mit dem Steuerknüppel unten rechts. Dritte Person: Der Knopf mit der gehenden Figur oben rechts führt in 3D durch die Straßen, der Kartenknopf an derselben Stelle zurück. Links laufen, sonst wo wischen dreht die Kamera, zwei Finger zoomen. Auch Häuser sind dann innen 3D: Möbel wie Schrank, Truhe und Bücherregal kann man benutzen, der Rest des Ortes steht unter „Mehr“. Orte im Freien (Markt, See, Wald, Tor …) ebenso, hinaus geht es am Wegweiser. Wie Figuren dort aussehen, folgt ihrer Beschreibung (Haare, Bart, Kleidung, Hut). In Räumen genauso. Draußen gibt es dort Wetter und Jahreszeiten. Händler in Dörfern und Städten: antippen, dann unter „Im Angebot“ für Münzen kaufen, die Sache liegt in der Tasche. Der Palettenknopf dort öffnet die Weltenskins (Realistisch, Erster Prototyp, Anime, Pixel-Art; einmal mit Münzen kaufen). Erlebtes wird von selbst zum Sticker im Album. Sticker: unter Welt → Sticker, im eigenen Haus oder oben in „Bilder & Erinnerungen“ zufällige Sticker-Pakete würfeln (gratis, ohne Internet, 6 bis 30 Stück) und in die Galerie, zu WhatsApp, Telegram oder andere Apps schicken; auf Wunsch geht jeder neue Wurf von selbst dorthin, im Messenger bestätigt man einmal. Szenenbild über einer Story: im Menü (drei Punkte) aus- und einblenden. Bilder von selbst: Einstellungen → KI-Anbieter → Bilder.
 - Stadttor: hinüber nach Velthar, zum Rathaus mit den anderen Dörfern, eine neue Story beginnen.
-- Etwas spielen: im Chat mit einem Begleiter Menü ⋮ → „Etwas spielen“ (auch auf dem Platz und am Lagerfeuer). Werwolf in der Runde (das Einladen kostet einmal eine Nachricht für alle), Mäxchen mit Würfeln in der Taverne (gratis), Zwei Wahrheiten, eine Lüge zu zweit (drei Nachrichten; was stimmt, merkt sich der Begleiter), „Wer ist es?“ zu zweit (zehn Gesichter, acht Fragen in eigenen Worten; zwei Fragen kosten eine Nachricht).
+- Etwas spielen: im Chat mit einem Begleiter Menü ⋮ → „Etwas spielen“ (auch auf dem Platz und am Lagerfeuer). Werwolf in der Runde (das Einladen kostet einmal eine Nachricht für alle), Mäxchen mit Würfeln in der Taverne (gratis), Zwei Wahrheiten, eine Lüge zu zweit (drei Nachrichten; was stimmt, merkt sich der Begleiter), „Wer ist es?“ zu zweit (zehn Gesichter, Fragen in eigenen Worten, auch umgekehrt: Der Spieler denkt an jemanden, der Begleiter rät; zwei Fragen kosten eine Nachricht).
 - Im Abenteuer zurück: unter der letzten Seite „Zurücknehmen“ (gratis) oder „Neu erzählen“. Eine ältere Seite lang drücken → „Hier anders entscheiden“: ab da zweigt ein eigenes Abenteuer ab, das alte bleibt; alle Wege stehen im Reisetagebuch. Nach dem Ende werden die wichtigsten Entscheidungen dafür angeboten.
 - Proben in Storys: Steht unter einer Möglichkeit ein Würfel, zeigt er Fähigkeit und Chance. „… um Hilfe bitten“ darunter hebt die Chance: +4, wenn der Begleiter sich damit auskennt, +2 unter guten Freunden. Danach braucht er ein paar Züge Pause.
 - Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
@@ -568,6 +568,7 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
         val keys = listOf("Kernkonzept", "Sprechstil & Attitüde", "Marotten & Gesten", VICES_KEY, "Humor & Running Gag", "Aussehen", "Hasst", "Liebesstil & Bindung")
         return buildString {
             appendLine("■ ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
+            if (c.kindOf != Kind.PET) genderOf(c)?.let { appendLine("  Geschlecht: $it") }
             if (c.kindOf == Kind.PET) appendLine("  Tier: spricht NICHT, nur Laute und Handlungen in <say>")
             c.petOf?.let { appendLine("  ${petLine(it)}") }
             keys.forEach { k -> cats[k]?.takeIf { it.isNotBlank() }?.let { appendLine("  $k: $it") } }
@@ -687,7 +688,7 @@ ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllun
 - Man weiß nie sicher, ob eine Figur zufällig oder wichtig ist; Wesen können sich als Tiere oder Gegenstände tarnen.
 - Stirbt ein Begleiter, bleiben seine Erinnerungen, die Story geht weiter.
 ${if (dice) app.velthar.game.Checks.rules(profile.skills) + "\n" else ""}FORMAT JEDER ANTWORT:
-1) Erzähltext (max. ~150 Wörter${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
+1) Erzähltext (80 bis 130 Wörter, lieber eine starke Szene als drei halbe; nie länger${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
 2) Danach GENAU 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG): drei klar verschiedene nächste Handlungen in Ich-Form, je max. 12 Wörter – z. B. eine mutige, eine vorsichtige/kluge und eine soziale oder überraschende (gern mit einem Begleiter oder einem offenen Faden). Jede Option hat einen erkennbaren Einsatz (was kann man gewinnen oder verlieren?). Keine Option wiederholt eine der letzten Runden. Die Spielerfigur steht fest: nie Optionen wie »Ich bin ein …«, immer Handlungen in der Szene.
 3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: rep, bond, milestones, conflict, threads (komplette Liste), act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold (neuer Gesamtstand als ganze Zahl; steht unter BÖRSE), inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests (komplette Liste: bestehende wortgleich übernehmen, nur Erledigtes streichen oder Neues anhängen – nie neu formulieren), knowledge, obligations, xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.
 """.trim()

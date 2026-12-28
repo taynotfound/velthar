@@ -2921,10 +2921,10 @@ ${Prompts.contentRules(profile.filters)}
     val guessBusy: Boolean get() = isWaiting("guess")
     /** Somebody on the table: one of yours, or anyone from the gallery or passing through. */
     fun face(id: String): Character? = character(id) ?: Templates.companion(id)?.toCharacter() ?: app.velthar.data.Guests.of(id)?.t?.toCharacter()
-    fun startGuess(id: String, seed: Long = System.currentTimeMillis()) { val c = character(id) ?: return; sfx(Sfx.DICE); val mine = profile.characters.filter { !it.isPlayer && !it.dead && it.kindOf != Kind.PET }
-        val had = mine.mapNotNull { it.fromTemplate }.toSet(); val more = (Templates.available(profile.unlocks).filter { it.kind != Kind.PET } + app.velthar.data.Guests.ALL.map { it.t }).filter { it.id !in had }
-        val names = mine.map { shortName(it) }.toMutableSet(); val fresh = more.shuffled(kotlin.random.Random(seed)).filter { names.add(it.name.callName()) }
-        updateProfile { it.copy(guess = app.velthar.game.Guess.start(id, shortName(c), mine.map { m -> m.id }, fresh.map { t -> t.id }, seed)) } }
+    fun startGuess(id: String, mine: Boolean = false, seed: Long = System.currentTimeMillis()) { val c = character(id) ?: return; sfx(Sfx.DICE); val people = profile.characters.filter { !it.isPlayer && !it.dead && it.kindOf != Kind.PET }
+        val had = people.mapNotNull { it.fromTemplate }.toSet(); val more = (Templates.available(profile.unlocks).filter { it.kind != Kind.PET } + app.velthar.data.Guests.ALL.map { it.t }).filter { it.id !in had }
+        val names = people.map { shortName(it) }.toMutableSet(); val fresh = more.shuffled(kotlin.random.Random(seed)).filter { names.add(it.name.callName()) }
+        updateProfile { it.copy(guess = app.velthar.game.Guess.start(id, shortName(c), people.map { m -> m.id }, fresh.map { t -> t.id }, seed, mine)) } }
     fun askGuess(text: String) { val gu = app.velthar.game.Guess; val g = guess ?: return; val c = character(g.who) ?: return; val secret = face(g.secret) ?: return; val q = text.trim().take(gu.LONG); if (guessBusy || g.over || q.isBlank() || gu.left(g) <= 0) return
         val costs = gu.costs(g); if (costs && !canSpend()) { spendMessage(); return }; sfx(Sfx.SEND)
         aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "guess") {
@@ -2937,10 +2937,28 @@ ${Prompts.contentRules(profile.filters)}
             if (costs && t.counts) spendMessage(); updateProfile { p -> p.copy(guess = p.guess?.let { gu.answered(it, t) }) }; sfx(Sfx.RECEIVE); if (data.settings.autoRead && t.says.isNotBlank()) speak(c, t.says, auto = true) } }
     fun flipGuess(id: String) { sfx(Sfx.PAGE); updateProfile { p -> p.copy(guess = p.guess?.let { app.velthar.game.Guess.flip(it, id) }) } }
     fun nameGuess(id: String) { val gu = app.velthar.game.Guess; val was = guess ?: return; val g = gu.name(was, id); if (g == was || guessBusy) return
-        if (!g.over) { sfx(Sfx.COOLER); updateProfile { it.copy(guess = g) }; return }
+        if (!g.over) { sfx(Sfx.COOLER); updateProfile { it.copy(guess = g) }; return }; guessOver(g) }
+    private fun guessOver(g: GuessGame) { val gu = app.velthar.game.Guess
         val coins = if (profile.guessDay == today()) 0 else if (g.won) gu.WINNER else gu.COINS; val told = gu.memory(g, face(g.secret)?.name.orEmpty())
         updateProfile { p -> gainXp(p, if (g.won) 10 else 5).let { q -> q.copy(guess = g, coins = q.coins + coins, guessWon = q.guessWon + if (g.won) 1 else 0, guessDay = today(), characters = q.characters.map { c -> if (c.id != g.who) c else c.copy(affection = (c.affection + 2).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
-        celebrate("🔎", (if (g.won) tr("Richtig geraten!", "You got it!") else tr("${g.name} behält das letzte Wort.", "${g.name} has the last word.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (g.won) Sfx.LEVEL_UP else Sfx.COOLER, big = g.won) }
+        celebrate("🔎", (if (g.mine) (if (g.won) tr("${g.name} kommt nicht darauf!", "${g.name} can't work it out!") else tr("${g.name} hat dich durchschaut.", "${g.name} saw through you.")) else if (g.won) tr("Richtig geraten!", "You got it!") else tr("${g.name} behält das letzte Wort.", "${g.name} has the last word.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (g.won) Sfx.LEVEL_UP else Sfx.COOLER, big = g.won) }
+    /** You think of [id]; from now on they ask. */
+    fun chooseGuess(id: String) { updateProfile { p -> p.copy(guess = p.guess?.let { app.velthar.game.Guess.choose(it, id) }) }; sfx(Sfx.CHOICE); theirGuess() }
+    fun replyGuess(a: String) { if (guessBusy) return; sfx(Sfx.SEND); updateProfile { p -> p.copy(guess = p.guess?.let { app.velthar.game.Guess.reply(it, a) }) }; theirGuess() }
+    /** Their move: a question or a name. The AI is not told whom you chose. */
+    fun theirGuess() { val gu = app.velthar.game.Guess; val g = guess ?: return; val c = character(g.who) ?: return; if (guessBusy || !g.mine || g.over || g.secret.isBlank() || g.ask.isNotBlank()) return
+        val costs = gu.costs(g); if (costs && !canSpend()) { spendMessage(); return }
+        aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "guess") {
+            val open = g.board.filter { it !in g.missed }.mapNotNull { id -> face(id)?.let { id to it } }.toMap()
+            val table = open.values.map { p -> p.name + (Prompts.genderOf(p)?.let { " (${it.substringBefore(' ')})" } ?: "") + ": " + listOf(p.tagline, (p.categories["Aussehen"] ?: p.look).take(160)).filter { it.isNotBlank() }.joinToString(" ") }
+            val sys = gu.asking(Prompts.compactSheet(c, profile), table, Prompts.contentRules(profile.filters), Prompts.LANG, g); val names = open.mapValues { it.value.name }
+            suspend fun once() = truthsRaw(sys, if (g.asked.isEmpty()) "Ich habe jemanden im Kopf. Frag!" else "${gu.word(g.asked.last().a)}. Weiter!")?.let { gu.move(it, names, gu.left(g) > 0) }
+            val m = once() ?: once()
+            if (guess?.seed != g.seed) return@aiLaunch
+            if (m == null) { error = truthsLost; return@aiLaunch }
+            if (costs) spendMessage(); val now = if (m.id != null) gu.tips(g, m.id, m.line) else gu.asks(g, m.ask.orEmpty(), m.line)
+            if (data.settings.autoRead) speak(c, listOf(m.line, m.ask ?: "").joinToString(" ").trim(), auto = true)
+            if (now.over) guessOver(now) else { updateProfile { it.copy(guess = now) }; sfx(if (m.id != null) Sfx.WARMER else Sfx.RECEIVE) } } }
     fun quitGuess() { cancelFor("guess"); updateProfile { it.copy(guess = null) } }
 
     // ---------------------------------------------------------------- books lent to companions (game/Reading.kt)

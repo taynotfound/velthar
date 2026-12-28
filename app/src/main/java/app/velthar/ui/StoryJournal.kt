@@ -68,6 +68,8 @@ internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, on
                 Surface({ onPage?.invoke(i) }, Modifier.fillMaxWidth(), enabled = onPage != null, shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Column(Modifier.heightIn(min = 52.dp).padding(horizontal = Gap.m, vertical = Gap.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("„${e.did}“", style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 14.sp, lineHeight = 20.sp), color = cs.onSurfaceVariant)
                     if (e.back.isNotBlank()) Text(e.back.replaceFirstChar { it.uppercase() }, style = type.bodyMedium) } } } }
+            val ways = remember(s.messages) { app.velthar.game.Manner.of(s) }
+            if (ways.isNotEmpty()) Part(tr("So spielst du", "How you play")) { ways.take(4).forEach { (w, n) -> WayLine(w, n, ways.first().second) } }
             val paths = remember(vm.profile.stories) { app.velthar.game.Paths.of(s, vm.profile.stories) }
             if (paths.size > 1) Part(tr("Wege dieser Geschichte", "Paths of this tale")) { paths.forEachIndexed { i, q -> PathRow(q, i + 1, q.id == s.id) { onPath(q.id) } } }
             val open = (st.quests + st.threads).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -132,3 +134,10 @@ internal fun clockOf(d: String): Pair<String, Pair<Int, Int>?> { val m = Regex("
         Column(Modifier.weight(1f)) { Text(name, style = MaterialTheme.typography.titleSmall); if (plan.isNotBlank()) Text(plan, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant) }
         if (clock != null) { val (at, of) = clock; val hot = at * 3 >= of * 2; Canvas(Modifier.padding(start = Gap.m).size(40.dp).semantics { contentDescription = tr("$at von $of", "$at of $of") }) { val sweep = 360f / of
             for (i in 0 until of) drawArc(if (i < at) (if (hot) cs.error else cs.primary) else cs.surfaceContainerHighest, -90f + i * sweep + 2f, sweep - 4f, true) } } } }
+
+/** One of your ways, and how often you went it. */
+@Composable
+internal fun WayLine(w: app.velthar.game.Manner.Way, n: Int, most: Int) { val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) { Text(w.emoji, Modifier.width(34.dp), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f)) { Row { Text(w.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); Text(if (n == 1) tr("1 Zug", "1 move") else tr("$n Züge", "$n moves"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant) }
+            Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(cs.surfaceContainerHighest)) { Box(Modifier.fillMaxWidth(n.toFloat() / most).fillMaxHeight().clip(CircleShape).background(cs.primary)) } } } }

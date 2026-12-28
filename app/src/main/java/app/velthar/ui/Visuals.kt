@@ -102,7 +102,7 @@ fun WizardFrame(
     startIndex: Int = 0,
     confettiOnLast: Boolean = true,
 ) {
-    var index by remember { mutableIntStateOf(startIndex) }
+    var index by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(startIndex) }
     var forward by remember { mutableStateOf(true) }
     val haptics = LocalHapticFeedback.current
     fun go(to: Int) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); forward = to > index; index = to.coerceIn(0, pages.lastIndex) }

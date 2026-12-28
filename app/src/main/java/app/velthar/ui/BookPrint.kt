@@ -130,6 +130,7 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
         // What the reader guessed on the way, and how close it was.
         if (e.verdicts.isNotEmpty()) { if (y + 90f > END) turn(); y += 14f; centred(tr("Was $hero vermutet hat", "What $hero suspected"), ink(strong, 9f, GOLD), 6f)
             e.verdicts.forEach { v -> if (y + 50f > END) turn(); centred(app.velthar.game.Known.inQuotes(v.text), ink(slanted, 10.5f), 2f); centred(Hunches.word(v.hit, me = false) + if (v.why.isBlank()) "" else ": " + v.why, ink(roman, 9f, SOFT), 8f) } }
+        Manner.line(s).takeIf { it.isNotEmpty() }?.let { if (y + 60f > END) turn(); y += 14f; centred(tr("So ging $hero durch die Geschichte", "How $hero went through the tale"), ink(strong, 9f, GOLD), 5f); centred(it, ink(slanted, 10.5f), 8f) }
         val sum = Endings.numbers(s).joinToString("   ·   ") { "${it.first} ${it.second}" }; if (sum.isNotBlank()) { if (y + 50f > END) turn(); ornament(y + 6f, 60f); y += 20f; centred(sum, ink(roman, 9f, SOFT)) } }
 
     companion object {

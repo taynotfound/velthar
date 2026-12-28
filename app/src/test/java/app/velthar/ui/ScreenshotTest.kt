@@ -8,6 +8,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -1056,6 +1060,17 @@ open class ScreenshotTest {
         vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(id, listOf(app.velthar.data.ChatMessage("user", "Was machst du, wenn es schneit?", time = then), app.velthar.data.ChatMessage("assistant", "*lacht leise* Dann stelle ich eine zweite Tasse hin. Nur für den Fall, dass jemand vorbeikommt.", time = then + 1),
             app.velthar.data.ChatMessage("user", "Bis morgen!", time = late), app.velthar.data.ChatMessage("assistant", "Schlaf gut. Ich lasse ein Licht an.", time = late + 1))))) } }
     @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h1700dp-night-xhdpi") fun hunchOnThePage() = screen("21j_hunch_page", { vm -> PlayScreen(vm, "s2") {} }) { vm -> suspicious(vm, false) }
+    /** Turned, or closed by Android in the background: you are where you were, and what you typed is still there. */
+    @Test fun aTurnedPhoneForgetsNothing() { val vm = vm(); settle(vm, "velthar"); val c = vm.profile.characters.first { !it.isPlayer }; vm.updateProfile { it.copy(onboarded = true) }; val again = androidx.compose.ui.test.junit4.StateRestorationTester(compose); compose.mainClock.autoAdvance = false
+        vm.pendingNav = app.velthar.Screen.EditCharacter(c.id); again.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false)) { AppSurface { app.velthar.AppNav(vm) } } }; compose.mainClock.advanceTimeBy(3_000); assertEquals("EditCharacter", vm.screenName)
+        compose.onNodeWithText("Name").performTextReplacement("Ysolde vom See"); compose.mainClock.advanceTimeBy(500); again.emulateSavedInstanceStateRestore(); compose.mainClock.advanceTimeBy(3_000)
+        assertEquals("EditCharacter", vm.screenName); compose.onAllNodesWithText("Ysolde vom See").onFirst().assertExists(); assertEquals(false, vm.character(c.id)!!.name == "Ysolde vom See")
+        compose.onNodeWithContentDescription(app.velthar.data.tr("Zurück", "Back")).performClick(); compose.mainClock.advanceTimeBy(1_000); compose.onNodeWithText(app.velthar.data.tr("Noch nicht gespeichert", "Not saved yet")).assertExists()
+        compose.onNodeWithText(app.velthar.data.tr("Speichern", "Save")).performClick(); compose.mainClock.advanceTimeBy(2_000); assertEquals("Ysolde vom See", vm.character(c.id)!!.name); assertEquals("Home", vm.screenName) }
+    @Test fun everyScreenIsKept() { val all = listOf(app.velthar.Screen.Home, app.velthar.Screen.Chat("a"), app.velthar.Screen.Games(listOf("a", "b")), app.velthar.Screen.Settings); val scope = androidx.compose.runtime.saveable.SaverScope { true }
+        val b = with(app.velthar.StackSaver) { scope.save(androidx.compose.runtime.mutableStateListOf<app.velthar.Screen>().apply { addAll(all) })!! }; val back = app.velthar.StackSaver.restore(b)!!
+        assertEquals(all, back.toList()); assertEquals(true, back[0] == app.velthar.Screen.Home); assertEquals(null, app.velthar.StackSaver.restore(byteArrayOf(1, 2, 3))) }
+    @Test fun howYouPlay() = screen("21m_how_you_play", { _ -> androidx.compose.foundation.layout.Column(Modifier.padding(20.dp)) { listOf(9, 5, 2, 1).forEachIndexed { i, n -> WayLine(app.velthar.game.Manner.Way.entries[i], n, 9) } } }) { }
     @Test fun allSettings() = screen("26c_settings", { vm -> SettingsScreen(vm) {} }) { vm -> settle(vm, "velthar") }
     private fun setPage(key: String, name: String) = screen(name, { vm -> androidx.compose.runtime.remember { vm.settingsAt = key; key }; SettingsScreen(vm) {} }) { vm -> settle(vm, "velthar") }
     @Test fun setLook() = setPage("look", "26e_set_look")

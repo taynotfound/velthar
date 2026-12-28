@@ -23,7 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.draw.drawBehind
 import app.velthar.ui.*
 
-sealed class Screen {
+sealed class Screen : java.io.Serializable {
     data object Home : Screen()
     data object Companions : Screen()
     data class EditCharacter(val id: String?, val player: Boolean = false) : Screen()
@@ -133,18 +133,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** As bytes: whatever another version of the app wrote there and this one can't read only means starting at home. */
+internal val StackSaver = androidx.compose.runtime.saveable.Saver<androidx.compose.runtime.snapshots.SnapshotStateList<Screen>, ByteArray>(
+    { s -> java.io.ByteArrayOutputStream().also { b -> java.io.ObjectOutputStream(b).use { it.writeObject(ArrayList(s)) } }.toByteArray() },
+    { b -> runCatching { mutableStateListOf<Screen>().apply { (java.io.ObjectInputStream(b.inputStream()).use { it.readObject() } as List<*>).forEach { add(it as Screen) } } }.getOrNull()?.takeIf { it.isNotEmpty() } })
+
 @Composable
 fun AppNav(vm: AppViewModel) {
     // The town is the app: you arrive at home, and its gate leads to Velthar or into a story. With the classic tab bar,
     // whoever has an account arrives in Velthar, among the other players.
     val cityUi = !vm.data.settings.tabBar
     var tab by rememberSaveable { mutableStateOf(if (!cityUi && vm.data.settings.mpToken.isNotBlank()) Tab.TOWN else Tab.START) }
-    val stack = remember { mutableStateListOf<Screen>(tab.root) }
+    // Where you are survives a turned phone and the app being closed in the background; what a screen remembers (how far
+    // you scrolled, say) waits underneath until you are back, and is gone once you have left it.
+    val stack = rememberSaveable(saver = StackSaver) { mutableStateListOf<Screen>(tab.root) }
+    val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val go: (Screen) -> Unit = { stack.add(it) }
-    val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex).let { if (it !in stack) kept.removeState(it.toString()) } }
     fun switchTab(t: Tab) {
         tab = t
-        stack.clear(); stack.add(t.root)
+        stack.forEach { kept.removeState(it.toString()) }; stack.clear(); stack.add(t.root)
     }
     BackHandler(stack.size > 1 || tab != Tab.START) { if (stack.size > 1) back() else switchTab(Tab.START) }
     // Opened from a notification → jump straight into that chat/story.
@@ -202,7 +210,7 @@ fun AppNav(vm: AppViewModel) {
                     }
                 },
                 label = "nav",
-            ) { s ->
+            ) { s -> kept.SaveableStateProvider(s.toString()) {
                 when (s) {
                     Screen.Home -> HomeScreen(vm, go) { switchTab(it) }
                     Screen.Companions -> if (cityUi) PushedRoot({ switchTab(Tab.START) }) { CompanionsScreen(vm, go, null) } else CompanionsScreen(vm, go, null)
@@ -245,7 +253,7 @@ fun AppNav(vm: AppViewModel) {
                     is Screen.Inside -> InsideScreen(vm, s.map, s.site, back, go) { switchTab(it) }
                     Screen.Community -> CommunityScreen(vm, back) { id -> go(Screen.Chat(id)) }
                     is Screen.CompanionWizard -> CompanionWizard(vm, s.templateId, back) { id -> back(); go(Screen.Chat(id)) }
-                }
+                } }
             }
             ImageJobBar(vm, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
         }

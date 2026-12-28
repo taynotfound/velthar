@@ -56,8 +56,10 @@ fun CompanionWizard(vm: AppViewModel, templateId: String?, onClose: () -> Unit, 
 @Composable
 fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, onClose: () -> Unit = {}, onCreated: (String) -> Unit = {}) {
     val template = templateId?.let { Templates.companion(it) }
-    var c by remember { mutableStateOf(template?.toCharacter() ?: Character()) }
-    var startChoice by remember { mutableStateOf(if (template != null) "template" else "") }
+    var c by androidx.compose.runtime.saveable.rememberSaveable(saver = DraftSaver) { mutableStateOf(template?.toCharacter() ?: Character()) }
+    var was by androidx.compose.runtime.saveable.rememberSaveable(saver = DraftSaver) { mutableStateOf(c) }; var leaving by remember { mutableStateOf(false) }
+    if (leaving) LeaveDialog(null, { leaving = false; onClose() }) { leaving = false }
+    var startChoice by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (template != null) "template" else "") }
     fun cat(k: String) = c.categories[k].orEmpty()
     fun setCat(k: String, v: String) { c = c.copy(categories = c.categories + (k to v)) }
 
@@ -75,7 +77,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
                                 Column(
                                     Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(MaterialTheme.shapes.large)
                                         .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .clickable { c = t.toCharacter().copy(id = c.id) }.padding(10.dp),
+                                        .clickable { c = t.toCharacter().copy(id = c.id); was = c }.padding(10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     Avatar(t.id, t.emoji, t.name, 44.dp)
@@ -88,7 +90,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
                 }
             }
             StartOption("✍️", tr("Leeres Blatt", "Blank sheet"), tr("Du gestaltest alles selbst", "You design everything yourself"), startChoice == "blank") {
-                startChoice = "blank"; c = Character(id = c.id)
+                startChoice = "blank"; c = Character(id = c.id); was = c
             }
             StartOption("✨", tr("Aus einer Idee", "From an idea"), tr("Ein Satz genügt – die KI schreibt den Rest", "One sentence is enough – the AI writes the rest"), startChoice == "idea") { startChoice = "idea" }
             AnimatedVisibility(startChoice == "idea") {
@@ -220,7 +222,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         pages = pages,
         finishLabel = tr("Begleiter erschaffen", "Create companion"),
         canFinish = c.name.isNotBlank(),
-        onClose = onClose,
+        onClose = { if (c != was) leaving = true else onClose() },
         onFinish = {
             // New companions start where your shared history says (old friends don't start at zero).
             val start = if (vm.character(c.id) == null) c.copy(affection = Origins.startAffection(cat(Origins.RELATION), cat(Origins.ORIGIN))) else c
@@ -268,8 +270,8 @@ fun PetEditor(pet: Pet?, onChange: (Pet?) -> Unit) {
         label = { Text(tr("Macht immer …", "Always …")) }, placeholder = { Text(tr("zündet Dinge an, wenn ihm langweilig ist", "sets things on fire when bored")) })
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
         listOf("🐾", "🐈", "🐕", "🪶", "🦜", "🐸", "🦔", "🐐", "😈", "🦎", "🐉").forEach { e ->
-            Box(Modifier.size(34.dp).clip(MaterialTheme.shapes.small).background(if (p.emoji == e) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable { set(p.copy(emoji = e)) }, contentAlignment = Alignment.Center) { Text(e, fontSize = 16.sp) }
+            Box(Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(if (p.emoji == e) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable { set(p.copy(emoji = e)) }, contentAlignment = Alignment.Center) { Text(e, fontSize = 20.sp) }
         }
     }
 }

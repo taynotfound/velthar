@@ -33,14 +33,17 @@ import app.velthar.data.*
 
 @Composable
 fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> Unit) {
-    var c by remember { mutableStateOf(id?.let { vm.character(it) } ?: Character(isPlayer = player)) }
+    var c by androidx.compose.runtime.saveable.rememberSaveable(saver = DraftSaver) { mutableStateOf(id?.let { vm.character(it) } ?: Character(isPlayer = player)) }
+    var was by androidx.compose.runtime.saveable.rememberSaveable(saver = DraftSaver) { mutableStateOf(c) }; var leaving by remember { mutableStateOf(false) }
+    val leave = { if (c != was) leaving = true else back() }; androidx.activity.compose.BackHandler(c != was) { leaving = true }
+    if (leaving) LeaveDialog(if (c.name.isBlank()) null else ({ leaving = false; if (vm.saveCharacter(c)) back() }), { leaving = false; back() }) { leaving = false }
     var idea by remember { mutableStateOf("") }
     var test by remember { mutableStateOf<Pair<List<AppViewModel.ProbeResult>, String>?>(null) }
     var catVersion by remember { mutableIntStateOf(0) }
     var picking by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    Scaffolded(if (player) tr("Spielfigur", "Player character") else if (id == null) tr("Neuer Begleiter", "New companion") else c.name, back, actions = {
+    Scaffolded(if (player) tr("Spielfigur", "Player character") else if (id == null) tr("Neuer Begleiter", "New companion") else c.name, leave, actions = {
         if (id != null) Box {
             var menu by remember { mutableStateOf(false) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
@@ -48,7 +51,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                 if (vm.canShare(c)) {
                     val shared = vm.character(id)?.sharedAs != null
                     DropdownMenuItem({ Text(if (shared) tr("Aus der Community entfernen", "Remove from community") else tr("In der Community teilen", "Share with the community")) },
-                        { menu = false; if (shared) vm.unshareCharacter(c) else { vm.saveCharacter(c); sharing = true } }, leadingIcon = { Icon(Icons.Default.Public, null) })
+                        { menu = false; if (shared) vm.unshareCharacter(c) else { if (vm.saveCharacter(c)) was = c; sharing = true } }, leadingIcon = { Icon(Icons.Default.Public, null) })
                 }
                 DropdownMenuItem({ Text(tr("Als Text kopieren (Export)", "Copy as text (export)")) }, { menu = false; vm.copyCharacter(c) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
                 DropdownMenuItem({ Text(tr("Löschen", "Delete")) }, { menu = false; confirmDelete = true }, leadingIcon = { Icon(Icons.Default.Delete, null) })

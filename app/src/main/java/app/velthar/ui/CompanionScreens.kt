@@ -212,7 +212,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var writing by remember { mutableStateOf(false) }; var letter by rememberDraft(vm, "letter:$id")
     var card by remember { mutableStateOf(false) }
     if (card) ModalBottomSheet({ card = false }, sheetState = rememberModalBottomSheetState(true)) { QuestionCard(c) { q, a -> if (vm.sendToCompanion(id, a, quote = q)) card = false } }
-    if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { LetterDesk(shortName(c), vm.profile.name, letter, { letter = it }) { if (vm.sendToCompanion(id, tr("*Ich gebe dir einen Brief.*", "*I hand you a letter.*"), letter = letter)) { letter = ""; writing = false } } }
+    if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { LetterDesk(shortName(c), vm.playerName.orEmpty(), letter, { letter = it }) { if (vm.sendToCompanion(id, tr("*Ich gebe dir einen Brief.*", "*I hand you a letter.*"), letter = letter)) { letter = ""; writing = false } } }
     var spells by remember { mutableStateOf(false) }; if (spells) LearnSpellSheet(vm, c) { spells = false }
     var lending by remember { mutableStateOf(false) }; if (lending) LendSheet(vm, c) { lending = false }
     Scaffolded(shortName(c), back, actions = {
@@ -348,7 +348,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                         onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
                     Spacer(Modifier.height(8.dp))
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), drop = { vm.forgetPlan(c.id, it) }, letters = vm.chatFor(c.id).messages.filter { it.role == "assistant" }.mapNotNull { it.paper }, forget = { vm.forgetFact(c.id, it) },
-                        words = remember(c.id, vm.chatFor(c.id).messages.size) { app.velthar.game.OurWords.of(vm.chatFor(c.id).messages, vm.profile.characters.map { it.name } + vm.profile.name + vm.playerCharacter?.name.orEmpty(), serious = vm::isSafety) })
+                        words = remember(c.id, vm.chatFor(c.id).messages.size) { app.velthar.game.OurWords.of(vm.chatFor(c.id).messages, vm.profile.characters.map { it.name } + vm.myName + vm.playerCharacter?.name.orEmpty(), serious = vm::isSafety) })
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { b -> if (b.id == id) { hideChat = false; listState.requestScrollToItem(b.at) } else reread(vm, b, go) }
                     // Their life with the others: who they meet on the map and how that's going.
                     val bonds = c.bonds.filter { b -> vm.character(b.id)?.dead == false }.sortedByDescending { it.score }
@@ -378,7 +378,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         } else {
             // The talk has gone somewhere: there you both are. Out of the way while you type.
             Beside(Modifier.padding(pad).fillMaxSize(), 132.dp, if (meeting != null && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) ({ size ->
-                MeetingBanner(c, meeting, vm.playerCharacter, vm.profile.name, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).then(size), onEnter = if (ground != null) ({ within = true }) else null) { f -> if (f.id == id) hideChat = true } }) else null) {
+                MeetingBanner(c, meeting, vm.playerCharacter, vm.myName, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).then(size), onEnter = if (ground != null) ({ within = true }) else null) { f -> if (f.id == id) hideChat = true } }) else null) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState) {
                 if (chat.messages.isEmpty() && vm.typingFor != id) item { ChatOpener(c) }
                 itemsIndexed(chat.messages) { i, m ->

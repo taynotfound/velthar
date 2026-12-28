@@ -177,7 +177,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     // Where the scene plays; out of the way while you type.
     val scene: @Composable (Modifier) -> Unit = { size ->
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
-                SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).then(size),
+                SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.myName, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).then(size),
                     told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces, onEnter = if (ground != null) ({ within = true }) else null,
                     // Everyone in the picture can be spoken to: those at your side quietly, the others out loud.
                     onFigure = { f -> when { f.kind == Figure.Kind.ME -> showState = true
@@ -244,7 +244,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     film?.let { m -> val set = filmable(s, m); if (set == null) film = null else Cutscene(vm, s, m, set, faces, site?.takeIf { m.place == null || m.place.place == s.state.location }?.let { (trip!!.id + it).hashCode() }) { film = null } }
     if (whole) FilmOfAll(vm, s, faces) { whole = false }
     if (within && ground != null && film == null && !whole) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
-        StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() },
+        StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.myName, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() },
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}
                 f.kind == Figure.Kind.COMPANION -> aside = f.id

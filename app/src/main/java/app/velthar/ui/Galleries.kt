@@ -396,7 +396,7 @@ internal fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: (
         Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             // The place itself, and in it whoever you are taking along.
             val v = remember(t.id) { viewOf(t) }; val coming = own.filter { it.id in pickedOwn } + suggested.filter { it.id in pickedTpl }.map { it.toCharacter() }
-            RoomScene(v.room, listOf(Figure("me", vm.playerCharacter?.name ?: vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter)) + coming.map { Figure(it.fromTemplate ?: it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == app.velthar.data.Kind.PET) },
+            RoomScene(v.room, listOf(Figure("me", vm.myName, "", Figure.Kind.ME, character = vm.playerCharacter)) + coming.map { Figure(it.fromTemplate ?: it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == app.velthar.data.Kind.PET) },
                 Modifier.fillMaxWidth().height(180.dp), seed = v.seed, world = v.world, night = v.night, weather = v.weather)
             Text(t.title, style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.padding(top = 14.dp))
             Text("${label(t.genre)} · ${t.mood}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

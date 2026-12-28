@@ -235,7 +235,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
     val walker = vm.walker(d.id)
     val signs = shown.associate { it.who.id to signOf(vm, d, it, known) }.let { all -> val first = shown.filter { all[it.who.id] == "🤝" }.distinctBy { it.site }.map { it.who.id }.toSet(); all.filter { (id, sign) -> sign != "🤝" || id in first } }   // one per place, or the whole town would be waving
-    val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }, signs[s.who.id]) } + Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")) + listOfNotNull(partnerFigure(vm, d, null, WITH_ME))
+    val figures = shown.mapIndexed { i, s -> figure(s, s.doing.takeIf { i == turn * 5 % shown.size }, signs[s.who.id]) } + Figure("me", vm.myName, "", Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")) + listOfNotNull(partnerFigure(vm, d, null, WITH_ME))
     val running = vm.visitOf(d)
     LaunchedEffect(d.id) { vm.keepMemory("visit:${d.id}", "🗺️", tr("Ich war in ${d.name}!", "I was in ${d.name}!"), app.velthar.stickers.Mood.COOL) }
     FeastTune(vm, feast != null)
@@ -312,7 +312,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val feast = d.feast(now).takeIf { site == d.square }; FeastTune(vm, feast != null)
     if (feast != null) LaunchedEffect(d.id, feast) { vm.keepMemory("feast:${d.id}:$feast", feast.emoji, feast.title + " · " + d.name, app.velthar.stickers.Mood.COOL) }
     val front = here.take(if (feast != null) 12 else 6)
-    val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s, known).takeIf { it != "🤝" || s === front.firstOrNull { f -> signOf(vm, d, f) == "🤝" } }) } + Figure("me", vm.profile.name, site, Figure.Kind.ME, character = vm.playerCharacter) + listOfNotNull(partnerFigure(vm, d, site, if (vm.streetView) WITH_ME else site))
+    val figures = front.mapIndexed { i, s -> figure(s, s.doing.takeIf { turn % (front.size + 1) == i }, signOf(vm, d, s, known).takeIf { it != "🤝" || s === front.firstOrNull { f -> signOf(vm, d, f) == "🤝" } }) } + Figure("me", vm.myName, site, Figure.Kind.ME, character = vm.playerCharacter) + listOfNotNull(partnerFigure(vm, d, site, if (vm.streetView) WITH_ME else site))
     val rest: @Composable () -> Unit = {
         if (feast != null) {
             FeastTold(feast) { play(vm.playVisit(d, site, feast = feast)) }

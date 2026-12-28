@@ -280,8 +280,9 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     }
 
     /** During a video call. */
-    fun callNote(name: String, at: String) = " | VIDEOANRUF: Der Spieler hat $name angerufen, ihr seht nur eure Gesichter und hört euch; $name ist $at, der Spieler ist woanders. Antworte wie gesprochen: ein bis drei kurze Sätze, keine Listen. " +
-        "Handlungen nur in *Sternchen*, kurz und nur, was man im Bild sieht (nicken, lachen, etwas in die Kamera halten). Keine Berührungen, niemand tritt zum anderen ins Zimmer."
+    fun callNote(name: String, at: String, hello: String? = null) = " | VIDEOANRUF: Der Spieler hat $name angerufen, ihr seht nur eure Gesichter und hört euch; $name ist $at, der Spieler ist woanders. Antworte wie gesprochen: ein bis drei kurze Sätze, keine Listen. " +
+        "Handlungen nur in *Sternchen*, kurz und nur, was man im Bild sieht (nicken, lachen, etwas in die Kamera halten). Keine Berührungen, niemand tritt zum anderen ins Zimmer." +
+        (hello?.let { " $name ist gerade rangegangen mit: „$it“ Darauf antwortet der Spieler jetzt; begrüße ihn nicht noch einmal." } ?: "")
 
     private val ABOUT_ME = Regex("(?i)(?<!\\p{L})(ich (heiße|bin (?!hier|da|neu|dabei|gleich|bereit)|mag|liebe|hasse|habe|hab|vermisse|arbeite|wohne|lebe|studiere|lerne|spiele|fürchte|träume|komme aus|muss morgen|will bald)|mein(e|en|em|er)? \\p{L}+( \\p{L}+)? (heißt|ist|sind|hat|war|wird)|morgen (habe|hab|muss|werde) ich|i('m (?!here)| am (?!here)| love| like| hate| miss| have| work| live| study| play)|my \\p{L}+( \\p{L}+)?('s| is| are| was| has))(?!\\p{L})")
     /** Somebody tells about themselves right now: what they say should be remembered, and small models forget the tag for it. */

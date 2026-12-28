@@ -75,9 +75,9 @@ internal var filmAt: Int? = null
 internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Room, String>, faces: Map<String, String> = emptyMap(), seed: Int? = null, voice: MutableState<Boolean>? = null, short: Boolean = false, skip: (() -> Unit)? = null, close: () -> Unit) {
     val leave = skip ?: close; BackHandler(onBack = leave)
     val then = m.place ?: Where(s.state.location, s.state.time, s.state.weather); val where = then.place.ifBlank { s.state.location }; val lines = remember(m) { RadioPlay.cast(app.velthar.game.Finds.aloud(m), vm.rolesOf(s)) }
-    val mates = remember(s.companionIds) { s.companionIds.mapNotNull { vm.character(it) } }; val mine = vm.playerCharacter?.name ?: vm.profile.name.ifBlank { tr("Du", "You") }
+    val mates = remember(s.companionIds) { s.companionIds.mapNotNull { vm.character(it) } }; val mine = vm.myName
     // Everybody the page names stands in the scene; a voice without a face gets one.
-    val figures = remember(m) { val all = sceneFigures(s.state, vm.playerCharacter, vm.profile.name, mates, m.text, faces, most = 5); val known = all.map { (it.character?.name ?: it.id.removePrefix("npc:")).lowercase() }.toSet()
+    val figures = remember(m) { val all = sceneFigures(s.state, vm.playerCharacter, vm.myName, mates, m.text, faces, most = 5); val known = all.map { (it.character?.name ?: it.id.removePrefix("npc:")).lowercase() }.toSet()
         val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name.lowercase() !in known && !it.name.equals(mine, true) }.take(3).map { Figure("npc:${it.name}", it.name, "", Figure.Kind.FOLK) }
         val mate = all.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id; (all + more).map { it.copy(place = if (it.id == mate) app.velthar.ui.WITH_ME else app.velthar.ui.NEAR, says = null, talks = null) } }
     val reel = remember(m) { val ids = figures.associate { (if (it.kind == Figure.Kind.ME) mine else it.character?.name ?: it.id.removePrefix("npc:")) to it.id }
@@ -102,7 +102,7 @@ internal fun PartyFilm(vm: AppViewModel, r: app.velthar.ai.Multiplayer.Room, msg
 /** A piece of a meeting as a film: the two of you, where the talk has led you. */
 @Composable
 internal fun TalkFilm(vm: AppViewModel, c: Character, m: ChatMessage, room: Pair<Room, String>, title: String? = null, close: () -> Unit) {
-    BackHandler(onBack = close); val where = (m.place?.place?.ifBlank { null } ?: c.scene).replaceFirstChar { it.uppercase() }; val mine = vm.playerCharacter?.name ?: vm.profile.name.ifBlank { tr("Du", "You") }
+    BackHandler(onBack = close); val where = (m.place?.place?.ifBlank { null } ?: c.scene).replaceFirstChar { it.uppercase() }; val mine = vm.myName
     val (lines, does) = remember(m) { val l = Film.talk(Film.exchange(vm.chatFor(c.id).messages, m).map { it.copy(text = app.velthar.game.Finds.aloud(it)) }, { if (it.role == "user") RadioPlay.Role(mine, vm.playerCharacter?.let(app.velthar.ai.NaturalVoice::voiceFor), who = vm.playerCharacter) else RadioPlay.Role(c.name, app.velthar.ai.NaturalVoice.voiceFor(c), who = c) }) { shortName(c) }
         l.map { it.first } to java.util.IdentityHashMap(l.associate { it.first to it.second }) }
     val figures = remember(c.id) { listOf(Figure("me", mine, "", Figure.Kind.ME, character = vm.playerCharacter), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET)) }

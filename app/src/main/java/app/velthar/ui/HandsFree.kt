@@ -39,6 +39,8 @@ internal class HandsFree {
     /** Counts the times it is your turn, so that the phone starts to listen anew each time. */
     var round by mutableIntStateOf(0); private set
     val on get() = at != At.OFF
+    /** You said goodbye. */
+    var left by mutableStateOf(false); private set
     private var before: Long? = null; private var t = 0f; private var began = false; private var still = 0f; private var aloud = false
 
     fun listen() { at = At.LISTEN; round++ }
@@ -52,6 +54,7 @@ internal class HandsFree {
     /** What the phone understood; null or blank when nobody said anything. [last]: when the latest answer was written. */
     fun heard(text: String?, last: Long?, say: (String) -> Boolean) {
         if (at != At.LISTEN) return
+        if (text != null && bye(text)) { end(); left = true; return }
         if (text.isNullOrBlank() || STOP.matches(text.trim())) { end(); return }
         before = last; if (say(text.trim())) { at = At.WAIT; t = 0f } else end() }
 
@@ -68,6 +71,9 @@ internal class HandsFree {
     companion object {
         const val WAIT_FOR_VOICE = 9f
         private val STOP = Regex("""(stopp?|ende|schluss|aufhören|genug|das war'?s|tschüss|stop it|the end|end|quit|enough|good ?bye|bye)[.!]?""", RegexOption.IGNORE_CASE)
+        private val BYE = Regex("""(?:(?:ok(?:ay)?|gut|also|na dann|dann|ja|well|alright)[, ]+)?(?:tschüss(?:i|chen)?|tschau|ciao|servus|mach'?s gut|auf wiederhören|auf wiedersehen|bis (?:bald|später|dann|morgen|gleich)|gute nacht|schlaf (?:gut|schön)|ich (?:leg|lege) (?:jetzt )?auf|(?:good ?)?bye(?:[- ]bye)?|good ?night|see you(?: (?:soon|later|tomorrow))?|talk to you later|take care)(?:[, ]+\p{L}+){0,2}[.! ]*""", RegexOption.IGNORE_CASE)
+        /** Nothing but a goodbye. "Bis morgen muss das fertig sein" is none. */
+        fun bye(text: String) = BYE.matches(text.trim())
         private val NUMBERS = listOf(Regex("""(1|eins|ein|erste[nrs]?|one|first)"""), Regex("""(2|zwei|zwo|zweite[nrs]?|two|second)"""), Regex("""(3|drei|dritte[nrs]?|three|third)"""), Regex("""(4|vier|vierte[nrs]?|four|fourth)"""))
         /** "Zwei", "die zweite", "Option 2": which of [count] moves is meant; null when it is a sentence of its own. */
         fun choice(text: String, count: Int): Int? { val words = text.lowercase().replace(Regex("[.!,]"), " ").trim().split(Regex("\\s+")).filterNot { it in setOf("die", "das", "ich", "nehme", "option", "möglichkeit", "nummer", "the", "number", "i", "take", "bitte", "please") }

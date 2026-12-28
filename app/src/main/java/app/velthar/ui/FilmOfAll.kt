@@ -32,7 +32,7 @@ import app.velthar.ui.street.near3d
 internal fun FilmOfAll(vm: AppViewModel, s: Story, faces: Map<String, String>, start: Int = 0, close: () -> Unit) {
     val scenes = remember(s.id) { Film.scenes(s) }; var at by remember { mutableIntStateOf(start) }; val voice = remember { mutableStateOf(vm.data.settings.autoRead) }
     val m = scenes.getOrNull(at)
-    if (m == null) { Names(s, vm.playerCharacter?.name ?: vm.profile.name.ifBlank { tr("Du", "You") }, s.companionIds.mapNotNull { vm.character(it)?.name?.callName() }, close); return }
+    if (m == null) { Names(s, vm.myName, s.companionIds.mapNotNull { vm.character(it)?.name?.callName() }, close); return }
     val set = filmable(s, m)
     if (set == null) LaunchedEffect(at) { at++ } else key(at) { Cutscene(vm, s, m, set, faces, null, voice, short = true, skip = { at = scenes.size }) { at++ } }
 }

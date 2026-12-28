@@ -201,7 +201,7 @@ internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>
     val last = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.text.orEmpty(); var open by remember(last) { mutableStateOf(true) }; val busy = vm.isWaiting(c.id)
         // Until they answer you do what you wrote: "*Ich verbeuge mich.*"
     val mine = if (busy) vm.chatFor(c.id).messages.lastOrNull { it.role == "user" }?.let { app.velthar.ui.street.Gesture.inside(it.text) } else null
-    val here = remember(c, last, open, mine) { listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, does = mine), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, does = app.velthar.ui.street.Gesture.inside(last), talks = app.velthar.ai.Voice.spokenPart(last),
+    val here = remember(c, last, open, mine) { listOf(Figure("me", vm.myName, "", Figure.Kind.ME, character = vm.playerCharacter, does = mine), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, does = app.velthar.ui.street.Gesture.inside(last), talks = app.velthar.ai.Voice.spokenPart(last),
         says = app.velthar.ai.Voice.spokenPart(last).takeIf { !open && it.isNotBlank() }?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it })) }
     val talk = { if (!busy && c.canDm && words == null) words = "" }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
@@ -218,7 +218,7 @@ internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>
 internal fun FireInside(vm: AppViewModel, g: GroupChat, members: List<Character>, close: () -> Unit) {
     var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }
     val busy = vm.isWaiting("group:${g.id}"); val round = remember(g.messages) { lastRound(g.messages) }; var open by remember(round) { mutableStateOf(false) }; val cs = MaterialTheme.colorScheme
-    val here = remember(members, round) { listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter)) + members.filter { !it.dead }.map { c -> Figure(c.id, shortName(c), "", Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET,
+    val here = remember(members, round) { listOf(Figure("me", vm.myName, "", Figure.Kind.ME, character = vm.playerCharacter)) + members.filter { !it.dead }.map { c -> Figure(c.id, shortName(c), "", Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET,
         does = round.lastOrNull { it.speaker == c.name }?.let { app.velthar.ui.street.Gesture.inside(it.text) },
         says = round.lastOrNull { it.speaker == c.name }?.let { app.velthar.ai.Voice.spokenPart(it.text) }?.takeIf { it.isNotBlank() }?.let { if (it.length > 90) it.take(88).substringBeforeLast(' ') + " …" else it }) } }
     val page = round.joinToString("\n\n") { (it.speaker?.callName()?.let { n -> "$n: " } ?: "") + it.text }

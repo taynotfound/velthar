@@ -33,6 +33,7 @@ import app.velthar.ai.Voice
 import app.velthar.data.Character
 import app.velthar.data.Kind
 import app.velthar.data.kindOf
+import app.velthar.data.callName
 import app.velthar.data.tr
 import app.velthar.game.Life
 import app.velthar.ui.street.Gesture
@@ -62,8 +63,16 @@ internal fun pickUp(c: Character, player: String, asleep: Boolean, turn: Int): S
         else if (c.affection < -20) listOf(tr("*verschränkt die Arme* Was willst du?", "*crosses their arms* What do you want?"), tr("*seufzt* Du. Fass dich kurz.", "*sighs* You. Make it short."))
         else if (c.affection > 40) listOf(tr("*winkt* $you! Ich hab gerade an dich gedacht.", "*waves* $you! I was just thinking of you."), tr("*lächelt* Da bist du ja. Erzähl.", "*smiles* There you are. Tell me."), tr("*lacht* Endlich rufst du an.", "*laughs* You finally called."))
         else listOf(tr("*winkt* Hallo, $you. Was gibt es?", "*waves* Hello, $you. What's up?"), tr("*nickt* $you. Ich höre dich gut.", "*nods* $you. I can hear you well."), tr("*lächelt* Ja? Ich bin da.", "*smiles* Yes? I'm here."))
-    return all[Math.floorMod(turn, all.size)]
+    return all[Math.floorMod(turn, all.size)].let { if (player.isBlank()) it.replace(Regex("(?<=[*…] )(du|you)(?=[!?.])")) { m -> m.value.replaceFirstChar { c -> c.uppercase() } } else it }
 }
+/** The last words before the picture goes dark. They cost nothing either. */
+internal fun farewell(c: Character, player: String, asleep: Boolean, turn: Int): String { val you = player.ifBlank { tr("du", "you") }
+    val all = if (c.kindOf == Kind.PET) listOf(tr("*stupst mit der Nase gegen das Bild*", "*nudges the picture with its nose*"))
+        else if (asleep) listOf(tr("*gähnt* Schlaf gut, $you.", "*yawns* Sleep well, $you."), tr("*zieht die Decke hoch* Bis morgen.", "*pulls up the blanket* Till tomorrow."))
+        else if (c.affection < -20) listOf(tr("*nickt knapp* Na dann.", "*nods curtly* Right, then."), tr("*zuckt mit den Schultern* Mach's gut.", "*shrugs* Take care."))
+        else if (c.affection > 40) listOf(tr("*winkt* Pass auf dich auf, $you. Und ruf wieder an.", "*waves* Take care of yourself, $you. And call again."), tr("*lächelt* Schön, dass du angerufen hast. Bis bald.", "*smiles* I'm glad you called. See you soon."))
+        else listOf(tr("*winkt* Bis bald, $you.", "*waves* See you, $you."), tr("*nickt* Mach's gut.", "*nods* Take care."))
+    return all[Math.floorMod(turn, all.size)] }
 /** 125 seconds: "2:05". */
 internal fun clock(s: Int) = "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 
@@ -82,17 +91,21 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
     val place = remember(c.id) { callPlace(c) }; val name = shortName(c); val began = rememberSaveable { System.currentTimeMillis() }
     var on by rememberSaveable { mutableStateOf(callAtOnce || first != null) }; var secs by remember { mutableIntStateOf(((System.currentTimeMillis() - began) / 1000).toInt()) }
     var words by rememberSaveable { mutableStateOf<String?>(null) }; var flat by remember { mutableStateOf(false) }      // flat: this phone cannot draw them, their portrait answers
-    val hello = remember(c.id) { first ?: pickUp(c, vm.profile.name, place.asleep, (began / 1000).toInt()) }; val h = remember(c.id) { HandsFree() }
+    val hello = remember(c.id) { first ?: pickUp(c, vm.playerName?.callName().orEmpty(), place.asleep, (began / 1000).toInt()) }; val h = remember(c.id) { HandsFree() }
     val msgs = vm.chatFor(c.id).messages; val busy = vm.isWaiting(c.id)
     val answer = msgs.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { it.time >= began }; val mine = msgs.lastOrNull { it.role == "user" }?.takeIf { it.time >= began }
-    val told = answer?.text ?: hello
+    var bye by remember { mutableStateOf<String?>(null) }
+    val told = bye ?: answer?.text ?: hello
     val hangUp = { if (on) vm.noteCall(c.id, began, ((System.currentTimeMillis() - began) / 1000).toInt()); if (on) vm.celebrate("📞", tr("Aufgelegt · ${clock(secs)}", "Call ended · ${clock(secs)}")); close() }
     BackHandler { if (words != null) words = null else hangUp() }
     val view = LocalView.current
-    DisposableEffect(c.id) { vm.onCall = c.id; val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { vm.onCall = null; view.keepScreenOn = was; vm.stopSpeaking() } }
+    DisposableEffect(c.id) { vm.onCall = c.id; vm.hello = began to hello; val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { vm.onCall = null; vm.hello = null; view.keepScreenOn = was; vm.stopSpeaking() } }
     LaunchedEffect(Unit) { if (!on) { repeat(2) { vm.sfx(Sfx.RECEIVE); delay(1300) }; on = true; h.tell() } else if (first != null) h.tell() }
     LaunchedEffect(on) { while (on) { secs = ((System.currentTimeMillis() - began) / 1000).toInt(); delay(1000) } }
-    val say = { t: String -> vm.sendToCompanion(c.id, t) }
+    val say = { t: String -> if (HandsFree.bye(t)) { bye = farewell(c, vm.playerName?.callName().orEmpty(), place.asleep, secs); true } else vm.sendToCompanion(c.id, t) }
+    // A goodbye is answered, and then they hang up too.
+    LaunchedEffect(h.left) { if (h.left && bye == null) say("bye") }
+    LaunchedEffect(bye) { bye?.let { h.end(); vm.speak(c, it); delay(2600); var t = 0; while (Speech.speaking && t++ < 40) delay(150); hangUp() } }
     Turns(vm, h, name, busy, answer?.time ?: 0L, { vm.speak(c, told) }, say)
 
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1018)).clickable(remember { MutableInteractionSource() }, null) {}) {
@@ -119,7 +132,7 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
                 CallButton(Icons.Default.CallEnd, tr("Auflegen", "Hang up"), Color(0xFFD5383A), Color.White) { hangUp() }
             }
         }
-        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (say(t)) { words = null; h.wrote(answer?.time ?: 0L) } } }
+        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (say(t)) { words = null; if (bye == null) h.wrote(answer?.time ?: 0L) } } }
     }
 }
 private fun Modifier.clip14() = graphicsLayer { shape = RoundedCornerShape(14.dp); clip = true }

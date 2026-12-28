@@ -288,7 +288,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in ${worldNames.size} Welten", "${Templates.STORIES.size} scenarios in ${worldNames.size} worlds"))
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip({ go(Screen.Tell()) }, label = { Text(tr("🪶 Du erzählst", "🪶 You tell")) }, shape = MaterialTheme.shapes.medium)
+                AssistChip({ go(Screen.Tell()) }, label = { Text(tr("🖋️ Du erzählst", "🖋️ You tell")) }, shape = MaterialTheme.shapes.medium)
                 AssistChip({ preview = (shown.ifEmpty { Templates.STORIES }).filter { t -> mine.none { it.title == t.title } }.ifEmpty { Templates.STORIES }.random() }, label = { Text(tr("🎲 Überrasch mich", "🎲 Surprise me")) }, shape = MaterialTheme.shapes.medium)
                 FilterChip(mood == null, { mood = null }, label = { Text(tr("Alle", "All")) }, shape = MaterialTheme.shapes.medium)
                 STORY_MOODS.forEach { (k, emoji) ->

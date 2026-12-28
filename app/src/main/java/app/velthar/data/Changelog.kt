@@ -10,6 +10,37 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.30.0", tr("Film ab", "Lights, camera"),
+            tr("Das größte Update bisher: Deine Abenteuer haben Filmszenen, die Leute haben Gesichter, und du kannst mit allen noch viel mehr anstellen.", "The biggest update so far: your adventures have cutscenes, people have faces, and there is a lot more to do with all of them."),
+            listOf(
+                Section(tr("🎭 Reden", "🎭 Talk"), listOf(
+                    tr("Videoanruf: Deine Begleiter gehen ran, wo sie gerade sind, und ihr redet laut miteinander. Der Wecker ist jetzt auch ein Anruf.", "Video calls: your companions pick up wherever they are, and you talk aloud. The alarm is a call now, too."),
+                    tr("Rundfrage: Du stellst eine Frage, und bis zu sechs antworten, jeder für sich. Mit wem du willst, redest du danach weiter.", "Ask around: you ask one question and up to six answer, each on their own. Then go on talking with whomever you like."),
+                    tr("Sie merken sich mehr: was du vorhast, was am Lagerfeuer war, was ihr euch versprochen habt. Vertrauliches bleibt vertraulich.", "They remember more: what you have ahead, what was said round the fire, what you promised each other. What is told in confidence stays there."),
+                    tr("Zaubersprüche lernst du im Gespräch, Briefe kannst du selbst schreiben, und wer spät nachts Gute Nacht sagt, darf vielleicht mit in einen Traum.", "You learn spells by talking, you can write letters yourself, and whoever says good night late may be let into a dream."))),
+                Section(tr("📖 Abenteuer", "📖 Adventures"), listOf(
+                    tr("Filmszenen: Neue Akte, der Anfang und das Ende laufen als kurzer Film, und jede Seite kannst du dir ansehen.", "Cutscenes: new acts, the beginning and the end play as a short film, and you can watch any page."),
+                    tr("Du erzählst: Diesmal bist du der Erzähler, und dein Begleiter muss dein Abenteuer bestehen.", "You tell the tale: this time you are the narrator, and your companion has to survive your adventure."),
+                    tr("Riskante Schritte werden gewürfelt. Abenteuer haben ein richtiges Ende, eine Fortsetzung und „Was wäre, wenn“ für jede Seite.", "Risky moves are rolled for. Adventures have a proper ending, a sequel and a \"what if\" for every page."),
+                    tr("Lausche, was zwei Begleiter untereinander reden, oder lies eine Seite mit ihren Augen. Tote kannst du zurückholen, zu einem Preis.", "Listen in on what two companions say among themselves, or read a page through their eyes. The dead can be brought back, at a price."),
+                    tr("Als gedrucktes Buch (PDF), als Hörspiel mit verteilten Stimmen und mit Freunden.", "As a printed book (PDF), as a radio play with parts, and with friends."))),
+                Section(tr("🎲 Spielen", "🎲 Play"), listOf(
+                    tr("Werwolf am Feuer: Frag herum, wer mitspielt. Einmal einladen kostet eine Nachricht, egal wie viele.", "Werewolf round the fire: ask who wants to play. Inviting costs one message, however many you ask."),
+                    tr("Dazu Mäxchen, Zwei Wahrheiten und eine Lüge und Wer ist es?", "Plus Mäxchen, two truths and a lie, and who is it?"))),
+                Section(tr("🏘️ Die 3D-Welt", "🏘️ The 3D world"), listOf(
+                    tr("Richtige modellierte Figuren mit Gesichtern, die lächeln, schmollen und die Lippen bewegen. Und ein Ladebild statt Schwarz.", "Real modelled figures with faces that smile, sulk and move their lips. And a loading picture instead of black."),
+                    tr("Tiere, die du streicheln kannst, Feste, Klänge der Stadt und eigene Häuser für jede Welt.", "Animals to stroke, feasts, the sounds of the town and buildings of its own for every world."),
+                    tr("Steig in dein Abenteuer hinein: Die Szene der Seite steht um dich herum, und du redest dort mit allen.", "Step into your adventure: the scene of the page stands around you, and you talk to everybody there."))),
+                Section(tr("📔 Dein Leben", "📔 Your life"), listOf(
+                    tr("Das Lebensbuch: Ein Begleiter führt deinen Monat, mit Kassenbons, Küche, Zielen und Trainingstagebuch.", "The life book: a companion keeps your month, with receipts, kitchen, goals and a training diary."))),
+            ),
+            listOf(
+                tr("Jeden Tag hast du mindestens 40 Nachrichten frei.", "You have at least 40 free messages every day."),
+                tr("Vieles ist neu und auf echten Handys noch wenig erprobt. Hakt etwas, schreib es uns über das Feedback.", "A lot is new and has seen few real phones so far. If something is stuck, tell us through the feedback."),
+                tr("Chats, Münzen und Spielstände bleiben.", "Chats, coins and saves stay as they are."),
+            ),
+        ),
+        Entry(
             "0.29.0", tr("Hinein in die Stadt", "Into the town"),
             tr("Bisher hast du über Dörfer und Städte gelesen. Jetzt läufst du hinein: zu Fuß, in 3D, mit Begleitung, und alle Erwachsenen dort haben etwas zu sagen.", "So far you read about villages and cities. Now you walk in: on foot, in 3D, with company, and every grown-up there has something to say."),
             listOf(

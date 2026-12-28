@@ -40,7 +40,9 @@ open class ScreenshotTest {
     /** With -Dvelthar.split a full run shares the screens between this class and [ScreenshotOtherHalfTest], so two workers can draw at once. */
     protected open val half = 0
     @get:Rule(order = 0) val share = org.junit.rules.TestRule { base, d -> object : org.junit.runners.model.Statement() { override fun evaluate() {
-        org.junit.Assume.assumeTrue(if (System.getProperty("velthar.split") == null) half == 0 else Math.floorMod(d.methodName.hashCode(), 2) == half); base.evaluate() } } }
+        org.junit.Assume.assumeTrue(if (System.getProperty("velthar.split") == null) half == 0 else Math.floorMod(d.methodName.hashCode(), 2) == half)
+        // VELTHAR_SMALL=1: the same pictures on a small phone with large letters.
+        if (System.getenv("VELTHAR_SMALL") != null) { org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-night-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.5f) }; base.evaluate() } } }
     @get:Rule(order = 1) val compose = createComposeRule()
 
     private fun vm() = AppViewModel(ApplicationProvider.getApplicationContext<Application>())

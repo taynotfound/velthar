@@ -121,7 +121,9 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
     // While a picture is taken, the scene lies above everything the screen puts over it.
     BoxWithConstraints(modifier.zIndex(if (photo) 9f else 0f).background(Color(0xFF101626))) {
         val density = LocalDensity.current; val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
-        val s = street
+        val s = street; val letters = density.fontScale.coerceAtLeast(1f); s?.broad = 411f * density.density / wide * letters; s?.high = (840f * density.density / high * letters).coerceAtLeast(1f)
+        // Beside a game the picture can become very low: then it is only a picture, the names are in the list below.
+        val low = playing && high < 320f * density.density
         LaunchedEffect(s, figures) { val new = figures.mapNotNull { it.character }.filterNot(Tones::known); if (new.isNotEmpty()) { if (paintInline) Tones.learn(ctx, new) else withContext(Dispatchers.IO) { Tones.learn(ctx, new) } }; s?.populate(figures) }
         // Whoever is being read aloud talks as long as their voice does; while the narrator reads, nobody moves their lips.
         val read = if (app.velthar.ai.Speech.speaking && !app.velthar.ai.Speech.paused) (app.velthar.ai.Speech.by ?: app.velthar.ai.Speech.solo).orEmpty() else null
@@ -160,7 +162,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             }
         })
         val byId = remember(figures) { figures.associateBy { it.id } }; val places = remember(sites) { sites.associateBy { "@" + it.id } }
-        if (!photo) tags.sortedByDescending { it.far }.forEach { t -> key(t.id) {
+        if (!photo && !low) tags.sortedByDescending { it.far }.forEach { t -> key(t.id) {
             val f = byId[t.id]; val site = places[t.id]; val thanks = if (t.id == Street.STROKED) s?.thanks else null
             Column(Modifier.zIndex(if (f?.place == WITH_ME) 1f else 0f).offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); val half = size.width * k / 2 + 6f; val at = t.x * wide
                 // Words stay on the screen as long as whoever says them does.
@@ -184,6 +186,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         if (photo && s != null && !broken) { LaunchedEffect(Unit) { walker.stick = Offset.Zero }
             PhotoControls(s, place, { got -> val done = { b: android.graphics.Bitmap -> android.os.Handler(android.os.Looper.getMainLooper()).post { got(b) }; Unit }; renderer.shot = done; view?.requestRender() }) { photo = false }
             return@BoxWithConstraints }
+        if (low) return@BoxWithConstraints
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(190.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.34f)))))
         WalkStick(walker, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = 28.dp))
         Column(Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = 32.dp).widthIn(max = 210.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Gap.s)) {

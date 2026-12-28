@@ -296,18 +296,20 @@ internal class Street(val town: Ground) {
     /** Name tags for the last [frame]: people near by, and the places you can see. */
     private val lifts = HashMap<String, Float>()
     /** Names over heads; where two would cover each other, the one farther away climbs, without a jump. */
+    /** How much wider and taller letters are, against the picture, than on a usual phone: 1 there, more in a small window or with large letters. */
+    var broad = 1f; var high = 1f
     fun tags(): List<Tag> { val all = signs(); val done = ArrayList<Tag>()
         fun fig(t: Tag) = (people.firstOrNull { it.id == t.id } ?: mate?.takeIf { it.id == t.id })?.figure
         fun size(t: Tag) = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f)
         fun says(t: Tag) = fig(t)?.says?.takeIf { it.isNotBlank() && t.far < 9f }
-        fun half(t: Tag) = maxOf(0.055f + 0.0105f * fig(t)?.name.orEmpty().length, says(t)?.let { (0.02f + 0.0075f * it.length).coerceAtMost(0.19f) } ?: 0f) * size(t)
+        fun half(t: Tag) = maxOf(0.055f + 0.0105f * fig(t)?.name.orEmpty().length, says(t)?.let { (0.02f + 0.0075f * it.length).coerceAtMost(0.19f) } ?: 0f) * size(t) * broad
         // Whoever speaks has their words above the name.
-        fun tall(t: Tag) = LINE + (says(t)?.let { 0.012f + 0.018f * (it.length / 26 + 1).coerceAtMost(3) } ?: 0f) * size(t)
+        fun tall(t: Tag) = LINE * high + high * (says(t)?.let { 0.012f + 0.018f * (it.length / 26 + 1).coerceAtMost(3) } ?: 0f) * size(t)
         val out = all.sortedBy { it.far }.map { t -> if (t.id == STROKED || t.id.startsWith("@")) return@map t
             fun hit(up: Float) = done.firstOrNull { abs(it.x - t.x) < half(it) + half(t) && t.y - up > it.y - tall(it) && t.y - up - tall(t) < it.y }
             var up = 0f; for (n in 0..3) { val h = hit(up) ?: break; up = t.y - h.y + tall(h) + 0.001f }
             // A little lower is closer to them than far above somebody else's words.
-            if (up > 0.03f) { var low = 0f; for (n in 0..3) { val h = hit(low) ?: break; low = t.y - h.y - tall(t) - 0.001f }; if (-low < up * 0.8f && -low < 0.09f && hit(low) == null) up = low }
+            if (up > 0.03f) { var low = 0f; for (n in 0..3) { val h = hit(low) ?: break; low = t.y - h.y - tall(t) - 0.001f }; if (-low < up * 0.8f && -low < 0.09f * high && hit(low) == null) up = low }
             val was = lifts[t.id] ?: up; val now = was + (up - was) * 0.2f; lifts[t.id] = now; done += Tag(t.id, t.x, t.y - up, t.far, t.alpha); Tag(t.id, t.x, t.y - now, t.far, t.alpha) }
         lifts.keys.retainAll(all.map { it.id }.toSet()); return out }
     private fun signs(): List<Tag> = buildList {

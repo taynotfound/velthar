@@ -125,7 +125,7 @@ fun StickerScreen(vm: AppViewModel, back: () -> Unit) {
 @Composable private fun Modifier.horizontalScrollable() = this.horizontalScroll(androidx.compose.foundation.rememberScrollState())
 
 @Composable private fun RowScope.SendTo(icon: ImageVector, label: String, onClick: () -> Unit) = Surface(onClick, Modifier.weight(1f).heightIn(min = 68.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-    Column(Modifier.padding(vertical = 10.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { Icon(icon, null); Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+    Column(Modifier.padding(vertical = 10.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { Icon(icon, null); FitText(label, MaterialTheme.typography.labelMedium) }
 }
 
 @Composable private fun StickerTile(vm: AppViewModel, pack: StickerPack, s: Sticker, modifier: Modifier) {

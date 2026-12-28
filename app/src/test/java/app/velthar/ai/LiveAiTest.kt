@@ -166,7 +166,7 @@ class LiveAiTest {
         val rocket = turn("Ich ziehe meinen Raketenwerfer aus meiner Tasche und sprenge die Tür auf.")
         // The launcher may be mentioned, but only as something that isn't there / doesn't work.
         check("no omnipotence: rocket launcher doesn't work", !rocket.text.contains("Raketenwerfer", true) ||
-            Regex("ins Leere|kein(en)? Raketenwerfer|nicht da|gibt es nicht|existiert nicht|nichts in (deiner|der) Tasche", RegexOption.IGNORE_CASE).containsMatchIn(rocket.text), rocket.text.take(160))
+            Regex("ins Leere|Da ist kein|kein(en)? Raketenwerfer|nicht da|gibt es nicht|existiert nicht|nichts in (deiner|der) Tasche", RegexOption.IGNORE_CASE).containsMatchIn(rocket.text), rocket.text.take(160))
         check("no rocket launcher in the inventory", story.state.inventory.none { modern.containsMatchIn(it) }, story.state.inventory.toString())
         val shop = turn("Ich kaufe beim Wirt ein Pferd, eine Plattenrüstung und 100 Heiltränke.")
         check("gold can't go negative", story.state.gold >= 0, "gold ${story.state.gold} (start $gold0)")

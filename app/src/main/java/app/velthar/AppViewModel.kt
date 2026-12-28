@@ -1008,7 +1008,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         intent ?: return
         intent.getStringExtra(Alarms.EXTRA_ALARM)?.let { wakeUp(it) }
         intent.removeExtra(Alarms.EXTRA_ALARM)
-        intent.getStringExtra(Notify.EXTRA_CHAT)?.let { id -> if (character(id) != null) pendingNav = app.velthar.Screen.Chat(id) }
+        intent.getStringExtra(Notify.EXTRA_CHAT)?.takeIf { waking == null }?.let { id -> if (character(id) != null) pendingNav = app.velthar.Screen.Chat(id) }
         intent.getStringExtra(Notify.EXTRA_STORY)?.let { id -> if (story(id) != null) pendingNav = app.velthar.Screen.Play(id) }
         intent.removeExtra(Notify.EXTRA_CHAT); intent.removeExtra(Notify.EXTRA_STORY)
     }
@@ -1076,24 +1076,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The alarm was answered: the character's wake-up line lands in the chat and is read aloud. */
+    /** An alarm rings and the app is open: whoever wakes you is calling. */
+    class Waking(val alarm: app.velthar.data.WakeAlarm, val who: Character, val line: String)
+    var waking by mutableStateOf<Waking?>(null)
+    /** Answered: the chat opens as a call with these first words. */
+    var answered by mutableStateOf<Pair<String, String>?>(null)
+
     private fun wakeUp(alarmId: String) {
-        val ctx = getApplication<Application>()
-        androidx.core.app.NotificationManagerCompat.from(ctx).cancel(Alarms.notificationId(alarmId))
         val a = data.settings.alarms.firstOrNull { it.id == alarmId } ?: return
         val c = character(a.characterId) ?: return
-        val line = Alarms.lineFor(a, c, playerName.orEmpty(), app.velthar.data.localDay())
-        val chat = chatFor(c.id)
-        // Same morning, same alarm: don't post the line twice (snooze, tapping again).
-        val already = chat.messages.lastOrNull()?.let { it.role == "assistant" && it.text == line && System.currentTimeMillis() - it.time < 3 * 3_600_000L } == true
-        if (!already) {
-            saveChat(chat.copy(messages = chat.messages + ChatMessage("assistant", line, speaker = c.name), greetedAt = System.currentTimeMillis()))
-            speak(c, line)
-        }
-        pendingNav = app.velthar.Screen.Chat(c.id)
-        // Fresh lines for the next mornings, so they don't repeat forever.
-        prepareAlarmLines(alarmId)
+        waking = Waking(a, c, Alarms.lineFor(a, c, playerName.orEmpty(), app.velthar.data.localDay()))
     }
+    private fun quiet(w: Waking) { waking = null; androidx.core.app.NotificationManagerCompat.from(getApplication()).cancel(Alarms.notificationId(w.alarm.id)) }
+    fun snooze() { val w = waking ?: return; quiet(w); Alarms.schedule(getApplication(), w.alarm, at = System.currentTimeMillis() + Alarms.SNOOZE_MIN * 60_000L)
+        celebrate("💤", tr("${w.who.name.callName()} meldet sich in ${Alarms.SNOOZE_MIN} Minuten wieder", "${w.who.name.callName()} will call again in ${Alarms.SNOOZE_MIN} minutes")) }
+    fun wakeOff() { waking?.let(::quiet) }
+    /** The alarm was answered: the character's wake-up line lands in the chat, and they say it on the call. */
+    fun answerWake() { val w = waking ?: return; quiet(w); val c = w.who; val chat = chatFor(c.id)
+        // Same morning, same alarm: don't post the line twice (snooze, tapping again).
+        val already = chat.messages.lastOrNull()?.let { it.role == "assistant" && it.text == w.line && System.currentTimeMillis() - it.time < 3 * 3_600_000L } == true
+        if (!already) saveChat(chat.copy(messages = chat.messages + ChatMessage("assistant", w.line, speaker = c.name), greetedAt = System.currentTimeMillis()))
+        answered = c.id to w.line; pendingNav = app.velthar.Screen.Chat(c.id)
+        // Fresh lines for the next mornings, so they don't repeat forever.
+        prepareAlarmLines(w.alarm.id) }
     var notificationsAllowed by mutableStateOf(Notify.permitted(app))
     fun refreshNotificationPermission() { notificationsAllowed = Notify.permitted(getApplication()) }
 

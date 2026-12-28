@@ -177,6 +177,12 @@ open class ScreenshotTest {
         app.velthar.data.ChatMessage("user", "Störe ich?", time = Long.MAX_VALUE - 9), app.velthar.data.ChatMessage("assistant", "*lacht und hält ein Buch in die Kamera* Du? Immer. Aber schau mal, Seite 212 hat jemand abgeleckt.", speaker = c.name, time = Long.MAX_VALUE - 8))))) } } }
     @Test fun aCallPickedUp() = call("99l_call_hello", "in der Taverne") { vm -> stroll(vm); vm.partner!! }
     @Test fun aCallRings() = screen("99m_call_ringing", { vm -> CallScreen(vm, vm.profile.characters.first()) {} }) { inTheLibrary(it) }
+    private fun alarm(vm: AppViewModel): app.velthar.data.Character { val c = inTheLibrary(vm); vm.updateSettings { it.copy(alarms = listOf(app.velthar.data.WakeAlarm(id = "a", characterId = c.id, hour = 7, minute = 0, lines = listOf("*zieht den Vorhang auf* Aufstehen.")))) }
+        vm.handleIntent(android.content.Intent().putExtra(app.velthar.notify.Alarms.EXTRA_ALARM, "a").putExtra(app.velthar.notify.Notify.EXTRA_CHAT, c.id)); return c }
+    @Test fun aCallToWake() = screen("99n_call_wake", { vm -> WakeCall(vm) }) { alarm(it) }
+    @Test fun theAlarmIsAnswered() { val vm = vm(); val c = alarm(vm); assertEquals(c.id, vm.waking?.who?.id); assertNull("first it rings", vm.pendingNav); val before = vm.chatFor(c.id).messages.size
+        vm.snooze(); assertNull(vm.waking); assertEquals("nothing is said while you sleep on", before, vm.chatFor(c.id).messages.size)
+        alarm(vm); vm.answerWake(); assertNull(vm.waking); assertEquals(app.velthar.Screen.Chat(vm.answered!!.first), vm.pendingNav); assertEquals("*zieht den Vorhang auf* Aufstehen.", vm.chatFor(vm.answered!!.first).messages.last().text) }
     @Test fun whoPicksUp() { val c = inTheLibrary(vm()); assertEquals("2:05", clock(125)); val at = callPlace(c); assertTrue(at.at.isNotBlank())
         assertTrue(pickUp(c.copy(affection = 80), "Tay", false, 0).contains("Tay")); assertFalse(pickUp(c.copy(affection = -60), "Tay", false, 1) == pickUp(c.copy(affection = 80), "Tay", false, 1)); assertTrue(pickUp(c, "", true, 0).startsWith("*")) }
     @Test fun whomYouTalkToStaysThere() { val vm = vm(); val c = inTheLibrary(vm); val t = Talk(); val f = Figure(c.id, "A", "library", Figure.Kind.COMPANION, character = c, about = "liest"); t.to(f); assertNull(t.words)

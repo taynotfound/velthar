@@ -379,7 +379,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }
     }
-    if (calling) CallScreen(vm, c) { calling = false }
+    var first by remember { mutableStateOf<String?>(null) }; LaunchedEffect(vm.answered) { vm.answered?.takeIf { it.first == id }?.let { first = it.second; calling = true; vm.answered = null } }
+    if (calling && vm.answered == null) CallScreen(vm, c, first) { calling = false; first = null }
     if (within && ground != null) MeetInside(vm, c, ground, chat.ideas, { hands.listen() }) { within = false }
     HandsFreeBar(vm, hands, shortName(c), vm.isWaiting(id), chat.messages.lastOrNull { it.role == "assistant" && it.image == null }, { chat.messages.lastOrNull { it.role == "assistant" && it.image == null }?.let { vm.speak(c, it.text) } }) { vm.sendToCompanion(id, it) }
     ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }

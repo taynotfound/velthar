@@ -71,11 +71,11 @@ internal fun clock(s: Int) = "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 internal var callAtOnce = false
 
 @Composable
-internal fun CallScreen(vm: AppViewModel, c: Character, close: () -> Unit) {
+internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, close: () -> Unit) {
     val place = remember(c.id) { callPlace(c) }; val name = shortName(c); val began = rememberSaveable { System.currentTimeMillis() }
-    var on by rememberSaveable { mutableStateOf(callAtOnce) }; var secs by remember { mutableIntStateOf(((System.currentTimeMillis() - began) / 1000).toInt()) }
+    var on by rememberSaveable { mutableStateOf(callAtOnce || first != null) }; var secs by remember { mutableIntStateOf(((System.currentTimeMillis() - began) / 1000).toInt()) }
     var words by rememberSaveable { mutableStateOf<String?>(null) }; var flat by remember { mutableStateOf(false) }      // flat: this phone cannot draw them, their portrait answers
-    val hello = remember(c.id) { pickUp(c, vm.profile.name, place.asleep, (began / 1000).toInt()) }; val h = remember(c.id) { HandsFree() }
+    val hello = remember(c.id) { first ?: pickUp(c, vm.profile.name, place.asleep, (began / 1000).toInt()) }; val h = remember(c.id) { HandsFree() }
     val msgs = vm.chatFor(c.id).messages; val busy = vm.isWaiting(c.id)
     val answer = msgs.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { it.time >= began }; val mine = msgs.lastOrNull { it.role == "user" }?.takeIf { it.time >= began }
     val told = answer?.text ?: hello
@@ -83,7 +83,7 @@ internal fun CallScreen(vm: AppViewModel, c: Character, close: () -> Unit) {
     BackHandler { if (words != null) words = null else hangUp() }
     val view = LocalView.current
     DisposableEffect(c.id) { vm.onCall = c.id; val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { vm.onCall = null; view.keepScreenOn = was; vm.stopSpeaking() } }
-    LaunchedEffect(Unit) { if (!on) { repeat(2) { vm.sfx(Sfx.RECEIVE); delay(1300) }; on = true; h.tell() } }
+    LaunchedEffect(Unit) { if (!on) { repeat(2) { vm.sfx(Sfx.RECEIVE); delay(1300) }; on = true; h.tell() } else if (first != null) h.tell() }
     LaunchedEffect(on) { while (on) { secs = ((System.currentTimeMillis() - began) / 1000).toInt(); delay(1000) } }
     val say = { t: String -> vm.sendToCompanion(c.id, t) }
     Turns(vm, h, name, busy, answer?.time ?: 0L, { vm.speak(c, told) }, say)
@@ -123,10 +123,31 @@ private fun CallButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 
 /** Their picture, and rings going out from it. */
 @Composable
-private fun Ringing(c: Character, name: String, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Ringing(c: Character, name: String, modifier: Modifier, what: String = tr("Es klingelt …", "Ringing …")) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
     val t by rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "ring")
     Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
         repeat(3) { i -> Box(Modifier.size(140.dp).graphicsLayer { val k = (t + i / 3f) % 1f; scaleX = 1f + k * 0.85f; scaleY = scaleX; alpha = (1f - k) * 0.7f }.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)) }
         CharacterAvatar(c, 140.dp) }
-    Text(name, style = MaterialTheme.typography.headlineMedium, color = OnImage); Text(tr("Es klingelt …", "Ringing …"), Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.bodyLarge, color = OnImageDim)
+    Text(name, style = MaterialTheme.typography.headlineMedium, color = OnImage); Text(what, Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.bodyLarge, color = OnImageDim)
 }
+
+/** Whoever wakes you calls: their picture, what they have to say, and three ways to react. The alarm rings on until you do. */
+@Composable
+internal fun WakeCall(vm: AppViewModel) { val w = vm.waking ?: return; val c = w.who
+    BackHandler { vm.snooze() }
+    val view = LocalView.current; DisposableEffect(w) { val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { view.keepScreenOn = was } }
+    Box(Modifier.fillMaxSize().background(Color(0xFF0E1018)).clickable(remember { MutableInteractionSource() }, null) {}) {
+        ChatBackdrop(c, sharp = false)
+        Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(rememberNow().let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }, style = MaterialTheme.typography.displayLarge, color = OnImage)
+            Text(tr("Dein Wecker", "Your alarm"), style = MaterialTheme.typography.titleMedium, color = OnImageDim) }
+        Ringing(c, shortName(c), Modifier.align(Alignment.Center), tr("ruft an, um dich zu wecken", "is calling to wake you"))
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Labelled(tr("Aus", "Stop")) { CallButton(Icons.Default.AlarmOff, tr("Wecker aus", "Stop the alarm"), Color(0xFFD5383A), Color.White, size = 68) { vm.wakeOff() } }
+                Labelled(tr("Schlummern", "Snooze")) { CallButton(Icons.Default.Snooze, tr("Schlummern", "Snooze"), Color.White.copy(alpha = 0.2f), OnImage, size = 68) { vm.snooze() } }
+                Labelled(tr("Rangehen", "Answer")) { CallButton(Icons.Default.Videocam, tr("Rangehen", "Answer"), Color(0xFF2E9E57), Color.White, size = 68) { vm.answerWake() } }
+            } }
+    } }
+@Composable
+private fun Labelled(label: String, button: @Composable () -> Unit) = Column(horizontalAlignment = Alignment.CenterHorizontally) { button(); Text(label, Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = OnImage) }

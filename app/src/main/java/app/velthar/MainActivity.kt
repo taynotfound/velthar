@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
                 DownloadChoiceDialog(vm)
                 if (vm.unlocked && vm.profile.onboarded) app.velthar.ui.UpdateDialog(vm)
                 if (vm.unlocked) app.velthar.ui.WhatsNewDialog(vm)
+                app.velthar.ui.WakeCall(vm)
                 CelebrationToast(vm)
                 if (vm.unlocked) app.velthar.ui.FeedbackButton(vm)
                 vm.error?.let { msg ->

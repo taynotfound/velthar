@@ -16,7 +16,7 @@ import app.velthar.game.Hunches
 
 /** In the travel journal: what you suspect, for nobody's eyes but yours. */
 @Composable
-internal fun HunchNotes(s: Story, add: (String) -> Unit, drop: (Hunch) -> Unit) { val cs = MaterialTheme.colorScheme; var text by remember { mutableStateOf("") }
+internal fun HunchNotes(s: Story, add: (String) -> Unit, drop: (Hunch) -> Unit) { val cs = MaterialTheme.colorScheme; var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(Gap.s)) {
         Text(tr("Wer steckt dahinter? Der Erzähler sieht das nicht. Auf der letzten Seite erfährst du, ob du recht hattest.", "Who is behind it? The narrator can't see this. The last page tells you whether you were right."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         s.hunches.forEach { h -> Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Row(Modifier.padding(start = Gap.m), verticalAlignment = Alignment.CenterVertically) {

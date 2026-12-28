@@ -19,7 +19,7 @@ import app.velthar.game.Both
 /** Draws a card for two: the question, your answer, and off it goes. */
 @Composable
 internal fun QuestionCard(c: Character, onSend: (String, String) -> Unit) {
-    val deck = remember(c.id, c.shared.size) { Both.deck(c, localDay()) }; var at by remember { mutableIntStateOf(0) }; var mine by remember { mutableStateOf("") }; val card = deck[at % deck.size]; val cs = MaterialTheme.colorScheme
+    val deck = remember(c.id, c.shared.size) { Both.deck(c, localDay()) }; var at by remember { mutableIntStateOf(0) }; var mine by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableStateOf("") }; val card = deck[at % deck.size]; val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh, border = BorderStroke(1.dp, Gilt.copy(alpha = 0.6f))) {
             Column(Modifier.padding(horizontal = Gap.xl, vertical = Gap.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Gap.m)) {

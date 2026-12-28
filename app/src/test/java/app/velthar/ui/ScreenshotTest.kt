@@ -696,6 +696,11 @@ open class ScreenshotTest {
         MessageMenu(app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu* Eine Formel, die nicht zurückbeißt.", mark = "😂"), {}, {}, {}, {}, onPin = {}, onQuote = {}, onMark = {})
     })
 
+    @Test fun somethingFromTheBag() { val vm = vm(); vm.updateProfile { it.copy(onboarded = true, name = "Tay") }; var took = ""
+        compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { androidx.compose.runtime.CompositionLocalProvider(LocalItemUse provides ItemUse("Benutzen") { took = it }) {
+            InventoryGrid("Deine Tasche", listOf("Laterne", "Dolch (✦ Frostbiss: Wunden gefrieren)", "Seil", "Brief mit rotem Siegel"), Modifier.padding(16.dp)) } } } }
+        compose.mainClock.advanceTimeBy(2_500); compose.onNodeWithText("Dolch").performClick(); compose.mainClock.advanceTimeBy(1_500); compose.onRoot().captureRoboImage("build/outputs/roborazzi/18b_bag_use.png")
+        compose.onNodeWithText("Benutzen").performClick(); assertEquals("Dolch", took) }
     @Test fun inventory() {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
@@ -976,6 +981,10 @@ open class ScreenshotTest {
         fun figure(n: String) = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(n, substring = true) and androidx.compose.ui.test.hasClickAction())[0]
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/21r_figures.png"); figure("Hedda").performClick(); compose.mainClock.advanceTimeBy(1500); compose.onNodeWithText("Ich spreche Hedda an: ").assertExists()
         figure("Ysolde").performClick(); compose.mainClock.advanceTimeBy(1500); compose.onNodeWithText("Leise mit Ysolde").assertExists(); compose.mainClock.advanceTimeBy(1500) }
+    @Test fun whatYouWroteOutlivesTheApp() { val vm = vm(); val a = "c1"; val b = "c2"
+        vm.draft(a, "Ich komme spät"); vm.draft("letter:$a", "Liebe Ysolde"); vm.draft(b, "Hallo"); vm.draft(b, ""); vm.flush()
+        val again = vm(); assertEquals(mapOf(a to "Ich komme spät", "letter:$a" to "Liebe Ysolde"), again.drafts.toMap())
+        again.deleteCharacter(a); again.flush(); assertTrue(vm().drafts.isEmpty()) }
     @Test fun whatYouWroteIsNeverLost() { val vm = vm(); whispered(vm); vm.updateProfile { it.copy(freeMessagesLeft = 0) }; val s = vm.story("s4")!!; vm.createStory(s.copy(id = "s5")); vm.drafts["story:s5"] = "Ich pfeife den Gänsen"; val there = androidx.compose.runtime.mutableStateOf(true)
         compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { if (there.value) PlayScreen(vm, "s5") {} } } }; compose.mainClock.advanceTimeBy(1500)
         compose.onNodeWithText("Ich pfeife den Gänsen").assertExists(); compose.onNode(androidx.compose.ui.test.hasContentDescription("Senden")).performClick(); compose.mainClock.advanceTimeBy(1500)

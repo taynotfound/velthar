@@ -261,9 +261,10 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         onAside = if (app.velthar.game.Asides.may(s, vm.profile) && !vm.isWaiting("story:$id")) ({ showState = false; aside = it }) else null,
         onPath = { showState = false; open(it) }, onPage = { i -> showState = false; s.messages.getOrNull(i)?.let { m -> visible.indexOfFirst { it === m }.takeIf { it >= 0 }?.let { k -> turning.launch { listState.animateScrollToItem(k) } } } }) { showState = false; showBag = true }
     if (showBag) {
-        val comps = s.companionIds.mapNotNull { vm.character(it) }
-        InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes)) +
-            comps.map { BagPage(shortName(it), bagTitle(shortName(it)), it.items, it) }) { showBag = false }
+        val comps = s.companionIds.mapNotNull { vm.character(it) }; val mayUse = vm.profile.filters.freeText && s.ending == null && !vm.isWaiting("story:$id")   // a tap puts it into the line you are writing
+        InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes,
+                use = if (mayUse) ItemUse(tr("Benutzen", "Use")) { x -> showBag = false; follow = tr("Ich nehme aus meiner Tasche: $x. ", "I take from my bag: $x. ") } else null)) +
+            comps.map { BagPage(shortName(it), bagTitle(shortName(it)), it.items, it, use = if (mayUse) ItemUse(tr("Erbitten", "Ask for it")) { x -> showBag = false; follow = tr("Ich bitte ${shortName(it)} um: $x. ", "I ask ${shortName(it)} for: $x. ") } else null) }) { showBag = false }
     }
     if (showImport) ImportDialog(onDismiss = { showImport = false }) { speaker, text ->
         showImport = false; vm.importChat(id, speaker, text)

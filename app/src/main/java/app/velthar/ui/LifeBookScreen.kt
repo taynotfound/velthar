@@ -141,13 +141,13 @@ private fun Pages(vm: AppViewModel, book: LifeBook, first: YearMonth, modifier: 
 /** Notes in, by hand or by photo. */
 @Composable
 private fun NoteLine(vm: AppViewModel, onHand: () -> Unit) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberDraft(vm, "lifebook:${vm.profile.id}")
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.importShown(uri) { vm.readReceipt(it) } }
     Column(Modifier.padding(top = Gap.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text(tr("Stichpunkte: Rewe 23,40 …", "Notes: groceries 23.40 € …")) }, maxLines = 5, shape = MaterialTheme.shapes.extraLarge, trailingIcon = { VoiceInputButton { said -> text = (text.trimEnd() + " " + said).trim() } })
             Spacer(Modifier.width(Gap.s))
-            FilledIconButton({ vm.noteDown(text); text = "" }, Modifier.size(56.dp), enabled = text.isNotBlank() && !vm.lifeBookBusy) { if (vm.lifeBookBusy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.AutoMirrored.Filled.Send, tr("Eintragen", "Enter")) }
+            FilledIconButton({ val t = text; vm.noteDown(t) { if (text.isBlank()) text = t }; text = "" }, Modifier.size(56.dp), enabled = text.isNotBlank() && !vm.lifeBookBusy) { if (vm.lifeBookBusy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.AutoMirrored.Filled.Send, tr("Eintragen", "Enter")) }
         }
         FlowRow(Modifier.padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (vm.canShowPhotos) AssistChip({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { Text(tr("Kassenbon · ${app.velthar.data.PHOTO_MESSAGES} Nachrichten", "Receipt · ${app.velthar.data.PHOTO_MESSAGES} messages")) }, enabled = !vm.lifeBookBusy, leadingIcon = { Icon(Icons.Default.Receipt, null, Modifier.size(18.dp)) })

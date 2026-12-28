@@ -336,8 +336,8 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
                 dismissButton = { TextButton(close) { Text(tr("Abbrechen", "Cancel")) } })
         }
         "adventure" -> {
-            var title by remember { mutableStateOf("") }
-            var premise by remember { mutableStateOf("") }
+            var title by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+            var premise by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
             var invite by remember { mutableStateOf(player?.let { "@" + it.handle } ?: "") }
             var public by remember { mutableStateOf(true) }
             AlertDialog(close, title = { Text(tr("Neues Abenteuer", "New adventure")) },

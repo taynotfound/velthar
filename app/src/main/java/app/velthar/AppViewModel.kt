@@ -162,7 +162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         saveJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(350); store.save(d) }
     }
     /** Write now (app goes to background / VM dies). */
-    fun flush() { saveJob?.cancel(); store.save(data) }
+    fun flush() { saveJob?.cancel(); store.save(data); if (draftJob != null) { draftJob?.cancel(); store.saveDrafts(drafts.toMap()) } }
     override fun onCleared() { flush(); super.onCleared() }
     fun updateSettings(f: (AppSettings) -> AppSettings) = commit(data.copy(settings = f(data.settings)))
     fun setLanguage(en: Boolean) {
@@ -202,6 +202,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteProfile(id: String) {
         if (data.profiles.size <= 1) return
         val rest = data.profiles.filterNot { it.id == id }
+        data.profiles.first { it.id == id }.let { p -> dropDrafts((p.characters.map { it.id } + p.stories.map { it.id } + p.groups.map { it.id }).toSet() - rest.flatMap { r -> r.characters.map { it.id } }.toSet()) }
         val active = data.activeProfileId.takeIf { a -> rest.any { it.id == a } }
         if (active == null) dropAiWork()
         viewModelScope.launch(Dispatchers.IO) { app.velthar.stickers.StickerPacks.kept(getApplication()).filter { it.owner == id }.forEach { app.velthar.stickers.StickerPacks.delete(getApplication(), it) } }
@@ -1176,7 +1177,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return s.id
     }
 
-    fun deleteCharacter(id: String) { cancelFor(id); takeBackBook(id); updateProfile { p -> p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id }) } }
+    fun deleteCharacter(id: String) { cancelFor(id); dropDrafts(setOf(id)); takeBackBook(id); updateProfile { p -> p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id }) } }
     fun character(id: String) = profile.characters.firstOrNull { it.id == id }
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
     /** What the player is called: their character's name, else the name they gave in the setup. */
@@ -1459,9 +1460,16 @@ ${Prompts.contentRules(profile.filters)}
         if (saveCharacter(fresh)) { celebrate("✨", tr("${fresh.name} ist da", "${fresh.name} has arrived"), Sfx.ITEM); fresh.id } else null
     } catch (_: Exception) { error = tr("Das sieht nicht nach einer kopierten Velthar-Figur aus.", "That doesn't look like a copied Velthar character."); null }
 
-    /** Unsent text per chat, so leaving a chat doesn't lose it (kept for the session). */
-    val drafts = mutableMapOf<String, String>()
-    fun draft(key: String, text: String) { if (text.isBlank()) drafts.remove(key) else drafts[key] = text }
+    /** Unsent text per chat: neither leaving a chat nor Android closing the app loses it. */
+    val drafts: MutableMap<String, String> by lazy { store.loadDrafts().toMutableMap() }
+    private var draftJob: kotlinx.coroutines.Job? = null
+    fun draft(key: String, text: String) {
+        if (text == drafts[key].orEmpty()) return
+        if (text.isBlank()) drafts.remove(key) else drafts[key] = text
+        val all = drafts.toMap(); draftJob?.cancel(); draftJob = viewModelScope.launch(Dispatchers.IO) { kotlinx.coroutines.delay(350); store.saveDrafts(all) }
+    }
+    /** What was meant for somebody who is gone. */
+    private fun dropDrafts(ids: Set<String>) = drafts.keys.filter { k -> k.split(':').any { it in ids } }.forEach { draft(it, "") }
 
     /** Removes a message and everything after it (the heart changes of removed replies are undone). */
     fun deleteFrom(charId: String, index: Int) {
@@ -1696,14 +1704,16 @@ ${Prompts.contentRules(profile.filters)}
         lifeBookBusy = true; lifeBookSays = null; val mine = profile.id
         viewModelScope.launch { try { work { f -> if (profile.id == mine) book(f) } } finally { lifeBookBusy = false } }
     }
-    fun noteDown(text: String) = forBook { done ->
+    /** [nothing]: there was nothing in it to enter, the words go back to whoever wrote them. */
+    fun noteDown(text: String, nothing: () -> Unit = {}) = forBook { done ->
         val day = today(); val b = profile.lifeBook!!; val used = if (b.noteDay == day) b.notes else 0
         val found = (if (anyProviderReady && used < app.velthar.game.LifeBooks.NOTES_PER_DAY) try {
             done { it.copy(noteDay = day, notes = used + 1) }
             app.velthar.game.LifeBooks.read(stripReasoning(router(Role.HELPER, skipLocal = !localReady).complete(app.velthar.game.LifeBooks.reader(day), listOf(ChatMessage("user", text.take(1500))), "low", 900)), day)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } else null) ?: app.velthar.game.LifeBooks.byHand(text, day)
         if (found.isNotEmpty()) done { it.copy(drafts = (it.drafts + found).takeLast(40)) }
-        else if (!keepsBook(b.keeper)) lifeBookSays = tr("Darin war nichts zum Eintragen. „Von Hand“ geht immer.", "Nothing to enter in there. \"By hand\" always works.")
+        else nothing()
+        if (found.isEmpty() && !keepsBook(b.keeper)) lifeBookSays = tr("Darin war nichts zum Eintragen. „Von Hand“ geht immer.", "Nothing to enter in there. \"By hand\" always works.")
     }
     fun readReceipt(photo: String) {
         if (lifeBookBusy || profile.lifeBook == null || !spendMessage(PHOTO_MESSAGES)) return forgetPhoto(photo)
@@ -2386,7 +2396,7 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- stories
     fun createStory(s: Story) = updateProfile { it.copy(stories = it.stories + s) }
     fun story(id: String) = profile.stories.firstOrNull { it.id == id }
-    fun deleteStory(id: String) { cancelFor("story:$id"); updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }) } }
+    fun deleteStory(id: String) { cancelFor("story:$id"); dropDrafts(setOf(id)); updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }) } }
     private fun saveStory(s: Story) = updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == s.id) s else it }) }
 
     /**

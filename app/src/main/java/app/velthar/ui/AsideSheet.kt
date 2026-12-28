@@ -29,7 +29,7 @@ internal fun AsideSheet(vm: AppViewModel, s: Story, first: String, onDismiss: ()
 internal fun AsideTalk(vm: AppViewModel, s: Story, first: String, modifier: Modifier = Modifier) {
     val mates = Asides.mates(s, vm.profile); var who by remember { mutableStateOf(first.ifEmpty { s.asides.lastOrNull()?.who.orEmpty() }) }
     val c = mates.firstOrNull { it.id == who } ?: mates.firstOrNull() ?: return
-    val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val writing = vm.isWaiting(Asides.key(s.id, c.id)); var input by remember { mutableStateOf("") }; var sent by remember(c.id) { mutableStateOf<String?>(null) }
+    val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val writing = vm.isWaiting(Asides.key(s.id, c.id)); var input by rememberDraft(vm, "aside:${s.id}:${c.id}"); var sent by remember(c.id) { mutableStateOf<String?>(null) }
     val said = Asides.with(s, c.id).takeLast(4); val scroll = rememberScrollState()
     LaunchedEffect(said.size, writing) { if (!writing) sent = null; scroll.animateScrollTo(scroll.maxValue) }
     fun say(t: String) { if (t.isBlank()) return; vm.whisper(s.id, c.id, t.trim()); if (vm.isWaiting(Asides.key(s.id, c.id))) { sent = t.trim(); input = "" } }

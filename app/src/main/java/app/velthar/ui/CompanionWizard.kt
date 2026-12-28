@@ -94,7 +94,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
             }
             StartOption("✨", tr("Aus einer Idee", "From an idea"), tr("Ein Satz genügt – die KI schreibt den Rest", "One sentence is enough – the AI writes the rest"), startChoice == "idea") { startChoice = "idea" }
             AnimatedVisibility(startChoice == "idea") {
-                var idea by remember { mutableStateOf("") }
+                var idea by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
                 Column(Modifier.padding(vertical = 8.dp)) {
                     OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                         placeholder = { Text(tr("z. B. zynische Leuchtturmwärterin, die mit Geistern Karten spielt", "e.g. cynical lighthouse keeper who plays cards with ghosts")) })

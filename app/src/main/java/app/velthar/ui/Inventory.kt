@@ -102,6 +102,10 @@ private val ITEM_SHAPES get() = listOf(
     MaterialShapes.Flower, MaterialShapes.SoftBurst, MaterialShapes.Cookie6Sided, MaterialShapes.Sunny, MaterialShapes.Ghostish,
 )
 
+/** What can be done with an item right here: the word on its button and what happens. */
+class ItemUse(val word: String, val on: (String) -> Unit)
+val LocalItemUse = compositionLocalOf<ItemUse?> { null }
+
 /** One item: a Material shape with the item's emoji, a count badge, and a slow golden halo if it is precious. */
 @Composable
 private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, note: String? = null) {
@@ -114,7 +118,7 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
     val count = itemCount(name)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val art = LocalItemArt.current
+    val art = LocalItemArt.current; val use = LocalItemUse.current
     val painted = rememberStoredImage(art.imageFor(name), 256)
 
     // Staggered pop-in.
@@ -138,7 +142,7 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
             Modifier
                 .clickable(remember { MutableInteractionSource() }, null) {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    if (note != null || ench != null || art.onPaint != null) showNote = !showNote
+                    if (note != null || ench != null || art.onPaint != null || use != null) showNote = !showNote
                     scope.launch {
                         wiggle.snapTo(0f)
                         wiggle.animateTo(0f, keyframes { durationMillis = 420; 14f at 70; -11f at 160; 7f at 250; -3f at 340 })
@@ -196,6 +200,11 @@ private fun ItemTile(name: String, index: Int, modifier: Modifier = Modifier, no
                 if (ench.effect.isNotBlank()) androidx.compose.animation.AnimatedVisibility(showNote) {
                     Text(ench.effect, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            }
+            use?.let { u ->
+                androidx.compose.animation.AnimatedVisibility(showNote) {
+                    FilledTonalButton({ u.on(title) }, Modifier.padding(top = 4.dp).heightIn(min = 44.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Text(u.word, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                 }
             }
             art.onPaint?.let { paint ->
@@ -266,7 +275,7 @@ fun InventoryGrid(c: Character, modifier: Modifier = Modifier) =
     InventoryGrid(bagTitle(shortName(c)), c.items, modifier, notes = c.itemNotes, icon = { CharacterAvatar(c, 40.dp) })
 
 /** One bag in a sheet: who it belongs to and what is in it. */
-data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null, val notes: Map<String, String> = emptyMap())
+data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null, val notes: Map<String, String> = emptyMap(), val use: ItemUse? = null)
 
 /** Bottom sheet with one or more bags; a segmented switch flips between them (e.g. Pim ⇄ you). */
 @Composable
@@ -282,8 +291,8 @@ fun InventorySheet(pages: List<BagPage>, onDismiss: () -> Unit) {
             // Only the items scroll; the switch between the bags stays in reach.
             androidx.compose.animation.AnimatedContent(p, Modifier.weight(1f, fill = false), label = "bag") { page ->
                 val scrolling = Modifier.verticalScroll(rememberScrollState())
-                if (page.character != null) InventoryGrid(page.title, page.items, scrolling, notes = page.notes, icon = { CharacterAvatar(page.character, 40.dp) })
-                else InventoryGrid(page.title, page.items, scrolling, notes = page.notes)
+                CompositionLocalProvider(LocalItemUse provides page.use) { if (page.character != null) InventoryGrid(page.title, page.items, scrolling, notes = page.notes, icon = { CharacterAvatar(page.character, 40.dp) })
+                else InventoryGrid(page.title, page.items, scrolling, notes = page.notes) }
             }
         }
     }

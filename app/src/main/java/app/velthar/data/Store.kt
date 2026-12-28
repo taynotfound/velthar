@@ -19,6 +19,12 @@ class Store(context: Context) {
         AppData()
     }.also { Lang.en = it.settings.language == "en" }   // also covers the background worker
 
+    /** What was typed and not sent yet, in a file of its own: it is written often and belongs in no backup. */
+    private val drafts = File(context.filesDir, "drafts.json"); private val lines = kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), kotlinx.serialization.serializer<String>())
+    fun loadDrafts(): Map<String, String> = try { if (drafts.exists()) json.decodeFromString(lines, drafts.readText()) else emptyMap() } catch (_: Exception) { emptyMap() }
+    @Synchronized
+    fun saveDrafts(all: Map<String, String>) { try { if (all.isEmpty()) drafts.delete() else { val tmp = File(drafts.parentFile, "drafts.json.tmp"); tmp.writeText(json.encodeToString(lines, all)); tmp.renameTo(drafts) } } catch (_: java.io.IOException) { } }
+
     @Synchronized
     fun save(data: AppData) {
         val tmp = File(file.parentFile, "velthar.json.tmp")

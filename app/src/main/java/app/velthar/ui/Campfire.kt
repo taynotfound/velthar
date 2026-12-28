@@ -41,7 +41,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
     var input by remember { mutableStateOf(vm.drafts["fire:$id"].orEmpty()) }; LaunchedEffect(input) { vm.draft("fire:$id", input) }
     var wipe by remember { mutableStateOf<Boolean?>(null) }   // true = the whole campfire goes, false = only what was said
     wipe?.let { all -> SureDialog(if (all) tr("Lagerfeuer löschen?", "Delete the campfire?") else tr("Feuer neu entfachen?", "Rekindle the fire?"), tr("Alles, was hier gesagt wurde, ist dann weg. Deine Begleiter selbst bleiben.", "Everything said here will be gone. Your companions themselves stay."),
-        if (all) tr("Löschen", "Delete") else tr("Leeren", "Clear"), { wipe = null }) { if (all) { vm.drafts.remove("fire:$id"); vm.deleteGroup(id); back() } else vm.clearGroup(id) } }
+        if (all) tr("Löschen", "Delete") else tr("Leeren", "Clear"), { wipe = null }) { if (all) { vm.draft("fire:$id", ""); vm.deleteGroup(id); back() } else vm.clearGroup(id) } }
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }
     val listState = rememberLazyListState()
     LaunchedEffect(Unit) { vm.warmUp() }

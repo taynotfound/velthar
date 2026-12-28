@@ -158,7 +158,7 @@ fun LearnScreen(vm: AppViewModel, back: () -> Unit, go: (Screen) -> Unit) {
 fun WardrobeSheet(vm: AppViewModel, charId: String) {
     val c = vm.character(charId) ?: return
     val cs = MaterialTheme.colorScheme
-    var text by remember { mutableStateOf("") }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var big by remember { mutableStateOf<Outfit?>(null) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

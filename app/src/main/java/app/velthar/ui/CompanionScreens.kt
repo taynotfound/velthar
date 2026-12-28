@@ -37,7 +37,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
     var was by androidx.compose.runtime.saveable.rememberSaveable(saver = DraftSaver) { mutableStateOf(c) }; var leaving by remember { mutableStateOf(false) }
     val leave = { if (c != was) leaving = true else back() }; androidx.activity.compose.BackHandler(c != was) { leaving = true }
     if (leaving) LeaveDialog(if (c.name.isBlank()) null else ({ leaving = false; if (vm.saveCharacter(c)) back() }), { leaving = false; back() }) { leaving = false }
-    var idea by remember { mutableStateOf("") }
+    var idea by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var test by remember { mutableStateOf<Pair<List<AppViewModel.ProbeResult>, String>?>(null) }
     var catVersion by remember { mutableIntStateOf(0) }
     var picking by remember { mutableStateOf(false) }
@@ -172,7 +172,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     var photo by remember { mutableStateOf<String?>(null) }
     val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.importShown(uri) { photo = it } }
     DisposableEffect(id) { onDispose { photo?.let(vm::forgetPhoto) } }   // chosen but never sent
-    LaunchedEffect(input) { if (input.isBlank()) vm.drafts.remove(id) else vm.drafts[id] = input }
+    LaunchedEffect(input) { vm.draft(id, input) }
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var quote by remember(id) { mutableStateOf<ChatMessage?>(null) }   // the line you are answering
     var hideChat by remember { mutableStateOf(false) }
@@ -208,7 +208,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
     Box(Modifier.fillMaxSize()) {
     ChatBackdrop(c, sharp = hideChat)
-    var writing by remember { mutableStateOf(false) }; var letter by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf("") }
+    var writing by remember { mutableStateOf(false) }; var letter by rememberDraft(vm, "letter:$id")
     var card by remember { mutableStateOf(false) }
     if (card) ModalBottomSheet({ card = false }, sheetState = rememberModalBottomSheetState(true)) { QuestionCard(c) { q, a -> if (vm.sendToCompanion(id, a, quote = q)) card = false } }
     if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { LetterDesk(shortName(c), vm.profile.name, letter, { letter = it }) { if (vm.sendToCompanion(id, tr("*Ich gebe dir einen Brief.*", "*I hand you a letter.*"), letter = letter)) { letter = ""; writing = false } } }
@@ -415,8 +415,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         onListen = if (vm.profile.lesson?.charId == c.id) null else ({ vm.listen(vm.linesOf(chat.messages, m) { c }) }),
         pinned = vm.momentOf(c, m) in c.moments, onPin = { vm.toggleMoment(c.id, m) }) } }
     if (showBag) InventorySheet(listOf(
-        BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes),
-        BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes),
+        BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes, ItemUse(tr("Fragen", "Ask")) { x -> showBag = false; input = (input.trimEnd() + " " + tr("Was hat es mit „$x“ auf sich?", "What's the story behind “$x”?")).trimStart() }),
+        BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes, use = ItemUse(tr("Zeigen", "Show")) { x -> showBag = false; input = (input.trimEnd() + " " + tr("*Ich zeige dir: $x.* ", "*I show you: $x.* ")).trimStart() }),
     )) { showBag = false }
 }
 

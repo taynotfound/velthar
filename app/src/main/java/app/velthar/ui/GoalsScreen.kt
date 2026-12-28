@@ -25,7 +25,7 @@ import app.velthar.game.Goals
 @Composable
 fun GoalsScreen(vm: AppViewModel, back: () -> Unit) {
     val book = vm.profile.lifeBook; val keeper = book?.let { vm.character(it.keeper) }; val cs = MaterialTheme.colorScheme
-    var text by remember { mutableStateOf("") }; var edit by remember { mutableStateOf<Triple<String, Int, String>?>(null) }; var wipe by remember { mutableStateOf<Goal?>(null) }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; var edit by remember { mutableStateOf<Triple<String, Int, String>?>(null) }; var wipe by remember { mutableStateOf<Goal?>(null) }
     Scaffolded(tr("Ziele", "Goals"), back, titleIcon = keeper?.let { k -> { CharacterAvatar(k, 38.dp) } }) { pad ->
         if (book == null) { Text(tr("Ziele gehören ins Lebensbuch. Such dir dort zuerst aus, wer es führt.", "Goals are part of the life book. First choose there who keeps it."), Modifier.padding(pad).padding(Gap.page), style = StoryText); return@Scaffolded }
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(bottom = Gap.xxl), verticalArrangement = Arrangement.spacedBy(Gap.m)) {

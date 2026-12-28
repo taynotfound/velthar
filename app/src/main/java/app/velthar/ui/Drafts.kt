@@ -17,3 +17,9 @@ internal fun LeaveDialog(onSave: (() -> Unit)?, onDiscard: () -> Unit, onStay: (
     text = { Text(tr("Was du geändert hast, geht sonst verloren.", "Otherwise your changes will be lost.")) },
     confirmButton = { if (onSave != null) Button(onSave) { Text(tr("Speichern", "Save")) } else Button(onStay) { Text(tr("Hierbleiben", "Stay here")) } },
     dismissButton = { TextButton(onDiscard) { Text(tr("Verwerfen", "Discard"), color = MaterialTheme.colorScheme.error) } })
+
+/** What is being typed here comes back with [key], also after Android has closed the app. Empty it when it is sent. */
+@Composable
+internal fun rememberDraft(vm: app.velthar.AppViewModel, key: String): MutableState<String> {
+    val text = remember(key) { mutableStateOf(vm.drafts[key].orEmpty()) }; LaunchedEffect(key, text.value) { vm.draft(key, text.value) }; return text
+}

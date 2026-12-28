@@ -228,7 +228,7 @@ void main() {
   else if (m == 20) { layer = 7; uv = flat2(vLoc, vLon) / 0.075; deep = 0.24 * smoothstep(9.0, 2.0, dist); } else if (m == 21) { layer = 10; uv = vec2(atan(vLoc.x, vLoc.z + 0.01) * 0.25, vLoc.y * 0.7 + 0.44); deep = 0.4; } else { uv = flat2(vLoc, vLon) / 1.2; deep = 0.25; }
   vec2 metre = m == 9 || m == 16 ? uv * 2.3 : m == 12 ? uv * (dist > 60.0 ? 9.0 : 2.2) : m == 17 ? uv * vec2(0.5, 1.6) : m == 21 ? uv * vec2(0.9, 1.0) : m == 5 || m == 6 ? vPos.xz : vUv;
   vec4 A = texture(uSkinA, vec3(uv, float(layer))), B = texture(uSkinB, vec3(uv, float(layer))); vec3 big = texture(uSkinA, vec3(vPos.xz * 0.021 + vPos.y * 0.013, 13.0)).rgb;
-  bool window = m == 7 || m == 8, plain = m == 10 || m == 11 || m == 22;
+  bool window = m == 7 || m == 8, plain = m == 10 || m == 11 || m == 18 || m == 22;
   if (!window && !plain) {
     if (m == 9) { c *= mix(vec3(1.0), A.rgb * 2.0, 0.22); rough = 0.85; open = mix(1.0, B.w, 0.2); } else if (m == 5) { c *= mix(vec3(1.0), A.rgb * 2.0, 0.45); rough = B.z; open = mix(1.0, B.w, 0.5); } else { c *= A.rgb * 2.0; rough = B.z; open = B.w; }      // leaves keep the light their modeller gave them
     if (uPass < 0.5 && dist < 45.0) {                              // tilt the normal along the slopes of the texture
@@ -271,8 +271,9 @@ void main() {
     vec2 q = vPos.xz; float t = uTime; vec2 w = vec2(noise(q * 1.3 + vec2(t * 0.35, t * 0.2)) - noise(q * 1.3 + vec2(-t * 0.25, t * 0.3) + 5.0), noise(q * 2.1 + vec2(t * 0.3, -t * 0.4)) - noise(q * 2.1 - vec2(t * 0.2, t * 0.1) + 9.0)); w += 0.4 * vec2(noise(q * 6.0 + t) - 0.5, noise(q * 6.3 - t * 0.9) - 0.5);
     if (n.y > 0.5) { g = normalize(vec3(w.x * 0.13, 1.0, w.y * 0.13)); mirror = 1.0; } rough = 0.06; c *= 0.55; f0 = vec3(0.05); }
   else if (m == 11) glow = c * (0.5 + 5.0 * uNight);
+  else if (m == 18) { vec2 q = vPos.xy * 7.0; vec2 i = floor(q); float h = hash(i); float star = step(0.86, h) * smoothstep(0.16, 0.02, length(fract(q) - 0.5 - (vec2(hash(i + 3.0), hash(i + 9.0)) - 0.5) * 0.6)); glow = mix(c * 1.1, mix(vec3(0.035, 0.06, 0.13), vec3(0.008, 0.016, 0.05), clamp(vPos.y / 2.6, 0.0, 1.0)) + star * vec3(0.8, 0.9, 1.0), smoothstep(0.1, 0.8, uNight)); c = vec3(0.0); f0 = vec3(0.0); rough = 1.0; }   // the way outside: daylight by day, the night sky by night
   if (toy || drawn) { if (m == 21 || m == 22 || m == 20) rough = toy ? 0.3 : 0.9; if (m == 6) mirror *= 0.5; }
-  if (uInside < 0.5 && uAnim.z < 0.5 && (m < 20 || m == 24) && !window && m != 10 && m != 11) {   // the season lies on everything
+  if (uInside < 0.5 && uAnim.z < 0.5 && (m < 20 || m == 24) && !window && m != 10 && m != 11 && m != 18) {   // the season lies on everything
     if (uSky.w > 0.0 && (m == 9 || m == 5)) { float l = dot(c, vec3(0.3, 0.59, 0.11)), k = noise(vPos.xz * 0.16 + 3.0), warm = smoothstep(0.9, 1.7, vCol.g / max(vCol.b, 0.02)); vec3 leaf = mix(vec3(2.3, 0.62, 0.16), vec3(1.95, 1.12, 0.20), smoothstep(0.35, 0.65, k)); c = mix(c, l * (m == 9 ? leaf : vec3(1.35, 1.08, 0.42)), uSky.w * (m == 9 ? 0.92 * warm : 0.45)); }
     if (uSky.y > 0.0) c *= 1.0 - 0.22 * uSky.y * smoothstep(-0.2, 0.6, n.y);
     float some = noise(vPos.xz * 1.1) * 0.6 + noise(vPos.xz * 3.7) * 0.4, lie = uSky.x * smoothstep(0.50, 0.66, n.y + (some - 0.5) * 0.5 * smoothstep(0.5, 0.75, n.y)); if (m == 6) lie *= 0.10 + 0.90 * smoothstep(0.44, 0.78, noise(vPos.xz * 0.45 + 9.0) * 0.72 + noise(vPos.xz * 1.9 + 2.0) * 0.30 + (0.42 - A.a) * 0.45);   // trodden away where people walk

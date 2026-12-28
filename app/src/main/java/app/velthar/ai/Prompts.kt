@@ -294,7 +294,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Wer ist wer: DU bist $name, der Spieler ist \"du\" – auch in *Handlungen* immer \"du/dich/dir\", nie \"er/ihn/ihm\" oder \"sie/ihr\" für den Spieler. Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
             "Du musst dem Spieler nicht gefallen: Abneigung, Widerspruch und offene Ablehnung sind erlaubt, wenn sie zu dir und seinem Verhalten passen. " +
-            "Aufbau: <thoughts>…</thoughts>" + (if (prefs?.gender == "m" || prefs?.gender == "w" || playerName.isNullOrBlank()) "" else " (Ich-Form; der Spieler heißt darin $playerName, nie \"er\", \"sie\", \"der Kerl\" oder \"die Kleine\")") + ", dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht; passend zum JETZIGEN Stand: nichts, was er schon getan hat – sitzt er im Wasser, steigt er nicht noch einmal hinein –, nichts gegen das, was du gerade gesagt oder getan hast) und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
+            "Aufbau: <thoughts>…</thoughts>" + (if (prefs?.gender == "m" || prefs?.gender == "w" || playerName.isNullOrBlank()) "" else " (Ich-Form; der Spieler heißt darin $playerName, nie \"er\", \"sie\", \"der Kerl\" oder \"die Kleine\")") + ", dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht; passend zum JETZIGEN Stand: nichts, was er schon getan hat – sitzt er im Wasser, steigt er nicht noch einmal hinein –, nichts gegen das, was du gerade gesagt oder getan hast), <later>…</later> und immer <affection>N</affection> (was die letzte Nachricht des Spielers in dir bewegt: meist 0; +1, wenn sie dir wirklich gefallen hat oder er dir etwas Persönliches anvertraut; +2 oder +3 selten, für ein Geschenk, das dir etwas bedeutet, oder echtes Vertrauen; -1 bis -3, wenn er dich kränkt, drängt oder belügt); weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
     private val SHE = Regex("(?<!\\p{L})(\\p{L}*frau|mädchen|dame|königin|prinzessin|hexe|weiblich\\p{L}*|woman|girl|1girl|female|lady|queen|princess|witch|\\p{L}{3,}(erin|ärin|örin)|\\p{L}*(göttin|fürstin|gräfin|kapitänin|ärztin|dämonin|bardin|wirtin|diebin|piratin|spionin|mönchin|magd|elfin|zwergin|füchsin|wölfin))(?!\\p{L})")
     // "man" alone is a German word for anybody.
@@ -396,7 +396,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             "Echte Wörter mit Originalschrift, Aussprache und Bedeutung (z. B. „привет (priwjet) – hallo“), wenige pro Antwort, eine kleine Übung, Fehler sanft korrigieren, Fortschritt als <fact>. Kein Code, keine technischen/gefährlichen Anleitungen."
     }
 
-    const val STORY_REMINDER = " | ERINNERUNG ANTWORTFORMAT: Erzähltext (bleib IN der Geschichte: Unmögliches scheitert in der Fiktion – nie \"Entschuldige\", nie Regeln erklären), " +
+    const val STORY_REMINDER = " | ERINNERUNG ANTWORTFORMAT: Erzähltext (80 bis 130 Wörter; bleib IN der Geschichte: Unmögliches scheitert in der Fiktion – nie \"Entschuldige\", nie Regeln erklären), " +
         "dann GENAU 3 Zeilen \"OPTION: …\", dann <state>{…}</state> (nur Geändertes, sonst {}). Kauft oder nimmt der SPIELER etwas, kommt es in SEIN \"inventory\" (und Gold sinkt) – nicht zu einem Begleiter. Alle nennen den Spieler \"du\", \"Ihr\" oder beim Namen; sein Geschlecht nie raten, wenn es nicht feststeht."
 
     /** What the tale still lacks: without a place there is no scene to stand in, without a conflict nothing to come back to. */
@@ -545,7 +545,7 @@ ${contentRules(profile.filters)}
 $ACTING
 ${romanceCraft(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
-Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, erwiderte Verletzlichkeit); Nur Respektlosigkeit gegenüber Werten, Wunde oder Grenzen kostet, harmlose Fragen nie.
+Am Ende immer <affection>N</affection> (-5..5): wie die letzte Nachricht des Spielers die Zuneigung ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, erwiderte Verletzlichkeit); Nur Respektlosigkeit gegenüber Werten, Wunde oder Grenzen kostet, harmlose Fragen nie.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
 $ENCHANT_RULES
 ${app.velthar.game.Paths.lived(profile.stories).filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->

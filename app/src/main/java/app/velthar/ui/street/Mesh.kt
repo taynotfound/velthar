@@ -20,6 +20,8 @@ object Mat {
     const val GOLD = 14f; const val IRON = 15f
     /** A single leaf or twig, uv from -1 to 1. */
     const val TWIG = 16f; const val TIMBER = 17f
+    /** An opening to the outside, seen from within. */
+    const val OUTSIDE = 18f
     const val CLOTH = 20f; const val HAIR = 21f; const val SKIN = 22f; const val CLOTH_DARK = 23f
     /** Coloured by hand at every corner, no texture over it: what a modeller made. */
     const val PAINTED = 24f

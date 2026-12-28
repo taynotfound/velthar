@@ -185,7 +185,7 @@ object OutputParser {
             if (thoughts == null) { openThoughts = m.groupValues[1].trim(); s = s.substring(m.range.last + 1) }
         }
 
-        val aff = Regex("<affection>\\s*([+-]?\\d+)\\s*</affection>").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val aff = Regex("<affection>\\s*([+\\-−–]?)\\s*(\\d+)[^<]*</affection>").find(s)?.groupValues?.let { (_, sign, n) -> n.toIntOrNull()?.let { if (sign.isEmpty() || sign == "+") it else -it } } ?: 0
         s = s.replace(Regex("<affection>.*?</affection>", RegexOption.DOT_MATCHES_ALL), "")
 
         fun itemList(tag: String): List<String>? {

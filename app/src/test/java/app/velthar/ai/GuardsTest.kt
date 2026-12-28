@@ -164,4 +164,9 @@ class GuardsTest {
         assertTrue(Prompts.recentOpenings(h).contains("*Ysolde hebt eine Braue.* Na sieh"))
         assertEquals("", Prompts.recentOpenings(emptyList()))
     }
+
+    @Test fun whatAMessageMovesIsAlwaysAskedForAndRead() {
+        assertTrue("immer <affection>" in Prompts.chatReminder("Juna", "Tay"))
+        for ((t, n) in listOf("+2" to 2, "-3" to -3, "−1" to -1, "– 2" to -2, "0" to 0, "1" to 1, "+1 (netter Moment)" to 1, "+40" to 5, "" to 0)) { val p = OutputParser.parse("Hallo.\n<affection>$t</affection>"); assertEquals(t, n, p.affectionDelta); assertEquals("Hallo.", p.text) }
+    }
 }

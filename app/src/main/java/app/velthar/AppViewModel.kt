@@ -2456,7 +2456,7 @@ ${Prompts.contentRules(profile.filters)}
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,
                         fix = if (check != null) check.fix else parsed.fix?.takeIf { s.learn.isNotBlank() }?.let { app.velthar.game.Lessons.parseFix(it, action, s.learn) }),
                     options = parsed.options.take(4),
-                    state = (parsed.state ?: cur.state).copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys + listOfNotNull(roll?.skill?.takeIf { r -> parsed.xp.none { it.key.equals(r, true) && it.value > 0 } })).takeLast(8)),
+                    state = (parsed.state ?: cur.state).let { it.copy(act = app.velthar.game.Journey.act(s, it.act)) }.copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys + listOfNotNull(roll?.skill?.takeIf { r -> parsed.xp.none { it.key.equals(r, true) && it.value > 0 } })).takeLast(8)),
                 ))
                 storyMoment(storyId, s.state.location)
                 // The model forgot the choices (or ran out of tokens): ask a helper for three, in the background.

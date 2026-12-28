@@ -32,7 +32,20 @@ object Journey {
     fun pace(s: Story): String { if (s.learn.isNotBlank() || s.ending != null) return ""; val n = Endings.turns(s); val open = s.state.threads
         val turn = when { s.state.act <= 1 && n >= 7 -> " | WENDEPUNKT: Die Ausgangslage dauert schon $n Züge. Jetzt geschieht etwas, hinter das niemand mehr zurück kann (Verrat, Fund, Verlust, Angriff), und es trifft den zentralen Konflikt. Setze in <state> \"act\": 2."
             s.state.act == 2 && n >= 16 -> " | WENDEPUNKT: Die Geschichte läuft seit $n Zügen. Führe sie auf ihren Tiefpunkt und in die Entscheidung über den zentralen Konflikt. Setze in <state> \"act\": 3."; else -> "" }
-        return turn + if (open.size < 4) "" else " | OFFENE FÄDEN: Es sind genug (${open.size}). Öffne keinen neuen. Beantworte jetzt im Geschehen, klar und mit Folgen: »${open.first()}«, und lass ihn in <state> aus \"threads\" weg." }
+        return turn + away(s) + brief(s) + if (open.size < 4) "" else " | OFFENE FÄDEN: Es sind genug (${open.size}). Öffne keinen neuen. Beantworte jetzt im Geschehen, klar und mit Folgen: »${open.first()}«, und lass ihn in <state> aus \"threads\" weg." }
+
+    /** How many pages in a row have played in one and the same spot: from the gate of a castle to its cellar is a way, too. */
+    fun lingering(s: Story): Int { val all = s.messages.mapNotNull { it.place?.takeIf { w -> it.role == "assistant" && w.place.isNotBlank() } }; val here = all.lastOrNull() ?: return 0; return all.takeLastWhile { it.place.trim().equals(here.place.trim(), true) }.size }
+    /** For the narrator: the tale has stood in one spot for long, so it moves; a tale that can only play here changes the spot instead. */
+    private fun away(s: Story): String { val n = lingering(s); if (n < 5) return ""; val here = s.messages.last { it.role == "assistant" && !it.place?.place.isNullOrBlank() }.place!!.place
+        return " | AUFBRUCH: Seit $n Szenen spielt alles an »$here«. " + (if (n >= 7) "Das endet JETZT: Fass den Weg in einem Satz zusammen und lass diese Szene an einem neuen Ort ankommen, der zum Konflikt gehört; schreib ihn in <state> als \"location\", dazu einen neuen \"beat\" und eine spätere \"time\"."
+            else "Bring das laufende Gespräch in dieser Szene zu einem Ergebnis. Mindestens zwei der drei OPTIONEN führen von hier weg zu einem konkreten neuen Ort.") +
+            " Nur wenn die Geschichte ihrem Wesen nach hier festsitzt (Zelle, Schiff auf See, eingeschlossen), verändert stattdessen ein Ereignis den Ort unumkehrbar." }
+    /** For the narrator: scenes grow with every one that was too long, so it is told in time. */
+    private fun brief(s: Story): String { val last = s.messages.filter { it.role == "assistant" }.takeLast(2).map { it.text.split(Regex("\\s+")).size }; val n = if (last.size < 2) 0 else last.average().toInt()
+        return if (n <= 145) "" else " | LÄNGE: Die letzten Szenen hatten rund $n Wörter, das ist zu lang. Diesmal höchstens 120: eine Wendung, höchstens zwei sprechende Figuren, keine Wiederholung von schon Gesagtem oder Beschriebenem." }
+    /** The act after this turn. The narrator was asked for the turning point three times and forgot to write it down: then the book does. */
+    fun act(s: Story, said: Int): Int { if (s.learn.isNotBlank() || s.ending != null) return said; val n = Endings.turns(s); return when { said <= 1 && n >= 10 -> 2; said == 2 && n >= 19 -> 3; else -> said } }
 
     fun of(s: Story): Road { val stops = mutableListOf<Stop>(); val steps = mutableListOf<Pair<Int, Int>>(); var at = -1
         s.messages.forEachIndexed { i, m -> val w = m.place?.takeIf { it.place.isNotBlank() } ?: return@forEachIndexed

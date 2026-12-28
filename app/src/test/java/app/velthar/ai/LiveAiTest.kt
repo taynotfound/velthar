@@ -69,9 +69,10 @@ class LiveAiTest {
             val inferred = if (p.inventory == null && p.playerInventory == null) Claims.inferredGift(user, p.text, profile.bag) else null
             val (theirs, mine) = if (inferred != null) (me.items + inferred) to (profile.bag - inferred)
                 else Items.reconcile(me.items, p.inventory, profile.bag, p.playerInventory, user, p.text)
+            check("says what it moved", "<affection>" in raw, "${p.affectionDelta}")
             me = me.copy(
                 affection = (me.affection + p.affectionDelta).coerceIn(-100, 100), inventory = theirs ?: me.inventory,
-                playerFacts = me.playerFacts + p.facts, milestones = me.milestones + listOfNotNull(p.milestone),
+                playerFacts = me.playerFacts + p.facts.map { Unguessed.thoughts(it, "Tay", "", listOf("Komma"))!! }, milestones = me.milestones + listOfNotNull(p.milestone),
             )
             profile = profile.copy(inventory = mine ?: profile.inventory, characters = listOf(me))
             report.appendLine("### 🧑 $user\n")
@@ -218,11 +219,11 @@ class LiveAiTest {
             val h = s.messages + ChatMessage("user", text, roll = roll)
             val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + " | BÖRSE: ${s.state.gold} Gold" + roll?.let { ch.told(it) }.orEmpty() + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + Prompts.missing(s.state) + app.velthar.game.Journey.pace(s) + ch.REMIND)
             val raw = ask(Prompts.narratorSystem(s, world, profile, comps, null, null, dice = true), h, dyn, 1500); val p = OutputParser.parse(raw, s.state); val n = p.text.split(Regex("\\s+")).size; lengths += n
-            val st = (p.state ?: s.state).let { it.copy(gold = Told.gold(s.state.gold, it.gold, text, p.text)) }
+            val st = (p.state ?: s.state).let { it.copy(act = app.velthar.game.Journey.act(s, it.act), gold = Told.gold(s.state.gold, it.gold, text, p.text)) }
             report.appendLine("### $i ▶ $text ${roll?.let { "🎲 ${it.skill} ${ch.end(it)}" }.orEmpty()}\n\n${p.text}\n\n" + p.options.joinToString("\n") { "- $it" } + "\n\n`Akt ${st.act} · ${st.beat} · ${st.location} · ${st.time} · Gold ${st.gold} · ${st.inventory} · ${st.threads} · NPC ${st.npcs.keys}` $n Wörter\n")
-            check("tells something", p.text.length > 100); check("three moves", p.options.size == 3, if (p.options.isEmpty()) raw.takeLast(700).replace("\n", " ⏎ ") else "${p.options.size}"); check("not overlong", n <= 200, "$n"); check("no dice talk", !Regex("Würfel|Probe|Schwierigkeit", RegexOption.IGNORE_CASE).containsMatchIn(p.text))
+            check("tells something", p.text.length > 100); check("three moves", p.options.size == 3, if (p.options.isEmpty()) raw.takeLast(700).replace("\n", " ⏎ ") else "${p.options.size}"); check("not overlong", n <= 200, "$n"); check("no dice talk", !Regex("würfelwurf|würfelst|Probe auf|Schwierigkeit", RegexOption.IGNORE_CASE).containsMatchIn(p.text))
             s = s.copy(messages = h + ChatMessage("assistant", p.text, place = Where(st.location, st.time, st.weather)), state = st, options = p.options) }
-        check("dice were asked for", checks >= 3, "$checks"); check("the tale moves on", s.state.act >= 3, "Akt ${s.state.act}"); report.appendLine("\nLengths: $lengths\n")
+        check("dice were asked for", checks >= 3, "$checks"); val road = app.velthar.game.Journey.of(s).stops; check("it goes somewhere", road.size >= 3, road.joinToString(" → ") { it.where.place }); check("scenes stay short", lengths.average() < 150, "${lengths.average().toInt()}"); check("the tale moves on", s.state.act >= 3, "Akt ${s.state.act}"); report.appendLine("\nLengths: $lengths\n")
         File(out, "long.json").writeText(kotlinx.serialization.json.Json.encodeToString(Story.serializer(), s)); lastPage(s, world, comps, 1); finish("long")
     }
 

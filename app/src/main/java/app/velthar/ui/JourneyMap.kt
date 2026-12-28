@@ -41,11 +41,11 @@ private val INK = Color(0xFF5B4128)
 /** The way of an adventure, drawn on parchment: every place a small painting, footprints between them, gold where you stand. Tap one to read what happened there. */
 @Composable
 internal fun JourneyMap(s: Story, modifier: Modifier = Modifier, onPage: ((Int) -> Unit)? = null) {
-    val road = remember(s.messages) { Journey.last(Journey.of(s), 12) }; if (road.stops.size < 2) return
+    val road = remember(s.messages) { Journey.last(Journey.drawn(s), 12) }; if (road.stops.size < 2) return
     BoxWithConstraints(modifier.fillMaxWidth().height(mapHeight(road).dp).shadow(3.dp, MaterialTheme.shapes.large).clip(MaterialTheme.shapes.large)) {
         val cell = maxWidth / 3; val at = remember(road, maxWidth) { spots(road, s.id, maxWidth.value) }
         Canvas(Modifier.matchParentSize()) { ground(road, s.id, at) }
-        road.stops.forEachIndexed { i, stop -> val here = i == road.now; val v = remember(stop.where) { viewOf(stop.where, s.worldId) }; val name = Journey.name(stop.where).replaceFirstChar { it.uppercase() }
+        road.stops.forEachIndexed { i, stop -> val here = i == road.now; val v = remember(stop.where) { viewOf(stop.where, s.worldId) }; val name = road.name(stop)
             Column(Modifier.offset(at[i].x.dp - cell / 2, at[i].y.dp - 36.dp).width(cell).semantics(mergeDescendants = true) { contentDescription = name + if (here) tr(", hier seid ihr", ", you are here") else "" }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(72.dp).shadow(if (here) 6.dp else 2.dp, CircleShape).clip(CircleShape).border(if (here) 3.dp else 2.dp, if (here) Color(0xFFD9962B) else INK, CircleShape).then(if (onPage == null) Modifier else Modifier.clickable { onPage(stop.page) })) {
                     ScenePainting(v ?: View(Room.LOOKOUT, 0.3f, Weather.CLEAR, s.worldId, i), Modifier.requiredWidth(150.dp).fillMaxHeight()) }
@@ -65,7 +65,7 @@ private fun DrawScope.ground(road: Journey.Road, id: String, at: List<Offset>) {
 
 /** The whole map as a picture for the printed book; the names are set by the printer: each with the middle of its line and how wide it may be. */
 internal class MapPrint(s: Story, val road: Journey.Road, w: Int) { private val wide = 360f; val scale = w / wide; private val at = spots(road, s.id, wide)
-    val names = road.stops.mapIndexed { i, x -> Journey.name(x.where).replaceFirstChar { it.uppercase() } to Offset(at[i].x, at[i].y + 40) }; val cell = wide / 3 - 6
+    val names = road.stops.mapIndexed { i, x -> road.name(x) to Offset(at[i].x, at[i].y + 40) }; val cell = wide / 3 - 6
     val picture: android.graphics.Bitmap = ImageBitmap(w, (mapHeight(road) * scale).toInt()).also { img -> androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(scale), androidx.compose.ui.unit.LayoutDirection.Ltr, Canvas(img), Size(img.width.toFloat(), img.height.toFloat())) {
         ground(road, s.id, at); road.stops.forEachIndexed { i, x -> val c = at[i] * scale; val r = 36.dp.toPx(); val half = 75.dp.toPx()
             clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }) { inset(c.x - half, c.y - r, size.width - c.x - half, size.height - c.y - r) { paintView(viewOf(x.where, s.worldId) ?: View(Room.LOOKOUT, 0.3f, Weather.CLEAR, s.worldId, i)) } }

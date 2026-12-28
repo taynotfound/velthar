@@ -44,6 +44,20 @@ private fun DrawScope.nail(o: Offset) { val r = 5.5.dp.toPx(); drawCircle(Color.
         drawCircle(Color(0xFF6E1A1C).copy(alpha = 0.6f), r * 0.62f, c, style = Stroke(1.6.dp.toPx())); drawCircle(Color.White.copy(alpha = 0.16f), r * 0.62f, c + Offset(0.8.dp.toPx(), 1.dp.toPx()), style = Stroke(0.8.dp.toPx())) }, contentAlignment = Alignment.Center) {
     Text(letter, style = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF5B1214), shadow = Shadow(Color.White.copy(alpha = 0.35f), Offset(1f, 1.5f), 0f))) }
 
+/** A blank sheet, and your hand: what you write here they get as a letter. */
+@Composable
+internal fun LetterDesk(to: String, from: String, text: String, write: (String) -> Unit, send: () -> Unit) { val cs = androidx.compose.material3.MaterialTheme.colorScheme; val ink = TextStyle(fontFamily = HandFont, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, color = Color(0xFF2B2A4A)); val shape = remember { Torn(to.hashCode(), 0.2f) }
+    Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
+        Text(tr("Ein Brief an $to", "A letter to $to"), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+        Column(Modifier.fillMaxWidth().shadow(8.dp, shape).clip(shape).drawBehind { paper(to.hashCode(), Color(0xFFF8EED6), Color(0xFFDDC08C)) }.padding(horizontal = 24.dp, vertical = 22.dp)) {
+            Text(tr("An $to", "To $to"), style = ink.copy(fontSize = 25.sp))
+            androidx.compose.foundation.text.BasicTextField(text, { write(it.take(Finds.MOST)) }, Modifier.fillMaxWidth().heightIn(min = 190.dp).padding(vertical = Gap.s), textStyle = ink, cursorBrush = SolidColor(SEAL),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences), decorationBox = { field -> if (text.isEmpty()) Text(tr("Was du laut nie sagen würdest …", "What you would never say out loud …"), style = ink.copy(color = ink.color.copy(alpha = 0.62f))); field() })
+            if (from.isNotBlank()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Wax((from.firstOrNull { it.isLetter() } ?: '✦').uppercase()); Text(from, Modifier.weight(1f), textAlign = TextAlign.End, style = ink.copy(fontSize = 25.sp)) } }
+        androidx.compose.material3.Button(send, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = text.isNotBlank()) { Text(tr("Versiegeln und geben · 1 Nachricht", "Seal and hand over · 1 message")) }
+        if (text.length > Finds.MOST - 200) Text(tr("Noch ${Finds.MOST - text.length} Zeichen", "${Finds.MOST - text.length} characters left"), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    } }
+
 /** A page and the thing that lies on it, in its place: the tale goes on beneath it. */
 @Composable
 internal fun PageWith(text: androidx.compose.ui.text.AnnotatedString, paper: Written?, style: TextStyle, color: Color, modifier: Modifier = Modifier, gap: Dp = Gap.l, onPaper: (() -> Unit)? = null) { val cut = remember(text, paper) { Finds.cut(text.text, paper) }; val rest = remember(text, cut) { text.text.drop(cut).let { it.length - it.trimStart().length } }

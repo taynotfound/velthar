@@ -58,7 +58,7 @@ internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, on
                 Acts(st.act.coerceIn(1, 3))
                 if (st.beat.isNotBlank()) Text(tr("Gerade: ${st.beat}", "Right now: ${st.beat}"), style = type.bodyMedium, color = cs.onSurfaceVariant)
             }
-            if (remember(s.messages) { app.velthar.game.Journey.of(s).stops.size } > 1) Part(tr("Euer Weg", "Your way so far")) { JourneyMap(s, onPage = onPage)
+            if (remember(s.messages) { app.velthar.game.Journey.drawn(s).stops.size } > 1) Part(tr("Euer Weg", "Your way so far")) { JourneyMap(s, onPage = onPage)
                 if (onPage != null) Text(tr("Tippe einen Ort an, um dort nachzulesen.", "Tap a place to read what happened there."), style = type.bodySmall, color = cs.onSurfaceVariant) }
             val finds = remember(s.messages) { app.velthar.game.Finds.of(s) }
             if (finds.isNotEmpty()) Part(tr("Gefunden und gelesen", "Found and read")) { finds.takeLast(12).asReversed().forEach { (i, p) -> PaperCard(p, small = true, onClick = onPage?.let { go -> { go(i) } }) } }

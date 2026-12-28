@@ -57,6 +57,9 @@ object Finds {
         if (!asked && (c.affection < 25 || since < 14 || since % 10 != 4)) return ""
         return (if (asked) " | GESCHRIEBENES: Der Spieler will etwas Schriftliches von dir. Lehnst du nicht ab, dann schreib es wirklich:" else " | GESCHRIEBENES: Passt es zum Moment, steckst du dem Spieler jetzt etwas Geschriebenes zu (Zettel, kurzer Brief, Liste). Sonst lass es. Wenn ja:") +
             " Der WORTLAUT steht nur in <doc kind=\"Brief|Notiz|Vertrag|Buchseite\" title=\"kurz\" by=\"${c.name.callName()}\">höchstens 80 Wörter</doc>, ganz in deiner Art zu schreiben, konkret auf euch beide bezogen, mit etwas, das du laut nie sagen würdest. Im Antworttext nur, wie du es übergibst." }
+    /** You wrote to them. They have it in their hands now, and answer what it says. */
+    fun letterNote(m: ChatMessage?) = if (m?.role != "user" || m.paper == null) "" else " | BRIEF: Der Spieler hat dir gerade diesen Brief geschrieben (<doc …>). Du liest ihn jetzt, vor seinen Augen. Geh auf zwei konkrete Stellen daraus ein, auch auf das, was zwischen den Zeilen steht, und zeig, wie du liest (schnell, zweimal, mit Abstand …) und was du mit dem Blatt machst. Zitiere höchstens ein paar Wörter."
+    const val MOST = 1500
     /** What is read aloud: first the page, then what is written on the thing. */
     fun aloud(m: ChatMessage) = m.paper?.let { p -> into(m.text, p, listOf(p.title, p.text).filter { it.isNotBlank() }.joinToString(". ") { it.trimEnd('.') } + ".") } ?: m.text
 

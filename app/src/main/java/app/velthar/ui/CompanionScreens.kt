@@ -203,6 +203,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
     Box(Modifier.fillMaxSize()) {
     ChatBackdrop(c, sharp = hideChat)
+    var writing by remember { mutableStateOf(false) }; var letter by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf("") }
+    if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { LetterDesk(shortName(c), vm.profile.name, letter, { letter = it }) { if (vm.sendToCompanion(id, tr("*Ich gebe dir einen Brief.*", "*I hand you a letter.*"), letter = letter)) { letter = ""; writing = false } } }
     var spells by remember { mutableStateOf(false) }; if (spells) LearnSpellSheet(vm, c) { spells = false }
     var lending by remember { mutableStateOf(false) }; if (lending) LendSheet(vm, c) { lending = false }
     Scaffolded(shortName(c), back, actions = {
@@ -303,10 +305,11 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f), unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
-                    leadingIcon = if (photo == null && vm.canShowPhotos) ({
-                        IconButton({ pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                            Icon(Icons.Default.AddAPhoto, tr("Foto zeigen", "Show a photo"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                    leadingIcon = if (photo == null) ({ Box { var hand by remember { mutableStateOf(false) }
+                        IconButton({ hand = true }) { Icon(Icons.Default.Add, tr("Etwas geben", "Hand something over"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        DropdownMenu(hand, { hand = false }) {
+                            DropdownMenuItem({ Text(tr("Brief schreiben", "Write a letter")) }, { hand = false; writing = true }, leadingIcon = { Icon(Icons.Default.Mail, null) }, enabled = !waiting)
+                            if (vm.canShowPhotos) DropdownMenuItem({ Text(tr("Foto zeigen", "Show a photo")) }, { hand = false; pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, leadingIcon = { Icon(Icons.Default.AddAPhoto, null) }) } }
                     }) else null,
                     trailingIcon = { VoiceInputButton { said -> input = (input.trimEnd() + " " + said).trim() } })
                 Spacer(Modifier.width(8.dp))
@@ -335,7 +338,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (picking) PortraitPickerSheet(vm, vm.canPaint, onPaint = { vm.generatePortrait(c.id) },
                         onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
                     Spacer(Modifier.height(8.dp))
-                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), letters = vm.chatFor(c.id).messages.mapNotNull { it.paper }, forget = { vm.forgetFact(c.id, it) })
+                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), letters = vm.chatFor(c.id).messages.filter { it.role == "assistant" }.mapNotNull { it.paper }, forget = { vm.forgetFact(c.id, it) })
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { b -> if (b.id == id) { hideChat = false; listState.requestScrollToItem(b.at) } else reread(vm, b, go) }
                     // Their life with the others: who they meet on the map and how that's going.
                     val bonds = c.bonds.filter { b -> vm.character(b.id)?.dead == false }.sortedByDescending { it.score }
@@ -452,7 +455,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                     Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = if (mine) MaterialTheme.typography.bodyLarge else StoryText.copy(fontSize = 16.sp, lineHeight = 25.sp))
                 }
             }
-            m.paper?.let { PaperCard(it, Modifier.padding(top = Gap.s, bottom = Gap.xs), onClick = onSpeak?.let { say -> { say(m) } }) }
+            m.paper?.let { PaperCard(it, Modifier.padding(top = Gap.s, bottom = Gap.xs), onClick = onSpeak?.takeIf { !mine }?.let { say -> { say(m) } }) }
             m.mark?.let { PinnedMark(it, mine) }
             if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).

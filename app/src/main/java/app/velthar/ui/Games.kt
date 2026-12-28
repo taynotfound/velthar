@@ -55,6 +55,7 @@ fun GamesScreen(vm: AppViewModel, with: List<String>, back: () -> Unit, go: (Scr
         val p = vm.profile
         GameCard("🐺", tr("Werwolf", "Werewolf"), tr("Einer lügt um sein Leben. Reden, verdächtigen, abstimmen, mit sechs bis neun Leuten am Feuer.", "Somebody is lying for their life. Talk, suspect, vote, with six to nine people round the fire."), listOf(Color(0xFF1B1F4A), Color(0xFF5A2A3C)), p.wolfWon, vm.wolf != null) { go(Screen.Werewolf(with)) }
         GameCard("🎲", tr("Mäxchen", "Mäxchen"), tr("Lügenwürfeln in der Taverne. Wer lügt, hat eine Angewohnheit: Lern deine Leute lesen. Kostet keine Nachrichten.", "Liar's dice in the tavern. Whoever lies has a habit: learn to read your people. Costs no messages."), listOf(Color(0xFF5A3414), Color(0xFF2A1A2E)), p.diceWon, vm.dice != null) { go(Screen.Dice(with)) }
+        GameCard("🤥", tr("Zwei Wahrheiten, eine Lüge", "Two truths and a lie"), tr("Zu zweit. Lern jemanden kennen und verrat etwas von dir. Was stimmt, wird nicht vergessen. Kostet drei Nachrichten.", "For two. Get to know somebody and give something away about yourself. What is true won't be forgotten. Costs three messages."), listOf(Color(0xFF124A46), Color(0xFF3A1F4E)), p.truthsWon, vm.truths != null) { go(Screen.TwoTruths(with)) }
     }
 }
 

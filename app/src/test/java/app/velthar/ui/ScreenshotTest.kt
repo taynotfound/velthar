@@ -221,6 +221,16 @@ open class ScreenshotTest {
     @Test fun yourThrow() = table("99w_dice2_say") { vm -> until(vm) { it.turn == "me" && it.phase == app.velthar.data.DicePhase.SAY && it.claim != null && app.velthar.game.Liars.rank(it.dice) < app.velthar.game.Liars.rank(it.claim) } }
     @Test fun caughtLying() = table("99w_dice3_seen") { vm -> until(vm) { it.phase == app.velthar.data.DicePhase.SHOWN && it.seen && it.loser == it.by } }
     @Test fun aGameOfDiceEnds() { val vm = vm(); settle(vm, "velthar"); val coins = vm.profile.coins; vm.startDice(vm.wolfFolk().map { it.id }, 9L); until(vm) { it.phase == app.velthar.data.DicePhase.OVER }; assertTrue(vm.profile.coins >= coins + 5); assertTrue(vm.profile.characters.any { c -> c.memories.any { "Mäxchen" in it } }); vm.quitDice(); assertNull(vm.dice) }
+    private val tales = listOf(app.velthar.data.TruthSet(listOf("Ich habe einmal drei Tage in einem Weinfass geschlafen.", "Ich kann keine Suppe kochen, ohne dass sie anbrennt.", "Ich habe Angst vor Gänsen, seit ich sechs bin."), 0, "*lacht laut auf* Erwischt! Es war nur eine Nacht, und das Fass war leer. Leider.", "*grinst breit* Nein, die Gänse sind echt. Frag nicht. Sie erinnern sich."),
+        app.velthar.data.TruthSet(listOf("Ich singe nur, wenn niemand da ist.", "Ich schulde einem Müller noch zwei Hühner.", "Mein erstes Messer liegt auf dem Grund eines Sees."), 1, "Gut.", "Falsch."))
+    private fun truths(shot: String, play: (AppViewModel) -> Unit) = street(shot, 1f, { vm -> settle(vm, "velthar"); val c = vm.wolfFolk().first(); vm.updateProfile { it.copy(truths = app.velthar.game.Truths.ready(app.velthar.game.Truths.start(c.id, c.name.substringBefore(' '), 5), tales)) }; play(vm) }, 0.8f) { vm -> TruthsScreen(vm, emptyList(), {}) {} }
+    @Test fun whoTellsTruths() = screen("99x_truth0_who", { vm -> TruthsScreen(vm, emptyList(), {}) {} }) { settle(it, "velthar") }
+    @Test fun whichIsTheLie() = truths("99x_truth1_guess") {}
+    @Test fun theLieIsFound() = truths("99x_truth2_shown") { it.pickTruth(0) }
+    @Test fun yourThreeThings() = truths("99x_truth3_tell") { it.pickTruth(1); it.nextTruth() }
+    @Test fun truthsAreRemembered() { val vm = vm(); settle(vm, "velthar"); val c = vm.wolfFolk().first(); val t = app.velthar.game.Truths; val coins = vm.profile.coins
+        vm.updateProfile { it.copy(truths = t.guessed(t.tell(t.next(t.pick(t.ready(t.start(c.id, "X", 5), tales.take(1)), 0)), listOf("Ich war auf dem Mond.", "Ich mag Regen.", "Ich kann jonglieren."), 0), 1, "Regen? Nie.")) }; vm.nextTruth(); assertEquals(app.velthar.data.TruthPhase.OVER, vm.truths!!.phase); vm.quitTruths(); assertNull(vm.truths)
+        val now = vm.character(c.id)!!; assertEquals("told once", 1, now.memories.count { "Gänsen" in it }); assertTrue(now.memories.none { "Weinfass" in it }); assertTrue(now.playerFacts.any { "Regen" in it } && now.playerFacts.none { "Mond" in it }); assertEquals(coins + 10, vm.profile.coins); assertEquals(1, vm.profile.truthsWon) }
     private fun fitting(name: String, parts: Triple<Int, Int, Int>) = street("99u_fit_$name", 0.1f, { inTheLibrary(it) }, 0.706f) { vm -> Fitting(vm, vm.profile.characters.first { !it.isPlayer }, parts) {} }
     @Test fun aCoatIsTriedOn() = fitting("coat", Triple(0, 6, 2))
     @Test fun aGownIsTriedOn() = fitting("gown", Triple(2, 3, -1))

@@ -2857,6 +2857,42 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { p -> gainXp(p, if (won) 8 else 4).let { q -> q.copy(coins = q.coins + coins, diceWon = q.diceWon + if (won) 1 else 0, diceDay = today(), characters = q.characters.map { c -> if (c.id !in there) c else c.copy(affection = (c.affection + 1).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
         celebrate("🎲", (if (won) tr("Du hast alle ausgeblufft!", "You out-bluffed everybody!") else tr("${g.seats.first { it.id == g.winner }.name} gewinnt.", "${g.seats.first { it.id == g.winner }.name} wins.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
 
+    // ---------------------------------------------------------------- Two truths and a lie (game/Truths.kt)
+    val truths: TruthGame? get() = profile.truths
+    val truthsBusy: Boolean get() = isWaiting("truths")
+    private fun truths(change: (TruthGame) -> TruthGame) { val was = profile.truths ?: return; val now = change(was); if (now == was) return; updateProfile { it.copy(truths = now) }; if (now.phase == TruthPhase.OVER) truthsPaid(now) }
+    private suspend fun truthsRaw(sys: String, ask: String): String? = try { stripReasoning(router(Role.MAIN).complete(sys, listOf(ChatMessage("user", ask)), "low", 900)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    private val truthsLost get() = tr("Gerade fällt niemandem etwas ein. Versuch es gleich noch einmal, es hat nichts gekostet.", "Nobody can think of anything right now. Try again in a moment, it cost nothing.")
+    fun startTruths(id: String, seed: Long = System.currentTimeMillis()) { val c = character(id) ?: return; sfx(Sfx.DICE); updateProfile { it.copy(truths = app.velthar.game.Truths.start(id, shortName(c), seed)) }; thinkOfTruths() }
+    /** They think of what to tell; asked again when it did not work. */
+    fun thinkOfTruths() { val g = truths ?: return; val c = character(g.who) ?: return; val t = app.velthar.game.Truths; if (truthsBusy || g.phase != TruthPhase.THINK) return; if (!canSpend()) { spendMessage(); return }
+        aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "truths") {
+            val sets = truthSet(c, g, emptyList())
+            if (truths?.seed != g.seed) return@aiLaunch
+            if (sets.isEmpty()) { error = truthsLost; return@aiLaunch }
+            spendMessage(); truths { t.ready(it, sets) }; sfx(Sfx.RECEIVE); nextSet() } }
+    private suspend fun truthSet(c: Character, g: TruthGame, told: List<String>): List<TruthSet> { val t = app.velthar.game.Truths; val before = c.memories.filter { "Wahrheiten" in it || "Two Truths" in it }.map { it.substringAfter(": ") } + told
+        return truthsRaw(t.system(Prompts.compactSheet(c, profile), Prompts.contentRules(profile.filters), Prompts.LANG, before), if (told.isEmpty()) "Ich bin bereit. Fang an!" else "Noch einmal, mit drei ganz neuen Dingen!")?.let { t.read(it, kotlin.random.Random(g.seed + told.size)) }.orEmpty().take(1) }
+    /** The second round is thought of while you are still busy with the first; without it the game is shorter. */
+    private fun nextSet() { val g = truths ?: return; val c = character(g.who) ?: return; val t = app.velthar.game.Truths; if (g.sets.size >= t.ROUNDS) return
+        aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "truths2") { val sets = truthSet(c, g, g.sets.flatMap { it.lines }); if (truths?.seed == g.seed) truths { t.more(it, sets) } } }
+    fun pickTruth(i: Int) { truths { app.velthar.game.Truths.pick(it, i) }; val g = truths ?: return; if (g.phase != TruthPhase.SHOWN) return; val s = with(app.velthar.game.Truths) { g.now() } ?: return; val right = g.pick == s.lie; sfx(if (right) Sfx.LEVEL_UP else Sfx.COOLER); if (data.settings.autoRead) speak(character(g.who), if (right) s.caught else s.fooled, auto = true) }
+    fun nextTruth() { sfx(Sfx.PAGE); truths(app.velthar.game.Truths::next) }
+    /** Your three things. They guess and are not told which one is the lie, neither is the AI. */
+    fun tellTruths(said: List<String>, lie: Int) { val t = app.velthar.game.Truths; val g = truths ?: return; val c = character(g.who) ?: return; if (truthsBusy || g.phase != TruthPhase.TELL || !t.fits(said, lie)) return; if (!canSpend()) { spendMessage(); return }
+        truths { t.tell(it, said, lie) }; sfx(Sfx.SEND)
+        aiLaunch(tr("${g.name} rät …", "${g.name} is guessing …"), key = "truths") {
+            val got = truthsRaw(t.guessing(Prompts.compactSheet(c, profile), Prompts.contentRules(profile.filters), Prompts.LANG), t.ask(said))?.let(t::guess)
+            if (truths?.seed != g.seed) return@aiLaunch
+            if (got == null) { truths { it.copy(said = emptyList()) }; error = truthsLost; return@aiLaunch }
+            spendMessage(); truths { t.guessed(it, got.first, got.second) }; sfx(Sfx.RECEIVE); if (data.settings.autoRead) speak(c, got.second, auto = true) } }
+    fun quitTruths() { cancelFor("truths"); cancelFor("truths2"); updateProfile { p -> val g = p.truths; (if (g == null || g.phase == TruthPhase.OVER) p else keepTold(p, g)).copy(truths = null) } }
+    /** What was true stays with them. */
+    private fun keepTold(p: Profile, g: TruthGame): Profile { val t = app.velthar.game.Truths; return p.copy(characters = p.characters.map { c -> if (c.id != g.who) c else c.copy(memories = c.memories + listOfNotNull(t.memory(g).takeIf { t.learned(g).isNotEmpty() }), playerFacts = (c.playerFacts + g.told.map(t::fact)).distinct()) }) }
+    private fun truthsPaid(g: TruthGame) { val t = app.velthar.game.Truths; val won = t.won(g); val coins = if (profile.truthsDay == today()) 0 else if (won) t.WINNER else t.COINS
+        updateProfile { p -> keepTold(gainXp(p, if (won) 10 else 6), g).let { q -> q.copy(coins = q.coins + coins, truthsWon = q.truthsWon + if (won) 1 else 0, truthsDay = today(), characters = q.characters.map { c -> if (c.id != g.who) c else c.copy(affection = (c.affection + 3).coerceAtMost(100)) }) } }
+        celebrate("🤥", (if (won) tr("Du liest ${g.name} wie ein Buch!", "You read ${g.name} like a book!") else if (g.mine == g.theirs) tr("Unentschieden. Ihr kennt euch jetzt besser.", "A draw. You know each other better now.") else tr("${g.name} hat dich durchschaut.", "${g.name} saw right through you.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
+
     // ---------------------------------------------------------------- books lent to companions (game/Reading.kt)
     /** The file of a book is being read in. */
     var opening by mutableStateOf(false); private set

@@ -2663,7 +2663,7 @@ ${Prompts.contentRules(profile.filters)}
         sfx(Sfx.SEND)
         aiLaunch(tr("${shortName(c)} beugt sich zu dir …", "${shortName(c)} leans in …"), key = key, paid = if (safe) 0 else 1) { var there = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val talk = Prompts.plainStops(a.talk(s, c, text), profile.filters.safeword)
-            val sys = Prompts.asideSystem(c, s, world, profile, playerCharacter); val dyn = a.scene(s) + app.velthar.game.Laws.whisper(s) + Prompts.safetyNote(text, profile.filters.safeword); var told = ""
+            val sys = Prompts.asideSystem(c, s, world, profile, playerCharacter); val dyn = a.scene(s) + app.velthar.game.Eavesdrop.recall(s, c) + app.velthar.game.Laws.whisper(s) + Prompts.safetyNote(text, profile.filters.safeword); var told = ""
             for (again in 0..1) { told = a.clean(stripReasoning(router(Role.MAIN, story = true).complete(sys, talk, "low", 900, dyn)), c); if (!outOfCharacter(told)) break; told = "" }
             noteProvider(); val cur = story(storyId) ?: return@aiLaunch
             if (told.isBlank()) { error = tr("${shortName(c)} hat dich nicht gehört. Versuch es noch einmal.", "${shortName(c)} didn't hear you. Try again."); return@aiLaunch }
@@ -2671,6 +2671,23 @@ ${Prompts.contentRules(profile.filters)}
             if (data.settings.autoRead && !handsFree) speak(c, told, auto = true)
         } finally { if (!there && !safe) giveBack(1) } }
     }
+    /** Listens to what two companions say to each other about all this. Once per page, one message; it comes back if nobody spoke. */
+    fun eavesdrop(storyId: String) {
+        val e = app.velthar.game.Eavesdrop; val s = story(storyId) ?: return; val key = e.key(storyId)
+        if (!e.may(s, profile) || isWaiting(key) || isWaiting("story:$storyId")) return; val (a, b) = e.pair(s, profile) ?: return; if (!spendMessage()) return
+        val seen = e.noticed(kotlin.random.Random.nextInt(1, 21))
+        aiLaunch(tr("Du hältst den Atem an …", "You hold your breath …"), key = key, paid = 1) { var there = false; try {
+            val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); var talk: List<app.velthar.data.TalkLine>? = null
+            for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(Prompts.eavesdropSystem(a, b, s, world, profile, playerCharacter, seen), listOf(ChatMessage("user", tr("Was sagen sie zueinander?", "What do they say to each other?"))), "low", 1100, app.velthar.game.Asides.scene(s) + app.velthar.game.Laws.whisper(s)))
+                talk = app.velthar.ai.Overheard.parse(raw, a, b)?.second?.takeIf { l -> l.none { outOfCharacter(it.text) } }; if (talk != null) break }
+            noteProvider(); val cur = story(storyId) ?: return@aiLaunch
+            val said = talk ?: run { error = tr("Es war zu leise. Versuch es noch einmal.", "It was too quiet. Try again."); return@aiLaunch }
+            there = true; val heard = e.aside(s, a, b, said, seen); saveStory(app.velthar.game.Asides.added(cur, heard)); notifyReply(heard.name, heard.told, storyId = storyId); sfx(Sfx.RECEIVE)
+            if (data.settings.autoRead && !handsFree && data.settings.voiceEngine != "online") listen(linesOf(heard))
+        } finally { if (!there) giveBack(1) } }
+    }
+    /** What was overheard, each in their own voice. */
+    fun linesOf(a: Aside) = a.lines.mapNotNull { l -> val c = character(l.who) ?: return@mapNotNull null; Voice.spokenPart(l.text).takeIf { t -> t.any(Char::isLetterOrDigit) }?.let { app.velthar.ai.RadioPlay.Line(it, app.velthar.ai.RadioPlay.Role(c.name, NaturalVoice.voiceFor(c), who = c), a.told) } }
     /** What was searched for last, and the found place a chat or an adventure should open at. */
     var lastFind = ""
     var jump: Pair<String, Int>? = null

@@ -14,7 +14,7 @@ object StoryBook {
     data class Chapter(val n: Int, val where: Where) : Part
     /** The leaf between two acts. */
     data class Act(val opens: ActOpening) : Part
-    data class Whisper(val name: String, val asked: String, val told: String) : Part
+    data class Whisper(val name: String, val asked: String, val told: String, val heard: Boolean = false) : Part
 
     /** An adventure played with friends, in the shape of a story: whose move it was stands in front of it. */
     fun kept(msgs: List<app.velthar.ai.Multiplayer.Msg>) = msgs.filter { !it.removed && (it.role == "narrator" || it.role == "player") }
@@ -36,7 +36,7 @@ object StoryBook {
             m.role == "image" || m.text.isBlank() -> null
             m.role == "user" -> move(m)?.let { Move(it, m.roll) }
             else -> Told(Finds.split(m.text, m.paper).first)
-        }, m.paper?.let { Found(it) }, m.paper?.let { Finds.split(m.text, it).second }?.takeIf { it.isNotBlank() }?.let { Told(it) }) + quiet[i].orEmpty().map { Whisper(it.name, it.asked.replace("*", "").trim(), it.told.trim()) } } }
+        }, m.paper?.let { Found(it) }, m.paper?.let { Finds.split(m.text, it).second }?.takeIf { it.isNotBlank() }?.let { Told(it) }) + quiet[i].orEmpty().map { Whisper(it.name, it.asked.replace("*", "").trim(), it.told.trim(), it.lines.isNotEmpty()) } } }
     fun paragraphs(text: String) = text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() }
     /** The text without its stars, and which stretches of it stood between them. */
     fun italics(text: String): Pair<String, List<IntRange>> { val sb = StringBuilder(); val r = mutableListOf<IntRange>(); val p = text.split("*")

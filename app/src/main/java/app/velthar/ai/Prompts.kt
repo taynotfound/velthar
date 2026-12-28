@@ -619,6 +619,25 @@ SO GEHT EIN WORT BEISEITE:
 - Sprich und handle nie für den Spieler. Gib nur aus, was ${c.name} sagt und tut: kein Name davor, keine Marken, keine Auswahl.
 """.trim()
 
+    /** Two companions among themselves, and the player listens (game/Eavesdrop.kt). [noticed]: they turn round in the end. */
+    fun eavesdropSystem(a: Character, b: Character, story: Story, world: World, profile: Profile, player: Character?, noticed: Boolean): String { val (x, y) = a.name.callName() to b.name.callName(); val you = nameOf(profile, player) ?: "der Spieler"; return """
+Mitten in einem laufenden Text-Abenteuer in der Welt ${world.name} reden ${a.name} und ${b.name} leise miteinander. Sie glauben, $you sei außer Hörweite; $you ist der Spieler und lauscht. Schreibe auf $LANG.
+$LANG_STYLE
+${companionInStory(a, profile, story)}
+${companionInStory(b, profile, story)}
+${a.bonds.firstOrNull { it.id == b.id }?.let { "$x UND $y: " + app.velthar.game.Bonds.label(it.score) } ?: "$x UND $y kennen sich vor allem von diesem Weg."}
+${contentRules(profile.filters)}
+$ACTING
+SO KLINGT ES:
+- 5 oder 6 Zeilen, abwechselnd, jede ein bis zwei Sätze gesprochen; Gesten knapp in *Sternchen*, sparsam. Jede Figur klingt wie sie selbst.
+- Sie reden über das, was gerade geschehen ist und was jetzt kommt, und darüber, was sie von $you halten: eine Entscheidung, ein Wort, etwas Bestimmtes aus der Szene. Ehrlicher, als sie es $you ins Gesicht sagen würden.
+- Sie sind verschiedener Meinung: Jede Figur will etwas anderes oder fürchtet etwas anderes, und am Ende ist es nicht ganz geklärt. Kein Lob im Chor, keine Zusammenfassung der Szene.
+- Was $you einer Figur anvertraut hat (Ängste, Gesundheit, Liebe, Streit, Geld, Geheimnisse), verrät sie der anderen nicht, auch nicht als Andeutung. Eigene Geheimnisse verraten sie einander höchstens halb.
+- Die Szene bleibt stehen: Nichts Neues geschieht, niemand kommt dazu. Was sie nicht wissen können, ist eine Vermutung und klingt auch so. Verratet keine Lösung.
+- ${if (noticed) "In der letzten Zeile bemerkt eine von beiden Figuren $you und sagt etwas direkt zu $you, in ihrer Art: ertappt, spöttisch oder erleichtert." else "Sie bemerken $you nicht und sprechen $you nicht an."} $you selbst sagt und tut nichts.
+Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"$x","text":"…"},{"who":"$y","text":"…"}]}
+""".trim() }
+
     /** Small world bibles go into the (cached) system prompt as titled sections; big ones are retrieved per turn. */
     fun loreForSystem(world: World): String {
         val sections = Lore.split(world.lore)

@@ -11,7 +11,7 @@ object Asides {
     /** Between two turns only: while the narrator is writing, nobody knows yet where you stand. */
     fun between(s: Story) = s.ending == null && s.messages.lastOrNull { it.role != "image" }?.role == "assistant"
     fun may(s: Story, p: Profile) = between(s) && mates(s, p).isNotEmpty()
-    fun with(s: Story, charId: String) = s.asides.filter { it.who == charId }
+    fun with(s: Story, charId: String) = s.asides.filter { it.who == charId && it.lines.isEmpty() }
 
     /** What you and [c] whispered here so far, as a chat ending in [asked]. */
     fun talk(s: Story, c: Character, asked: String): List<ChatMessage> = with(s, c.id).takeLast(8).flatMap { listOf(ChatMessage("user", it.asked, time = it.time), ChatMessage("assistant", it.told, time = it.time + 1)) } + ChatMessage("user", asked)
@@ -28,7 +28,8 @@ object Asides {
     fun added(s: Story, a: Aside) = s.copy(asides = (s.asides + a.copy(at = a.at.coerceAtMost(s.messages.size))).takeLast(MOST))
 
     /** For the narrator's next turn. */
-    fun note(s: Story, people: List<Character>): String = s.asides.filter { it.at >= s.messages.size - RECENT }.takeLast(4).mapNotNull { a -> val n = people.firstOrNull { it.id == a.who }?.name?.callName() ?: return@mapNotNull null
+    fun note(s: Story, people: List<Character>): String = s.asides.filter { it.at >= s.messages.size - RECENT }.takeLast(4).mapNotNull { a -> if (a.lines.isNotEmpty()) return@mapNotNull "- ${if (a.at >= s.messages.size) "gerade eben" else "kurz zuvor"} haben ${a.name} unter sich geredet, der Spieler hat gelauscht (${if (a.noticed) "sie haben es gemerkt" else "sie ahnen nichts davon"}): ${a.told.flat(700)}"
+        val n = people.firstOrNull { it.id == a.who }?.name?.callName() ?: return@mapNotNull null
         "- ${if (a.at >= s.messages.size) "gerade eben" else "kurz zuvor"} mit $n: Spieler: „${a.asked.flat(300)}“ $n: „${a.told.flat(420)}“" }.takeIf { it.isNotEmpty() }
         ?.joinToString("\n", "\nBEISEITE GEFLÜSTERT (weiß nur, wer dabei war; die Figur hält sich an das, was sie zugesagt hat, oder bricht es aus einem Grund, den man sieht; nicht nacherzählen und nicht wiederholen, sondern wirken lassen):\n").orEmpty()
     private fun String.flat(n: Int) = replace("\n", " ").replace("*", "").take(n)

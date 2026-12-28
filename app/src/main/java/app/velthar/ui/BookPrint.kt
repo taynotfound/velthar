@@ -105,8 +105,8 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
         c.drawLine(SIDE + 14f, y, SIDE + 14f, y + l.height, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = WINE; alpha = 90; strokeWidth = 1f }); flow(l, SIDE + 24f, 3f)
         m.roll?.let { r -> flow(lay(StoryBook.rollLine(r), ink(strong, 8f, if (Checks.end(r).good) GOLD else SOFT), W - 2 * SIDE - 44f), SIDE + 24f, 3f) }; y += 7f }
     /** A quiet word stands in from the edge, a little smaller, under the name it was shared with. */
-    private fun whisper(w: StoryBook.Whisper) { val inset = 26f; val wide = W - 2 * SIDE - 2 * inset; val asked = lay("— " + w.asked, ink(slanted, 9.5f, WINE), wide); if (y + asked.height + 70f > END) turn() else y += 6f
-        flow(lay(if (w.name.isBlank()) tr("Beiseite", "Aside") else tr("Beiseite mit ${w.name}", "Aside with ${w.name}"), ink(strong, 7.5f, GOLD), wide), SIDE + inset, 4f); flow(asked, SIDE + inset, 3f)
+    private fun whisper(w: StoryBook.Whisper) { val inset = 26f; val wide = W - 2 * SIDE - 2 * inset; val asked = lay(if (w.heard) tr("Was du nicht hören solltest", "What you were not meant to hear") else "— " + w.asked, ink(slanted, 9.5f, WINE), wide); if (y + asked.height + 70f > END) turn() else y += 6f
+        flow(lay(if (w.heard) tr("Belauscht: ${w.name}", "Overheard: ${w.name}") else if (w.name.isBlank()) tr("Beiseite", "Aside") else tr("Beiseite mit ${w.name}", "Aside with ${w.name}"), ink(strong, 7.5f, GOLD), wide), SIDE + inset, 4f); flow(asked, SIDE + inset, 3f)
         StoryBook.paragraphs(w.told).forEach { par -> val (plain, italic) = StoryBook.italics(par); val sp = SpannableString(plain); italic.forEach { sp.setSpan(Face(slanted), it.first, it.last + 1, 0) }; flow(lay(sp, ink(roman, 9.5f), wide), SIDE + inset, 3f) }; y += 9f }
     /** A new act begins on a page of its own: its number and name in the upper third, and the tale goes on below. */
     private fun act(o: ActOpening) { if (y > TOP + 1f) turn(); y += 70f; ornament(y, 150f); y += 24f; centred(actHead(o), ink(strong, 9.5f, GOLD), 8f); centred(actName(o), ink(display, 25f), 18f, W - 100f); ornament(y, 60f); y += 40f }

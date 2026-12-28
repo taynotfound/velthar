@@ -27,7 +27,7 @@ object Rhythm {
         val worn = said.takeLast(12).groupBy { it.speaker.orEmpty() }.mapNotNull { (n, l) -> worn(l.map { it.text }, history.lastOrNull { it.role == "user" }?.text.orEmpty(), 2).take(3).ifEmpty { null }?.let { "$n: ${it.joinToString()}" } }
         return " | RHYTHMUS DIESER RUNDE: Sie reden einfach los, ohne vorher etwas zu tun. " +
             (if (still) "Höchstens EINE Figur tut nebenbei etwas Kleines in *Sternchen*, mitten im Reden; alle anderen reden nur. " else "Diesmal KEINE Handlungen in Sternchen, bei niemandem. ") + "Sie antworten aufeinander, fallen sich ins Wort, widersprechen; mal ist es ein Wort, mal sind es drei Sätze; zusammen höchstens fünf Wortmeldungen. " +
-            (nameless?.let { "Der Spieler wird mit „du“ angeredet, der Name fällt höchstens einmal in der Runde; reden sie untereinander über den Spieler, heißt es „lass $it erzählen“, nie „lass ihn“ oder „lass sie“. " } ?: "") +
+            (nameless?.let { "Der Spieler wird mit „du“ angeredet, der Name fällt höchstens einmal in der Runde; reden sie untereinander über den Spieler, heißt es „lass $it erzählen“, nie „lass ihn“ oder „lass sie“; auch kein „Herr“, „Kerl“, „Junge“, „Dame“ oder „Mädchen“ für den Spieler. " } ?: "") +
             (if (worn.isEmpty()) "" else "Verbraucht, diesmal nicht: ${worn.joinToString("; ")}. ") }
 
     /** What this reply should be like, given the ones before it and what was just [said]. */

@@ -1356,7 +1356,7 @@ ${Prompts.contentRules(profile.filters)}
         viewModelScope.launch {
             try {
                 val page = Multiplayer.room(room.id, 0)   // the whole story so far, fresh from the server
-                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)),
+                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)) + app.velthar.game.Echoes.together(page.room, page.msgs),
                     Multiplayer.narratorHistory(page.room, page.msgs), "low", 700)).trim()
                 // Two players may narrate at once: the server keeps only the first narrator line after the last seq we saw.
                 if (text.isNotBlank()) Multiplayer.say(room.id, app.velthar.game.Finds.share(text), narrator = true, after = page.msgs.lastOrNull()?.seq ?: 0)
@@ -1946,7 +1946,7 @@ ${Prompts.contentRules(profile.filters)}
                                 itemNotes = Items.carryNotes(it.itemNotes, after ?: it.items) + theirNotes,
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
-                                plans = if (nudge != null || !ahead) it.plans else app.velthar.game.Plans.heard(if (due.isEmpty()) it.plans else app.velthar.game.Plans.told(it.plans, today()), userText, today()),
+                                plans = if (nudge != null || !ahead) it.plans else app.velthar.game.Plans.heard(if (due.isEmpty()) it.plans else app.velthar.game.Plans.told(it.plans, today(), parsed.text), userText, today()),
                                 outfit = parsed.outfit ?: it.outfit,
                                 scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
                                 playerFacts = (it.playerFacts + parsed.facts.map { app.velthar.ai.Unguessed.fact(thinks(c, it)!!, playerName?.callName(), profile.prefs.gender) }.filter { f -> app.velthar.ai.Facts.isNew(f, it.playerFacts) }).takeLast(40),
@@ -2149,7 +2149,7 @@ ${Prompts.contentRules(profile.filters)}
                 updateProfile { p ->
                     gainXp(p, 2).copy(characters = p.characters.map { ch ->
                         val d = r.bond.entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
-                        if (ch.id !in g.memberIds) ch else ch.copy(affection = (ch.affection + (d ?: 0)).coerceIn(-100, 100), plans = if (listening || isSafety(text) || ch.kindOf == Kind.PET) ch.plans else app.velthar.game.Plans.heard(if (due.isEmpty()) ch.plans else app.velthar.game.Plans.told(ch.plans, today()), text, today()))
+                        if (ch.id !in g.memberIds) ch else ch.copy(affection = (ch.affection + (d ?: 0)).coerceIn(-100, 100), plans = if (listening || isSafety(text) || ch.kindOf == Kind.PET) ch.plans else app.velthar.game.Plans.heard(if (due.isEmpty()) ch.plans else app.velthar.game.Plans.told(ch.plans, today(), r.lines.joinToString("\n") { it.text }), text, today()))
                     })
                 }
             }
@@ -2307,7 +2307,7 @@ ${Prompts.contentRules(profile.filters)}
                     val cur = chatFor(charId)
                     saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name, paper = parsed.paper), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
-                    updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = parsed.later ?: it.nextNudge, plans = app.velthar.game.Plans.told(it.plans, today())) else it }) }
+                    updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = parsed.later ?: it.nextNudge, plans = app.velthar.game.Plans.told(it.plans, today(), parsed.text)) else it }) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (_: Exception) { }   // a missed greeting is not worth an error dialog

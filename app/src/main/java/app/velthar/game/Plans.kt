@@ -79,12 +79,21 @@ object Plans {
         if (over == null && near == null && known.isEmpty()) return ""
         fun line(p: Plan) = "${day(p, today)}: »${timeless(p.what)}«"
         return " | KALENDER DES SPIELERS (Tage vom Handy berechnet, sie stimmen; echtes Leben, kein Spiel). " +
-            (over?.let { "Das war ${line(it)}. Frag in dieser Antwort nach, wie es war – es sei denn, er erzählt es gerade selbst oder braucht dich für etwas Ernstes. " } ?: "") +
-            (near?.let { "Das ist ${line(it)}. Gib ihm in einem Satz etwas Passendes dafür mit, je nachdem Glück, Mut, Freude oder Trost. " } ?: "") +
+            (over?.let { "Das war ${line(it)}. Frag in dieser Antwort nach, wie es war – es sei denn, er erzählt es gerade selbst oder braucht dich für etwas Ernstes. " + plainly(it) } ?: "") +
+            (near?.let { "Das ist ${line(it)}. Gib ihm in einem Satz etwas Passendes dafür mit, je nachdem Glück, Mut, Freude oder Trost. " + plainly(it) } ?: "") +
             (if (known.isEmpty()) "" else "Was noch ansteht: ${known.joinToString("; ") { line(it) }}. ") }
 
-    /** After the reply: what they were told to bring up has been brought up. */
-    fun told(plans: List<Plan>, today: Long): List<Plan> { val over = over(plans, today); val near = near(plans, today).takeIf { over == null }; return plans.map { when { it === over -> it.copy(asked = true, wished = true); it === near -> it.copy(wished = true); else -> it } } }
+    private fun plainly(p: Plan) = if (p.tries == 0) "" else "Beim letzten Mal kam es nicht zur Sprache: Sag diesmal in einfachen Worten, worum es geht. "
+
+    /** After the reply: what they were told to bring up counts as brought up once they really [said] it. Hinting twice is enough too, they don't nag. */
+    fun told(plans: List<Plan>, today: Long, said: String): List<Plan> { val over = over(plans, today); val near = near(plans, today).takeIf { over == null }
+        return plans.map { p -> when { p !== over && p !== near -> p; !mentions(p, said, today) && p.tries < 1 -> p.copy(tries = p.tries + 1); p === over -> p.copy(asked = true, wished = true, tries = 0); else -> p.copy(wished = true, tries = 0) } } }
+    private val DAYWORD = Regex("$I(gestern|vorgestern|morgen|heute|yesterday|tomorrow|today|wie (?:war|lief|ist)\\p{L}*|how (?:was|did|were))(?![\\p{L}])", RegexOption.IGNORE_CASE)
+    /** Their words for it need not be the player's: one of its words, or its day in the same breath as "you". */
+    internal fun mentions(p: Plan, said: String, today: Long): Boolean { val spoken = said.replace(Regex("\\*[^*]*\\*"), " ")
+        if (Regex("\\p{L}{4,}").findAll(timeless(p.what).lowercase()).map { it.value }.filter { it !in SMALL && it !in DULL }.any { w -> Regex("(?<!\\p{L})" + Regex.escape(w.take(6)), RegexOption.IGNORE_CASE).containsMatchIn(spoken) }) return true
+        return spoken.split(Regex("(?<=[.!?…])\\s+")).any { s -> DAYWORD.containsMatchIn(s) && Regex("$I(du|dir|dich|dein\\p{L}*|you|your|es|it|'s|’s|war's|war’s|lief's)$E", RegexOption.IGNORE_CASE).containsMatchIn(s) && (p.day < today || !s.trim().endsWith("?")) } }
+    private val DULL = setOf("habe", "haben", "wird", "werden", "muss", "fahr", "fahre", "gehe", "mich", "wieder", "dann", "noch", "eine", "nach", "have", "with", "will", "that", "this", "mein", "kommt", "geht", "visiting")
 
     /** The line of a notification; plain enough for a birthday as well as for a funeral. */
     fun ping(plans: List<Plan>, today: Long): String? = plans.firstOrNull { !it.asked && today - it.day == 1L }?.let { tr("Ich habe gestern an dich gedacht. Wie war es? „${quoted(it, today)}“", "I thought of you yesterday. How was it? “${quoted(it, today)}”") }

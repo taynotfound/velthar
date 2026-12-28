@@ -131,6 +131,10 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         profile.lifeBook?.let { b -> b.training?.takeIf { app.velthar.game.Trainings.due(it, today) }?.let { b.keeper } }?.let { id -> profile.characters.firstOrNull { it.id == id && !it.dead } }?.let { c ->
             Notify.show(applicationContext, Notify.CH_COMPANION, 2500, "📔 ${c.name.callName()}", tr("Heute steht Training im Tagebuch. Wie läuft's?", "There's training in the diary today. How is it going?"), chatId = c.id); return Result.success()
         }
+        // Somebody remembers what you have today, or had yesterday.
+        profile.characters.filter { !it.isPlayer && !it.dead }.sortedByDescending { it.affection }.firstNotNullOfOrNull { c -> app.velthar.game.Plans.ping(c.plans, today)?.let { c to it } }?.let { (c, line) ->
+            Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), "🗓️ ${c.name.callName()}", line, chatId = c.id); return Result.success()
+        }
         // Quiet for at least a day – someone who was just here doesn't need a nudge.
         val player = profile.characters.firstOrNull { it.isPlayer }?.name.orEmpty()
         val companion = profile.characters.filter { !it.isPlayer && !it.dead }

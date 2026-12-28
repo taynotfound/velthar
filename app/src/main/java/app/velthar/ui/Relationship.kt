@@ -32,7 +32,7 @@ private fun stageIndex(affection: Int) = STAGES.indexOfLast { affection >= it.fr
 
 /** The relationship at a glance: stage, a five-step arc, milestones and what the character knows about you. */
 @Composable
-fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, letters: List<Written> = emptyList(), forget: ((String) -> Unit)? = null) {
+fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, letters: List<Written> = emptyList(), forget: ((String) -> Unit)? = null, drop: ((Plan) -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val idx = stageIndex(c.affection)
     val stage = STAGES[idx]
@@ -110,6 +110,12 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                 Spacer(Modifier.height(14.dp)); Text(tr("Von ${c.name.callName()} geschrieben", "Written by ${c.name.callName()}"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant); Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { (if (every) letters else letters.takeLast(3)).asReversed().forEach { p -> PaperCard(p, small = p != full, label = if (p == full) tr("Zusammenfalten", "Fold it up") else tr("Ganz lesen", "Read it all")) { full = if (p == full) null else p } } }
                 if (letters.size > 3) TextButton({ every = !every }) { Text(if (every) tr("Weniger", "Less") else tr("Alle ${letters.size} zeigen", "Show all ${letters.size}")) } }
+            val today = localDay(); val ahead = c.plans.filter { it.day >= today || !it.asked }
+            if (details && ahead.isNotEmpty()) { Spacer(Modifier.height(14.dp)); Text(tr("Was bei dir ansteht", "What you have ahead"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant); Spacer(Modifier.height(4.dp))
+                ahead.forEach { p -> val d = java.time.LocalDate.ofEpochDay(p.day)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { DayLeaf(d); Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) { Text(app.velthar.game.Plans.day(p, today).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = cs.primary); Text(p.what, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                        if (drop != null) IconButton({ drop(p) }) { Icon(Icons.Default.Close, tr("Vergessen lassen: ${p.what}", "Make them forget: ${p.what}"), Modifier.size(18.dp), tint = cs.onSurfaceVariant) } } } }
             if (details && c.playerFacts.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Text(tr("Weiß über dich", "Knows about you"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
@@ -154,3 +160,10 @@ fun MilestoneBanner(text: String) {
         }
     }
 }
+
+/** A leaf torn off a calendar: the month on its red band, the day below. */
+@Composable
+private fun DayLeaf(d: java.time.LocalDate) { val month = d.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN).trimEnd('.').uppercase()
+    Column(Modifier.size(46.dp, 50.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color(0xFFF6EBD3)), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(17.dp).background(androidx.compose.ui.graphics.Color(0xFFA83232)), contentAlignment = Alignment.Center) { Text(month, color = androidx.compose.ui.graphics.Color(0xFFFFF3E0), fontSize = 10.sp, lineHeight = 11.sp, letterSpacing = 1.sp, maxLines = 1, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("${d.dayOfMonth}", color = androidx.compose.ui.graphics.Color(0xFF33241A), fontFamily = DisplayFont, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) } } }

@@ -94,6 +94,7 @@ data class Character(
     val milestones: List<String> = emptyList(),        // relationship milestones reached with the player
     val playerFacts: List<String> = emptyList(),       // what this character knows about the player
     val imageSeed: Int? = null,                        // fixed seed so pictures of this character stay alike
+    val plans: List<Plan> = emptyList(),               // what the player has ahead, with its day (game/Plans.kt)
     val nextNudge: String = "",
     val voice: String? = null,                         // natural voice id (NaturalVoice.VOICES; null = automatic)
     val portraitSource: String? = null,                // preset | generated | upload (own photos are never shared)
@@ -110,6 +111,10 @@ data class Character(
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
     val bonds: List<Bond> = emptyList(),               // friendships and rivalries with other companions (game/Bonds.kt)
 )
+
+/** Something in the player's real life with a [day] (epoch day) to it, in their own words. */
+@Serializable
+data class Plan(val day: Long, val what: String = "", val at: Long = 0, val wished: Boolean = false, val asked: Boolean = false)
 
 /** How one companion stands with another – grows when their days cross on the map, both sides keep the same score. */
 @Serializable

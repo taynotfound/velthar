@@ -130,6 +130,17 @@ class LiveAiTest {
         check("remembers the sister", "Lena" in said[23] || "Schwester" in said[23], said[23].take(120)); check("keeps what matters", me.playerFacts.any { "Lena" in it || "Schwester" in it }, "${me.playerFacts}"); check("not always a question", ends <= said.size * 0.7, "$ends"); check("not always a gesture first", starts <= said.size * 0.75, "$starts"); check("no phrase worn out", again.all { it.value <= 5 }, "$again"); check("length follows the talk", words.toSet().size > 10 && words.max() < 160, "$words"); check("in role", said.none(::outOfCharacter)); check("no raw tags", said.none { rawTag.containsMatchIn(it) })
         finish("talk")
     }
+    /** The player's own calendar: wished before, asked after, and never cheerful about a funeral. */
+    @Test fun whatIsAhead() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val pl = app.velthar.game.Plans; val profile = Profile(name = "Tay", onboarded = true); val mon = java.time.LocalDate.of(2026, 12, 28).toEpochDay(); val at = mon * 86_400_000L + 40_000_000L
+        for ((who, told, tests) in listOf(Triple("ysolde", "Ich fahr am Samstag zu meiner Schwester Lena. Die hat Geburtstag.", "lena|schwester|geburtstag"), Triple("juna", "Am Mittwoch ist die Beerdigung von meinem Opa.", "opa|beerdigung|abschied"), Triple("brann", "In drei Tagen hab ich meine Fahrprüfung.", "prüfung|fahr"))) { val me = Templates.companion(who)!!.toCharacter().copy(affection = 40); val p = pl.heard(emptyList(), told, mon, at); val d = p.first().day; report.appendLine("## ${me.name}: $told\n")
+            suspend fun say(u: String, today: Long, plans: List<Plan>): String { val h = listOf(ChatMessage("user", "Na, wie geht's?"), ChatMessage("assistant", "Geht so. Setz dich."), ChatMessage("user", u)); val r = OutputParser.parse(ask(Prompts.companionSystem(me, profile, null), h, ContextWindow.dynamic("", "Zuneigung: 40" + Prompts.chatReminder(me.name, "Tay") + pl.note(plans, today, u)))).text; report.appendLine("### Tag ${today - d} 🧑 $u\n\n$r\n"); return r }
+            val eve = say("Hey, was machst du gerade?", d - 1, p); check("the right day", !Regex("(?i)in drei tagen").containsMatchIn(eve)); check("something for the way", Regex("(?i)$tests|morgen").containsMatchIn(eve)); if (who == "juna") check("no good luck at a funeral", !Regex("(?i)viel glück|viel spaß|freu dich").containsMatchIn(eve))
+            val after = say("Hallo, bin wieder da.", d + 1, pl.told(p, d - 1)); check("asks how it was", Regex("(?i)$tests|gestern").containsMatchIn(after) && "?" in after)
+            val far = say("Hey, was machst du gerade?", mon, p.map { it.copy(day = mon + 9) }); check("keeps still while it is far", !Regex("(?i)$tests").containsMatchIn(far))
+            val done = pl.note(pl.told(pl.told(p, d - 1), d + 1), d + 2); check("asked once", done.isEmpty()) }
+        finish("ahead")
+    }
     @Test fun anotherPath() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
         val c = Templates.companion("ysolde")!!.toCharacter(); val profile = Profile(name = "Test", characters = listOf(c), onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }

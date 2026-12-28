@@ -135,14 +135,15 @@ fun WizardFrame(
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(8.dp))
                     val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 700 || it.fontScale > 1.3f }
-                    HeroShape(p.shape, p.icon, container, onContainer, key = p.key, size = if (low) 76.dp else 132.dp)
-                    Spacer(Modifier.height(16.dp))
+                    HeroShape(p.shape, p.icon, container, onContainer, key = p.key, size = if (low) 60.dp else 132.dp)
+                    Spacer(Modifier.height(if (low) 8.dp else 16.dp))
                     Text(p.title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
                     if (p.subtitle.isNotBlank()) Text(p.subtitle, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-                    p.pip?.let { PipBubble(it, Modifier.padding(top = 14.dp)) }
+                    if (!low) p.pip?.let { PipBubble(it, Modifier.padding(top = 14.dp)) }
                     Spacer(Modifier.height(16.dp))
                     StaggeredReveal(p.key) { Column(Modifier.fillMaxWidth()) { p.content() } }
+                    if (low) p.pip?.let { PipBubble(it, Modifier.padding(top = 14.dp)) }   // on a small phone the choice comes first
                     Spacer(Modifier.height(24.dp))
                 }
                 if (confettiOnLast && i == pages.lastIndex) Confetti()

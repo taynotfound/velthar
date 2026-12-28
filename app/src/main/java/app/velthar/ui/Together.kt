@@ -660,6 +660,13 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     }
 }
 
+/** "Previously", for everybody in the adventure: whose move it was stands in front of it. */
+@Composable
+internal fun RoomRecap(r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, onLine: (Int) -> Unit, onClose: () -> Unit) { val kept = remember(msgs.size) { app.velthar.game.StoryBook.kept(msgs) }
+    val place = remember(r.premise, msgs.size) { placeOf(r.premise, msgs) }
+    RecapCard(remember(msgs.size) { app.velthar.game.Recap.of(app.velthar.game.StoryBook.ofRoom(r, msgs)) }, { p -> kept.getOrNull(p)?.let { onLine(it.seq) } }, onClose) {
+        place?.let { (room, night, weather) -> RoomScene(room, emptyList(), Modifier.matchParentSize(), seed = Math.floorMod(r.id.hashCode(), 10_000), night = night, weather = weather) } } }
+
 /**
  * One room's lines plus the input bar: the town chat under the map, and every letter and adventure.
  * Long-press someone else's line to report it, block them or (in the town chat) message them.
@@ -745,8 +752,12 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     LaunchedEffect(adventure, msgs.size, vm.data.settings.music) { if (r != null && adventure) vm.scoreScene("room:$id", vm.moodForStory(app.velthar.game.StoryBook.ofRoom(r, msgs))) }
     DisposableEffect(id, adventure) { onDispose { if (adventure) { vm.scoreScene("room:$id", null); vm.stopSpeaking() } } }
     if (r != null && adventure) remember(r.premise, msgs.size) { placeOf(r.premise, msgs) }?.let { (at, night, sky) -> if (!within) HearScene(vm, at, "velthar", sky, night, r.members.size) }
+    // Back after a break: first where you all were. Asked once, when the pages are there.
+    var before by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(adventure, msgs.isNotEmpty()) { if (before == null && adventure && msgs.isNotEmpty()) before = app.velthar.game.Recap.due(msgs, me) }
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
-    Column(modifier) {
+    if (before == true && r != null) Box(modifier) { RoomRecap(r, msgs.toList(), { seq -> before = false; scope.launch { delay(120); msgs.indexOfFirst { it.seq == seq }.takeIf { it >= 0 }?.let { list.scrollToItem(it) } } }) { before = false } }
+    else Column(modifier) {
         if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
             PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).height(170.dp), vm.profile.characters, onEnter = if (onStage != null && member && msgs.any { it.role == "narrator" }) ({ within = true }) else null)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

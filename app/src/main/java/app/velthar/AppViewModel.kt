@@ -1606,6 +1606,10 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- private chats
     fun chatFor(id: String) = profile.chats.firstOrNull { it.characterId == id } ?: PrivateChat(id)
 
+    /** Writes a call into the chat, if you two said anything. Only calls whose words are still there are kept. */
+    fun noteCall(id: String, began: Long, secs: Int) { val chat = chatFor(id); if (chat.messages.none { it.time >= began && it.role == "user" }) return; val oldest = chat.messages.first().time
+        saveChat(chat.copy(calls = chat.calls.filter { it.at >= oldest && it.at != began } + app.velthar.data.CallNote(began, secs))) }
+
     private fun saveChat(chat: PrivateChat) = updateProfile { p ->
         p.copy(chats = p.chats.filterNot { it.characterId == chat.characterId } + chat)
     }

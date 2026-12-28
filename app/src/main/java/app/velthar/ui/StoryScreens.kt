@@ -202,7 +202,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (recap) RecapCard(s, { p -> recap = false; visible.indexOf(s.messages.getOrNull(p)).takeIf { it >= 0 }?.let { listState.requestScrollToItem(it) } }) { recap = false }
+            if (recap) RecapCard(remember(s.id, s.messages.size) { app.velthar.game.Recap.of(s) }, { p -> recap = false; visible.indexOf(s.messages.getOrNull(p)).takeIf { it >= 0 }?.let { listState.requestScrollToItem(it) } }, { recap = false }) { ScenePainting(remember(s.state.location, s.state.time) { viewOf(s) }, Modifier.matchParentSize()) }
             // Where the scene plays; out of the way while you type.
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
                 SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp),
@@ -363,11 +363,10 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
 
 /** Back after a break: what you did, where the tale stopped, what is still open. */
 @Composable
-internal fun RecapCard(s: Story, onPage: (Int) -> Unit, onClose: () -> Unit) { val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
-    val told = remember(s.id, s.messages.size) { app.velthar.game.Recap.of(s) }; val v = remember(s.state.location, s.state.time) { viewOf(s) }
+internal fun RecapCard(told: app.velthar.game.Recap.Told, onPage: (Int) -> Unit, onClose: () -> Unit, picture: @Composable BoxScope.() -> Unit) { val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
     val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.84f).dp
     Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, cs.primary.copy(alpha = 0.4f))) { Column(Modifier.heightIn(max = room)) {
-        Box(Modifier.fillMaxWidth().height(92.dp)) { ScenePainting(v, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.25f), androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f)))))
+        Box(Modifier.fillMaxWidth().height(92.dp)) { picture(); Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.25f), androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f)))))
             Text(tr("Was bisher geschah", "Previously"), Modifier.align(Alignment.BottomStart).padding(horizontal = Gap.l, vertical = Gap.m), style = type.titleLargeEmphasized, color = OnImage) }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Gap.l).padding(top = Gap.m)) {
             told.moments.forEach { m -> Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = tr("Dort nachlesen", "Read it there")) { onPage(m.page) }.heightIn(min = 48.dp).padding(vertical = 5.dp)) {

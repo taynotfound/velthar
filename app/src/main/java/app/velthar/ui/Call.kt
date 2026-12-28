@@ -67,6 +67,13 @@ internal fun pickUp(c: Character, player: String, asleep: Boolean, turn: Int): S
 /** 125 seconds: "2:05". */
 internal fun clock(s: Int) = "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 
+/** Where a call stands in the chat: above the first thing said in it. */
+internal fun callAbove(chat: app.velthar.data.PrivateChat, i: Int): app.velthar.data.CallNote? = chat.calls.lastOrNull { k -> chat.messages[i].time >= k.at && (i == 0 || chat.messages[i - 1].time < k.at) }
+@Composable
+internal fun CallLine(k: app.velthar.data.CallNote) = Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { val cs = MaterialTheme.colorScheme
+    HorizontalDivider(Modifier.weight(1f), color = cs.outlineVariant); Icon(Icons.Default.Videocam, null, Modifier.size(18.dp), tint = cs.primary)
+    Text(tr("Videoanruf", "Video call") + " · " + clock(k.secs), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant); HorizontalDivider(Modifier.weight(1f), color = cs.outlineVariant) }
+
 /** For pictures: the call is already on. */
 internal var callAtOnce = false
 
@@ -79,7 +86,7 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
     val msgs = vm.chatFor(c.id).messages; val busy = vm.isWaiting(c.id)
     val answer = msgs.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { it.time >= began }; val mine = msgs.lastOrNull { it.role == "user" }?.takeIf { it.time >= began }
     val told = answer?.text ?: hello
-    val hangUp = { if (on) vm.celebrate("📞", tr("Aufgelegt · ${clock(secs)}", "Call ended · ${clock(secs)}")); close() }
+    val hangUp = { if (on) vm.noteCall(c.id, began, ((System.currentTimeMillis() - began) / 1000).toInt()); if (on) vm.celebrate("📞", tr("Aufgelegt · ${clock(secs)}", "Call ended · ${clock(secs)}")); close() }
     BackHandler { if (words != null) words = null else hangUp() }
     val view = LocalView.current
     DisposableEffect(c.id) { vm.onCall = c.id; val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { vm.onCall = null; view.keepScreenOn = was; vm.stopSpeaking() } }

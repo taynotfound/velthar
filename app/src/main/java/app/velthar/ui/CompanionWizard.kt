@@ -64,7 +64,7 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
     val pages = listOf(
         WizPage("start", Icons.Default.AutoAwesome, MaterialShapes.SoftBurst, tr("Neuer Begleiter", "New companion"),
             tr("Wie möchtest du anfangen?", "How would you like to start?"), tr("Vorlage, leeres Blatt oder eine Idee, aus der die KI jemanden formt – alles lässt sich danach anpassen.", "A template, a blank sheet or an idea the AI shapes into someone – you can adjust everything afterwards.")) {
-            StartOption("📚", tr("Mit einer Vorlage", "From a template"), tr("Elf fertige Figuren aus Velthar", "Eleven ready-made characters from Velthar"), startChoice == "template") { startChoice = "template" }
+            StartOption("📚", tr("Mit einer Vorlage", "From a template"), Templates.available(vm.profile.unlocks).size.let { tr("$it fertige Figuren aus Velthar", "$it ready-made characters from Velthar") }, startChoice == "template") { startChoice = "template" }
             AnimatedVisibility(startChoice == "template") {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Templates.available(vm.profile.unlocks).chunked(3).forEach { row ->

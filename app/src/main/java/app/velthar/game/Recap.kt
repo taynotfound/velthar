@@ -12,6 +12,10 @@ object Recap {
 
     fun due(s: Story, now: Long = System.currentTimeMillis()) = now - s.lastPlayed > AWAY && s.ending == null && Endings.turns(s) >= 2
 
+    /** The same for an adventure with friends: due when your own last line is long ago and the tale has gone on or waits for you. */
+    fun due(msgs: List<app.velthar.ai.Multiplayer.Msg>, me: String, now: Long = System.currentTimeMillis()): Boolean { val mine = msgs.lastOrNull { it.role == "player" && it.from == me } ?: return false
+        return now - mine.at > AWAY && msgs.count { it.role == "narrator" && !it.removed } >= 2 }
+
     fun of(s: Story): Told { val m = s.messages; val end = m.indexOfLast { it.role == "assistant" }
         val moves = m.indices.filter { it < end && m[it].role == "user" && StoryBook.move(m[it]) != null }
         // The weighty ones, spread over the way: of two in a row only the heavier.

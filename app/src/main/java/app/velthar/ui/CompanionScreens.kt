@@ -378,6 +378,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState) {
                 if (chat.messages.isEmpty() && vm.typingFor != id) item { ChatOpener(c) }
                 itemsIndexed(chat.messages) { i, m ->
+                    callAbove(chat, i)?.let { CallLine(it) }
                     val isLast = i == chat.messages.lastIndex
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
                     meetings[m]?.let { w -> Arrival(w, app.velthar.game.Life.mapOf(c).id, picture = w.place != c.scene || meeting == null || !vm.data.settings.sceneBanner, Modifier.padding(horizontal = 40.dp).padding(bottom = Gap.s)) }

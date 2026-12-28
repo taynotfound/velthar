@@ -286,7 +286,10 @@ data class PrivateChat(
     val summarizedCount: Int = 0,
     val greetedAt: Long = 0,                 // last time the character greeted you on return
     val ideas: List<String> = emptyList(),   // quick replies the player can tap (suggested with the last reply)
+    val calls: List<CallNote> = emptyList(), // video calls in which something was said
 )
+/** A video call: when it began and how many seconds it lasted. */
+@Serializable data class CallNote(val at: Long, val secs: Int)
 
 /** "Lagerfeuer": several companions in one chat who also talk to each other. */
 @Serializable

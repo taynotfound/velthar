@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import app.velthar.ui.street.indoors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -23,12 +24,37 @@ internal fun Scene.elsewhere(room: Room, world: String): Boolean {
     when {
         world == "winzig" && room != Room.SHOP -> walkAs(room, world).let { if (it?.first == Room.GARDEN) giantsGarden() else giantsKitchen() }
         world == "sternfahrt" && room == Room.GARDEN -> gardenRing()
+        world == "sternfahrt" && room.indoors && room !in setOf(Room.STARSHIP, Room.CORRIDOR, Room.CAVE, Room.DUNGEON) -> { aboard = true; return false }
         else -> return false
     }
     return true
 }
 
 private val WOOD = Color(0xFFB57B4A); private val CREAM = Color(0xFFF0E2C2); private val RED = Color(0xFFC2473B); private val STEEL = Color(0xFFDDE3E8)
+
+// ---- the rooms aboard: what is wood and stone elsewhere is plate, pipe and glass here
+
+/** Painted plates with rivets and patches, a stripe in the colour of the ring, pipes under the ceiling, a floor of steel. */
+internal fun Scene.hull() { val wall = listOf(Color(0xFFDDD6C2), Color(0xFFB4C8BC), Color(0xFFBCC7D4), Color(0xFFD8BFA8))[Math.floorMod(seed, 4)]; val ring = listOf(Color(0xFFD98A3D), Color(0xFF4F9A8C), Color(0xFFC25B4A), Color(0xFF5E86B8))[Math.floorMod(seed / 5, 4)]; val rnd = Random(seed)
+    rect(0f, 0f, w, fl, wall); val n = 7
+    repeat(3) { val x = w * (0.06f + rnd.nextFloat() * 0.8f); val y = u * (1.5f + rnd.nextFloat() * 1.7f); val pw = u * (0.8f + rnd.nextFloat() * 0.6f); round(x, y, pw, u * 0.65f, u * 0.06f, listOf(ring, Color(0xFFA9B4C2), Color(0xFF9A7B5E))[it]); for (a in listOf(0.1f, 0.9f)) for (b in listOf(0.18f, 0.82f)) dot(x + pw * a, y + u * 0.65f * b, u * 0.035f, sh(wall, 0.45f)) }
+    for (i in 0..n) { val x = w * i / n; line(x, u * 0.6f, x, fl, u * 0.05f, sh(wall, 0.18f)); for (k in 0..5) dot(x + u * 0.11f, u * 0.9f + k * (fl - u * 1.2f) / 5, u * 0.032f, sh(wall, 0.3f)) }
+    rect(0f, fl - u * 1.45f, w, u * 1.45f, sh(wall, 0.24f)); rect(0f, fl - u * 1.6f, w, u * 0.18f, ring)
+    rect(0f, 0f, w, u * 0.5f, Color(0xFF7C8AA0)); for (i in 0..8) { val x = w * (i + 0.5f) / 9f; val out = (x - w / 2) * 0.12f; poly(Color(0xFF66738A), x - u * 0.14f, u * 0.5f, x + u * 0.14f, u * 0.5f, x + out + u * 0.22f, 0f, x + out - u * 0.22f, 0f) }
+    for ((y, r, c) in listOf(Triple(u * 0.75f, u * 0.13f, Color(0xFFB98A3A)), Triple(u * 1.03f, u * 0.08f, Color(0xFF8E9BAE)))) { rect(0f, y - r, w, r * 2, c); line(0f, y - r * 0.4f, w, y - r * 0.4f, r * 0.35f, li(c, 0.35f)); for (i in 0..4) round(w * (0.1f + i * 0.2f), y - r * 1.4f, u * 0.14f, r * 2.8f, u * 0.03f, sh(c, 0.3f)) }
+    // The floor: plates running towards you.
+    val floor = Color(0xFF737D8C); rect(0f, fl, w, h - fl, floor); for (i in -8..8) line(w / 2 + i * w * 0.1f, fl, w / 2 + i * w * 0.2f, h, u * 0.03f, sh(floor, 0.35f)); for (k in 1..3) { val y = fl + (h - fl) * k * k / 10f; line(0f, y, w, y, u * 0.03f, sh(floor, 0.35f)) }; rect(0f, fl, w, u * 0.09f, sh(floor, 0.45f)) }
+/** A round window with a steel rim, and behind it nothing but stars. */
+internal fun Scene.porthole(x: Float, y: Float, r: Float) { val rim = Color(0xFF8D9AB2); dot(x, y, r * 1.24f, sh(rim, 0.3f)); dot(x, y, r * 1.18f, rim); d.drawCircle(Color(0xFF060A16), r, Offset(x, y)); val rnd = Random(seed + x.toInt())
+    repeat(22) { val a = rnd.nextFloat() * 6.283f; val q = r * 0.92f * kotlin.math.sqrt(rnd.nextFloat()); d.drawCircle(if (it % 7 == 0) Color(0xFFFFD9A8) else Color.White.copy(alpha = 0.5f + 0.5f * rnd.nextFloat()), u * (0.015f + rnd.nextFloat() * 0.03f), Offset(x + cos(a) * q, y + sin(a) * q)) }
+    d.drawArc(Color.White.copy(alpha = 0.22f), 195f, 70f, false, Offset(x - r * 0.84f, y - r * 0.84f), Size(r * 1.68f, r * 1.68f), style = Stroke(u * 0.09f, cap = StrokeCap.Round))
+    for (i in 0..7) { val a = i * 0.7854f + 0.39f; dot(x + cos(a) * r * 1.1f, y + sin(a) * r * 1.1f, u * 0.05f, sh(rim, 0.45f)) } }
+internal fun Scene.tubeLight(x: Float, r: Float) { round(x - r, u * 1.18f, r * 2, u * 0.2f, u * 0.08f, Color(0xFF8E9BAE)); d.drawRoundRect(Color(0xFFFFF0D0), Offset(x - r * 0.92f, u * 1.32f), Size(r * 1.84f, u * 0.13f), androidx.compose.ui.geometry.CornerRadius(u * 0.06f)); light(x, u * 1.5f, u * 3.4f) }
+/** The boiler that keeps the room warm; larger, it melts metal. */
+internal fun Scene.boiler(x: Float, k: Float = 1f) { val c = Color(0xFFC9703F); val rim = Color(0xFFB9C2CE); val bw = u * 2f * k; val top = fl - u * 2.9f * k; for (q in listOf(-0.34f, 0.34f)) { d.drawRect(across(Color(0xFFB98A3A), x + bw * q - u * 0.13f, x + bw * q + u * 0.13f), Offset(x + bw * q - u * 0.13f, u * 0.75f), Size(u * 0.26f, top - u * 0.75f)); round(x + bw * q - u * 0.19f, top - u * 0.5f, u * 0.38f, u * 0.16f, u * 0.03f, rim) }
+    round(x - bw / 2, top, bw, fl - top, u * 0.14f, c); round(x - bw * 0.56f, top - u * 0.1f, bw * 1.12f, u * 0.24f, u * 0.05f, rim); rect(x - bw * 0.54f, fl - u * 0.2f, bw * 1.08f, u * 0.24f, sh(rim, 0.45f))
+    val cy = (top + fl) / 2 + u * 0.12f; val r = bw * 0.33f; dot(x, cy, r * 1.2f, rim); d.drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE7A0), Color(0xFFFF8A34), Color(0xFFB4401A)), Offset(x, cy + r * 0.3f), r * 1.2f), r, Offset(x, cy)); for (i in -1..1) line(x + i * r * 0.5f, cy - r * 0.86f, x + i * r * 0.5f, cy + r * 0.86f, u * 0.07f, sh(rim, 0.5f))
+    dot(x + bw * 0.36f, top + u * 0.42f, u * 0.17f, Color(0xFFF3EFE2)); line(x + bw * 0.36f, top + u * 0.42f, x + bw * 0.36f + u * 0.09f, top + u * 0.34f, u * 0.03f, RED); light(x, cy, u * 3.8f, 1.1f) }
 
 private fun Scene.giantsKitchen() {
     fl = h * 0.56f; dim = 0.5f

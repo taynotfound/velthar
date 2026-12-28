@@ -1,6 +1,7 @@
 package app.velthar.notify
 
 import app.velthar.data.callName
+import app.velthar.data.kindOf
 import app.velthar.data.tr
 
 import android.Manifest
@@ -48,8 +49,8 @@ object Notify {
         (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
-    fun show(ctx: Context, channel: String, id: Int, title: String, text: String, chatId: String? = null, storyId: String? = null) {
-        if (AppVisibility.foreground || !permitted(ctx)) return
+    fun show(ctx: Context, channel: String, id: Int, title: String, text: String, chatId: String? = null, storyId: String? = null): Boolean {
+        if (AppVisibility.foreground || !permitted(ctx)) return false
         val intent = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             chatId?.let { putExtra(EXTRA_CHAT, it) }
@@ -64,8 +65,18 @@ object Notify {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+        return try { NotificationManagerCompat.from(ctx).notify(id, n); true } catch (_: SecurityException) { false }
     }
+
+    // ---- what a companion wrote while the app was closed. It has to stand in the chat when it is opened.
+    private fun told(ctx: Context) = ctx.getSharedPreferences("told", Context.MODE_PRIVATE)
+    /** Shows [text] as a message of [c] and keeps it for the chat. */
+    fun write(ctx: Context, id: Int, title: String, c: Character, text: String) { if (show(ctx, CH_COMPANION, id, title, text, chatId = c.id)) keep(ctx, c.id, text, System.currentTimeMillis()) }
+    internal fun keep(ctx: Context, charId: String, text: String, time: Long) = told(ctx).edit().putString(charId, "$time|$text").putString("last:$charId", text).apply()
+    /** The line of the last notification that has not reached the chat yet, and when it came. Only once. */
+    fun takeTold(ctx: Context, charId: String): Pair<Long, String>? { val s = told(ctx).getString(charId, null) ?: return null; told(ctx).edit().remove(charId).apply(); return (s.substringBefore('|').toLongOrNull() ?: return null) to s.substringAfter('|') }
+    /** Has this line been a notification before? Nobody writes the same thing five times. */
+    fun saidBefore(ctx: Context, c: Character) = told(ctx).getString("last:${c.id}", null) == c.nextNudge
 
     /** Daily check at the chosen hour (WorkManager survives reboots and app restarts). */
     fun schedule(ctx: Context, hour: Int) {
@@ -87,8 +98,9 @@ object Notify {
     fun companionNudge(c: Character, player: String, day: Long): String {
         val warm = (c.traits["liebevoll"] ?: 0) + (c.traits["fuersorge"] ?: 0)
         val dom = c.traits["dominant"] ?: 0
-        val who = player.ifBlank { tr("du", "you") }
+        val who = player.callName().ifBlank { tr("du", "you") }; val first = c.name.callName()
         val pool = when {
+            c.kindOf == app.velthar.data.Kind.PET -> listOf(tr("*$first sitzt an der Tür und horcht.*", "*$first sits by the door, listening.*"), tr("*$first hat dir etwas vor die Füße gelegt. Es ist ein bisschen angekaut.*", "*$first has laid something at your feet. It's slightly chewed.*"), tr("*$first schläft auf deinem Platz.*", "*$first is asleep in your seat.*"))
             warm < -5 -> listOf(tr("Ich hab da was entdeckt. Nicht, dass es dich interessieren müsste.", "I found something. Not that you'd have to care."), tr("Rate mal, wer heute etwas Dummes gesagt hat. Nicht ich.", "Guess who said something stupid today. Not me."), tr("Eine Frage, nur eine. Wenn du Zeit hast.", "One question, just one. If you have time."))
             dom >= 6 -> listOf(tr("Ich habe einen Plan, $who. Du spielst darin eine Rolle.", "I have a plan, $who. You play a part in it."), tr("Komm vorbei, wenn du kannst. Ich will deine Meinung hören.", "Come by when you can. I want your opinion."), tr("Es gibt Neuigkeiten.", "There's news."))
             warm >= 8 -> listOf(tr("Ich hab an dich gedacht, $who … wie war dein Tag?", "I was thinking of you, $who … how was your day?"), tr("Mir ist was Lustiges passiert, das muss ich dir erzählen.", "Something funny happened, I have to tell you."), tr("Ich hab dir was aufgehoben.", "I saved something for you."))
@@ -129,15 +141,15 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         if (!s.notifyCompanions) return Result.success()
         // Whoever keeps the training diary asks on its days; then nobody else needs to.
         profile.lifeBook?.let { b -> b.training?.takeIf { app.velthar.game.Trainings.due(it, today) }?.let { b.keeper } }?.let { id -> profile.characters.firstOrNull { it.id == id && !it.dead } }?.let { c ->
-            Notify.show(applicationContext, Notify.CH_COMPANION, 2500, "📔 ${c.name.callName()}", tr("Heute steht Training im Tagebuch. Wie läuft's?", "There's training in the diary today. How is it going?"), chatId = c.id); return Result.success()
+            Notify.write(applicationContext, 2500, "📔 ${c.name.callName()}", c, tr("Heute steht Training im Tagebuch. Wie läuft's?", "There's training in the diary today. How is it going?")); return Result.success()
         }
         // Somebody remembers what you have today, or had yesterday.
         app.velthar.game.Plans.callers(profile.characters).firstNotNullOfOrNull { c -> app.velthar.game.Plans.ping(c.plans, today)?.let { c to it } }?.let { (c, line) ->
-            Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), "🗓️ ${c.name.callName()}", line, chatId = c.id); return Result.success()
+            Notify.write(applicationContext, 2000 + (c.id.hashCode() and 0xfff), "🗓️ ${c.name.callName()}", c, line); return Result.success()
         }
         // Quiet for at least a day – someone who was just here doesn't need a nudge.
-        val player = profile.characters.firstOrNull { it.isPlayer }?.name.orEmpty()
-        val companion = profile.characters.filter { !it.isPlayer && !it.dead }
+        val player = app.velthar.ai.Prompts.nameOf(profile, profile.characters.firstOrNull { it.isPlayer }).orEmpty()
+        val companion = profile.characters.filter { !it.isPlayer && !it.dead && !it.dmLocked }
             .mapNotNull { c -> profile.chats.firstOrNull { it.characterId == c.id }?.messages?.lastOrNull()?.let { c to it.time } }
             .filter { (_, last) -> (now - last) / day in NUDGE_DAYS }
             .maxByOrNull { (c, _) -> (if (c.isPartner) 1000 else 0) + c.affection + (if (c.nextNudge.isNotBlank()) 50 else 0) }
@@ -152,8 +164,8 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             // Where they are right now, so the ping reads like a moment from their own day ("🍺 Ysolde · in der Taverne").
             val w = app.velthar.game.Life.at(c)
             val title = if (w.asleep) c.name else "${w.place.emoji} ${c.name.callName()} · ${w.place.at}"
-            Notify.show(applicationContext, Notify.CH_COMPANION, 2000 + (c.id.hashCode() and 0xfff), title,
-                c.nextNudge.ifBlank { Notify.companionNudge(c, player, today) }, chatId = c.id)
+            Notify.write(applicationContext, 2000 + (c.id.hashCode() and 0xfff), title, c,
+                c.nextNudge.takeIf { it.isNotBlank() && !Notify.saidBefore(applicationContext, c) } ?: Notify.companionNudge(c, player, today))
         }
         return Result.success()
     }

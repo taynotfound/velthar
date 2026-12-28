@@ -1985,7 +1985,7 @@ ${Prompts.contentRules(profile.filters)}
                                 inventory = after ?: it.inventory,
                                 itemNotes = Items.carryNotes(it.itemNotes, after ?: it.items) + theirNotes,
                                 milestones = it.milestones + listOfNotNull(milestone),
-                                nextNudge = parsed.later ?: it.nextNudge,
+                                nextNudge = if (isSafety(userText)) "" else parsed.later ?: it.nextNudge,   // after a stop nobody picks the old scene up again
                                 plans = if (nudge != null || !ahead) it.plans else app.velthar.game.Plans.heard(if (due.isEmpty()) it.plans else app.velthar.game.Plans.told(it.plans, today(), parsed.text), userText, today()),
                                 promises = if (nudge != null || !ahead || taught != null || word.isEmpty()) it.promises else app.velthar.game.Promises.told(it.promises),
                                 vows = if (!ahead || taught != null) it.vows else app.velthar.game.Promises.vowed(if (vow.isEmpty()) it.vows else app.velthar.game.Promises.vowTold(it.vows), parsed.text),
@@ -2330,6 +2330,11 @@ ${Prompts.contentRules(profile.filters)}
         scoreScene(scene, mood)
     }
 
+    /** The lines a companion has sent since [last]: what they had in mind to write ([Character.nextNudge], after three hours) and what came as a notification. */
+    internal fun waiting(c: Character, last: Long, told: Pair<Long, String>?, now: Long = System.currentTimeMillis()): List<ChatMessage> { val away = now - last
+        val nudge = c.nextNudge.takeIf { it.isNotBlank() && away >= 3 * 3_600_000L }?.let { (last + minOf(3 * 3_600_000L, away / 2)) to it }
+        return listOfNotNull(nudge, told?.takeIf { it.first > last && it.second != nudge?.second }).sortedBy { it.first }.map { (t, s) -> ChatMessage("assistant", s, speaker = c.name, time = t.coerceAtMost(now)) } }
+
     /**
      * Coming back after a while: the companion speaks first and picks up something concrete
      * (an open thread, a fact about you, the time of day). Free – it doesn't use a message.
@@ -2340,6 +2345,13 @@ ${Prompts.contentRules(profile.filters)}
         val last = chat.messages.lastOrNull { it.role != "image" } ?: return
         val away = System.currentTimeMillis() - last.time
         val lastUser = chat.messages.lastOrNull { it.role == "user" }?.time ?: 0L
+        // What they wrote while you were away (as a notification, or as the line on the home screen) stands in the chat, at its hour.
+        val wrote = if (c.dead) emptyList() else waiting(c, last.time, Notify.takeTold(getApplication(), charId))
+        if (wrote.isNotEmpty()) {
+            saveChat(chat.copy(messages = chat.messages + wrote, ideas = emptyList(), greetedAt = System.currentTimeMillis()))
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = "", plans = if (it.plans.any { p -> app.velthar.game.Plans.mentions(p, wrote.last().text, today()) }) app.velthar.game.Plans.told(it.plans, today(), wrote.last().text) else it.plans) else it }) }
+            sfx(Sfx.RECEIVE); return
+        }
         // One greeting per absence: never again until the player has written something since.
         if (away < 3 * 3_600_000L || chat.greetedAt > lastUser || busy != null || !anyProviderReady) return
         saveChat(chat.copy(greetedAt = System.currentTimeMillis()))

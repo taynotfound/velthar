@@ -135,6 +135,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
     val h = d.size.height
     val u = h / 8.5f                // one unit of furniture: a little more than a tenth of the picture's height
     var fl = h * 0.7f               // where the wall meets the floor; outdoors the horizon
+    var aboard = false              // plates, pipes and stars instead of timber and meadows (RoomsElsewhere.kt)
     var dim = 0.5f                  // indoors the night only dims, lamps are lit; outdoors it falls fully
 
     fun c(color: Color, k: Float = dim) = lerp(color, Color(color.red * 0.34f, color.green * 0.38f, color.blue * 0.54f, color.alpha), (t * k).coerceAtMost(1f))
@@ -170,6 +171,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
     // ------------------------------------------------------------------------------------------ indoors
 
     fun walls(wall: Color, floor: Color, posts: Boolean = true, stone: Boolean = false) {
+        if (aboard) return hull()
         rect(0f, 0f, w, fl, wall)
         val rnd = Random(seed)
         if (stone) { var y = u * 0.1f; var row = 0; while (y < fl) { var x = -(row % 2) * u * 0.55f; while (x < w) { val bw = u * (0.9f + rnd.nextFloat() * 0.35f); round(x, y, bw, u * 0.46f, u * 0.08f, if (rnd.nextInt(3) == 0) li(wall, 0.07f) else sh(wall, 0.04f + rnd.nextFloat() * 0.1f)); x += bw + u * 0.07f }; y += u * 0.53f; row++ } }
@@ -241,6 +243,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
 
     /** A wheel of candles under the ceiling. */
     fun chandelier(x: Float, y: Float, r: Float = u * 1.3f) {
+        if (aboard) return tubeLight(x, r)
         line(x, 0f, x, y - u * 0.5f, u * 0.05f, IRON); line(x, y - u * 0.5f, x - r, y, u * 0.035f, IRON); line(x, y - u * 0.5f, x + r, y, u * 0.035f, IRON)
         d.drawOval(c(IRON), Offset(x - r, y - r * 0.14f), Size(r * 2, r * 0.3f), style = Stroke(u * 0.1f))
         for (i in 0..4) candle(x - r + i * r / 2f, y + (if (i in 1..3) u * 0.12f else 0f))
@@ -264,6 +267,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
 
     /** A window onto the sky of the real hour: a cloud by day, stars at night. */
     fun window(x: Float, y: Float, ww: Float, wh: Float) {
+        if (aboard) return porthole(x, y + wh * 0.4f, minOf(ww, wh) * 0.56f)
         val l = x - ww / 2
         val arch = ww / 2; panes += Rect(l, y, l + ww, y + wh)
         // A deep stone frame with a round top, a view outside, leaded panes, curtains.
@@ -299,6 +303,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
     }
 
     fun hearth(x: Float, wide: Float = 1f) {
+        if (aboard) return boiler(x)
         val bw = u * 2.9f * wide; val bh = u * 3.1f
         rect(x - bw * 0.3f, 0f, bw * 0.6f, fl - bh, sh(STONEWORK, 0.06f))                         // the chimney breast
         rect(x - bw / 2, fl - bh, bw, bh, STONEWORK)
@@ -396,6 +401,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
         poly(land.leaf, x - u * 0.5f, y + u * 0.8f, x - u * 0.15f, y + u * 0.4f, x + u * 0.15f, y + u * 0.62f, x + u * 0.35f, y + u * 0.48f, x + u * 0.5f, y + u * 0.8f)
     }
     fun lantern(x: Float, y: Float) {
+        if (aboard) return tubeLight(x, u * 0.8f)
         line(x, 0f, x, y, u * 0.03f, IRON); round(x - u * 0.14f, y, u * 0.28f, u * 0.36f, u * 0.06f, IRON)
         d.drawRect(FLAME, Offset(x - u * 0.08f, y + u * 0.07f), Size(u * 0.16f, u * 0.22f)); light(x, y + u * 0.2f, u * 2.6f)
     }
@@ -412,6 +418,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
         poly(IRON, x - u * 0.7f, by - u * 1.1f, x + u * 0.5f, by - u * 1.1f, x + u * 0.5f, by - u * 0.9f, x + u * 0.25f, by - u * 0.7f, x - u * 0.25f, by - u * 0.7f, x - u * 0.35f, by - u * 0.9f)
     }
     fun forge(x: Float) {
+        if (aboard) return boiler(x, 1.25f)
         rect(x - u * 0.9f, 0f, u * 1.8f, fl - u * 2.6f, sh(BRICK, 0.15f))
         poly(sh(BRICK, 0.15f), x - u * 1.3f, fl - u * 2.0f, x - u * 0.9f, fl - u * 2.6f, x + u * 0.9f, fl - u * 2.6f, x + u * 1.3f, fl - u * 2.0f)   // the hood
         rect(x - u * 1.1f, fl - u * 1.4f, u * 2.2f, u * 1.4f, BRICK)

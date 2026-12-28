@@ -109,7 +109,7 @@ fun IdeaChips(ideas: List<String>, enabled: Boolean, onSend: (String) -> Unit, o
             Surface(onClick = { onEdit(idea) }, enabled = enabled, shape = RoundedCornerShape(18.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.9f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
                 Row(Modifier.padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(renderEmphasis(idea), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
+                    Text(renderEmphasis(idea, MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
                     IconButton({ onSend(idea) }, Modifier.size(40.dp), enabled = enabled) {
                         Icon(Icons.AutoMirrored.Filled.Send, tr("So senden", "Send as is"), Modifier.size(16.dp), tint = cs.primary)
                     }

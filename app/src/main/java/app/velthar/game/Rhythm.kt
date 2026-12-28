@@ -22,6 +22,14 @@ object Rhythm {
         val moves = again({ t -> t.lowercase().split(Regex("[.,;–]")).flatMap { s -> WORD.findAll(s).map { it.value }.toList().windowed(3).map { it.joinToString(" ") }.filter { w -> w.substringBefore(' ') !in LINK } } }, 2).filter { m -> things.none { m.contains(it, true) } }.take(3)
         return things + moves }
 
+    /** The same for a round at the fire: several people in one reply, and not all of them fiddle with something before they speak. [nameless] = the player's name if they never said he or she. */
+    fun round(history: List<ChatMessage>, nameless: String? = null): String { val said = history.filter { it.role == "assistant" }; val still = said.takeLast(4).none { "*" in it.text }
+        val worn = said.takeLast(12).groupBy { it.speaker.orEmpty() }.mapNotNull { (n, l) -> worn(l.map { it.text }, history.lastOrNull { it.role == "user" }?.text.orEmpty(), 2).take(3).ifEmpty { null }?.let { "$n: ${it.joinToString()}" } }
+        return " | RHYTHMUS DIESER RUNDE: Sie reden einfach los, ohne vorher etwas zu tun. " +
+            (if (still) "Höchstens EINE Figur tut nebenbei etwas Kleines in *Sternchen*, mitten im Reden; alle anderen reden nur. " else "Diesmal KEINE Handlungen in Sternchen, bei niemandem. ") + "Sie antworten aufeinander, fallen sich ins Wort, widersprechen; mal ist es ein Wort, mal sind es drei Sätze; zusammen höchstens fünf Wortmeldungen. " +
+            (nameless?.let { "Der Spieler wird mit „du“ angeredet, der Name fällt höchstens einmal in der Runde; reden sie untereinander über den Spieler, heißt es „lass $it erzählen“, nie „lass ihn“ oder „lass sie“. " } ?: "") +
+            (if (worn.isEmpty()) "" else "Verbraucht, diesmal nicht: ${worn.joinToString("; ")}. ") }
+
     /** What this reply should be like, given the ones before it and what was just [said]. */
     fun note(history: List<ChatMessage>, said: String): String { val replies = history.filter { it.role == "assistant" }.map { it.text }; if (replies.size < 2) return ""
         val last = replies.takeLast(3); val spoken = ACT.replace(said, " "); val n = count(spoken); val long = last.map(::count).average()

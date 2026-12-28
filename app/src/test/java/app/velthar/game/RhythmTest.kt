@@ -12,4 +12,5 @@ class RhythmTest {
     @Test fun whatIsWornOutRests() { val w = Rhythm.worn(listOf(same, same, same)); assertTrue("$w", "Feder" in w); assertTrue("$w", "Braue" in w); assertTrue("$w", w.none { it.startsWith("und ") })
         assertFalse("unless you ask for it", "Feder" in Rhythm.worn(listOf(same, same, same), but = "Leih mir deine Feder!")); assertEquals(emptyList<String>(), Rhythm.worn(listOf("Na gut.", "*nickt* Ja."))) }
     @Test fun aTalkThatJustBeganIsLeftAlone() = assertEquals("", Rhythm.note(talk(same), "ok"))
+    @Test fun aRoundHasItsOwn() { val h = List(6) { ChatMessage("assistant", "*zupft an der Laute* Oh ja!", speaker = if (it % 2 == 0) "Juna" else "Brann") }; val n = Rhythm.round(h + ChatMessage("user", "Na?")); assertTrue(n, "Juna: Laute" in n); assertTrue("KEINE Handlungen" in n); assertFalse("Verbraucht" in Rhythm.round(emptyList())); assertTrue("EINE Figur" in Rhythm.round(emptyList())) }
 }

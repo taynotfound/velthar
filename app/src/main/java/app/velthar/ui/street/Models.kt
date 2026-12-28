@@ -119,7 +119,9 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     }
     fun column(x: Float, z: Float, h: Float, r: Float = 0.36f, y: Float = 0f) { m.block(x, z, r * 2.7f, r * 2.7f, y, y + 0.22f, pale(ASHLAR)); m.round(x, z, y + 0.22f, r * 1.08f, y + h - 0.3f, r * 0.88f, 12, pale(ASHLAR, 0.25f), Mat.PLASTER, cap = false); m.round(x, z, y + h - 0.42f, r * 0.88f, y + h - 0.2f, r * 1.25f, 12, pale(ASHLAR)); m.block(x, z, r * 2.7f, r * 2.7f, y + h - 0.2f, y + h, pale(ASHLAR), floor = true) }
 
+    val crowns = mutableListOf<FloatArray>()
     fun tree(x: Float, z: Float, s: Float, seed: Int, pine: Boolean, crown: Color? = null, y: Float = 0f, fine: Boolean = true) = m.at(x, z, seed * 0.7f, y) {
+        if (kotlin.math.hypot(x, z) < 40f) crowns += floatArrayOf(x, z, s)
         val c = crown ?: if (seed % 3 == 0) leafLight else leaf
         if (fine) { val k = if (pine) 4 + seed.mod(2) else if (s > 1.9f) 3 else seed.mod(3); with(Things) { m.thing(TREES[k], sx = s * TREE[k], wood = OAK, leaf = if (pine) dark(leaf, 0.12f) else c) } }
         // Far away a few balls and cones are enough.

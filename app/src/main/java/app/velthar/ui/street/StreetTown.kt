@@ -50,6 +50,8 @@ internal interface Ground {
     val tiles: List<Tile> get() = emptyList()
     /** The height of the ceiling; 0 under the open sky. */
     val ceiling: Float get() = 0f
+    /** Crowns a camera could end up in: x, z, size. */
+    val crowns: List<FloatArray> get() = emptyList()
     val indoors get() = ceiling > 0f
     /** Where people stand in a room, and which way they look. */
     val spots: List<Spot> get() = emptyList()

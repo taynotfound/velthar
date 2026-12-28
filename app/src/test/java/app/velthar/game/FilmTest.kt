@@ -16,4 +16,9 @@ class FilmTest {
     @Test fun noCutLooksLikeTheOneBefore() = film().zipWithNext().forEach { (a, b) -> assertFalse("$a / $b", a.cut == b.cut && a.seen == b.seen) }
     @Test fun longSentencesBreakWhereOneBreathes() { val long = "Du gehst durch das Tor, vorbei an den Gänsen, die dich nicht aus den Augen lassen, und weiter hinab zum Fluss, wo das Wasser schwarz und still unter dem Eis steht, als hätte jemand die Zeit angehalten."
         val p = Film.pieces(long); assertTrue(p.size > 1); assertTrue(p.all { it.length <= 120 }); assertEquals(long, p.joinToString(" ")) }
+    @Test fun theFilmOfAStoryHasItsGreatMoments() { fun you(t: String, r: app.velthar.data.Roll? = null) = app.velthar.data.ChatMessage("user", t, roll = r)
+        fun told(t: String, act: Int? = null) = app.velthar.data.ChatMessage("assistant", t.padEnd(50, '.'), opens = act?.let { app.velthar.data.ActOpening(it) })
+        val s = app.velthar.data.Story(title = "x", messages = listOf(told("Anfang"), you("a"), told("Alltag")) + (1..8).flatMap { listOf(you("w"), told("Weg $it")) } + listOf(you("b", app.velthar.data.Roll("Mut", 1, 0, 12)), told("Patzer"), you("c"), told("Zweiter", 2), you("d"), told("Dritter", 3), you("e"), told("Schluss")))
+        assertEquals(listOf("Anfang", "Patzer", "Zweiter", "Dritter", "Schluss"), Film.scenes(s).map { it.text.trim('.') }); assertTrue(Film.scenes(s.copy(messages = s.messages.take(1))).size == 1) }
+    @Test fun aGreatMomentIsShort() { val f = Film.short(RadioPlay.cast(page, listOf(hedda, tay)), listOf("Hedda", "Tay")); assertEquals(4, f.size); assertTrue(f.any { it.who != null }); assertTrue(f.sumOf { it.seconds.toDouble() } < 20) }
 }

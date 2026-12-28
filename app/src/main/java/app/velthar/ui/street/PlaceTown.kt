@@ -22,6 +22,7 @@ import kotlin.math.sin
  */
 internal class PlaceTown(val room: Room, val seed: Int, override val world: String, exit: String, feast: Boolean = false) : Ground {
     private val land = landOf(world); private val city = world == "neonia"; private val dust = world == "aschezeit"
+    override val crowns: List<FloatArray> get() = b.crowns
     override val stands = mutableListOf<Stand>(); override val solids = mutableListOf<Solid>(); override val lamps = mutableListOf<Lamp>(); override val mills = emptyList<FloatArray>()
     override val ways = emptyList<Pair<Offset, Offset>>(); override val bounds = Rect(-R, -R, R, R)
     override val spots = mutableListOf<Spot>(); private val sit = mutableListOf<Spot>(); override val waters = mutableListOf<FloatArray>()

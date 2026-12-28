@@ -220,6 +220,13 @@ class StreetTest {
             val film = app.velthar.game.Film.of(app.velthar.ai.RadioPlay.cast("Es riecht nach Rauch und nassem Holz. Hedda verschränkt die Arme. „Zoll ist Zoll“, sagt Hedda. „Dann zahlen wir eben“, sagt Ysolde. „Nicht so hastig“, brummt Osdred und lacht. Osdred zeigt auf die Tür. „Ich habe nur Knöpfe“, sagt Tay. Niemand rührt sich.", roles), roles.map { it.name })
             val reel = app.velthar.ui.Reel(film, mapOf("Hedda" to "npc:Hedda", "Osdred" to "npc:Osdred", "Ysolde Rabenhain" to "y", "Tay" to "me"))
             film.forEachIndexed { n, shot -> while (reel.at < n) reel.next(); repeat((shot.seconds * 0.5f / 0.05f).toInt()) { reel.tick(0.05f, s); s.step(0.05f, Offset.Zero) }; assertNotNull(s.film); shots.append(",").append(frameJson("k_${r.name}_${('a' + n)}_${shot.cut}", "room$i", "roomsprites$i", 0.5f, s.frame(0.5f, if (r == Room.BRIDGE) 0.45f else 1f))) } }
+        // The same on a phone held sideways, with a dog who has something to say.
+        run { val r = Room.CAMP; val i = rooms.indexOf(r); val s = inside(r, 7 + i); val dog = app.velthar.data.Character(id = "d", name = "Brösel", tagline = "Hund", categories = mapOf("Aussehen" to "braunes Fell"))
+            s.populate(listOf(Figure("me", "Tay", "", Figure.Kind.ME), Figure("d", "Brösel", app.velthar.ui.WITH_ME, Figure.Kind.COMPANION, character = dog, pet = true), Figure("npc:Hedda", "Hedda", app.velthar.ui.NEAR, Figure.Kind.FOLK)))
+            repeat(30) { s.step(0.05f, Offset.Zero) }; s.frame(2.1f, 1f)
+            val film = app.velthar.game.Film.of(app.velthar.ai.RadioPlay.cast("Das Feuer knackt leise vor sich hin. „Wuff“, sagt Brösel. „Der Hund hat recht“, sagt Hedda. Niemand rührt sich.", listOf("Hedda", "Brösel").map { app.velthar.ai.RadioPlay.Role(it) }), listOf("Hedda", "Brösel", "Tay"))
+            val reel = app.velthar.ui.Reel(film, mapOf("Hedda" to "npc:Hedda", "Brösel" to "d", "Tay" to "me"))
+            film.forEachIndexed { n, shot -> while (reel.at < n) reel.next(); repeat((shot.seconds * 0.5f / 0.05f).toInt()) { reel.tick(0.05f, s); s.step(0.05f, Offset.Zero) }; shots.append(",").append(frameJson("q_${r.name}_${('a' + n)}_${shot.cut}", "room$i", "roomsprites$i", 2.1f, s.frame(2.1f, 1f))) } }
         // The other ways to draw a world.
         for (k in Skin.entries) for ((r, t) in listOf(Room.MARKET to 0f, Room.TAVERN to 1f, Room.WATERSIDE to 0.5f)) { val i = rooms.indexOf(r); val s = inside(r, 7 + i); s.skin = k; repeat(20) { s.step(0.05f, Offset.Zero) }; shots.append(",").append(frameJson("s_${r.name}_${k.name}", "room$i", "roomsprites$i", 0.6f, s.frame(0.6f, t))) }
         // Seasons and weather.

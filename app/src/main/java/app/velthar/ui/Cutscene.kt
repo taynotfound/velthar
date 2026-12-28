@@ -72,8 +72,8 @@ internal var filmAt: Int? = null
 
 /** A page of the story as a film, with the people of the page in the place where it happens. A tap goes on, the button leaves. */
 @Composable
-internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Room, String>, faces: Map<String, String> = emptyMap(), seed: Int? = null, close: () -> Unit) {
-    BackHandler(onBack = close)
+internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Room, String>, faces: Map<String, String> = emptyMap(), seed: Int? = null, voice: MutableState<Boolean>? = null, short: Boolean = false, skip: (() -> Unit)? = null, close: () -> Unit) {
+    val leave = skip ?: close; BackHandler(onBack = leave)
     val then = m.place ?: Where(s.state.location, s.state.time, s.state.weather); val where = then.place.ifBlank { s.state.location }; val lines = remember(m) { RadioPlay.cast(app.velthar.game.Finds.aloud(m), vm.rolesOf(s)) }
     val mates = remember(s.companionIds) { s.companionIds.mapNotNull { vm.character(it) } }; val mine = vm.playerCharacter?.name ?: vm.profile.name.ifBlank { tr("Du", "You") }
     // Everybody the page names stands in the scene; a voice without a face gets one.
@@ -81,17 +81,40 @@ internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Roo
         val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name.lowercase() !in known && !it.name.equals(mine, true) }.take(3).map { Figure("npc:${it.name}", it.name, "", Figure.Kind.FOLK) }
         val mate = all.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id; (all + more).map { it.copy(place = if (it.id == mate) app.velthar.ui.WITH_ME else app.velthar.ui.NEAR, says = null, talks = null) } }
     val reel = remember(m) { val ids = figures.associate { (if (it.kind == Figure.Kind.ME) mine else it.character?.name ?: it.id.removePrefix("npc:")) to it.id }
-        Reel(Film.of(lines, ids.filter { it.value != "me" }.keys.toList() + mine), ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+        val there = ids.filter { it.value != "me" }.keys.toList() + mine; Reel(if (short) Film.short(lines, there) else Film.of(lines, there), ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    // The music of this page, and afterwards that of the story again.
+    DisposableEffect(m) { vm.scoreScene("story:${s.id}", app.velthar.ai.MusicSynth.moodOf(m.text, where, then.weather)); onDispose { vm.scoreScene("story:${s.id}", vm.moodForStory(s)) } }
+    Stage(vm, reel, lines, m.text, figures, room, seed ?: Math.floorMod(where.hashCode(), 10_000), where, nightFor(then.time), weatherFor(then.weather),
+        m.opens?.let { tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1] to actName(it) } ?: ((if (s.messages.firstOrNull { it.role == "assistant" } === m) s.title else "") to where), listOf(where.takeIf { m.opens != null }.orEmpty(), then.time, then.weather).filter { it.isNotBlank() }.joinToString(" · "), voice, leave, close)
+}
+/** The same for an adventure with friends: whoever plays along stands there under the name of their hero. */
+@Composable
+internal fun PartyFilm(vm: AppViewModel, r: app.velthar.ai.Multiplayer.Room, msgs: List<app.velthar.ai.Multiplayer.Msg>, m: app.velthar.ai.Multiplayer.Msg, me: String, close: () -> Unit) {
+    BackHandler(onBack = close); val (room, night, weather) = remember(m.seq) { filmPlace(r, msgs, m) } ?: return close(); val set = walkAs(room, "velthar") ?: return close()
+    val page = remember(m.seq) { app.velthar.game.Finds.read(m.text).first }; val lines = remember(m.seq) { RadioPlay.cast(page, vm.rolesOf(r)) }
+    val (figures, ids) = remember(m.seq) { val all = partyFigures(r, msgs, me, vm.playerCharacter, vm.profile.characters).map { it.copy(place = NEAR, badge = null) }
+        val names = r.members.flatMap { p -> val (hero, along) = app.velthar.ai.Multiplayer.heroOf(r.heroes[p.handle].orEmpty()); listOfNotNull(hero.substringBefore(',').trim().ifBlank { p.name } to p.handle, along?.let { it.substringBefore(',').trim() to "${p.handle}+" }) }.toMap()
+        val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name !in names }.take(3).map { Figure("npc:${it.name}", it.name, NEAR, Figure.Kind.FOLK) }
+        (all + more) to names.mapValues { if (it.value == me) "me" else it.value } + more.associate { it.name to it.id } }
+    val reel = remember(m.seq) { Reel(Film.of(lines, ids.keys.toList()), ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    Stage(vm, reel, lines, page, figures, set, Math.floorMod(r.id.hashCode(), 10_000), r.title, night, weather, "" to r.title, "", null, close, close)
+}
+/** Where a page of an adventure with friends plays: what it says itself, else where they were last. */
+internal fun filmPlace(r: app.velthar.ai.Multiplayer.Room, msgs: List<app.velthar.ai.Multiplayer.Msg>, m: app.velthar.ai.Multiplayer.Msg) = placeOf(r.premise, msgs.filter { it.seq <= m.seq })
+
+/** The film itself: the place, the people, the words, and the voices if one wants them. */
+@Composable
+private fun Stage(vm: AppViewModel, reel: Reel, lines: List<RadioPlay.Line>, text: String, figures: List<Figure>, room: Pair<Room, String>, seed: Int, where: String, hour: Float?, weather: Weather, title: Pair<String, String>, about: String, voice: MutableState<Boolean>?, leave: () -> Unit, close: () -> Unit) {
     LaunchedEffect(reel.over) { if (reel.over) close() }
     val view = androidx.compose.ui.platform.LocalView.current; DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false; Speech.stop() } }
-    var aloud by remember { mutableStateOf(vm.data.settings.autoRead) }
+    val own = remember { mutableStateOf(vm.data.settings.autoRead) }; var aloud by (voice ?: own)
     // Read aloud, a shot lasts as long as its words; when no voice comes, the film goes on by itself.
     LaunchedEffect(reel.at, aloud) { val shot = reel.shot; reel.held = false; if (!aloud || shot.text.isEmpty()) return@LaunchedEffect
-        reel.held = true; Speech.stop(); vm.listen(listOf(RadioPlay.Line(shot.text, lines.firstOrNull { it.role?.name == shot.who && shot.who != null }?.role, m.text)))
+        reel.held = true; Speech.stop(); vm.listen(listOf(RadioPlay.Line(shot.text, lines.firstOrNull { it.role?.name == shot.who && shot.who != null }?.role, text)))
         try { kotlinx.coroutines.withTimeoutOrNull(6_000) { snapshotFlowOf { Speech.speaking } }; kotlinx.coroutines.withTimeoutOrNull(30_000) { snapshotFlowOf { !Speech.speaking } } } finally { reel.held = false } }
     Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null, onClickLabel = tr("Weiter", "Continue")) { reel.next() }) {
-        RoomStreet(room.first, seed ?: Math.floorMod(where.hashCode(), 10_000), room.second, figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = where, hour = nightFor(then.time), sky = skyOf(weatherFor(then.weather)), film = reel)
-        FilmFrame(reel, m.opens?.let { tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1] to actName(it) } ?: ((if (s.messages.firstOrNull { it.role == "assistant" } === m) s.title else "") to where), listOf(where.takeIf { m.opens != null }.orEmpty(), then.time, then.weather).filter { it.isNotBlank() }.joinToString(" · "), { name -> name.callName() }, aloud, { aloud = !aloud; if (!aloud) Speech.stop() }, close)
+        RoomStreet(room.first, seed, room.second, figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = where, hour = hour, sky = skyOf(weather), film = reel)
+        FilmFrame(reel, title, about, { name -> name.callName() }, aloud, { aloud = !aloud; if (!aloud) Speech.stop() }, leave)
     }
 }
 private suspend fun snapshotFlowOf(ok: () -> Boolean) { snapshotFlow(ok).first { it } }

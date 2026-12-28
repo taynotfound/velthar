@@ -255,9 +255,11 @@ internal class Street(val town: Ground) {
     private fun open(e: FloatArray, at: FloatArray, of: Person?): Boolean {
         if (e[1] < 0.3f || town.indoors && (e[1] > town.ceiling - 0.3f || !town.bounds.deflate(0.35f).contains(Offset(e[0], e[2])))) return false
         if (of != null && cast().any { it !== of && hypot(it.x - e[0], it.z - e[2]) < 0.75f && head(it) > e[1] - 0.7f }) return false
-        for (i in 0..12) { val q = i / 14f; val px = e[0] + (at[0] - e[0]) * q; val py = e[1] + (at[1] - e[1]) * q; val pz = e[2] + (at[2] - e[2]) * q
+        fun leaves(px: Float, py: Float, pz: Float, r: Float) = town.crowns.any { py > it[2] * 1.1f && py < it[2] * 5.4f && hypot(it[0] - px, it[1] - pz) < it[2] * 1.75f + r }
+        if (leaves(e[0], e[1], e[2], 0.6f)) return false
+        for (i in 0..12) { val q = i / 14f; if (i > 0 && leaves(e[0] + (at[0] - e[0]) * q, e[1] + (at[1] - e[1]) * q, e[2] + (at[2] - e[2]) * q, 0f)) return false; val px = e[0] + (at[0] - e[0]) * q; val py = e[1] + (at[1] - e[1]) * q; val pz = e[2] + (at[2] - e[2]) * q
             if (town.solids.any { it.h > py - 0.1f && it.holds(px, pz, if (i == 0) 0.35f else 0.08f) } || !town.indoors && i == 0 && town.lamps.any { hypot(it.x - px, it.z - pz) < 0.6f && it.y > py - 0.5f }) return false
-            if (of != null && cast().any { it !== of && hypot(it.x - px, it.z - pz) < 0.34f && head(it) + 0.35f > py }) return false }
+            if (of != null && cast().any { it !== of && hypot(it.x - px, it.z - pz) < 0.34f + 0.36f * (1f - q) * (if (town.indoors) 0.6f else 1f) && head(it) + 0.35f > py }) return false }
         return true }
     /** The camera for a shot: [seen] is whom it shows, null for all. The returned function moves it from 0 to 1. */
     fun shoot(cut: app.velthar.game.Film.Cut, seen: String?, before: String?, side: Int): (Float) -> Cam {
@@ -266,12 +268,12 @@ internal class Street(val town: Ground) {
         val back = if (slim < 0.8f) 1.6f else 1f; val sink = if (slim < 0.8f) 0.3f else 0f
         fun cam(tx: Float, ty: Float, tz: Float, a: Float, r: Float, h: Float, lens: Float, slip: Float = 0f) = Cam(floatArrayOf(tx + sin(a) * r, h, tz + cos(a) * r), floatArrayOf(tx + cos(a) * slip, ty, tz - sin(a) * slip), lens)
         /** The first direction from which one sees something; when all is blocked, closer and closer. */
-        fun find(of: Person?, angles: List<Float>, make: (Float, Float) -> Cam): (Float) -> Cam { for ((k, who) in listOf(1f to of, 0.86f to of, 1f to null, 0.86f to null, 0.7f to null, 0.55f to null)) for (a in angles) { val c = make(a, k); if (open(c.eye, c.at, who)) { val out = if (who == null && of != null) inTheWay(c, of) else emptySet(); return { t -> glide(make(a + (t - 0.5f) * 0.07f * side, k * (1.03f - 0.07f * t)), 0f, out) } } }; return { make(angles[0], 0.5f) } }
+        fun find(of: Person?, angles: List<Float>, make: (Float, Float) -> Cam): (Float) -> Cam { for ((k, who) in listOf(1f to of, 0.86f to of, 1f to null, 0.86f to null, 0.7f to null, 0.55f to null)) for (a in angles) { val c = make(a, k); if (open(c.eye, c.at, who)) { val out = if (who == null && of != null) inTheWay(c, of) else emptySet(); return { t -> glide(make(a + (t - 0.5f) * 0.07f * side, k * (1.03f - 0.07f * t)), 0f, out) } } }; return { t -> make(angles[0], 0.6f).let { c -> glide(c, 0f, if (of != null) inTheWay(c, of) else emptySet()) } } }
         if (p != null && (cut == Film.Cut.FACE || cut == Film.Cut.HALF || cut == Film.Cut.OVER)) { val o = other(p, before); val a = if (o != null) atan2(o.x - p.x, o.z - p.z) else p.yaw; val y = head(p); val s = side * 1f; val lx = p.x + sin(a) * 0.17f; val lz = p.z + cos(a) * 0.17f      // room in the direction they look
             return when (cut) {
                 Film.Cut.OVER -> { val d = if (o != null) hypot(o.x - p.x, o.z - p.z) else 1.6f; find(p, listOf(0.36f, -0.36f, 0.6f, -0.6f, 0.9f).map { a + it * s }) { g, k -> cam(p.x, y - 0.1f - sink, p.z, g, (d + 1.15f * back) * k, y + 0.34f, 0.72f, 0.12f * s) } }
-                Film.Cut.HALF -> find(p, listOf(0.62f, -0.62f, 1f, -1f, 0.25f, 1.5f, -1.5f).map { a + it * s }) { g, k -> cam(lx, y - 0.3f - sink * 0.6f, lz, g, (if (p.pet) 2f else 2.5f) * (0.6f + 0.4f * back) * k, y - 0.25f, 0.78f, 0.1f * s) }
-                else -> find(p, listOf(0.42f, -0.42f, 0.7f, -0.7f, 0.12f, 1f, -1f).map { a + it * s }) { g, k -> cam(lx, y - 0.02f - sink * 0.8f, lz, g, (if (p.pet) 1.5f else 1.72f) * back * k, y + 0.04f, 0.68f, 0.07f * s) } } }
+                Film.Cut.HALF -> find(p, listOf(0.62f, -0.62f, 1f, -1f, 0.25f, 1.5f, -1.5f).map { a + it * s }) { g, k -> cam(lx, y - 0.3f - sink * 0.6f, lz, g, (if (p.pet) 2f else 2.5f) * (0.6f + 0.4f * back) * k, if (p.pet) y + 0.3f else y - 0.25f, 0.78f, 0.1f * s) }
+                else -> find(p, listOf(0.42f, -0.42f, 0.7f, -0.7f, 0.12f, 1f, -1f).map { a + it * s }) { g, k -> cam(lx, y - 0.02f - sink * 0.8f, lz, g, (if (p.pet) 1.5f else 1.72f) * back * k, if (p.pet) y + 0.22f else y + 0.04f, 0.68f, 0.07f * s) } } }
         val turn = facing + PI.toFloat(); val round = listOf(0.95f, -0.95f, 1.4f, -1.4f, 0.6f, -0.6f, 1.9f, -1.9f, 2.4f, -2.4f, 0.2f, 3f).map { turn + it * side }
         if (cut == Film.Cut.PAIR && all.size > 1) { val q = people.filter { it in all }.minByOrNull { hypot(it.x - x, it.z - z) } ?: all[1]; val hx = (x + q.x) / 2; val hz = (z + q.z) / 2; val a = atan2(q.x - x, q.z - z) + 1.5708f * side
             return find(me, if (slim < 0.8f) listOf(a + 0.95f * side, a + PI.toFloat() - 0.95f * side, a - 0.95f * side, a + PI.toFloat() + 0.95f * side) else listOf(a, a + PI.toFloat(), a + 0.4f, a - 0.4f)) { g, k -> cam(hx, 1.02f - sink, hz, g, (if (slim < 0.8f) 4.6f else 3.1f) * k, 1.3f, 0.86f) } }
@@ -310,6 +312,8 @@ internal class Street(val town: Ground) {
         val spot = Offset(x - sin(yaw) * 6f, z - cos(yaw) * 6f); val lit = town.lamps.map { it to hypot(it.x - spot.x, it.z - spot.y) }.sortedBy { it.second }.take(Shaders.LAMPS + 1); val last = lit.getOrNull(Shaders.LAMPS)?.second ?: 60f
         val pos = FloatArray(Shaders.LAMPS * 4); val col = FloatArray(Shaders.LAMPS * 3); val on = ((t - 0.12f) / 0.5f).coerceIn(if (town.indoors) 0.5f + 0.5f * town.gloom else 0f, 1f); val inside = if (town.indoors) (1.75f - 0.65f * t) * (1f - 0.6f * town.gloom) else 1f
         lit.take(Shaders.LAMPS).forEachIndexed { i, (l, d) -> pos[i * 4] = l.x; pos[i * 4 + 1] = l.y; pos[i * 4 + 2] = l.z; pos[i * 4 + 3] = l.reach; val k = on * 2.3f * ((last - d) / 5f).coerceIn(0f, 1f); if (town.indoors) { pos[i * 4 + 3] = l.reach * 1.15f }; val c = if (town.indoors) lerp(l.color, Color.White, 0.3f) else l.color; col[i * 3] = c.red * c.red * k; col[i * 3 + 1] = c.green * c.green * k; col[i * 3 + 2] = c.blue * c.blue * k }   // softer light in a room
+        // A film has a lamp beside the camera, so that a face can be read at night.
+        shot?.let { val i = Shaders.LAMPS - 1; pos[i * 4] = e[0] + cos(yaw) * 0.9f; pos[i * 4 + 1] = e[1] + 0.8f; pos[i * 4 + 2] = e[2] - sin(yaw) * 0.9f; pos[i * 4 + 3] = 9f; val k = on * (if (town.indoors) 0.5f else 1.5f); col[i * 3] = k; col[i * 3 + 1] = 0.86f * k; col[i * 3 + 2] = 0.7f * k }
         val glass = glass(); val sky = if (town.indoors) Climate.CLEAR else climate; val grey = if (town.indoors) 0f else maxOf(sky.grey, town.gloom)
         // Clouds take the sun and the blue and leave a soft light from everywhere; snow throws it back.
         fun dull(c: FloatArray, k: Float, bright: Float): FloatArray { val l = (c[0] * 0.3f + c[1] * 0.59f + c[2] * 0.11f) * bright; return floatArrayOf(c[0] + (l * (if (sky.ash) 1.1f else 0.92f) - c[0]) * k, c[1] + (l - c[1]) * k, c[2] + (l * (if (sky.ash) 0.86f else 1.12f) - c[2]) * k) }

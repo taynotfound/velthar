@@ -1,6 +1,8 @@
 package app.velthar.game
 
 import app.velthar.ai.RadioPlay
+import app.velthar.data.ChatMessage
+import app.velthar.data.Story
 
 /**
  * A page of a story as a short film. Nobody is asked for a script: who speaks is read from the page ([RadioPlay.cast]), and the
@@ -49,5 +51,23 @@ object Film {
         out += Shot(Cut.LEAVE, "", null, null, 3f, 1)
         return out
     }
+    /** The pages a film of the whole story is made of: how it began, every new act, where it was close, and the last. */
+    fun scenes(s: Story, most: Int = 6): List<ChatMessage> {
+        val pages = s.messages.withIndex().filter { (_, m) -> m.role == "assistant" && m.text.length >= 40 }.toList(); if (pages.size <= 3) return pages.map { it.value }
+        val must = pages.filterIndexed { i, p -> i == 0 || i == pages.lastIndex || p.value.opens != null }
+        fun worth(p: IndexedValue<ChatMessage>): Int { val end = s.messages.take(p.index).lastOrNull { it.role != "image" }?.roll?.let(Checks::end)
+            return (when (end) { Checks.End.FUMBLE, Checks.End.TRIUMPH -> 5; null -> 0; else -> 1 }) + (if (p.value.milestone != null) 4 else 0) + (if (p.value.text.any { it == '„' || it == '"' || it == '“' }) 1 else 0) }
+        val more = (pages - must.toSet()).filter { worth(it) > 0 }.sortedByDescending(::worth).take((most - must.size).coerceAtLeast(0))
+        return (must + more).sortedBy { it.index }.map { it.value }
+    }
+    /** One of those pages, in a few seconds: where it is, what happens, and the word that stays. */
+    fun short(lines: List<RadioPlay.Line>, there: List<String>, last: Boolean = false): List<Shot> {
+        val all = of(lines, there, 2.6f); val mid = all.drop(1).dropLast(1); val told = mid.firstOrNull { it.who == null }
+        val said = mid.filter { it.who != null && it.text.length in 8..100 }.maxByOrNull { (if (it.text.any { c -> c == '!' || c == '?' }) 40 else 0) - kotlin.math.abs(it.text.length - 40) }
+        val two = listOfNotNull(told, said).ifEmpty { mid.take(2) }.sortedBy(mid::indexOf)
+        return listOf(all.first()) + two + (if (last) all.last() else all.last().copy(seconds = 1.4f))
+    }
+    /** Who else was in it, for the names at the end. */
+    fun others(s: Story, most: Int = 6) = s.state.npcs.keys.filter { it.isNotBlank() }.sortedByDescending { n -> s.messages.count { it.role == "assistant" && n in it.text } }.take(most)
     private fun words(name: String) = listOf(name) + name.split(' ').filter { it.length > 3 && it[0].isUpperCase() }
 }

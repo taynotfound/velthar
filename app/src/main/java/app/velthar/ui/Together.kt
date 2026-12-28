@@ -744,14 +744,15 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     }
     // Inside the story: laid over the whole screen by whoever shows this room.
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }
-    DisposableEffect(within, onStage) {
-        onStage?.invoke(if (!within) null else { { room?.let { r -> if (r.adventure && msgs.isNotEmpty()) PartyInside(vm, r, msgs.toList(), me, id in vm.mpNarrating, ideas, musing, ::muse, { vm.narrateTogether(r) }, ::send, input.takeIf { failed != null }.orEmpty()) { within = false } } } })
+    var film by remember(id) { mutableStateOf<Multiplayer.Msg?>(null) }; val able = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { app.velthar.ui.street.near3d(c) } }
+    DisposableEffect(within, onStage, film) {
+        onStage?.invoke(if (film != null) ({ val m = film; val r = room; if (m != null && r != null) PartyFilm(vm, r, msgs.toList(), m, me) { film = null } }) else if (!within) null else { { room?.let { r -> if (r.adventure && msgs.isNotEmpty()) PartyInside(vm, r, msgs.toList(), me, id in vm.mpNarrating, ideas, musing, ::muse, { vm.narrateTogether(r) }, ::send, input.takeIf { failed != null }.orEmpty()) { within = false } } } })
         onDispose { onStage?.invoke(null) }
     }
     // Music follows the scene, as when you play alone. It fades when you leave, and nobody goes on reading.
     LaunchedEffect(adventure, msgs.size, vm.data.settings.music) { if (r != null && adventure) vm.scoreScene("room:$id", vm.moodForStory(app.velthar.game.StoryBook.ofRoom(r, msgs))) }
     DisposableEffect(id, adventure) { onDispose { if (adventure) { vm.scoreScene("room:$id", null); vm.stopSpeaking() } } }
-    if (r != null && adventure) remember(r.premise, msgs.size) { placeOf(r.premise, msgs) }?.let { (at, night, sky) -> if (!within) HearScene(vm, at, "velthar", sky, night, r.members.size) }
+    if (r != null && adventure) remember(r.premise, msgs.size) { placeOf(r.premise, msgs) }?.let { (at, night, sky) -> if (!within && film == null) HearScene(vm, at, "velthar", sky, night, r.members.size) }
     // Back after a break: first where you all were. Asked once, when the pages are there.
     var before by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(adventure, msgs.isNotEmpty()) { if (before == null && adventure && msgs.isNotEmpty()) before = app.velthar.game.Recap.due(msgs, me) }
@@ -812,6 +813,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     picked?.takeIf { !reporting }?.let { m ->
         MessageMenu(app.velthar.data.ChatMessage("assistant", m.text), { if (!reporting) picked = null }, onSpeak = { vm.speak(null, m.text, narrator = true, roles = vm.rolesOf(room)) }, onDelete = null, onCopied = {},
             onPaper = app.velthar.game.Finds.read(m.text).second?.let { p -> { sheet = p } },
+            onFilm = r?.takeIf { able && adventure && onStage != null && m.role == "narrator" && m.text.length >= 40 && filmPlace(it, msgs, m)?.let { p -> walkAs(p.first, "velthar") } != null }?.let { { vm.stopSpeaking(); picked = null; film = m } },
             onReport = if (m.from != me) ({ reporting = true }) else null,
             onShare = { val (place, night, weather) = placeOf(r?.premise.orEmpty(), listOf(m)) ?: placeOf(r?.premise.orEmpty(), msgs) ?: Triple(Room.WOODS, 0.35f, Weather.CLEAR)
                 val title = r?.title.orEmpty(); val with = r?.members.orEmpty().joinToString(" · ") { it.name }

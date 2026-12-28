@@ -127,14 +127,15 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce || vm.stepInto == id) }
     val hands = remember(id) { HandsFree() }
     // The first page, a new act and the end arrive as a film, once, while one is here to see it.
-    var film by remember { mutableStateOf<ChatMessage?>(null) }; var pages by remember(id) { mutableIntStateOf(s.messages.size) }
-    LaunchedEffect(s.messages.size, s.ending != null) { val new = s.messages.lastOrNull(); if (s.messages.size > pages && new?.role == "assistant" && vm.data.settings.films && !hands.on && (new.opens != null || s.ending != null || s.messages.count { it.role == "assistant" } == 1)) film = new; pages = s.messages.size }
+    var film by remember { mutableStateOf<ChatMessage?>(null) }; var whole by remember { mutableStateOf(false) }; var closed by remember(id) { mutableStateOf(s.ending != null) }; val able = remember { app.velthar.ui.street.near3d(ctx) }; var pages by remember(id) { mutableIntStateOf(s.messages.size) }
+    LaunchedEffect(s.messages.size, s.ending != null) { val new = s.messages.lastOrNull(); if (s.messages.size > pages && new?.role == "assistant" && vm.data.settings.films && !hands.on && (new.opens != null || s.messages.count { it.role == "assistant" } == 1)) film = new; pages = s.messages.size
+        if (s.ending != null && !closed && able && vm.data.settings.films && !hands.on && s.learn.isBlank()) { vm.stopSpeaking(); film = null; whole = true }; closed = s.ending != null }
     val direct = androidx.compose.runtime.saveable.rememberSaveable(id) { (vm.stepInto == id).also { if (it) vm.stepInto = null } }   // came in from the street and goes back there
     // On a visit the scene plays in the very room you know from walking through the place.
     val trip = remember(s.tags, vm.profile.villages) { s.tags.firstOrNull { it.startsWith(app.velthar.game.Travel.tag("")) }?.let { app.velthar.game.Travel.find(it.removePrefix(app.velthar.game.Travel.tag("")), vm.profile.villages) } }
     val site = remember(trip, s.state.location) { trip?.let { siteNamed(it, s.state.location) } }
     val ground = remember(s.state.location, s.worldId, site) { site?.let { walkAs(roomAt(trip!!, it), trip.id) } ?: walkAs(roomFor(s.state.location, s.worldId), s.worldId) }
-    if (!within) HearScene(vm, remember(s.state.location) { roomFor(s.state.location, s.worldId) }, s.worldId, weatherFor(s.state.weather), nightFor(s.state.time), s.companionIds.size + 1)
+    if (!within && film == null && !whole) HearScene(vm, remember(s.state.location) { roomFor(s.state.location, s.worldId) }, s.worldId, weatherFor(s.state.weather), nightFor(s.state.time), s.companionIds.size + 1)
     // A song the scene just earned plays by itself (once); older ones wait for a tap.
     val newest = s.messages.lastOrNull()?.takeIf { it.song != null && System.currentTimeMillis() - it.time < 60_000 }
     LaunchedEffect(newest?.song) { if (vm.data.settings.autoPlaySongs) vm.song(newest?.song)?.let { app.velthar.ai.SongPlayer.play(it) } }
@@ -233,7 +234,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                     // From the third move on there is something to suspect.
                     if (app.velthar.game.Hunches.may(s) && app.velthar.game.Endings.turns(s) >= 3) item(key = "hunch") { TextButton({ hunch = true }, contentPadding = PaddingValues(horizontal = 10.dp)) { Icon(Icons.Default.Lightbulb, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
                         Text(if (s.hunches.isEmpty()) tr("Hast du einen Verdacht?", "Do you have a hunch?") else tr("Dein Verdacht", "Your hunch") + " (${s.hunches.size})") } }
-                    if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
+                    if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { WatchAll(s) { vm.stopSpeaking(); whole = true }; Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }
             }
         }
@@ -241,7 +242,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     }
     LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
     film?.let { m -> val set = filmable(s, m); if (set == null) film = null else Cutscene(vm, s, m, set, faces, site?.takeIf { m.place == null || m.place.place == s.state.location }?.let { (trip!!.id + it).hashCode() }) { film = null } }
-    if (within && ground != null && film == null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
+    if (whole) FilmOfAll(vm, s, faces) { whole = false }
+    if (within && ground != null && film == null && !whole) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
         StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() },
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}

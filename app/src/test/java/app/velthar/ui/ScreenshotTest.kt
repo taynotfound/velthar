@@ -871,6 +871,12 @@ open class ScreenshotTest {
         val msgs = listOf(m(1, "", "narrator", "Ihr steht vor dem Burgtor. Regen läuft über die Mauer, und oben blinzelt jemand durch die Zinnen.\n\n„Losung!“, ruft es. Es klingt, als hätte er sie selbst vergessen."),
             m(2, "david", "player", app.velthar.game.Checks.line("„Butterbrot!“, rufe ich hinauf.", app.velthar.data.Roll("Bluff", 14, 1, 12))))
         assertEquals("„Butterbrot!“, rufe ich hinauf.", moveOf(msgs[1])); assertEquals(listOf(null, "⏳").toSet(), partyFigures(r, msgs, "tay", null).map { it.badge }.toSet()); assertEquals(2, M.waitingFor(r, msgs).size)
+        val told = m(3, "", "narrator", "Oben raschelt Papier. „Butterbrot, Butterbrot“, murmelt es. „Steht hier nicht!“ „Dann schreib es dazu“, sagt David und verschränkt die Arme.")
+        try { filmAt = 4; street("99f_film_party", 0.6f) { vm -> PartyFilm(vm, r, msgs + told, told, "tay") {} } } finally { filmAt = null }
+    }
+    @Test fun friendsInsideStill() { val r = app.velthar.ai.Multiplayer.Room("r1", "adventure", "Die Zugbrücke", "Eine Burg, die niemanden hineinlässt.", listOf(app.velthar.ai.Multiplayer.Member("tay", "Tay"), app.velthar.ai.Multiplayer.Member("david", "David"), app.velthar.ai.Multiplayer.Member("juna", "Juna")), heroes = mapOf("david" to "David, ein Müller mit großem Mundwerk"))
+        fun m(n: Int, who: String, role: String, t: String) = app.velthar.ai.Multiplayer.Msg(seq = n, from = who, role = role, text = t)
+        val msgs = listOf(m(1, "", "narrator", "Ihr steht vor dem Burgtor. Regen läuft über die Mauer, und oben blinzelt jemand durch die Zinnen.\n\n„Losung!“, ruft es. Es klingt, als hätte er sie selbst vergessen."), m(2, "david", "player", app.velthar.game.Checks.line("„Butterbrot!“, rufe ich hinauf.", app.velthar.data.Roll("Bluff", 14, 1, 12))))
         street("98f_party_inside", 1f) { vm -> PartyInside(vm, r, msgs, "tay", false, listOf("Ich taste am Torpfosten nach einem Riegel.", "Ich halte David den Mund zu."), false, {}, {}, {}) {} } }
     @Test fun aFigureHasTheSkinOfItsPicture() { fun face(c: Long) = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).also { it.eraseColor(c.toInt()) }
         assertEquals(app.velthar.ui.street.Tones.SKINS[0], app.velthar.ui.street.Tones.read(face(0xFFE8BFA0))); assertEquals(app.velthar.ui.street.Tones.SKINS[4], app.velthar.ui.street.Tones.read(face(0xFF5E3B28))); assertEquals(null, app.velthar.ui.street.Tones.read(face(0xFF2A6FB0)))
@@ -969,6 +975,12 @@ open class ScreenshotTest {
     @Test fun filmTitle() = film("99f_film0", 0)
     @Test fun filmFace() = film("99f_film3", 3)
     @Test fun filmLaugh() = film("99f_film5", 5)
+    @Test fun filmNames() = screen("99g_names", { vm -> val s = vm.story("s2")!!; Names(s, "Tay", listOf("Ysolde", "Varek")) {} }) { vm -> closed(vm) }
+    @Test fun theEndComesAsAFilm() { app.velthar.ui.street.streetStandIn = { _, _ -> }; try { val vm = vm(); closed(vm, end = false); compose.mainClock.autoAdvance = false; val s = vm.story("s2")!!.let { it.copy(state = it.state.copy(location = "Brücke von Rabenfurt")) }; vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == "s2") s else it }) }
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { PlayScreen(vm, "s2") {} } } }; fun go(n: Int = 12) = repeat(n) { compose.mainClock.advanceTimeBy(100); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+        go(); compose.onNodeWithText("Überspringen").assertDoesNotExist()
+        vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == "s2") s.copy(ending = app.velthar.data.Ending("Die Gänse schweigen", "Der Nebel hob sich."), ended = true) else it }) }
+        go(); compose.onNodeWithText("Überspringen").performClick(); go(); compose.onNodeWithText("Es spielten").assertExists(); compose.onNodeWithText("Zurück zum Buch").performClick(); go(); compose.onNodeWithText("Es spielten").assertDoesNotExist() } finally { app.velthar.ui.street.streetStandIn = null } }
     @Test fun aNewActComesAsAFilm() { app.velthar.ui.street.streetStandIn = { _, _ -> }; try { val vm = vm(); whispered(vm); compose.mainClock.autoAdvance = false
         compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { PlayScreen(vm, "s4") {} } } }; fun go(n: Int = 12) = repeat(n) { compose.mainClock.advanceTimeBy(100); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
         go(); compose.onNodeWithText("Überspringen").assertDoesNotExist(); val s = vm.story("s4")!!

@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -554,7 +555,7 @@ fun DayHeader(t: Long) {
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
 fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
-                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null) {
+                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null, onFork: (() -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -575,6 +576,8 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
                 leadingContent = { Icon(Icons.Default.VolumeUp, null) })
             if (onListen != null) ListItem({ Text(tr("Ab hier vorlesen", "Read aloud from here")) }, Modifier.clickable { onListen(); onDismiss() },
                 supportingContent = { Text(tr("Wie ein Hörspiel: alles bis zum Ende, jede Figur mit ihrer Stimme.", "Like a radio play: all of it to the end, everybody in their own voice.")) }, leadingContent = { Icon(Icons.Default.Headphones, null) })
+            if (onFork != null) ListItem({ Text(tr("Hier anders entscheiden", "Decide differently here")) }, Modifier.clickable { onFork(); onDismiss() },
+                supportingContent = { Text(tr("Was wäre gewesen, wenn …? Ein eigener Weg zweigt ab, der alte bleibt.", "What if …? Another path branches off, the old one stays.")) }, leadingContent = { Icon(Icons.AutoMirrored.Filled.CallSplit, null) })
             if (onReport != null) ListItem({ Text(tr("Melden oder blockieren", "Report or block")) }, Modifier.clickable { onReport(); onDismiss() }, leadingContent = { Icon(Icons.Default.Flag, null, tint = MaterialTheme.colorScheme.error) })
             if (onDelete != null) ListItem({ Text(if (confirm) tr("Wirklich? Tippen zum Löschen", "Sure? Tap to delete") else tr("Ab hier löschen", "Delete from here")) },
                 Modifier.clickable { if (confirm) { onDelete(); onDismiss() } else confirm = true },

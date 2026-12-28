@@ -25,7 +25,7 @@ object Retell {
 
     fun undone(p: Profile, storyId: String): Profile? { val s = p.stories.firstOrNull { it.id == storyId } ?: return null; if (!mayRetell(s)) return null; val t = s.turn!!
         val bag = if (p.bag == t.bagNow) t.bag else { val got = Items.added(t.bag, t.bagNow); val gone = Items.removed(t.bag, t.bagNow); val left = p.bag.filterNot { b -> got.any { Items.same(it, b) } }; left + gone.filter { g -> left.none { Items.same(it, g) } } }
-        val back = s.copy(messages = s.messages.take(t.at), asides = s.asides.filter { it.at <= t.at }, state = t.state, options = t.options, summary = t.summary, summarizedCount = t.summarized, turn = null, laid = (s.laid + listOfNotNull(t.roll?.let { Laid(t.action, it) })).distinctBy { it.action }.takeLast(8))
+        val back = s.copy(messages = s.messages.take(t.at), asides = s.asides.filter { it.at <= t.at }, marks = s.marks.filter { it.at < t.at }, state = t.state, options = t.options, summary = t.summary, summarizedCount = t.summarized, turn = null, laid = (s.laid + listOfNotNull(t.roll?.let { Laid(t.action, it) })).distinctBy { it.action }.takeLast(8))
         return p.copy(inventory = bag, itemNotes = Items.carryNotes(p.itemNotes, bag), stories = p.stories.map { if (it.id == storyId) back else it },
             skills = p.skills.mapNotNull { k -> val st = t.skills.firstOrNull { it.now == k }; when { st == null -> k; st.was.level == 0 && st.was.xp == 0 -> null; else -> st.was } },
             characters = p.characters.map { ch -> val x = t.people.firstOrNull { it.id == ch.id } ?: return@map ch

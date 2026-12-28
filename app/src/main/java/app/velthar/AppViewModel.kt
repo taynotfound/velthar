@@ -2391,7 +2391,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) else "") + another + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
@@ -2486,7 +2486,7 @@ ${Prompts.contentRules(profile.filters)}
                         )
                     })
                 }
-                story(storyId)?.let { saveStory(it.copy(turn = app.velthar.game.Retell.turn(was, profile, s, action, roll))) }
+                story(storyId)?.let { saveStory(it.copy(turn = app.velthar.game.Retell.turn(was, profile, s, action, roll), marks = app.velthar.game.Paths.marked(s))) }
                 warmed.forEach { celebrate("💬", tr("${it.callName()} schreibt dir jetzt!", "${it.callName()} texts you now!"), Sfx.MILESTONE, big = true) }
                 checkUnlocks(storyId)
                 storyEgg?.let(::foundEgg)
@@ -2577,6 +2577,9 @@ ${Prompts.contentRules(profile.filters)}
         if (!spendMessage()) return null
         val s = app.velthar.game.Beyond.story(c, partner?.takeIf { it.kindOf != Kind.PET }, Life.mapOf(c).id.takeIf { id -> worlds.any { it.id == id } } ?: "velthar", profile.stories.map { it.title }); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
+    /** Another path from page [page] on; the old adventure stays as it is. */
+    fun forkStory(storyId: String, page: Int): String? { val n = story(storyId)?.let { app.velthar.game.Paths.fork(it, page, profile.stories) } ?: return null
+        stopSpeaking(); createStory(n); sfx(Sfx.PAGE); if (n.options.isEmpty()) suggestOptions(n.id); return n.id }
     fun startSequel(storyId: String): String? { val s = story(storyId)?.takeIf { it.ending != null } ?: return null; val n = app.velthar.game.Endings.sequel(s).let { it.copy(tags = it.tags - GROUP_TAG) }
         profile.stories.firstOrNull { it.title == n.title && it.worldId == n.worldId }?.let { return it.id }
         createStory(n); storyAction(n.id, storyStart(n), charge = false); return n.id }

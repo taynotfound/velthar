@@ -312,7 +312,16 @@ data class Story(
     val turn: Turn? = null,                            // what the last turn changed, so it can be taken back (game/Retell.kt)
     val asides: List<Aside> = emptyList(),             // quiet words with a companion between two turns (game/Asides.kt)
     val laid: List<Laid> = emptyList(),                // throws of moves that were taken back: the same move gets the same throw
+    val marks: List<Mark> = emptyList(),               // how things stood on earlier pages, so that another path can branch off there (game/Paths.kt)
+    val from: Branch? = null,                          // this is another path of an adventure
 )
+
+/** How a story stood when it was [at] messages long. */
+@Serializable
+data class Mark(val at: Int = 0, val state: GameState = GameState(), val options: List<String> = emptyList(), val summary: String = "", val summarized: Int = 0)
+/** Path number [n] of the tale that began with story [root]; it left story [story] after [at] messages, where the player [was] doing something else. */
+@Serializable
+data class Branch(val root: String = "", val story: String = "", val at: Int = 0, val n: Int = 2, val was: String = "", val time: Long = 0)
 
 /** Whispered with companion [who] when the story was [at] messages long: what you said, and what they said back. */
 @Serializable

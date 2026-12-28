@@ -32,12 +32,12 @@ import app.velthar.data.*
 
 /** What you would have written down on the way: where you are, how far the story is, what is still open, who stands how to you. */
 @Composable
-internal fun JournalSheet(vm: AppViewModel, s: Story, onDismiss: () -> Unit, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onAside: ((String) -> Unit)? = null, onPage: ((Int) -> Unit)? = null, onBag: () -> Unit) =
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) { StoryJournal(vm, s, talk, onFollow, onAside, onPage, onBag) }
+internal fun JournalSheet(vm: AppViewModel, s: Story, onDismiss: () -> Unit, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onAside: ((String) -> Unit)? = null, onPage: ((Int) -> Unit)? = null, onPath: (String) -> Unit = {}, onBag: () -> Unit) =
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) { StoryJournal(vm, s, talk, onFollow, onAside, onPage, onPath, onBag) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onAside: ((String) -> Unit)? = null, onPage: ((Int) -> Unit)? = null, onBag: () -> Unit) {
+internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, onFollow: ((String) -> Unit)? = null, onAside: ((String) -> Unit)? = null, onPage: ((Int) -> Unit)? = null, onPath: (String) -> Unit = {}, onBag: () -> Unit) {
     val st = s.state; val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
     val v = remember(st.location, st.time, st.weather) { viewOf(s) }; val with = s.companionIds.mapNotNull { vm.character(it) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -60,6 +60,8 @@ internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, on
             }
             if (remember(s.messages) { app.velthar.game.Journey.of(s).stops.size } > 1) Part(tr("Euer Weg", "Your way so far")) { JourneyMap(s, onPage = onPage)
                 if (onPage != null) Text(tr("Tippe einen Ort an, um dort nachzulesen.", "Tap a place to read what happened there."), style = type.bodySmall, color = cs.onSurfaceVariant) }
+            val paths = remember(vm.profile.stories) { app.velthar.game.Paths.of(s, vm.profile.stories) }
+            if (paths.size > 1) Part(tr("Wege dieser Geschichte", "Paths of this tale")) { paths.forEachIndexed { i, q -> PathRow(q, i + 1, q.id == s.id) { onPath(q.id) } } }
             val open = (st.quests + st.threads).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             if (open.isNotEmpty()) Part(tr("Noch offen", "Still open")) { open.forEach { t ->
                 if (onFollow == null) Line("✦", t)

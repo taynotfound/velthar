@@ -103,6 +103,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     var showBag by remember { mutableStateOf(false) }; var follow by remember { mutableStateOf<String?>(null) }
     var aside by remember { mutableStateOf<String?>(null) }   // whom you take aside; "" = whoever is first
     val asides = remember(s.asides, s.messages) { s.asides.groupBy { s.messages.getOrNull(it.at - 1) } }
+    var fork by remember { mutableStateOf<Int?>(null) }; val roads = remember(s.ending, s.messages) { if (s.ending == null) emptyList() else app.velthar.game.Paths.crossroads(s) }   // where it could have gone otherwise
     var held by remember { mutableStateOf<ChatMessage?>(null) }   // a page under the finger
     val clipboard = LocalClipboardManager.current
     val ctx = androidx.compose.ui.platform.LocalContext.current; val book = { f: java.io.File -> BookPrint.share(ctx, f) }
@@ -209,7 +210,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                     items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
-                    if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
+                    if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }
             }
         }
@@ -229,14 +230,16 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         if (s.ending != null) false else if (pick == null && !vm.profile.filters.freeText) { vm.celebrate("🎙️", tr("Sag die Nummer der Möglichkeit, zum Beispiel „zwei“.", "Say the number of a move, for example “two”.")); false }
         else { vm.storyAction(id, pick?.second ?: said, check = pick?.first?.takeIf { vm.data.settings.dice }); vm.story(id)?.messages?.size != before } }
     ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
-    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null) }
+    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null,
+        onFork = s.messages.indexOfFirst { it === m }.takeIf { app.velthar.game.Paths.may(s, it) }?.let { i -> { fork = i } }) }
+    fork?.let { i -> ForkDialog(s, i, { fork = null }) { fork = null; vm.forkStory(id, i)?.let(open) } }
     ShareWhenDone(vm)
     if (casting) CastSheet(vm, s, !vm.isWaiting("story:$id"), { casting = false }) { t, check -> casting = false; vm.storyAction(id, t, check = check) }
     aside?.let { who -> AsideSheet(vm, s, who) { aside = null } }
     if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },
         onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null,
         onAside = if (app.velthar.game.Asides.may(s, vm.profile) && !vm.isWaiting("story:$id")) ({ showState = false; aside = it }) else null,
-        onPage = { i -> showState = false; s.messages.getOrNull(i)?.let { m -> visible.indexOfFirst { it === m }.takeIf { it >= 0 }?.let { k -> turning.launch { listState.animateScrollToItem(k) } } } }) { showState = false; showBag = true }
+        onPath = { showState = false; open(it) }, onPage = { i -> showState = false; s.messages.getOrNull(i)?.let { m -> visible.indexOfFirst { it === m }.takeIf { it >= 0 }?.let { k -> turning.launch { listState.animateScrollToItem(k) } } } }) { showState = false; showBag = true }
     if (showBag) {
         val comps = s.companionIds.mapNotNull { vm.character(it) }
         InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes)) +

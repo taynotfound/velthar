@@ -1482,6 +1482,7 @@ ${Prompts.contentRules(profile.filters)}
         val undo = removed.sumOf { it.affection }
         removed.mapNotNull { it.photo }.forEach(::forgetPhoto)
         saveChat(chat.copy(messages = chat.messages.take(index), ideas = emptyList(), summarizedCount = chat.summarizedCount.coerceAtMost(index)))
+        if (removed.any { it.role == "assistant" }) unsent(charId)
         fun gone(have: List<app.velthar.data.Promise>, role: String) = removed.filter { it.role == role }.fold(have) { h, m -> app.velthar.game.Promises.unsaid(h, m.text) }   // a word goes with the message it was given in
         // What changed hands in these replies goes back to where it was, the last one first.
         val back = removed.asReversed(); val mine = back.any { it.meGained.isNotEmpty() || it.meLost.isNotEmpty() }; val theirs = back.any { it.gained.isNotEmpty() || it.lost.isNotEmpty() }
@@ -2046,7 +2047,9 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(playerFacts = c.playerFacts.filterNot { it.equals(fact, true) }) else c.copy(bonds = c.bonds.map { b -> if (b.id == charId) b.copy(heard = b.heard.filterNot { it.contains(fact, true) }) else b }) }) } }
 
     /** A reply still on its way is called off first: it would bring the whole old chat back with it. */
-    fun clearChat(charId: String) { cancelFor(charId); chatFor(charId).messages.mapNotNull { it.photo }.forEach(::forgetPhoto); saveChat(PrivateChat(charId)) }
+    fun clearChat(charId: String) { cancelFor(charId); chatFor(charId).messages.mapNotNull { it.photo }.forEach(::forgetPhoto); saveChat(PrivateChat(charId)); unsent(charId) }
+    /** What they were about to write belongs to words that are gone. */
+    private fun unsent(charId: String) { Notify.takeTold(getApplication(), charId); updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId && it.nextNudge.isNotEmpty()) it.copy(nextNudge = "") else it }) } }
 
     /**
      * "Neu anfangen": as if you'd just met. Chat, summary, affection (back to where your shared history starts it),
@@ -2066,7 +2069,7 @@ ${Prompts.contentRules(profile.filters)}
             itemNotes = p.itemNotes - gifts,
             characters = p.characters.map { ch ->
                 if (ch.id == charId) ch.copy(
-                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), promises = emptyList(), vows = emptyList(), shared = emptyList(), lifeLog = emptyList(), nextNudge = "",
+                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), promises = emptyList(), vows = emptyList(), shared = emptyList(), lifeLog = emptyList(), nextNudge = "", scene = "",
                     milestones = ch.milestones.filter { c.metIn != null && it.startsWith(tr("Kennengelernt", "Met in")) },
                     inventory = if (resetBag) null else ch.inventory, itemNotes = if (resetBag) emptyMap() else ch.itemNotes,
                 ) else ch.copy(lifeLog = ch.lifeLog.filterNot { it.by.equals(first, true) })
@@ -2089,7 +2092,7 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { p -> p.copy(
             stories = p.stories.map { if (it.id == storyId) Story(id = it.id, title = it.title, worldId = it.worldId, genre = it.genre,
                 companionIds = it.companionIds.filterNot { c -> c in metHere }, villageId = it.villageId, hook = it.hook,
-                userCreated = it.userCreated, templateId = it.templateId, tags = it.tags, ended = it.ended) else it },
+                userCreated = it.userCreated, templateId = it.templateId, tags = it.tags, learn = it.learn, ended = it.ended) else it },
             chats = p.chats.filterNot { it.characterId in metHere },
             unlocks = p.unlocks - p.characters.filter { it.id in metHere }.mapNotNull { it.fromTemplate?.let(Templates::unlockKey) }.toSet(),
             characters = p.characters.filterNot { it.id in metHere }.map { ch ->
@@ -2098,7 +2101,7 @@ ${Prompts.contentRules(profile.filters)}
                 fun mine(k: String) = k.equals(ch.name, true) || k.equals(short, true)
                 val bond = s.messages.sumOf { m -> m.bond.entries.filter { mine(it.key) }.sumOf { it.value } }
                 val gone = storyMilestones.filter { mine(it.substringBefore(':').trim()) }.map { it.substringAfter(':').trim() }
-                ch.copy(affection = (ch.affection - bond).coerceIn(-100, 100), milestones = ch.milestones.filterNot { m -> gone.any { it.equals(m, true) } })
+                ch.copy(affection = (ch.affection - bond).coerceIn(-100, 100), scene = leaves(ch, s.title), milestones = ch.milestones.filterNot { m -> m.endsWith("(${s.title})") || gone.any { it.equals(m, true) } })
             },
         ) }
         if (!quiet) celebrate("📖", tr("»${s.title}« beginnt von vorn", "\"${s.title}\" starts over"))
@@ -2431,7 +2434,9 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- stories
     fun createStory(s: Story) = updateProfile { it.copy(stories = it.stories + s) }
     fun story(id: String) = profile.stories.firstOrNull { it.id == id }
-    fun deleteStory(id: String) { cancelFor("story:$id"); dropDrafts(setOf(id)); updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }) } }
+    fun deleteStory(id: String) { val title = story(id)?.title; cancelFor("story:$id"); dropDrafts(setOf(id)); updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }, characters = if (title == null) it.characters else it.characters.map { c -> c.copy(scene = leaves(c, title)) }) } }
+    /** Nobody stands about in an adventure that is gone. */
+    private fun leaves(c: Character, title: String) = if (c.scene.startsWith("in »$title«")) "" else c.scene
     private fun saveStory(s: Story) = updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == s.id) s else it }) }
 
     /**
@@ -2578,7 +2583,7 @@ ${Prompts.contentRules(profile.filters)}
                         if (ch.id !in s.companionIds) return@map ch
                         // Model keys are names; accept "Pim" for "Pim" and "Ysolde" for "Ysolde Rabenhain".
                         fun <T> Map<String, T>.forChar() = entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
-                        val ms = parsed.storyMilestones.forChar()?.takeIf { m -> ch.milestones.none { it.equals(m, true) } }
+                        val ms = parsed.storyMilestones.forChar()?.takeIf { m -> ch.milestones.none { it.equals(m, true) || it.equals("$m (${s.title})", true) } }
                         val aff = (ch.affection + (parsed.bond.forChar() ?: 0)).coerceIn(-100, 100)
                         // Met in a story: they start texting you once you've grown close enough out there.
                         val opens = ch.dmLocked && aff >= DM_UNLOCK_AFFECTION

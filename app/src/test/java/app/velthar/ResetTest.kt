@@ -51,9 +51,9 @@ class ResetTest {
         val s = Story(title = "Test", companionIds = listOf(y.id), messages = listOf(
             ChatMessage("user", "Ich helfe ihr."),
             ChatMessage("assistant", "Sie lächelt.", bond = mapOf(y.name.substringBefore(' ') to 3), milestone = "${y.name.substringBefore(' ')}: Gerettet"),
-        ), state = GameState(location = "Turm", gold = 99, quests = listOf("Q")), summary = "alt")
+        ), state = GameState(location = "Turm", gold = 99, quests = listOf("Q")), summary = "alt", learn = "it")
         vm.createStory(s)
-        vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == y.id) it.copy(affection = it.affection + 3, milestones = listOf("Gerettet", "Anderes")) else it }) }
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == y.id) it.copy(affection = it.affection + 3, milestones = listOf("Gerettet", "Anderes", "Erster Streit (Test)"), scene = "in »Test« · Turm") else it }) }
         vm.restartStory(s.id)
         val r = vm.story(s.id)!!
         assertTrue(r.messages.isEmpty() || r.messages.all { it.role != "assistant" })   // the first scene may already be on its way
@@ -61,5 +61,7 @@ class ResetTest {
         assertEquals("Test", r.title); assertEquals(listOf(y.id), r.companionIds)
         assertEquals(y.affection, vm.character(y.id)!!.affection)
         assertEquals(listOf("Anderes"), vm.character(y.id)!!.milestones)
+        assertEquals("the people there still speak their language", "it", r.learn); assertEquals("", vm.character(y.id)!!.scene)
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == y.id) it.copy(scene = "in »Test« · Turm") else it }) }; vm.deleteStory(s.id); assertEquals("", vm.character(y.id)!!.scene)
     }
 }

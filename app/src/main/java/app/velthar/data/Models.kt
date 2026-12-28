@@ -346,6 +346,12 @@ data class World(
 @Serializable
 data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, val need: Int = 12)
 
+/** A spell you can cast: [id] in game/Spells.kt, [by] = the name of whoever taught it. */
+@Serializable
+data class KnownSpell(val id: String = "", val by: String = "", val time: Long = 0)
+@Serializable
+data class Practice(val charId: String = "", val spell: String = "", val at: Long = 0)
+
 @Serializable
 data class SkillProgress(val skill: String, val world: String, val level: Int = 0, val xp: Int = 0)
 
@@ -429,6 +435,8 @@ data class Profile(
     val itemImages: Map<String, String> = emptyMap(),  // item base name (lowercase) -> painted picture file
     val awayNews: String = "",               // "while you were away" card on the home screen (offline adventures)
     val built: List<Built> = emptyList(),    // what the player has built in their own town, oldest first (game/Town.kt, Build)
+    val spells: List<KnownSpell> = emptyList(),   // small magic learned from companions (game/Spells.kt)
+    val practice: Practice? = null,          // the spell somebody is teaching you right now
     val lesson: Lesson? = null,              // the live lesson running in a companion's chat (game/Lessons.kt)
     val vocab: List<Vocab> = emptyList(),    // words and terms learned in live lessons and language adventures, oldest first
     val learnDay: Long = 0,                  // the last day something was learned

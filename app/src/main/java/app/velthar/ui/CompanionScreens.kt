@@ -202,6 +202,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
     Box(Modifier.fillMaxSize()) {
     ChatBackdrop(c, sharp = hideChat)
+    var spells by remember { mutableStateOf(false) }; if (spells) LearnSpellSheet(vm, c) { spells = false }
     Scaffolded(shortName(c), back, actions = {
         if (c.canDm) IconButton({ calling = true }, enabled = !vm.isWaiting(id)) { Icon(Icons.Default.Videocam, tr("Anrufen", "Call")) }
         IconButton({ showBag = true }) {
@@ -218,6 +219,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     DropdownMenuItem({ Column { Text(tr("Zusammen aufbrechen", "Set out together")); Text(if (may) tr("Aus eurem Gespräch wird ein Abenteuer · 1 Nachricht", "Your talk becomes an adventure · 1 message") else tr("Redet erst ein bisschen miteinander", "Talk a little first"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                         { menu = false; vm.startVenture(id) }, enabled = may && !vm.isWaiting(id) && !vm.isWaiting(app.velthar.game.Venture.key(id)), leadingIcon = { Icon(Icons.Default.Explore, null) }) }
                 if (c.canDm) DropdownMenuItem({ Column { Text(tr("Freihändig reden", "Talk hands-free")); Text(tr("Sprechen, Antwort hören, weitersprechen", "Speak, hear the answer, speak again"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; hands.listen() }, enabled = !vm.isWaiting(id), leadingIcon = { Icon(Icons.Default.Headphones, null) })
+                if (c.canDm && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Column { Text(tr("Zauber lernen", "Learn magic")); Text(tr("${shortName(c)} zeigt dir einen Spruch für deine Abenteuer", "${shortName(c)} shows you a spell for your adventures"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; spells = true }, leadingIcon = { Icon(Icons.Default.AutoFixHigh, null) })
                 DropdownMenuItem({ Text(tr("🟡 Gelb – langsamer", "🟡 Yellow – slow down")) }, { menu = false; vm.sendToCompanion(id, "🟡") })
                 DropdownMenuItem({ Text(tr("🔴 Rot – sofort stopp", "🔴 Red – stop now")) }, { menu = false; vm.sendToCompanion(id, "🔴") })
                 DropdownMenuItem({ Text(tr("Bearbeiten", "Edit")) }, { menu = false; go(Screen.EditCharacter(id)) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
@@ -265,6 +267,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     TextButton({ vm.endLesson() }) { Text(tr("Beenden", "End")) }
                 }
             }
+            PracticeBar(vm, c, chat)
             LifeBookBar(vm, id) { go(Screen.LifeBook) }
             VentureBar(vm, c, chat, calm = input.isBlank() && photo == null) { go(Screen.Play(it)) }
             TrainingAsk(vm, id) { go(Screen.Training) }

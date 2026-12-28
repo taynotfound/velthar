@@ -1863,12 +1863,13 @@ ${Prompts.contentRules(profile.filters)}
                 // A talk among companions the player listened in on: who said what, so nobody mistakes the player for one of them.
                 val overheard = app.velthar.ai.Overheard.note(c, history, profile.talks, lifeMates, Prompts.nameOf(profile, playerCharacter))
                 val names = lifeMates.map { it.name }
+                val spell = profile.practice?.takeIf { it.charId == charId }?.let { app.velthar.game.Spells.of(it.spell) }; val got = spell?.takeIf { nudge == null && app.velthar.game.Spells.says(userText, it) }
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
                 // plus a note when the message claims things that aren't there.
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
@@ -1945,6 +1946,7 @@ ${Prompts.contentRules(profile.filters)}
                     )
                 }
                 profile.lesson?.takeIf { it.charId == charId }?.let { bookWords(it.topic, parsed.words, userText) }
+                if (got != null) { updateProfile { app.velthar.game.Spells.learned(it, got, c) }; keepMemory("spell:${got.id}", got.emoji, got.name, app.velthar.stickers.Mood.COOL, c) }
                 // Feedback: one sound per reply, the most meaningful one wins.
                 val stageUp = Prompts.stageOf(newAffection) > Prompts.stageOf(oldAffection)
                 val stageDown = Prompts.stageOf(newAffection) < Prompts.stageOf(oldAffection)
@@ -1952,6 +1954,7 @@ ${Prompts.contentRules(profile.filters)}
                 when {
                     secret -> sfx(Sfx.SECRET)
                     stageUp -> celebrate(Prompts.stageEmoji(newAffection), tr("$first und du: ", "$first and you: ") + Prompts.stageName(newAffection, profile.filters.romance), Sfx.MILESTONE, big = true)
+                    got != null -> celebrate(got.emoji, tr("Gelernt: ${got.name}", "Learned: ${got.name}"), Sfx.LEVEL_UP, big = true)
                     milestone != null -> sfx(Sfx.MILESTONE)
                     gained.isNotEmpty() || meGained.isNotEmpty() -> sfx(Sfx.ITEM)
                     stageDown || parsed.affectionDelta <= -2 -> sfx(Sfx.COOLER)
@@ -2352,7 +2355,9 @@ ${Prompts.contentRules(profile.filters)}
         if (isWaiting("story:$storyId") || story(storyId)?.let { it.ending == null } != true || (charge && !isSafety(action) && !spendMessage())) return
         story(storyId)?.takeIf { it.learn.isNotBlank() }?.let { usedInTalk(it.learn, action, it.messages.lastOrNull { m -> m.role == "assistant" }) }
         val s = story(storyId) ?: return
-        val roll = thrown ?: check?.let { ch -> s.laid.firstOrNull { it.action == action && it.roll.skill == ch.skill }?.roll ?: app.velthar.game.Checks.roll(ch, profile.skills) }
+        // The words of a learned spell are magic however they are said: written, dictated or picked from the book.
+        val takes = check ?: app.velthar.game.Spells.castIn(action, profile)?.takeIf { data.settings.dice && s.learn.isBlank() && !action.startsWith("(") }?.let { app.velthar.game.Spells.check(it, s.messages) }
+        val roll = thrown ?: takes?.let { ch -> s.laid.firstOrNull { it.action == action && it.roll.skill == ch.skill }?.roll ?: app.velthar.game.Checks.roll(ch, profile.skills) }
         val history = s.messages + ChatMessage("user", action, roll = roll)
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.
@@ -2385,7 +2390,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + another + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) else "") + another + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
@@ -2779,6 +2784,14 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** [charId] teaches [topic] in their chat from now on; if the chat is running, they open the lesson themselves. */
+    /** Somebody shows you a spell (game/Spells.kt): they begin in the chat, and it is yours once you have said the words. */
+    fun learnSpell(charId: String, id: String) {
+        val c = character(charId) ?: return; val s = app.velthar.game.Spells.of(id) ?: return
+        if (!c.canDm || isWaiting(charId) || c.affection < s.needs || app.velthar.game.Spells.taughtBy(c).none { it.id == id } || !spendMessage()) return
+        updateProfile { it.copy(practice = app.velthar.data.Practice(charId, id, System.currentTimeMillis())) }
+        replyAsCompanion(c, chatFor(charId).messages, "", nudge = ChatMessage("user", "(Der Spieler möchte von dir den Zauber »${s.name}« lernen. Geh in eurer Szene darauf ein und zeig ihn ihm.)"))
+    }
+    fun stopPractice() = updateProfile { it.copy(practice = null) }
     fun startLesson(charId: String, topic: String, tone: String) {
         val c = character(charId) ?: return
         val t = topic.trim().take(40).ifBlank { return }

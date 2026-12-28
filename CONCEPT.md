@@ -371,8 +371,8 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 
 | Idee | Status | Kommentar |
 |---|---|---|
-| Videocalls / Audiocalls mit Charakteren (gegen Münzen pro Minute) | 💡 | Stimmen + Spracheingabe gibt es schon; Video fehlt |
-| Wecker mit Partner-Video, „rangehen“ gegen Münzen | 💡 | Baut auf Videocalls auf |
+| Videocalls / Audiocalls mit Charakteren (gegen Münzen pro Minute) | ✅ | `ui/Call.kt`: Figur in 3D an dem Ort, wo sie gerade ist; kostet normale Nachrichten, keine Münzen |
+| Wecker mit Partner-Video, „rangehen“ gegen Münzen | ✅ | Der Wecker klingelt als Anruf; Rangehen kostet keine Münzen |
 | Videosequenzen pro Charakter kaufen | 💡 | wie oben |
 | Bild für Begleiter hochladen (mit Prüfung) | 💡 | Prüfung auf reale Personen/Minderjährige nötig |
 | Rezepte/PDFs/Bücher hochladen, im Multiplayer verleihen, mit Erinnerung verknüpft | 💡 | PDFs als Weltbibel teilweise über Welten-Tab |
@@ -381,8 +381,8 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 | Tote Charaktere wählbar für Wiederbelebungs-Szenarien | 🟡 | Flag „verstorben“ existiert |
 | „Akademie“-Reiz (viele Figuren, Rollenwahl, moralisch grau) ohne Schule | ✅ | Carmesin |
 | Charakter stirbt in Story → Erinnerungen bleiben, Story geht weiter | 🟡 | Regel im Erzähler, kein eigenes System |
-| Jede Woche ein neuer Charakter ploppt auf | 💡 | einfach umsetzbar |
-| Zaubersprüche lernen | 💡 | „in Ruhe drüber reden“ |
+| Jede Woche ein neuer Charakter ploppt auf | ✅ | 13 Gäste in deiner Stadt (`data/Guests.kt`) |
+| Zaubersprüche lernen | ✅ | 14 Sprüche (`game/Spells.kt`): Begleiter bringen sie im Chat bei, im Abenteuer werden sie gesprochen und gewürfelt |
 | Story-Modus: Team erweitern durch Verführung („Harem“) | 💡 | nur einvernehmlich, Fade-to-black |
 | Personalisiertes Maskottchen (Anstandsdame) | ✅ | Pip |
 | Zweites Maskottchen, das verführt und alte Chats nutzt | ⛔ | manipulativ |
@@ -481,8 +481,7 @@ Aus Davids Nachrichten (aus Tippfehlern entziffert; bei „Ein einzelner Charakt
    - Missverständnisse wie bei euch passieren auch Nutzern: lieber nachfragen („Meintest du …?“) als sofort bestrafen.
 2. **Alter:** FSK 18 + Store-Einstufung + Alterssperre in der App; Ausweis nur bei expliziten Inhalten (nicht geplant). Anwalt.
 3. **Monetarisierung:** Münzen dauerhaft vs. Boosts? Werbung ja/nein?
-4. **Zaubersprüche, Multiplayer, Videocalls:** Reihenfolge?
-5. **Store-Strategie:** nur Play Store, oder zusätzlich direkte APK?
+4. **Store-Strategie:** nur Play Store, oder zusätzlich direkte APK?
 
 ---
 

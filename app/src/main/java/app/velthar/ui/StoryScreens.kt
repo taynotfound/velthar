@@ -132,6 +132,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val place = remember { vm.jump?.takeIf { it.first == id }?.second?.let { s.messages.getOrNull(it) }.also { vm.jump = null } }; var arrived by remember { mutableStateOf(place == null) }
     LaunchedEffect(visible.size, s.ending != null) { if (!arrived) { listState.scrollToItem(visible.indexOf(place).coerceAtLeast(0)); arrived = true } else if (visible.isNotEmpty()) listState.animateScrollToItem(if (s.ending != null) visible.size else visible.lastIndex) }
 
+    var casting by remember { mutableStateOf(false) }
     var showRestart by remember { mutableStateOf(false) }
     if (showRestart) RestartStoryDialog(vm, id) { showRestart = false }
     // On a visit the people of the place keep the faces they have in the street.
@@ -182,7 +183,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
             if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
             if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
-            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }) { it, check ->
+            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }) { it, check ->
                 // Not taken (no messages left today): what you wrote stays where it is.
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
             }
@@ -228,6 +229,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
     held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null) }
     ShareWhenDone(vm)
+    if (casting) CastSheet(vm, s, !vm.isWaiting("story:$id"), { casting = false }) { t, check -> casting = false; vm.storyAction(id, t, check = check) }
     aside?.let { who -> AsideSheet(vm, s, who) { aside = null } }
     if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },
         onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null,
@@ -276,7 +278,7 @@ private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = F
  * While writing, the cards fold away so the keyboard has room.
  */
 @Composable
-fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onAside: (() -> Unit)? = null, kept: String = "", onKeep: (String) -> Unit = {}, act: (String, Checks.Check?) -> Boolean) {
+fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onAside: (() -> Unit)? = null, onCast: (() -> Unit)? = null, kept: String = "", onKeep: (String) -> Unit = {}, act: (String, Checks.Check?) -> Boolean) {
     var writing by remember { mutableStateOf(kept.isNotBlank()) }
     var input by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(kept, androidx.compose.ui.text.TextRange(kept.length))) }; LaunchedEffect(input.text) { onKeep(input.text) }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
     // Something picked up elsewhere (an open thread in the journal) lands here as a draft, behind what is already written.
@@ -314,6 +316,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                 if (onAside != null) OutlinedButton(onAside, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
                     Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite nehmen", "Take aside"), maxLines = 1)
                 }
+                if (onCast != null) FilledTonalIconButton(onCast, enabled = enabled) { Icon(Icons.Default.AutoFixHigh, tr("Zauberbuch", "Spell book"), Modifier.size(20.dp)) }
             }
         } else {
             drafted?.let { Odds(it, skills.orEmpty(), Modifier.padding(start = 52.dp, bottom = 4.dp)) }

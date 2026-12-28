@@ -2841,6 +2841,22 @@ ${Prompts.contentRules(profile.filters)}
         celebrate(if (won) "🏆" else "🐺", (if (won) tr("Gewonnen!", "You won!") else tr("Verloren, aber was für eine Runde.", "Lost, but what a round.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = true)
         if (won) keepMemory("wolf:${g.seed}", "🐺", tr("Werwolf gewonnen", "Won at Werewolf"), app.velthar.stickers.Mood.PARTY) }
 
+    // ---------------------------------------------------------------- Mäxchen (game/Liars.kt)
+    val dice: DiceGame? get() = profile.dice
+    /** Those who feel like it sit down; if fewer than two do, somebody from the next table joins in. */
+    fun startDice(ids: List<String>, seed: Long = System.currentTimeMillis()) { val r = kotlin.random.Random(seed); val l = app.velthar.game.Liars; val asked = ids.mapNotNull(::character).take(l.MOST)
+        val (yes, no) = asked.partition { app.velthar.game.Werewolf.wants(it, Life.at(it).asleep, profile.partner == it.id, r) }; val names = asked.map { shortName(it) }.toMutableSet()
+        val more = app.velthar.data.Guests.ALL.filter { g -> profile.characters.none { it.fromTemplate == g.t.id } }.shuffled(r).filter { names.add(it.t.name.callName()) }.take((2 - yes.size).coerceAtLeast(0))
+        val seats = listOf(DiceSeat(l.ME, playerCharacter?.name?.callName() ?: profile.name.ifBlank { tr("Du", "You") })) + (yes.map { DiceSeat(it.id, shortName(it)) } + more.map { DiceSeat("guest:${it.t.id}", it.t.name.callName()) }).shuffled(r)
+        sfx(Sfx.DICE); updateProfile { it.copy(dice = l.start(seats, seed).copy(refused = no.map { c -> shortName(c) })) } }
+    fun playDice(change: (DiceGame) -> DiceGame) { val was = profile.dice ?: return; val now = change(was); if (now == was) return
+        if (now.phase == DicePhase.SAY || was.phase == DicePhase.ROLL) sfx(Sfx.DICE) else if (now.phase == DicePhase.SHOWN) sfx(if (now.loser == app.velthar.game.Liars.ME) Sfx.COOLER else Sfx.CHOICE)
+        updateProfile { it.copy(dice = now) }; if (now.phase == DicePhase.OVER && was.phase != DicePhase.OVER) dicePaid(now) }
+    fun quitDice() = updateProfile { it.copy(dice = null) }
+    private fun dicePaid(g: DiceGame) { val l = app.velthar.game.Liars; val won = g.winner == l.ME; val coins = if (profile.diceDay == today()) 0 else if (won) l.WINNER else l.COINS; val there = g.seats.map { it.id }.toSet(); val told = l.memory(g)
+        updateProfile { p -> gainXp(p, if (won) 8 else 4).let { q -> q.copy(coins = q.coins + coins, diceWon = q.diceWon + if (won) 1 else 0, diceDay = today(), characters = q.characters.map { c -> if (c.id !in there) c else c.copy(affection = (c.affection + 1).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
+        celebrate("🎲", (if (won) tr("Du hast alle ausgeblufft!", "You out-bluffed everybody!") else tr("${g.seats.first { it.id == g.winner }.name} gewinnt.", "${g.seats.first { it.id == g.winner }.name} wins.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
+
     // ---------------------------------------------------------------- books lent to companions (game/Reading.kt)
     /** The file of a book is being read in. */
     var opening by mutableStateOf(false); private set

@@ -539,7 +539,7 @@ internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: (
     // An inn plays its own tune.
     if (room == Room.TAVERN) DisposableEffect(vm.data.settings.music) { vm.scoreScene("menu", app.velthar.ai.Mood.TAVERN); onDispose { vm.scoreScene("menu", vm.menuMood()) } }
     Box(Modifier.fillMaxSize()) {
-        app.velthar.ui.street.RoomStreet(room, seed, world, if (talk != null) figures.talking(vm, talk) else figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure, feast, title)
+        app.velthar.ui.street.RoomStreet(room, seed, world, if (talk != null) figures.talking(vm, talk) else figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure, feast, place = title)
         if (talk?.id != null) TalkOver(vm, talk, title, if (talk.place == WITH_ME) "" else scene) { go(Screen.Chat(it)) }
         else Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Hinaus", "Outside")) }

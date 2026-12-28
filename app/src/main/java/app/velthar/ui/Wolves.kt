@@ -75,13 +75,19 @@ private fun AskAround(vm: AppViewModel, with: List<String>, back: () -> Unit) {
         Text(tr("Wo trefft ihr euch?", "Where do you meet?"), style = type.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { Werewolf.PLACES.forEach { p -> FilterChip(p.id == place, { place = p.id }, { Text(p.name) }, leadingIcon = { Text(shown(p.emoji)) }) } }
         Text(tr("Wen fragst du?", "Whom do you ask?"), style = type.titleMedium)
+        PickFolk(folk, asked, most) { asked = it }
+        Text(tr("Ihr braucht mindestens ${Werewolf.LEAST} Leute. Fehlen welche, setzen sich Reisende dazu. Alle zusammen einzuladen kostet eine einzige Nachricht, danach jeder Satz von dir eine. Nächte und Abstimmungen sind frei.", "You need at least ${Werewolf.LEAST} people. If some are missing, travellers join in. Inviting everybody together costs a single message, then each line of yours costs one. Nights and votes are free."), Modifier.padding(bottom = Gap.l), style = type.bodySmall, color = cs.onSurfaceVariant)
+    } }
+}
+
+/** Your companions as a list to tick, at most [most]. */
+@Composable
+internal fun PickFolk(folk: List<Character>, asked: List<String>, most: Int, change: (List<String>) -> Unit) { val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
         folk.forEach { c -> val on = c.id in asked
-            Surface(selected = on, onClick = { asked = if (on) asked - c.id else if (asked.size < most) asked + c.id else asked }, shape = RoundedCornerShape(18.dp), color = if (on) cs.secondaryContainer else cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Surface(selected = on, onClick = { change(if (on) asked - c.id else if (asked.size < most) asked + c.id else asked) }, shape = RoundedCornerShape(18.dp), color = if (on) cs.secondaryContainer else cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Row(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) { CharacterAvatar(c, 40.dp); Spacer(Modifier.width(Gap.m)); val w = remember(c.id) { Life.at(c) }
                     Column(Modifier.weight(1f)) { Text(shortName(c), style = type.titleMedium); Text(if (w.asleep) tr("schläft gerade", "is asleep") else w.doing, style = type.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     if (on) Icon(Icons.Default.CheckCircle, null, tint = cs.primary) } } }
-        Text(tr("Ihr braucht mindestens ${Werewolf.LEAST} Leute. Fehlen welche, setzen sich Reisende dazu. Das Einladen und jeder Satz von dir kosten je eine Nachricht, der Rest ist frei.", "You need at least ${Werewolf.LEAST} people. If some are missing, travellers join in. Inviting and each line of yours cost one message, the rest is free."), Modifier.padding(bottom = Gap.l), style = type.bodySmall, color = cs.onSurfaceVariant)
-    } }
 }
 
 @Composable
@@ -103,7 +109,7 @@ private fun WolfRound(vm: AppViewModel, g: WolfGame, back: () -> Unit, go: (Scre
             val ring = g.seats.filter { it.id != ME && (g.phase != WolfPhase.GATHER || it.yes) }.map { it.id }; val count = g.votes.values.groupingBy { it }.eachCount()
             val figures = remember(here, last, talking, g.phase, target, g.votes, vm.profile.characters) { here.mapNotNull { s -> val c = vm.wolfFace(s.id); if (s.id == ME) Figure(ME, s.name, "", Figure.Kind.ME, character = c) else c?.let { val said = if (s.id != talking) null else if (g.phase == WolfPhase.DAY) last.lastOrNull { it.who == s.id }?.text else if (g.phase == WolfPhase.GATHER) s.line else null
                 Figure(s.id, s.name, "${Street.RING}${ring.indexOf(s.id)}/${ring.size}/${if (g.place == "PLAZA") 4.4f else 2.9f}", Figure.Kind.COMPANION, character = it, does = said?.let(app.velthar.ui.street.Gesture::inside), says = said?.let(app.velthar.ai.Voice::spokenPart)?.takeIf { t -> t.isNotBlank() }?.let { t -> if (t.length > 70) t.take(68).substringBeforeLast(' ') + " …" else t }, badge = if (target == s.id) "👉" else count[s.id]?.takeIf { g.phase == WolfPhase.VERDICT }?.let { n -> "👉$n" }) } } }
-            if (vm.streetView) RoomStreet(Room.valueOf(g.place), Math.floorMod(g.seed.toInt(), 10_000), "velthar", figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, { f -> if (f.id in may) target = f.id }, place = Werewolf.place(g.place).name, hour = hour, sky = Climate.CLEAR, at = androidx.compose.ui.geometry.Offset(0f, if (g.place == "PLAZA") 2.2f else 0.6f))
+            if (vm.streetView) RoomStreet(Room.valueOf(g.place), Math.floorMod(g.seed.toInt(), 10_000), "velthar", figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, { f -> if (f.id in may) target = f.id }, playing = true, place = Werewolf.place(g.place).name, hour = hour, sky = Climate.CLEAR, at = androidx.compose.ui.geometry.Offset(0f, if (g.place == "PLAZA") 2.2f else 0.6f))
             else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (night) listOf(Color(0xFF0B1030), Color(0xFF1C1836)) else listOf(Color(0xFF3B2A4A), Color(0xFF8A5030)))), contentAlignment = Alignment.Center) { Text(if (night) "🌕" else "🔥", fontSize = 96.sp) }
             // Night lies over everything.
             val dark by animateFloatAsState(if (night) 0.42f else 0f, tween(1800), label = "dark"); if (dark > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF050818).copy(alpha = dark)))

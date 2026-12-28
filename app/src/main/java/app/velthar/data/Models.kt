@@ -363,6 +363,15 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
     val talks: Int = 0, val spoken: Set<String> = emptySet(), val hunt: Boolean = false, val won: WolfRole? = null, val paid: Boolean = false,
 )
 
+// ---- Mäxchen (game/Liars.kt)
+@Serializable enum class DicePhase { ROLL, SAY, JUDGE, SHOWN, OVER }
+@Serializable data class DiceSeat(val id: String = "", val name: String = "", val lives: Int = 3)
+/** [turn]: whose move it is. [dice]: what lies under the cup, [claim] what [by] said lies there, [before] what had to be beaten. */
+@Serializable data class DiceGame(
+    val seats: List<DiceSeat> = emptyList(), val turn: String = "", val phase: DicePhase = DicePhase.ROLL, val dice: Int = 0, val claim: Int? = null, val before: Int? = null, val by: String? = null,
+    val line: String = "", val sign: Boolean = false, val loser: String? = null, val seen: Boolean = false, val winner: String? = null, val seed: Long = 0, val step: Int = 0, val round: Int = 1, val refused: List<String> = emptyList(),
+)
+
 /** A book lent to [who]: [length] characters, read in [days] from [since] on; [told] once they have said that they are through. */
 @Serializable
 data class Lent(val id: String = newId(), val who: String = "", val title: String = "", val author: String = "", val length: Int = 0, val since: Long = 0, val days: Int = 7, val told: Boolean = false)
@@ -459,6 +468,7 @@ data class Profile(
     val spells: List<KnownSpell> = emptyList(),   // small magic learned from companions (game/Spells.kt)
     val lent: List<Lent> = emptyList(),      // real books a companion is reading (game/Reading.kt); the text lies in filesDir/books
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
+    val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)
     val wolfPlayed: Int = 0, val wolfWon: Int = 0, val wolfDay: Long = 0,   // rounds, victories, and the day coins were last given for one
     val practice: Practice? = null,          // the spell somebody is teaching you right now
     val lesson: Lesson? = null,              // the live lesson running in a companion's chat (game/Lessons.kt)

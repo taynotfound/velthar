@@ -73,7 +73,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus", "Music off") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("fire:$id", app.velthar.ai.Mood.CAMPFIRE) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 SceneSoundItem(vm) { menu = false }
-                DropdownMenuItem({ Text(tr("Werwolf spielen", "Play Werewolf")) }, { menu = false; go(Screen.Werewolf(g.memberIds)) }, leadingIcon = { Text("🐺") })
+                DropdownMenuItem({ Text(tr("Etwas spielen", "Play a game")) }, { menu = false; go(Screen.Games(g.memberIds)) }, leadingIcon = { Text("🎲") })
                 DropdownMenuItem({ Text(tr("Feuer neu entfachen (leeren)", "Rekindle (clear)")) }, { menu = false; wipe = false }, enabled = g.messages.isNotEmpty(), leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
                 DropdownMenuItem({ Text(tr("Lagerfeuer löschen", "Delete campfire")) }, { menu = false; wipe = true }, leadingIcon = { Icon(Icons.Default.Delete, null) })
             }

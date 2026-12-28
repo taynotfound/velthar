@@ -584,7 +584,7 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
                 Memories(tr("Zuletzt erlebt", "Lately"), c.lifeLog.takeLast(3).reversed(), where = true)
             }
             place != null -> {
-                if (site == Life.square(town.map).id) OutlinedButton({ go(Screen.Werewolf(here.map { town.residents[it].id })) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("🐺"); Spacer(Modifier.width(8.dp)); Text(if (vm.wolf == null) tr("Eine Runde Werwolf spielen", "Play a round of Werewolf") else tr("Zurück zur Werwolf-Runde", "Back to the round of Werewolf")) }
+                if (site == Life.square(town.map).id || site in setOf("tavern", "cafe", "club")) OutlinedButton({ go(Screen.Games(here.map { town.residents[it].id })) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("🎲"); Spacer(Modifier.width(8.dp)); Text(if (here.isEmpty()) tr("Etwas spielen", "Play a game") else tr("Mit denen hier etwas spielen", "Play a game with those here")) }
                 feast?.let { f -> FeastTold(f) { go(Screen.Play(vm.playHomeFeast(mapId, f))) } }
                 here.forEach { i -> Present(town.spots[i]) { go(Screen.Chat(town.residents[i].id)) } }
                 // Two or more who sit together: sit down with them.

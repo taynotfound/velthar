@@ -1059,6 +1059,9 @@ open class ScreenshotTest {
     @Test fun setUpdate() = setPage("update", "26k_set_update")
     @Test fun aNewSaveGetsNoOldReplies() { val vm = vm(); settle(vm, "velthar"); val id = vm.profile.characters.first { !it.isPlayer }.id; vm.sendToCompanion(id, "Bist du da?"); assertEquals(true, vm.isWaiting(id))
         vm.addProfile("Neu"); assertEquals(false, vm.isWaiting(id)); org.robolectric.shadows.ShadowLooper.idleMainLooper(); assertEquals(0, vm.chatFor(id).messages.size) }
+    @Test fun previously() = screen("21k_recap", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm, act = 2, end = false); val s = vm.story("s2")!!; vm.deleteStory("s2"); vm.createStory(s.copy(lastPlayed = System.currentTimeMillis() - 3 * 86_400_000L, summary = "FAKTEN: Hedda (Eierhändlerin)", state = s.state.copy(threads = listOf("Wer trägt die Messingmaske?")))) }
+    @Test fun bookRows() = screen("26l_books", { _ -> androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) { listOf(app.velthar.ai.Library.Book("grimm", "Kinder- und Hausmärchen", "Jacob und Wilhelm Grimm", "1857", passages = 1204, license = "Gemeinfrei", summary = "Zweihundert Märchen, von Rotkäppchen bis zum Teufel mit den drei goldenen Haaren."),
+        app.velthar.ai.Library.Book("faust", "Faust. Der Tragödie erster Teil", "Johann Wolfgang von Goethe", "1808", passages = 310, license = "Gemeinfrei"), app.velthar.ai.Library.Book("k", "Kräuterkunde", passages = 88, summary = "Was wo wächst und wogegen es hilft.")).forEach { BookRow(it) {} } } })
     @Test fun theLibrary() = screen("26d_library", { vm -> LibraryScreen(vm) {} }) { vm -> settle(vm, "velthar") }
     @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { aroundTheFire(it) }
 

@@ -25,7 +25,7 @@ object Echoes {
         val used = s.messages.mapNotNull { it.echo?.at }.toSet()
         return moves.dropLast(AGE).filter { it !in used && !s.messages[it].text.startsWith("(") }.map { it to weight(s, it) }.filter { it.second >= 2 }.maxByOrNull { it.second }?.first }
 
-    private fun weight(s: Story, i: Int): Int { val m = s.messages[i]; val a = answer(s, i)
+    internal fun weight(s: Story, i: Int): Int { val m = s.messages[i]; val a = answer(s, i)
         return (if (WEIGHTY.containsMatchIn(m.text)) 2 else 0) + (m.roll?.let { r -> Checks.end(r).let { if (it == Checks.End.FUMBLE) 3 else if (it.good) 1 else 2 } } ?: 0) + (a?.bond?.values?.sumOf { abs(it) } ?: 0) + (a?.rep?.values?.sumOf { abs(it) } ?: 0) / 5 + (if (a?.milestone != null) 2 else 0) }
 
     fun note(s: Story): String { val i = due(s) ?: return ""; val then = s.messages[i]; val a = answer(s, i); val ago = moves(s).count { it > i } + 1

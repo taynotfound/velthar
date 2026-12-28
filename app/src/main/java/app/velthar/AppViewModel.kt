@@ -63,7 +63,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * chat no longer has to wait for the button: its reply joins a queue and starts as soon as the AI is free.
      * The chat you are looking at ([focus]) goes first.
      */
-    private class Queued(val label: String, val typing: String?, val key: String?, val block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit)
+    private class Queued(val label: String, val typing: String?, val key: String?, val paid: Int, val block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit)
     private val aiQueue = ArrayDeque<Queued>()
     /** Chats/stories whose reply is queued behind another one ("wartet …"). */
     var waitingFor by mutableStateOf<List<String>>(emptyList())
@@ -79,9 +79,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Runs one AI reply. Whatever happens (error, early return, cancel, timeout) the busy flag is cleared,
      * so the app can never get stuck on "Antwort wird geschrieben…" again.
+     * [paid]: messages that come back if the job is struck from the queue before it ever began (once it runs, it gives them back itself).
      */
-    private fun aiLaunch(label: String, typing: String? = null, key: String? = typing, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
-        val q = Queued(label, typing, key, block)
+    private fun aiLaunch(label: String, typing: String? = null, key: String? = typing, paid: Int = 0, block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) {
+        val q = Queued(label, typing, key, paid, block)
         if (aiJob != null) {
             aiQueue.addLast(q)
             waitingFor = aiQueue.mapNotNull { it.key }
@@ -132,7 +133,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Drops the queued or running reply for one chat/story (a reset must not get an old answer written into it). */
     fun cancelFor(key: String) {
-        if (aiQueue.removeAll { it.key == key }) waitingFor = aiQueue.mapNotNull { it.key }
+        val gone = aiQueue.filter { it.key == key }; if (aiQueue.removeAll(gone.toSet())) waitingFor = aiQueue.mapNotNull { it.key }
+        gone.sumOf { it.paid }.let { if (it > 0) giveBack(it) }
         if (runningKey == key) cancelAi()
     }
 
@@ -188,7 +190,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setPin(pin: String?) = updateSettings { it.copy(pinHash = pin?.takeIf { p -> p.length >= 4 }?.let(::sha256)) }
 
     // A reply still running or queued would land in the other save (chats for characters it doesn't have).
-    private fun dropAiWork() { aiQueue.clear(); waitingFor = emptyList(); cancelAi() }
+    private fun dropAiWork() { val paid = aiQueue.sumOf { it.paid }; aiQueue.clear(); if (paid > 0) giveBack(paid); waitingFor = emptyList(); cancelAi() }
     /** The page the settings open at when a hint leads there, read once. */
     var settingsAt: String? = null
     fun switchProfile(id: String) { if (id != data.activeProfileId) dropAiWork(); commit(data.copy(activeProfileId = id)); dailyLogin() }
@@ -2559,7 +2561,7 @@ ${Prompts.contentRules(profile.filters)}
     fun endStory(storyId: String) {
         val s = story(storyId) ?: return
         if (isWaiting("story:$storyId") || !app.velthar.game.Endings.may(s) || !spendMessage()) return
-        aiLaunch(tr("Der Erzähler schreibt die letzte Seite …", "The narrator is writing the last page …"), key = "story:$storyId") { var written = false; try {
+        aiLaunch(tr("Der Erzähler schreibt die letzte Seite …", "The narrator is writing the last page …"), key = "story:$storyId", paid = 1) { var written = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val comps = s.companionIds.mapNotNull { character(it) }; val lost = app.velthar.game.Beyond.soughtIn(s)?.let { character(it) }?.takeIf { it.dead }
             val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost) + "\n" + Prompts.contentRules(profile.filters); var told: app.velthar.game.Endings.Told? = null
             for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", if (s.hunches.isEmpty()) 1400 else 1650)); told = app.velthar.game.Endings.read(raw)?.copy(verdicts = app.velthar.game.Hunches.read(raw, s)); if (told != null) break }
@@ -2585,7 +2587,7 @@ ${Prompts.contentRules(profile.filters)}
         if (isWaiting(key) || name !in s.state.npcs || name in met.kept(s, profile)) return
         if (met.full(profile)) { error = tr("Du hältst schon zu ${met.MOST} Leuten aus Abenteuern Kontakt. Verabschiede dich erst von jemandem.", "You already stay in touch with ${met.MOST} people from adventures. Say goodbye to someone first."); return }
         if (!spendMessage()) return
-        aiLaunch(tr("$name schreibt dir …", "$name is writing to you …"), key = key) { var there = false; try {
+        aiLaunch(tr("$name schreibt dir …", "$name is writing to you …"), key = key, paid = 1) { var there = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val sys = met.prompt(s, world, name, Prompts.nameOf(profile, playerCharacter)) + "\n" + Prompts.contentRules(profile.filters); var got: app.velthar.game.Met.Read = app.velthar.game.Met.Read.Unreadable
             for (again in 0..1) { got = met.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", met.asked(s, name, me))), "low", 1700)), s, name); if (got !is app.velthar.game.Met.Read.Unreadable) break }
             when (val g = got) {
@@ -2605,7 +2607,7 @@ ${Prompts.contentRules(profile.filters)}
         val a = app.velthar.game.Asides; val s = story(storyId) ?: return; val c = a.mates(s, profile).firstOrNull { it.id == charId } ?: return; val key = a.key(storyId, charId); val safe = isSafety(text)
         if (text.isBlank() || !a.may(s, profile) || isWaiting(key) || isWaiting("story:$storyId") || !(safe || spendMessage())) return
         sfx(Sfx.SEND)
-        aiLaunch(tr("${shortName(c)} beugt sich zu dir …", "${shortName(c)} leans in …"), key = key) { var there = false; try {
+        aiLaunch(tr("${shortName(c)} beugt sich zu dir …", "${shortName(c)} leans in …"), key = key, paid = if (safe) 0 else 1) { var there = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val talk = Prompts.plainStops(a.talk(s, c, text), profile.filters.safeword)
             val sys = Prompts.asideSystem(c, s, world, profile, playerCharacter); val dyn = a.scene(s) + Prompts.safetyNote(text, profile.filters.safeword); var told = ""
             for (again in 0..1) { told = a.clean(stripReasoning(router(Role.MAIN, story = true).complete(sys, talk, "low", 900, dyn)), c); if (!outOfCharacter(told)) break; told = "" }
@@ -2624,7 +2626,7 @@ ${Prompts.contentRules(profile.filters)}
     fun startVenture(charId: String) {
         val v = app.velthar.game.Venture; val c = character(charId) ?: return; val key = v.key(charId); val chat = chatFor(charId)
         if (c.dead || !v.may(chat.messages) || isWaiting(key) || isWaiting(charId) || !spendMessage()) return
-        aiLaunch(tr("Ihr packt eure Sachen …", "You're packing your things …"), key = key) { var there = false; try {
+        aiLaunch(tr("Ihr packt eure Sachen …", "You're packing your things …"), key = key, paid = 1) { var there = false; try {
             val home = Life.mapOf(c); val world = worlds.firstOrNull { it.id == home.id } ?: Prompts.BUILTIN_WORLDS.first(); var plan: app.velthar.game.Venture.Plan? = null
             for (again in 0..1) { plan = v.read(stripReasoning(router(Role.MAIN, story = true).complete(v.prompt(c, world, profile.filters), listOf(ChatMessage("user", v.asked(c, chat, profile))), "low", 900))); if (plan != null) break }
             val p = plan ?: run { error = tr("Daraus wurde diesmal nichts. Versuch es gleich noch einmal.", "Nothing came of it this time. Try again in a moment."); return@aiLaunch }

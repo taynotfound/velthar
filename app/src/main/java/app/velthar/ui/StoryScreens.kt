@@ -137,7 +137,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     LaunchedEffect(newest?.song) { if (vm.data.settings.autoPlaySongs) vm.song(newest?.song)?.let { app.velthar.ai.SongPlayer.play(it) } }
     DisposableEffect(Unit) { onDispose { vm.scoreScene("story:$id", null) } }
     // Back after a break: a short "previously on …" so you're in the story again in seconds.
-    var recap by remember { mutableStateOf(System.currentTimeMillis() - s.lastPlayed > 12 * 3_600_000L && s.messages.size > 2) }
+    var recap by remember { mutableStateOf(app.velthar.game.Recap.due(s)) }
     // Opened from the search: go to that place and stay there.
     val place = remember { vm.jump?.takeIf { it.first == id }?.second?.let { s.messages.getOrNull(it) }.also { vm.jump = null } }; var arrived by remember { mutableStateOf(place == null) }
     LaunchedEffect(visible.size, s.ending != null) { if (!arrived) { listState.scrollToItem(visible.indexOf(place).coerceAtLeast(0)); arrived = true } else if (visible.isNotEmpty()) listState.animateScrollToItem(if (s.ending != null) visible.size else visible.lastIndex) }
@@ -192,16 +192,17 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
-            if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
+            if (recap) Unit   // first read where you were, then the choices
+            else { if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
             if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
             else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages) { it, check ->
                 // Not taken (no messages left today): what you wrote stays where it is.
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
-            }
+            } }
         }
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (recap) RecapCard(s) { recap = false }
+            if (recap) RecapCard(s, { p -> recap = false; visible.indexOf(s.messages.getOrNull(p)).takeIf { it >= 0 }?.let { listState.requestScrollToItem(it) } }) { recap = false }
             // Where the scene plays; out of the way while you type.
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
                 SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp),
@@ -360,24 +361,21 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
 }
 
 
+/** Back after a break: what you did, where the tale stopped, what is still open. */
 @Composable
-private fun RecapCard(s: Story, onClose: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val text = s.summary.ifBlank { s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString(" ") { it.text.replace("*", "") } }.take(420)
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh,
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.primary.copy(alpha = 0.4f))) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("📜 Bisher in „${s.title}“", "📜 Previously in “${s.title}”"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                IconButton(onClose, Modifier.size(32.dp)) { Icon(Icons.Default.Close, tr("Schließen", "Close"), Modifier.size(18.dp)) }
-            }
-            if (s.state.conflict.isNotBlank()) Text("⚔️ ${s.state.conflict}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-            // What's still unanswered: the reason to read on.
-            s.state.threads.take(3).forEach { Text("🧵 $it", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp)) }
-        }
-    }
-}
+internal fun RecapCard(s: Story, onPage: (Int) -> Unit, onClose: () -> Unit) { val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
+    val told = remember(s.id, s.messages.size) { app.velthar.game.Recap.of(s) }; val v = remember(s.state.location, s.state.time) { viewOf(s) }
+    val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.84f).dp
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = MaterialTheme.shapes.extraLarge, color = cs.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, cs.primary.copy(alpha = 0.4f))) { Column(Modifier.heightIn(max = room)) {
+        Box(Modifier.fillMaxWidth().height(92.dp)) { ScenePainting(v, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.25f), androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f)))))
+            Text(tr("Was bisher geschah", "Previously"), Modifier.align(Alignment.BottomStart).padding(horizontal = Gap.l, vertical = Gap.m), style = type.titleLargeEmphasized, color = OnImage) }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Gap.l).padding(top = Gap.m)) {
+            told.moments.forEach { m -> Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = tr("Dort nachlesen", "Read it there")) { onPage(m.page) }.heightIn(min = 48.dp).padding(vertical = 5.dp)) {
+                Text(listOfNotNull(m.place.ifBlank { null }, m.end?.let { if (it.good) tr("gelungen", "worked out") else tr("misslungen", "failed") }).joinToString(" · ").ifBlank { tr("Unterwegs", "On the way") }, style = type.labelMedium, color = cs.primary)
+                Text(m.did, style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 15.sp, lineHeight = 21.sp)) } }
+            if (told.last.isNotBlank()) Text(told.last, Modifier.padding(top = Gap.s), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp))
+            if (told.open.isNotBlank()) Text(tr("Noch offen: ", "Still open: ") + told.open, Modifier.padding(top = Gap.s), style = type.bodySmall, color = cs.onSurfaceVariant) }
+        Button(onClose, Modifier.fillMaxWidth().padding(horizontal = Gap.l, vertical = Gap.m).heightIn(min = 48.dp)) { Text(tr("Weiterspielen", "Play on")) } } } }
 
 /** The narrator in the page's ink, what people say in a warmer one: a glance finds the voices. */
 private fun renderSpoken(s: String, cs: ColorScheme, opened: Boolean = false): AnnotatedString {

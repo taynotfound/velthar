@@ -8,6 +8,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.background
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
@@ -27,21 +30,12 @@ fun LibraryScreen(vm: AppViewModel, back: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<Library.Hit>?>(null) }
-    var reading by remember { mutableStateOf<Pair<Library.Book, List<Library.Passage>>?>(null) }
-    LaunchedEffect(Unit) {
-        runCatching { Library.books() }.onSuccess { books = it }.onFailure { error = tr("Die Bibliothek ist gerade nicht erreichbar.", "The library can't be reached right now.") }
+    var reading by remember { mutableStateOf<Pair<Library.Book, Int>?>(null) }; var tries by remember { mutableIntStateOf(0) }; var looking by remember { mutableStateOf(false) }; var lost by remember { mutableStateOf(false) }
+    LaunchedEffect(tries) { error = null
+        runCatching { Library.books() }.onSuccess { books = it }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = tr("Die Bibliothek ist gerade nicht erreichbar.", "The library can't be reached right now.") }
     }
-    fun search() { if (query.isNotBlank()) scope.launch { hits = runCatching { Library.search(query, 8, strict = false) }.getOrElse { emptyList() } } }
-    reading?.let { (b, ps) ->
-        AlertDialog({ reading = null }, confirmButton = {
-            TextButton({ scope.launch { val from = (ps.lastOrNull()?.i ?: -1) + 1; runCatching { Library.read(b.id, from, 3) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { reading = b to it } } }) { Text(tr("Weiterlesen", "Read on")) }
-        }, dismissButton = { TextButton({ reading = null }) { Text(tr("Schließen", "Close")) } },
-            title = { Text(b.title) },
-            text = { LazyColumn { items(ps) { p ->
-                if (p.heading.isNotBlank()) Text(p.heading, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                Text(p.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
-            } } })
-    }
+    fun search() { if (query.isNotBlank()) scope.launch { looking = true; hits = null; lost = false; runCatching { Library.search(query, 8, strict = false) }.onSuccess { hits = it }.onFailure { lost = true }; looking = false } }
+    reading?.let { (b, from) -> ReadBook(b, from) { reading = null } }
     Scaffolded(tr("Bibliothek", "Library"), back) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
@@ -54,10 +48,12 @@ fun LibraryScreen(vm: AppViewModel, back: () -> Unit) {
                     trailingIcon = { IconButton(::search) { Icon(Icons.Default.Search, tr("Suchen", "Search")) } },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }))
             }
+            if (looking) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (lost) item { Text(tr("Die Suche kam nicht durch. Versuch es gleich noch einmal.", "The search didn't get through. Try again in a moment."), color = cs.error) }
             hits?.let { hs ->
                 item { Text(if (hs.isEmpty()) tr("Nichts gefunden.", "Nothing found.") else tr("Fundstellen", "Passages"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 items(hs) { h ->
-                    Card(onClick = { books?.firstOrNull { it.id == h.book }?.let { b -> scope.launch { runCatching { Library.read(b.id, h.passage, 3) }.getOrNull()?.let { reading = b to it } } } },
+                    Card(onClick = { books?.firstOrNull { it.id == h.book }?.let { b -> reading = b to h.passage } },
                         modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(h.title + (if (h.heading.isNotBlank()) " · ${h.heading}" else ""), style = MaterialTheme.typography.labelLarge, color = cs.primary)
@@ -68,22 +64,38 @@ fun LibraryScreen(vm: AppViewModel, back: () -> Unit) {
             }
             item { Text(tr("Bücher", "Books"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp)) }
             when {
-                error != null -> item { Text(error!!, color = cs.error) }
+                error != null -> item { Text(error!!, color = cs.error); FilledTonalButton({ tries++ }, Modifier.padding(top = 8.dp)) { Text(tr("Noch einmal versuchen", "Try again")) } }
                 books == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 books!!.isEmpty() -> item { Text(tr("Noch keine Bücher in der Bibliothek.", "No books in the library yet."), fontStyle = FontStyle.Italic, color = cs.onSurfaceVariant) }
                 else -> items(books!!, key = { it.id }) { b ->
-                    Card(onClick = { scope.launch { runCatching { Library.read(b.id, 0, 3) }.getOrNull()?.let { reading = b to it } } }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("📖 " + b.title, style = MaterialTheme.typography.titleSmall)
-                            Text(listOf(b.author, b.year, tr("${b.passages} Abschnitte", "${b.passages} passages")).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                            if (b.summary.isNotBlank()) Text(b.summary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
-                            if (b.license.isNotBlank()) Text(b.license, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-                        }
-                    }
+                    BookRow(b) { reading = b to 0 }
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
+
+@Composable
+internal fun BookRow(b: Library.Book, onOpen: () -> Unit) { val cs = MaterialTheme.colorScheme
+    Surface(onOpen, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Row(Modifier.height(IntrinsicSize.Min)) {
+        // The spine: every book keeps its own colour.
+        Box(Modifier.width(10.dp).fillMaxHeight().background(SPINES[Math.floorMod(b.id.hashCode(), SPINES.size)]))
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(b.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if ((b.author + b.year).isNotBlank()) Text(listOf(b.author, b.year).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.primary)
+            if (b.summary.isNotBlank()) Text(b.summary, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(listOf(tr("${b.passages} Abschnitte", "${b.passages} passages"), b.license).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant) } } } }
+private val SPINES = listOf(0xFF8C3B3B, 0xFF3E6B57, 0xFF41598C, 0xFF8A6A2F, 0xFF6B4A7E, 0xFF2F6F7A).map { androidx.compose.ui.graphics.Color(it) }
+
+/** A book open on your knees: it reads on by itself as you come to the end of what is there. */
+@Composable
+private fun ReadBook(b: Library.Book, from: Int, onDismiss: () -> Unit) { val cs = MaterialTheme.colorScheme
+    var pages by remember { mutableStateOf(emptyList<Library.Passage>()) }; var over by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }; var tries by remember { mutableIntStateOf(0) }; val list = rememberLazyListState()
+    val near by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= pages.size - 1 } }
+    LaunchedEffect(near, pages.size, tries) { if (near && !over && !failed) runCatching { Library.read(b.id, (pages.lastOrNull()?.i ?: (from - 1)) + 1, 3) }.onSuccess { new -> val more = new.filter { n -> pages.none { it.i == n.i } }; if (more.isEmpty()) over = true else pages = pages + more }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; failed = true } }
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), state = list) {
+        item { Text(b.title, style = MaterialTheme.typography.titleLargeEmphasized); if (b.author.isNotBlank()) Text(b.author, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = cs.primary) }
+        items(pages, key = { it.i }) { p -> Column { if (p.heading.isNotBlank()) Text(p.heading, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall, color = cs.primary); Text(p.text, Modifier.padding(vertical = 6.dp), style = StoryText) } }
+        item { when { failed -> TextButton({ failed = false; tries++ }) { Text(tr("Hier geht es gerade nicht weiter. Noch einmal versuchen", "It doesn't go on right now. Try again")) }
+            over -> Text(if (pages.isEmpty()) tr("Dieses Buch ist noch leer.", "This book is still empty.") else tr("Ende", "The end"), Modifier.padding(vertical = 16.dp), color = cs.onSurfaceVariant); else -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 16.dp)) }; Spacer(Modifier.height(32.dp)) } } } }

@@ -10,6 +10,7 @@ import java.time.ZoneId
  */
 class Climate(val cover: Float = 0f, val rain: Float = 0f, val flakes: Float = 0f, val autumn: Float = 0f, val ash: Boolean = false) {
     /** How much of the sky is covered. */
+    val leaves: Boolean get() = autumn > 0.3f && rain < 0.1f && flakes == 0f && !ash
     val grey: Float get() = maxOf(rain, flakes * 0.75f)
 
     companion object {

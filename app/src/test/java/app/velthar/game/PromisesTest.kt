@@ -7,9 +7,9 @@ import org.junit.Test
 class PromisesTest {
     private val now = 1_800_000_000_000L; private val day = 86_400_000L
     @Test fun aWordIsHeard() {
-        for (s in listOf("Ich verspreche dir, dass ich heute früher schlafe.", "Ich ruf meine Schwester an, versprochen!", "I promise I will call my sister.", "Ehrenwort, ich bring dir den Knopf zurück.")) assertEquals(s, Promises.read(s))
+        for (s in listOf("Ich verspreche dir, dass ich heute früher schlafe.", "Ich ruf meine Schwester an, versprochen!", "I promise I will call my sister.", "I swear I'll be there tomorrow evening.", "Ich habe es dir versprochen: Ich komme am Montag vorbei.", "Ehrenwort, ich bring dir den Knopf zurück.")) assertEquals(s, Promises.read(s))
         assertEquals("Ich räume morgen die Küche auf.", Promises.read("Ich räume morgen die Küche auf. Versprochen!"))
-        for (s in listOf("Das kann ich dir nicht versprechen.", "Du hast mir versprochen, dass du kommst.", "Versprichst du mir das?", "Ich verspreche nichts, aber ich versuche es.", "Versprochen!", "Wie versprochen bin ich wieder da.", "Soll ich dir versprechen, dass ich komme?", "Ich habe mein Versprechen gehalten.", "I can't promise that I will come.", "Er hat mir versprochen, dass ich mitdarf.", "Ich gehe jetzt schlafen."))
+        for (s in listOf("Das kann ich dir nicht versprechen.", "Du hast mir versprochen, dass du kommst.", "Versprichst du mir das?", "Ich verspreche nichts, aber ich versuche es.", "Versprochen!", "Wie versprochen bin ich wieder da.", "Soll ich dir versprechen, dass ich komme?", "Ich habe mein Versprechen gehalten.", "I can't promise that I will come.", "Er hat mir versprochen, dass ich mitdarf.", "Ich gehe jetzt schlafen.", "Ich habe mich nur versprochen, tut mir leid.", "Davon verspreche ich mir wirklich viel.", "Ich habe meiner Mutter versprochen, dass ich komme.", "I swear that dog was as big as a horse, and I ran.", "I promised my sister that I would call."))
             assertNull(s, Promises.read(s)) }
     @Test fun itIsKeptAndToldOnce() {
         val one = Promises.heard(emptyList(), "Ich verspreche dir, dass ich heute früher schlafe.", now); assertEquals(1, one.size)
@@ -25,7 +25,7 @@ class PromisesTest {
         assertEquals("a", Promises.whom(said, listOf(a, b), talk)?.id); assertEquals("b", Promises.whom("Kasimir, $said", listOf(a, b), talk)?.id); assertNull(Promises.whom(said, listOf(a, b), emptyList())); assertNull(Promises.whom("Gute Nacht.", listOf(a, b), talk)) }
     @Test fun theyGiveTheirsToo() { val v = Promises.vowed(emptyList(), "*hebt zwei Finger* Ich verspreche dir, dass ich den Kater füttere. Und du?", now); assertEquals("Ich verspreche dir, dass ich den Kater füttere.", v.single().what)
         assertEquals(v, Promises.vowed(v, "Ja, ich verspreche es: Ich werde den Kater füttern.", now)); assertTrue("geworden ist" !in Promises.vowNote(v, "Pim", now) && "Kater" in Promises.vowNote(v, "Pim", now)); assertTrue("geworden ist" in Promises.vowNote(v, "Pim", now + 2 * day))
-        assertEquals(v, Promises.vowTold(v, now)); assertEquals("", Promises.vowNote(Promises.vowTold(v, now + 2 * day), "Pim", now + 2 * day)); assertEquals(emptyList<Promise>(), Promises.vowed(emptyList(), "Versprichst du mir das?", now)) }
+        assertEquals(emptyList<Promise>(), Promises.unsaid(v, "Ich verspreche dir, dass ich den Kater füttere.")); assertEquals(v, Promises.unsaid(v, "Nein.")); assertEquals(v, Promises.vowTold(v, now)); assertEquals("", Promises.vowNote(Promises.vowTold(v, now + 2 * day), "Pim", now + 2 * day)); assertEquals(emptyList<Promise>(), Promises.vowed(emptyList(), "Versprichst du mir das?", now)) }
     @Test fun theTaleKnowsWhatWasSaidLately() {
         val c = Character(id = "y", name = "Ysolde", promises = listOf(Promise("Ich bring dir den Knopf zurück.", now)))
         val p = Profile(characters = listOf(c), chats = listOf(PrivateChat("y", listOf(ChatMessage("user", "Ich habe Angst vor dem Meer.", time = now - day), ChatMessage("user", "Das ist schon viel zu lange her hier.", time = now - 40 * day)))))

@@ -1796,7 +1796,7 @@ ${Prompts.contentRules(profile.filters)}
         val last = chat.messages.last()
         val history = chat.messages.dropLast(1)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
-        val undone = c.copy(affection = (c.affection - last.affection).coerceIn(-100, 100))
+        val undone = c.copy(affection = (c.affection - last.affection).coerceIn(-100, 100), vows = app.velthar.game.Promises.unsaid(c.vows, last.text))   // what was never said was never promised
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) undone else it }) }
         replyAsCompanion(undone, history, history.lastOrNull { it.role == "user" }?.text.orEmpty())
     }

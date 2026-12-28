@@ -8,9 +8,9 @@ import app.velthar.data.*
  */
 object Promises {
     private const val I = "(?<![\\p{L}\\d])"; private const val E = "(?![\\p{L}])"
-    private val GIVES = Regex("$I(?:versprech\\p{L}*|versprochen|ehrenwort|hoch und heilig|mein wort(?: darauf| drauf)?|i promise|promised|i swear|word of honou?r|you have my word)$E", RegexOption.IGNORE_CASE)
+    private val GIVES = Regex("$I(?:versprech\\p{L}*|versprochen|ehrenwort|hoch und heilig|mein wort(?: darauf| drauf)?|i promise|promised|i swear(?: to you)?,? (?:that )?i(?:['’]ll| will| won['’]t)|word of honou?r|you have my word)$E", RegexOption.IGNORE_CASE)
     /** Speaking of somebody else's word, of none, or of one given long ago. */
-    private val NOT = Regex("$I(?:nicht versprech\\p{L}*|nichts? versprochen|versprech\\p{L}* (?:dir |euch |ihnen )?(?:nichts?|kein\\p{L}*)|versprechen kann ich|(?:du|er|sie|ihr|man) (?:hast|hat|habt|haben)|(?:hast|hat|habt) (?:du|er|sie|ihr)|versprichst|verspricht|versprich|wie versprochen|as promised|you promised|(?:he|she|they) promised|(?:can|do|did|won)['’n ]*(?:no)?t promise|never promised|promise nothing|versprochen(?:en|e|er|es))$E", RegexOption.IGNORE_CASE)
+    private val NOT = Regex("$I(?:nicht versprech\\p{L}*|nichts? versprochen|versprech\\p{L}* (?:dir |euch |ihnen )?(?:nichts?|kein\\p{L}*)|versprechen kann ich|(?:du|er|sie|ihr|man) (?:hast|hat|habt|haben)|(?:hast|hat|habt) (?:du|er|sie|ihr)|versprichst|verspricht|versprich|wie versprochen|as promised|you promised|(?:he|she|they) promised|(?:can|do|did|won)['’n ]*(?:no)?t promise|never promised|promise nothing|versprochen(?:en|e|er|es)|mich (?:\\p{L}+ )?versprochen|versprech\\p{L}* (?:ich )?mir|(?:ihm|ihr|ihnen|mein\\p{L}*|sein\\p{L}*|unser\\p{L}*) (?:\\p{L}+ ){0,2}versprochen|promised (?:my|him|her|them|his|our)|promise (?:myself|him|them))$E", RegexOption.IGNORE_CASE)
     private val MINE = Regex("$I(?:ich|wir|i|we|i'll|i’ll)$E", RegexOption.IGNORE_CASE)
     private val HELD = Regex("$I(?:versprechen|wort|promise|word)$E[^.!?]{0,24}$I(?:gehalten|eingelöst|kept)$E|$I(?:kept)$E[^.!?]{0,14}$I(?:promise|word)$E", RegexOption.IGNORE_CASE)
     private val NO = Regex("$I(?:nicht|kein\\p{L}*|nie|not|never|\\p{L}+n['’]t)$E", RegexOption.IGNORE_CASE)
@@ -48,6 +48,8 @@ object Promises {
         return " | $name HAT DEM SPIELER SEIN WORT GEGEBEN (Sätze von $name): " + open.joinToString(" ") { "»${it.what}« (${dayAgo(it, now)})." } + " $name weiß das, widerspricht dem nicht und verspricht es nicht noch einmal." +
             (open.firstOrNull { now - it.at > DAY }?.let { " Wenn das Gespräch gerade nichts Ernstes hat, erzählt $name in dieser Antwort in einem Satz, was aus »${it.what.take(80)}« geworden ist, auch wenn es schiefging." } ?: "") }
     fun vowTold(have: List<Promise>, now: Long = System.currentTimeMillis()): List<Promise> { val ripe = have.filter { it.kept == 0L }.takeLast(2).firstOrNull { now - it.at > DAY } ?: return have; return have.map { if (it === ripe) it.copy(kept = now, told = true) else it } }
+    /** A reply was taken back: the word in it is gone, too. */
+    fun unsaid(have: List<Promise>, reply: String): List<Promise> = read(reply)?.let { r -> have.filterNot { it.kept == 0L && it.what == r } } ?: have
     fun vowed(have: List<Promise>, reply: String, now: Long = System.currentTimeMillis()): List<Promise> { val new = read(reply) ?: return have; val open = have.filter { it.kept == 0L }; if (have.any { same(it.what, new) }) return have
         return have.filter { it.kept > 0 }.takeLast(6) + (open + Promise(new, now)).takeLast(3) }
 

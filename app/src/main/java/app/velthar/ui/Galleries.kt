@@ -276,25 +276,9 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             // First of all: on with the one you are in the middle of.
             mine.filter { it.ending == null && it.messages.isNotEmpty() }.maxByOrNull { it.lastPlayed }?.let { s -> GoOn(vm, s, Modifier.padding(horizontal = Gap.page).padding(top = 12.dp)) { go(Screen.Play(s.id)) } }
             if (mine.any { it.messages.isNotEmpty() }) FindPill(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) { go(Screen.Find) }
-            // Stories with other players start in Velthar, the town of all players; the ones you're in stand on this shelf too.
-            Button({ go(Screen.Together) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
-                Icon(Icons.Default.LocationCity, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                Text(tr("Mit anderen spielen", "Play with others"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
             shared.take(3).forEach { r ->
                 Box(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp)) {
                     RoomRow(r, unread = r.seq > (st.mpSeen[r.id] ?: 0) && r.last?.from != st.mpHandle, subtitle = tr("Gemeinsames Abenteuer · ", "Shared adventure · ") + r.members.joinToString { it.name }) { go(Screen.Room(r.id)) }
-                }
-            }
-            // Labelled buttons: the bare globe icon was too hard to find.
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 1 else 2) {
-                FilledTonalButton({ go(Screen.World) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Icon(Icons.Default.Public, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(tr("Welten & Dörfer", "Worlds & villages"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                FilledTonalButton({ go(Screen.NewStory) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Icon(Icons.Default.EditNote, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                    Text(tr("Eigene Story", "Own story"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -304,6 +288,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in ${worldNames.size} Welten", "${Templates.STORIES.size} scenarios in ${worldNames.size} worlds"))
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip({ preview = (shown.ifEmpty { Templates.STORIES }).filter { t -> mine.none { it.title == t.title } }.ifEmpty { Templates.STORIES }.random() }, label = { Text(tr("🎲 Überrasch mich", "🎲 Surprise me")) }, shape = MaterialTheme.shapes.medium)
                 FilterChip(mood == null, { mood = null }, label = { Text(tr("Alle", "All")) }, shape = MaterialTheme.shapes.medium)
                 STORY_MOODS.forEach { (k, emoji) ->
                     val n = Templates.STORIES.count { storyMoodMatches(it, k) }
@@ -343,6 +328,25 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                     }
                 }
             } }
+        }
+        // The adventures come first; the other ways in stand below them.
+        item {
+            // Stories with other players start in Velthar, the town of all players; the ones you're in stand on this shelf too.
+            FilledTonalButton({ go(Screen.Together) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+                Icon(Icons.Default.LocationCity, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(tr("Mit anderen spielen", "Play with others"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // Labelled buttons: the bare globe icon was too hard to find.
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 1 else 2) {
+                FilledTonalButton({ go(Screen.World) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Default.Public, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(tr("Welten & Dörfer", "Worlds & villages"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                FilledTonalButton({ go(Screen.NewStory) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Default.EditNote, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(tr("Eigene Story", "Own story"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         item { SectionHeader(tr("Deine Storys", "Your stories"), if (mine.isEmpty()) tr("Noch keine – starte oben ein Abenteuer.", "None yet – start an adventure above.") else tr("Sie bleiben, bis du sie löschst.", "They stay until you delete them.")) }
         items(mine, key = { it.id }) { s ->

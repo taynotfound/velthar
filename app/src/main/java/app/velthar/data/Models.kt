@@ -354,6 +354,7 @@ data class Story(
     val laid: List<Laid> = emptyList(),                // throws of moves that were taken back: the same move gets the same throw
     val marks: List<Mark> = emptyList(),               // how things stood on earlier pages, so that another path can branch off there (game/Paths.kt)
     val hunches: List<Hunch> = emptyList(),            // what the player thinks is behind it (game/Hunches.kt)
+    val coup: Coup? = null,                            // this adventure is a big job (game/Coups.kt)
     val from: Branch? = null,                          // this is another path of an adventure
 )
 
@@ -368,6 +369,10 @@ data class Branch(val root: String = "", val story: String = "", val at: Int = 0
 @Serializable
 data class Aside(val who: String = "", val name: String = "", val asked: String = "", val told: String = "", val at: Int = 0, val time: Long = System.currentTimeMillis(),
     val lines: List<TalkLine> = emptyList(), val noticed: Boolean = false, val eyes: Boolean = false)   // eyes: a page seen by them (game/Eyes.kt). lines: not whispered to you but overheard (game/Eavesdrop.kt): who said what, and whether they saw you
+
+/** A big job (game/Coups.kt): what is to be stolen, who comes along, who does what, what was said round the table and what was agreed. */
+@Serializable
+data class Coup(val target: String = "", val crew: List<String> = emptyList(), val roles: Map<String, String> = emptyMap(), val talk: List<TalkLine> = emptyList(), val notes: List<String> = emptyList())
 
 /** An adventure the player told and a companion played (game/Telling.kt): "user" is what was told, "assistant" what they did, with the roll it took. */
 @Serializable
@@ -550,6 +555,7 @@ data class Profile(
     val built: List<Built> = emptyList(),    // what the player has built in their own town, oldest first (game/Town.kt, Build)
     val spells: List<KnownSpell> = emptyList(),   // small magic learned from companions (game/Spells.kt)
     val lent: List<Lent> = emptyList(),      // real books a companion is reading (game/Reading.kt); the text lies in filesDir/books
+    val coup: Coup? = null,                      // the job being planned right now (game/Coups.kt)
     val told: List<ToldTale> = emptyList(),      // adventures the player told (game/Telling.kt)
     val askedAll: List<AskedAll> = emptyList(),   // questions put to everybody, newest last (game/AskAll.kt)
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)

@@ -136,7 +136,7 @@ fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -
             val bonds = remember(people) {
                 people.flatMap { a -> a.bonds.filter { it.id in ids && a.id < it.id }.map { a to it } }.sortedByDescending { it.second.lastMet }.take(3)
             }
-            val gazette = remember(people, p.talks) { app.velthar.game.Gazette.week(people, p.talks) }
+            val gazette = remember(people, p.talks, p.stories) { app.velthar.game.Gazette.week(people, p.talks, stories = p.stories) }
             if (gazette.isNotEmpty()) NoticeRow(Icons.Default.Newspaper, tr("Der Velthar-Bote", "The Velthar Gazette"),
                 tr("Die Woche in der Stadt · ${gazette.size} Meldungen", "The week in town · ${gazette.size} stories"), cs.secondary) { showGazette = true }
             // What two of them said when they met without you – the latest one you haven't read.
@@ -181,7 +181,7 @@ fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -
     }
     if (showDaily) DailyQuestionsDialog(vm) { showDaily = false }
     if (showGazette) {
-        val items = remember { app.velthar.game.Gazette.week(vm.profile.characters.filter { !it.isPlayer && !it.dead }, vm.profile.talks) }
+        val items = remember { app.velthar.game.Gazette.week(vm.profile.characters.filter { !it.isPlayer && !it.dead }, vm.profile.talks, stories = vm.profile.stories) }
         LaunchedEffect(Unit) { vm.readPaper(items) }
         GazetteDialog(items, p.paper?.takeIf { it.day == app.velthar.data.localDay() }, vm.paperBusy) { showGazette = false }
     }

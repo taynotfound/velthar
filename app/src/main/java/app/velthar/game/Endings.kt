@@ -12,8 +12,8 @@ object Endings {
 
     fun turns(s: Story) = s.messages.count { it.role == "user" && !it.text.startsWith("(") }
     /** The language adventures go on with their course and have no last page. */
-    fun may(s: Story) = s.ending == null && s.learn.isBlank() && turns(s) >= (if (Dreams.isDream(s)) Dreams.LEAST else LEAST)
-    fun ripe(s: Story) = may(s) && s.state.act >= 3
+    fun may(s: Story) = if (s.coup != null) s.ending == null && Coups.may(s) else s.ending == null && s.learn.isBlank() && turns(s) >= (if (Dreams.isDream(s)) Dreams.LEAST else LEAST)
+    fun ripe(s: Story) = may(s) && (s.state.act >= 3 || s.coup != null)
 
     /** [back]: somebody who was dead and returns on this page (game/Beyond.kt). */
     fun prompt(s: Story, world: World, companions: List<Character>, back: Character? = null, dreamer: Character? = null) = """
@@ -25,7 +25,7 @@ epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 ode
 epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …"). Er muss aus einer Tat genau dieses Abenteuers kommen und darf für kein anderes passen.
 memories: jeden der Namen oben ausfüllen, je genau ein Satz, höchstens 25 Wörter, was er oder sie von diesem Abenteuer mit dem Spieler behält (der Spieler heißt darin "der Spieler" oder beim Namen, nie "der Mann" oder "die Frau").
 next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb.
-REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In der Hand oder im Gepäck hat der Spieler nur, was unter DER SPIELER TRÄGT BEI SICH steht; was dort fehlt, ist fort. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}${dreamer?.let(Dreams::ending).orEmpty()}${Hunches.asked(s)}
+REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In der Hand oder im Gepäck hat der Spieler nur, was unter DER SPIELER TRÄGT BEI SICH steht; was dort fehlt, ist fort. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}${dreamer?.let(Dreams::ending).orEmpty()}${Coups.ending(s)}${Hunches.asked(s)}
 """.trim()
 
     /** [bag]: what the player carries. In the app that lies in the profile, not in the tale. */

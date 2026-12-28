@@ -19,7 +19,7 @@ object Echoes {
     private fun answer(s: Story, i: Int) = s.messages.drop(i + 1).firstOrNull { it.role == "assistant" }
 
     /** The move whose time has come for the next page (its place in the story); null = nothing returns this turn. */
-    fun due(s: Story): Int? { if (s.learn.isNotBlank() || s.ending != null || Dreams.isDream(s) || s.tags.any { it.startsWith(Travel.tag("")) }) return null
+    fun due(s: Story): Int? { if (s.coup != null || s.learn.isNotBlank() || s.ending != null || Dreams.isDream(s) || s.tags.any { it.startsWith(Travel.tag("")) }) return null
         val moves = moves(s); val last = s.messages.indexOfLast { it.echo != null }
         if (moves.size < FIRST || last >= 0 && moves.count { it > last } < EVERY) return null
         val used = s.messages.mapNotNull { it.echo?.at }.toSet()

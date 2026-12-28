@@ -225,7 +225,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         stands.filter { !it.open }.forEachIndexed { k, s -> val d = sizeOf(s.site.look); val c = cos(s.yaw); val n = sin(s.yaw)
             fun beside(u: Float, v: Float, r: Float, h: Float, block: Builder.(Float, Float) -> Unit) { val o = Offset(s.x + c * u + n * v, s.z - n * u + c * v); if (free(o, r) && ways.all { toWay(o, it) > 2.4f + r } && doors.all { dist(it, o) > 1.5f + r }) { b.block(o.x, o.y); solids += Solid(o.x, o.y, r, r, 0f, h, true) } }
             val side = if (k % 2 == 0) 1f else -1f; val u = d[0] / 2 + 0.65f
-            beside(side * u, d[1] / 2 - 0.7f, 0.42f, 0.9f) { x, z -> barrel(x, z) }; if (k % 3 != 0) beside(side * u, d[1] / 2 - 1.7f, 0.45f, 0.8f) { x, z -> crate(x, z, 0.75f, s.yaw + 0.3f, k % 4) }
+            beside(side * u, d[1] / 2 - 0.7f, 0.42f, 0.9f) { x, z -> barrel(x, z) }; if (k % 3 != 0) beside(side * u, d[1] / 2 - 1.7f, 0.45f, 0.8f) { x, z -> if (k % 4 == 1) with(Things) { m.thing("trunk-medium-a", x, z, s.yaw + 0.3f) } else crate(x, z, 0.75f, s.yaw + 0.3f) }
             for (q in 0..3) beside(-side * (u + 0.1f), d[1] / 2 - 0.6f - q * 1.05f, 0.5f, 0.9f) { x, z -> bush(x, z, 0.55f, k * 5 + q) }
             if (k % 2 == 1) beside(-side * (d[0] / 2 - 0.9f), d[1] / 2 + 0.75f, 0.6f, 0.6f) { x, z -> bench(x, z, s.yaw); if (k % 4 == 1) seats += Spot(Offset(x, z), s.yaw, Act.SIT) } }
         var i = 0; repeat(if (stony) 90 else if (rect != null) 260 else 180) { val o = Offset((rnd.nextFloat() - 0.5f) * 2 * HX, (rnd.nextFloat() - 0.5f) * 2 * HZ); if (open(o, 1.4f)) { i++; val r = rnd.nextInt(5)

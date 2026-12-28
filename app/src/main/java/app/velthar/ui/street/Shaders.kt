@@ -90,7 +90,7 @@ out vec3 vPos, vNor, vCol, vLoc, vLon; out vec2 vUv; out vec4 vLight; flat out f
 void main() {
   vec3 n = aNor; vec4 w = uModel * vec4(pose(aPos, n), 1.0);
   vPos = w.xyz; vNor = normalize(mat3(uModel) * n); vCol = aCol; vUv = uAnim.z > 1.5 ? vec2(9.4, 0.0) : aUv; vMat = aMat; vLoc = aPos; vLon = aNor;
-  if (aMat > 19.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : uAnim.w < -0.5 ? uCloth * 0.7 : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vCol *= aCol / vec3(0.922, 0.867, 0.753); vMat = aMat > 22.5 ? 20.0 : aMat; }   // hair and skin may be shaded; a cloak in another colour than the coat
+  if (aMat > 19.5 && aMat < 23.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : uAnim.w < -0.5 ? uCloth * 0.7 : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vCol *= aCol / vec3(0.922, 0.867, 0.753); vMat = aMat > 22.5 ? 20.0 : aMat; }   // hair and skin may be shaded; a cloak in another colour than the coat
   vLight = uLightVP * vec4(vPos + vNor * 0.06, 1.0);
   gl_Position = uVP * w;
 }
@@ -240,7 +240,7 @@ void main() {
   }
   bool toy = uStyle > 0.5 && uStyle < 1.5, drawn = uStyle > 1.5; float by = bayer(gl_FragCoord.xy) - 0.5; vec3 paint = pow(vCol, vec3(2.2));
   if ((toy || drawn) && !window && !plain) { g = n; open = mix(open, 1.0, 0.6); c = mix(c, pow(vCol, vec3(2.2)), toy ? 0.4 : 1.0); rough = toy ? 0.36 : 0.9; }
-  bool clay = uAnim.z > 1.5; if (clay) { g = n; open = 1.0; c = pow(vCol, vec3(2.2)); paint = c; rough = 0.7; }   // painted figures
+  bool clay = uAnim.z > 1.5 || m == 24; if (clay) { g = n; open = 1.0; c = pow(vCol, vec3(2.2)); paint = c; rough = 0.7; }   // painted figures
   if (drawn && !window) {                                          // no photograph of a surface but what a brush, or a single dot, makes of it
     float y = dot(paint, vec3(0.3, 0.59, 0.11)); paint = max(mix(vec3(y), paint, m == 11 ? 0.9 : pixel ? 1.22 : m >= 20 ? 1.02 : 0.84), 0.0); c = paint;
     if (pixel) { float w = max(length(dFdx(metre)), length(dFdy(metre))) * 16.0; bool flat1 = m == 5 || m == 6; float far = flat1 || m == 12 ? 1.0 : exp2(clamp(floor(log2(max(w, 1.0)) + 0.35), 0.0, 3.0)); float l = dots(m, floor(metre * 16.0 / far)) * (m == 12 ? 1.0 : flat1 ? smoothstep(3.4, 1.2, w) : 1.0 - 0.25 * log2(far)); c = shade(c, l * (m == 17 ? 0.4 : 0.72)); }
@@ -256,7 +256,7 @@ void main() {
   else if (m == 12) { c *= 0.85 + 0.4 * big.b; c = mix(c, vec3(0.78, 0.83, 0.9), smoothstep(24.0, 36.0, vPos.y + 14.0 * (big.b - 0.5)) * step(0.3, n.y)); }
   else if (m == 14) { metal = 1.0; rough = 0.2 + 0.3 * B.z; } else if (m == 15) { metal = 0.85; c = c * 1.7 + 0.035; }
   else if (m == 20) through = 0.05; else if (m == 21) { rough = 0.56; } else if (m == 22) { rough = 0.52; f0 = vec3(0.03); }
-  else if (m == 0) rough = clay ? 0.6 : mix(0.45, 0.8, B.z);
+  else if (m == 0 || m == 24) rough = clay ? 0.6 : mix(0.45, 0.8, B.z);
   if (uStyle < 0.5 && uAnim.z > 0.5) { c /= 1.0 + 0.34 * c;           // linen in the sun keeps its folds
     if (m == 22 && uAnim.w > 1.5) { vec2 g = vec2(atan(vLoc.x, vLoc.z + 0.03) * 13.0, vLoc.y * 95.0); g.x += 0.5 * mod(floor(g.y), 2.0); c *= 0.66 + 0.42 * smoothstep(0.62, 0.25, length(fract(g) - vec2(0.5, 0.62))); }   // scales
     if (m == 22 && c.r > c.g * 1.08 && c.g > c.b * 0.95) { float y = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(1.42, 0.92, 0.66) * y * 1.12, c * vec3(1.0, 0.93, 0.87), smoothstep(0.08, 0.40, y)); }   // dark skin is brown, not red

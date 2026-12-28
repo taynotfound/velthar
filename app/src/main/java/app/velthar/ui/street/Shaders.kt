@@ -12,7 +12,7 @@ object Shaders {
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aCol; layout(location=3) in vec2 aUv; layout(location=4) in float aMat;
 uniform mat4 uModel; uniform float uTime; uniform float uStyle; uniform vec4 uPose;   // which posture ([Act]), how far into it, the face ([Mien] and how much of it in the fraction; the hat of a toy), 1 a toy, -1 speaking
-uniform vec4 uBone[84];   // three rows for each bone of a figure (Figures.kt)
+uniform vec4 uBone[87];   // three rows for each bone of a figure (Figures.kt)
 uniform vec4 uAnim;   // stride phase, how much of a stride, 1 for a living thing (2: with bones), 1 with other hair than their own, below 0 an animal
 vec3 turnX(vec3 p, float y, float a) { p.y -= y; float c = cos(a), s = sin(a); p = vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); p.y += y; return p; }
 // Outwards (away from the body) and inwards (before the chest), for the arm on side q.

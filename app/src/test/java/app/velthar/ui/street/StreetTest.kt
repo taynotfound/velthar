@@ -217,8 +217,9 @@ class StreetTest {
             s.populate(listOf(Figure("me", "Tay", "", Figure.Kind.ME), Figure("y", "Ysolde", app.velthar.ui.WITH_ME, Figure.Kind.COMPANION, character = c), Figure("npc:Hedda", "Hedda", app.velthar.ui.NEAR, Figure.Kind.FOLK), Figure("npc:Osdred", "Osdred", app.velthar.ui.NEAR, Figure.Kind.FOLK)))
             repeat(30) { s.step(0.05f, Offset.Zero) }
             val roles = listOf("Hedda", "Osdred", "Ysolde Rabenhain", "Tay").map { app.velthar.ai.RadioPlay.Role(it) }
-            val film = app.velthar.game.Film.of(app.velthar.ai.RadioPlay.cast("Es riecht nach Rauch und nassem Holz. Hedda verschränkt die Arme. „Zoll ist Zoll“, sagt Hedda. „Dann zahlen wir eben“, sagt Ysolde. „Nicht so hastig“, brummt Osdred und lacht. Osdred zeigt auf die Tür. „Ich habe nur Knöpfe“, sagt Tay. Niemand rührt sich.", roles), roles.map { it.name })
-            val reel = app.velthar.ui.Reel(film, mapOf("Hedda" to "npc:Hedda", "Osdred" to "npc:Osdred", "Ysolde Rabenhain" to "y", "Tay" to "me"))
+            val page = "Es riecht nach Rauch und nassem Holz. Hedda verschränkt die Arme. „Zoll ist Zoll“, knurrt Hedda und runzelt die Stirn. „Dann zahlen wir eben“, sagt Ysolde und lächelt. „Nicht so hastig“, brummt Osdred und lacht. Osdred zeigt auf die Tür. „Ich habe nur Knöpfe“, sagt Tay und seufzt traurig. Niemand rührt sich."
+            val film = app.velthar.game.Film.of(app.velthar.ai.RadioPlay.cast(page, roles), roles.map { it.name })
+            val reel = app.velthar.ui.Reel(film, mapOf("Hedda" to "npc:Hedda", "Osdred" to "npc:Osdred", "Ysolde Rabenhain" to "y", "Tay" to "me"), page)
             film.forEachIndexed { n, shot -> while (reel.at < n) reel.next(); repeat((shot.seconds * 0.5f / 0.05f).toInt()) { reel.tick(0.05f, s); s.step(0.05f, Offset.Zero) }; assertNotNull(s.film); shots.append(",").append(frameJson("k_${r.name}_${('a' + n)}_${shot.cut}", "room$i", "roomsprites$i", 0.5f, s.frame(0.5f, if (r == Room.BRIDGE) 0.45f else 1f))) } }
         // The same on a phone held sideways, with a dog who has something to say.
         run { val r = Room.CAMP; val i = rooms.indexOf(r); val s = inside(r, 7 + i); val dog = app.velthar.data.Character(id = "d", name = "Brösel", tagline = "Hund", categories = mapOf("Aussehen" to "braunes Fell"))

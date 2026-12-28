@@ -21,4 +21,6 @@ class FilmTest {
         val s = app.velthar.data.Story(title = "x", messages = listOf(told("Anfang"), you("a"), told("Alltag")) + (1..8).flatMap { listOf(you("w"), told("Weg $it")) } + listOf(you("b", app.velthar.data.Roll("Mut", 1, 0, 12)), told("Patzer"), you("c"), told("Zweiter", 2), you("d"), told("Dritter", 3), you("e"), told("Schluss")))
         assertEquals(listOf("Anfang", "Patzer", "Zweiter", "Dritter", "Schluss"), Film.scenes(s).map { it.text.trim('.') }); assertTrue(Film.scenes(s.copy(messages = s.messages.take(1))).size == 1) }
     @Test fun aGreatMomentIsShort() { val f = Film.short(RadioPlay.cast(page, listOf(hedda, tay)), listOf("Hedda", "Tay")); assertEquals(4, f.size); assertTrue(f.any { it.who != null }); assertTrue(f.sumOf { it.seconds.toDouble() } < 20) }
+    @Test fun theWordsAroundASentenceTellHowItIsSaid() { val p = "Osdred ballt die Faust und knurrt: „Raus hier!“ „Nein“, sagt Hedda und lacht laut. „Dann eben nicht.“ Der Regen weint."
+        assertEquals("Osdred ballt die Faust und knurrt", Film.how(p, "Raus hier!")); assertEquals(", sagt Hedda und lacht laut", Film.how(p, "Nein")); assertEquals("", Film.how(p, "Dann eben nicht.")) }
 }

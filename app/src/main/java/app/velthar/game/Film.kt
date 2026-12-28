@@ -69,5 +69,11 @@ object Film {
     }
     /** Who else was in it, for the names at the end. */
     fun others(s: Story, most: Int = 6) = s.state.npcs.keys.filter { it.isNotBlank() }.sortedByDescending { n -> s.messages.count { it.role == "assistant" && n in it.text } }.take(most)
+    /** How something is said: the words around it, "knurrt Osdred und ballt die Faust". What stands between two quotes belongs to the first, a sentence that ends in a colon to the second. */
+    fun how(page: String, said: String): String { val text = page.replace(Regex("\\s+"), " "); val at = text.indexOf(said.take(24)).takeIf { it >= 0 && said.isNotBlank() } ?: return said
+        val end = text.indexOfAny(charArrayOf('“', '”', '"', '«'), at + minOf(said.length, 24)).takeIf { it >= 0 } ?: return said
+        val after = text.drop(end + 1).takeWhile { it !in "„“»\"" }.let { t -> if (Regex("^\\s*[,–-]?\\s*\\p{Ll}").containsMatchIn(t)) t.substringBefore(". ").removeSuffix(".") else "" }
+        val before = text.take(at).trimEnd('„', '“', '»', '"', ' ').takeIf { it.endsWith(":") }?.dropLast(1)?.split(Regex("(?<=[.!?…“”«])\\s+"))?.last().orEmpty()
+        return listOf(before, after).filter { it.isNotBlank() }.joinToString(". ") }
     private fun words(name: String) = listOf(name) + name.split(' ').filter { it.length > 3 && it[0].isUpperCase() }
 }

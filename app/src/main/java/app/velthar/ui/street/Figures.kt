@@ -17,8 +17,8 @@ import kotlin.math.sqrt
 internal object Figures {
     /** One model unit in metres, before how tall somebody is. */
     const val SIZE = 0.8f
-    /** Bones the shader knows: the skeleton, and five more for eyes, brows (left, right), what is inside the mouth, and a spare. */
-    const val REAL = 23; const val BONES = 28; private const val EYES = 23; private const val BROW_L = 24; private const val BROW_R = 25; private const val MOUTH = 26
+    /** Bones the shader knows: the skeleton, and six more for eyes, brows (left, right), what is inside the mouth, the head for hats, and the corners of the mouth. */
+    const val REAL = 23; const val BONES = 29; private const val CORNERS = 28; private const val EYES = 23; private const val BROW_L = 24; private const val BROW_R = 25; private const val MOUTH = 26
     private const val HIPS = 1; private const val SPINE = 2; private const val CHEST = 3; private const val ARM_L = 4; private const val FORE_L = 5; private const val ARM_R = 9; private const val FORE_R = 10; private const val HEAD = 14
     /** Where the head's own things sit, in the model at rest. */
     private const val EYE_Y = 1.608f; private const val BROW_Y = 1.745f; private const val BROW_X = 0.205f
@@ -42,10 +42,10 @@ internal object Figures {
     fun part(name: String) = names.indexOf(name).also { require(it >= 0) { name } }
 
     /** The part as the renderer wants it. Bones and their weights lie where other meshes keep their part numbers. */
-    fun mesh(i: Int): FloatArray { val p = parts[i]; val s = Mesh.STRIDE; val out = FloatArray(p.stuff.size * s); var o = 0; val fine = p.name == "rogue:eyes" || p.name == "mage:eyes"   // the brows women get are not as heavy
+    fun mesh(i: Int): FloatArray { val p = parts[i]; val s = Mesh.STRIDE; val out = FloatArray(p.stuff.size * s); var o = 0; val fine = p.name == "rogue:eyes" || p.name == "mage:eyes"; val head = p.name.endsWith(":head") && !p.name.startsWith("barbarian") && !p.name.startsWith("engineer")   // no beard moves   // the brows women get are not as heavy
         for (k in p.stuff.indices) { val m = p.stuff[k].toInt()
             for (a in 0..2) { out[o + a] = p.pos[k * 3 + a] / 8192f; if (a == 1 && m == 6 && fine) out[o + 1] = BROW_Y + (out[o + 1] - BROW_Y) * 0.55f; out[o + 3 + a] = p.nor[k * 3 + a] / 127f; val c = (p.col[k * 3 + a].toInt() and 0xFF) / 255f; out[o + 6 + a] = if (m in 1..4 || m == 6) c / 0.6f * DYED[a] else c }
-            val j = when (m) { 5 -> EYES; 6 -> if (p.pos[k * 3] > 0) BROW_L else BROW_R; else -> p.bones[k * 3].toInt() }; val own = m == 5 || m == 6
+            val j = when (m) { 5 -> EYES; 6 -> if (p.pos[k * 3] > 0) BROW_L else BROW_R; else -> if (head && kotlin.math.abs(out[o]) in 0.085f..0.156f && out[o + 1] in 1.383f..1.456f && out[o + 2] > 0.395f && p.bones[k * 3].toInt() == HEAD) CORNERS else p.bones[k * 3].toInt() }; val own = m == 5 || m == 6 || j == CORNERS
             out[o + 9] = j + if (own) 0f else 32f * p.bones[k * 3 + 1] + 1024f * p.bones[k * 3 + 2]
             out[o + 10] = if (own) 255f else (p.weights[k * 2].toInt() and 0xFF) + 256f * (p.weights[k * 2 + 1].toInt() and 0xFF)
             out[o + 11] = when (m) { 1 -> Mat.CLOTH; 2, 6 -> Mat.HAIR; 3 -> Mat.SKIN; 4 -> Mat.CLOTH_DARK; else -> 0f }; o += s }
@@ -130,6 +130,8 @@ internal object Figures {
         val open = max(if (m.speaks) (0.35f + 0.65f * sin(s * 10f) * sin(s * 3.7f + m.seed)).coerceIn(0f, 1f) else 0f, if (m.mien == Mien.STARTLED) 0.8f * f else if (m.act == Act.LAUGH) 0.9f * k else 0f)
         val w = if (open < 0.06f) 0f else 1f - 0.2f * open; val h = if (open < 0.06f) 0f else open
         put(MOUTH, M4.mul(head, floatArrayOf(w, 0f, 0f, 0f, 0f, h, 0f, 0f, 0f, 0f, 1f, 0f, 0f, MOUTH_Y * (1 - h), 0f, 1f))); put(27, head)
+        // The corners of the mouth: the models sulk by themselves.
+        val smile = 0.006f + f * when (m.mien) { Mien.GLAD -> 0.040f; Mien.SAD -> -0.020f; Mien.CROSS -> -0.014f; else -> 0f }; put(CORNERS, M4.mul(head, floatArrayOf(1f + if (m.mien == Mien.GLAD) 0.12f * f else 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, smile, 0f, 1f)))
         return out
     }
     /** Where the head is in the picture of [bones], as a matrix: for things worn on it that are no part of the models. */

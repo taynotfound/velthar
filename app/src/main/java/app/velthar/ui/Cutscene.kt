@@ -41,7 +41,7 @@ import kotlinx.coroutines.flow.first
 
 /** A film while it runs: which shot, how far into it. [ids] turns the names of the page into the figures of the scene. */
 @Stable
-internal class Reel(val shots: List<Film.Shot>, private val ids: Map<String, String>) {
+internal class Reel(val shots: List<Film.Shot>, private val ids: Map<String, String>, private val page: String = "") {
     var at by mutableIntStateOf(0); private set
     var over by mutableStateOf(false); private set
     /** How much of the picture is black. */
@@ -54,7 +54,7 @@ internal class Reel(val shots: List<Film.Shot>, private val ids: Map<String, Str
     fun tick(dt: Float, s: Street) {
         val now = shot; val len = now.seconds
         if (shown != at) { val before = shots.take(at).lastOrNull { it.who != null && it.who != now.who }?.who?.let(ids::get); s.stars = true; shown = at; t = 0f
-            s.cue(ids[now.seen ?: now.who], now.text, before); path = s.shoot(now.cut, ids[now.seen], before, now.side) }
+            s.cue(ids[now.seen ?: now.who], if (now.who == null) now.text else Film.how(page, now.text), before); path = s.shoot(now.cut, ids[now.seen], before, now.side) }
         t += dt; path?.let { s.stand(it((t / len).coerceAtMost(1.15f))) }
         s.voice = if (now.who != null && (held || t < len - 0.7f)) ids[now.who].orEmpty() else ""
         dark = when { now.cut == Film.Cut.RISE && at == 0 -> 1f - (t / 1.3f); now.cut == Film.Cut.LEAVE -> (t - len + 1.3f) / 1.2f; else -> 0f }.coerceIn(0f, 1f)
@@ -81,7 +81,7 @@ internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Roo
         val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name.lowercase() !in known && !it.name.equals(mine, true) }.take(3).map { Figure("npc:${it.name}", it.name, "", Figure.Kind.FOLK) }
         val mate = all.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id; (all + more).map { it.copy(place = if (it.id == mate) app.velthar.ui.WITH_ME else app.velthar.ui.NEAR, says = null, talks = null) } }
     val reel = remember(m) { val ids = figures.associate { (if (it.kind == Figure.Kind.ME) mine else it.character?.name ?: it.id.removePrefix("npc:")) to it.id }
-        val there = ids.filter { it.value != "me" }.keys.toList() + mine; Reel(if (short) Film.short(lines, there) else Film.of(lines, there), ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+        val there = ids.filter { it.value != "me" }.keys.toList() + mine; Reel(if (short) Film.short(lines, there) else Film.of(lines, there), ids, m.text).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
     // The music of this page, and afterwards that of the story again.
     DisposableEffect(m) { vm.scoreScene("story:${s.id}", app.velthar.ai.MusicSynth.moodOf(m.text, where, then.weather)); onDispose { vm.scoreScene("story:${s.id}", vm.moodForStory(s)) } }
     Stage(vm, reel, lines, m.text, figures, room, seed ?: Math.floorMod(where.hashCode(), 10_000), where, nightFor(then.time), weatherFor(then.weather),
@@ -96,7 +96,7 @@ internal fun PartyFilm(vm: AppViewModel, r: app.velthar.ai.Multiplayer.Room, msg
         val names = r.members.flatMap { p -> val (hero, along) = app.velthar.ai.Multiplayer.heroOf(r.heroes[p.handle].orEmpty()); listOfNotNull(hero.substringBefore(',').trim().ifBlank { p.name } to p.handle, along?.let { it.substringBefore(',').trim() to "${p.handle}+" }) }.toMap()
         val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name !in names }.take(3).map { Figure("npc:${it.name}", it.name, NEAR, Figure.Kind.FOLK) }
         (all + more) to names.mapValues { if (it.value == me) "me" else it.value } + more.associate { it.name to it.id } }
-    val reel = remember(m.seq) { Reel(Film.of(lines, ids.keys.toList()), ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    val reel = remember(m.seq) { Reel(Film.of(lines, ids.keys.toList()), ids, page).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
     Stage(vm, reel, lines, page, figures, set, Math.floorMod(r.id.hashCode(), 10_000), r.title, night, weather, "" to r.title, "", null, close, close)
 }
 /** Where a page of an adventure with friends plays: what it says itself, else where they were last. */

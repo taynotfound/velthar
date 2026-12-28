@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import app.velthar.game.Checks
 import app.velthar.game.Helpers
 import app.velthar.game.Helpers.with
@@ -206,7 +208,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             // The story is a page: a sheet of paper (by night, dark vellum) the narrator writes on.
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
+                LazyColumn(Modifier.fillMaxSize().fadeBelow(listState).padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
                     items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
@@ -434,3 +436,9 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -
         }
     }
 }
+
+/** While there is more to read below, the page fades out instead of cutting a line in half. */
+private fun Modifier.fadeBelow(state: androidx.compose.foundation.lazy.LazyListState): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent(); if (!state.canScrollForward) return@drawWithContent; val h = 44.dp.toPx().coerceAtMost(size.height / 3)
+    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent), size.height - h, size.height),
+        androidx.compose.ui.geometry.Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }

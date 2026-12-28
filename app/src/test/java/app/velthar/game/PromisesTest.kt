@@ -18,6 +18,11 @@ class PromisesTest {
         assertFalse("asked once, then there is rest", "beiläufig" in Promises.note(Promises.told(one, now + 2 * day), "Pim", now + 3 * day))
         assertEquals(one, Promises.heard(one, "Ich habe mein Versprechen nicht gehalten.", now)); val kept = Promises.heard(one, "Ich hab mein Versprechen gehalten!", now + day); assertTrue(kept.single().kept > 0)
         assertTrue("WORT GEHALTEN" in Promises.note(kept, "Pim", now + day)); assertEquals("", Promises.note(Promises.told(kept, now + day), "Pim", now + day)) }
+    @Test fun theChatShowsItAndTheFireKnowsForWhom() {
+        val said = "Ich verspreche dir, dass ich heute früher schlafe."; val w = Promise(said, now)
+        assertEquals(mapOf(1 to w), Promises.lines(listOf(ChatMessage("user", "Hallo."), ChatMessage("user", said), ChatMessage("assistant", said)), listOf(w)))
+        val a = Character(id = "a", name = "Ysolde"); val b = Character(id = "b", name = "Kasimir"); val talk = listOf(ChatMessage("assistant", "Na?", speaker = "Ysolde"))
+        assertEquals("a", Promises.whom(said, listOf(a, b), talk)?.id); assertEquals("b", Promises.whom("Kasimir, $said", listOf(a, b), talk)?.id); assertNull(Promises.whom(said, listOf(a, b), emptyList())); assertNull(Promises.whom("Gute Nacht.", listOf(a, b), talk)) }
     @Test fun theTaleKnowsWhatWasSaidLately() {
         val c = Character(id = "y", name = "Ysolde", promises = listOf(Promise("Ich bring dir den Knopf zurück.", now)))
         val p = Profile(characters = listOf(c), chats = listOf(PrivateChat("y", listOf(ChatMessage("user", "Ich habe Angst vor dem Meer.", time = now - day), ChatMessage("user", "Das ist schon viel zu lange her hier.", time = now - 40 * day)))))

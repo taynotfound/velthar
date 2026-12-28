@@ -41,7 +41,10 @@ internal class RoomTown(val room: Room, val seed: Int, override val world: Strin
     private val b = Builder(m, { kind, x, y, z, size, c -> val co = cos(oyaw); val si = sin(oyaw); light.halo(kind, ox + co * x + si * z, y, oz - si * x + co * z, size, c, Mesh.hash(x * 3f + z * 7f + ox + oz)) }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight)
     private val steel = room == Room.STARSHIP || room == Room.CORRIDOR; private val plain = room == Room.CLASSROOM || room == Room.WARD || room == Room.STORE
     private val cold = room == Room.BUNKER || steel || world == "neonia" && room !in setOf(Room.TEMPLE, Room.TAVERN, Room.CHAMBER)
-    private val wood = if (cold) Color(0xFF59616E) else listOf(BOARD, Color(0xFF85603F), Color(0xFFA87C50))[seed % 3]; private val trim = if (cold) Color(0xFF343A46) else if (room == Room.WARD || room == Room.STORE) Color(0xFF8E9C9E) else OAK
+    private val wood = if (cold) Color(0xFF59616E) else listOf(BOARD, Color(0xFF85603F), Color(0xFFA87C50))[seed % 3]
+    /** Boards are not the same everywhere: smoke-dark in the tavern, reddish under the books, pale in the shop. */
+    private val boards = when (room) { Room.TAVERN -> Color(0xFF5F452F); Room.LIBRARY -> Color(0xFF6E3F2C); Room.HALL -> Color(0xFF7A5A3E); Room.SHOP -> Color(0xFFA08B6C); Room.COUNCIL -> Color(0xFF66605A); Room.THEATRE -> Color(0xFF5A3328); else -> wood }
+    private val trim = if (cold) Color(0xFF343A46) else if (room == Room.WARD || room == Room.STORE) Color(0xFF8E9C9E) else OAK
     private val dye = DYE[seed % DYE.size]
     private val warm = Color(0xFFFFD6A2)
 
@@ -95,7 +98,7 @@ internal class RoomTown(val room: Room, val seed: Int, override val world: Strin
         if (room == Room.CAVE) return grotto(); val stone = room in setOf(Room.DUNGEON, Room.TEMPLE, Room.BATH, Room.COUNCIL, Room.OBSERVATORY, Room.RAVENRY); val rough = room in setOf(Room.WORKSHOP, Room.STABLE)
         val paint = when { room == Room.BUNKER -> Color(0xFF6C7468); steel -> Color(0xFF66718A); room == Room.DUNGEON -> Color(0xFF6E6B66); room == Room.WARD -> Color(0xFFD5E4DE); room == Room.STORE -> Color(0xFFE4E8E4); room == Room.CLASSROOM -> Color(0xFFE6DDBE); room == Room.COMPARTMENT -> Color(0xFF8A5A3A); cold -> Color(0xFF4C5468); stone -> ASHLAR; rough -> BOARD; else -> listOf(LIME, Color(0xFFD9CBB0), Color(0xFFBFCDB8), Color(0xFFD8B9A0), Color(0xFFB9C6D2))[seed / 3 % 5] }
         val mat = when { stone -> Mat.STONE; rough || room == Room.BUNKER || room == Room.COMPARTMENT -> Mat.PLANKS; steel || plain -> Mat.PLAIN; else -> Mat.PLASTER }
-        val (tone, floor) = when (room) { Room.DUNGEON -> Color(0xFF64605A) to Mat.COBBLE; Room.TEMPLE, Room.BATH, Room.STABLE, Room.WORKSHOP, Room.RAVENRY -> Color(0xFFB4A890) to Mat.COBBLE; Room.BUNKER -> Color(0xFF6D7074) to Mat.PLASTER; Room.STARSHIP, Room.CORRIDOR -> Color(0xFF4A5266) to Mat.PLAIN; Room.WARD, Room.STORE -> Color(0xFFC4CCC8) to Mat.PLAIN; Room.COMPARTMENT -> Color(0xFF6B4A44) to Mat.PLAIN; else -> wood to Mat.PLANKS }
+        val (tone, floor) = when (room) { Room.DUNGEON -> Color(0xFF64605A) to Mat.COBBLE; Room.TEMPLE, Room.BATH, Room.STABLE, Room.WORKSHOP, Room.RAVENRY -> Color(0xFFB4A890) to Mat.COBBLE; Room.BUNKER -> Color(0xFF6D7074) to Mat.PLASTER; Room.STARSHIP, Room.CORRIDOR -> Color(0xFF4A5266) to Mat.PLAIN; Room.WARD, Room.STORE -> Color(0xFFC4CCC8) to Mat.PLAIN; Room.COMPARTMENT -> Color(0xFF6B4A44) to Mat.PLAIN; else -> boards to Mat.PLANKS }
         m.quad(p3(-w / 2, 0.05f, d / 2), p3(w / 2, 0.05f, d / 2), p3(w / 2, 0.05f, -d / 2), p3(-w / 2, 0.05f, -d / 2), tone, floor)
         m.quad(p3(-w / 2 - 0.5f, h, -d / 2 - 0.5f), p3(w / 2 + 0.5f, h, -d / 2 - 0.5f), p3(w / 2 + 0.5f, h, d / 2 + 0.5f), p3(-w / 2 - 0.5f, h, d / 2 + 0.5f), if (cold) dark(paint, 0.2f) else if (room == Room.DUNGEON) dark(paint, 0.45f) else if (plain) pale(paint, 0.2f) else pale(wood, 0.1f), if (steel || plain) Mat.PLAIN else if (room == Room.BUNKER) Mat.PLASTER else if (room == Room.DUNGEON) Mat.STONE else Mat.PLANKS)
         // Tiles or plates: a fine seam every metre and a half.

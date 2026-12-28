@@ -151,3 +151,16 @@ private fun YourWord(vm: AppViewModel, c: Character, modifier: Modifier) {
         }
     }
 }
+
+/** Under the line in the chat with which it was given: open, or kept. A tap offers the same two ways as the chronicle. */
+@Composable
+internal fun GivenWord(w: app.velthar.data.Promise, keep: () -> Unit, drop: () -> Unit) {
+    val cs = MaterialTheme.colorScheme; val done = w.kept > 0; var ask by remember(w) { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.CenterEnd) {
+        Surface(onClick = { ask = true }, enabled = !done, shape = androidx.compose.foundation.shape.CircleShape, color = if (done) cs.primaryContainer else cs.surfaceContainerHigh, contentColor = if (done) cs.onPrimaryContainer else cs.onSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (done) cs.primary else cs.outlineVariant)) {
+            Text(if (done) tr("🤝 Wort gehalten", "🤝 Word kept") else tr("🤝 Dein Wort", "🤝 Your word"), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium) }
+        DropdownMenu(ask, { ask = false }) {
+            DropdownMenuItem({ Text(tr("Gehalten", "Kept")) }, { ask = false; keep() }); DropdownMenuItem({ Text(tr("Hat sich erledigt", "Let it go")) }, { ask = false; drop() }) }
+    }
+}

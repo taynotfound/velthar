@@ -1086,6 +1086,11 @@ open class ScreenshotTest {
         left(1); assertFalse(vm.sendToCompanion(id, "Schau mal", "weg.jpg")); assertEquals(1, vm.profile.freeMessagesLeft); assertNotNull(vm.error)
         left(2); assertTrue(vm.sendToCompanion(id, "Schau mal", "weg.jpg")); assertTrue(vm.profile.freeMessagesLeft <= 1) }
 
+    @Test fun aWordInTheChat() = screen("25b_word_chat", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
+        val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!); val n = System.currentTimeMillis(); val a = "Ehrenwort, ich bring dir den Kiesel zurück."; val b = "Ich verspreche dir, dass ich heute früher schlafe."
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { it.copy(affection = 45, promises = listOf(app.velthar.data.Promise(a, n - 7_200_000L, kept = n, told = true), app.velthar.data.Promise(b, n - 60_000L))) },
+            chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", a, time = n - 7_200_000L), app.velthar.data.ChatMessage("assistant", "*zählt seine Kiesel* Einer fehlt. Ich warte.", time = n - 7_100_000L), app.velthar.data.ChatMessage("user", b, time = n - 60_000L), app.velthar.data.ChatMessage("assistant", "Gut. Ich puste die Kerze aus, dann musst du.", time = n))))) }
+    }
     @Test fun chronicle() = screen("25_chronicle", { vm -> ChronicleScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         vm.updateProfile { p -> p.copy(

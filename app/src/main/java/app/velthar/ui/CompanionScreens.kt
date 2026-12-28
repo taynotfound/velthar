@@ -163,6 +163,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
 fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> Unit) {
     val c = vm.character(id) ?: run { back(); return }
     val chat = vm.chatFor(id)
+    val given = remember(chat.messages, c.promises) { app.velthar.game.Promises.lines(chat.messages, c.promises) }
     var input by remember { mutableStateOf(vm.drafts[id].orEmpty()) }
     var photo by remember { mutableStateOf<String?>(null) }
     val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.importShown(uri) { photo = it } }
@@ -379,6 +380,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     SwipeToQuote(c.canDm && m.role != "image", { quote = m }, Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, app.velthar.game.Finds.aloud(it)) },
                         onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
                         onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) }
+                    given[i]?.let { w -> GivenWord(w, { vm.keepWord(id, w) }) { vm.dropWord(id, w) } }
                 }
                 if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
                 else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }

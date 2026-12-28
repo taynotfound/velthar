@@ -40,6 +40,13 @@ object Promises {
 
     fun ago(p: Promise, now: Long = System.currentTimeMillis()): String = when (val d = localDay(now) - localDay(p.at)) { in Long.MIN_VALUE..0L -> tr("heute", "today"); 1L -> tr("gestern", "yesterday"); else -> tr("vor $d Tagen", "$d days ago") }
 
+    /** Which lines of a chat carry a word that is still known: by position, so the bubble can show it. */
+    fun lines(messages: List<ChatMessage>, have: List<Promise>): Map<Int, Promise> = have.mapNotNull { w -> messages.indexOfLast { it.role == "user" && read(it.text) == w.what }.takeIf { it >= 0 }?.let { it to w } }.toMap()
+
+    /** Around the fire a word goes to the one who is named in it, else to the one who spoke last. Animals keep no words. */
+    fun whom(said: String, sitting: List<Character>, before: List<ChatMessage>): Character? { val can = sitting.filter { it.kindOf != Kind.PET && it.canDm }; if (read(said) == null) return null
+        return can.firstOrNull { Regex("(?<![\\p{L}])" + Regex.escape(it.name.callName()) + "(?![\\p{L}])", RegexOption.IGNORE_CASE).containsMatchIn(said) } ?: before.lastOrNull { it.role == "assistant" }?.speaker?.let { s -> can.firstOrNull { it.name == s || it.name.callName() == s } } ?: can.singleOrNull() }
+
     /** For the reply: what was just kept comes first; an open one is asked about after a day, not every time. */
     fun note(have: List<Promise>, name: String, now: Long = System.currentTimeMillis()): String {
         have.lastOrNull { it.kept > 0 && !it.told }?.let { return " | WORT GEHALTEN: Der Spieler hat sein Versprechen an $name eingelöst: »${it.what}«. $name freut sich darüber auf die eigene Art, kurz und ehrlich, ohne Lobrede." }

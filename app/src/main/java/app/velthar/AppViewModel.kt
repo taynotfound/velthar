@@ -2136,7 +2136,7 @@ ${Prompts.contentRules(profile.filters)}
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
         if (members.isEmpty() || isWaiting("group:$groupId") || !(!charge || isSafety(text) || spendMessage())) return
         val history = g.messages + ChatMessage("user", text, quote = quote)
-        if (!listening) { saveGroup(g.copy(messages = history)); sfx(Sfx.SEND) }
+        if (!listening) { saveGroup(g.copy(messages = history)); sfx(Sfx.SEND); if (!isSafety(text)) app.velthar.game.Promises.whom(text, members, g.messages)?.let { noteWord(it.id, text) } }
         aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …"), key = "group:$groupId") {
             run {
                 val sys = Prompts.groupSystem(members, profile, playerCharacter)

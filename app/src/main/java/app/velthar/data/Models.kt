@@ -369,6 +369,10 @@ data class Branch(val root: String = "", val story: String = "", val at: Int = 0
 data class Aside(val who: String = "", val name: String = "", val asked: String = "", val told: String = "", val at: Int = 0, val time: Long = System.currentTimeMillis(),
     val lines: List<TalkLine> = emptyList(), val noticed: Boolean = false, val eyes: Boolean = false)   // eyes: a page seen by them (game/Eyes.kt). lines: not whispered to you but overheard (game/Eavesdrop.kt): who said what, and whether they saw you
 
+/** An adventure the player told and a companion played (game/Telling.kt): "user" is what was told, "assistant" what they did, with the roll it took. */
+@Serializable
+data class ToldTale(val id: String = newId(), val who: String = "", val name: String = "", val title: String = "", val lines: List<ChatMessage> = emptyList(), val ideas: List<String> = emptyList(), val closing: String = "")
+
 /** One question to several of them (game/AskAll.kt). [taken]: with whom the talk went on in private. */
 @Serializable
 data class AskedAll(val ask: String = "", val time: Long = System.currentTimeMillis(), val answers: List<TalkLine> = emptyList(), val taken: Set<String> = emptySet())
@@ -546,6 +550,7 @@ data class Profile(
     val built: List<Built> = emptyList(),    // what the player has built in their own town, oldest first (game/Town.kt, Build)
     val spells: List<KnownSpell> = emptyList(),   // small magic learned from companions (game/Spells.kt)
     val lent: List<Lent> = emptyList(),      // real books a companion is reading (game/Reading.kt); the text lies in filesDir/books
+    val told: List<ToldTale> = emptyList(),      // adventures the player told (game/Telling.kt)
     val askedAll: List<AskedAll> = emptyList(),   // questions put to everybody, newest last (game/AskAll.kt)
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)

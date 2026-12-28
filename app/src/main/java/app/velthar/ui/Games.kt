@@ -53,6 +53,7 @@ import kotlinx.coroutines.delay
 fun GamesScreen(vm: AppViewModel, with: List<String>, back: () -> Unit, go: (Screen) -> Unit) = Scaffolded(tr("Spielen", "Play"), back) { pad ->
     Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
         val p = vm.profile
+        GameCard("🪶", tr("Du erzählst", "You tell the tale"), tr("Verkehrte Rollen: Du bist der Erzähler, und jemand anderes muss dein Abenteuer bestehen. Kostet eine Nachricht je Zug.", "The other way round: you are the narrator, and somebody else has to survive your adventure. Costs one message a turn."), listOf(Color(0xFF3A2A5E), Color(0xFF7A4A1E)), 0, app.velthar.game.Telling.running(p) != null, tr("Eure Geschichte ist noch offen", "Your tale is still open")) { go(Screen.Tell(with)) }
         GameCard("🐺", tr("Werwolf", "Werewolf"), tr("Einer lügt um sein Leben. Reden, verdächtigen, abstimmen, mit sechs bis neun Leuten am Feuer.", "Somebody is lying for their life. Talk, suspect, vote, with six to nine people round the fire."), listOf(Color(0xFF1B1F4A), Color(0xFF5A2A3C)), p.wolfWon, vm.wolf != null) { go(Screen.Werewolf(with)) }
         GameCard("🎲", tr("Mäxchen", "Mäxchen"), tr("Lügenwürfeln in der Taverne. Wer lügt, hat eine Angewohnheit: Lern deine Leute lesen. Kostet keine Nachrichten.", "Liar's dice in the tavern. Whoever lies has a habit: learn to read your people. Costs no messages."), listOf(Color(0xFF5A3414), Color(0xFF2A1A2E)), p.diceWon, vm.dice != null) { go(Screen.Dice(with)) }
         GameCard("🤥", tr("Zwei Wahrheiten, eine Lüge", "Two truths and a lie"), tr("Zu zweit. Lern jemanden kennen und verrat etwas von dir. Was stimmt, wird nicht vergessen. Kostet drei Nachrichten.", "For two. Get to know somebody and give something away about yourself. What is true won't be forgotten. Costs three messages."), listOf(Color(0xFF124A46), Color(0xFF3A1F4E)), p.truthsWon, vm.truths != null) { go(Screen.TwoTruths(with)) }
@@ -61,10 +62,10 @@ fun GamesScreen(vm: AppViewModel, with: List<String>, back: () -> Unit, go: (Scr
 }
 
 @Composable
-private fun GameCard(emoji: String, name: String, about: String, colors: List<Color>, won: Int, on: Boolean, open: () -> Unit) = Surface(onClick = open, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
+private fun GameCard(emoji: String, name: String, about: String, colors: List<Color>, won: Int, on: Boolean, onIs: String = tr("Die Runde läuft noch", "Your round is still on"), open: () -> Unit) = Surface(onClick = open, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
     Row(Modifier.background(Brush.linearGradient(colors)).padding(Gap.l), verticalAlignment = Alignment.CenterVertically) { Text(shown(emoji), fontSize = 52.sp); Spacer(Modifier.width(Gap.l))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(name, style = MaterialTheme.typography.headlineSmall, color = OnImage); Text(about, style = MaterialTheme.typography.bodyMedium, color = OnImageDim)
-            val more = listOfNotNull(if (on) tr("Die Runde läuft noch", "Your round is still on") else null, if (won > 0) tr("$won-mal gewonnen", if (won == 1) "won once" else "won $won times") else null); if (more.isNotEmpty()) Text(more.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = Color(0xFFF3C877)) } }
+            val more = listOfNotNull(if (on) onIs else null, if (won > 0) tr("$won-mal gewonnen", if (won == 1) "won once" else "won $won times") else null); if (more.isNotEmpty()) Text(more.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = Color(0xFFF3C877)) } }
 }
 
 /** Mäxchen at a table in the tavern (game/Liars.kt). */

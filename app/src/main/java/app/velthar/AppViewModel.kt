@@ -2958,6 +2958,33 @@ ${Prompts.contentRules(profile.filters)}
     fun wolfFace(id: String): Character? = if (id == app.velthar.game.Werewolf.ME) playerCharacter else if (id.startsWith("guest:")) app.velthar.data.Guests.of(id.removePrefix("guest:"))?.t?.toCharacter()?.copy(id = id) else character(id)
     fun wolfFolk() = profile.characters.filter { !it.isPlayer && !it.dead && it.canDm && it.kindOf != Kind.PET }
     /** You ask around: they say yes or no, and whoever is passing by fills the round. */
+    private fun tale(id: String, change: (ToldTale) -> ToldTale) = updateProfile { p -> p.copy(told = p.told.map { if (it.id == id) change(it) else it }) }
+    /** You are the narrator: the first words, and [charId] plays. */
+    fun beginTelling(charId: String, words: String): String? { val c = character(charId) ?: return null; val t = ToldTale(who = c.id, name = shortName(c), title = app.velthar.game.Telling.title(words)); if (words.isBlank() || !(isSafety(words) || canSpend())) { if (words.isNotBlank()) spendMessage(); return null }
+        updateProfile { it.copy(told = app.velthar.game.Telling.kept(it.told, t)) }; if (tellOn(t.id, words)) return t.id; dropTelling(t.id); return null }
+    /** What happens next; without [words]: they are asked once more about what was told last. One message; it comes back if they did nothing. */
+    fun tellOn(id: String, words: String = ""): Boolean { val e = app.velthar.game.Telling; val t = profile.told.firstOrNull { it.id == id } ?: return false; val c = character(t.who) ?: return false; val text = words.trim().take(e.LONGEST); val now = if (text.isEmpty()) t else t.copy(lines = t.lines + ChatMessage("user", text), ideas = emptyList())
+        val last = now.lines.lastOrNull()?.takeIf { it.role == "user" } ?: return false; val safe = isSafety(last.text); if (t.closing.isNotBlank() || isWaiting(e.key(id)) || !(safe || spendMessage())) return false
+        sfx(Sfx.SEND); tale(id) { now }
+        aiLaunch(tr("${t.name} überlegt …", "${t.name} is thinking …"), key = e.key(id), paid = if (safe) 0 else 1) { var there = false; try { var move: app.velthar.game.Telling.Move? = null
+            val sys = e.system(c, Prompts.compactSheet(c, profile), myName.callName(), Prompts.contentRules(profile.filters)); val talk = Prompts.plainStops(e.talk(now), profile.filters.safeword)
+            for (again in 0..1) { move = e.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, talk, "low", 900, Prompts.safetyNote(last.text, profile.filters.safeword))), c)?.takeIf { !outOfCharacter(it.text) }; if (move != null) break }
+            noteProvider(); val m = move ?: run { error = tr("${t.name} hat den Faden verloren. Versuch es noch einmal.", "${t.name} lost the thread. Try again."); return@aiLaunch }
+            there = true; tale(id) { it.copy(lines = it.lines + ChatMessage("assistant", m.text, roll = if (safe) null else m.roll), ideas = m.ideas) }; sfx(if (m.roll != null && !safe) Sfx.DICE else Sfx.RECEIVE)
+            if (data.settings.autoRead && !handsFree) speak(c, m.text, auto = true)
+        } finally { if (!there && !safe) giveBack(1) } }
+        return true }
+    /** The last sentence is told: they say what they think of it, and remember it. */
+    fun endTelling(id: String, words: String = ""): Boolean { val e = app.velthar.game.Telling; val t = profile.told.firstOrNull { it.id == id } ?: return false; val c = character(t.who) ?: return false; if (!e.mayEnd(t) || isWaiting(e.key(id)) || !spendMessage()) return false
+        val text = words.trim().take(e.LONGEST); val whole = t.copy(lines = t.lines + ChatMessage("user", text.ifEmpty { tr("Und hier endet die Geschichte.", "And here the tale ends.") })); sfx(Sfx.PAGE); if (text.isNotEmpty()) tale(id) { it.copy(lines = whole.lines, ideas = emptyList()) }   // what you wrote stays, even if they find no words
+        aiLaunch(tr("${t.name} denkt darüber nach …", "${t.name} thinks it over …"), key = e.key(id), paid = 1) { var there = false; try { var raw = ""; var said = ""
+            for (again in 0..1) { raw = stripReasoning(router(Role.MAIN, story = true).complete(e.endSystem(c, Prompts.compactSheet(c, profile), myName.callName(), Prompts.contentRules(profile.filters)), Prompts.plainStops(e.talk(whole), profile.filters.safeword), "low", 900)); said = e.read(raw.substringBefore("<memory>"), c)?.text.orEmpty(); if (said.isNotBlank() && !outOfCharacter(said)) break; said = "" }
+            noteProvider(); if (said.isBlank()) { error = tr("${t.name} ist noch in Gedanken. Versuch es noch einmal.", "${t.name} is still lost in thought. Try again."); return@aiLaunch }
+            there = true; tale(id) { if (text.isEmpty()) it.copy(closing = said, ideas = emptyList()) else it.copy(lines = whole.lines, closing = said, ideas = emptyList()) }
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(memories = it.memories + e.memory(raw, t), affection = (it.affection + 2).coerceAtMost(100)) else it }) }; sfx(Sfx.LEVEL_UP); if (data.settings.autoRead && !handsFree) speak(c, said, auto = true)
+        } finally { if (!there) giveBack(1) } }
+        return true }
+    fun dropTelling(id: String) { cancelFor(app.velthar.game.Telling.key(id)); updateProfile { p -> p.copy(told = p.told.filter { it.id != id }) } }
     /** One question to everybody in [ids]. One message for all of them; nothing is spent when nobody could answer. */
     fun askAll(text: String, ids: List<String>) { val e = app.velthar.game.AskAll; val q = text.trim().take(e.LONGEST); val all = e.folk(profile).filter { it.id in ids }.take(e.MOST); val safe = isSafety(q)
         if (q.isEmpty() || all.isEmpty() || isWaiting(e.KEY) || !(safe || spendMessage())) return

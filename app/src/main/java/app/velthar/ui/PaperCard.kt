@@ -44,16 +44,23 @@ private fun DrawScope.nail(o: Offset) { val r = 5.5.dp.toPx(); drawCircle(Color.
         drawCircle(Color(0xFF6E1A1C).copy(alpha = 0.6f), r * 0.62f, c, style = Stroke(1.6.dp.toPx())); drawCircle(Color.White.copy(alpha = 0.16f), r * 0.62f, c + Offset(0.8.dp.toPx(), 1.dp.toPx()), style = Stroke(0.8.dp.toPx())) }, contentAlignment = Alignment.Center) {
     Text(letter, style = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF5B1214), shadow = Shadow(Color.White.copy(alpha = 0.35f), Offset(1f, 1.5f), 0f))) }
 
+/** A page and the thing that lies on it, in its place: the tale goes on beneath it. */
+@Composable
+internal fun PageWith(text: androidx.compose.ui.text.AnnotatedString, paper: Written?, style: TextStyle, color: Color, modifier: Modifier = Modifier, gap: Dp = Gap.l, onPaper: (() -> Unit)? = null) { val cut = remember(text, paper) { Finds.cut(text.text, paper) }; val rest = remember(text, cut) { text.text.drop(cut).let { it.length - it.trimStart().length } }
+    Text(if (cut < text.length) text.subSequence(0, cut) else text, modifier, style = style, color = color)
+    paper?.let { PaperCard(it, Modifier.padding(top = gap, bottom = if (cut < text.length) gap else Gap.s), onClick = onPaper) }
+    if (cut + rest < text.length) Text(text.subSequence(cut + rest, text.length), modifier, style = style, color = color) }
+
 /** Something written that lies on the page of an adventure, as the thing it is. [small]: a few lines of it, for the journal. */
 @Composable
-internal fun PaperCard(p: Written, modifier: Modifier = Modifier, small: Boolean = false, onClick: (() -> Unit)? = null) {
+internal fun PaperCard(p: Written, modifier: Modifier = Modifier, small: Boolean = false, label: String? = null, onClick: (() -> Unit)? = null) {
     val kind = Finds.kindOf(p.kind); val seed = (p.title + p.text).hashCode(); val lines = if (small) 3 else Int.MAX_VALUE; val title = p.title.ifBlank { if (kind == Kind.WANTED) tr("Gesucht", "Wanted") else "" }
     val hand = kind in setOf(Kind.LETTER, Kind.NOTE, Kind.BOOK); val tilt = if (small) 0f else when (kind) { Kind.NOTE -> -1.6f; Kind.WANTED -> 0.9f; Kind.LETTER -> -0.5f; else -> 0f }
     val body = when { hand -> TextStyle(fontFamily = HandFont, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 27.sp, color = Color(0xFF2B2A4A)); kind == Kind.SCREEN -> TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFF8CF5C8), shadow = Shadow(Color(0xFF2BD08E).copy(alpha = 0.7f), Offset.Zero, 10f))
         kind == Kind.STONE -> TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 27.sp, letterSpacing = 1.2.sp, color = Color(0xFF34373C), textAlign = TextAlign.Center, shadow = Shadow(Color.White.copy(alpha = 0.55f), Offset(1.5f, 2f), 0f)); else -> StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp, color = BROWN) }
     val shape: Shape = remember(seed, kind) { when (kind) { Kind.NOTE -> Torn(seed, 1f); Kind.WANTED, Kind.NOTICE -> Torn(seed, 0.55f); Kind.LETTER, Kind.CONTRACT, Kind.BOOK -> Torn(seed, 0.2f); Kind.STONE -> Torn(seed, 0.8f); Kind.SCREEN -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp) } }
     Box(modifier.fillMaxWidth().padding(horizontal = if (small) 0.dp else 6.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.then(if (kind == Kind.NOTE && !small) Modifier.fillMaxWidth(0.88f) else Modifier.fillMaxWidth()).rotate(tilt).shadow(if (small) 2.dp else 8.dp, shape).clip(shape).then(if (onClick == null) Modifier else Modifier.clickable(onClickLabel = if (small) tr("Dort nachlesen", "Read it there") else tr("Vorlesen", "Read aloud"), onClick = onClick))
+        Box(Modifier.then(if (kind == Kind.NOTE && !small) Modifier.fillMaxWidth(0.88f) else Modifier.fillMaxWidth()).rotate(tilt).shadow(if (small) 2.dp else 8.dp, shape).clip(shape).then(if (onClick == null) Modifier else Modifier.clickable(onClickLabel = label ?: if (small) tr("Dort nachlesen", "Read it there") else tr("Vorlesen", "Read aloud"), onClick = onClick))
             .drawBehind { when (kind) {
                 Kind.STONE -> { val r = Random(seed.toLong()); drawRect(Brush.linearGradient(listOf(Color(0xFFB4B7BA), Color(0xFF94989E), Color(0xFFA9ACB0)))); repeat(90) { drawCircle((if (it % 2 == 0) Color.White else Color.Black).copy(alpha = 0.05f + r.nextFloat() * 0.07f), (1 + r.nextInt(5)).dp.toPx(), Offset(r.nextFloat() * size.width, r.nextFloat() * size.height)) }
                     repeat(3) { var o = Offset(r.nextFloat() * size.width, if (it % 2 == 0) 0f else size.height); val down = if (it % 2 == 0) 1 else -1; repeat(5) { val q = o + Offset((r.nextFloat() - 0.5f) * 26.dp.toPx(), down * r.nextFloat() * 14.dp.toPx()); drawLine(Color(0xFF4A4D52).copy(alpha = 0.5f), o, q, 1.4.dp.toPx(), StrokeCap.Round); o = q } }

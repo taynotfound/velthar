@@ -32,7 +32,7 @@ private fun stageIndex(affection: Int) = STAGES.indexOfLast { affection >= it.fr
 
 /** The relationship at a glance: stage, a five-step arc, milestones and what the character knows about you. */
 @Composable
-fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, forget: ((String) -> Unit)? = null) {
+fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, letters: List<Written> = emptyList(), forget: ((String) -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val idx = stageIndex(c.affection)
     val stage = STAGES[idx]
@@ -106,6 +106,10 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                     }
                 }
             }
+            if (details && letters.isNotEmpty()) { var full by remember(c.id) { mutableStateOf<Written?>(null) }; var every by remember(c.id) { mutableStateOf(false) }
+                Spacer(Modifier.height(14.dp)); Text(tr("Von ${c.name.callName()} geschrieben", "Written by ${c.name.callName()}"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant); Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { (if (every) letters else letters.takeLast(3)).asReversed().forEach { p -> PaperCard(p, small = p != full, label = if (p == full) tr("Zusammenfalten", "Fold it up") else tr("Ganz lesen", "Read it all")) { full = if (p == full) null else p } } }
+                if (letters.size > 3) TextButton({ every = !every }) { Text(if (every) tr("Weniger", "Less") else tr("Alle ${letters.size} zeigen", "Show all ${letters.size}")) } }
             if (details && c.playerFacts.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Text(tr("Weiß über dich", "Knows about you"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)

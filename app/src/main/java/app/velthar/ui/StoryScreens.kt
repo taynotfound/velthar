@@ -401,8 +401,7 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -
         }
         else -> Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
             Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp)
-            Text(storyPage(m.text), style = StoryText, color = cs.onSurface, modifier = Modifier.combinedClickable(onLongClick = onHold, onLongClickLabel = tr("Mehr mit dieser Seite", "More with this page"), onClick = onSpeak))
-            m.paper?.let { PaperCard(it, Modifier.padding(top = Gap.l, bottom = Gap.s), onClick = onSpeak) }
+            PageWith(storyPage(m.text), m.paper, StoryText, cs.onSurface, onPaper = onSpeak, modifier = Modifier.combinedClickable(onLongClick = onHold, onLongClickLabel = tr("Mehr mit dieser Seite", "More with this page"), onClick = onSpeak))
             song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }
             drill()
             ItemChanges(m, null)

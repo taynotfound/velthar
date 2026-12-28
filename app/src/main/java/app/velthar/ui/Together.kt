@@ -893,7 +893,7 @@ internal fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName:
             }
         }
         // The same book as when you play alone.
-        "narrator" -> Column(Modifier.fillMaxWidth().padding(horizontal = Gap.xs, vertical = Gap.xs)) { Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp); val (page, paper) = remember(m.text) { app.velthar.game.Finds.read(m.text) }; Text(storyPage(page), style = StoryText, color = cs.onSurface); paper?.let { PaperCard(it, Modifier.padding(top = Gap.l, bottom = Gap.s)) } }
+        "narrator" -> Column(Modifier.fillMaxWidth().padding(horizontal = Gap.xs, vertical = Gap.xs)) { Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp); val (page, paper) = remember(m.text) { app.velthar.game.Finds.read(m.text) }; PageWith(storyPage(page), paper, StoryText, cs.onSurface) }
         else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
             if (!mine && showName) { Avatar(m.from, "", name, 32.dp); Spacer(Modifier.width(Gap.s)) }
             Surface(shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp), color = if (mine) Heart.container else cs.surfaceContainerHigh, contentColor = if (mine) Heart.onContainer else cs.onSurface, modifier = Modifier.widthIn(max = 300.dp)) {

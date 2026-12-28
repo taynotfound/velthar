@@ -161,7 +161,7 @@ object Multiplayer {
         val out = mutableListOf<app.velthar.data.ChatMessage>()
         for (m in told(msgs).takeLast(RECENT)) {
             val role = if (m.role == "narrator") "assistant" else "user"
-            val text = if (role == "user") "${room.nameOf(m.from)}: ${app.velthar.game.Checks.shared(m.text)}${app.velthar.game.Spells.shared(m.text)}" else app.velthar.game.Finds.read(m.text).let { (page, p) -> if (p == null) page else page + "\n\n" + app.velthar.game.Finds.told(p) }
+            val text = if (role == "user") "${room.nameOf(m.from)}: ${app.velthar.game.Checks.shared(m.text)}${app.velthar.game.Spells.shared(m.text)}" else app.velthar.game.Finds.read(m.text).let { (page, p) -> if (p == null) page else app.velthar.game.Finds.whole(page, p) }
             val prev = out.lastOrNull()
             if (prev != null && prev.role == role) out[out.lastIndex] = prev.copy(text = prev.text + "\n" + text) else out += app.velthar.data.ChatMessage(role, text)
         }

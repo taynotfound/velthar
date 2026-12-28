@@ -211,13 +211,13 @@ data class ChatMessage(
     val paper: Written? = null,                // story: something written that lies on this page (game/Finds.kt)
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
-    fun told(): ChatMessage = if (paper != null) copy(paper = null, text = text + "\n\n" + app.velthar.game.Finds.told(paper)).told() else if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
+    fun told(): ChatMessage = if (paper != null) copy(paper = null, text = app.velthar.game.Finds.whole(text, paper)).told() else if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
         (seen ?: "nichts Klares, es ist verwackelt und viel zu dunkel. Erfinde nicht, was darauf sein könnte") + "]").trim())
 }
 
 /** Something written, found in a story. [kind]: one of app.velthar.game.Finds.Kind. [by]: who wrote it, if it says so. */
 @Serializable
-data class Written(val kind: String, val title: String = "", val text: String, val by: String = "")
+data class Written(val kind: String, val title: String = "", val text: String, val by: String = "", val at: Int = 0)   // at: behind how many paragraphs of its page it lies; 0 = at the end
 
 /** A place in a story, at an hour and under a sky, in the narrator's words. */
 @Serializable

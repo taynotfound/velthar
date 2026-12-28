@@ -131,8 +131,7 @@ private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.gr
         if (page.isNotBlank()) Surface(Modifier.fillMaxWidth().padding(horizontal = Gap.m).animateContentSize(), shape = RoundedCornerShape(16.dp), color = cs.surface.copy(alpha = 0.9f)) {
             val scroll = rememberScrollState(); LaunchedEffect(page) { scroll.scrollTo(0) }
             Column(Modifier.clickable(onClick = fold).heightIn(max = if (open) (if (paper == null) 176 else 300).dp else 62.dp).then(if (open) Modifier.verticalScroll(scroll) else Modifier).padding(horizontal = Gap.m, vertical = Gap.s)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-                if (open) paper?.let { PaperCard(it, Modifier.padding(vertical = Gap.m)) } }
+                if (open) PageWith(text, paper, MaterialTheme.typography.bodyMedium, cs.onSurface, gap = Gap.m) else Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         below()
     }

@@ -25,17 +25,29 @@ object Finds {
         val body = m.groupValues[2].replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n").replace(Regex("<[^>]+>"), "").lines().joinToString("\n") { it.trim() }.replace(Regex("\\n{3,}"), "\n\n").replace("*", "").trim()
         val a = m.groupValues[1]; val kind = attr(a, "kind").ifEmpty { attr(a, "art") }; val title = attr(a, "title").ifEmpty { attr(a, "titel") }.replace("*", "").take(70)
         // "Gesucht" as the heading and "GESUCHT: Oda" below it: once is enough.
-        val said = if (title.isNotEmpty() && body.startsWith(title, true) && body.drop(title.length).trimStart().firstOrNull() in listOf(':', '\n', '–', '—', '!')) body.drop(title.length).trimStart(' ', ':', '\n', '–', '—', '!') else body
-        val p = if (said.length < 3) null else Written((if (kind.isBlank()) kindOf(title) else kindOf(kind)).key, title, if (said.length <= LONGEST) said else said.take(LONGEST).substringBeforeLast(' ') + " …", attr(a, "by").ifEmpty { attr(a, "von") }.take(50))
-        return TAG.replace(raw, "") to p }
+        val said = if (title.isNotEmpty() && body.startsWith(title, true) && body.drop(title.length).trimStart().firstOrNull() in listOf(':', '\n', '–', '—', '!')) body.drop(title.length).trimStart(' ', ':', '\n', '–', '—', '!') else body; val by = attr(a, "by").ifEmpty { attr(a, "von") }.take(50); val text = unsigned(said, by)
+        // "David liest vor:" and then the note, and then the tale goes on: it lies where it was read.
+        val behind = raw.substring(m.range.last + 1).split(Regex("\\n\\s*OPTION|<state|<affection", RegexOption.IGNORE_CASE)).first().replace(Regex("<[^>]+>"), "").isNotBlank(); val at = if (behind) paragraphs(raw.take(m.range.first).replace(Regex("<[^>]+>"), "")).size else 0
+        val p = if (text.length < 3) null else Written((if (kind.isBlank()) kindOf(title) else kindOf(kind)).key, title, if (text.length <= LONGEST) text else text.take(LONGEST).substringBeforeLast(' ') + " …", by, at)
+        return (if (at > 0) raw.take(m.range.first).trimEnd() + "\n\n" + TAG.replace(raw.substring(m.range.last + 1), "").trimStart() else TAG.replace(raw, "")) to p }
+    private val GAP = Regex("\\s*\\n\\s*")
+    private fun paragraphs(s: String) = s.split(GAP).filter { it.isNotBlank() }
+    /** Where in [page] the thing lies: right behind its paragraph, or at the end. */
+    fun cut(page: String, p: Written?): Int { if (p == null || p.at <= 0) return page.length; var n = 0; val start = page.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0); for (g in GAP.findAll(page, start)) if (++n == p.at) return g.range.first; return page.length }
+    fun split(page: String, p: Written?): Pair<String, String> = cut(page, p).let { page.take(it).trim() to page.drop(it).trim() }
+    /** "Y." under a letter that Ysolde has signed anyway. */
+    private fun unsigned(text: String, by: String): String { val lines = text.trimEnd().lines(); if (by.isBlank() || lines.size < 2) return text; val last = lines.last().trim(' ', '—', '–', '-', '.', ','); return if (last.isNotEmpty() && last.length <= by.length && by.startsWith(last, true)) lines.dropLast(1).joinToString("\n").trimEnd() else text }
     /** For the narrator and for every summary: the wording in the form it was given, so that nobody tells it differently later. */
     fun told(p: Written) = "<doc kind=\"${p.kind}\" title=\"${p.title}\"${if (p.by.isBlank()) "" else " by=\"${p.by}\""}>${p.text}</doc>"
     /** In an adventure with friends a page is plain text: a phone with an older Velthar shows this as it stands, a newer one draws the thing. */
     fun plain(p: Written) = "${kindOf(p.kind).emoji} ${kindOf(p.kind).key}${if (p.title.isBlank()) "" else ": " + p.title.replace('\n', ' ')}\n»${p.text}«${if (p.by.isBlank()) "" else "\n— " + p.by.replace('\n', ' ')}"
-    fun share(raw: String): String { val (text, p) = take(raw); return if (p == null) text.trim() else text.trim().replace(Regex("\\n{3,}"), "\n\n") + "\n\n" + plain(p) }
-    private val PLAIN = Regex("\\n+(?:${Kind.entries.joinToString("|") { Regex.escape(it.emoji) }}) (${Kind.entries.joinToString("|") { it.key }})(?:: ([^\n]*))?\n»(.*)«(?:\n— ([^\n]*))?\\s*$", RegexOption.DOT_MATCHES_ALL)
+    fun share(raw: String): String { val (text, p) = take(raw); val page = text.trim().replace(Regex("\\n{3,}"), "\n\n"); return if (p == null) page else into(page, p, plain(p)) }
+    private fun into(page: String, p: Written, words: String) = split(page, p).let { (a, b) -> listOf(a, words, b).filter { it.isNotEmpty() }.joinToString("\n\n") }
+    /** The page as the narrator wrote it, with the thing in its place. */
+    fun whole(page: String, p: Written) = into(page, p, told(p))
+    private val PLAIN = Regex("\\n+(?:${Kind.entries.joinToString("|") { Regex.escape(it.emoji) }}) (${Kind.entries.joinToString("|") { it.key }})(?:: ([^\n]*))?\n»(.*?)«(?:\n— ([^\n]*))?(?=\n\n|\\s*$)", RegexOption.DOT_MATCHES_ALL)
     /** A page of an adventure with friends, taken apart again. Only for the narrator's pages, never for what a player wrote. */
-    fun read(page: String): Pair<String, Written?> { val m = PLAIN.find(page) ?: return page to null; return page.take(m.range.first).trim() to Written(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4]) }
+    fun read(page: String): Pair<String, Written?> { val m = PLAIN.find(page) ?: return page to null; val a = page.take(m.range.first).trim(); val b = page.drop(m.range.last + 1).trim(); return (if (b.isEmpty()) a else a + "\n\n" + b) to Written(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4], if (b.isEmpty()) 0 else paragraphs(a).size) }
 
     private const val THING = "(?:brief|zettel|notiz|gedicht|rezept|liste|vertrag|steckbrief|schuldschein|urkunde|letter|note|poem|recipe|list|contract)"
     private val WANTS = Regex("(?<!ich )(?<!\\bi )(?<!\\p{L})(?:schreib|schick|hinterlass|verfass|write|send|leave)\\p{L}*(?!\\p{L})[^.!?]{0,40}?(?<!\\p{L})\\p{L}*$THING|(?:kannst|könntest|würdest|magst|willst|can|could|would) (?:du|you)[^.!?]{0,60}$THING[^.!?]{0,25}(?:schreib|schick|geb|aufschreib|hinterlass)", RegexOption.IGNORE_CASE)
@@ -46,7 +58,7 @@ object Finds {
         return (if (asked) " | GESCHRIEBENES: Der Spieler will etwas Schriftliches von dir. Lehnst du nicht ab, dann schreib es wirklich:" else " | GESCHRIEBENES: Passt es zum Moment, steckst du dem Spieler jetzt etwas Geschriebenes zu (Zettel, kurzer Brief, Liste). Sonst lass es. Wenn ja:") +
             " Der WORTLAUT steht nur in <doc kind=\"Brief|Notiz|Vertrag|Buchseite\" title=\"kurz\" by=\"${c.name.callName()}\">höchstens 80 Wörter</doc>, ganz in deiner Art zu schreiben, konkret auf euch beide bezogen, mit etwas, das du laut nie sagen würdest. Im Antworttext nur, wie du es übergibst." }
     /** What is read aloud: first the page, then what is written on the thing. */
-    fun aloud(m: ChatMessage) = m.paper?.let { p -> m.text + "\n\n" + listOf(p.title, p.text).filter { it.isNotBlank() }.joinToString(". ") { it.trimEnd('.') } + "." } ?: m.text
+    fun aloud(m: ChatMessage) = m.paper?.let { p -> into(m.text, p, listOf(p.title, p.text).filter { it.isNotBlank() }.joinToString(". ") { it.trimEnd('.') } + ".") } ?: m.text
 
     const val RULE = "- SCHRIFTSTÜCKE: Findet, bekommt oder liest der Spieler etwas Geschriebenes, steht sein WORTLAUT nicht im Erzähltext, sondern direkt danach in <doc kind=\"Brief|Notiz|Steckbrief|Aushang|Vertrag|Inschrift|Buchseite|Bildschirm\" title=\"kurz\" by=\"Verfasser oder leer\">Wortlaut</doc>. Höchstens 60 Wörter, ganz in der Stimme dessen, der es schrieb (Eile, Dünkel, Rechtschreibung, Witz), mit einem konkreten Hinweis, der weiterführt: Name, Ort, Uhrzeit, Widerspruch oder etwas zwischen den Zeilen. Höchstens eins pro Antwort, nur wenn es wirklich in der Szene ist; im Erzähltext nur Fund und Reaktion.\n"
     /** A tale without anything to read is offered the thought, not forced to it. */

@@ -249,17 +249,18 @@ internal class Street(val town: Ground) {
     fun cue(id: String?, words: String, before: String?) { val p = star(id) ?: return; p.told = Gesture.of(words).let { if (it === Gesture.NOTHING) Gesture(Act.NONE, p.told.mien) else it }; p.doing = if (p.told.act == Act.NONE || p.pet) 0f else 2.9f; talks = p; heard = other(p, before)
         // A cut hides the turning.
         if (!p.seated && p.act != Act.LEAN) gaze(p)?.let { p.yaw = it; if (p === me) facing = it } }
-    /** Is the way from the camera to what it shows free, and is there a place for the camera? */
     /** Everybody is in the picture, and nobody stands behind anybody else or behind a wall. */
-    private fun apart(c: Cam): Boolean { val mid = atan2(c.at[0] - c.eye[0], c.at[2] - c.eye[2]); val half = kotlin.math.atan(kotlin.math.tan(c.wide / 2) * slim)
+    private fun apart(c: Cam, spread: Boolean): Boolean { val mid = atan2(c.at[0] - c.eye[0], c.at[2] - c.eye[2]); val half = kotlin.math.atan(kotlin.math.tan(c.wide / 2) * slim)
         if (cast().any { p -> val d = hypot(p.x - c.eye[0], p.z - c.eye[2]); abs(near(0f, atan2(p.x - c.eye[0], p.z - c.eye[2]) - mid, PI.toFloat())) > half - 0.3f / maxOf(1f, d) ||
             (1..11).any { i -> val q = i / 12f; val y = c.eye[1] + (head(p) * 0.7f - c.eye[1]) * q; town.solids.any { it.h > y && it.holds(c.eye[0] + (p.x - c.eye[0]) * q, c.eye[2] + (p.z - c.eye[2]) * q, 0.05f) } } }) return false
-         val all = cast().filter { !it.pet }.map { atan2(it.x - c.eye[0], it.z - c.eye[2]) to hypot(it.x - c.eye[0], it.z - c.eye[2]) }
+        if (!spread) return true
+        val all = cast().filter { !it.pet }.map { atan2(it.x - c.eye[0], it.z - c.eye[2]) to hypot(it.x - c.eye[0], it.z - c.eye[2]) }
         return all.indices.none { i -> (0 until i).any { j -> abs(near(0f, all[i].first - all[j].first, PI.toFloat())) < 0.62f / maxOf(1f, minOf(all[i].second, all[j].second)) } } }
     /** How far from the middle of the picture somebody has to stand at [q] of the way so as not to fill its edge. */
     private fun clear(q: Float, e: FloatArray, at: FloatArray) = if (q > 0.8f) 0.4f else 0.5f + 0.2f * q * hypot(at[0] - e[0], at[2] - e[2])
     /** Those who hide [of] from the camera. */
     private fun inTheWay(c: Cam, of: Person) = cast().filter { p -> p !== of && (0..12).any { i -> val q = i / 12f; val r = clear(q, c.eye, c.at); hypot(p.x - c.eye[0] - (of.x - c.eye[0]) * q, p.z - c.eye[2] - (of.z - c.eye[2]) * q) < r && hypot(p.x - of.x, p.z - of.z) > 0.2f } }.map { it.id }.toSet()
+    /** Is the way from the camera to what it shows free, and is there a place for the camera? */
     private fun open(e: FloatArray, at: FloatArray, of: Person?): Boolean {
         if (e[1] < 0.3f || town.indoors && (e[1] > town.ceiling - 0.3f || !town.bounds.deflate(0.35f).contains(Offset(e[0], e[2])))) return false
         if (of != null && cast().any { it !== of && hypot(it.x - e[0], it.z - e[2]) < 0.75f && head(it) > e[1] - 0.7f }) return false
@@ -276,7 +277,12 @@ internal class Street(val town: Ground) {
         val back = if (slim < 0.8f) 1.6f else 1f; val sink = if (slim < 0.8f) 0.3f else 0f
         fun cam(tx: Float, ty: Float, tz: Float, a: Float, r: Float, h: Float, lens: Float, slip: Float = 0f) = Cam(floatArrayOf(tx + sin(a) * r, h, tz + cos(a) * r), floatArrayOf(tx + cos(a) * slip, ty, tz - sin(a) * slip), lens)
         /** The first direction from which one sees something; when all is blocked, closer and closer. */
-        fun find(of: Person?, angles: List<Float>, make: (Float, Float) -> Cam): (Float) -> Cam { for ((k, who) in listOf(1f to of, 0.86f to of, (if (of == null) 1.25f else 1f) to null, 0.86f to null, 0.75f to null, 0.7f to null, 0.55f to null)) for (a in angles) { val c = make(a, k); if (open(c.eye, c.at, who) && (of != null || k < 0.8f || apart(c))) { val out = if (who == null && of != null) inTheWay(c, of) else emptySet(); return { t -> glide(make(a + (t - 0.5f) * 0.07f * side, k * (1.03f - 0.07f * t)), 0f, out) } } }; return { t -> make(angles[0], 0.6f).let { c -> glide(c, 0f, if (of != null) inTheWay(c, of) else emptySet()) } } }
+        fun find(of: Person?, angles: List<Float>, make: (Float, Float) -> Cam): (Float) -> Cam {
+            // A picture of everybody: from all round, if need be with a wider lens, at last with one half behind another.
+            if (of == null) for ((lens, spread) in listOf(1f to true, 1.2f to true, 1.2f to false)) for (k in listOf(1.15f, 1f, 0.86f, 0.75f)) for (a in angles + (0..23).map { angles[0] + it * 0.2618f }) {
+                val c = make(a, k).let { Cam(it.eye, it.at, it.wide * lens, it.without) }
+                if (open(c.eye, c.at, null) && apart(c, spread)) return { t -> glide(make(a + (t - 0.5f) * 0.05f * side, k * (1.03f - 0.03f * t)).let { Cam(it.eye, it.at, it.wide * lens, it.without) }, 0f) } }
+            for ((k, who) in listOf(1f to of, 0.86f to of, 1f to null, 0.86f to null, 0.75f to null, 0.7f to null, 0.55f to null)) for (a in angles) { val c = make(a, k); if (open(c.eye, c.at, who)) { val out = if (who == null && of != null) inTheWay(c, of) else emptySet(); return { t -> glide(make(a + (t - 0.5f) * 0.07f * side, k * (1.03f - 0.07f * t)), 0f, out) } } }; return { t -> make(angles[0], 0.6f).let { c -> glide(c, 0f, if (of != null) inTheWay(c, of) else emptySet()) } } }
         if (p != null && (cut == Film.Cut.FACE || cut == Film.Cut.HALF || cut == Film.Cut.OVER)) { val o = other(p, before); val a = if (o != null) atan2(o.x - p.x, o.z - p.z) else p.yaw; val y = head(p); val s = side * 1f; val lx = p.x + sin(a) * 0.17f; val lz = p.z + cos(a) * 0.17f      // room in the direction they look
             return when (cut) {
                 Film.Cut.OVER -> { val d = if (o != null) hypot(o.x - p.x, o.z - p.z) else 1.6f; find(p, listOf(0.36f, -0.36f, 0.6f, -0.6f, 0.9f).map { a + it * s }) { g, k -> cam(p.x, y - 0.1f - sink, p.z, g, (d + 1.15f * back) * k, y + 0.34f, 0.72f, 0.12f * s) } }

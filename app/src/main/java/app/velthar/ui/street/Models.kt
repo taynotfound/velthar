@@ -30,6 +30,17 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     private fun pane(side: Int, w: Float, d: Float, u: Float, y: Float, pw: Float, ph: Float, o: Float, c: Color, mat: Float, uw: Float = pw, uh: Float = ph) =
         m.quad(on(side, w, d, u - pw / 2, y, o), on(side, w, d, u + pw / 2, y, o), on(side, w, d, u + pw / 2, y + ph, o), on(side, w, d, u - pw / 2, y + ph, o), c, mat, uw, uh)
     /** A board or block that stands out from a wall by [o]. */
+    /** A sign of tubes on the front: a dark board, a rim of light and letters nobody here can read. */
+    private fun neonSign(w: Float, d: Float, u0: Float, y0: Float, u1: Float, y1: Float, g: Color, seed: Int) {
+        slab(0, w, d, u0, y0, u1, y1, 0.5f, Color(0xFF171B26)); val rim = 0.045f
+        for ((a, b, c, e) in listOf(listOf(u0, y0, u1, y0 + rim), listOf(u0, y1 - rim, u1, y1), listOf(u0, y0, u0 + rim, y1), listOf(u1 - rim, y0, u1, y1))) m.box(a, b, d / 2 + 0.49f, c, e, d / 2 + 0.54f, g, Mat.GLOW)
+        // On the edge as well, for whoever walks along the wall.
+        for (q in listOf(u0 - 0.012f to u0, u1 to u1 + 0.012f)) for (k in 0..2) { val t = y0 + (y1 - y0) * (0.2f + k * 0.26f); m.box(q.first, t, d / 2 + 0.12f, q.second, t + (y1 - y0) * 0.05f, d / 2 + 0.4f, g, Mat.GLOW) }
+        val tall = y1 - y0 > u1 - u0; val n = if (tall) 4 else 7; val s = (if (tall) y1 - y0 else u1 - u0) / (n + 0.6f); val h = minOf(s * 0.68f, (if (tall) u1 - u0 else y1 - y0) * 0.56f); val ink = if (seed % 2 == 0) pale(g, 0.4f) else g
+        for (k in 0 until n) { val cu = if (tall) (u0 + u1) / 2 else u0 + (k + 0.8f) * s; val cy = if (tall) y1 - (k + 0.8f) * s else (y0 + y1) / 2; val x = cu - h / 2; val y = cy - h / 2; val b = h * 0.17f; val f = Math.floorMod(seed * 31 + k * 17, 32) or 4
+            if (f and 1 != 0) m.box(x, y + h - b, d / 2 + 0.49f, x + h, y + h, d / 2 + 0.53f, ink, Mat.GLOW); if (f and 2 != 0) m.box(x, y, d / 2 + 0.49f, x + h, y + b, d / 2 + 0.53f, ink, Mat.GLOW); if (f and 4 != 0) m.box(cu - b / 2, y, d / 2 + 0.49f, cu + b / 2, y + h, d / 2 + 0.53f, ink, Mat.GLOW)
+            if (f and 8 != 0) m.box(x, cy - b / 2, d / 2 + 0.49f, x + h, cy + b / 2, d / 2 + 0.53f, ink, Mat.GLOW); if (f and 16 != 0) m.box(x, y, d / 2 + 0.49f, x + b, y + h, d / 2 + 0.53f, ink, Mat.GLOW) }
+    }
     private fun slab(side: Int, w: Float, d: Float, u0: Float, y0: Float, u1: Float, y1: Float, o: Float, c: Color, mat: Float = 0f) {
         val a = on(side, w, d, u0, y0, o); val b = on(side, w, d, u1, y0, o); val e = on(side, w, d, u1, y1, o); val f = on(side, w, d, u0, y1, o)
         val a0 = on(side, w, d, u0, y0, 0f); val b0 = on(side, w, d, u1, y0, 0f); val e0 = on(side, w, d, u1, y1, 0f); val f0 = on(side, w, d, u0, y1, 0f)
@@ -172,8 +183,8 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
                 m.block(0f, 0f, w, d, 0f, h, c, Mat.PLASTER); m.block(0f, 0f, w + 0.4f, d + 0.4f, h, h + 0.35f, dark(c, 0.3f), floor = true); for (f in 1..n) m.block(0f, 0f, w + 0.14f, d + 0.14f, f * 2.9f + 0.2f, f * 2.9f + 0.36f, dark(c, 0.25f), floor = true)
                 for (f in 0 until n) for (side in 0..3) for (i in 0..2) if (!(f == 0 && side == 0 && i == 1)) window(side, w, d, (i - 1) * 2.5f, f * 2.9f + 1.15f, (seed + f * 5 + side * 3 + i * 7) % 5 < 3, seed + f + i, ww = 1.5f, wh = 1.4f, frame = Color(0xFF3B4152))
                 door(0, w, d, 0f, 1.5f, 2.3f, dark(c, 0.55f), false)
-                for (i in 0 until n - 1) { val g = glow(seed + 1); slab(0, w, d, w / 2 - 0.5f, 3.6f + i * 2.4f, w / 2 - 0.05f, 5.5f + i * 2.4f, 0.55f, g, Mat.GLOW) }; slab(0, w, d, -2.2f, 2.75f, 2.2f, 3.35f, 0.5f, glow(seed), Mat.GLOW); slab(0, w, d, -1.8f, 2.92f, 1.8f, 3.18f, 0.56f, dark(c, 0.7f))
-                sprite(0f, w / 2 - 0.2f, 6f, d / 2 + 0.8f, 4.2f, glow(seed + 1)); sprite(0f, 0f, 3f, d / 2 + 0.9f, 3.2f, glow(seed)); m.block(1.6f, -1.2f, 2f, 1.8f, h + 0.35f, h + 1.8f, dark(c, 0.2f)); m.block(-2.2f, 0.6f, 0.1f, 0.1f, h, h + 3.6f, IRON); m.ball(-2.2f, h + 3.7f, 0.6f, 0.13f, 0.13f, 0.13f, DYE[0], Mat.GLOW, 6)
+                for (i in 0 until n - 1) { neonSign(w, d, w / 2 - 0.55f, 3.6f + i * 2.4f, w / 2 - 0.02f, 5.5f + i * 2.4f, glow(seed + 1), seed + i) }; neonSign(w, d, -2.2f, 2.72f, 2.2f, 3.38f, glow(seed), seed + 9)
+                sprite(0f, w / 2 - 0.2f, 6f, d / 2 + 0.8f, 2.6f, dark(glow(seed + 1), 0.35f)); sprite(0f, 0f, 3f, d / 2 + 0.9f, 2.4f, dark(glow(seed), 0.35f)); m.block(1.6f, -1.2f, 2f, 1.8f, h + 0.35f, h + 1.8f, dark(c, 0.2f)); m.block(-2.2f, 0.6f, 0.1f, 0.1f, h, h + 3.6f, IRON); m.ball(-2.2f, h + 3.7f, 0.6f, 0.13f, 0.13f, 0.13f, DYE[0], Mat.GLOW, 6)
             }
             Look.TOWER -> { turret(0f, 0f, 2.5f, 9.5f, roof, lit, seed); m.at(0f, 0f) { door(0, 5.1f, 5.1f, 0f, 1.3f, 2.3f, OAK) } }
             Look.SPIRE -> {

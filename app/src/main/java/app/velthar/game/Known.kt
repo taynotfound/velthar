@@ -46,16 +46,29 @@ object Known {
     /** For the narrator, when the player steps up to [who]: what the two of them already had, or what others passed on about it. */
     fun again(s: Story?, who: Local, now: Long): String { val all = talks(s); val mine = all.filter { it.with == who.name }
         mine.lastOrNull()?.let { t -> val before = mine.dropLast(1).flatMap { it.said }.takeLast(2)
-            return " | WIEDERSEHEN: ${who.name} kennt den Spieler schon (${ago(t.at, now)}). " + (if (t.said.isEmpty()) "" else "Damals sagte oder tat er: ${t.said.takeLast(3).joinToString(" ") { "»${it.take(160)}«" }}. ") + "So endete es: »${t.ended}«. " + (if (before.isEmpty()) "" else "Noch früher: ${before.joinToString(" ") { "»${it.take(120)}«" }}. ") +
+            return " | WIEDERSEHEN: ${who.name} kennt den Spieler schon (${ago(t.at, now)}). " + (if (t.said.isEmpty()) "" else "Damals sagte oder tat er: ${t.said.takeLast(3).joinToString(" ") { "»${it.take(160)}«" }}. ") + "So endete es: »${t.ended}«. " + (word(s, who)?.let { "Der Spieler gab ${first(who.name)} sein Wort: »$it« ${first(who.name)} fragt danach, ohne zu drängen. " } ?: "") + (if (before.isEmpty()) "" else "Noch früher: ${before.joinToString(" ") { "»${it.take(120)}«" }}. ") +
                 "Keine Vorstellung, kein Kennenlernen: ${first(who.name)} fängt selbst damit an, greift etwas Bestimmtes davon auf und hat seither darüber nachgedacht, etwas getan oder etwas gehört. Stell es nicht nach, führ es weiter." }
         val heard = all.lastOrNull { it.with != who.name && it.said.isNotEmpty() } ?: return ""
         return " | MAN REDET: ${heard.with} hat herumerzählt, was der Spieler ${ago(heard.at, now)} dort sagte oder tat: »${heard.said.last().take(160)}«. ${who.name} trifft ihn zum ersten Mal, hat davon aber gehört, nicht ganz richtig, und darf es beiläufig erwähnen." }
 
     /** The first thing they say when you stop at them again: your own last words, if they are short enough to be repeated. */
-    fun greeting(s: Story?, who: Local, day: Long): String { val said = talks(s).lastOrNull { it.with == who.name }?.said?.lastOrNull()?.let(::quotable) ?: return hello(who, day)
+    fun greeting(s: Story?, who: Local, day: Long): String { word(s, who)?.let { w -> return listOf(tr("Du hast mir etwas versprochen: „$w“ Ich habe nicht nachgezählt, wie lange das her ist. Fast nicht.", "You promised me something: “$w” I haven't counted how long ago that was. Hardly."),
+            tr("Ah. „$w“ Das waren deine Worte. Kommst du deswegen?", "Ah. “$w” Your words. Is that why you're here?")).let { it[Math.floorMod(who.id.hashCode() + day.toInt(), it.size)] } }
+        val said = talks(s).lastOrNull { it.with == who.name }?.said?.lastOrNull()?.let(::quotable) ?: return hello(who, day)
         return listOf(tr("Da bist du ja wieder. „$said“, hast du gesagt. Das ging mir nicht aus dem Kopf.", "There you are again. “$said”, you said. I couldn't get it out of my head."),
             tr("Weißt du noch? „$said“ Ich schon. Und, stehst du dazu?", "Remember? “$said” I do. Well, do you stand by it?"),
             tr("Ich habe weitererzählt, was du gesagt hast: „$said“ Nicht jedem gefiel es.", "I passed on what you said: “$said” Not everybody liked it.")).let { it[Math.floorMod(who.id.hashCode() + day.toInt(), it.size)] } }
+    /** The word the player gave [who] in their last talk, if they gave one. */
+    fun word(s: Story?, who: Local): String? = talks(s).lastOrNull { it.with == who.name }?.said?.asReversed()?.firstNotNullOfOrNull { t -> Promises.read(Regex("[„“\"»]([^„“”\"«»]{6,160})[“”\"«]").find(t)?.groupValues?.get(1) ?: t) }?.takeIf { it.length <= 110 && it.none { c -> c in "„“”\"»«" } }
+
+    /** Somebody you never spoke to has heard what you said to a neighbour, and got it from a third. Not everybody, and not for ever. */
+    fun rumour(s: Story?, who: Local, day: Long, now: Long): String? { val t = talks(s).lastOrNull { it.said.isNotEmpty() } ?: return null
+        if (t.with == who.name || now - t.at > 14 * 86_400_000L || Math.floorMod(who.id.hashCode() * 31 + day.toInt(), 5) > 1) return null
+        val said = quotable(t.said.last()) ?: return null; val from = first(t.with)
+        return listOf(tr("Du bist das also. $from erzählt jedem, du hättest gesagt: „$said“ Stimmt das?", "So that's you. $from tells everybody you said: “$said” Is that true?"),
+            tr("„$said“ Das warst doch du? $from macht dich beim Erzählen übrigens größer.", "“$said” That was you, wasn't it? $from makes you taller when telling it, by the way."),
+            tr("Bei uns kommt alles rum. „$said“ hast du zu $from gesagt. Bei mir kam zuerst etwas mit Ziegen an.", "Word gets round here. “$said” is what you said to $from. What reached me first had goats in it.")).let { it[Math.floorMod(who.id.hashCode() + day.toInt(), it.size)] } }
+
     /** Only what was said aloud can be quoted: the words in quotation marks, or a line that is no "I do this". */
     internal fun quotable(t: String): String? { val aloud = Regex("[„“\"»]([^„“”\"«»]{6,90})[“”\"«]").find(t)?.groupValues?.get(1)?.trim(); return aloud ?: t.takeIf { it.length in 6..90 && !Regex("^(ich|i|i'm|i’m|wir|we)(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(it) && it.none { c -> c in "„“”\"»«" } } }
 

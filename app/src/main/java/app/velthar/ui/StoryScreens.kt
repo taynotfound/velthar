@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import app.velthar.game.Checks
@@ -326,10 +328,10 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                     Text(tr("Weiter", "Continue"))
                 }
                 if (freeText) OutlinedButton({ drafted = null; writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Selbst schreiben", "Write it yourself"), maxLines = 2)
+                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (onAside != null) tr("Schreiben", "Write") else tr("Selbst schreiben", "Write it yourself"), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 if (onAside != null) OutlinedButton(onAside, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite nehmen", "Take aside"), maxLines = 2)
+                    Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite", "Aside"), Modifier.semantics { contentDescription = tr("Beiseite nehmen", "Take aside") }, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 if (onCast != null) FilledTonalIconButton(onCast, enabled = enabled) { Icon(Icons.Default.AutoFixHigh, tr("Zauber und Tiere", "Spells and animals"), Modifier.size(20.dp)) }
             }

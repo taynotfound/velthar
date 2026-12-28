@@ -217,6 +217,7 @@ void main() {
   if (uPass > 0.5 && vPos.y < uMirrorY + 0.03) discard;
   if (uPass < 0.5 && uAnim.z > 0.5) { float d = length(uModel[3].xz - uEye.xz); if (bayer(gl_FragCoord.xy) > smoothstep(uClose, uClose + 0.3, d) * 1.1) discard; }   // who stands between you and the eye thins out
   if (uPass < 0.5 && uAnim.z < 0.5 && uInside < 0.5 && uClose > 0.0 && int(vMat + 0.5) == 0 && vPos.y > uMirrorY + 0.7) { float d = length(vPos.xz - uEye.xz); if (bayer(gl_FragCoord.xy) > smoothstep(uClose + 0.2, uClose + 0.9, d) * 1.1) discard; }   // and so do ropes and lines
+  if (uPass < 0.5 && uAnim.z < 0.5 && uClose > 0.0 && int(vMat + 0.5) == 24 && vPos.y > uMirrorY - 5.0) { float d = length(vPos - uEye); if (bayer(gl_FragCoord.xy) > smoothstep(2.9, 3.4, d) * 1.1) discard; }   // a barrel right before the lens
   vec3 n = normalize(vNor); vec3 toEye = uEye - vPos; float dist = length(toEye); vec3 v = toEye / dist; int m = int(vMat + 0.5); bool sand = m == 25; if (sand) m = 2;
   if (dot(n, v) < 0.0 && (m == 9 || m == 16)) n = -n;
   vec3 c = pow(vCol, vec3(2.2)), glow = vec3(0.0), f0 = vec3(0.04); float rough = 0.8, open = 1.0, wall = 0.0, metal = 0.0, mirror = 0.0, through = 0.0; vec3 g = n;

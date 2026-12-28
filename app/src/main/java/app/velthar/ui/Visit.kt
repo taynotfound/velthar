@@ -400,7 +400,7 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onWrite: (String) -
         }
         var reply by remember(who.id) { mutableStateOf<String?>(null) }   // what they say to what you just did for them
         val story = vm.visitOf(d); val last = remember(story?.messages?.size, who.id) { story?.takeIf { who.id in Known.people(it, d.staysAt(System.currentTimeMillis()).map { l -> l.who }) }?.let { Known.last(it, who) } }
-        val line = reply ?: if (last != null && who.talk && !s.asleep) Known.greeting(story, who, System.currentTimeMillis() / 86_400_000L) else who.line
+        val line = reply ?: if (last != null && who.talk && !s.asleep) Known.greeting(story, who, System.currentTimeMillis() / 86_400_000L) else (if (who.talk && !s.asleep) System.currentTimeMillis().let { Known.rumour(story, who, it / 86_400_000L, it) } else null) ?: who.line
         Text(app.velthar.game.Known.inQuotes(line), style = StoryText.copy(fontSize = 19.sp, lineHeight = 28.sp), fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
         // Talking comes first with everyone; their trouble can become a text adventure; the errand is the small thing beside it.
         if (who.talk) Button({ onTalk(false) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {

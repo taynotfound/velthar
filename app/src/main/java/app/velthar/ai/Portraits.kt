@@ -29,7 +29,7 @@ object Portraits {
     val ALL: List<String> get() = TEMPLATES.toList() + GENERIC.map { it.id }
 
     fun isPreset(name: String?) = name?.startsWith(PREFIX) == true
-    fun forTemplate(templateId: String?) = templateId?.takeIf { it in TEMPLATES }?.let { PREFIX + it }
+    fun forTemplate(templateId: String?) = (templateId?.takeIf { it in TEMPLATES } ?: app.velthar.data.Guests.face(templateId))?.let { PREFIX + it }
 
     /** Decodes a stored or preset portrait, downsampled to about [maxPx]. */
     fun load(ctx: Context, name: String, maxPx: Int = 512): Bitmap? = runCatching {

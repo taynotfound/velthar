@@ -18,7 +18,7 @@ internal enum class Folk(val tall: Float, val female: Boolean?, val grey: Boolea
 }
 
 /** What the words can add to a body. */
-internal enum class Extra { HOOD, HAT, HELMET, SHORT, LONG, BEARD, HORNS, EARS, FOX, SMALL_HORNS, SMALL_EARS, SMALL_FOX;
+internal enum class Extra { HOOD, HAT, HELMET, SHORT, LONG, BEARD, HORNS, EARS, FOX, WOLF, LIZARD, TUSKS, SMALL_HORNS, SMALL_EARS, SMALL_FOX;
     /** The same for the larger head of someone small. */
     val small get() = when (this) { HORNS -> SMALL_HORNS; EARS -> SMALL_EARS; FOX -> SMALL_FOX; else -> null } }
 
@@ -159,7 +159,7 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
     private fun braid(part: Float) { locks(part > 19f, 1.55f); parted(part, -0.14f); mane(part, 0.014f, waves = 9) { a -> val q = round(a); 1.7f - 0.1f * step(0.2f, 0.34f, q) - 0.08f * step(0.5f, 0.75f, q) }; head { for (k in 0..8) blob((if (k % 2 == 0) 0.009f else -0.009f), 1.55f - k * 0.034f, -0.107f - 0.02f * sin(k * 0.35f), 0.03f - k * 0.0013f, 0.026f, 0.025f, dark(LIME, if (k % 2 == 0) 0.04f else 0.2f), Mat.HAIR, part, 8); blob(0f, 1.245f, -0.112f, 0.018f, 0.035f, 0.018f, LIME, Mat.HAIR, part, 7); blob(0f, 1.274f, -0.112f, 0.021f, 0.009f, 0.021f, DYE[0], 0f, part, 7) } }
     private fun messy(part: Float) { short(part); for (k in 0..11) { val a = k * 2.4f; tuft(part, a, 1.776f - (k % 3) * 0.008f, 1.728f - (k % 4) * 0.012f, 0.03f, 0.5f - (k % 2) * 0.9f, k % 3 * 0.08f, 0.012f) } }
     private fun beard(part: Float, down: Float) = head {
-        surf(22, 8, part, Mat.HAIR, -1.75f, 1.75f, tint = { t, a -> dark(LIME, 0.12f + 0.16f * (0.5f + 0.5f * cos(a * 13f)) * t) }) { t, a -> val y0 = 1.532f + 0.07f * step(0.5f, 1.5f, abs(a)); val y1 = 1.478f - down * (0.5f + 0.5f * cos(a * 1.6f)).coerceIn(0f, 1f); val y = y0 + (y1 - y0) * t; val s = ring(y.coerceAtLeast(1.512f)); val thin = if (y < 1.5f) ((1.5f - y) / (down + 0.022f)).coerceIn(0f, 1f) else 0f
+        surf(22, 8, part, Mat.HAIR, -1.75f, 1.75f, tint = { t, a -> dark(LIME, 0.12f + 0.16f * (0.5f + 0.5f * cos(a * 13f)) * t) }) { t, a -> val y0 = 1.532f + 0.07f * step(0.5f, 1.5f, abs(a)); val y1 = 1.478f - down * (0.5f + 0.5f * cos(a * 1.6f)).coerceIn(0f, 1f); val y = y0 + (y1 - y0) * t; val s = ring(y.coerceAtLeast(1.54f)); val thin = if (y < 1.5f) ((1.5f - y) / (down + 0.022f)).coerceIn(0f, 1f) else 0f
             val k = 1f - 0.75f * thin * thin; p3(sin(a) * (s[3] + 0.008f) * k, y, s[2] * (1f - thin * 0.3f) + cos(a) * (s[4] + 0.009f) * k + thin * 0.02f) }
         moustache(part) }
     private fun moustache(part: Float) { for (q in listOf(-1f, 1f)) stroke(part, Mat.HAIR, dark(LIME, 0.12f), 0.0065f, 0.001f, floatArrayOf(q * 0.0005f, 1.5625f, 0.0055f), floatArrayOf(q * 0.02f, 1.5625f, 0.0105f), floatArrayOf(q * 0.04f, 1.5445f, 0.0004f)) }
@@ -229,7 +229,7 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
         return m.trimmed()
     }
     /** Something to put on anyone's head, by what the description says. */
-    fun extra(e: Extra): FloatArray { when (e) { Extra.HOOD -> hood(5f); Extra.HAT -> head { hat(5f) }; Extra.HELMET -> head { helmet(5f) }; Extra.SHORT -> short(5f); Extra.LONG -> long(5f); Extra.BEARD -> beard(5f, 0.03f); Extra.HORNS, Extra.SMALL_HORNS -> horns(); Extra.EARS -> ears(1f); Extra.SMALL_EARS -> ears(1.35f); Extra.FOX, Extra.SMALL_FOX -> foxEars() }; return m.trimmed() }
+    fun extra(e: Extra): FloatArray { when (e) { Extra.HOOD -> hood(5f); Extra.HAT -> head { hat(5f) }; Extra.HELMET -> head { helmet(5f) }; Extra.SHORT -> short(5f); Extra.LONG -> long(5f); Extra.BEARD -> beard(5f, 0.03f); Extra.HORNS, Extra.SMALL_HORNS -> horns(); Extra.EARS -> ears(1f); Extra.SMALL_EARS -> ears(1.35f); Extra.FOX, Extra.SMALL_FOX -> foxEars(); Extra.WOLF -> wolf(); Extra.LIZARD -> lizard(); Extra.TUSKS -> tusks() }; return m.trimmed() }
     /** A tube along a curve that ends in a point; [flat]: how much thinner it is from front to back. */
     private fun spike(mat: Float, wide: Float, flat: Float, tint: (Float, Float) -> Color, vararg q: FloatArray) = surf(10, 12, 5f, mat, tint = tint) { t, a -> val p = along(q, t); val w = wide * (1f - t * t).coerceAtLeast(0f); val n = along(q, (t + 0.04f).coerceAtMost(1f)); val o = along(q, (t - 0.04f).coerceAtLeast(0f)); val dx = n[0] - o[0]; val dy = n[1] - o[1]; val l = sqrt(dx * dx + dy * dy).coerceAtLeast(1e-4f)
         p3(p[0] - dy / l * sin(a) * w, p[1] + dx / l * sin(a) * w, p[2] + cos(a) * w * flat) }
@@ -237,6 +237,34 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
     private fun horns() = head { for (q in listOf(-1f, 1f)) spike(0f, 0.021f, 1f, { t, _ -> dark(Color(0xFF4A3E44), 0.35f * (0.5f + 0.5f * cos(t * 44f)) * (1f - t)) }, pt(q * 0.05f, 1.71f, 0.045f), pt(q * 0.082f, 1.775f, 0.05f), pt(q * 0.112f, 1.835f, 0.012f), pt(q * 0.1f, 1.9f, -0.03f), pt(q * 0.07f, 1.945f, -0.035f)) }
     private fun ears(k: Float) = head { for (q in listOf(-1f, 1f)) spike(Mat.SKIN, 0.024f * k, 0.4f, { t, a -> if (cos(a) > 0.2f) dark(LIME, 0.16f * (1f - t)) else LIME }, pt(q * 0.082f, 1.603f, 0f), pt(q * (0.082f + 0.026f * k), 1.603f + 0.019f * k, -0.012f), pt(q * (0.082f + 0.06f * k), 1.603f + 0.049f * k, -0.03f), pt(q * (0.082f + 0.094f * k), 1.603f + 0.087f * k, -0.045f)) }
     private fun foxEars() = head { for (q in listOf(-1f, 1f)) { spike(Mat.HAIR, 0.037f, 0.45f, { t, _ -> dark(LIME, 0.35f * t) }, pt(q * 0.056f, 1.715f, 0.012f), pt(q * 0.064f, 1.775f, 0.012f), pt(q * 0.076f, 1.855f, 0.006f)); spike(0f, 0.022f, 0.4f, { _, _ -> Color(0xFFE8C9B8) }, pt(q * 0.057f, 1.725f, 0.022f), pt(q * 0.064f, 1.775f, 0.022f), pt(q * 0.074f, 1.83f, 0.014f)) } }
+    /** The face of a wolf over the one below: a snout whose jaw drops when they speak (35, see the shader), ears, a ruff that hides the neck. */
+    private fun wolf() { val dark = Color(0xFF17120F)
+        mane(5f, 0.02f, waves = 9, deep = 0.07f) { a -> val q = round(a); 1.676f - 0.135f * step(0.18f, 0.4f, q) - 0.05f * step(0.45f, 0.7f, q) + 0.016f * sin(a * 9f) }
+        for (k in 0..10) { val a = k * 2.4f; tuft(5f, a, 1.776f - (k % 3) * 0.008f, 1.7f - (k % 4) * 0.014f, 0.03f, 0.35f - (k % 2) * 0.7f, k % 3 * 0.07f, 0.016f) }
+        for (q in listOf(-1f, 1f)) for (k in 0..3) tuft(5f, q * (0.95f + k * 0.2f), 1.66f - k * 0.012f, 1.545f - k * 0.02f, 0.03f, q * 0.28f, k % 2 * 0.1f, 0.03f)
+        head {
+            amber(dark)
+            blob(0f, 1.594f, 0.092f, 0.031f, 0.034f, 0.062f, LIME, Mat.HAIR, 5f, 18); blob(0f, 1.571f, 0.124f, 0.041f, 0.029f, 0.078f, LIME, Mat.HAIR, 5f, 20)
+            for (q in listOf(-1f, 1f)) { blob(q * 0.018f, 1.563f, 0.168f, 0.02f, 0.02f, 0.03f, pale(LIME, 0.12f), Mat.HAIR, 5f, 14); blob(q * 0.056f, 1.565f, 0.052f, 0.043f, 0.05f, 0.05f, pale(LIME, 0.06f), Mat.HAIR, 5f, 16)
+                spike(0f, 0.0042f, 1f, { _, _ -> Color(0xFFF1E8D4) }, pt(q * 0.02f, 1.556f, 0.182f), pt(q * 0.02f, 1.543f, 0.184f), pt(q * 0.0195f, 1.531f, 0.183f))
+                spike(Mat.HAIR, 0.036f, 0.5f, { t, _ -> dark(LIME, 0.3f * t) }, pt(q * 0.06f, 1.712f, 0.004f), pt(q * 0.071f, 1.775f, 0.004f), pt(q * 0.082f, 1.842f, 0f)); spike(0f, 0.021f, 0.42f, { _, _ -> Color(0xFF6E5650) }, pt(q * 0.061f, 1.725f, 0.016f), pt(q * 0.071f, 1.772f, 0.016f), pt(q * 0.08f, 1.818f, 0.01f)) }
+            blob(0f, 1.587f, 0.195f, 0.0155f, 0.0115f, 0.012f, dark, 0f, 5f, 14)
+            blob(0f, 1.538f, 0.108f, 0.031f, 0.017f, 0.07f, dark(LIME, 0.12f), Mat.HAIR, 5f, 16, 35f); blob(0f, 1.547f, 0.112f, 0.023f, 0.009f, 0.062f, Color(0xFF5A2A2C), 0f, 5f, 12, 35f)
+        }
+        for (k in 0..17) { val a = k * 0.349f; ruff(a, 1.52f - 0.012f * (k % 2), 1.4f - 0.022f * (k % 3), if (k % 2 == 0) 0.05f else 0.16f) } }
+    /** Yellow eyes over their own. */
+    private fun amber(pupil: Color) { val v = NECK + (1.612f - NECK) * headScale; val z = face(0.036f, 1.612f); for (q in listOf(-1f, 1f)) { blob(q * 0.036f, 1.612f, z + 0.0015f, 0.0105f, 0.0112f, 0.006f, Color(0xFFD9962E), 0f, 6f, 12, v); blob(q * 0.036f, 1.612f, z + 0.0062f, 0.0042f, 0.006f, 0.003f, pupil, 0f, 6f, 8, v) } }
+    /** One lock of the fur that stands round the neck. */
+    private fun ruff(a: Float, y0: Float, y1: Float, shade: Float) = surf(6, 5, 5f, Mat.HAIR, tint = { t, _ -> dark(LIME, shade + 0.14f * t) }) { t, q -> val y = y0 + (y1 - y0) * t; val o = 0.075f + 0.055f * sin((0.25f + t * 0.75f) * 1.5708f); val w = 0.034f * (0.4f + 1.7f * t * (1f - t)) * (1f - t * t * t).coerceAtLeast(0.03f); val d = 0.014f * (1f - 0.8f * t)
+        val u = (sin(q) * cos(a) - cos(q) * sin(a)) * w; val v = (sin(q) * sin(a) + cos(q) * cos(a)) * d; p3(sin(a) * o + cos(a) * u + sin(a) * v, y, -0.012f + cos(a) * o - sin(a) * u + cos(a) * v) }
+    /** A flat snout full of small teeth, and a crest of spines down to the neck. */
+    private fun lizard() = head { val tooth = Color(0xFFF1E8D4); amber(Color(0xFF17120F))
+        blob(0f, 1.588f, 0.088f, 0.041f, 0.03f, 0.062f, LIME, Mat.SKIN, 5f, 20, 36f); blob(0f, 1.571f, 0.135f, 0.045f, 0.024f, 0.104f, LIME, Mat.SKIN, 5f, 22, 36f); blob(0f, 1.655f, -0.004f, 0.096f, 0.098f, 0.098f, LIME, Mat.SKIN, 5f, 26, 36f); blob(0f, 1.56f, -0.012f, 0.089f, 0.1f, 0.092f, LIME, Mat.SKIN, 5f, 24, 36f)
+        for (q in listOf(-1f, 1f)) { blob(q * 0.014f, 1.588f, 0.207f, 0.009f, 0.008f, 0.012f, LIME, Mat.SKIN, 5f, 10); blob(q * 0.016f, 1.59f, 0.216f, 0.0035f, 0.003f, 0.004f, Color(0xFF14180F), 0f, 5f, 6); blob(q * 0.041f, 1.642f, 0.072f, 0.029f, 0.011f, 0.03f, dark(LIME, 0.14f), Mat.SKIN, 5f, 14, 36f)
+            for (k in 0..6) { val z = 0.105f + k * 0.0165f; val x = 0.0445f * sqrt((1f - ((z - 0.13f) / 0.098f).let { it * it }).coerceAtLeast(0.05f)); spike(0f, 0.0036f, 1f, { _, _ -> tooth }, pt(q * x, 1.565f, z), pt(q * x, 1.557f, z), pt(q * x * 0.98f, 1.547f - k % 2 * 0.004f, z)) } }
+        blob(0f, 1.54f, 0.116f, 0.038f, 0.015f, 0.09f, pale(LIME, 0.14f), Mat.SKIN, 5f, 20, 35f); blob(0f, 1.549f, 0.118f, 0.031f, 0.008f, 0.083f, Color(0xFF6A3034), 0f, 5f, 14, 35f)
+        for (k in 0..8) { val a = -0.5f + k * 0.29f; val y = 1.655f + 0.096f * cos(a); val z = 0.014f - 0.1f * sin(a); val h = 0.034f + 0.022f * sin(k * 0.39f); surf(8, 6, 5f, 0f, tint = { t, _ -> lerp(dark(LIME, 0.2f), Color(0xFFB9543A), t * 0.8f) }) { t, q -> val w = 1f - t * t; p3(sin(q) * 0.007f * w, y + cos(a) * h * t + cos(q) * 0.017f * w * sin(a), z - sin(a) * h * t - 0.012f * t + cos(q) * 0.017f * w * cos(a)) } } }
+    private fun tusks() = head { for (q in listOf(-1f, 1f)) spike(0f, 0.0062f, 1f, { t, _ -> dark(Color(0xFFF3EAD3), 0.2f * (1f - t)) }, pt(q * 0.0225f, 1.536f, 0.094f), pt(q * 0.0255f, 1.553f, 0.108f), pt(q * 0.0265f, 1.575f, 0.112f)) }
     /** Open in front, close round the shoulders: it follows the body under it all the way up to the collar. */
     private fun jacket() { val zip = Color(0xFFC9CCD6)
         val cut = arrayOf(r(0.8f, 0f, -0.006f, 0.186f * wide + 0.012f * hips, 0.132f), r(1f, 0f, -0.006f, 0.186f * wide + 0.008f * hips, 0.132f), r(1.17f, 0f, -0.006f, 0.186f * wide + 0.003f * hips, 0.132f), r(1.29f, 0f, -0.006f, 0.187f * wide, 0.129f), r(1.35f, 0f, -0.008f, 0.182f * wide, 0.114f), r(1.4f, 0f, -0.012f, 0.148f * wide, 0.096f), r(1.428f, 0f, -0.016f, 0.1f, 0.089f))

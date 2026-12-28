@@ -17,7 +17,7 @@ class CompanionsTest {
 
     @Test fun unlockablesBelongToRealStoriesAndAreHiddenAtFirst() {
         val stories = Templates.STORIES.map { it.id }.toSet()
-        val locked = Templates.COMPANIONS.filter { it.locked }
+        val locked = Templates.COMPANIONS.filter { it.locked && !it.guest }
         assertTrue(locked.size >= 5)
         locked.forEach { assertTrue("${it.id} → ${it.unlockStory}", it.unlockStory in stories) }
         assertTrue(Templates.available(emptySet()).none { it.locked })

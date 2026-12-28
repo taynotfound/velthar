@@ -103,7 +103,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
         item {
             val hidden = Templates.COMPANIONS.count { it.locked && Templates.unlockKey(it.id) !in vm.profile.unlocks }
             SectionHeader(tr("Vorlagen", "Templates"), tr("Fertige Figuren aus Velthar – zählen nicht zum Limit", "Ready-made characters from Velthar – don't count toward the limit") +
-                if (hidden > 0) tr(" · 🔒 $hidden triffst du nur in Storys", " · 🔒 $hidden you only meet in stories") else "")
+                if (hidden > 0) tr(" · 🔒 $hidden triffst du in Storys oder als Gast in deiner Stadt", " · 🔒 $hidden you meet in stories or as guests in your town") else "")
             if (templates.isNotEmpty()) key(kind) { HorizontalMultiBrowseCarousel(
                 state = rememberCarouselState { templates.size },
                 preferredItemWidth = 180.dp, itemSpacing = 8.dp,
@@ -127,7 +127,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
                             Text(Kind.emoji(t.kind) + " " + Kind.one(t.kind) + (t.pet?.let { " · " + it.emoji } ?: ""), style = MaterialTheme.typography.labelMedium,
                                 color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
                             Text(if (locked) "???" else t.name, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, color = androidx.compose.ui.graphics.Color.White)
-                            Text(if (locked) tr("Triffst du in »${storyTitle(t.unlockStory)}«", "You'll meet them in \"${storyTitle(t.unlockStory)}\"") else t.tagline,
+                            Text(if (locked) (if (t.guest) tr("Kommt eines Tages als Gast in deine Stadt", "Will visit your town one day") else tr("Triffst du in »${storyTitle(t.unlockStory)}«", "You'll meet them in \"${storyTitle(t.unlockStory)}\"")) else t.tagline,
                                 style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
                             if (adopted) Text(tr("✓ an deiner Seite", "✓ at your side"), style = MaterialTheme.typography.labelMedium, color = Gilt)
                         }
@@ -190,7 +190,8 @@ private fun CompanionTemplateSheet(vm: AppViewModel, t: CompanionTemplate, onDis
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("🔒", fontSize = 64.sp)
                 Text(Kind.emoji(t.kind) + " " + Kind.one(t.kind), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                Text(tr("Diese Figur triffst du in »${storyTitle(t.unlockStory)}«. Spiel ein paar Züge – dann schließt sie sich dir an." +
+                Text(if (t.guest) tr("Jede Woche kommt jemand auf der Durchreise in deine Stadt. Sprich die Person an, bevor sie weiterzieht – dann bleibt sie.", "Every week somebody passes through your town. Speak to them before they move on – then they stay.")
+                    else tr("Diese Figur triffst du in »${storyTitle(t.unlockStory)}«. Spiel ein paar Züge – dann schließt sie sich dir an." +
                     (if (t.kind == Kind.HUMAN) " Schreiben wird sie dir erst, wenn ihr euch näherkommt." else ""),
                     "You'll meet this one in \"${storyTitle(t.unlockStory)}\". Play a few turns – then they'll join you." +
                     (if (t.kind == Kind.HUMAN) " They'll only text you once you've grown closer." else "")),

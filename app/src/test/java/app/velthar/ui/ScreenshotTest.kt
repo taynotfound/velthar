@@ -183,6 +183,16 @@ open class ScreenshotTest {
     @Test fun theAlarmIsAnswered() { val vm = vm(); val c = alarm(vm); assertEquals(c.id, vm.waking?.who?.id); assertNull("first it rings", vm.pendingNav); val before = vm.chatFor(c.id).messages.size
         vm.snooze(); assertNull(vm.waking); assertEquals("nothing is said while you sleep on", before, vm.chatFor(c.id).messages.size)
         alarm(vm); vm.answerWake(); assertNull(vm.waking); assertEquals(app.velthar.Screen.Chat(vm.answered!!.first), vm.pendingNav); assertEquals("*zieht den Vorhang auf* Aufstehen.", vm.chatFor(vm.answered!!.first).messages.last().text) }
+    @Test fun aGuestInTown() = street("99o_guest_street", 0.2f, { stroll(it) }) { vm -> HomeScreen(vm, {}) {} }
+    @Test fun aGuestUpClose() = screen("99p_guest", { vm -> GuestTold(app.velthar.data.Guests.of("ulf")!!) {} })
+    @Test fun theGuestStays() { val vm = vm(); val g = vm.guest()!!; val id = vm.welcome(g, "velthar"); assertEquals(g.t.id, vm.character(id)!!.fromTemplate); assertEquals(g.hello, vm.chatFor(id).messages.single().text); assertNull(vm.guest()); assertEquals("not your own creation", 0, vm.profile.createdCount); assertTrue(vm.character(id)!!.canDm) }
+    private fun guestCalls(id: String) = call("99q_call_$id", "am Brunnen") { vm -> vm.character(vm.welcome(app.velthar.data.Guests.of(id)!!, "velthar"))!! }
+    @Test fun theWolfCalls() = guestCalls("ulf")
+    @Test fun theOrcCalls() = guestCalls("gorum")
+    @Test fun theLizardCalls() = guestCalls("ssarik")
+    @Test fun theFoxCalls() = guestCalls("saoirse")
+    @Test fun theThiefCalls() = guestCalls("nathrel")
+    @Test fun theWizardCalls() = guestCalls("eldrin")
     @Test fun whoPicksUp() { val c = inTheLibrary(vm()); assertEquals("2:05", clock(125)); val at = callPlace(c); assertTrue(at.at.isNotBlank())
         assertTrue(pickUp(c.copy(affection = 80), "Tay", false, 0).contains("Tay")); assertFalse(pickUp(c.copy(affection = -60), "Tay", false, 1) == pickUp(c.copy(affection = 80), "Tay", false, 1)); assertTrue(pickUp(c, "", true, 0).startsWith("*")) }
     @Test fun whomYouTalkToStaysThere() { val vm = vm(); val c = inTheLibrary(vm); val t = Talk(); val f = Figure(c.id, "A", "library", Figure.Kind.COMPANION, character = c, about = "liest"); t.to(f); assertNull(t.words)

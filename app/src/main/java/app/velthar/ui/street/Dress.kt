@@ -15,7 +15,7 @@ private val COLOURS = listOf(
 private val HAIR_WORDS = Regex("haar|hair|locken|curls|zopf|zöpfe|braid|mähne|mane|strähn|streak|fell|\\bfur\\b")
 private val WORN_FUR = Regex("collar|cloak|coat|kragen|mantel|umhang|gefüttert|lined|weste|vest")
 private val WORN = Regex("coat|mantel|jacke|jacket|\\brobe|kleid|dress|cloak|umhang|gewand|weste|\\bvest|jerkin|apron|schürze|tuni[ck]|hemd|shirt|uniform|hoodie|pull|anzug|\\bsuit|clothes|armou?r|rüstung|bluse|blouse|kimono|overall")
-private val SKIN_WORDS = Regex("haut|\\bskin|teint|complexion")
+private val SKIN_WORDS = Regex("haut|\\bskin|teint|complexion|schuppen|\\bscales")
 
 private fun colour(s: String) = COLOURS.mapNotNull { (r, c) -> r.find(s)?.let { it.range.first to c } }.minByOrNull { it.first }?.second
 
@@ -29,13 +29,14 @@ internal fun dressOf(c: Character): Dress { val d = dressOf(c.appearanceSource);
     return Dress(d.cloth ?: p.cloth, d.hair ?: p.hair, d.skin ?: p.skin, d.hat ?: p.hat, d.beard || p.beard, d.marks + p.marks, minOf(d.size, p.size)) }
 /** What marks someone as no ordinary human. */
 private fun marksOf(s: String) = setOfNotNull(Extra.HORNS.takeIf { Regex("hörner|gehörnt|\\bhorns\\b|horned|tiefling").containsMatchIn(s) }, Extra.EARS.takeIf { Regex("\\bel[fb](e|en|in|isch\\w*)?\\b|\\w+el[fb]e?\\b|\\belven|elvish|(spitze|lange|pointed|pointy|bat) (ohren|ears)|spitzohr|fledermausohr|goblin|gremlin|kobold|\\bork|\\borc\\b|\\btroll").containsMatchIn(s.replace("zwölf", "")) },
-    Extra.FOX.takeIf { Regex("(fuchs|katzen|wolfs|tier)ohr|(fox|cat|wolf|animal) ears|fox spirit|fuchsgeist|kitsune|\\bneko").containsMatchIn(s) })
+    Extra.FOX.takeIf { Regex("(fuchs|katzen|wolfs|tier)ohr|(fox|cat|wolf|animal) ears|fox spirit|fuchsgeist|kitsune|\\bneko").containsMatchIn(s) },
+    Extra.WOLF.takeIf { Regex("werwolf|werewolf|wolfs?(mensch|mann)|wolfman|wolf head").containsMatchIn(s) }, Extra.LIZARD.takeIf { Regex("echsen(krieger|mensch|volk|wesen|mann|frau)|lizard(folk|man| warrior|kin)|drachenblüt|dragonborn").containsMatchIn(s) }, Extra.TUSKS.takeIf { Regex("hauer|\\btusks?\\b|\\bork(s|in|krieger|-|\\b)|\\borc\\b").containsMatchIn(s) })
 internal fun dressOf(text: String): Dress {
     val parts = text.lowercase().split(Regex("[,;|.\\n]| und | and | mit | with ")).filter { it.isNotBlank() }
     val hair = parts.filter { HAIR_WORDS.containsMatchIn(it) && !WORN_FUR.containsMatchIn(it) }; val skin = parts.filter { SKIN_WORDS.containsMatchIn(it) }; val rest = parts - hair.toSet() - skin.toSet()
     val tone = skin.firstNotNullOfOrNull { s -> when { Regex("dunkel|dark|ebenholz|ebony|schwarz|black").containsMatchIn(s) -> Color(0xFF6E452E); Regex("braun|brown|bronze|oliv|gebräunt|\\btan(ned)?\\b|weathered|wettergegerbt").containsMatchIn(s) -> Color(0xFFB07A52); Regex("hell|blass|pale|fair|light|porzellan").containsMatchIn(s) -> Color(0xFFF3D6BF); else -> colour(s) } }
     val all = rest.joinToString(","); val hat = when { Regex("helm").containsMatchIn(all) -> 3f; Regex("\\bhut\\b|\\bhat\\b|krempe").containsMatchIn(all) -> 2f; Regex("kapuze|hood").containsMatchIn(all) -> 1f; hair.any { !Regex("bart|beard").containsMatchIn(it) && Regex("lang|long|hüft|waist|zopf|braid").containsMatchIn(it) } -> 4f; hair.any { Regex("kurz|short|bob").containsMatchIn(it) } -> 0f; else -> null }
     // What they wear comes first, then any other colour that is not in their eyes; "dark" makes it darker.
-    val plain = rest.filterNot { Regex("auge|eye|ring|zahn|tooth|spange|clasp|horn").containsMatchIn(it) }; val cloth = (plain.filter { WORN.containsMatchIn(it) } + plain).firstNotNullOfOrNull { p -> colour(p)?.let { if (Regex("dunkel|\\bdark").containsMatchIn(p)) androidx.compose.ui.graphics.lerp(it, Color(0xFF14141C), 0.32f) else it } } ?: plain.filter { WORN.containsMatchIn(it) }.firstNotNullOfOrNull { p -> Color(0xFF2B2932).takeIf { Regex("dunkel|\\bdark").containsMatchIn(p) } }
+    val plain = rest.filterNot { Regex("auge|eye|ring|zahn|tooth|spange|clasp|horn|\\bbart|vollbart|\\bbeard").containsMatchIn(it) }; val cloth = (plain.filter { WORN.containsMatchIn(it) } + plain).firstNotNullOfOrNull { p -> colour(p)?.let { if (Regex("dunkel|\\bdark").containsMatchIn(p)) androidx.compose.ui.graphics.lerp(it, Color(0xFF14141C), 0.32f) else it } } ?: plain.filter { WORN.containsMatchIn(it) }.firstNotNullOfOrNull { p -> Color(0xFF2B2932).takeIf { Regex("dunkel|\\bdark").containsMatchIn(p) } }
     return Dress(cloth, (hair.ifEmpty { parts.filter { Regex("bart\\b|\\bbeard").containsMatchIn(it) } }).let { h -> h.firstNotNullOfOrNull(::colour) ?: Color(0xFF2B211C).takeIf { h.any { Regex("dunkel|dunkle|\\bdark").containsMatchIn(it) } } }, tone, hat, Regex("\\bbart|vollbart|bärtig|\\bbeard").containsMatchIn(text.lowercase()) && !Regex("kein(en)? bart|bartlos|no beard|beardless").containsMatchIn(text.lowercase()), marksOf(text.lowercase()), if (SMALL.containsMatchIn(text.lowercase())) 0.82f else if (Regex("\\bzwerg|\\bdwar(f|ven)|halbling|halfling|\\bgnom").containsMatchIn(text.lowercase())) 0.78f else 1f)
 }

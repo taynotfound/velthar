@@ -121,6 +121,9 @@ class StreetTest {
         assertTrue(who("adult woman with kind eyes and a blue coat").all { it.female == true }); assertTrue(who("Ein Mann, kurzes Haar").all { it.female == false })
         assertTrue(dressOf("grauer Vollbart").beard); assertFalse(dressOf("kein Bart").beard)
     }
+    @Test fun beastsAreBeasts() { fun marks(id: String) = dressOf(app.velthar.data.Templates.companion(id)!!.toCharacter()).marks
+        assertTrue(Extra.WOLF in marks("ulf")); assertTrue(Extra.LIZARD in marks("ssarik")); assertTrue(marks("gorum").containsAll(setOf(Extra.TUSKS, Extra.EARS))); assertTrue(Extra.HORNS in marks("nathrel")); assertTrue(Extra.FOX in marks("saoirse"))
+        for (id in listOf("brann", "dagny", "ysolde", "corvin", "wanja")) assertTrue(id, marks(id).none { it == Extra.WOLF || it == Extra.LIZARD || it == Extra.TUSKS }) }
     @Test fun everyBodyIsWholeAndLight() { for (i in 0 until PersonMesh.COUNT) { val a = PersonMesh.of(i); val n = a.size / Mesh.STRIDE; assertTrue("$i: $n corners", n in 300..46000 && n % 3 == 0); assertTrue("$i", a.all { it.isFinite() })
         if (i < 2 * PersonMesh.FOLK) { val y = (0 until n).map { a[it * Mesh.STRIDE + 1] }; assertTrue("$i stands on the ground", y.min() in -0.06f..0.08f); assertTrue("$i is ${y.max()} tall", y.max() in 1.75f..2.0f); assertTrue(PersonMesh.of(i % PersonMesh.FOLK).size > PersonMesh.of(i % PersonMesh.FOLK + PersonMesh.FOLK).size * 2) } } }
     @Test fun aCallShowsAFace() { for (r in Room.entries.filter { it.indoors }) { val s = inside(r); s.callAt(Offset(0f, 0.5f)); s.populate(listOf(Figure("a", "A", app.velthar.ui.NEAR, Figure.Kind.COMPANION))); repeat(9) { s.step(0.05f, Offset.Zero) }; val p = s.people.single()

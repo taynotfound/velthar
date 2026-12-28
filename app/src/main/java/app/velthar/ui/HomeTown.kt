@@ -158,6 +158,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
     val talk = rememberTalk()
     var mate by remember { mutableStateOf(false) }
     if (mate) PartnerSheet(vm, vm.remarkAt("home:$mapId", null), { mate = false }, go) { beside?.let(talk::to) }
+    val guest = remember(p.unlocks, p.characters, now / 3_600_000L) { vm.guest() }
     val figures = buildList {
         add(Figure(HomeTown.ME, p.name, town.mySite, Figure.Kind.ME, character = vm.playerCharacter, about = tr("das bist du", "that's you")))
         beside?.let(::add)
@@ -167,6 +168,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                 says = if (picked == s.c.id || (picked == null && turn % (town.spots.size + 1) == i)) s.doing else null,
                 badge = if (giftFrom == s.c.id) "🎁" else null))
         }
+        guest?.let { g -> val c = g.t.toCharacter().copy(id = GUEST); add(Figure(GUEST, shortName(c), square, Figure.Kind.COMPANION, character = c, about = tr("ist zu Gast in der Stadt", "is visiting the town"), badge = "🧳", body = g.t.id)) }
     }
     val gatherings = remember(now, p.characters, p.chats) { vm.gatherings(now).size }
     val waiting = (if (vm.anyProviderReady) 0 else 1) + (if (p.lastGift.isNotBlank()) 1 else 0) + (if (p.awayNews.isNotBlank()) 1 else 0) + (if (vm.dailyQuestionsPending) 1 else 0) +
@@ -186,13 +188,13 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     else -> go(Screen.Inside(mapId, s.id))
                 }
             }
-            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures.talking(vm, talk), mapId, walker, null, Modifier.fillMaxSize(), app.velthar.ui.street.Skin.of(p.skin), vm.data.settings.sfx, onSite, townName) { f -> if (f.id == talk.id) talk.to(f) else if (f.place == WITH_ME) { talk.end(); mate = true } else if (f.kind == Figure.Kind.COMPANION) talk.to(f) }
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures.talking(vm, talk), mapId, walker, null, Modifier.fillMaxSize(), app.velthar.ui.street.Skin.of(p.skin), vm.data.settings.sfx, onSite, townName) { f -> if (f.id == GUEST) { talk.end(); sheet = GUEST } else if (f.id == talk.id) talk.to(f) else if (f.place == WITH_ME) { talk.end(); mate = true } else if (f.kind == Figure.Kind.COMPANION) talk.to(f) }
             else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.homeCam, Offset(town.map.home.x, town.map.home.y - 84f / Build.H),   // a little lower, so the library doesn't start out under the header
                 Modifier.fillMaxSize(), jump,
                 top = if (towns.size > 1) 198.dp else 150.dp, bottom = if (sel >= 0) 236.dp else 140.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), mapId, picked, framed = false, scale = 1.3f, walker = walker, longest = 1.1f,   // this town is also the menu: never a long way
                     onSite = onSite,
-                    onFigure = { f -> if (f.place == WITH_ME) mate = true else if (f.kind == Figure.Kind.ME) go(Screen.Inside(mapId, HomeTown.ME)) else picked = f.id.takeIf { it != picked } })
+                    onFigure = { f -> if (f.id == GUEST) sheet = GUEST else if (f.place == WITH_ME) mate = true else if (f.kind == Figure.Kind.ME) go(Screen.Inside(mapId, HomeTown.ME)) else picked = f.id.takeIf { it != picked } })
             }
         }
 
@@ -233,6 +235,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                 explain?.let { PipExplainDialog(it, vm) { explain = null } }
             }
             if (feast != null) FeastBar(feast, Modifier.padding(horizontal = Gap.page).padding(top = Gap.xs)) { go(Screen.Inside(mapId, square)) }
+            else guest?.let { g -> GuestBar(g, Modifier.padding(horizontal = Gap.page).padding(top = Gap.xs)) { sheet = GUEST } }
             // Companions from other worlds have a town of their own.
             if (towns.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(top = Gap.xs), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 towns.forEach { m ->
@@ -290,6 +293,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     sheet = null; go(Screen.Inside(mapId, HomeTown.HALL)) }
             }
         }
+        GUEST -> guest?.let { g -> GuestSheet(g, { sheet = null }) { sheet = null; go(Screen.Chat(vm.welcome(g, mapId))) } }
         "build" -> BuildSheet(vm, mapId, onClose = { sheet = null }, onBuilt = { jump = it }, go = go, switchTab = switchTab)
         "pip" -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { PipHelp(vm) }
     }
@@ -639,4 +643,33 @@ fun InsideScreen(vm: AppViewModel, mapId: String, site: String, back: () -> Unit
             Spacer(Modifier.height(Gap.xl))
         }
     }
+}
+
+private const val GUEST = "guest"
+private fun guestStays(): String { val n = app.velthar.data.Guests.daysLeft(app.velthar.data.localDay()); return if (n <= 1) tr("zieht morgen weiter", "moves on tomorrow") else tr("bleibt noch $n Tage", "stays $n more days") }
+
+/** Somebody is passing through: a face, a name and how long you have. */
+@Composable
+private fun GuestBar(g: app.velthar.data.Guests.Guest, modifier: Modifier, onClick: () -> Unit) = Surface(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+    Row(Modifier.padding(start = Gap.s, end = Gap.m, top = Gap.xs, bottom = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
+        PortraitAvatar(g.t.id, app.velthar.ai.Portraits.forTemplate(g.t.id), g.t.emoji, g.t.name, 42.dp); Spacer(Modifier.width(Gap.m))
+        Column(Modifier.weight(1f)) { Text(tr("Zu Gast: ${g.t.name}", "Visiting: ${g.t.name}"), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(guestStays(), style = MaterialTheme.typography.bodySmall) }
+        Text(tr("Ansehen", "Meet"), style = MaterialTheme.typography.labelLarge) } }
+
+/** Who they are, what brings them – and the one thing that keeps them here. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GuestSheet(g: app.velthar.data.Guests.Guest, close: () -> Unit, speak: () -> Unit) = ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { GuestTold(g, speak) }
+@Composable
+internal fun GuestTold(g: app.velthar.data.Guests.Guest, speak: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+    val cs = MaterialTheme.colorScheme
+    rememberStoredImage(app.velthar.ai.Portraits.forTemplate(g.t.id), 1000)?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxWidth().height(320.dp).clip(MaterialTheme.shapes.extraLarge), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -0.6f)) }
+    Text(g.t.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = Gap.s))
+    Text(g.t.tagline, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant)
+    Text("🧳 " + guestStays(), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+    Text(g.why, style = MaterialTheme.typography.bodyLarge)
+    g.t.pet?.let { Text(tr("${it.emoji} Mit dabei: ${it.name} (${it.species})", "${it.emoji} Comes with ${it.name} (${it.species.lowercase()})"), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant) }
+    Button(speak, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 56.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Ansprechen", "Speak to them")) }
+    Text(tr("Wen du ansprichst, der bleibt für immer in deiner Stadt.", "Whoever you speak to stays in your town for good."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
 }

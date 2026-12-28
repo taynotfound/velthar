@@ -1135,6 +1135,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return c
     }
 
+    /** Who is passing through your town this week, until you speak to them (data/Guests.kt). */
+    fun guest(day: Long = today()) = app.velthar.data.Guests.on(day, profile.unlocks, profile.characters)
+    /** You spoke to them: they stay in this town, and their first words open your chat. */
+    fun welcome(g: app.velthar.data.Guests.Guest, mapId: String): String {
+        val c = g.t.toCharacter().copy(kind = g.t.kind, homeWorld = mapId, affection = 8, milestones = listOf(tr("Als Gast in deiner Stadt kennengelernt", "Met as a guest in your town")),
+            categories = g.t.categories + (Origins.ORIGIN to tr("Kam als Gast in die Stadt, wurde vom Spieler angesprochen und ist geblieben", "Came to town as a guest, was spoken to by the player and stayed")))
+        updateProfile { p -> p.copy(characters = p.characters + c, unlocks = p.unlocks + Templates.unlockKey(g.t.id) + app.velthar.data.Guests.weekKey(today())) }
+        saveChat(PrivateChat(c.id, listOf(ChatMessage("assistant", g.hello, speaker = c.name)), greetedAt = System.currentTimeMillis()))
+        val short = c.name.callName(); celebrate(g.t.emoji, tr("$short bleibt in deiner Stadt!", "$short is staying in your town!"), Sfx.MILESTONE, big = true)
+        keepMemory("met:${c.id}", g.t.emoji, tr("$short ist geblieben", "$short stayed"), app.velthar.stickers.Mood.GREET, c)
+        return c.id
+    }
+
     /** Creates a story from a scenario template; optionally brings the recommended companions and a fitting village. */
     fun startStoryFromTemplate(t: StoryTemplate, templateIds: List<String>, ownIds: List<String>, withVillage: Boolean): String {
         // Recommended template companions are adopted on the way; own companions (Pim, …) come as they are.

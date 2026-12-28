@@ -258,12 +258,15 @@ internal class Street(val town: Ground) {
     private fun person(id: String, px: Float, pz: Float, look: Float, f: Figure?): Person {
         val h = Math.floorMod((f?.body ?: f?.id ?: id).hashCode() * 31 + 7, 9973); val own = f != null && f.kind != Figure.Kind.FOLK; val d = f?.character?.let(::dressOf)
         if (f?.pet == true) { val fur = d?.hair ?: d?.cloth ?: FUR[h % FUR.size]; return Person(id, px, pz, look, f, fur, fur, lerp(fur, Color.White, 0.35f), -1f, true, 1f) }
-        val folk = if (id == "me" && d == null) Folk.ROVER else folkOf(f, h, town.world)
+        val snout = d != null && (Extra.WOLF in d.marks || Extra.LIZARD in d.marks)
+        val folk = (if (id == "me" && d == null) Folk.ROVER else folkOf(f, h, town.world)).let { if (snout && it in setOf(Folk.GUARD, Folk.MAGE, Folk.SMITH, Folk.ELDER, Folk.FARMER, Folk.NOBLE)) Folk.ROVER else it }   // no helmet fits over a snout
         val cloth = d?.cloth ?: if (id == "me") Color(0xFFE0A84A) else if (own) Color.hsv(Math.floorMod(f!!.id.hashCode(), 360).toFloat(), 0.5f, 0.68f) else CLOTHS[h % CLOTHS.size]
         val hair = d?.hair ?: f?.character?.let(Tones::hairOf) ?: if (folk.grey) HAIRS[5] else if (id == "me") HAIRS[1] else HAIRS[h / 7 % 5]
         // What the description says wins over what the body comes with.
-        val extras = (if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> Extra.HAT; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })) + d?.marks.orEmpty().mapNotNull { if (folk == Folk.CHILD) it.small else it }
-        return Person(id, px, pz, look, f, cloth, hair, d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LONG in extras || Extra.SHORT in extras) 1f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
+        val extras = ((if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> Extra.HAT; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })) + d?.marks.orEmpty().mapNotNull { if (folk == Folk.CHILD) it.small else it }).let { all ->
+            // A snout leaves no room for a beard or combed hair, and nobody needs two beards.
+            if (Extra.WOLF in all || Extra.LIZARD in all) all.filter { it == Extra.WOLF || it == Extra.LIZARD || it == Extra.HORNS } else if (folk == Folk.ELDER && Extra.LONG !in all && Extra.SHORT !in all) all - Extra.BEARD else all }
+        return Person(id, px, pz, look, f, cloth, if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else if (Extra.LIZARD in extras) dark(d?.skin ?: hair, 0.45f) else hair, (if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else null) ?: d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LIZARD in extras) 2f else if (snout || Extra.LONG in extras || Extra.SHORT in extras) 1f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
     }
 
     companion object {

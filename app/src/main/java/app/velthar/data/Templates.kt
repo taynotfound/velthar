@@ -18,8 +18,9 @@ data class CompanionTemplate(
     val fears: List<String> = emptyList(),       // story tags they'd rather skip
     val excuse: String = "",                     // their (funny) excuse when they refuse a quest
     val unlockStory: String? = null,             // StoryTemplate id: met there, joins you after a few turns
+    val guest: Boolean = false,                  // passes through your town for a week (Guests)
 ) {
-    val locked get() = unlockStory != null
+    val locked get() = unlockStory != null || guest
     fun toCharacter() = Character(
         name = name, tagline = tagline, traits = traits, categories = categories,
         outfit = outfit, emoji = emoji, fromTemplate = id, inventory = inventory,
@@ -84,7 +85,7 @@ object Templates {
                 categories = (DEPTH[it.id].orEmpty() + SAMPLES[it.id].orEmpty() + HUMOR[it.id].orEmpty() + SINS[it.id].orEmpty() + it.categories),
                 kind = if (it.id == "pim") Kind.CREATURE else it.kind, pet = PETS[it.id] ?: it.pet,
                 loves = q?.first ?: it.loves, fears = q?.second ?: it.fears, excuse = EXCUSES[it.id] ?: it.excuse)
-        } + Unlockables.ALL).also { companionCache = Lang.en to it }
+        } + Unlockables.ALL + Guests.ALL.map { it.t }).also { companionCache = Lang.en to it }
 
     /** Templates you can pick right now: the starting cast plus everyone you've met in a story. */
     fun available(unlocks: Set<String>) = COMPANIONS.filter { !it.locked || unlockKey(it.id) in unlocks }

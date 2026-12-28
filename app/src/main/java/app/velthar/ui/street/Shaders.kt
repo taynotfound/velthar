@@ -32,6 +32,7 @@ vec3 pose(vec3 p, inout vec3 n) {
       float low = clamp(1.4 - p.y, 0.0, 1.2); p.z -= low * low * uAnim.y * 0.32; if (sit) p.y = mix(p.y, max(p.y, 0.86 + 0.1 * (p.y - 0.86)), into); p.x += sin(own * 1.3 + p.y * 3.0) * 0.018 * low; p.z += sin(own * 1.7 + p.x * 5.0) * 0.014 * low;
     } else if (part > 4.5 && (part < 6.5 || part > 10.5)) {        // the head, and what is worn on it
       if (part > 5.5 && part < 6.5) { float k = fract(own / 3.7); float shut = smoothstep(0.0, 0.018, k) - smoothstep(0.022, 0.045, k); p.y = mix(p.y, aUv.y, shut * 0.92); }
+      if (!pet && aUv.x > 4.5 && aUv.x < 5.5 && aUv.y > 34.5 && uPose.w < -0.5) p.y -= max(0.0, p.z - 0.05) * (0.10 + 0.16 * sin(uTime * 10.0) * sin(uTime * 3.7 + own));   // the jaw of a snout
       if (!drawn && !toy && !pet && aUv.x > 14.5 && aUv.x < 15.5 && aUv.y > 30.5) {   // brows and lips
         float m = floor(uPose.z), k = fract(uPose.z) / 0.9, ax = abs(p.x), open = uPose.w < -0.5 ? 0.35 + 0.65 * sin(uTime * 10.0) * sin(uTime * 3.7 + own) : 0.0; open = max(open, m > 3.5 ? 0.8 * k : 0.0);
         if (aUv.y < 31.5) { float o = smoothstep(0.014, 0.060, ax); p.y += k * (m < 0.5 ? 0.0 : m < 1.5 ? 0.0035 : m < 2.5 ? mix(0.0085, -0.0050, o) : m < 3.5 ? mix(-0.0095, 0.0035, o) : 0.0120); if (m > 2.5 && m < 3.5) p.x *= 1.0 - 0.10 * k * (1.0 - o); }
@@ -293,7 +294,8 @@ void main() {
   else if (m == 20) through = 0.05; else if (m == 21) { rough = 0.56; } else if (m == 22) { rough = 0.52; f0 = vec3(0.03); }
   else if (m == 0) rough = mix(0.45, 0.8, B.z);
   if (uStyle < 0.5 && uAnim.z > 0.5) { c /= 1.0 + 0.34 * c;           // linen in the sun keeps its folds
-    if (m == 22) { float y = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(1.42, 0.92, 0.66) * y * 1.12, c * vec3(1.0, 0.93, 0.87), smoothstep(0.08, 0.40, y)); }   // dark skin is brown, not red
+    if (m == 22 && uAnim.w > 1.5) { vec2 g = vec2(atan(vLoc.x, vLoc.z + 0.03) * 13.0, vLoc.y * 95.0); g.x += 0.5 * mod(floor(g.y), 2.0); c *= 0.66 + 0.42 * smoothstep(0.62, 0.25, length(fract(g) - vec2(0.5, 0.62))); }   // scales
+    if (m == 22 && c.r > c.g * 1.08 && c.g > c.b * 0.95) { float y = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(1.42, 0.92, 0.66) * y * 1.12, c * vec3(1.0, 0.93, 0.87), smoothstep(0.08, 0.40, y)); }   // dark skin is brown, not red
     if (m == 22 && vUv.x > 14.5 && vUv.x < 15.5) { vec2 q = vec2(abs(vLoc.x), vLoc.y); float red = 0.75 * smoothstep(0.034, 0.004, length((q - vec2(0.047, 1.578)) * vec2(1.0, 1.25))) + 0.8 * smoothstep(0.022, 0.004, length(q - vec2(0.0, 1.58))) + 0.6 * smoothstep(0.078, 0.09, q.x); c *= mix(vec3(1.0), vec3(1.04, 0.80, 0.74), min(red, 1.0) * 0.6); c *= 1.0 - 0.16 * smoothstep(0.024, 0.008, length((q - vec2(0.036, 1.612)) * vec2(0.8, 1.0))); } }
   if (m == 6 && !drawn) { c *= 0.8 + 0.4 * big.b;                            // rain stands in the hollows
     float low = smoothstep(0.62, 0.42, A.a) * 0.5 + smoothstep(0.5, 0.62, big.g + 0.1 * (big.b - 0.5)); float pool = clamp(low * smoothstep(0.02, 0.4, uWet) , 0.0, 1.0) * smoothstep(0.9, 0.99, n.y); pool *= smoothstep(0.42, 0.56, big.g + uWet * 0.12);

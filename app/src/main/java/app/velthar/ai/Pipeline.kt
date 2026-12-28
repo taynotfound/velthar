@@ -227,7 +227,7 @@ object OutputParser {
         val bond = mutableMapOf<String, Int>()
         val rep = mutableMapOf<String, Int>()
         val storyMilestones = mutableMapOf<String, String>()
-        Regex("<state>(.*?)</state>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let { body ->
+        Regex("<state>(.*?)</state>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.let { b -> Told.whole(b) ?: b }?.let { body ->
             try {
                 val o = json.parseToJsonElement(body.trim()).jsonObject
                 val base = previous ?: GameState()
@@ -271,6 +271,8 @@ object OutputParser {
         s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
         s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
         s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
+
+        if (previous != null) s = Told.story(s)
 
         val options = mutableListOf<String>()
         // "OPTION: …" lines – also "Option 1: …", "OPTIONEN:" headers and "**Option:**".
@@ -317,6 +319,42 @@ fun outOfCharacter(text: String): Boolean = text.isBlank() || Regex(
         "|die regeln (von|der|des) .{0,30}(erlauben|verbieten)|bitte wähle eine andere aktion|please choose another action",
     setOf(RegexOption.IGNORE_CASE),
 ).containsMatchIn(text.trim())
+
+/** What a narrator's reply still holds when it was cut off, or when the narrator stepped out of the tale for a moment. */
+object Told {
+    /** A state block without its end: every entry that arrived whole. Half an inventory would lose things, so the last, broken entry goes. */
+    fun whole(cut: String): String? {
+        val s = cut.trim(); if (!s.startsWith("{")) return null
+        var depth = 0; var text = false; var skip = false; var end = -1
+        for ((i, c) in s.withIndex()) when {
+            skip -> skip = false
+            text -> if (c == '\\') skip = true else if (c == '"') text = false
+            c == '"' -> text = true
+            c == '{' || c == '[' -> depth++
+            c == '}' || c == ']' -> { depth--; if (depth == 0) return s.substring(0, i + 1) }
+            c == ',' && depth == 1 -> end = i
+        }
+        return if (end > 0) s.substring(0, end) + "}" else null
+    }
+    private val PAID = Regex("(?<!\\p{L})(du |ihr |dir |dein\\p{L}* |you |your )[^.!?]{0,60}(zahl|bezahl|münz|gold|geld|börse|beutel|taler|spend|setzt|verlier|gestohlen|pay|paid|coin|purse|money|wallet|lose|lost|stolen|bet)|(?<!\\p{L})(nimmt|nehmen|steckt|streicht|zählt|klaut|stiehlt|takes|took|counts|pockets|steals)[^.!?]{0,40}(münz|gold|geld|börse|beutel|coin|money|purse)", RegexOption.IGNORE_CASE)
+    private val PAYS = Regex("(?<!\\p{L})(zahl|bezahl|spende|setze|wette|gebe .{0,30}(gold|münz|geld)|werfe .{0,30}(gold|münz)|pay|donate|bet|give .{0,30}(gold|coin|money)|toss .{0,30}(gold|coin))", RegexOption.IGNORE_CASE)
+    /** Nobody's purse empties in silence: gold only goes when the tale shows it going, or the player said they pay. */
+    fun gold(had: Int, now: Int, action: String, tale: String): Int = if (now >= had || PAYS.containsMatchIn(action) || PAID.containsMatchIn(tale.replace(Regex("[„“»«\"”][^„“»«\"”]*[„“»«\"”]"), " "))) now else had
+    private val CHARM = Regex("\\s*\\(✦\\s*([^:)]+)[^)]*\\)")
+    /** A new find that wears the very enchantment of somebody else's thing: the narrator copied it. The find stays, the borrowed magic goes. */
+    fun ownMagic(bag: List<String>, before: List<String>, theirs: List<String>): List<String> {
+        val taken = theirs.mapNotNull { t -> CHARM.find(t)?.groupValues?.get(1)?.trim()?.lowercase()?.let { it to t.replace(CHARM, "").trim() } }.toMap(); if (taken.isEmpty()) return bag
+        return bag.map { b -> val c = CHARM.find(b)?.groupValues?.get(1)?.trim()?.lowercase(); val of = c?.let { taken[it] }; if (of == null || b in before || b.replace(CHARM, "").trim().let { it.equals(of, true) || Items.same(it, of) }) b else b.replace(CHARM, "").trim() }
+    }
+    private val I = Regex("(?<!\\p{L})(ich|i|mir|mich|me|my)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val WORKS = Regex("(?<!\\p{L})(zustand|state|json|inventar|inventory|quests?|prompt|spielregeln|game rules|format|tokens?|optionen|spieler|player)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** "Ich habe keinen Zustand mit Gold vor mir …": a paragraph about the works behind the tale, with nobody speaking it. Gone, if a tale remains. */
+    fun story(t: String): String {
+        val parts = t.split(Regex("\\n\\s*\\n")); if (parts.size < 2) return t
+        val kept = parts.filterNot { p -> "OPTION" !in p && p.none { it in "„“”\"»«" } && I.containsMatchIn(p) && WORKS.containsMatchIn(p) }
+        return if (kept.size == parts.size || kept.filter { "OPTION" !in it }.sumOf { it.length } < 80) t else kept.joinToString("\n\n")
+    }
+}
 
 /** Group replies: <say who="Pim">…</say> blocks → (speaker, text); a reply without tags is spoken by [fallback]. */
 object GroupParser {

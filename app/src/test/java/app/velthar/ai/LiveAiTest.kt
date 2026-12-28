@@ -138,22 +138,23 @@ class LiveAiTest {
 
         suspend fun turn(action: String): Parsed {
             val history = story.messages + ChatMessage("user", action)
-            val dyn = ContextWindow.dynamic(story.summary, "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), story.state) +
+            val dyn = ContextWindow.dynamic(story.summary, "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), story.state) + " | BÖRSE: ${story.state.gold} Gold" +
                 Claims.missing(action, story.state.inventory, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
-                    ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() + Prompts.STORY_REMINDER)
+                    ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() + Prompts.STORY_REMINDER + Prompts.missing(story.state))
             val sys = Prompts.narratorSystem(story, world, profile, comps, null, null)
-            var raw = ask(sys, history, dyn, 900)
+            var raw = ask(sys, history, dyn, 1500)
             var retried = false
             if (outOfCharacter(OutputParser.parse(raw, story.state).text)) { retried = true
-                raw = ask(sys, history, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", 900) }
+                raw = ask(sys, history, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", 1500) }
             val p = OutputParser.parse(raw, story.state)
-            story = story.copy(messages = history + ChatMessage("assistant", p.text), options = p.options, state = p.state ?: story.state)
+            story = story.copy(messages = history + ChatMessage("assistant", p.text), options = p.options, state = (p.state ?: story.state).let { it.copy(gold = Told.gold(story.state.gold, it.gold, action, p.text)) })
             report.appendLine("### ▶ $action\n")
             report.appendLine(p.text + "\n")
             p.options.forEachIndexed { i, o -> report.appendLine("${i + 1}. $o") }
             report.appendLine("\n<details><summary>raw + state</summary>\n\n```\n$raw\n```\nstate=${story.state}\n</details>\n")
             check("no raw tags in visible text", !rawTag.containsMatchIn(p.text))
             check("stays in the fiction (after at most one retry)", !outOfCharacter(p.text), if (retried) "retried" else "")
+            check("does not talk about the works", !Regex("keinen Zustand|JSON|<state|als gesichert").containsMatchIn(p.text), p.text.take(120))
             check("3–4 options", p.options.size in 3..4, "${p.options.size}")
             check("state block parsed", p.state != null)
             check("narration ≤ ~220 words", p.text.split(Regex("\\s+")).size <= 220, "${p.text.split(Regex("\\s+")).size} words")

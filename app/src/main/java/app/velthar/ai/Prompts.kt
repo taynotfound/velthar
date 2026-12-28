@@ -394,6 +394,9 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     const val STORY_REMINDER = " | ERINNERUNG ANTWORTFORMAT: Erzähltext (bleib IN der Geschichte: Unmögliches scheitert in der Fiktion – nie \"Entschuldige\", nie Regeln erklären), " +
         "dann GENAU 3 Zeilen \"OPTION: …\", dann <state>{…}</state> (nur Geändertes, sonst {}). Kauft oder nimmt der SPIELER etwas, kommt es in SEIN \"inventory\" (und Gold sinkt) – nicht zu einem Begleiter. Alle nennen den Spieler \"du\", \"Ihr\" oder beim Namen; sein Geschlecht nie raten, wenn es nicht feststeht."
 
+    /** What the tale still lacks: without a place there is no scene to stand in, without a conflict nothing to come back to. */
+    fun missing(st: GameState): String = listOfNotNull("location, time und weather".takeIf { st.location.isBlank() }, "conflict (ein Satz: wer will was, was steht dagegen)".takeIf { st.conflict.isBlank() }).let { if (it.isEmpty()) "" else " | FEHLT NOCH im ZUSTAND: ${it.joinToString("; ")} – trag es diesmal in <state> ein, als Erstes." }
+
     /** A companion as the narrator sees them: sheet + where the bond with the player stands + what they share from private chats. */
     fun companionInStory(c: Character, profile: Profile, story: Story? = null): String = buildString {
         append(characterSheet(c, dynamic = false))
@@ -672,7 +675,7 @@ ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllun
 - Konsistenz: Inventar (auch das der Begleiter), Gold, Verletzungen, Beziehungen bleiben bestehen. Verlorenes bleibt verloren. Begleiter können nur benutzen oder hergeben, was in ihrem Inventar steht.
 - Keine Allmacht: Der Spieler kann nur tun, was Fähigkeiten, Ausrüstung und Lage hergeben. Spontan erfundene Superkräfte, Panzer oder zufällig passende Helfer scheitern glaubwürdig oder kosten einen hohen Preis.
 - Händler haben nur begrenzte, zur Region passende Ware. Nicht alles ist verfügbar.
-- Besitz und Gold stehen im ZUSTAND. Was dort nicht steht, hat der Spieler nicht – greift er danach, greift er ins Leere (in der Fiktion zeigen). Käufe kosten Gold, Gold fällt nie unter 0; reicht es nicht, gibt es Handeln, Tausch, Schulden (obligations) oder ein Nein.
+- Besitz und Gold stehen im ZUSTAND. Was dort nicht steht, hat der Spieler nicht – greift er danach, greift er ins Leere (in der Fiktion zeigen). Käufe kosten Gold, Gold fällt nie unter 0; jede Ausgabe steht mit ihrem Betrag im Text (»du zählst vier Gold auf den Tisch«), und "gold" ist danach genau um diesen Betrag kleiner – wer nichts bezahlt hat, behält sein Gold. Reicht es nicht, gibt es Handeln, Tausch, Schulden (obligations) oder ein Nein.
 - Kämpfe rundenbasiert: pro Zug Bewegung, Hauptaktion, ggf. Nebenaktion. Gelände, Deckung, Moral zählen.
 - Quests haben mehrere Lösungswege (Kampf, Verhandlung, Beobachtung, List).
 - Man weiß nie sicher, ob eine Figur zufällig oder wichtig ist; Wesen können sich als Tiere oder Gegenstände tarnen.

@@ -255,6 +255,25 @@ class LiveAiTest {
             check("found", g.over && !g.won, "${g.asked.size} questions, ${g.missed.size} wrong") }
         finish("theyguess") }
 
+    /** An animal is sent: it does what it can and no more, comes back, and does not talk. */
+    @Test fun helpingPaws() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val paws = app.velthar.game.Paws; val comps = listOf("pim", "aurel").map { Templates.companion(it)!!.toCharacter().copy(affection = 30) }; val t = Templates.STORIES.first()
+        val profile = Profile(name = "Test", characters = comps, onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == t.worldId }
+        val story = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = comps.map { it.id })
+        val before = "Im Keller des Gasthauses endet die Spur vor einer verriegelten Eichentür. Dahinter flüstern zwei Männer, etwas Metallisches klirrt. Unter der Tür ist ein Spalt, kaum einen Finger breit. Oben an der Treppe steht ein Knecht und kratzt sich gelangweilt am Kinn."
+        for ((i, die) in listOf(0 to 18, 0 to 3, 1 to 15)) {
+            val pet = comps[i].petOf!!; val act = paws.words(pet, paws.talents(pet.species)[0], if (i == 0) "durch den Spalt unter der Tür" else "der Knecht soll nicht mehr zur Tür schauen"); val roll = Roll(paws.SKILL, die, 0, 12)
+            val missing = Claims.missing(act, emptyList(), emptyList()).first; check("no false alarm about the bag", missing.isEmpty(), missing.toString())
+            val dyn = ContextWindow.dynamic("", "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), story.state) + app.velthar.game.Checks.told(roll) + paws.known(comps) + paws.told(act, comps, roll) + Prompts.STORY_REMINDER + app.velthar.game.Checks.REMIND)
+            val p = OutputParser.parse(ask(Prompts.narratorSystem(story, world, profile, comps, null, null, dice = true), listOf(ChatMessage("assistant", before), ChatMessage("user", act)), dyn, 1500), story.state)
+            report.appendLine("### ▶ $act (${app.velthar.game.Checks.end(roll)})\n\n${p.text}\n\n" + p.options.joinToString("\n") { "- $it" } + "\n")
+            check("the animal is in it", pet.name.split(' ').last() in p.text); check("options", p.options.size in 3..4)
+            p.options.filter { "Los, " in it }.forEach { o -> check("a choice with an animal is understood", paws.sent(app.velthar.game.Checks.split(o).second, comps) != null, o) }
+        }
+        finish("paws")
+    }
+
     private fun finish(name: String) {
         report.insert(0, "Model: ${own ?: "Pollinations `openai` (free, keyless)"} · $passed passed · $failed failed\n\n")
         File(out, "$name.md").writeText(report.toString())

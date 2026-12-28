@@ -322,7 +322,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                 if (onAside != null) OutlinedButton(onAside, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
                     Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite nehmen", "Take aside"), maxLines = 1)
                 }
-                if (onCast != null) FilledTonalIconButton(onCast, enabled = enabled) { Icon(Icons.Default.AutoFixHigh, tr("Zauberbuch", "Spell book"), Modifier.size(20.dp)) }
+                if (onCast != null) FilledTonalIconButton(onCast, enabled = enabled) { Icon(Icons.Default.AutoFixHigh, tr("Zauber und Tiere", "Spells and animals"), Modifier.size(20.dp)) }
             }
         } else {
             drafted?.let { Odds(it, skills.orEmpty(), Modifier.padding(start = 52.dp, bottom = 4.dp)) }

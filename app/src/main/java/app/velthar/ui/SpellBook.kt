@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 import app.velthar.data.*
 import app.velthar.game.Checks
+import app.velthar.game.Paws
 import app.velthar.game.Spells
 
 private val speech get() = if (Lang.en) "en-US" else "de-DE"
@@ -79,6 +80,7 @@ internal fun SpellBook(vm: AppViewModel, st: Story, enabled: Boolean, first: Str
     var open by rememberSaveable { mutableStateOf(first) }; var aim by rememberSaveable { mutableStateOf("") }
     fun cast(s: Spells.Spell, aloud: Boolean) { val a = aim.trim(); act("„${s.words}!“" + if (a.isEmpty()) "" else " *" + tr("Mein Ziel: ", "My aim: ") + a + "*", if (dice) Spells.check(s, st.messages, aloud) else null) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
+        PawsList(vm, st, enabled, dice, act)
         Row(verticalAlignment = Alignment.Bottom) { Text(tr("Zauberbuch", "Spell book"), Modifier.weight(1f), style = type.headlineSmall); Text(tr("${known.size} von ${Spells.ALL.size}", "${known.size} of ${Spells.ALL.size}"), style = type.labelLarge, color = cs.onSurfaceVariant) }
         if (known.isEmpty()) Text(tr("Noch ist es leer. Zauber lernst du im Gespräch: Öffne den Chat mit jemandem und tippe oben rechts auf „Zauber lernen“.", "Still empty. You learn magic by talking: open a chat with somebody and tap \"Learn magic\" at the top right."), style = type.bodyMedium, color = cs.onSurfaceVariant)
         known.forEach { (s, k) -> val on = open == s.id
@@ -105,3 +107,26 @@ internal fun SpellBook(vm: AppViewModel, st: Story, enabled: Boolean, first: Str
                     Column(Modifier.weight(1f)) { Text(s.name, style = type.bodyLarge); Text(if (who.isEmpty()) tr("Von deinen Leuten kennt ihn noch niemand.", "None of your people know it yet.") else tr("Frag $who.", "Ask $who."), style = type.bodySmall, color = cs.onSurfaceVariant) } } } }
     }
 }
+
+/** The animals of the party and what each can do. One tap on a talent, a word about the aim if you like, and off it goes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PawsList(vm: AppViewModel, st: Story, enabled: Boolean, dice: Boolean, act: (String, Checks.Check?) -> Unit) {
+    val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val all = Paws.along(st.companionIds.mapNotNull(vm::character)); if (all.isEmpty()) return
+    var chosen by rememberSaveable { mutableStateOf(pawsAtOnce) }; var aim by rememberSaveable { mutableStateOf("") }
+    Text(tr("Tierische Helfer", "Helping paws"), style = type.headlineSmall)
+    all.forEach { (c, p) -> val name = p.name.ifBlank { p.species }; val lends = Paws.lends(c); val tired = Paws.tired(p, st.messages); val mine = Paws.talents(p.species).firstOrNull { chosen == c.id + it.name }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = if (mine != null) cs.surfaceContainerHighest else cs.surfaceContainerHigh, border = if (mine != null) BorderStroke(1.dp, cs.primary.copy(alpha = 0.6f)) else null) {
+            Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(shown(Paws.emoji(p)), Modifier.width(48.dp).alpha(if (lends) 1f else 0.45f), fontSize = 32.sp)
+                    Column(Modifier.weight(1f)) { Text(name, style = type.titleMedium)
+                        Text(when { !lends -> tr("${shortName(c)} leiht dir gerade kein Tier. Vertragt euch erst.", "${shortName(c)} won't lend you an animal right now. Make up first."); tired -> tr("Hechelt noch vom letzten Mal: schwerer als sonst.", "Still out of breath from last time: harder than usual."); else -> tr("${p.species.ifBlank { "Tier" }} · gehört zu ${shortName(c)}", "${p.species.ifBlank { "Animal" }} · belongs to ${shortName(c)}") }, style = type.bodySmall, color = if (lends && tired) cs.error else cs.onSurfaceVariant) } }
+                if (lends) FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { Paws.talents(p.species).forEach { t -> val key = c.id + t.name; FilterChip(chosen == key, { chosen = if (chosen == key) null else key; aim = "" }, { Text(t.label) }, leadingIcon = { Text(shown(t.emoji), fontSize = 16.sp) }) } }
+                if (lends && mine != null) { if (dice) Odds(Paws.check(p, mine, st.messages), vm.profile.skills)
+                    if (vm.profile.filters.freeText) OutlinedTextField(aim, { aim = it.replace("*", "").take(160) }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Wohin oder zu wem? (frei lassen geht auch)", "Where or to whom? (may stay empty)")) }, maxLines = 3, shape = RoundedCornerShape(16.dp))
+                    Button({ act(Paws.words(p, mine, aim), if (dice) Paws.check(p, mine, st.messages) else null) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) { Text(tr("Los, $name!", "Go, $name!"), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+            } } }
+    Spacer(Modifier.height(Gap.s))
+}
+/** Only for pictures: the talent that is chosen from the start. */
+internal var pawsAtOnce: String? = null

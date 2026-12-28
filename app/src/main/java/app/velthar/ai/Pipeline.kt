@@ -168,7 +168,12 @@ object OutputParser {
         return sb.toString()
     }
 
-    private fun cleanOption(t: String) = t.replace("**", "").trim().trim('*', '"', '„', '“', ' ').take(140)
+    /** Marks round the whole choice go; those that belong to a part of it („Los, Komma!“ *Flieg voraus.*) stay, in pairs. */
+    internal fun cleanOption(t: String): String { var s = t.replace("**", "").trim()
+        while (s.length > 1 && (s.first() == '*' && s.last() == '*' && s.count { it == '*' } == 2 || s.first() in "\"„“" && s.last() in "\"“”" && s.count { it in "\"„“”" } == 2)) s = s.substring(1, s.length - 1).trim()
+        s = s.take(140).trim(); if (s.count { it == '*' } % 2 == 1) s = if (s.endsWith("*") && s.count { it == '*' } == 1) s.dropLast(1).trim() else if (s.startsWith("*") && s.count { it == '*' } == 1) s.drop(1).trim() else "$s*"
+        val open = s.count { it == '„' }; val shut = s.count { it == '“' || it == '”' }; if (open == 0 && shut == 1 && '"' !in s) s = s.filterNot { it == '“' || it == '”' } else if (open == 1 && shut == 0 && '"' !in s) s = s.replace("„", "")
+        return s }
 
     fun parse(raw: String, previous: GameState? = null): Parsed {
         var s = closeTags(raw)

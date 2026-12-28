@@ -227,7 +227,8 @@ internal class Street(val town: Ground) {
     // The picture of a call is held by hand: it never stands quite still.
     private fun eyeAt(r: Float) = if (call) floatArrayOf(x + sin(time * 0.6f) * 0.018f, faceY() + (if (fit) 0.45f else 0.07f) + sin(time * 0.83f) * 0.01f, z) else floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
     /** How far back the camera can stand before a wall is in the way. */
-    private fun room(): Float { val zoom = if (face != null) minOf(zoom, 3.7f) else zoom; var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.indoors && e[1] > town.ceiling - 0.4f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) }) return r; r += 0.2f }; return zoom }
+    internal val eyeForTest get() = eyeAt(reach); internal val reachForTest get() = reach
+    private fun room(): Float { val zoom = if (face != null) minOf(zoom, 3.7f) else zoom; var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.indoors && e[1] > town.ceiling - 0.4f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) } || !town.indoors && town.lamps.any { abs(it.y - e[1]) < 1.1f && hypot(it.x - e[0], it.z - e[2]) < 0.8f }) return r; r += 0.2f }; return zoom }
 
     /** The one you could speak to, or the place you could enter. */
     fun nearPerson(): Figure? = people.filter { it.figure != null }.map { it to hypot(it.x - x, it.z - z) }.filter { it.second < 2.7f }.minByOrNull { it.second }?.first?.figure

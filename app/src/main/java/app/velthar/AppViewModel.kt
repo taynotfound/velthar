@@ -1866,7 +1866,7 @@ ${Prompts.contentRules(profile.filters)}
                 recordLived(c, pause, parsed.lived, pauseAt)
                 notifyReply(c.name, parsed.text, chatId = charId)
                 egg?.let(::foundEgg)
-                if (data.settings.autoRead) speak(c, parsed.text, auto = true)
+                if (data.settings.autoRead && !handsFree) speak(c, parsed.text, auto = true)
                 val had = character(charId)?.items.orEmpty()
                 val myBefore = profile.bag
                 // The model's bookkeeping is checked before anything is saved (phantom gifts, items in two bags).
@@ -2094,7 +2094,7 @@ ${Prompts.contentRules(profile.filters)}
                 val all = cur.messages + replies
                 saveGroup(cur.copy(messages = all))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.callName()}: ${it.text}") }
-                if (data.settings.autoRead) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
+                if (data.settings.autoRead && !handsFree) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
                 sfx(Sfx.RECEIVE)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
                 updateProfile { p ->
@@ -2159,6 +2159,8 @@ ${Prompts.contentRules(profile.filters)}
         val c = profile.characters.firstOrNull { it.name == n }; app.velthar.ai.RadioPlay.Role(n, c?.let(NaturalVoice::voiceFor), c?.let { NaturalVoice.voiceFor(it).female } ?: app.velthar.ai.RadioPlay.female(n, line.substringAfter(',', "")), c) }.distinctBy { it.name }
 
     /** Problems already reported while reading automatically (until the app restarts): a missing voice is news once, not with every message. */
+    /** A talk without hands is going on: it reads the answers itself. */
+    var handsFree = false
     private val autoReadTold = mutableSetOf<String>()
     /** Internet voices only when the player chose them: then the text leaves the phone. */
     private fun voicePlan(style: String = "", online: String? = data.settings.voiceOnline.takeIf { data.settings.voiceEngine == "online" }) = NaturalVoice.Plan(
@@ -2386,7 +2388,7 @@ ${Prompts.contentRules(profile.filters)}
                 val (granted, stale) = Skills.damp(roll?.takeIf { r -> parsed.xp.none { it.key.equals(r.skill, true) && it.value > 0 } }?.let { parsed.xp + (it.skill to 1) } ?: parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 val song = storySong(comps, parsed, action)
-                if (data.settings.autoRead) speak(null, parsed.text, narrator = true, learn = s.learn, auto = true, roles = rolesOf(s))
+                if (data.settings.autoRead && !handsFree) speak(null, parsed.text, narrator = true, learn = s.learn, auto = true, roles = rolesOf(s))
                 // The player's bag after this turn. Nothing leaves it unless someone talks about it, and what the
                 // player buys or picks up goes to the player, not to the companion the narrator happened to book it on.
                 var newBag = parsed.state?.inventory ?: myBag
@@ -2522,7 +2524,7 @@ ${Prompts.contentRules(profile.filters)}
             noteProvider(); val cur = story(storyId) ?: return@aiLaunch
             if (told.isBlank()) { error = tr("${shortName(c)} hat dich nicht gehört. Versuch es noch einmal.", "${shortName(c)} didn't hear you. Try again."); return@aiLaunch }
             there = true; saveStory(a.added(cur, Aside(charId, shortName(c), text, told, s.messages.size))); notifyReply(shortName(c), told, storyId = storyId); sfx(Sfx.RECEIVE)
-            if (data.settings.autoRead) speak(c, told, auto = true)
+            if (data.settings.autoRead && !handsFree) speak(c, told, auto = true)
         } finally { if (!there && !safe) giveBack(1) } }
     }
     /** What was searched for last, and the found place a chat or an adventure should open at. */

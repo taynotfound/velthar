@@ -115,6 +115,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     LaunchedEffect(s.messages.size, vm.data.settings.music) { vm.scoreScene("story:$id", vm.moodForStory(s)) }
     // … and so does what one hears there.
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce || vm.stepInto == id) }
+    val hands = remember(id) { HandsFree() }
     val direct = androidx.compose.runtime.saveable.rememberSaveable(id) { (vm.stepInto == id).also { if (it) vm.stepInto = null } }   // came in from the street and goes back there
     // On a visit the scene plays in the very room you know from walking through the place.
     val trip = remember(s.tags, vm.profile.villages) { s.tags.firstOrNull { it.startsWith(app.velthar.game.Travel.tag("")) }?.let { app.velthar.game.Travel.find(it.removePrefix(app.velthar.game.Travel.tag("")), vm.profile.villages) } }
@@ -144,6 +145,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             var menu by remember { mutableStateOf(false) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
             DropdownMenu(menu, { menu = false }) {
+                if (s.ending == null) DropdownMenuItem({ Column { Text(tr("Freihändig spielen", "Play hands-free")); Text(tr("Seite hören, sagen, was du tust", "Hear the page, say what you do"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; hands.tell() }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role == "assistant", leadingIcon = { Icon(Icons.Default.Headphones, null) })
                 DropdownMenuItem({ Text(tr("Taschen", "Bags")) }, { menu = false; showBag = true }, leadingIcon = { Icon(Icons.Default.Backpack, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})", "Music off (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("story:$id", vm.moodForStory(s)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
@@ -211,12 +213,18 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     }
     LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
     if (within && ground != null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
-        StepIn(vm, s, ground, sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces).asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null,
+        StepIn(vm, s, ground, sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces).asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() },
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}
                 f.kind == Figure.Kind.COMPANION -> aside = f.id
                 else -> {} } },
             onRetry = if (!busy && s.messages.lastOrNull()?.role == "user") ({ vm.retryStory(id) }) else null, act = { t, check -> vm.storyAction(id, t, check = check) }) { within = false } }
+    // Hands-free the page and the moves are read, and you say what you do: "two" takes the second one.
+    val offers = s.options.take(4).map { Checks.split(it) }; val lastPage = visible.lastOrNull { it.role == "assistant" }
+    HandsFreeBar(vm, hands, tr("Der Erzähler", "The narrator"), vm.isWaiting("story:$id"), lastPage, { lastPage?.let { vm.speak(null, it.text + (if (s.ending == null && offers.isNotEmpty()) "\n\n" + HandsFree.offers(offers.map { o -> o.second }) else ""), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }) { said ->
+        val pick = HandsFree.choice(said, offers.size)?.let(offers::get); val before = vm.story(id)?.messages?.size
+        if (s.ending != null) false else if (pick == null && !vm.profile.filters.freeText) { vm.celebrate("🎙️", tr("Sag die Nummer der Möglichkeit, zum Beispiel „zwei“.", "Say the number of a move, for example “two”.")); false }
+        else { vm.storyAction(id, pick?.second ?: said, check = pick?.first?.takeIf { vm.data.settings.dice }); vm.story(id)?.messages?.size != before } }
     ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
     held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null) }
     ShareWhenDone(vm)

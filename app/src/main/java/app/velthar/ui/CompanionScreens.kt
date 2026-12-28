@@ -196,6 +196,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 
     val meeting = remember(c.scene, c.sceneAt) { meetingPlace(c) }; val meetings = remember(chat.messages) { app.velthar.game.Journey.meetings(chat.messages) }
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }; val ground = remember(meeting, c.id, c.homeWorld) { walkAs(meeting, app.velthar.game.Life.mapOf(c).id) }; LaunchedEffect(ground == null) { if (ground == null) within = false }
+    val hands = remember(id) { HandsFree() }
     if (meeting != null && !within) HearScene(vm, meeting, "velthar", weatherFor(c.scene), rememberNight(), 2)
 
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
@@ -215,6 +216,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 if (c.canDm) { val may = app.velthar.game.Venture.may(chat.messages)
                     DropdownMenuItem({ Column { Text(tr("Zusammen aufbrechen", "Set out together")); Text(if (may) tr("Aus eurem Gespräch wird ein Abenteuer · 1 Nachricht", "Your talk becomes an adventure · 1 message") else tr("Redet erst ein bisschen miteinander", "Talk a little first"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                         { menu = false; vm.startVenture(id) }, enabled = may && !vm.isWaiting(id) && !vm.isWaiting(app.velthar.game.Venture.key(id)), leadingIcon = { Icon(Icons.Default.Explore, null) }) }
+                if (c.canDm) DropdownMenuItem({ Column { Text(tr("Freihändig reden", "Talk hands-free")); Text(tr("Sprechen, Antwort hören, weitersprechen", "Speak, hear the answer, speak again"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; hands.listen() }, enabled = !vm.isWaiting(id), leadingIcon = { Icon(Icons.Default.Headphones, null) })
                 DropdownMenuItem({ Text(tr("🟡 Gelb – langsamer", "🟡 Yellow – slow down")) }, { menu = false; vm.sendToCompanion(id, "🟡") })
                 DropdownMenuItem({ Text(tr("🔴 Rot – sofort stopp", "🔴 Red – stop now")) }, { menu = false; vm.sendToCompanion(id, "🔴") })
                 DropdownMenuItem({ Text(tr("Bearbeiten", "Edit")) }, { menu = false; go(Screen.EditCharacter(id)) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
@@ -376,7 +378,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }
     }
-    if (within && ground != null) MeetInside(vm, c, ground, chat.ideas) { within = false }
+    if (within && ground != null) MeetInside(vm, c, ground, chat.ideas, { hands.listen() }) { within = false }
+    HandsFreeBar(vm, hands, shortName(c), vm.isWaiting(id), chat.messages.lastOrNull { it.role == "assistant" && it.image == null }, { chat.messages.lastOrNull { it.role == "assistant" && it.image == null }?.let { vm.speak(c, it.text) } }) { vm.sendToCompanion(id, it) }
     ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
         onSpeak = { vm.speak(c, m.text) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },

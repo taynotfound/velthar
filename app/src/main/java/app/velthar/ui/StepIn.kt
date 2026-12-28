@@ -59,7 +59,7 @@ internal fun saidOn(page: String, roles: List<app.velthar.ai.RadioPlay.Role>): M
  * beneath it; whoever you walk up to can be spoken to. When the story moves on, so does the place.
  */
 @Composable
-internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, seed: Int? = null, leave: (() -> Unit)? = null, onFigure: (Figure) -> Unit, onRetry: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
+internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, seed: Int? = null, leave: (() -> Unit)? = null, hands: () -> Unit = {}, onFigure: (Figure) -> Unit, onRetry: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
     val free = vm.profile.filters.freeText; var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; var to by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }   // what you are about to say, and to whom
     val out = leave ?: close; BackHandler { if (words != null) words = null else out() }
     val cs = MaterialTheme.colorScheme; val roles = remember(s.companionIds, s.state.npcs) { vm.rolesOf(s) }; val said = remember(page, roles) { saidOn(page, roles) }
@@ -86,6 +86,7 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
                 if (s.options.isEmpty()) item { FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, Modifier.heightIn(min = 52.dp)) { Text(tr("Weiter", "Continue")) } }
                 item { FilledTonalButton({ act(tr("Ich sehe mich hier genau um.", "I take a close look around."), null) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Umsehen", "Look around")) } }
                 if (free) item { FilledTonalButton({ to = ""; if (words == null) words = "" }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Selbst schreiben", "Write it yourself")) } }
+                item { HandsFreeChip(hands) }
             }
         }
         words?.let { SpeakBar(it, { w -> words = w }, figures.filter { f -> f.kind == Figure.Kind.FOLK || f.kind == Figure.Kind.COMPANION }.map { f -> f.name to (f.character?.name ?: f.id.removePrefix("npc:")) }, to, { n -> to = n }, !waiting, Modifier.align(Alignment.BottomCenter)) { t -> act(if (to.isEmpty()) t else spokenTo(to, t), null); words = null; to = "" } }
@@ -163,26 +164,29 @@ internal fun TalkOver(vm: AppViewModel, t: Talk, place: String, scene: String, t
     val c = t.id?.let { vm.character(it) } ?: return; val last = t.last(vm); val busy = vm.isWaiting(c.id); var open by remember(last) { mutableStateOf(true) }
     BackHandler { if (t.words != null) t.words = null else t.end() }
     DisposableEffect(c.id) { vm.focus = c.id; onDispose { if (vm.focus == c.id) vm.focus = null; vm.stopSpeaking() } }
+    val h = remember(c.id) { HandsFree() }
     val say = { words: String -> vm.meetHere(c.id, scene); vm.sendToCompanion(c.id, words) }
     Box(Modifier.fillMaxSize()) {
         InsideTop(shortName(c), place, Icons.AutoMirrored.Filled.ArrowBack, tr("Weitergehen", "Walk on"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, { t.end() }, { vm.speak(c, last) }, also = Triple(Icons.AutoMirrored.Filled.Chat, tr("Zum ganzen Chat", "To the whole chat"), { t.end(); toChat(c.id) })) {
-            Answers(c, busy, if (last.isBlank()) emptyList() else vm.chatFor(c.id).ideas, { t.words = "" }) { say(it) } }
+            Answers(c, busy, if (last.isBlank()) emptyList() else vm.chatFor(c.id).ideas, { t.words = "" }, { t.words = null; h.listen() }) { say(it) } }
         t.words?.let { SpeakBar(it, { w -> t.words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { w -> if (say(w)) t.words = null } }
+        HandsFreeBar(vm, h, shortName(c), busy, vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }, { vm.speak(c, t.last(vm)) }) { say(it) }
     }
 }
 /** What you could say next, or that they are about to. */
 @Composable
-private fun Answers(c: Character, busy: Boolean, ideas: List<String>, write: () -> Unit, say: (String) -> Unit) {
+private fun Answers(c: Character, busy: Boolean, ideas: List<String>, write: () -> Unit, hands: () -> Unit, say: (String) -> Unit) {
     if (busy) Going(tr("${shortName(c)} antwortet …", "${shortName(c)} is answering …"))
     else if (c.canDm) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
         item { FilledTonalButton(write, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
+        item { HandsFreeChip(hands) }
         items(ideas.size) { i -> Surface({ say(ideas[i]) }, Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)) { Box(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), contentAlignment = Alignment.CenterStart) { Text(renderEmphasis(ideas[i], MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
     }
 }
 
 /** A meeting from within: the two of you walk where your talk has led you, and go on talking there. */
 @Composable
-internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, close: () -> Unit) {
+internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, hands: () -> Unit = {}, close: () -> Unit) {
     var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }
     val last = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.text.orEmpty(); var open by remember(last) { mutableStateOf(true) }; val busy = vm.isWaiting(c.id)
         // Until they answer you do what you wrote: "*Ich verbeuge mich.*"
@@ -193,7 +197,7 @@ internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
         key(room, c.scene) { RoomStreet(room.first, Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { talk() }, place = c.scene, sky = weatherFor(c.scene).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
         InsideTop(c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }) {
-            Answers(c, busy, ideas, { talk() }) { vm.sendToCompanion(c.id, it) }
+            Answers(c, busy, ideas, { talk() }, hands) { vm.sendToCompanion(c.id, it) }
         }
         words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (vm.sendToCompanion(c.id, t)) words = null } }
     }

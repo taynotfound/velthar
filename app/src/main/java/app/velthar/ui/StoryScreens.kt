@@ -143,6 +143,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     LaunchedEffect(visible.size, s.ending != null) { if (!arrived) { listState.scrollToItem(visible.indexOf(place).coerceAtLeast(0)); arrived = true } else if (visible.isNotEmpty()) listState.animateScrollToItem(if (s.ending != null) visible.size else visible.lastIndex) }
 
     var casting by remember { mutableStateOf(false) }
+    var hunch by remember { mutableStateOf(false) }; if (hunch) HunchSheet(s, { hunch = false }, { vm.addHunch(id, it) }) { vm.dropHunch(id, it) }
     var showRestart by remember { mutableStateOf(false) }
     if (showRestart) RestartStoryDialog(vm, id) { showRestart = false }
     // On a visit the people of the place keep the faces they have in the street.
@@ -217,6 +218,9 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                     items(visible) { m -> Column { m.opens?.let { ActOpens(it) }; arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
+                    // From the third move on there is something to suspect.
+                    if (app.velthar.game.Hunches.may(s) && app.velthar.game.Endings.turns(s) >= 3) item(key = "hunch") { TextButton({ hunch = true }, contentPadding = PaddingValues(horizontal = 10.dp)) { Icon(Icons.Default.Lightbulb, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                        Text(if (s.hunches.isEmpty()) tr("Hast du einen Verdacht?", "Do you have a hunch?") else tr("Dein Verdacht", "Your hunch") + " (${s.hunches.size})") } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }
             }

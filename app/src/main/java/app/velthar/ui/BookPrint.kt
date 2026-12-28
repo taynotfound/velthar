@@ -127,6 +127,9 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
         turn(); y += 40f; ornament(y); y += 22f; centred(tr("ENDE", "THE END"), ink(strong, 9f, GOLD).apply { letterSpacing = 0.3f }, 6f); centred(e.title, ink(display, 23f), 16f)
         StoryBook.paragraphs(e.text).forEach { flow(lay(StoryBook.italics(it).first, ink(roman, 10.5f)), after = GAP + 3f) }
         if (e.epithet.isNotBlank()) { if (y + 70f > END) turn(); y += 14f; centred(tr("Seitdem nennt man $hero", "Ever since, they call $hero"), ink(slanted, 10f, SOFT), 4f); centred(e.epithet, ink(display, 17f, WINE), 12f) }
+        // What the reader guessed on the way, and how close it was.
+        if (e.verdicts.isNotEmpty()) { if (y + 90f > END) turn(); y += 14f; centred(tr("Was $hero vermutet hat", "What $hero suspected"), ink(strong, 9f, GOLD), 6f)
+            e.verdicts.forEach { v -> if (y + 50f > END) turn(); centred(app.velthar.game.Known.inQuotes(v.text), ink(slanted, 10.5f), 2f); centred(Hunches.word(v.hit, me = false) + if (v.why.isBlank()) "" else ": " + v.why, ink(roman, 9f, SOFT), 8f) } }
         val sum = Endings.numbers(s).joinToString("   ·   ") { "${it.first} ${it.second}" }; if (sum.isNotBlank()) { if (y + 50f > END) turn(); ornament(y + 6f, 60f); y += 20f; centred(sum, ink(roman, 9f, SOFT)) } }
 
     companion object {

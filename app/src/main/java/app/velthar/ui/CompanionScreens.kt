@@ -390,7 +390,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 if (vm.typingFor == id) item { TypingBubble(c, tr("${shortName(c)} schreibt …", "${shortName(c)} is typing …")) }
                 else if (id in vm.waitingFor) item { TypingBubble(c, tr("${shortName(c)} antwortet gleich – noch ${vm.queuePosition(id)} in der Warteschlange", "${shortName(c)} replies soon – ${vm.queuePosition(id)} in the queue")) }
                 // Eigenleben: after a pause, where they are now (empty while you're together in the scene). Always the last item.
-                item { if (vm.typingFor != id && chat.messages.isNotEmpty()) WhereaboutsStrip(vm, c) { go(Screen.LifeMap(id)) } }
+                item { if (vm.typingFor != id && chat.messages.isNotEmpty()) Column {
+                    if (!vm.isWaiting(id)) remember(chat.messages, dayOf(System.currentTimeMillis())) { app.velthar.game.BackThen.of(chat.messages, vm::isSafety) }?.let { b -> BackThenCard(c, b, { listState.requestScrollToItem(b.at) }) { quote = b.message } }
+                    WhereaboutsStrip(vm, c) { go(Screen.LifeMap(id)) } } }
             }
             }
         }

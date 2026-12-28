@@ -1171,7 +1171,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return s.id
     }
 
-    fun deleteCharacter(id: String) { takeBackBook(id); updateProfile { p -> p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id }) } }
+    fun deleteCharacter(id: String) { cancelFor(id); takeBackBook(id); updateProfile { p -> p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id }) } }
     fun character(id: String) = profile.characters.firstOrNull { it.id == id }
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
     /** What the player is called: their character's name, else the name they gave in the setup. */
@@ -2010,7 +2010,8 @@ ${Prompts.contentRules(profile.filters)}
     fun forgetFact(charId: String, fact: String) { val who = character(charId)?.name?.callName() ?: return; sfx(Sfx.PAGE)
         updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(playerFacts = c.playerFacts.filterNot { it.equals(fact, true) }) else c.copy(bonds = c.bonds.map { b -> if (b.id == charId) b.copy(heard = b.heard.filterNot { it.contains(fact, true) }) else b }) }) } }
 
-    fun clearChat(charId: String) { chatFor(charId).messages.mapNotNull { it.photo }.forEach(::forgetPhoto); saveChat(PrivateChat(charId)) }
+    /** A reply still on its way is called off first: it would bring the whole old chat back with it. */
+    fun clearChat(charId: String) { cancelFor(charId); chatFor(charId).messages.mapNotNull { it.photo }.forEach(::forgetPhoto); saveChat(PrivateChat(charId)) }
 
     /**
      * "Neu anfangen": as if you'd just met. Chat, summary, affection (back to where your shared history starts it),
@@ -2080,8 +2081,8 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- campfire (group chat)
     fun group(id: String) = profile.groups.firstOrNull { it.id == id }
     private fun saveGroup(g: GroupChat) = updateProfile { p -> p.copy(groups = p.groups.filterNot { it.id == g.id } + g) }
-    fun deleteGroup(id: String) = updateProfile { p -> p.copy(groups = p.groups.filterNot { it.id == id }) }
-    fun clearGroup(id: String) = group(id)?.let { saveGroup(it.copy(messages = emptyList(), summary = "", summarizedCount = 0)) }
+    fun deleteGroup(id: String) { cancelFor("group:$id"); updateProfile { p -> p.copy(groups = p.groups.filterNot { it.id == id }) } }
+    fun clearGroup(id: String) = group(id)?.also { cancelFor("group:$id") }?.let { saveGroup(it.copy(messages = emptyList(), summary = "", summarizedCount = 0)) }
 
     fun createGroup(memberIds: List<String>): String {
         val names = memberIds.mapNotNull { character(it)?.name?.callName() }
@@ -2376,7 +2377,7 @@ ${Prompts.contentRules(profile.filters)}
     // ---------------------------------------------------------------- stories
     fun createStory(s: Story) = updateProfile { it.copy(stories = it.stories + s) }
     fun story(id: String) = profile.stories.firstOrNull { it.id == id }
-    fun deleteStory(id: String) = updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }) }
+    fun deleteStory(id: String) { cancelFor("story:$id"); updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }) } }
     private fun saveStory(s: Story) = updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == s.id) s else it }) }
 
     /**
@@ -2387,7 +2388,7 @@ ${Prompts.contentRules(profile.filters)}
         val s = story(storyId) ?: return
         if (isWaiting("story:$storyId")) return
         val last = s.messages.lastOrNull()
-        if (last != null && last.role != "user") return
+        if (last != null && last.role != "user" || s.ending != null) return   // nothing would be told, and the move would be lost
         if (last != null) saveStory(s.copy(messages = s.messages.dropLast(1)))
         storyAction(storyId, last?.text ?: storyStart(s), charge = false, thrown = last?.roll)
     }

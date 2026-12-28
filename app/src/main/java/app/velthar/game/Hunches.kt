@@ -27,5 +27,5 @@ Hänge an das JSON ein Feld "hunches" an, zu jedem Verdacht der Reihe nach: [{"h
             val hit = when { f("hit").startsWith("ja", true) || f("hit").startsWith("yes", true) -> 2; f("hit").startsWith("halb", true) || f("hit").startsWith("half", true) || f("hit").startsWith("part", true) -> 1; f("hit").startsWith("nein", true) || f("hit").equals("no", true) -> 0; else -> return@mapNotNull null }
             Verdict(h.text, hit, f("why").replace(Regex("[<>*]"), "").replace(Regex("\\s+"), " ").take(220)) } }
 
-    fun word(hit: Int) = when (hit) { 2 -> tr("Du hattest recht", "You were right"); 1 -> tr("Halb richtig", "Half right"); else -> tr("Daneben", "Wide of the mark") }
+    fun word(hit: Int, me: Boolean = true) = when (hit) { 2 -> if (me) tr("Du hattest recht", "You were right") else tr("Es stimmte", "It was true"); 1 -> tr("Halb richtig", "Half right"); else -> tr("Daneben", "Wide of the mark") }
 }

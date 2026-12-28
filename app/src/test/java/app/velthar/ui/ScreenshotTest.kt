@@ -1041,6 +1041,13 @@ open class ScreenshotTest {
     @Test fun aRoundNobodyCanAnswerKeepsYourWords() { val vm = vm(); aroundTheFire(vm); val g = vm.profile.groups.first(); val said = app.velthar.data.ChatMessage("user", "Hört mich jemand?")
         vm.updateProfile { p -> p.copy(groups = p.groups.map { if (it.id == g.id) it.copy(messages = it.messages + said) else it }, characters = p.characters.map { if (it.id in g.memberIds) it.copy(dead = true) else it }) }
         vm.fetchRound(g.id); assertEquals(said, vm.group(g.id)!!.messages.last()) }
+    @Test fun aClearedChatStaysCleared() { val vm = vm(); settle(vm, "velthar"); val id = vm.profile.characters.first { !it.isPlayer }.id; assertEquals(true, vm.sendToCompanion(id, "Bist du da?")); assertEquals(true, vm.isWaiting(id))
+        vm.clearChat(id); assertEquals(false, vm.isWaiting(id)); org.robolectric.shadows.ShadowLooper.idleMainLooper(); assertEquals(0, vm.chatFor(id).messages.size) }
+    @Test fun aMonthAgo() = screen("25f_month_ago", { vm -> val c = vm.profile.characters.first { !it.isPlayer }; androidx.compose.foundation.layout.Box(Modifier.padding(12.dp)) { BackThenCard(c, app.velthar.game.BackThen.of(vm.chatFor(c.id).messages, { false })!!, {}, {}) } }) { vm -> settle(vm, "velthar"); val id = vm.profile.characters.first { !it.isPlayer }.id
+        val then = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -1) }.timeInMillis; val late = System.currentTimeMillis() - 86_400_000L
+        vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(id, listOf(app.velthar.data.ChatMessage("user", "Was machst du, wenn es schneit?", time = then), app.velthar.data.ChatMessage("assistant", "*lacht leise* Dann stelle ich eine zweite Tasse hin. Nur für den Fall, dass jemand vorbeikommt.", time = then + 1),
+            app.velthar.data.ChatMessage("user", "Bis morgen!", time = late), app.velthar.data.ChatMessage("assistant", "Schlaf gut. Ich lasse ein Licht an.", time = late + 1))))) } }
+    @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h1700dp-night-xhdpi") fun hunchOnThePage() = screen("21j_hunch_page", { vm -> PlayScreen(vm, "s2") {} }) { vm -> suspicious(vm, false) }
     @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { aroundTheFire(it) }
 
     private fun lived(vm: AppViewModel, drafts: Boolean, listening: Boolean = false) { settle(vm, "velthar"); val who = vm.profile.characters.first { !it.isPlayer && it.canDm }; val d = java.time.LocalDate.of(2026, 11, 28).toEpochDay()

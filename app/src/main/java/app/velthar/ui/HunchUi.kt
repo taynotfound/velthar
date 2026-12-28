@@ -25,6 +25,11 @@ internal fun HunchNotes(s: Story, add: (String) -> Unit, drop: (Hunch) -> Unit) 
             trailingIcon = { IconButton({ add(text); text = "" }, enabled = text.trim().length >= 3) { Icon(Icons.Default.Check, tr("Notieren", "Write it down")) } })
     } }
 
+/** The same notes, straight from the page. */
+@Composable
+internal fun HunchSheet(s: Story, onDismiss: () -> Unit, add: (String) -> Unit, drop: (Hunch) -> Unit) = ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Column(Modifier.fillMaxWidth().padding(horizontal = Gap.page).padding(bottom = Gap.xl).imePadding(), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+    Text(tr("Dein Verdacht", "Your hunch"), style = MaterialTheme.typography.titleLarge); HunchNotes(s, add, drop) } }
+
 /** On the last page: how close you were. */
 @Composable
 internal fun HunchVerdicts(all: List<Verdict>) { if (all.isEmpty()) return; val cs = MaterialTheme.colorScheme

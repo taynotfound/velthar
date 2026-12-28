@@ -55,7 +55,7 @@ enum class Skin(val emoji: String, private val de: String, private val en: Strin
     companion object { fun of(name: String) = entries.firstOrNull { it.name == name } ?: REAL }
 }
 /** What someone does while they stand there; the numbers are the same in [Shaders]. */
-enum class Act { NONE, LEAN, SIT, WAVE, CROSSED, TALK, WARM, HIPS, NOD, SHAKE, LAUGH, BOW, POINT, SHRUG, THINK }
+enum class Act { NONE, LEAN, SIT, WAVE, CROSSED, TALK, WARM, HIPS, NOD, SHAKE, LAUGH, BOW, POINT, SHRUG, THINK, STROKE }
 /** A place to be, which way to look, and what to do there. */
 class Spot(val at: Offset, val look: Float, val act: Act? = null) { operator fun component1() = at; operator fun component2() = look; operator fun component3() = act }
 /** Everything the graphics chip needs for one picture. Plain numbers, so tests can look at them. */
@@ -90,6 +90,13 @@ internal class Street(val town: Ground) {
     private val cat = town.cat?.let { (o, look) -> val p = town.push(o, 0.2f); val fur = FUR[Math.floorMod((town.bounds.width * 10).toInt() + town.solids.size, FUR.size)]; Person("cat", p.x, p.y, look, null, fur, fur, Animals.Kind.CAT.under(fur), -1f, true, 0.9f, beast = Animals.Kind.CAT) }
     /** The animals of those who are here, each with whom it belongs to. */
     private var pets = listOf<Pair<Person, Person>>(); val petsForTest get() = pets
+    /** The animals of the town. */
+    val wild = Critter.all(town); private var stroked: Person? = null; private var hand = 0f; private var strokes = 0; private var petNames = mapOf<String, String>()
+    /** What the animal did you are stroking, for a moment. */
+    var thanks: String? = null; private set
+    /** The animal within reach and what it is called, if it lets you. */
+    fun nearAnimal(): Pair<Person, String?>? = if (call || hand > 0f || stride > 0.6f) null else (pets.map { it.first } + listOfNotNull(cat) + wild.filter { it.tame }.map { it.body }).map { it to hypot(it.x - x, it.z - z) }.filter { it.second < 1.15f + (it.first.beast?.tall ?: 0.5f) * 0.6f && it.first.y < 0.2f }.minByOrNull { it.second }?.first?.let { it to petNames[it.id] }
+    fun stroke(p: Person) { stroked = p; hand = 3.4f; thanks = strokeLine(p.beast ?: return, petNames[p.id], strokes++); wild.firstOrNull { it.body === p }?.let { if (p.beast == Animals.Kind.DOG || p.beast == Animals.Kind.CAT) it.friend = 45f } }
     private val sitters = town.seats.take(5).mapIndexed { i, s -> person("sit$i" + town.world, s.at.x, s.at.y, s.look, null).also { it.act = Act.SIT; it.now = Act.SIT; it.into = 1f } }
     private var me: Person = person("me", 0f, 0f, 0f, null)
     /** The photo mode: the pose you hold, and whether you (and who is with you) look into the camera. */
@@ -137,6 +144,7 @@ internal class Street(val town: Ground) {
         pets = if (call) emptyList() else (people + listOfNotNull(mate)).mapNotNull { o -> val pet = o.figure?.character?.takeIf { !o.pet }?.petOf ?: return@mapNotNull null; val kind = Animals.named(pet.species) ?: return@mapNotNull null
             val id = "pet:" + o.id; val fur = dressOf(pet.species + " fell").hair ?: kind.fur; val was = known[id]?.first; val side = if (Math.floorMod(id.hashCode(), 2) == 0) 1f else -1f; val at = was?.let { Offset(it.x, it.z) } ?: heel(o, side)
             Person(id, at.x, at.y, was?.yaw ?: o.yaw, null, fur, fur, kind.under(fur), side, true, if (kind == Animals.Kind.BEAR || kind == Animals.Kind.DRAGON) 0.7f else 1f, beast = kind).also { if (was != null) { it.phase = was.phase; it.stride = was.stride; it.into = was.into; it.y = was.y } } to o }
+        petNames = pets.associate { (p, o) -> p.id to o.figure?.character?.petOf?.name.orEmpty() }.filterValues { it.isNotBlank() }
         val before = me; me = person("me", x, z, facing, figures.firstOrNull { it.kind == Figure.Kind.ME }).also { it.now = before.now; it.into = before.into; it.heard(before) }
     }
 
@@ -164,8 +172,15 @@ internal class Street(val town: Ground) {
         face?.let { facing = near(facing, atan2(it.x - x, it.y - z), 3f * dt) }
         people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) + spin else p.home + spin, (if (fit) 9f else 2.6f) * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (listen && p.act == Act.TALK) Act.NONE else p.act)) }
         if (photo && turned && push <= 0.1f) facing = near(facing, yaw, 7f * dt)
-        me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f) me.acts(Act.NONE) else Act.NONE)
-        mate?.let { follow(it, dt) }; pets.forEach { (p, whose) -> trot(p, whose, dt) }
+        me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f && hand > 0.3f) Act.STROKE else if (push <= 0.1f) me.acts(Act.NONE) else Act.NONE)
+        hand -= dt; if (push > 0.1f && hand > 0f) hand = minOf(hand, 0.2f); if (hand <= 0f) { thanks = null; stroked = null }
+        // The camera swings to the side, so that you do not hide the animal.
+        if (hand > 1f && still > 0.5f) stroked?.let { p -> val a = atan2(x - p.x, z - p.z); yaw = near(yaw, listOf(a - 1.15f, a + 1.15f).minByOrNull { abs(near(0f, it - yaw, PI.toFloat())) }!!, 2f * dt) }
+        stroked?.let { p -> facing = near(facing, atan2(p.x - x, p.z - z), 6f * dt); p.yaw = near(p.yaw, atan2(x - p.x, z - p.z), 5f * dt); p.stride += (0f - p.stride) * (dt * 8f).coerceAtMost(1f)
+            // Arm's length, nose to hand.
+            val d = hypot(p.x - x, p.z - z).coerceAtLeast(0.05f); val want = 0.72f + 0.55f * p.head; if (d < want) { val k = minOf(dt * 1.3f, want - d) / d; val o = town.push(Offset(x - (p.x - x) * k, z - (p.z - z) * k)); x = o.x; z = o.y } }
+        wild.forEach { if (it.body !== stroked) it.step(dt, town, Offset(x, z), push > 0.86f) }
+        mate?.let { follow(it, dt) }; pets.forEach { (p, whose) -> if (p !== stroked) trot(p, whose, dt) }
         strollers.forEachIndexed { i, p ->
             val (a, b) = town.ways[(i * 5 + 1) % town.ways.size]; val len = StreetTown.dist(a, b).coerceAtLeast(1f); val v = 1.15f + i % 3 * 0.2f
             val q = (time * v / len + i * 0.37f) % 2f; val f = if (q < 1f) q else 2f - q; val s = if (q < 1f) 1f else -1f; val u = (b - a) / len
@@ -254,7 +269,7 @@ internal class Street(val town: Ground) {
             "uRight" to floatArrayOf(view[0], view[4], view[8], far * aspect), "uUp" to floatArrayOf(view[1], view[5], view[9], far), "uFront" to floatArrayOf(f[0], f[1], f[2], 0f), "uLampPos" to pos, "uLampCol" to col)
         val pieces = buildList {
             me.x = x; me.z = z; me.yaw = facing; me.phase = phase; me.stride = stride; if (reach > 1.7f && !call) addAll(pieces(me))
-            (people + strollers + sitters + pets.map { it.first } + listOfNotNull(cat, mate)).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f || call) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
+            (people + strollers + sitters + pets.map { it.first } + wild.filter { hypot(it.body.x - e[0], it.body.z - e[2]) < 48f }.map { it.body } + listOfNotNull(cat, mate)).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f || call) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
             town.mills.forEach { m -> add(Piece(SAILS, M4.place(m[0], m[1], m[2], m[3], 1f, time * 0.5f), FloatArray(4), WHITE, WHITE, WHITE)) }
         }
         return Frame(u, pieces).also { fr -> if (glass > -50f) {
@@ -283,6 +298,7 @@ internal class Street(val town: Ground) {
             val n = (d / 0.8f).toInt().coerceIn(2, 60); for (i in 1 until n) { val q = i / n.toFloat(); val qx = eye[0] + (px - eye[0]) * q; val qz = eye[2] + (pz - eye[2]) * q; val qy = eye[1] + (py - eye[1]) * q; if (town.solids.any { it !== own && it.h > qy + 0.2f && it.h > 1.5f && it.holds(qx, qz, 0f) && !(own != null && it.holds(own.x, own.z, 0f)) }) return }
             add(Tag(id, sx, sy, d, ((most - d) / (most * 0.25f)).coerceIn(0f, 1f)))
         }
+        stroked?.let { tag(STROKED, it.x, it.head + 0.35f, it.z, 15f, null) }
         (people + listOfNotNull(mate)).forEach { p -> if (p.figure != null) tag(p.id, p.x, if (p.pet) p.head + 0.45f else 2.12f * p.tall + 0.05f - (if (p.seated) 0.36f else 0f), p.z, if (p.figure.badge == "❗") 60f else 15f, null) }
         town.stands.forEach { s -> if (s.site.name.isNotBlank()) { val dx = if (s.open) 0f else sin(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val dz = if (s.open) 0f else cos(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val own = Solid(s.x, s.z, sizeOf(s.site.look)[0] / 2 + 0.2f, sizeOf(s.site.look)[1] / 2 + 0.2f, s.yaw, 0f); tag("@" + s.site.id, s.x + dx, if (town.indoors) s.h else if (s.open) 4f else 3.5f, s.z + dz, if (town.indoors) 12f else if (s.site.look.wide) 48f else 26f, if (s.open) null else own) } }
     }
@@ -306,6 +322,7 @@ internal class Street(val town: Ground) {
         fun figure(p: Person, bones: FloatArray): List<Piece> { val s = p.tall * Figures.SIZE; val m = M4.place(p.x, 0.06f, p.z, p.yaw, s); for (i in listOf(0, 1, 2, 8, 9, 10)) m[i] *= p.wide
             val anim = floatArrayOf(p.phase, p.stride, 2f, p.hat); val pose = FloatArray(4); val a = arr(p.cloth); val b = arr(p.hair); val c = arr(p.skin); return p.parts.map { Piece(FIGURE + it, m, anim, a, b, c, pose, bones) } }
         /** How far a face is from the camera in a call. */
+        const val STROKED = "~stroked"
         const val RING = "ring:"; const val CALL = 2.55f; const val FACE = 1.34f; const val FIT = 2.95f
         const val TOY = 1; const val SAILS = 3; const val FIGURE = 5 // and one more for each [Cast.mesh]
         const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -104,6 +105,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
     var tags by remember { mutableStateOf(emptyList<Tag>()) }
     var talk by remember { mutableStateOf<Figure?>(null) }
     var door by remember { mutableStateOf<Site?>(null) }
+    var animal by remember { mutableStateOf<Pair<Person, String?>?>(null) }
     val ctx = LocalContext.current
     val able = remember { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion >= 0x30000 }
     var broken by remember { mutableStateOf(!able && streetStandIn == null) }
@@ -132,7 +134,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                 val f = (s.phase / Math.PI).toInt(); if (f != feet) { feet = f; if (sound) app.velthar.ai.Ambience.step(s.stride > 0.8f) }
                 renderer.frame = s.frame(wide / high, night.value); view?.requestRender(); if (standIn != null) drawn++
                 if (n++ % 2 == 0) tags = s.tags()
-                if (n % 8 == 0) { talk = if (playing) null else s.nearPerson(); door = if (playing) null else s.nearSite() }
+                if (n % 8 == 0) { talk = if (playing) null else s.nearPerson(); door = if (playing) null else s.nearSite(); animal = if (playing) null else s.nearAnimal() }
             }
         }
         if (s == null) LaunchedEffect(view) { while (true) withFrameNanos { view?.requestRender() } }     // the renderer gets ready while the town is still being built
@@ -154,7 +156,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         })
         val byId = remember(figures) { figures.associateBy { it.id } }; val places = remember(sites) { sites.associateBy { "@" + it.id } }
         if (!photo) tags.sortedByDescending { it.far }.forEach { t -> key(t.id) {
-            val f = byId[t.id]; val site = places[t.id]
+            val f = byId[t.id]; val site = places[t.id]; val thanks = if (t.id == Street.STROKED) s?.thanks else null
             Column(Modifier.zIndex(if (f?.place == WITH_ME) 1f else 0f).offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); val half = size.width * k / 2 + 6f; val at = t.x * wide
                 // Words stay on the screen as long as whoever says them does.
                 translationX = -size.width / 2 + if (at in 0f..wide && half * 2 < wide) at.coerceIn(half, wide - half) - at else 0f; translationY = -size.height; alpha = t.alpha; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
@@ -165,7 +167,8 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { if (f.character != null) CharacterAvatar(f.character, 26.dp) else Text(f.face.ifBlank { f.name.take(1) }) }
                         Spacer(Modifier.width(5.dp)); Text(f.name + (f.badge?.let { " $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1)
                     }
-                } else if (site != null) Text(site.name + (site.badge?.let { " · $it" } ?: ""), Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelLarge, color = OnImage, maxLines = 1)
+                } else if (thanks != null) Surface(Modifier.widthIn(max = 220.dp), shape = RoundedCornerShape(12.dp), color = cs.surface.copy(alpha = 0.94f)) { Text("❤️ $thanks", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge) }
+                else if (site != null) Text(site.name + (site.badge?.let { " · $it" } ?: ""), Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelLarge, color = OnImage, maxLines = 1)
             }
         } }
         if (broken) Column(Modifier.align(Alignment.Center).padding(Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -178,6 +181,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         WalkStick(walker, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = 28.dp))
         Column(Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = 32.dp).widthIn(max = 210.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (s != null && !broken) FilledTonalIconButton({ photo = true }, Modifier.size(48.dp)) { Icon(Icons.Default.PhotoCamera, tr("Foto machen", "Take a picture")) }
+            animal?.let { (a, name) -> FilledTonalButton({ walker.stick = Offset.Zero; animal = null; s?.stroke(a) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Pets, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(name?.let { tr("$it streicheln", "Pet $it") } ?: tr("Streicheln", "Pet"), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             talk?.let { f -> FilledTonalButton({ walker.stick = Offset.Zero; onFigure(f) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             door?.let { d -> Button({ walker.stick = Offset.Zero; onSite(d) }, Modifier.heightIn(min = 52.dp)) { Icon(if (d.id == RoomTown.EXIT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }

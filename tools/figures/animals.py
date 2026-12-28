@@ -15,9 +15,10 @@ TYPE = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np
 CLIPS = [(('Idle', 'Idle (folded wings)'), 10), (('Walk', 'Walk (folded wings)'), 15), (('Fly', 'Run (open wings)', 'Gallop', 'Run'), 18)]
 RAW, FUR, LIGHT = range(3)
 # Which colours a description may change: the coat, and what is lighter under it (None: painted as it is).
-DYE = {'cat': 2, 'raven': 1, 'goat': 2, 'rabbit': 2, 'rat': 1, 'bear': 1, 'dragon': 2}
+DYE = {'cat': 2, 'raven': 1, 'goat': 2, 'rabbit': 2, 'rat': 1, 'bear': 1, 'dragon': 2, 'chicken': 1, 'sheep': 1, 'horse': 1}
 ANIMALS = {'dog': ('shiba', 0.78), 'husky': ('husky', 0.92), 'wolf': ('wolf', 1.0), 'fox': ('fox', 0.68), 'cat': ('cat', 0.46), 'raven': ('crow', 0.42), 'owl': ('owl', 0.45), 'parrot': ('parrot', 0.46),
-           'goat': ('goat', 0.95), 'frog': ('frog', 0.26), 'rabbit': ('rabbit', 0.42), 'rat': ('rat', 0.24), 'bear': ('bear', 1.25), 'dragon': ('red-fire-dragon', 1.0)}   # model, height in metres
+           'goat': ('goat', 0.95), 'frog': ('frog', 0.26), 'rabbit': ('rabbit', 0.42), 'rat': ('rat', 0.24), 'bear': ('bear', 1.25), 'dragon': ('red-fire-dragon', 1.0),
+           'chicken': ('chicken', 0.4), 'sheep': ('sheep', 0.85), 'horse': ('horse', 1.75)}   # model, height in metres
 
 def matrix(t, q, s):
     x, y, z, w = q; R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])

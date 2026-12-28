@@ -2,6 +2,7 @@ package app.velthar.ui.street
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import app.velthar.data.tr
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -14,7 +15,11 @@ internal object Animals {
         CAT(Color(0xFF917861), Color(0xFFD5D1C6), 0.46f, "katze|kater\\b|kätzchen|\\bcats?\\b|kitten|luchs|lynx|panther"), RAVEN(Color(0xFF393C4E), Color(0xFF393C4E), 0.42f, "rabe\\b|raben|\\bravens?\\b|krähe|\\bcrows?\\b|dohle|jackdaw", true),
         OWL(Color(0xFF8A6B4C), Color(0xFFE8DDCB), 0.45f, "eule|kauz|\\buhu|\\bowl", true), PARROT(Color(0xFF3FA03A), Color(0xFFE8C83C), 0.46f, "papagei|parrot|sittich|parakeet|macaw", true),
         GOAT(Color(0xFFE5D5AE), Color(0xFF75573A), 0.95f, "ziege|\\bgoat|ziegenbock"), FROG(Color(0xFF6D8F3A), Color(0xFFCFC4A0), 0.26f, "frosch|frösch|kröte|\\bfrog|\\btoad|\\bunke"), RABBIT(Color(0xFF998C7D), Color(0xFFE5E1D8), 0.42f, "\\bhase\\b|häschen|kaninchen|rabbit|bunny|\\bhare\\b"),
-        RAT(Color(0xFF2E3134), Color(0xFF2E3134), 0.24f, "ratte\\b|\\brats?\\b|\\w*maus\\b|\\bmouse\\b"), BEAR(Color(0xFF26221F), Color(0xFF26221F), 1.25f, "\\bbär(in|chen)?\\b|braunbär|eisbär|\\bbear\\b"), DRAGON(Color(0xFF9F3D41), Color(0xFFC6773D), 1f, "drache|\\bdragon\\b|wyvern");
+        RAT(Color(0xFF2E3134), Color(0xFF2E3134), 0.24f, "ratte\\b|\\brats?\\b|\\w*maus\\b|\\bmouse\\b"), BEAR(Color(0xFF26221F), Color(0xFF26221F), 1.25f, "\\bbär(in|chen)?\\b|braunbär|eisbär|\\bbear\\b"), DRAGON(Color(0xFF9F3D41), Color(0xFFC6773D), 1f, "drache|\\bdragon\\b|wyvern"),
+        CHICKEN(Color(0xFFE5D3AA), Color(0xFFE5D3AA), 0.4f, "\\bhuhn\\b|hühner|hühnchen|henne|\\bhahn\\b|gockel|chicken|\\bhen\\b|rooster"), SHEEP(Color(0xFFD7CFB9), Color(0xFFD7CFB9), 0.85f, "\\bschaf|\\blamm\\b|sheep|\\blamb\\b|widder"), HORSE(Color(0xFFA48968), Color(0xFFA48968), 1.75f, "\\w*pferd\\b|\\bpony\\b|\\bhorse|\\bstute\\b|hengst|\\w*ross\\b");
+        /** With the article, as in the beginning of a sentence. */
+        fun label() = when (this) { DOG -> tr("Der Hund", "The dog"); HUSKY -> tr("Der Hund", "The dog"); WOLF -> tr("Der Wolf", "The wolf"); FOX -> tr("Der Fuchs", "The fox"); CAT -> tr("Die Katze", "The cat"); RAVEN -> tr("Der Rabe", "The raven"); OWL -> tr("Die Eule", "The owl"); PARROT -> tr("Der Papagei", "The parrot"); GOAT -> tr("Die Ziege", "The goat"); FROG -> tr("Der Frosch", "The frog")
+            RABBIT -> tr("Der Hase", "The rabbit"); RAT -> tr("Die Ratte", "The rat"); BEAR -> tr("Der Bär", "The bear"); DRAGON -> tr("Der Drache", "The dragon"); CHICKEN -> tr("Das Huhn", "The hen"); SHEEP -> tr("Das Schaf", "The sheep"); HORSE -> tr("Das Pferd", "The horse") }
         internal val said = Regex(words, RegexOption.IGNORE_CASE)
         /** What is lighter under a coat of another colour. */
         fun under(coat: Color) = if (coat == fur) light else lerp(coat, Color.White, if (coat.red + coat.green + coat.blue < 0.7f) 0.3f else 0.6f) }

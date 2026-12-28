@@ -107,6 +107,7 @@ internal object Figures {
             Act.BOW -> { bow = 0.55f; nod = 0.2f; arm(-1f, v(0.3f, -0.6f, 0.7f), v(-1f, 0.1f, 0.4f)); arm(1f, v(0.75f, -0.5f, -0.5f), v(0.5f, -0.4f, -0.6f)) }
             Act.POINT -> arm(-1f, v(0.25f, 0.05f, 1f), v(0.05f, 0.12f, 1f))
             Act.SHRUG -> { for (q in SIDES) arm(q, v(0.8f, -0.5f, 0.2f), v(0.75f, 0.45f + 0.08f * sin(s * 3f), 0.5f)); tilt = 0.12f }
+            Act.STROKE -> { bow = 0.62f; nod = -0.12f; arm(-1f, v(0.2f, -0.75f, 0.6f), v(0.1f + 0.14f * sin(s * 4.2f), -0.55f, 0.8f + 0.12f * sin(s * 4.2f + 1f))); arm(1f, v(0.45f, -0.8f, -0.1f), v(0.1f, -0.7f, 0.5f)) }
             Act.THINK -> { arm(-1f, v(0.35f, -0.35f, 0.8f), v(-0.5f, 1f, 0.35f)); arm(1f, v(0.5f, -0.8f, 0.5f), v(-1f, 0.2f, 0.6f)); nod = 0.07f; tilt = 0.08f }
             else -> {}
         }

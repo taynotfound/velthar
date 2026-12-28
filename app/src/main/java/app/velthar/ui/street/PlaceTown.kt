@@ -116,14 +116,12 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private fun market() {
         for ((i, z) in listOf(-8.6f, -3.8f, 1f).withIndex()) for (q in listOf(-1f, 1f)) { val yaw = -q * 1.5708f; put(q * 6.3f, z, yaw) { stall(0f, 0f, 0f, i * 2 + if (q > 0) 1 else 0) }; solid(q * 6.0f, z, 1.65f, 0.85f, 2.6f, yaw); shine(q * 5.2f, 2.1f, z, 6.5f, warm); if (i < 2) if ((i + q.toInt()) % 2 == 0) barrels(q * 6.6f - 0.4f, z + 2.4f) else crate(q * 6.4f, z + 2.4f, i) }
         put(0f, -10.6f) { stall(0f, 0f, 0f, seed) }; solid(0f, -10.3f, 1.65f, 0.85f, 2.6f); shine(0f, 2.1f, -9.4f, 7f, warm)
-        put(0f, -3.6f) { if (world in MARKED) { m.round(0f, 0f, 0f, 1.3f, 0.3f, 1.25f, 18, ASHLAR, Mat.STONE); m.round(0f, 0f, 0.3f, 0.95f, 0.6f, 0.9f, 18, pale(ASHLAR), Mat.STONE); landmark(0.6f) } else build(Look.WELL, seed, true) }; solid(0f, -3.6f, 1.35f, 1.35f, 1.1f, round = true)
+        put(0f, -3.6f) { if (!plinth()) build(Look.WELL, seed, true) }; solid(0f, -3.6f, 1.35f, 1.35f, 1.1f, round = true)
         for (z in listOf(-6.3f, 3.6f)) { pole(-9.4f, z, 5f); pole(9.4f, z, 5f); string(-9.4f, z, 9.4f, z, 4.9f) }; string(-9.4f, -6.3f, 9.4f, 3.6f, 4.8f, lit = true)
         lamp(-11.5f, 7f, 0); lamp(11.5f, 7f, 1); lamp(-12f, -9f, 2); lamp(12f, -9f, 3)
         row(23.5f, Look.INN, Look.COTTAGE, Look.SHOP, Look.TOWNHALL, Look.STONE, Look.COTTAGE, Look.MANOR)
         crate(-2.6f, 6.4f, 1); crate(-3.5f, 5.9f, 2); spots(-3.9f to -7.6f, 3.8f to -3f, -3.8f to 1.4f, 2.4f to -7.6f, 3.9f to 2f, -1.9f to -5.6f, 1.8f to 4.4f, -7.8f to 6f)
     }
-    /** What stands in the middle, on a plinth of height [y]. */
-    private fun Builder.landmark(y: Float) = when (world) { "wahrstadt" -> balance(y); "schleife" -> stoppedClock(y); "liedmark" -> organ(y, 0.62f); "carmesin" -> mask(y); else -> statue(y) }
     /** What only this world has standing about and hanging in the air. */
     private fun airs() { val open = room == Room.PLAZA || room == Room.MARKET || room == Room.STAGE; val q = room == Room.HARBOUR
         when (world) {
@@ -203,7 +201,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     }
     private fun cart(x: Float, z: Float, yaw: Float) { put(x, z, yaw) { with(Things) { m.thing(if (seed % 2 == 0) "cart" else "cart-merchant", sx = 2.7f) } }; solid(x, z, 0.95f, 1.35f, 1.7f, yaw) }
     private fun plaza() {
-        val well = dust; val own = world in MARKED; put(0f, -3f) { if (well) scrapMill() else if (own) { fountain(false); m.round(0f, 0f, 0.5f, 0.75f, 1.35f, 0.6f, 14, ASHLAR, Mat.STONE); m.round(0f, 0f, 1.35f, 0.8f, 1.5f, 0.8f, 14, pale(ASHLAR), Mat.STONE); landmark(1.5f) } else fountain(true) }; if (!well) waters += floatArrayOf(0f, -3f, 0.56f, 2.6f); solid(0f, -3f, if (well) 1.35f else 3.15f, if (well) 1.35f else 3.15f, 1f, round = true)
+        val well = dust; put(0f, -3f) { if (well) scrapMill() else fountain(true) }; if (!well) waters += floatArrayOf(0f, -3f, 0.56f, 2.6f); solid(0f, -3f, if (well) 1.35f else 3.15f, if (well) 1.35f else 3.15f, 1f, round = true)
         for (i in 0..3) { val a = i * 1.5708f + 0.785f; bench(sin(a) * 5.8f, cos(a) * 5.8f - 3f, a + PI.toFloat()) }
         for (i in 0..5) { val a = i * 1.0472f + 0.52f; val x = sin(a) * 9.6f; val z = cos(a) * 9.6f - 2f; if (z < 6f || abs(x) > 3f) lamp(x, z, i) }
         for (i in 0..7) { val a = i * 0.785f + 0.2f; val x = sin(a) * 7.9f; val z = cos(a) * 7.9f - 3f; if (abs(x) < 2f && z > 0) continue; if (world == "wahrstadt" && i % 2 == 0) { put(x, z, a) { mirror() }; solid(x, z, 0.75f, 0.35f, 2.9f, a); continue }; if (dust) { if (i % 2 == 0) { put(x, z) { drum() }; solid(x, z, 0.4f, 0.4f, 1f, round = true); shine(x, 1.5f, z, 7f, Color(0xFFFF9A4A)) }; continue }; put(x, z) { m.round(0f, 0f, 0f, 0.5f, 0.55f, 0.62f, 12, ASHLAR, Mat.STONE); m.lump(0f, 0.75f, 0f, 0.55f, leaf, Mat.LEAF, i, 0.8f); for (k in 0..6) m.ball(sin(k * 0.9f) * 0.4f, 0.95f + k % 2 * 0.12f, cos(k * 0.9f) * 0.4f, 0.11f, 0.1f, 0.11f, listOf(Color(0xFFE77C95), Color(0xFFF2C64B), Color(0xFFF6F0E4))[(k + i) % 3], n = 6) }; solid(x, z, 0.6f, 0.6f, 1.1f, round = true) }
@@ -366,7 +364,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for ((k, mz) in listOf(-5.4f, 3.4f).withIndex()) { val tall = 15f - k * 1.5f; m.round(0f, mz, 0f, 0.27f, tall, 0.12f, 12, OAK, Mat.PLANKS); if (walk) solid(0f, mz, 0.34f, 0.34f, 3f, round = true)
             for ((n, y) in listOf(5.2f, 10f).withIndex()) { val w = 4.6f - n * 1.1f; val hgt = 4f - n * 0.4f; for (yy in listOf(y, y + hgt)) m.box(-w - 0.2f, yy - 0.07f, mz - 0.07f - 0.28f, w + 0.2f, yy + 0.07f, mz + 0.07f - 0.28f, OAK, Mat.PLANKS)
                 for (i in 0 until 20) for (j in 0 until 10) { fun f(u: Int, v: Int, o: Float = 0f): FloatArray { val s = u / 10f - 1f; val t = v / 10f; return p3(s * w, y + t * hgt, mz - 0.3f - (1f - s * s) * sin(t * PI.toFloat()) * 1.1f + o) }
-                    val c = if (k == 0 && n == 0 && i in 6..13 && j in 2..7) DYE[Math.floorMod(seed, 4)] else if (world in MARKED && j / 2 % 2 == 1) pale(DYE[if (world == "wahrstadt") 0 else 3], 0.25f) else Color(0xFFF1E8D4); m.quad(f(i, j), f(i + 1, j), f(i + 1, j + 1), f(i, j + 1), c, Mat.CLOTH); m.quad(f(i + 1, j, -0.09f), f(i, j, -0.09f), f(i, j + 1, -0.09f), f(i + 1, j + 1, -0.09f), dark(c, 0.06f), Mat.CLOTH) } }
+                    val c = if (k == 0 && n == 0 && i in 6..13 && j in 2..7) DYE[Math.floorMod(seed, 4)] else if (tone.mark != null && j / 2 % 2 == 1) pale(DYE[if (world == "wahrstadt") 0 else 3], 0.25f) else Color(0xFFF1E8D4); m.quad(f(i, j), f(i + 1, j), f(i + 1, j + 1), f(i, j + 1), c, Mat.CLOTH); m.quad(f(i + 1, j, -0.09f), f(i, j, -0.09f), f(i, j + 1, -0.09f), f(i + 1, j + 1, -0.09f), dark(c, 0.06f), Mat.CLOTH) } }
             for (q in listOf(-1f, 1f)) for (s in 0..3) { val foot = p3(q * 4.2f, 0.95f, mz + 0.4f + s * 0.55f); val top = p3(q * 0.1f, 9.6f, mz + 0.1f); m.quad(foot, p3(foot[0], foot[1], foot[2] + 0.05f), p3(top[0], top[1], top[2] + 0.05f), top, Color(0xFF77684E)); m.quad(p3(foot[0], foot[1], foot[2] + 0.05f), foot, top, p3(top[0], top[1], top[2] + 0.05f), Color(0xFF77684E)) }
             m.tri(p3(0f, tall, mz), p3(0f, tall - 0.8f, mz), p3(-1.7f, tall - 0.4f, mz - 0.4f), DYE[1]); m.tri(p3(0f, tall, mz), p3(-1.7f, tall - 0.4f, mz - 0.4f), p3(0f, tall - 0.8f, mz), DYE[1]) }
     }
@@ -508,7 +506,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
                 if (land.flowers && k % 6 == 0) { round(0.1f, 0f, 0f, 0.012f, h, 0.01f, 3, g); ball(0.1f, h + 0.04f, 0f, 0.07f, 0.055f, 0.07f, if (k % 4 == 0) Color(0xFFF7F0DA) else DYE[k / 6 % 4], n = 6) } } }
     }
 
-    companion object { private val MARKED = setOf("wahrstadt", "schleife", "liedmark", "carmesin", "halvern"); const val R = 14.5f; const val RIVER = -4f; private val SAND = Color(0xFFE2C08A) }
+    companion object { const val R = 14.5f; const val RIVER = -4f; private val SAND = Color(0xFFE2C08A) }
 }
 
 /** Little coloured flags on a line that hangs through, or lanterns when [lit]. */

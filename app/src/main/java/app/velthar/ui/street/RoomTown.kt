@@ -5,6 +5,7 @@ import kotlin.math.hypot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import app.velthar.ui.Look
 import app.velthar.ui.Room
 import app.velthar.ui.Site
@@ -40,18 +41,19 @@ internal class RoomTown(val room: Room, val seed: Int, override val world: Strin
     val start = Offset(0f, d / 2 - 5.1f)
 
     private val m = Mesh(); private val light = Mesh(); private var ox = 0f; private var oz = 0f; private var oyaw = 0f
-    private val b = Builder(m, { kind, x, y, z, size, c -> val co = cos(oyaw); val si = sin(oyaw); light.halo(kind, ox + co * x + si * z, y, oz - si * x + co * z, size, c, Mesh.hash(x * 3f + z * 7f + ox + oz)) }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight)
+    private val wear = Tone.of(world); private val DYE = wear.cloth; private val ASHLAR = wear.stone; private val LIME = wear.walls[0]
+    private val b = Builder(m, { kind, x, y, z, size, c -> val co = cos(oyaw); val si = sin(oyaw); light.halo(kind, ox + co * x + si * z, y, oz - si * x + co * z, size, c, Mesh.hash(x * 3f + z * 7f + ox + oz)) }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight, Tone.of(world))
     private val steel = room == Room.STARSHIP || room == Room.CORRIDOR; private val plain = room == Room.CLASSROOM || room == Room.WARD || room == Room.STORE
     private val cold = room == Room.BUNKER || steel || world == "neonia" && room !in setOf(Room.TEMPLE, Room.TAVERN, Room.CHAMBER)
-    private val wood = if (cold) Color(0xFF59616E) else listOf(BOARD, Color(0xFF85603F), Color(0xFFA87C50))[seed % 3]
+    private val wood = if (cold) Color(0xFF59616E) else listOf(BOARD, Color(0xFF85603F), Color(0xFFA87C50))[seed % 3].let { t -> wear.wood?.let { lerp(t, it, 0.75f) } ?: t }
     /** Boards are not the same everywhere: smoke-dark in the tavern, reddish under the books, pale in the shop. */
-    private val boards = when (room) { Room.TAVERN -> Color(0xFF5F452F); Room.LIBRARY -> Color(0xFF6E3F2C); Room.HALL -> Color(0xFF7A5A3E); Room.SHOP -> Color(0xFFA08B6C); Room.COUNCIL -> Color(0xFF66605A); Room.THEATRE -> Color(0xFF5A3328); else -> wood }
-    private val trim = if (cold) Color(0xFF343A46) else if (room == Room.WARD || room == Room.STORE) Color(0xFF8E9C9E) else OAK
+    private val boards = when (room) { Room.TAVERN -> Color(0xFF5F452F); Room.LIBRARY -> Color(0xFF6E3F2C); Room.HALL -> Color(0xFF7A5A3E); Room.SHOP -> Color(0xFFA08B6C); Room.COUNCIL -> Color(0xFF66605A); Room.THEATRE -> Color(0xFF5A3328); else -> wood }.let { t -> if (cold) t else wear.wood?.let { lerp(t, it, 0.62f) } ?: t }
+    private val trim = if (cold) Color(0xFF343A46) else if (room == Room.WARD || room == Room.STORE) Color(0xFF8E9C9E) else if (wear.wood != null) lerp(OAK, wear.beam, 0.7f) else OAK
     private val dye = DYE[seed % DYE.size]
     private val warm = Color(0xFFFFD6A2)
 
     init {
-        shell()
+        shell(); if (!cold && !plain && room != Room.CAVE && room != Room.DUNGEON) custom()
         when (room) {
             Room.HALL -> { rug(0f, -0.4f, 3.4f, 5f); longTable(0f, -0.6f, 3.6f); hearth(0f); wardrobe(-w / 2, -3.4f, L); chest(-w / 2, -0.6f, L); shelf(w / 2, -3.2f, R, 2.6f, true); shelf(w / 2, 0.2f, R, 2f, false); picture(-3.8f); picture(3.8f); arms(0f, 3.1f, 0.42f); plant(-w / 2 + 0.7f, d / 2 - 0.8f); plant(w / 2 - 0.7f, d / 2 - 0.8f); chandelier(0f, -0.6f); armchair(-2.6f, -4.2f, 0.7f); armchair(2.6f, -4.2f, -0.7f)
                 spots(-2.6f to 0.8f, 2.8f to -1.8f, 2.6f to 1.2f, -2.8f to -2.2f) }
@@ -98,8 +100,8 @@ internal class RoomTown(val room: Room, val seed: Int, override val world: Strin
     }
     private fun shell() {
         if (room == Room.CAVE) return grotto(); val stone = room in setOf(Room.DUNGEON, Room.TEMPLE, Room.BATH, Room.COUNCIL, Room.OBSERVATORY, Room.RAVENRY); val rough = room in setOf(Room.WORKSHOP, Room.STABLE)
-        val paint = when { room == Room.BUNKER -> Color(0xFF6C7468); steel -> Color(0xFF66718A); room == Room.DUNGEON -> Color(0xFF6E6B66); room == Room.WARD -> Color(0xFFD5E4DE); room == Room.STORE -> Color(0xFFE4E8E4); room == Room.CLASSROOM -> Color(0xFFE6DDBE); room == Room.COMPARTMENT -> Color(0xFF8A5A3A); cold -> Color(0xFF4C5468); stone -> ASHLAR; rough -> BOARD; else -> listOf(LIME, Color(0xFFD9CBB0), Color(0xFFBFCDB8), Color(0xFFD8B9A0), Color(0xFFB9C6D2))[seed / 3 % 5] }
-        val mat = when { stone -> Mat.STONE; rough || room == Room.BUNKER || room == Room.COMPARTMENT -> Mat.PLANKS; steel || plain -> Mat.PLAIN; else -> Mat.PLASTER }
+        val paint = when { room == Room.BUNKER -> Color(0xFF6C7468); steel -> Color(0xFF66718A); room == Room.DUNGEON -> Color(0xFF6E6B66); room == Room.WARD -> Color(0xFFD5E4DE); room == Room.STORE -> Color(0xFFE4E8E4); room == Room.CLASSROOM -> Color(0xFFE6DDBE); room == Room.COMPARTMENT -> Color(0xFF8A5A3A); cold -> Color(0xFF4C5468); stone -> ASHLAR; rough -> BOARD; wear.walls.size > 1 -> wear.walls[seed / 3 % wear.walls.size]; else -> listOf(LIME, Color(0xFFD9CBB0), Color(0xFFBFCDB8), Color(0xFFD8B9A0), Color(0xFFB9C6D2))[seed / 3 % 5] }
+        val mat = when { stone -> Mat.STONE; rough || room == Room.BUNKER || room == Room.COMPARTMENT -> Mat.PLANKS; steel || plain -> Mat.PLAIN; wear.scrap -> Mat.PAINTED; else -> Mat.PLASTER }
         val (tone, floor) = when (room) { Room.DUNGEON -> Color(0xFF64605A) to Mat.COBBLE; Room.WORKSHOP -> Color(0xFF6B645C) to Mat.COBBLE; Room.STABLE -> Color(0xFF9C7F56) to Mat.COBBLE; Room.RAVENRY -> Color(0xFF85807A) to Mat.COBBLE; Room.TEMPLE, Room.BATH -> Color(0xFFB4A890) to Mat.COBBLE; Room.BUNKER -> Color(0xFF6D7074) to Mat.PLASTER; Room.STARSHIP, Room.CORRIDOR -> Color(0xFF4A5266) to Mat.PLAIN; Room.WARD, Room.STORE -> Color(0xFFC4CCC8) to Mat.PLAIN; Room.COMPARTMENT -> Color(0xFF6B4A44) to Mat.PLAIN; else -> boards to Mat.PLANKS }
         m.quad(p3(-w / 2, 0.05f, d / 2), p3(w / 2, 0.05f, d / 2), p3(w / 2, 0.05f, -d / 2), p3(-w / 2, 0.05f, -d / 2), tone, floor)
         m.quad(p3(-w / 2 - 0.5f, h, -d / 2 - 0.5f), p3(w / 2 + 0.5f, h, -d / 2 - 0.5f), p3(w / 2 + 0.5f, h, d / 2 + 0.5f), p3(-w / 2 - 0.5f, h, d / 2 + 0.5f), if (cold) dark(paint, 0.2f) else if (room == Room.DUNGEON) dark(paint, 0.45f) else if (plain) pale(paint, 0.2f) else pale(wood, 0.1f), if (steel || plain) Mat.PLAIN else if (room == Room.BUNKER) Mat.PLASTER else if (room == Room.DUNGEON) Mat.STONE else Mat.PLANKS)
@@ -125,6 +127,9 @@ internal class RoomTown(val room: Room, val seed: Int, override val world: Strin
             }
             panel(side, u, 0f, l / 2, h, 0f, paint, mat)
             slab(side, -l / 2, 0f, l / 2, 0.22f, 0.05f, trim); if (plain) { panel(side, -l / 2, 0.22f, l / 2, 1.3f, 0.025f, if (room == Room.WARD) Color(0xFF9CC4BC) else if (room == Room.STORE) Color(0xFFB9C4C2) else Color(0xFF9CB59A), Mat.PLASTER); slab(side, -l / 2, 1.3f, l / 2, 1.36f, 0.05f, trim) } else if (!stone && !rough && !cold) { panel(side, -l / 2, 0.22f, l / 2, 1.02f, 0.025f, wood, Mat.PLANKS); slab(side, -l / 2, 1.02f, l / 2, 1.1f, 0.06f, trim) }
+            // In the ash one lives in containers: ribbed walls, sheets over the holes.
+            if (wear.scrap && mat == Mat.PAINTED) { var x = -l / 2 + 0.35f; while (x < l / 2 - 0.3f) { val at = x; if (holes.none { (c, half) -> abs(c - at) < half + 0.55f }) slab(side, x - 0.09f, 1.1f, x + 0.09f, h - 0.1f, 0.06f, dark(paint, 0.14f), Mat.PAINTED); x += 0.42f }
+                for (k in 0..2) { val x0 = -l / 2 + 0.8f + Mesh.hash(seed + side * 5f + k * 3f) * (l - 2.6f); val y = 1.3f + Mesh.hash(k * 7f + side) * (h - 3f).coerceAtLeast(0f); if (side != 3 && holes.none { (c, half) -> abs(c - x0 - 0.4f) < half + 1f }) slab(side, x0, y, x0 + 0.85f, y + 0.6f, 0.08f, wear.cloth[(k + side) and 3], Mat.PAINTED) } }
             for (q in listOf(-l / 2, l / 2 - 0.2f)) slab(side, q, 0f, q + 0.2f, h, 0.08f, trim)
             if (world == "neonia" && cold) slab(side, -l / 2 + 0.3f, h - 0.42f, l / 2 - 0.3f, h - 0.34f, 0.1f, land.glow[side % land.glow.size], Mat.GLOW)
         }
@@ -133,6 +138,19 @@ internal class RoomTown(val room: Room, val seed: Int, override val world: Strin
         val t = 0.6f
         solids += Solid(0f, -d / 2 - t, w / 2 + 1f, t, 0f, 20f); solids += Solid(0f, d / 2 + t, w / 2 + 1f, t, 0f, 20f); solids += Solid(-w / 2 - t, 0f, t, d / 2 + 1f, 0f, 20f); solids += Solid(w / 2 + t, 0f, t, d / 2 + 1f, 0f, 20f)
     }
+    /** What people of this world hang from their beams and on their walls. */
+    private fun custom() { val y = h - 0.36f; val o = 0.24f
+        // Along the walls, never across the room: there it would hang before your eyes.
+        val walls = listOf(listOf(-w / 2 + o, d / 2 - 0.3f, -w / 2 + o, -d / 2 + 0.3f), listOf(-w / 2 + 0.3f, -d / 2 + o, w / 2 - 0.3f, -d / 2 + o), listOf(w / 2 - o, -d / 2 + 0.3f, w / 2 - o, d / 2 - 0.3f))
+        fun swags(step: Float, hang: (x0: Float, z0: Float, x1: Float, z1: Float, i: Int) -> Unit) { var i = 0; for ((x0, z0, x1, z1) in walls) { val n = (hypot(x1 - x0, z1 - z0) / step).toInt().coerceAtLeast(1); for (k in 0 until n) hang(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n, x0 + (x1 - x0) * (k + 1) / n, z0 + (z1 - z0) * (k + 1) / n, i++) } }
+        when (world) {
+            "wahrstadt" -> for (q in listOf(-1f, 1f)) m.at(q * (w / 2 - 0.25f), d / 2 - 1.5f, -q * PI / 2, 0f, 0.82f) { b.mirror() }
+            "schleife" -> swags(3.1f) { x0, z0, x1, z1, i -> garland(m, light, land, x0, z0, x1, z1, y, false, i, false, DYE) }
+            "liedmark" -> swags(1.7f) { x0, z0, x1, z1, i -> m.at((x0 + x1) / 2, (z0 + z1) / 2, sin(i * 1.9f) * 0.4f + (if (abs(x1 - x0) < 0.1f) (if (x0 < 0) L else R) else 0f), y - 0.62f + i % 3 * 0.16f, 0.52f) { b.note(i) } }
+            "carmesin" -> swags(1.9f) { x0, z0, x1, z1, i -> val c = if (i % 2 == 0) DYE[0] else DYE[2]; fun at(t: Float, low: Float) = p3(x0 + (x1 - x0) * t, y + 0.2f - low * (0.16f + 0.42f * sin(t * 3.1416f)), z0 + (z1 - z0) * t)
+                for (j in 0..7) { val a = j / 8f; val e = (j + 1) / 8f; val k = dark(c, j % 2 * 0.08f); m.quad(at(a, 1f), at(e, 1f), at(e, 0f), at(a, 0f), k, Mat.CLOTH); m.quad(at(e, 1f), at(a, 1f), at(a, 0f), at(e, 0f), k, Mat.CLOTH) }; m.ball(x0, y + 0.1f, z0, 0.08f, 0.11f, 0.08f, GILT, n = 8) }
+            "aschezeit", "halvern" -> swags(3.4f) { x0, z0, x1, z1, i -> garland(m, light, land, x0, z0, x1, z1, y, true, i, false, DYE) }
+        } }
     /** What you see through the windows: the meadow, trees, a few houses, on the sunny side nothing tall. */
     private fun outside() {
         if (steel) return space()

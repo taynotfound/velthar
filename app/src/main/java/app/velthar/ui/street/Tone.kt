@@ -11,19 +11,21 @@ import kotlin.math.sin
  * here, so that Liedmark doesn't look like Velthar with another name on the sign.
  */
 internal class Tone(val walls: List<Color> = listOf(LIME), val roofs: List<Color> = TILE, val beam: Color = OAK, val stone: Color = ASHLAR, val cloth: List<Color> = DYE,
-                    /** Half-timbered houses; without beams the walls are plain. */ val timber: Boolean = true, /** Mended with whatever lay about. */ val scrap: Boolean = false, /** Blocks of flats with shops instead of tubes of light. */ val modern: Boolean = false) {
+                    /** Half-timbered houses; without beams the walls are plain. */ val timber: Boolean = true, /** Mended with whatever lay about. */ val scrap: Boolean = false, /** Blocks of flats with shops instead of tubes of light. */ val modern: Boolean = false,
+                    /** Its timber indoors, if it is not the usual. */ val wood: Color? = null,
+                    /** What stands in the middle of its squares, on a plinth of the given height. */ val mark: (Builder.(Float) -> Unit)? = null) {
     /** As many as there are usual ones, so that every number finds its colour. */
     val tiles = List(TILE.size) { roofs[it % roofs.size] }
     companion object {
         private fun of(vararg c: Long) = c.map { Color(it) }
         private val PLAIN = Tone()
         private val ALL = mapOf(
-            "wahrstadt" to Tone(of(0xFFF6F7F8, 0xFFE9EEF3, 0xFFF3F0EA), of(0xFF5B7893, 0xFF46657F, 0xFF6F8CA3), Color(0xFF8FA0AE), Color(0xFFE6E8EA), of(0xFF4F87B8, 0xFFE7EDF2, 0xFFD8AE4C, 0xFF6FA6CC), timber = false),
-            "schleife" to Tone(of(0xFFF7DDA0, 0xFFF5C4B8, 0xFFBFE0CF, 0xFFF6EBD2, 0xFFC4DCEE), of(0xFFD9694F, 0xFFE08A5A, 0xFF5E9C94), Color(0xFFF4EBDC), cloth = of(0xFFE8705F, 0xFFF3C24F, 0xFF62B1A6, 0xFFF3EBDD)),
-            "liedmark" to Tone(of(0xFFF3E3CC, 0xFFE9D4E6, 0xFFD8DDF0), of(0xFF6E4BA0, 0xFF2F8C8C, 0xFF9A3F78, 0xFF4A5FAE), Color(0xFF4A2F52), cloth = of(0xFF8A55C2, 0xFF2FA39C, 0xFFE0A93C, 0xFFD0568C)),
-            "aschezeit" to Tone(of(0xFF9A7B5E, 0xFF8A8478, 0xFFA86E4A, 0xFF7E7466), of(0xFF7A4A33, 0xFF6C6259, 0xFF8C5A38), Color(0xFF4A3A2E), Color(0xFF9C9080), of(0xFF9A4A34, 0xFF5E7480, 0xFFB08A48, 0xFF6E7A56), timber = false, scrap = true),
-            "carmesin" to Tone(of(0xFFE8C9B8, 0xFFB65A5C, 0xFFD9A68E), of(0xFF7A1F33, 0xFF5A2140, 0xFF8E3036), Color(0xFF3A1E26), Color(0xFFCDB4A8), of(0xFFA31F3C, 0xFFD8AE4C, 0xFF5E2348, 0xFFC4574E)),
-            "halvern" to Tone(of(0xFFB5684E, 0xFFD6CBB8, 0xFF8F9AA5, 0xFFC98D62), of(0xFF55606C, 0xFF6B6F78), Color(0xFF4A5058), Color(0xFFC9C7C2), of(0xFF3F78A8, 0xFFB6483C, 0xFF3E8A66, 0xFFE0A93C), timber = false, modern = true))
+            "wahrstadt" to Tone(of(0xFFF6F7F8, 0xFFE9EEF3, 0xFFF3F0EA), of(0xFF5B7893, 0xFF46657F, 0xFF6F8CA3), Color(0xFF8FA0AE), Color(0xFFE6E8EA), of(0xFF4F87B8, 0xFFE7EDF2, 0xFFD8AE4C, 0xFF6FA6CC), timber = false, wood = Color(0xFFD9D2C4), mark = { balance(it) }),
+            "schleife" to Tone(of(0xFFF7DDA0, 0xFFF5C4B8, 0xFFBFE0CF, 0xFFF6EBD2, 0xFFC4DCEE), of(0xFFD9694F, 0xFFE08A5A, 0xFF5E9C94), Color(0xFFF4EBDC), cloth = of(0xFFE8705F, 0xFFF3C24F, 0xFF62B1A6, 0xFFF3EBDD), wood = Color(0xFFE3C795), mark = { stoppedClock(it) }),
+            "liedmark" to Tone(of(0xFFF3E3CC, 0xFFE9D4E6, 0xFFD8DDF0), of(0xFF6E4BA0, 0xFF2F8C8C, 0xFF9A3F78, 0xFF4A5FAE), Color(0xFF4A2F52), cloth = of(0xFF8A55C2, 0xFF2FA39C, 0xFFE0A93C, 0xFFD0568C), wood = Color(0xFF7A4A6A), mark = { organ(it, 0.62f) }),
+            "aschezeit" to Tone(of(0xFF9A7B5E, 0xFF8A8478, 0xFFA86E4A, 0xFF7E7466), of(0xFF7A4A33, 0xFF6C6259, 0xFF8C5A38), Color(0xFF4A3A2E), Color(0xFF9C9080), of(0xFF9A4A34, 0xFF5E7480, 0xFFB08A48, 0xFF6E7A56), timber = false, scrap = true, wood = Color(0xFF6A5648)),
+            "carmesin" to Tone(of(0xFFE8C9B8, 0xFFB65A5C, 0xFFD9A68E), of(0xFF7A1F33, 0xFF5A2140, 0xFF8E3036), Color(0xFF3A1E26), Color(0xFFCDB4A8), of(0xFFA31F3C, 0xFFD8AE4C, 0xFF5E2348, 0xFFC4574E), wood = Color(0xFF54262C), mark = { mask(it) }),
+            "halvern" to Tone(of(0xFFB5684E, 0xFFD6CBB8, 0xFF8F9AA5, 0xFFC98D62), of(0xFF55606C, 0xFF6B6F78), Color(0xFF4A5058), Color(0xFFC9C7C2), of(0xFF3F78A8, 0xFFB6483C, 0xFF3E8A66, 0xFFE0A93C), timber = false, modern = true, wood = Color(0xFF8C8378), mark = { statue(it) }))
         fun of(world: String) = ALL[world] ?: PLAIN
     }
 }

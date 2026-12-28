@@ -126,11 +126,11 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
 
     init {
         val m = Mesh(); val rnd = Random(world.hashCode())
-        var ox = 0f; var oz = 0f; var oyaw = 0f
+        var ox = 0f; var oz = 0f; var oy = 0f; var oyaw = 0f; val tone = Tone.of(world)
         val b = Builder(m, { kind, x, y, z, size, color ->
-            val c = cos(oyaw); val s = sin(oyaw); spriteMesh.halo(kind, ox + c * x + s * z, y, oz - s * x + c * z, size, color, rnd.nextFloat())
-        }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight, Tone.of(world))
-        fun put(x: Float, z: Float, yaw: Float, block: Builder.() -> Unit) { ox = x; oz = z; oyaw = yaw; m.at(x, z, yaw) { b.block() } }
+            val c = cos(oyaw); val s = sin(oyaw); spriteMesh.halo(kind, ox + c * x + s * z, oy + y, oz - s * x + c * z, size, color, rnd.nextFloat())
+        }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight, tone)
+        fun put(x: Float, z: Float, yaw: Float, y: Float = 0f, block: Builder.() -> Unit) { ox = x; oz = z; oy = y; oyaw = yaw; m.at(x, z, yaw, y) { b.block() }; oy = 0f }
         val rect = walls?.let { Rect(metres(Offset(it.left, it.top)), metres(Offset(it.right, it.bottom))) }
 
         layout(sites)
@@ -152,7 +152,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         }
         rect?.let { r -> val gate = stands.firstOrNull { it.site.look == Look.GATE }
             fun run(x0: Float, z0: Float, x1: Float, z1: Float) { val l = hypot(x1 - x0, z1 - z0); if (l < 1f) return; val yaw = atan2(-(z1 - z0), x1 - x0); put((x0 + x1) / 2, (z0 + z1) / 2, yaw) { rampart(l, 5f) }; solids += Solid((x0 + x1) / 2, (z0 + z1) / 2, l / 2, 0.9f, yaw, 6f) }
-            fun tower(x: Float, z: Float, i: Int) { put(x, z, 0f) { turret(0f, 0f, 2.5f, 8.5f, TILE[1], true, i, flag = i % 2 == 0) }; solids += Solid(x, z, 2.7f, 2.7f, 0f, 12f, true) }
+            fun tower(x: Float, z: Float, i: Int) { put(x, z, 0f) { turret(0f, 0f, 2.5f, 8.5f, tone.tiles[1], true, i, flag = i % 2 == 0) }; solids += Solid(x, z, 2.7f, 2.7f, 0f, 12f, true) }
             run(r.left, r.top, r.right, r.top); run(r.left, r.top, r.left, r.bottom); run(r.right, r.top, r.right, r.bottom); val gx = gate?.x ?: 0f; run(r.left, r.bottom, gx - 5.4f, r.bottom); run(gx + 5.4f, r.bottom, r.right, r.bottom)
             var i = 0; for (x in listOf(r.left, r.left / 2, 0f, r.right / 2, r.right)) for (z in listOf(r.top, r.bottom)) if (z == r.top || abs(x - gx) > 12f) tower(x, z, i++); for (z in listOf(r.top / 2, r.bottom / 3)) for (x in listOf(r.left, r.right)) tower(x, z, i++) }
         // ---- lanterns along the streets, first on one side, then on the other
@@ -160,6 +160,15 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         ways.forEach { (p, q) -> val l = dist(p, q); val k = (l / 15f).toInt(); val u = (q - p) / l.coerceAtLeast(0.1f)
             for (i in 0 until k) { val side = if (n % 2 == 0) 1f else -1f; val o = p + u * (l * (i + 0.5f) / k) + Offset(-u.y, u.x) * (3.0f * side)
                 if (free(o, 0.6f) && ways.all { toWay(o, it) > 2.6f } && posts.none { dist(it, o) < 9f }) { val yaw = atan2(-u.x * side, u.y * side); posts += o; put(o.x, o.y, yaw) { lamppost(0f, 0f, n, 0f) }; lamps += Lamp(o.x, 2.95f, o.y, land.glow[n % land.glow.size]); solids += Solid(o.x, o.y, 0.16f, 0.16f, 0f, 3f, true) }; n++ } }
+        // ---- what only this world has: its landmark by the first house if there is no square, mirrors, balloons, songs in the air
+        stands.firstOrNull { it.site.name.isNotBlank() && it.site.look != Look.GATE }?.let { s -> val at = if (s.open) Offset(s.x, s.z) else s.front
+            fun near(from: Float, to: Float, r: Float, turn: Float = 0f): Offset? { var d = from; while (d <= to) { for (k in 0..15) { val a = turn + (if (k % 2 == 0) 1 else -1) * (k + 1) / 2 * 0.39f; val o = at + Offset(sin(a), cos(a)) * d; if (free(o, r) && ways.all { toWay(o, it) > r + 2.3f }) return o }; d += 1.2f }; return null }
+            if (!s.open && tone.mark != null) near(5f, 16f, 1.5f)?.let { o -> put(o.x, o.y, atan2(at.x - o.x, at.y - o.y)) { plinth() }; solids += Solid(o.x, o.y, 1.35f, 1.35f, 0f, 3f, true) }
+            when (world) {
+                "wahrstadt" -> for (k in 0..3) near(7f, 20f, 0.9f, k * 1.57f + 0.4f)?.let { o -> val yaw = atan2(at.x - o.x, at.y - o.y); put(o.x, o.y, yaw) { mirror() }; solids += Solid(o.x, o.y, 0.75f, 0.35f, yaw, 2.9f) }
+                "schleife" -> for ((k, p) in listOf(Triple(-13f, -14f, 15f), Triple(24f, -30f, 24f), Triple(-40f, 6f, 29f), Triple(30f, 24f, 20f)).withIndex()) put(at.x + p.first, at.y + p.second, k * 1.3f, p.third) { balloon(k) }
+                "liedmark" -> stands.filter { it.site.name.isNotBlank() && it.site.look != Look.GATE }.forEachIndexed { j, t -> val c = if (t.open) Offset(t.x, t.z) else t.front; for (k in 0..5) { val a = k * 2.4f + j; put(c.x + sin(a) * (1.5f + k * 0.8f), c.y + cos(a) * (1.5f + k * 0.8f), sin(k * 1.9f) * 0.6f, 3.4f + (k + j) % 5 * 0.7f) { note(k + j) } } }
+            } }
         stands.filter { it.site.feast }.forEach { s -> feast(m, s) }
         green(m, b, rnd, rect)
         m.tiled().let { mesh = it.first; tiles = it.second }; sprites = spriteMesh.trimmed()
@@ -171,10 +180,10 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         fun mast(o: Offset) { m.round(o.x, o.y, 0f, 0.09f, 5.8f, 0.05f, 7, OAK, Mat.PLANKS); m.ball(o.x, 5.88f, o.y, 0.1f, 0.1f, 0.1f, GILT, n = 7); solids += Solid(o.x, o.y, 0.14f, 0.14f, 0f, 1.2f, true) }
         val masts = (0..7).mapNotNull { i -> (0..7).map { k -> i * 0.785f + 0.2f + (if (k % 2 == 0) 1 else -1) * (k + 1) / 2 * 0.1f }.map { a -> Offset(s.x + sin(a) * 8.6f, s.z + cos(a) * 8.6f) }.firstOrNull(::ok) }
         masts.forEach(::mast)
-        masts.forEachIndexed { i, p -> val q = masts[(i + 1) % masts.size]; if (masts.size > 1) garland(m, spriteMesh, land, p.x, p.y, q.x, q.y, 5.6f, i % 2 == 0, i, stony); masts.getOrNull(i + masts.size / 2)?.let { o -> garland(m, spriteMesh, land, p.x, p.y, o.x, o.y, 5.7f, i % 2 == 1, i + 3, stony) }
+        masts.forEachIndexed { i, p -> val q = masts[(i + 1) % masts.size]; if (masts.size > 1) garland(m, spriteMesh, land, p.x, p.y, q.x, q.y, 5.6f, i % 2 == 0, i, stony, Tone.of(world).cloth); masts.getOrNull(i + masts.size / 2)?.let { o -> garland(m, spriteMesh, land, p.x, p.y, o.x, o.y, 5.7f, i % 2 == 1, i + 3, stony, Tone.of(world).cloth) }
             if (i % 2 == 0) lamps += Lamp(s.x + (p.x - s.x) * 0.7f, 4f, s.z + (p.y - s.z) * 0.7f, land.glow[i % land.glow.size], 10f) }
         ways.filter { (p, q) -> dist(p, Offset(s.x, s.z)) < 2f || dist(q, Offset(s.x, s.z)) < 2f }.forEachIndexed { i, (p, q) -> val near = if (dist(p, Offset(s.x, s.z)) < 2f) p else q; val far = if (near == p) q else p; val l = dist(p, q); val u = (far - near) / l.coerceAtLeast(0.1f); val n = Offset(-u.y, u.x)
-            for (at in listOf(13f, 20f, 27f)) if (at < l - 6f) { val a = near + u * at + n * 3.1f; val b = near + u * at - n * 3.1f; if (ok(a) && ok(b)) { mast(a); mast(b); garland(m, spriteMesh, land, a.x, a.y, b.x, b.y, 5.6f, (i + at.toInt()) % 2 == 0, i, stony) } } }
+            for (at in listOf(13f, 20f, 27f)) if (at < l - 6f) { val a = near + u * at + n * 3.1f; val b = near + u * at - n * 3.1f; if (ok(a) && ok(b)) { mast(a); mast(b); garland(m, spriteMesh, land, a.x, a.y, b.x, b.y, 5.6f, (i + at.toInt()) % 2 == 0, i, stony, Tone.of(world).cloth) } } }
         spriteMesh.fireworks(s.x, s.z - 46f, s.site.seed and 0xff)
     }
 
@@ -210,7 +219,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
             Look.FOUNTAIN -> add(0f, 0f, 3.1f, 3.1f, 1f, true)
             Look.WELL -> add(0f, 0f, 1.3f, 1.3f, 1f, true)
             Look.WATERSIDE -> { add(0f, -1.2f, 4.9f, 4.9f, 0.1f, true); add(-3.4f, 0f, 2.4f, 4f, 0.1f); add(3.4f, 0f, 2.4f, 4f, 0.1f) }
-            Look.STALLS -> for (i in 0..4) { val a = i * 1.2566f + 0.63f; add(sin(a) * 5.6f, cos(a) * 5.6f, 1.55f, 0.7f, 2.6f, yaw = a + 3.1416f) }
+            Look.STALLS -> { if (Tone.of(world).mark != null) add(0f, 0f, 1.35f, 1.35f, 1.1f, true); for (i in 0..4) { val a = i * 1.2566f + 0.63f; add(sin(a) * 5.6f, cos(a) * 5.6f, 1.55f, 0.7f, 2.6f, yaw = a + 3.1416f) } }
             Look.TENTS -> { for (i in 0..2) { val a = i * 2.0944f; add(sin(a) * 4.4f, cos(a) * 4.4f - 1f, 1.7f, 1.7f, 2f, true) }; add(0f, -1f, 0.8f, 0.8f, 0.5f, true) }
             Look.CRATER -> add(0f, 0f, 5.4f, 5.4f, 0.8f, true)
             Look.GARDEN -> for (q in listOf(-1f, 1f)) add(q * 2.9f, -0.4f, 2f, 2.8f, 0.4f)

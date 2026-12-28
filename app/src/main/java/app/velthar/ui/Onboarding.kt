@@ -93,15 +93,16 @@ fun OnboardingScreen(vm: AppViewModel, startPage: Int = 0) {
                 MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer,
             )
             val (container, onContainer) = accents[i % accents.size]
-            Box(Modifier.fillMaxSize()) {
+            // A low window needs its height for what there is to do, not for the emblem.
+            BoxWithConstraints(Modifier.fillMaxSize()) { val low = maxHeight < 600.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
                 LivingBackground(container)
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Spacer(Modifier.height(16.dp))
-                    HeroShape(p.shape, p.icon, container, onContainer, key = p.key)
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(if (low) 0.dp else 16.dp))
+                    HeroShape(p.shape, p.icon, container, onContainer, key = p.key, size = if (low) 76.dp else 132.dp)
+                    Spacer(Modifier.height(if (low) 4.dp else 20.dp))
                     Text(p.title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
                     if (p.subtitle.isNotBlank()) Text(
                         p.subtitle, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
@@ -354,7 +355,7 @@ private fun pipLine(key: String, vm: AppViewModel): String? {
         key == "name" -> tr("Ein Name hat in Velthar Macht. Wähl ihn mit Bedacht – oder tipp einfach irgendwas, ich verrat's keinem.", "A name has power in Velthar. Choose it wisely – or just type anything, I won't tell.")
         key == "device" -> tr("Mal sehen, was dein Handy so draufhat …", "Let's see what your phone can do …")
         key == "ai" -> tr("Ohne Köpfchen keine Geschichten. Gute Nachricht: Ich hab schon alles angeschlossen.", "No brains, no stories. Good news: I've already plugged everything in.")
-        key == "player" -> (name?.let { "$it, " } ?: "") + tr("wer bist du, wenn niemand hinsieht?", "who are you when no one's watching?")
+        key == "player" -> ((name?.let { "$it, " } ?: "") + tr("wer bist du, wenn niemand hinsieht?", "who are you when no one's watching?")).replaceFirstChar { it.uppercase() }
         key == "experiences" -> tr("Keine Scham. Ich bin eine Eule, ich hab schon alles gesehen.", "No shame. I'm an owl, I've seen it all.")
         key == "style" -> tr("Sanft oder mit der Tür ins Haus? Beides hat seinen Reiz.", "Gentle or straight to the point? Both have their charm.")
         key == "aboutyou" -> tr("Jetzt wird's persönlich. Du darfst jederzeit „Weiter“ sagen – ich bin nicht beleidigt. Meistens.", "Now it gets personal. You can say “Next” any time – I won't be offended. Mostly.")

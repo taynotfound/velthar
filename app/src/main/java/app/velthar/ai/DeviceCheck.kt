@@ -30,7 +30,7 @@ data class DeviceInfo(
 )
 
 enum class Tier(private val de: String, private val en: String) {
-    NONE("Kein On-Device-KI möglich", "No on-device AI possible"),
+    NONE("Keine KI auf dem Handy möglich", "No on-device AI possible"),
     SMALL("Kleine KI möglich", "Small AI possible"),
     MEDIUM("Mittlere KI möglich", "Medium AI possible"),
     LARGE("Große KI möglich", "Large AI possible");

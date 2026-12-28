@@ -134,7 +134,8 @@ fun WizardFrame(
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(8.dp))
-                    HeroShape(p.shape, p.icon, container, onContainer, key = p.key)
+                    val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp < 700 || it.fontScale > 1.3f }
+                    HeroShape(p.shape, p.icon, container, onContainer, key = p.key, size = if (low) 76.dp else 132.dp)
                     Spacer(Modifier.height(16.dp))
                     Text(p.title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
                     if (p.subtitle.isNotBlank()) Text(p.subtitle, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,

@@ -47,7 +47,7 @@ fun LivingBackground(accent: Color, modifier: Modifier = Modifier) {
 /** The page's hero: a round lantern medallion that pops in and glows softly. [shape] is kept for callers but no longer drawn. */
 @Composable
 @Suppress("UNUSED_PARAMETER")
-fun HeroShape(shape: RoundedPolygon, icon: ImageVector, container: Color, content: Color, key: Any) {
+fun HeroShape(shape: RoundedPolygon, icon: ImageVector, container: Color, content: Color, key: Any, size: androidx.compose.ui.unit.Dp = 132.dp) {
     val t = rememberInfiniteTransition(label = "hero")
     val breathe by t.animateFloat(0.97f, 1.03f, infiniteRepeatable(tween(1_800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe")
     val pop = remember(key) { Animatable(0.4f) }
@@ -55,11 +55,11 @@ fun HeroShape(shape: RoundedPolygon, icon: ImageVector, container: Color, conten
     LaunchedEffect(key) { pop.animateTo(1f, spring) }
     val bg by animateColorAsState(container, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "heroColor")
     val glow = MaterialTheme.colorScheme.primary
-    Box(Modifier.size(132.dp).graphicsLayer { val s = pop.value * breathe; scaleX = s; scaleY = s }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).graphicsLayer { val s = pop.value * breathe; scaleX = s; scaleY = s }, contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(glow.copy(alpha = 0.28f), Color.Transparent))))
-        Box(Modifier.size(96.dp).clip(androidx.compose.foundation.shape.CircleShape).background(bg)
+        Box(Modifier.size(size * 0.727f).clip(androidx.compose.foundation.shape.CircleShape).background(bg)
             .border(1.5.dp, glow.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(42.dp), tint = content)
+            Icon(icon, null, Modifier.size(size * 0.318f), tint = content)
         }
     }
 }
@@ -85,9 +85,9 @@ fun PipBubble(text: String, modifier: Modifier = Modifier) {
         Surface(
             shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
-            Text(text.take(shown).ifEmpty { " " }, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp))
+            // All of it is laid out from the start, so nothing below jumps while Pip is still talking.
+            Text(androidx.compose.ui.text.buildAnnotatedString { append(text); addStyle(androidx.compose.ui.text.SpanStyle(color = Color.Transparent), shown.coerceAtMost(text.length), text.length) }, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp))
         }
     }
 }

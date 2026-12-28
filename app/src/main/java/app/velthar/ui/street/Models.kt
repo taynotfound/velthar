@@ -10,7 +10,7 @@ import kotlin.math.sin
 
 internal val TILE = listOf(0xFFB5533C, 0xFF5E7184, 0xFFC08A3E, 0xFF7A4B6B, 0xFF4F7A5B, 0xFF9A6A4A).map { Color(it) }
 internal val DYE = listOf(0xFFC0473A, 0xFF3E7CB1, 0xFFE0B03C, 0xFF4C9A6A).map { Color(it) }
-internal val LIME = Color(0xFFEBDDC0); internal val ASHLAR = Color(0xFFCFC6B4); internal val OAK = Color(0xFF5E4029); internal val BOARD = Color(0xFF9A7148); internal val IRON = Color(0xFF34322F); internal val GILT = Color(0xFFD8AE4C)
+internal val BARK = Color(0xFF5E4029); internal val LIME = Color(0xFFEBDDC0); internal val ASHLAR = Color(0xFFCFC6B4); internal val OAK = Color(0xFF5E4029); internal val BOARD = Color(0xFF9A7148); internal val IRON = Color(0xFF34322F); internal val GILT = Color(0xFFD8AE4C)
 
 /** Footprint (width, depth) and height; null: nothing to bump into as a whole. */
 internal fun sizeOf(l: Look): FloatArray = when (l) {
@@ -23,7 +23,9 @@ internal fun sizeOf(l: Look): FloatArray = when (l) {
 }
 
 /** Builds one thing. [glow]: the colour of its windows · [sprite] adds halos, smoke and flames at a place of this model. */
-internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float, z: Float, size: Float, color: Color) -> Unit, val glow: (Int) -> Color, val leaf: Color, val leafLight: Color) {
+internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float, z: Float, size: Float, color: Color) -> Unit, val glow: (Int) -> Color, val leaf: Color, val leafLight: Color, val tone: Tone = Tone.of("velthar")) {
+    // The colours of this world stand in for the usual ones in everything below.
+    private val TILE = tone.tiles; private val DYE = tone.cloth; private val OAK = tone.beam; private val ASHLAR = tone.stone; private val LIME = tone.walls[0]; val stone get() = ASHLAR
 
     // A house has four sides: 0 front, 1 back, 2 right, 3 left. u runs to the right along a side, y up, o out from the wall.
     private fun on(side: Int, w: Float, d: Float, u: Float, y: Float, o: Float) = when (side) { 0 -> p3(u, y, d / 2 + o); 1 -> p3(-u, y, -d / 2 - o); 2 -> p3(w / 2 + o, y, -u); else -> p3(-w / 2 - o, y, u) }
@@ -41,7 +43,7 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
             if (f and 1 != 0) m.box(x, y + h - b, d / 2 + 0.49f, x + h, y + h, d / 2 + 0.53f, ink, Mat.GLOW); if (f and 2 != 0) m.box(x, y, d / 2 + 0.49f, x + h, y + b, d / 2 + 0.53f, ink, Mat.GLOW); if (f and 4 != 0) m.box(cu - b / 2, y, d / 2 + 0.49f, cu + b / 2, y + h, d / 2 + 0.53f, ink, Mat.GLOW)
             if (f and 8 != 0) m.box(x, cy - b / 2, d / 2 + 0.49f, x + h, cy + b / 2, d / 2 + 0.53f, ink, Mat.GLOW); if (f and 16 != 0) m.box(x, y, d / 2 + 0.49f, x + b, y + h, d / 2 + 0.53f, ink, Mat.GLOW) }
     }
-    private fun slab(side: Int, w: Float, d: Float, u0: Float, y0: Float, u1: Float, y1: Float, o: Float, c: Color, mat: Float = 0f) {
+    fun slab(side: Int, w: Float, d: Float, u0: Float, y0: Float, u1: Float, y1: Float, o: Float, c: Color, mat: Float = 0f) {
         val a = on(side, w, d, u0, y0, o); val b = on(side, w, d, u1, y0, o); val e = on(side, w, d, u1, y1, o); val f = on(side, w, d, u0, y1, o)
         val a0 = on(side, w, d, u0, y0, 0f); val b0 = on(side, w, d, u1, y0, 0f); val e0 = on(side, w, d, u1, y1, 0f); val f0 = on(side, w, d, u0, y1, 0f)
         m.quad(a, b, e, f, c, mat); m.quad(f, e, e0, f0, c, mat); m.quad(a0, b0, b, a, c, mat); m.quad(b, b0, e0, e, c, mat); m.quad(a0, a, f, f0, c, mat)
@@ -90,7 +92,8 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     fun crate(x: Float, z: Float, s: Float, yaw: Float = 0.2f, goods: Int = -1) = with(Things) { if (goods >= 0) m.thing(GOODS[goods % GOODS.size], x, z, yaw, 0f, s / 2, s * 0.9f) else m.thing("box-large", x, z, yaw, 0f, s / 1.5f, s * 0.54f, s / 1.5f) }
     fun bush(x: Float, z: Float, r: Float, seed: Int) = with(Things) { val k = Math.floorMod(seed, 2); m.thing(BUSHES[k], x + r * 0.15f, z, seed * 1.7f, -0.03f, r * BUSH[k], leaf = if (seed % 3 == 0) leafLight else leaf) }
 
-    fun house(w: Float, d: Float, floors: Int, wall: Color, wallMat: Float, roof: Color, roofMat: Float, lit: Boolean, seed: Int, timber: Boolean, pitch: Float = 0.95f, chimney: Boolean = true, doorColor: Color = OAK) {
+    fun house(w: Float, d: Float, floors: Int, wall: Color, wallMat: Float, roof: Color, roofMat: Float, lit: Boolean, seed: Int, beams: Boolean, pitch: Float = 0.95f, chimney: Boolean = true, doorColor: Color = OAK) {
+        val timber = beams && tone.timber;
         val fh = 2.75f; val y = 0.35f + floors * fh; val h = w / 2 * pitch; val shut = if (seed % 3 == 0) null else DYE[Math.floorMod(seed / 3, 4)].let { dark(it, 0.25f) }
         m.block(0f, 0f, w + 0.2f, d + 0.2f, 0f, 0.4f, dark(ASHLAR, 0.15f), Mat.STONE); m.block(0f, 0f, w, d, 0.4f, y, wall, wallMat)
         gable(w, d, y, h, roof, roofMat, wall, wallMat)
@@ -99,7 +102,7 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
         for (q in listOf(-1f, 1f)) { var z = -d / 2 - 0.3f; while (z < d / 2 + 0.35f) { m.box(minOf(q * e, q * (w / 2 - 0.1f)), low - 0.06f, z - 0.05f, maxOf(q * e, q * (w / 2 - 0.1f)), low + 0.08f, z + 0.05f, dark(OAK, 0.1f), floor = true); z += 0.75f }
             m.box(q * (e + 0.1f) - 0.06f, low - 0.03f, -d / 2 - 0.55f, q * (e + 0.1f) + 0.06f, low + 0.07f, d / 2 + 0.55f, IRON, floor = true) }
         run { var z = -d / 2 - 0.5f; var i = 0; while (z < d / 2 + 0.3f) { m.box(-0.2f, y + h + 0.16f, z, 0.2f, y + h + 0.34f + i % 2 * 0.03f, z + 0.36f, dark(roof, 0.12f + i % 3 * 0.06f), if (roofMat == Mat.TILES) Mat.PLASTER else roofMat); z += 0.38f; i++ } }
-        if (!timber) for (q in listOf(-1f, 1f)) for (v in listOf(-1f, 1f)) { var u = 0.42f; var i = 0; while (u < y - 0.3f) { val a = if (i % 2 == 0) 0.52f else 0.32f; val c = if (i % 2 == 0) 0.32f else 0.52f; m.box(minOf(q * (w / 2 + 0.05f), q * (w / 2 - a)), u, minOf(v * (d / 2 + 0.05f), v * (d / 2 - c)), maxOf(q * (w / 2 + 0.05f), q * (w / 2 - a)), u + 0.3f, maxOf(v * (d / 2 + 0.05f), v * (d / 2 - c)), dark(ASHLAR, 0.05f + (i * 7 + seed) % 4 * 0.03f), Mat.PLASTER); u += 0.33f; i++ } }
+        if (!timber && (tone.timber || floors > 1)) for (q in listOf(-1f, 1f)) for (v in listOf(-1f, 1f)) { var u = 0.42f; var i = 0; while (u < y - 0.3f) { val a = if (i % 2 == 0) 0.52f else 0.32f; val c = if (i % 2 == 0) 0.32f else 0.52f; m.box(minOf(q * (w / 2 + 0.05f), q * (w / 2 - a)), u, minOf(v * (d / 2 + 0.05f), v * (d / 2 - c)), maxOf(q * (w / 2 + 0.05f), q * (w / 2 - a)), u + 0.3f, maxOf(v * (d / 2 + 0.05f), v * (d / 2 - c)), dark(ASHLAR, 0.05f + (i * 7 + seed) % 4 * 0.03f), Mat.PLASTER); u += 0.33f; i++ } }
         if (seed % 3 == 1) { val q = if (seed % 2 == 0) 1f else -1f; for (i in 0..8) { val u = 0.2f + i * (y - 0.4f) / 9f; val k = 0.62f - i * 0.045f; val z = d / 2 - 0.35f - Mesh.hash(i * 1.9f + seed) * 0.5f; m.twigs(q * (w / 2 + 0.02f), u, z, k * 0.75f, if (i % 2 == 0) leaf else leafLight, seed + i, 20, 0.15f); if (i < 5) m.twigs(q * (w / 2 - 0.5f), u, d / 2 + 0.02f, k * 0.55f, leaf, seed + i * 3, 14, 0.14f) } }
         for (f in 0 until floors) {
             val wy = 0.35f + f * fh + 0.95f
@@ -132,12 +135,13 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
 
     val crowns = mutableListOf<FloatArray>()
     fun tree(x: Float, z: Float, s: Float, seed: Int, pine: Boolean, crown: Color? = null, y: Float = 0f, fine: Boolean = true) = m.at(x, z, seed * 0.7f, y) {
+        if (tone.scrap) { at(0f, 0f, 0f, 0f, s) { deadwood(seed) }; return@at }
         if (kotlin.math.hypot(x, z) < 40f) crowns += floatArrayOf(x, z, s)
         val c = crown ?: if (seed % 3 == 0) leafLight else leaf
-        if (fine) { val k = if (pine) 4 + seed.mod(2) else if (s > 1.9f) 3 else seed.mod(3); with(Things) { m.thing(TREES[k], sx = s * TREE[k], wood = OAK, leaf = if (pine) dark(leaf, 0.12f) else c) } }
+        if (fine) { val k = if (pine) 4 + seed.mod(2) else if (s > 1.9f) 3 else seed.mod(3); with(Things) { m.thing(TREES[k], sx = s * TREE[k], wood = BARK, leaf = if (pine) dark(leaf, 0.12f) else c) } }
         // Far away a few balls and cones are enough.
-        else if (pine) { round(0f, 0f, 0f, 0.2f * s, 1.6f * s, 0.14f * s, 6, OAK, Mat.PLANKS); for (i in 0..3) round(0f, 0f, (1.0f + i * 1.05f) * s, (1.65f - i * 0.36f) * s, (2.75f + i * 1.05f) * s, 0.05f * s, 8, if (i % 2 == 0) dark(leaf, 0.22f) else dark(leaf, 0.1f), Mat.LEAF, cap = false) }
-        else { round(0f, 0f, 0f, 0.34f * s, 0.22f * s, 0.22f * s, 9, OAK, Mat.PLANKS, cap = false); round(0f, 0f, 0.22f * s, 0.22f * s, 0.9f * s, 0.16f * s, 9, OAK, Mat.PLANKS, cap = false); round(0f, 0f, 0.9f * s, 0.16f * s, 2.6f * s, 0.11f * s, 8, OAK, Mat.PLANKS)
+        else if (pine) { round(0f, 0f, 0f, 0.2f * s, 1.6f * s, 0.14f * s, 6, BARK, Mat.PLANKS); for (i in 0..3) round(0f, 0f, (1.0f + i * 1.05f) * s, (1.65f - i * 0.36f) * s, (2.75f + i * 1.05f) * s, 0.05f * s, 8, if (i % 2 == 0) dark(leaf, 0.22f) else dark(leaf, 0.1f), Mat.LEAF, cap = false) }
+        else { round(0f, 0f, 0f, 0.34f * s, 0.22f * s, 0.22f * s, 9, BARK, Mat.PLANKS, cap = false); round(0f, 0f, 0.22f * s, 0.22f * s, 0.9f * s, 0.16f * s, 9, BARK, Mat.PLANKS, cap = false); round(0f, 0f, 0.9f * s, 0.16f * s, 2.6f * s, 0.11f * s, 8, BARK, Mat.PLANKS)
             for ((k, q) in listOf(floatArrayOf(0f, 3.3f, 0f, 1.45f), floatArrayOf(0.95f, 2.8f, 0.35f, 0.95f), floatArrayOf(-0.85f, 2.95f, -0.4f, 1.02f), floatArrayOf(0.1f, 4.3f, -0.15f, 0.95f)).withIndex()) { if (k == 1 + seed % 2) continue; val cc = if (k == 3) pale(c, 0.08f) else if (k == 0) c else dark(c, 0.06f)
                 lump(q[0] * s, q[1] * s, q[2] * s, q[3] * s, cc, Mat.LEAF, seed + k) } }
     }
@@ -159,7 +163,9 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
     }
 
     fun build(look: Look, seed: Int, lit: Boolean) {
-        val s = sizeOf(look); val w = s[0]; val d = s[1]; val roof = TILE[Math.floorMod(seed, TILE.size)]
+        val s = sizeOf(look); val w = s[0]; val d = s[1]; val roof = TILE[Math.floorMod(seed, TILE.size)]; val LIME = tone.walls[Math.floorMod(seed / 2, tone.walls.size)]
+        if (tone.modern && look in FLATS) { flats(w, d, s[2], LIME, lit, seed); return }
+        if (tone.scrap) { if (look == Look.SPIRE || look == Look.TOWER) { waterTower(); return }; if (look in FLATS || look == Look.TOWNHALL) { shack(w, d, s[2], lit, seed); return } }
         when (look) {
             Look.COTTAGE -> { house(w, d, 1, LIME, Mat.PLASTER, roof, Mat.TILES, lit, seed, true, 1.05f, doorColor = dark(DYE[seed and 3], 0.3f)); bush(w / 2 - 0.4f, d / 2 + 0.6f, 0.6f, seed) }
             Look.STONE -> { house(w, d, 2, pale(ASHLAR, 0.2f), if (seed % 2 == 0) Mat.PLASTER else Mat.STONE, roof, Mat.TILES, lit, seed, seed % 3 == 0, 0.95f); bush(-w / 2 + 0.2f, d / 2 + 0.6f, 0.55f, seed) }
@@ -198,10 +204,10 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
             }
             Look.BARN -> { house(w, d, 1, BOARD, Mat.PLANKS, TILE[5], Mat.TILES, lit, seed, true, 0.85f); slab(0, w, d, 0.6f, 0f, 3.8f, 2.7f, 0.16f, dark(BOARD, 0.25f), Mat.PLANKS); m.round(w / 2 + 1.1f, d / 2 - 0.6f, 0f, 0.8f, 1.1f, 0.8f, 14, Color(0xFFD4B25A), Mat.THATCH); crate(-w / 2 - 0.8f, d / 2 - 0.7f, 1f, 0.3f); for (i in 0..3) m.round(-w / 2 - 0.7f, -1.5f + i * 0.34f, 0f, 0.17f, 0.9f, 0.17f, 7, OAK) }
             Look.TREEHOUSE -> {
-                m.round(0f, 0f, 0f, 1.5f, 0.9f, 0.95f, 10, OAK, Mat.PLANKS, cap = false); m.round(0f, 0f, 0.9f, 0.95f, 5.6f, 0.7f, 10, OAK, Mat.PLANKS); m.at(0f, 0f) { door(0, 2f, 1.9f, 0f, 0.9f, 1.5f, dark(OAK, 0.3f), false) }
+                m.round(0f, 0f, 0f, 1.5f, 0.9f, 0.95f, 10, BARK, Mat.PLANKS, cap = false); m.round(0f, 0f, 0.9f, 0.95f, 5.6f, 0.7f, 10, BARK, Mat.PLANKS); m.at(0f, 0f) { door(0, 2f, 1.9f, 0f, 0.9f, 1.5f, dark(BARK, 0.3f), false) }
                 m.round(0f, 0f, 4.7f, 2.6f, 4.9f, 2.6f, 12, BOARD, Mat.PLANKS); m.round(0f, 0f, 4.6f, 1f, 4.7f, 2.6f, 12, dark(BOARD, 0.3f), cap = false); m.at(0f, 0.3f, y = 4.9f) { block(0f, 0f, 3f, 2.8f, 0f, 2.1f, LIME, Mat.PLASTER); window(0, 3f, 2.8f, 0.6f, 0.6f, true, seed, ww = 0.8f, wh = 0.9f); window(2, 3f, 2.8f, 0f, 0.6f, true, seed, ww = 0.8f, wh = 0.9f); slab(0, 3f, 2.8f, -1f, 0f, -0.3f, 1.5f, 0.08f, Color(0xFF7A4B8B), Mat.PLANKS); round(0f, 0f, 2.1f, 2.5f, 4.3f, 0.05f, 6, Color(0xFF7A4B8B), Mat.TILES, cap = false) }
                 for (i in 0..7) { val a = i * 0.785f + 0.3f; m.lump(sin(a) * 2.7f, 6.9f + (i % 3) * 0.7f, cos(a) * 2.5f - 1f, 1.35f, if (i % 2 == 0) leaf else leafLight, Mat.LEAF, seed + i) }; m.lump(0f, 9.3f, -1.2f, 2f, leaf, Mat.LEAF, seed + 20)
-                for (i in 0..8) m.box(1.0f, 0.4f + i * 0.5f, 1.15f, 1.6f, 0.47f + i * 0.5f, 1.23f, BOARD, floor = true); for (x in listOf(1.0f, 1.6f)) m.box(x - 0.04f, 0f, 1.14f, x + 0.04f, 4.9f, 1.24f, OAK)
+                for (i in 0..8) m.box(1.0f, 0.4f + i * 0.5f, 1.15f, 1.6f, 0.47f + i * 0.5f, 1.23f, BOARD, floor = true); for (x in listOf(1.0f, 1.6f)) m.box(x - 0.04f, 0f, 1.14f, x + 0.04f, 4.9f, 1.24f, BARK)
             }
             Look.LOOKOUT -> { for (a in listOf(-1f, 1f)) for (b in listOf(-1f, 1f)) m.quad(p3(a * 1.9f - 0.13f, 0f, b * 1.9f), p3(a * 1.9f + 0.13f, 0f, b * 1.9f), p3(a * 1.3f + 0.13f, 8f, b * 1.3f), p3(a * 1.3f - 0.13f, 8f, b * 1.3f), OAK).also { m.block(a * 1.6f, b * 1.6f, 0.28f, 0.28f, 0f, 8f, OAK) }; m.block(0f, 0f, 4f, 4f, 8f, 8.25f, BOARD, Mat.PLANKS, floor = true); for (a in 0..3) m.at(0f, 0f, a * 1.5708f) { box(-2f, 9.1f, 1.9f, 2f, 9.2f, 2f, OAK, floor = true); for (i in 0..4) block(-1.9f + i * 0.95f, 1.95f, 0.09f, 0.09f, 8.25f, 9.1f, OAK); quad(p3(-1.6f, 1f, 1.6f), p3(-1.4f, 1f, 1.6f), p3(1.6f, 6f, 1.6f), p3(1.4f, 6f, 1.6f), OAK) }; m.block(0f, 0f, 2.6f, 2.6f, 8.25f, 10.4f, BOARD, Mat.PLANKS); m.round(0f, 0f, 10.3f, 2.9f, 12.3f, 0.05f, 4, roof, Mat.TILES, cap = false, from = 0.785f, to = Mesh.TAU + 0.785f); for (i in 0..15) m.box(-0.35f, 0.3f + i * 0.5f, 1.86f, 0.35f, 0.36f + i * 0.5f, 1.94f, BOARD, floor = true); m.at(0f, 0f, y = 8.25f) { window(0, 2.6f, 2.6f, 0f, 0.7f, lit, seed) } }
             Look.DOME -> { m.round(0f, 0f, 0f, 3.6f, 5f, 3.4f, 20, ASHLAR, Mat.STONE); m.round(0f, 0f, 5f, 3.7f, 5.4f, 3.7f, 20, pale(ASHLAR)); m.ball(0f, 5.4f, 0f, 3.4f, 3.4f, 3.4f, Color(0xFF7C95A3), n = 20, low = 0.5f); m.at(0f, 0f) { door(0, 7f, 6.9f, 0f, 1.4f, 2.4f, OAK); for (a in listOf(1.2f, -1.2f, 2.5f)) at(0f, 0f, a) { window(0, 7f, 6.8f, 0f, 2f, lit, seed) } }; m.block(0f, 0.9f, 0.9f, 3.4f, 6.4f, 8.75f, dark(IRON), 0f); m.quad(p3(-0.2f, 7.5f, 1f), p3(0.2f, 7.5f, 1f), p3(0.2f, 10f, 4.4f), p3(-0.2f, 10f, 4.4f), GILT); m.quad(p3(-0.2f, 8f, 0.8f), p3(-0.2f, 10.5f, 4.2f), p3(0.2f, 10.5f, 4.2f), p3(0.2f, 8f, 0.8f), GILT); m.quad(p3(0.2f, 7.5f, 1f), p3(0.2f, 8f, 0.8f), p3(0.2f, 10.5f, 4.2f), p3(0.2f, 10f, 4.4f), dark(GILT)); m.quad(p3(-0.2f, 8f, 0.8f), p3(-0.2f, 7.5f, 1f), p3(-0.2f, 10f, 4.4f), p3(-0.2f, 10.5f, 4.2f), dark(GILT)) }

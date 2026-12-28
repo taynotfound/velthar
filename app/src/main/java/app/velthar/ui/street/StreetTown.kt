@@ -129,7 +129,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         var ox = 0f; var oz = 0f; var oyaw = 0f
         val b = Builder(m, { kind, x, y, z, size, color ->
             val c = cos(oyaw); val s = sin(oyaw); spriteMesh.halo(kind, ox + c * x + s * z, y, oz - s * x + c * z, size, color, rnd.nextFloat())
-        }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight)
+        }, { land.glow[Math.floorMod(it, land.glow.size)] }, land.leaf, land.leafLight, Tone.of(world))
         fun put(x: Float, z: Float, yaw: Float, block: Builder.() -> Unit) { ox = x; oz = z; oyaw = yaw; m.at(x, z, yaw) { b.block() } }
         val rect = walls?.let { Rect(metres(Offset(it.left, it.top)), metres(Offset(it.right, it.bottom))) }
 

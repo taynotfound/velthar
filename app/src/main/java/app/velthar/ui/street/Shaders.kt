@@ -288,7 +288,7 @@ void main() {
  
   if (drawn && m != 10) {                                         // painted: light, shade and nothing between
     float bump = m == 9 || m == 16 ? (noise(metre * 4.0) - 0.5) * 0.7 : 0.0; float on = pixel ? clamp(floor((raw + bump * 0.6) * sh * 2.4 + 0.45 + by * 0.04) / 2.0, 0.0, 1.0) : smoothstep(0.12, 0.17, (raw + bump) * sh); on = mix(on, 0.42, 0.75 * clamp(max(uSky.y, uSky.z * 0.75) * 1.2, 0.0, 1.0)); if (m >= 20 && !pixel) {                                       // the edge of the shade follows the hand, and is hatched
-      float edge = raw * sh + (noise(vLoc.xy * 26.0 + vLoc.z * 9.0) - 0.5) * 0.13; on = smoothstep(0.03, 0.06, edge); float fine = smoothstep(9.0, 4.0, dist);
+      float bend = fwidth(raw) / max(length(fwidth(vLoc)), 1e-5), edge = raw * sh + (noise(vLoc.xy * 12.0 + vLoc.z * 5.0) - 0.5) * min(bend * 0.04, 0.13); on = smoothstep(0.03, 0.06, edge); float fine = smoothstep(9.0, 4.0, dist);   // it wavers, but never falls apart into dots
       float hatch = smoothstep(0.30, 0.20, abs(fract((vLoc.x * 0.8 + vLoc.z * 0.5 + vLoc.y) * 62.0 + noise(vLoc.xy * 20.0) * 0.8) - 0.5)); on *= 1.0 - 0.55 * hatch * fine * smoothstep(0.26, 0.12, edge) * step(vUv.x, 15.5);
     }
     vec3 cool = mix(uBounce, uAmbient, pixel ? 0.65 + 0.35 * floor(g.y * 1.5 + 0.5) / 1.5 : 0.75); light = uSunCol * on * 0.72 + cool * low * mix(pixel ? vec3(0.92, 0.94, 1.16) : vec3(0.98, 0.94, 1.12), vec3(1.0), on) * 1.2; if (anime) light = mix(light, vec3(dot(light, vec3(0.3, 0.59, 0.11))), on * 0.45); if (anime) light += uSunCol * 0.22 * smoothstep(0.72, 0.78, 1.0 - nv) * (m >= 20 ? 1.0 : 0.0) * (0.35 + 0.65 * on); ndl = on; }

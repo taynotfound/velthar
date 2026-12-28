@@ -548,11 +548,7 @@ FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der F
 Am Ende immer <affection>N</affection> (-5..5): wie die letzte Nachricht des Spielers die Zuneigung ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, erwiderte Verletzlichkeit); Nur Respektlosigkeit gegenüber Werten, Wunde oder Grenzen kostet, harmlose Fragen nie.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
 $ENCHANT_RULES
-${app.velthar.game.Paths.lived(profile.stories).filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->
-    "GEMEINSAME ABENTEUER (${c.name} war dabei und erinnert sich; darauf natürlich Bezug nehmen, nichts dazuerfinden): " + st.joinToString(" | ") { "${it.title}" + (it.state.location.takeIf { l -> l.isNotBlank() }?.let { l -> " – zuletzt in $l" } ?: "") +
-        (it.summary.takeIf { s -> s.isNotBlank() }?.let { s -> ": " + s.take(300) } ?: "") +
-        (it.messages.lastOrNull { m -> m.role == "assistant" }?.text?.replace("\n", " ")?.takeLast(220)?.let { l -> " – Zuletzt: …$l" } ?: "") }
-} ?: ""}
+${app.velthar.game.Returns.shared(c, profile)}
 ${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natürlich aufgreifen, nicht aufzählen): " + c.playerFacts.takeLast(25).joinToString(" | ") else ""}
 FAKTEN: Erzählt der Spieler etwas Persönliches über SICH, das sich zu merken lohnt (Vorlieben, Menschen, Haustiere, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz</fact> an – nur, was er wirklich gesagt hat, keine Handlungen aus der Szene, keine Deutungen ("ist emotional"), mit seinem Namen oder "Spieler", nie er/sie/sein (höchstens zwei, nichts schon Bekanntes).
 IDEEN: Hänge immer <ideas>…|…|…</ideas> an: drei kurze, klar verschiedene Sätze, die der SPIELER als Nächstes zu ${c.name} sagen oder tun könnte – aus SEINER Sicht ("ich" = der Spieler, "du" = ${c.name}), nie Sätze von ${c.name} selbst (je max. 7 Wörter; z. B. eine warme, eine freche, eine neugierige oder eine *Handlung*). Nur Vorschläge – der Spieler entscheidet. Nach einem Nein von ${c.name} legt keine Idee nach.

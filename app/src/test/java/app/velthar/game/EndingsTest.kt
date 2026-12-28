@@ -14,4 +14,11 @@ class EndingsTest {
     @Test fun theSequelKeepsWhatWasThere() { val n = Endings.sequel(s.copy(ending = Ending("Stille", "Alles ruht.", "Gänsefreund", "Eine Gans fehlt."))); assertEquals("Die Brücke II", n.title); assertEquals("Die Brücke III", Endings.nextTitle(n.title)); assertEquals(33, n.state.gold); assertEquals(1, n.state.act); assertEquals("", n.state.conflict); assertEquals("Eine Gans fehlt.", n.hook); assertTrue("Gänsefreund" in n.summary); assertTrue(n.messages.isEmpty()) }
     @Test fun aBynameGuessesNothing() { for ((a, b) in listOf("Der Mann, der den Ring nahm" to "Wer den Ring nahm", "Der Mann mit dem Messingring" to "Die Gestalt mit dem Messingring", "The man who lied" to "Who lied", "Schatten vom Turm" to "Schatten vom Turm")) org.junit.Assert.assertEquals(b, Endings.unguessed(a, "")); org.junit.Assert.assertEquals("Der Mann, der log", Endings.unguessed("Der Mann, der log", "m")) }
     @Test fun aBrokenPageIsStillRead() { val long = "Die Glocken schweigen. ".repeat(8); val t = Endings.read("{\"title\":\"Stille\",\"epilogue\":\"${long}Sie sagt \"nein\" und geht.\",\"epithet\":\"Glockenschreck\",\"memories\":{\"A\":\"x")!!; org.junit.Assert.assertEquals("Stille", t.title); org.junit.Assert.assertTrue(t.text.endsWith("und geht.")); org.junit.Assert.assertEquals("Glockenschreck", t.epithet) }
+
+    /** The last page once put a carving back into the pack that had been thrown away pages before. */
+    @Test fun theLastPageKnowsWhatIsStillInThePack() {
+        val s = app.velthar.data.Story(id = "x", title = "Spur", state = app.velthar.data.GameState(inventory = listOf("Langbogen", "Glocke")))
+        assertTrue("DER SPIELER TRÄGT BEI SICH: Langbogen, Glocke\n" in Endings.asked(s))
+        assertTrue("TRÄGT BEI SICH: nichts\n" in Endings.asked(s.copy(state = app.velthar.data.GameState())))
+    }
 }

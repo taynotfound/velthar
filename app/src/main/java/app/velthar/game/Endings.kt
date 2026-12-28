@@ -25,10 +25,10 @@ epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 ode
 epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …"). Er muss aus einer Tat genau dieses Abenteuers kommen und darf für kein anderes passen.
 memories: jeden der Namen oben ausfüllen, je genau ein Satz, höchstens 25 Wörter, was er oder sie von diesem Abenteuer mit dem Spieler behält (der Spieler heißt darin "der Spieler" oder beim Namen, nie "der Mann" oder "die Frau").
 next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb.
-REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}
+REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In der Hand oder im Gepäck hat der Spieler nur, was unter DER SPIELER TRÄGT BEI SICH steht; was dort fehlt, ist fort. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}
 """.trim()
 
-    fun asked(s: Story): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nFIGUREN: " +
+    fun asked(s: Story): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nDER SPIELER TRÄGT BEI SICH: ${s.state.inventory.joinToString().ifBlank { "nichts" }}\nFIGUREN: " +
         s.state.npcs.entries.toList().takeLast(8).joinToString(" | ") { "${it.key}: ${it.value}" } + "" + Echoes.all(s).takeLast(4).let { l -> if (l.isEmpty()) "" else "\nTATEN MIT FOLGEN: " + l.joinToString(" | ") { (_, e) -> "${e.did} → ${e.back}" } } + "\nBISHER: ${s.summary}\nZULETZT:\n" +
         s.messages.filter { it.role != "image" && !it.text.startsWith("(") }.takeLast(14).joinToString("\n") { (if (it.role == "user") "Spieler: " else "Erzähler: ") + it.text.take(700) }
 

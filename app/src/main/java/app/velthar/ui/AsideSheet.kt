@@ -30,11 +30,12 @@ import androidx.compose.material.icons.filled.Theaters
 internal fun AsideSheet(vm: AppViewModel, s: Story, first: String, onFilm: (Aside) -> Unit = {}, onDismiss: () -> Unit) =
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { AsideTalk(vm, s, first, Modifier.imePadding(), onFilm) }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AsideTalk(vm: AppViewModel, s: Story, first: String, modifier: Modifier = Modifier, onFilm: (Aside) -> Unit = {}) {
     val mates = Asides.mates(s, vm.profile); var who by remember { mutableStateOf(first.ifEmpty { s.asides.lastOrNull { it.lines.isEmpty() && !it.eyes }?.who.orEmpty() }) }
     val talkers = Eavesdrop.talkers(s, vm.profile); val listen = talkers.size >= 2 && s.learn.isBlank()
-    @Composable fun Whom() { if (mates.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+    @Composable fun Whom() { if (mates.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
         mates.forEach { m -> FilterChip(who != EARS && m.id == (mates.firstOrNull { it.id == who } ?: mates.first()).id, { who = m.id }, { Text(shortName(m)) }, leadingIcon = { CharacterAvatar(m, 24.dp) }, modifier = Modifier.heightIn(min = 48.dp)) }
         if (listen) FilterChip(who == EARS, { who = EARS }, { Text(tr("Lauschen", "Listen in")) }, leadingIcon = { Icon(Icons.Default.Hearing, null, Modifier.size(20.dp)) }, modifier = Modifier.heightIn(min = 48.dp)) } }
     if (who == EARS && listen) { Column(modifier.fillMaxWidth().padding(horizontal = Gap.page).padding(bottom = Gap.l), verticalArrangement = Arrangement.spacedBy(Gap.m)) { Listening(vm, s, onFilm) { Whom() } }; return }
@@ -67,7 +68,7 @@ internal const val EARS = "+ears"
 
 /** Two of them talk, and you stand where they do not look. */
 @Composable
-private fun Listening(vm: AppViewModel, s: Story, onFilm: (Aside) -> Unit, whom: @Composable () -> Unit) { val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
+private fun ColumnScope.Listening(vm: AppViewModel, s: Story, onFilm: (Aside) -> Unit, whom: @Composable () -> Unit) { val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
     val heard = Eavesdrop.here(s); val busy = vm.isWaiting(Eavesdrop.key(s.id)); val two = remember(s.asides.size, s.companionIds) { heard?.lines?.map { it.who }?.distinct()?.mapNotNull(vm::character) ?: Eavesdrop.pair(s, vm.profile)?.toList().orEmpty() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         two.forEachIndexed { i, c -> Box(Modifier.offset(x = (-14 * i).dp)) { CharacterAvatar(c, 56.dp) } }
@@ -75,7 +76,7 @@ private fun Listening(vm: AppViewModel, s: Story, onFilm: (Aside) -> Unit, whom:
             Text(if (heard == null) tr("Sie stecken die Köpfe zusammen und glauben, du hörst nichts.", "They put their heads together and think you can't hear.") else if (heard.noticed) tr("Sie haben dich bemerkt.", "They noticed you.") else tr("Sie ahnen nicht, dass du es weißt.", "They have no idea that you know."), style = type.bodyMedium, color = cs.onSurfaceVariant) }
     }
     whom()
-    if (heard != null) Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Gap.m)) { HeardLines(vm, heard) }
+    if (heard != null) Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Gap.m)) { HeardLines(vm, heard) }
     if (heard != null && heardSet(s, heard) != null) Button({ onFilm(heard) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Default.Theaters, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Als Film ansehen", "Watch as a film")) }
     if (heard != null) FilledTonalButton({ if (app.velthar.ai.Speech.speaking) vm.stopSpeaking() else vm.listen(vm.linesOf(heard)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(if (app.velthar.ai.Speech.speaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(if (app.velthar.ai.Speech.speaking) tr("Vorlesen beenden", "Stop reading") else tr("Mit ihren Stimmen hören", "Hear it in their voices")) }
     else Button({ vm.eavesdrop(s.id) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !busy && Eavesdrop.may(s, vm.profile)) { Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(if (busy) tr("Du hältst den Atem an …", "You hold your breath …") else tr("Lauschen · 1 Nachricht", "Listen in · 1 message")) }

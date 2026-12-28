@@ -132,6 +132,9 @@ internal fun presentIn(told: String, npcs: Collection<String>, others: List<Stri
 internal fun meetingPlace(c: Character, now: Long = System.currentTimeMillis()): Room? =
     if (!app.velthar.game.Life.inScene(c, now) || c.scene.startsWith(app.velthar.game.Life.STORY_SCENE) || app.velthar.game.Partner.walking(c.scene)) null else roomFor(c.scene)
 
+/** What the way in takes of the line it stands in; it grows with the letters. */
+@Composable
+internal fun besideButton() = 48.dp + 104.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
 @Composable
 internal fun StepInButton(go: () -> Unit, modifier: Modifier, label: String = tr("Hineingehen", "Step inside")) = FilledTonalButton(go, modifier.padding(Gap.xs).height(40.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(label) }
 
@@ -141,7 +144,7 @@ internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: Str
     val figures = listOf(Figure("me", myName, "", Figure.Kind.ME, character = me), Figure(c.id, shortName(c), "", Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET))
     val world = remember(c.id, c.homeWorld) { app.velthar.game.Life.mapOf(c).id }
     Crossfade(room to c.scene, label = "meeting") { (r, where) -> RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, weather = weatherFor(where), names = false, onFigure = onFigure) }
-    Text(c.scene.replaceFirstChar { it.uppercase() }, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.66f), Color.Transparent)), MaterialTheme.shapes.large).padding(start = Gap.m, end = if (onEnter != null) 152.dp else Gap.m, top = Gap.s, bottom = Gap.s),
+    Text(c.scene.replaceFirstChar { it.uppercase() }, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.66f), Color.Transparent)), MaterialTheme.shapes.large).padding(start = Gap.m, end = if (onEnter != null) besideButton() else Gap.m, top = Gap.s, bottom = Gap.s),
         style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (onEnter != null) StepInButton(onEnter, Modifier.align(Alignment.TopEnd))
 }
@@ -160,7 +163,7 @@ fun SceneBanner(state: GameState, world: String, me: Character?, myName: String,
             RoomScene(r, figures, Modifier.fillMaxSize(), seed = Math.floorMod(where.hashCode(), 10_000), world = world, night = nightFor(state.time), weather = weatherFor(state.weather), names = false, onFigure = onFigure)
         }
         if (dream) DreamVeil(Modifier.matchParentSize().clip(MaterialTheme.shapes.large))
-        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.5f), Color.Transparent)), MaterialTheme.shapes.large).padding(start = Gap.m, end = if (onEnter != null) 152.dp else Gap.m).padding(top = Gap.s, bottom = Gap.l)) {
+        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(1.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.5f), Color.Transparent)), MaterialTheme.shapes.large).padding(start = Gap.m, end = if (onEnter != null) besideButton() else Gap.m).padding(top = Gap.s, bottom = Gap.l)) {
             Text(state.location, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
             listOf(state.time, state.weather).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }

@@ -93,6 +93,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton({ newFire = true }, shapes = ButtonDefaults.shapes()) { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) }
                 FilledTonalButton({ go(Screen.Games()) }, shapes = ButtonDefaults.shapes()) { Text(tr("🎲 Spielen", "🎲 Play")) }
+                FilledTonalButton({ go(Screen.AskAll) }, shapes = ButtonDefaults.shapes()) { Text(tr("🙋 Rundfrage", "🙋 Ask around")) }
                 vm.profile.groups.forEach { g ->
                     AssistChip({ go(Screen.Group(g.id)) }, label = { Text((if (g.auto) "💬 " else "🔥 ") + g.title, maxLines = 1) })
                 }

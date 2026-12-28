@@ -1,0 +1,48 @@
+package app.velthar.ui.street
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** Dogs, wolves and foxes by Quaternius (CC0), all others by Polyfork (CC BY 4.0, changed); tools/figures/animals.py makes the file. No Android in here. */
+internal object Animals {
+    /** [fur] and [light] as they were painted, [tall] up to the ears in metres. */
+    enum class Kind(val fur: Color, val light: Color, val tall: Float, words: String, val flies: Boolean = false) {
+        DOG(Color(0xFFC08A4E), Color(0xFFE9D9C2), 0.78f, "hund\\b|dackel|welpe|pudel|terrier|\\bdogs?\\b|puppy|\\bhound"), HUSKY(Color(0xFF55565C), Color(0xFFD8D6D2), 0.92f, "husky|höllenhund|hellhound|schlittenhund|schäferhund"),
+        WOLF(Color(0xFF7C7A74), Color(0xFFD3D0C8), 1f, "\\w*wolf|\\w*wölf|\\bwolv"), FOX(Color(0xFFD0703A), Color(0xFFECE0D2), 0.68f, "fuchs|füchs|\\bfox|marder|marten\\b|wiesel|weasel|frettchen|ferret"),
+        CAT(Color(0xFF917861), Color(0xFFD5D1C6), 0.46f, "katze|kater\\b|kätzchen|\\bcats?\\b|kitten|luchs|lynx|panther"), RAVEN(Color(0xFF393C4E), Color(0xFF393C4E), 0.42f, "rabe\\b|raben|\\bravens?\\b|krähe|\\bcrows?\\b|dohle|jackdaw", true),
+        OWL(Color(0xFF8A6B4C), Color(0xFFE8DDCB), 0.45f, "eule|kauz|\\buhu|\\bowl", true), PARROT(Color(0xFF3FA03A), Color(0xFFE8C83C), 0.46f, "papagei|parrot|sittich|parakeet|macaw", true),
+        GOAT(Color(0xFFE5D5AE), Color(0xFF75573A), 0.95f, "ziege|\\bgoat|ziegenbock"), FROG(Color(0xFF6D8F3A), Color(0xFFCFC4A0), 0.26f, "frosch|frösch|kröte|\\bfrog|\\btoad|\\bunke"), RABBIT(Color(0xFF998C7D), Color(0xFFE5E1D8), 0.42f, "\\bhase\\b|häschen|kaninchen|rabbit|bunny|\\bhare\\b"),
+        RAT(Color(0xFF2E3134), Color(0xFF2E3134), 0.24f, "ratte\\b|\\brats?\\b|\\w*maus\\b|\\bmouse\\b"), BEAR(Color(0xFF26221F), Color(0xFF26221F), 1.25f, "\\bbär(in|chen)?\\b|braunbär|eisbär|\\bbear\\b"), DRAGON(Color(0xFF9F3D41), Color(0xFFC6773D), 1f, "drache|\\bdragon\\b|wyvern");
+        internal val said = Regex(words, RegexOption.IGNORE_CASE)
+        /** What is lighter under a coat of another colour. */
+        fun under(coat: Color) = if (coat == fur) light else lerp(coat, Color.White, if (coat.red + coat.green + coat.blue < 0.7f) 0.3f else 0.6f) }
+    private class Clip(val end: Float, val frames: Int, val bones: ShortArray)
+    private class Beast(val count: Int, val pos: ShortArray, val nor: ByteArray, val col: ByteArray, val dye: ByteArray, val bones: ByteArray, val weights: ByteArray, val index: ShortArray, val used: Int, val clips: List<Clip>)
+    private val all: Map<String, Beast> by lazy { val b = ByteBuffer.wrap(Animals::class.java.getResourceAsStream("/animals.bin")!!.use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
+        fun bytes(n: Int) = ByteArray(n).also { b.get(it) }
+        fun text() = bytes(b.get().toInt()).decodeToString()
+        fun shorts(n: Int) = ShortArray(n).also { b.asShortBuffer().get(it); b.position(b.position() + n * 2) }
+        check(bytes(4).decodeToString() == "ANI1")
+        List(b.get().toInt()) { val name = text(); val n = b.short.toInt() and 0xFFFF; val i = b.int; val pos = shorts(n * 3); val nor = bytes(n * 3); val col = bytes(n * 3); val dye = bytes(n); val at = bytes(n * 3); val w = bytes(n * 2); val index = shorts(i); val clips = b.get().toInt(); val used = b.get().toInt()
+            name to Beast(n, pos, nor, col, dye, at, w, index, used, List(clips) { text(); val end = b.float; val f = b.short.toInt(); Clip(end, f, shorts(f * used * 12)) }) }.toMap() }
+    private fun of(k: Kind) = all.getValue(k.name.lowercase())
+
+    fun mesh(k: Kind): FloatArray { val p = of(k); val s = Mesh.STRIDE; val out = FloatArray(p.count * s); var o = 0
+        for (i in 0 until p.count) { val m = p.dye[i].toInt()
+            for (a in 0..2) { out[o + a] = p.pos[i * 3 + a] / 8192f; out[o + 3 + a] = p.nor[i * 3 + a] / 127f; out[o + 6 + a] = if (m > 0) DYED[a] else (p.col[i * 3 + a].toInt() and 0xFF) / 255f }
+            out[o + 9] = p.bones[i * 3] + 32f * p.bones[i * 3 + 1] + 1024f * p.bones[i * 3 + 2]; out[o + 10] = (p.weights[i * 2].toInt() and 0xFF) + 256f * (p.weights[i * 2 + 1].toInt() and 0xFF); out[o + 11] = if (m == 1) Mat.CLOTH else if (m == 2) Mat.SKIN else Mat.PAINTED; o += s }
+        return out }
+    fun index(k: Kind) = of(k).index
+    private val DYED = floatArrayOf(0.922f, 0.867f, 0.753f)
+
+    /** The bones for one moment: they breathe and look about, walk, and gallop when [stride] is long. */
+    fun bones(k: Kind, time: Float, phase: Float, stride: Float): FloatArray { val p = of(k); val out = FloatArray(Figures.BONES * 12)
+        fun mix(c: Clip, t: Float, by: Float) { if (by <= 0.001f) return; val f = ((t % 1f) + 1f) % 1f * (c.frames - 1); val i = f.toInt().coerceIn(0, c.frames - 2); val u = f - i; val n = p.used * 12; for (q in 0 until n) { val v = (c.bones[i * n + q] * (1 - u) + c.bones[(i + 1) * n + q] * u) / 4096f; out[q] += (v - out[q]) * by } }
+        fun ease(a: Float, b: Float) = ((stride - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+        mix(p.clips[0], time / p.clips[0].end, 1f); mix(p.clips[1], phase * 0.32f, ease(0f, 0.2f)); mix(p.clips[2], if (k.flies) time / p.clips[2].end else phase * 0.17f, ease(0.55f, 0.9f)); return out }
+
+    /** The first animal the words name; null when there is no model of it. A hell hound is a hound, too: the longer name wins. */
+    fun named(words: String): Kind? = Kind.entries.mapNotNull { k -> k.said.find(words)?.let { k to it.range } }.minWithOrNull(compareBy({ it.second.first }, { -it.second.last }))?.first
+}

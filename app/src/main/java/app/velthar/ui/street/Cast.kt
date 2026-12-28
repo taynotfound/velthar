@@ -9,11 +9,11 @@ import androidx.compose.ui.graphics.lerp
  */
 internal object Cast {
     /** The meshes of one person: numbers of [Figures] parts, then [WORN]. */
-    private val EARS = Figures.COUNT; val MOUTH = EARS + Extra.entries.size; val BODICE = MOUTH + 1; val SKIRT = MOUTH + 2; val COUNT = MOUTH + 3
+    private val EARS = Figures.COUNT; val MOUTH = EARS + Extra.entries.size; val BODICE = MOUTH + 1; val SKIRT = MOUTH + 2; val ANIMAL = MOUTH + 3; val COUNT = ANIMAL + Animals.Kind.entries.size
     private val cache = HashMap<String, IntArray>()
-    fun mesh(i: Int): FloatArray = if (i == MOUTH) Figures.mouth else if (i == BODICE) Figures.mesh(Figures.part("mage:body")) else if (i == SKIRT) Gown.mesh else if (i >= EARS) worn(Extra.entries[i - EARS]) else Figures.mesh(i)
+    fun mesh(i: Int): FloatArray = if (i >= ANIMAL) Animals.mesh(Animals.Kind.entries[i - ANIMAL]) else if (i == MOUTH) Figures.mouth else if (i == BODICE) Figures.mesh(Figures.part("mage:body")) else if (i == SKIRT) Gown.mesh else if (i >= EARS) worn(Extra.entries[i - EARS]) else Figures.mesh(i)
     /** Null for a mesh whose corners are already in order. */
-    fun index(i: Int): ShortArray? = if (i < Figures.COUNT) Figures.index(i) else if (i == BODICE) Gown.bodice else null
+    fun index(i: Int): ShortArray? = if (i < Figures.COUNT) Figures.index(i) else if (i == BODICE) Gown.bodice else if (i >= ANIMAL) Animals.index(Animals.Kind.entries[i - ANIMAL]) else null
 
     fun of(folk: Folk, extras: List<Extra>, female: Boolean, h: Int): IntArray = synchronized(cache) { cache.getOrPut("$folk $extras $female ${h % 60}") { parts(folk, extras, female, h).toIntArray() } }
     private fun parts(folk: Folk, extras: List<Extra>, female: Boolean, h: Int): List<Int> {

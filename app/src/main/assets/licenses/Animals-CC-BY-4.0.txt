@@ -1,0 +1,18 @@
+Animals in the 3D world
+
+Dog, husky, wolf and fox by Quaternius (https://quaternius.com), CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The following by Polyfork, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changed: fewer bones, some colours can be dyed, converted to another file format.
+
+Cat (https://polyfork.dev/asset/cat-base)
+Crow (https://polyfork.dev/asset/crow-base)
+Owl (https://polyfork.dev/asset/owl-base)
+Parrot (https://polyfork.dev/asset/parrot-base)
+Goat (https://polyfork.dev/asset/goat-base)
+Frog (https://polyfork.dev/asset/frog-base)
+Rabbit (https://polyfork.dev/asset/rabbit-base)
+Rat (https://polyfork.dev/asset/rat-base)
+Bear (https://polyfork.dev/asset/bear-base)
+Red fire dragon (https://polyfork.dev/asset/red-fire-dragon-base)

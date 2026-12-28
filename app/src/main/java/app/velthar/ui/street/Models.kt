@@ -250,11 +250,6 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
             m.ball(0f, 1.62f, 0f, 0.265f, 0.27f, 0.265f, Color(0xFFA9B0B6), 0f, 16, 0.52f, 1f, part = 13f); m.round(0f, 0f, 1.6f, 0.275f, 1.66f, 0.275f, 16, GILT, cap = false, part = 13f); m.round(0f, 0f, 1.88f, 0.05f, 2.08f, 0.02f, 6, DYE[0], part = 13f)
             m.ball(0f, 1.36f, -0.13f, 0.21f, 0.34f, 0.12f, LIME, Mat.HAIR, 14, part = 14f)
             return m.trimmed() }
-        /** Four legs, a tail, ears. */
-        fun pet(): FloatArray { val m = Mesh()
-            m.ball(0f, 0.5f, 0f, 0.2f, 0.2f, 0.42f, LIME, Mat.CLOTH, 14, part = 0f); m.ball(0f, 0.78f, 0.42f, 0.19f, 0.18f, 0.19f, LIME, Mat.CLOTH, 14, part = 0f); m.ball(0f, 0.72f, 0.6f, 0.08f, 0.07f, 0.09f, LIME, Mat.SKIN, 8, part = 0f); m.ball(0f, 0.75f, 0.69f, 0.03f, 0.025f, 0.02f, IRON, n = 6, part = 0f)
-            for (x in listOf(-1f, 1f)) { m.round(x * 0.11f, 0.38f, 0.9f, 0.075f, 1.12f, 0.01f, 5, LIME, Mat.CLOTH_DARK, part = 0f); m.ball(x * 0.08f, 0.82f, 0.585f, 0.028f, 0.034f, 0.02f, Color(0xFF1C1512), n = 6, part = 0f); m.round(x * 0.11f, 0.26f, 0f, 0.05f, 0.45f, 0.07f, 7, LIME, Mat.CLOTH_DARK, part = if (x > 0) 1f else 2f); m.round(x * 0.11f, -0.26f, 0f, 0.05f, 0.45f, 0.07f, 7, LIME, Mat.CLOTH_DARK, part = if (x > 0) 2f else 1f) }
-            for (i in 0..4) m.ball(0f, 0.6f + i * 0.09f, -0.42f - i * 0.05f, 0.05f, 0.07f, 0.05f, LIME, Mat.CLOTH_DARK, 6, part = 0f); return m.trimmed() }
         /** The four sails of a mill, turning about z. */
         fun sails(): FloatArray { val m = Mesh()
             for (i in 0..3) { val a = i * 1.5708f; val c = cos(a); val s = sin(a); fun p(x: Float, y: Float, z: Float) = p3(x * c - y * s, x * s + y * c, z)

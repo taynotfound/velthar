@@ -239,7 +239,7 @@ internal class StreetRenderer(private val seen: (Boolean) -> Unit = {}, private 
         try {
             val can = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty(); hdr = "GL_EXT_color_buffer_half_float" in can || "GL_EXT_color_buffer_float" in can
             Shaders.ALL.forEach { (name, src) -> if (hdr || name in DIRECT) todo += { programs[name] = program(src.first, src.second) } }
-            todo += { shapes[Street.TOY] = upload(Builder.toy()); shapes[Street.PET] = upload(Builder.pet()); shapes[Street.SAILS] = upload(Builder.sails()) }; repeat(Shaders.LAYERS) { todo += ::bake }; whole0 = todo.size + 6
+            todo += { shapes[Street.TOY] = upload(Builder.toy()); shapes[Street.SAILS] = upload(Builder.sails()) }; repeat(Shaders.LAYERS) { todo += ::bake }; whole0 = todo.size + 6
             shadowMap = texture(GLES30.GL_TEXTURE_2D, GLES30.GL_LINEAR); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_DEPTH_COMPONENT24, SIZE, SIZE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_COMPARE_MODE, GLES30.GL_COMPARE_REF_TO_TEXTURE); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_COMPARE_FUNC, GLES30.GL_LEQUAL)
             val id = IntArray(1); GLES30.glGenFramebuffers(1, id, 0); shadowBuffer = id[0]; GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowBuffer); GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, shadowMap, 0); GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
@@ -286,7 +286,7 @@ internal class StreetRenderer(private val seen: (Boolean) -> Unit = {}, private 
     private fun bake() {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, bakeBuffer); GLES30.glViewport(0, 0, Shaders.TEXELS, Shaders.TEXELS); GLES30.glDisable(GLES30.GL_DEPTH_TEST); GLES30.glDisable(GLES30.GL_BLEND); GLES30.glDisable(GLES30.GL_CULL_FACE)
         GLES30.glFramebufferTextureLayer(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, skinA, 0, baked); GLES30.glFramebufferTextureLayer(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT1, skinB, 0, baked); GLES30.glDrawBuffers(2, intArrayOf(GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_COLOR_ATTACHMENT1), 0)
-        GLES30.glBindVertexArray(shapes[Street.PET]!!.vao); over("bake", null, null, "uLayer" to floatArrayOf(baked.toFloat()))
+        GLES30.glBindVertexArray(shapes[Street.SAILS]!!.vao); over("bake", null, null, "uLayer" to floatArrayOf(baked.toFloat()))
         if (++baked == Shaders.LAYERS) for (s in listOf(skinA, skinB)) { bind(1, s, GLES30.GL_TEXTURE_2D_ARRAY); GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D_ARRAY) }
     }
 

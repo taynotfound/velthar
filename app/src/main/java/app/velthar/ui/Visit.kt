@@ -522,7 +522,7 @@ internal fun SkinList(vm: AppViewModel) {
                 }
             }
         } } }
-        Text(tr("Figuren und Möbel: KayKit von Kay Lousberg (CC0)", "Figures and furniture: KayKit by Kay Lousberg (CC0)"), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+        Text(tr("Figuren und Möbel: KayKit von Kay Lousberg (CC0). Tiere: Quaternius (CC0) und Polyfork, polyfork.dev (CC BY 4.0, verändert)", "Figures and furniture: KayKit by Kay Lousberg (CC0). Animals: Quaternius (CC0) and Polyfork, polyfork.dev (CC BY 4.0, changed)"), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
     }
     ask?.let { k -> val enough = vm.profile.coins >= k.cost
         AlertDialog({ ask = null }, title = { Text(tr("${k.title} freischalten?", "Unlock ${k.title}?")) },

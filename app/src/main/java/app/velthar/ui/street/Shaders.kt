@@ -25,8 +25,7 @@ vec3 pose(vec3 p, inout vec3 n) {
     bone(a, u, p4, n4, q, m); if (v > 0.0) bone(b, v, p4, n4, q, m); if (u + v < 0.995) bone(c, 1.0 - u - v, p4, n4, q, m); n = m; return q; }
   float uTime = uStyle > 2.5 ? floor(uTime * 8.0) / 8.0 : uStyle > 1.5 ? floor(uTime * 12.0) / 12.0 : uTime; float beat = uStyle > 2.5 ? 1.2732 : 2.5465; vec4 uAnim = uStyle > 1.5 && uAnim.z > 0.5 ? vec4(floor(uAnim.x * beat) / beat, uAnim.yzw) : uAnim;   // drawn people move in single pictures
   if (uAnim.z > 0.5) {
-    float part = aUv.x; bool pet = uAnim.w < -0.5;
-    int act = pet ? 0 : int(uPose.x + 0.5); float into = uPose.y; bool sit = act == 2, toy = uPose.w > 0.5; float hipY = toy ? 0.62 : 0.9; float own = uTime + uAnim.x * 7.0, calm = 1.0 - clamp(uAnim.y * 2.0, 0.0, 1.0);
+    float part = aUv.x; int act = int(uPose.x + 0.5); float into = uPose.y; bool sit = act == 2, toy = uPose.w > 0.5; float hipY = toy ? 0.62 : 0.9; float own = uTime + uAnim.x * 7.0, calm = 1.0 - clamp(uAnim.y * 2.0, 0.0, 1.0);
     if (part > 10.5 && part < 14.5) { if (abs(part - 10.0 - uPose.z) > 0.5) return vec3(0.0, -50.0, 0.0); part = 0.0; }   // the hats of the toy figures
     if (part > 8.5 && part < 9.5) {                                // a cloak blows back and sways
       float low = clamp(1.4 - p.y, 0.0, 1.2); p.z -= low * low * uAnim.y * 0.32; if (sit) p.y = mix(p.y, max(p.y, 0.86 + 0.1 * (p.y - 0.86)), into); p.x += sin(own * 1.3 + p.y * 3.0) * 0.018 * low; p.z += sin(own * 1.7 + p.x * 5.0) * 0.014 * low;
@@ -39,8 +38,7 @@ vec3 pose(vec3 p, inout vec3 n) {
     } else if (part > 0.5) {
       float less = part > 6.5 ? 0.4 : 1.0; if (part > 6.5) part -= 6.0;
       float side = (part < 1.5 || part > 3.5) ? 1.0 : -1.0; float s = sin(uAnim.x) * side, c = cos(uAnim.x) * side;
-      if (pet) { p = turnX(p, 0.45, s * uAnim.y * 0.7); }
-      else if (part < 2.5) {
+      if (part < 2.5) {
         float knee = uAnim.y * less * (0.12 + 1.05 * max(0.0, -c)) * smoothstep(0.54, 0.44, p.y) * (toy ? 0.0 : 1.0); p = turnX(p, 0.49, knee); n = turnX(n, 0.0, knee);
         if (sit && !toy) { float k = 1.42 * into * smoothstep(0.55, 0.43, p.y); p = turnX(p, 0.49, k); n = turnX(n, 0.0, k); }
         float hip = s * uAnim.y * 0.72 * less; if (sit) hip = -(toy ? 1.5 : 1.42) * into * (toy ? 1.0 : smoothstep(1.0, 0.86, p.y)); p = turnX(p, hipY, hip); n = turnX(n, 0.0, hip);
@@ -90,7 +88,7 @@ out vec3 vPos, vNor, vCol, vLoc, vLon; out vec2 vUv; out vec4 vLight; flat out f
 void main() {
   vec3 n = aNor; vec4 w = uModel * vec4(pose(aPos, n), 1.0);
   vPos = w.xyz; vNor = normalize(mat3(uModel) * n); vCol = aCol; vUv = uAnim.z > 1.5 ? vec2(9.4, 0.0) : aUv; vMat = aMat; vLoc = aPos; vLon = aNor;
-  if (aMat > 19.5 && aMat < 23.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : uAnim.w < -0.5 ? uCloth * 0.7 : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vCol *= aCol / vec3(0.922, 0.867, 0.753); vMat = aMat > 22.5 ? 20.0 : aMat; }   // hair and skin may be shaded; a cloak in another colour than the coat
+  if (aMat > 19.5 && aMat < 23.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vCol *= aCol / vec3(0.922, 0.867, 0.753); vMat = aMat > 22.5 ? 20.0 : aMat; }   // hair and skin may be shaded; a cloak in another colour than the coat
   vLight = uLightVP * vec4(vPos + vNor * 0.06, 1.0);
   gl_Position = uVP * w;
 }

@@ -1,5 +1,6 @@
 package app.velthar.ai
 
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,16 @@ class MultiplayerTest {
         assertEquals(mapOf("Hedda Kranz" to "Zöllnerin mit einer Gans", "Der alte Fährmann" to "nimmt nur Knöpfe"), got); assertTrue(Multiplayer.folk("NONE", r, msgs).isEmpty())
         assertTrue("Tay, tay, Tarek, Ysolde Rabenhain, David, david" in Multiplayer.folkSystem(r, false)); val s = app.velthar.game.StoryBook.ofRoom(r, msgs).copy(state = app.velthar.data.GameState(npcs = got))
         val ask = app.velthar.game.Met.asked(s, "Hedda Kranz", "Tay"); assertTrue("schreibt nur an Tay" in ask && "Hedda Kranz winkt" in ask && "Zöllnerin" in ask); assertTrue("MEHRERE" !in app.velthar.game.Met.asked(s, "Hedda Kranz")) }
+    @Test fun chaptersCarryTheirHeading() { val c = app.velthar.game.Chapters
+        fun tale(pages: Int, from: Int = 1, first: String = "") = (0 until pages * 2).map { Multiplayer.Msg(from + it, "ana", if (it % 2 == 0) "narrator" else "player", (if (it == 0) first else "") + "Zeile $it") }
+        assertNull(c.next(emptyList())); assertNull(c.next(tale(7))); assertEquals(2, c.next(tale(8)))
+        assertEquals("Kapitel 2 · Die letzte Glocke\n\nEs läutet.", c.page("**Kapitel 5: „Die letzte Glocke“**\nEs läutet.", tale(8), false)); assertEquals("Chapter 2\n\nIt rings.", c.page("It rings.", tale(8), true))
+        assertEquals("no heading in the middle of a chapter", "Es läutet.", c.page("Kapitel 2 · Schon wieder\n\nEs läutet.", tale(3), false)); assertEquals("", c.page("Kapitel 2 · Nur ein Titel", tale(8), false))
+        assertNull(c.read("Kapitel 3 des alten Buches liegt offen.\nTay liest.").first); assertEquals("Die letzte Glocke", c.read("Kapitel 3 · Die letzte Glocke\n\nEs läutet.").first!!.beat)
+        // Counted from the heading on, also when the server no longer sends what was before.
+        assertEquals(16, c.told(tale(1, 400, "Kapitel 2 · Los\n\n") + tale(7, 402))); assertEquals(3, c.next(tale(1, 400, "Kapitel 2 · Los\n\n") + tale(7, 402))); assertTrue("\"Kapitel 3 · \"" in Multiplayer.course(tale(1, 400, "Kapitel 2\n\n") + tale(7, 402)))
+        val r = Multiplayer.Room("r", "adventure", "Die Zugbrücke", "", listOf(Multiplayer.Member("ana", "Ana"))); val book = app.velthar.game.StoryBook.parts(app.velthar.game.StoryBook.ofRoom(r, tale(1, 1, "Kapitel 2 · Los\n\n")))
+        assertEquals("Los", (book.first() as app.velthar.game.StoryBook.Act).opens.beat); assertEquals("Zeile 0", (book[1] as app.velthar.game.StoryBook.Told).text) }
     @Test fun aSharedAdventureIsToldInChapters() {
         fun tale(pages: Int, from: Int = 1) = (0 until pages * 2).map { Multiplayer.Msg(from + it, "ana", if (it % 2 == 0) "narrator" else "player", "Zeile $it") }
         assertEquals("", Multiplayer.course(emptyList())); assertEquals("", Multiplayer.course(tale(1)))

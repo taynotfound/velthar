@@ -1367,7 +1367,8 @@ ${Prompts.contentRules(profile.filters)}
                 val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)) + Multiplayer.course(page.msgs) + app.velthar.game.Echoes.together(page.room, page.msgs),
                     Multiplayer.narratorHistory(page.room, page.msgs), "low", 700)).trim()
                 // Two players may narrate at once: the server keeps only the first narrator line after the last seq we saw.
-                if (text.isNotBlank()) Multiplayer.say(room.id, app.velthar.game.Finds.share(text), narrator = true, after = page.msgs.lastOrNull()?.seq ?: 0)
+                val told = app.velthar.game.Chapters.page(text, page.msgs, Lang.en)
+                if (told.isNotBlank()) Multiplayer.say(room.id, app.velthar.game.Finds.share(told), narrator = true, after = page.msgs.lastOrNull()?.seq ?: 0)
             } catch (e: Exception) {
                 if ((e as? VeltharApi.ApiException)?.code != 409) error = tr("Der Erzähler kam nicht durch: ", "The narrator couldn't get through: ") + e.message
             } finally { mpNarrating = mpNarrating - room.id }

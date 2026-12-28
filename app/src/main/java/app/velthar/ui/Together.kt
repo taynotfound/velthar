@@ -745,6 +745,10 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     // Inside the story: laid over the whole screen by whoever shows this room.
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }
     var film by remember(id) { mutableStateOf<Multiplayer.Msg?>(null) }; val able = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { app.velthar.ui.street.near3d(c) } }
+    // A new chapter opens with a film, for whoever is watching and not in the middle of a sentence.
+    var heard by remember(id) { mutableStateOf<Int?>(null) }; val page = msgs.lastOrNull { it.role == "narrator" }
+    LaunchedEffect(page?.seq, room != null) { val r = room ?: return@LaunchedEffect; val was = heard; heard = page?.seq ?: 0
+        if (was != null && page != null && page.seq > was && able && onStage != null && vm.data.settings.films && film == null && input.isBlank() && thrown == null && app.velthar.game.Chapters.read(page.text).first != null && filmPlace(r, msgs, page)?.let { walkAs(it.first, "velthar") } != null) { vm.stopSpeaking(); film = page } }
     DisposableEffect(within, onStage, film) {
         onStage?.invoke(if (film != null) ({ val m = film; val r = room; if (m != null && r != null) PartyFilm(vm, r, msgs.toList(), m, me) { film = null } }) else if (!within) null else { { room?.let { r -> if (r.adventure && msgs.isNotEmpty()) PartyInside(vm, r, msgs.toList(), me, id in vm.mpNarrating, ideas, musing, ::muse, { vm.narrateTogether(r) }, ::send, input.takeIf { failed != null }.orEmpty()) { within = false } } } })
         onDispose { onStage?.invoke(null) }
@@ -915,7 +919,7 @@ internal fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName:
             }
         }
         // The same book as when you play alone.
-        "narrator" -> Column(Modifier.fillMaxWidth().padding(horizontal = Gap.xs, vertical = Gap.xs)) { Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp); val (page, paper) = remember(m.text) { app.velthar.game.Finds.read(m.text) }; PageWith(storyPage(page), paper, StoryText, cs.onSurface) }
+        "narrator" -> Column(Modifier.fillMaxWidth().padding(horizontal = Gap.xs, vertical = Gap.xs)) { val (all, paper) = remember(m.text) { app.velthar.game.Finds.read(m.text) }; val (head, page) = remember(all) { app.velthar.game.Chapters.read(all) }; head?.let { ActOpens(it) }; Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp); PageWith(storyPage(page), paper, StoryText, cs.onSurface) }
         else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
             if (!mine && showName) { Avatar(m.from, "", name, 32.dp); Spacer(Modifier.width(Gap.s)) }
             Surface(shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp), color = if (mine) Heart.container else cs.surfaceContainerHigh, contentColor = if (mine) Heart.onContainer else cs.onSurface, modifier = Modifier.widthIn(max = 300.dp)) {

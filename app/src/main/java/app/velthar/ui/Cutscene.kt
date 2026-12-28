@@ -85,19 +85,19 @@ internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Roo
     // The music of this page, and afterwards that of the story again.
     DisposableEffect(m) { vm.scoreScene("story:${s.id}", app.velthar.ai.MusicSynth.moodOf(m.text, where, then.weather)); onDispose { vm.scoreScene("story:${s.id}", vm.moodForStory(s)) } }
     Stage(vm, reel, lines, m.text, figures, room, seed ?: Math.floorMod(where.hashCode(), 10_000), where, nightFor(then.time), weatherFor(then.weather),
-        m.opens?.let { tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1] to actName(it) } ?: ((if (s.messages.firstOrNull { it.role == "assistant" } === m) s.title else "") to where), listOf(where.takeIf { m.opens != null }.orEmpty(), then.time, then.weather).filter { it.isNotBlank() }.joinToString(" · "), voice, leave, close)
+        m.opens?.let { actHead(it) to actName(it) } ?: ((if (s.messages.firstOrNull { it.role == "assistant" } === m) s.title else "") to where), listOf(where.takeIf { m.opens != null }.orEmpty(), then.time, then.weather).filter { it.isNotBlank() }.joinToString(" · "), voice, leave, close)
 }
 /** The same for an adventure with friends: whoever plays along stands there under the name of their hero. */
 @Composable
 internal fun PartyFilm(vm: AppViewModel, r: app.velthar.ai.Multiplayer.Room, msgs: List<app.velthar.ai.Multiplayer.Msg>, m: app.velthar.ai.Multiplayer.Msg, me: String, close: () -> Unit) {
     BackHandler(onBack = close); val (room, night, weather) = remember(m.seq) { filmPlace(r, msgs, m) } ?: return close(); val set = walkAs(room, "velthar") ?: return close()
-    val page = remember(m.seq) { app.velthar.game.Finds.read(m.text).first }; val lines = remember(m.seq) { RadioPlay.cast(page, vm.rolesOf(r)) }
+    val (head, page) = remember(m.seq) { app.velthar.game.Chapters.read(app.velthar.game.Finds.read(m.text).first) }; val lines = remember(m.seq) { RadioPlay.cast(page, vm.rolesOf(r)) }
     val (figures, ids) = remember(m.seq) { val all = partyFigures(r, msgs, me, vm.playerCharacter, vm.profile.characters).map { it.copy(place = NEAR, badge = null) }
         val names = r.members.flatMap { p -> val (hero, along) = app.velthar.ai.Multiplayer.heroOf(r.heroes[p.handle].orEmpty()); listOfNotNull(hero.substringBefore(',').trim().ifBlank { p.name } to p.handle, along?.let { it.substringBefore(',').trim() to "${p.handle}+" }) }.toMap()
         val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name !in names }.take(3).map { Figure("npc:${it.name}", it.name, NEAR, Figure.Kind.FOLK) }
         (all + more) to names.mapValues { if (it.value == me) "me" else it.value } + more.associate { it.name to it.id } }
     val reel = remember(m.seq) { Reel(Film.of(lines, ids.keys.toList()), ids, page).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
-    Stage(vm, reel, lines, page, figures, set, Math.floorMod(r.id.hashCode(), 10_000), r.title, night, weather, "" to r.title, "", null, close, close)
+    Stage(vm, reel, lines, page, figures, set, Math.floorMod(r.id.hashCode(), 10_000), r.title, night, weather, head?.let { actHead(it) to actName(it) } ?: ("" to r.title), if (head != null) r.title else "", null, close, close)
 }
 /** A piece of a meeting as a film: the two of you, where the talk has led you. */
 @Composable

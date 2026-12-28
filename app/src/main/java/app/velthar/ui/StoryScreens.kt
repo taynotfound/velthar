@@ -468,7 +468,9 @@ private fun Modifier.fadeBelow(state: androidx.compose.foundation.lazy.LazyListS
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent), size.height - h, size.height),
         androidx.compose.ui.geometry.Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }
 
-internal fun actName(o: app.velthar.data.ActOpening) = o.beat.ifBlank { if (o.act == 2) tr("Es spitzt sich zu", "Things come to a head") else tr("Die Entscheidung", "The reckoning") }.replaceFirstChar { it.uppercase() }
+/** „Akt II“, or „Kapitel 3“ with friends. */
+internal fun actHead(o: app.velthar.data.ActOpening) = if (o.chapter) tr("Kapitel ", "Chapter ") + o.act else tr("Akt ", "Act ") + listOf("I", "II", "III")[o.act.coerceIn(1, 3) - 1]
+internal fun actName(o: app.velthar.data.ActOpening) = o.beat.ifBlank { if (o.chapter) tr("Es geht weiter", "The tale goes on") else if (o.act == 2) tr("Es spitzt sich zu", "Things come to a head") else tr("Die Entscheidung", "The reckoning") }.replaceFirstChar { it.uppercase() }
 /** The first page of a new act: like the leaf between two parts of a book. */
 @Composable
 internal fun ActOpens(o: app.velthar.data.ActOpening, modifier: Modifier = Modifier) { val cs = MaterialTheme.colorScheme
@@ -477,7 +479,7 @@ internal fun ActOpens(o: app.velthar.data.ActOpening, modifier: Modifier = Modif
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.8f).height(14.dp)) { val y = size.height / 2; val m = size.width / 2; val gap = 30.dp.toPx(); val r = 4.dp.toPx(); val line = 1.dp.toPx()
             for (q in listOf(-1f, 1f)) drawLine(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(cs.primary.copy(alpha = 0f), cs.primary).let { if (q < 0) it else it.reversed() }, minOf(m + q * gap, m + q * m), maxOf(m + q * gap, m + q * m)),
                 androidx.compose.ui.geometry.Offset(m + q * m, y), androidx.compose.ui.geometry.Offset(m + q * gap, y), line)
-            for (i in 1..3) { val at = androidx.compose.ui.geometry.Offset(m + (i - 2) * 16.dp.toPx(), y); if (i <= o.act) drawCircle(cs.primary, r, at) else drawCircle(cs.outline, r, at, style = androidx.compose.ui.graphics.drawscope.Stroke(line)) } }
-        Text(tr("Akt ", "Act ") + listOf("I", "II", "III")[o.act.coerceIn(1, 3) - 1], Modifier.padding(top = Gap.m), style = MaterialTheme.typography.titleMedium, color = cs.primary)
+            if (o.chapter) drawCircle(cs.primary, r, center) else for (i in 1..3) { val at = androidx.compose.ui.geometry.Offset(m + (i - 2) * 16.dp.toPx(), y); if (i <= o.act) drawCircle(cs.primary, r, at) else drawCircle(cs.outline, r, at, style = androidx.compose.ui.graphics.drawscope.Stroke(line)) } }
+        Text(actHead(o), Modifier.padding(top = Gap.m), style = MaterialTheme.typography.titleMedium, color = cs.primary)
         Text(name, Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.headlineMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }

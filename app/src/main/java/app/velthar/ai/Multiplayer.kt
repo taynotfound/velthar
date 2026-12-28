@@ -206,13 +206,12 @@ object Multiplayer {
     private val COSTS = listOf("it costs time, and elsewhere something has happened meanwhile", "somebody uninvolved notices and wants something for it", "a thing is lost or breaks", "an inconvenient truth comes out", "the way is barred, but a worse one opens", "the other side gains something, yet shows a weakness")
     /**
      * For the narrator: where in the chapter the next page stands, and what a failure costs this time.
-     * shortcut: the server hands out the last 150 lines only; before that the pages are estimated, so a chapter of a very long adventure can end a page early or late.
      */
     fun course(msgs: List<Msg>): String {
-        val seen = msgs.count { it.role == "narrator" }; val gone = (msgs.firstOrNull()?.seq ?: 1) - 1; val n = seen + if (msgs.isEmpty()) 0 else gone * seen / msgs.size; val now = msgs.takeLastWhile { it.role != "narrator" }
+        val n = app.velthar.game.Chapters.told(msgs); val now = msgs.takeLastWhile { it.role != "narrator" }
         val lost = { all: List<Msg> -> all.count { m -> m.role == "player" && !m.removed && app.velthar.game.Checks.lineOf(m.text).second?.let { !app.velthar.game.Checks.end(it).good } == true } }
         val arc = if (n == 0) "" else when (n % CHAPTER) {
-            0 -> "\nCHAPTER: The last chapter was answered. Something new grows out of what they did: one new question, with a place or a person they know."
+            0 -> "\nCHAPTER: The last chapter was answered. Something new grows out of what they did: one new question, with a place or a person they know. Only for this page: the very first line is \"Kapitel ${n / CHAPTER + 1} · \" (in English: \"Chapter ${n / CHAPTER + 1} · \") and a title of two to five words for the new chapter, then an empty line, then the page."
             CHAPTER / 2 -> "\nCHAPTER: Turning point. Now something happens that cannot be undone (a betrayal, a find, a loss), and it touches the main question of this chapter."
             CHAPTER - 2 -> "\nCHAPTER: It comes to a head. Open no new question, bring in no new stranger; lead everybody to the decision."
             CHAPTER - 1 -> "\nCHAPTER: This page closes the chapter. Answer its main question clearly within the events, show what the players' deeds have changed and what became of the people, and give everybody a moment of their own."

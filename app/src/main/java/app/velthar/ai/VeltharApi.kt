@@ -26,6 +26,8 @@ object VeltharApi {
 
     /** Set once from AppSettings.deviceId when the app starts. */
     @Volatile var deviceId: String = ""
+    /** Only the live tests set this: the server lets them through and does not count them as players. */
+    var testKey: String? = null
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -47,7 +49,7 @@ object VeltharApi {
     class ApiException(msg: String, val code: Int) : Exception(msg)
 
     fun request(method: String, url: String, body: String? = null, timeout: Int = 30_000, headers: Map<String, String> = emptyMap()): ByteArray {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+        val c = (app.velthar.ai.Net.open(URL(url)) as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = 15_000; readTimeout = timeout
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("X-Velthar-Device", deviceId)

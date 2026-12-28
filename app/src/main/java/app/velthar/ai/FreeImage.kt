@@ -33,7 +33,7 @@ object FreeImage {
         // Long prompts make long URLs; the look and setting come first, so cutting the tail is safe.
         val p = URLEncoder.encode(prompt.take(700), "UTF-8").replace("+", "%20")
         val url = URL("$BASE$p?width=768&height=768&seed=$seed&nologo=true&referrer=velthar")
-        val c = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 20_000; readTimeout = 120_000 }
+        val c = (app.velthar.ai.Net.open(url) as HttpURLConnection).apply { connectTimeout = 20_000; readTimeout = 120_000 }
         try {
             val code = c.responseCode
             if (code == 429 || code == 402) {

@@ -76,7 +76,7 @@ object CloudImage {
     private fun post(apiKey: String, body: String): String {
         if (apiKey.isBlank()) return try { VeltharApi.request("POST", VeltharApi.V1 + "/chat/completions", body, 180_000).decodeToString() }
             catch (e: VeltharApi.ApiException) { throw if (e.code == 503) NoServerPictures() else IllegalStateException("Velthar-Server: " + e.message) }
-        val c = (URL(URL_CHAT).openConnection() as HttpURLConnection).apply {
+        val c = (app.velthar.ai.Net.open(URL(URL_CHAT)) as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 180_000; doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Authorization", "Bearer $apiKey")

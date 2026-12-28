@@ -61,6 +61,8 @@ android {
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
                 it.maxHeapSize = "3g"
                 it.systemProperty("roborazzi.test.record", "true")
+                // Ordinary tests never reach the internet (ai/Net.kt); only the opt-in ones below do.
+                if (!project.hasProperty("velthar.netTests") && !project.hasProperty("velthar.liveAi")) it.systemProperty("velthar.offline", "true")
                 // Opt-in network tests (real voice download): ./gradlew testDebugUnitTest -Pvelthar.netTests
                 if (project.hasProperty("velthar.netTests")) {
                     it.systemProperty("velthar.netTests", "true")

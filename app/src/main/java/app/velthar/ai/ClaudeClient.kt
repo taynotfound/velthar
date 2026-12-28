@@ -47,7 +47,7 @@ class ClaudeClient(private val apiKey: String, private val model: String) : LlmP
             }
         }
 
-        val c = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
+        val c = (app.velthar.ai.Net.open(URL("https://api.anthropic.com/v1/messages")) as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20_000
             readTimeout = 300_000

@@ -28,7 +28,7 @@ class LiveAiTest {
     // The app's own keyless provider, so its prompt fitting (16000-character limit) is tested too.
     // With VELTHAR_LIVE_MODEL set it asks the app's own server instead, within the limits of any device.
     private val own: String? = System.getenv("VELTHAR_LIVE_MODEL")
-    private val provider: LlmProvider = if (own == null) OpenAiCompatProvider(ProviderDefs.FREE, ProviderConfig(enabled = true)) else { VeltharApi.deviceId = "quellen-check-01"; OpenAiCompatProvider(ProviderDefs.VELTHAR, ProviderConfig(enabled = true, model = own)) }
+    private val provider: LlmProvider = if (own == null) OpenAiCompatProvider(ProviderDefs.FREE, ProviderConfig(enabled = true)) else { VeltharApi.deviceId = "quellen-check-01"; VeltharApi.testKey = System.getenv("VELTHAR_TEST_KEY"); OpenAiCompatProvider(ProviderDefs.VELTHAR, ProviderConfig(enabled = true, model = own)) }
 
     private suspend fun ask(system: String, history: List<ChatMessage>, dyn: String?, maxTokens: Long = 800): String {
         var last: Exception? = null

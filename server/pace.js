@@ -21,11 +21,11 @@ function cycle(dom, now) {
 /** What may be spent on a day that starts with [left] dollars. */
 const dayBudget = (left, dailyMax, daysLeft = HORIZON) => Math.max(0, Math.min(dailyMax, left / Math.max(1, daysLeft)));
 
-/** [days]: {players, replies, usd}, today last. Even if everyone uses up everything, [budget] holds. */
+/** [days]: {players, replies, usd}, today last. A day marked `unsure` had its players miscounted (test runs), so nothing is planned from them. Even if everyone uses up everything, [budget] holds. */
 function freeMessages({ budget, days, min, max }) {
   const sum = k => days.reduce((n, d) => n + (d[k] || 0), 0);
-  const perReply = (sum('usd') - sum('extra') + GUESS.usd * GUESS.replies) / (sum('replies') - sum('nicer') + GUESS.replies);
-  const players = Math.max(FEWEST_PLAYERS, Math.ceil(1.25 * Math.max(0, ...days.map(d => d.players || 0))));
+  const perReply = (sum('usd') - sum('extra') + GUESS.usd * GUESS.replies) / (sum('replies') + sum('testReplies') - sum('nicer') + GUESS.replies);
+  const players = Math.max(FEWEST_PLAYERS, Math.ceil(1.25 * Math.max(0, ...days.map(d => d.unsure ? 0 : d.players || 0))));
   const n = Math.floor(budget / (players * perReply * REPLIES) / 5) * 5;
   return { free: Math.max(min, Math.min(max, n)), players, perReply };
 }
@@ -68,6 +68,8 @@ function createPace(dir, cfg, clock = Date.now) {
   }
   /** A request came in: a player's message, or a helper job (summary, tags) that belongs to one. */
   function asked(device, helper) { const d = today(); players.add(device); d.players = Math.max(d.players, players.size); if (helper) d.helper++; else d.in++; save(); }
+  /** A test run of the app: its cost counts, it is nobody's message. [reply]: a plain reply, which tells what one costs. */
+  function tested(reply) { const d = today(); d.tests = (d.tests || 0) + 1; if (reply) d.testReplies = (d.testReplies || 0) + 1; save(); }
   function answered(helper, ok, model, ms, extra = false) {
     const d = today(); if (ok) d.models[model] = (d.models[model] || 0) + 1;
     if (!helper) { if (ok) { d.replies++; d.ms += ms; if (extra) d.nicer = (d.nicer || 0) + 1; } else d.failed++; } save();
@@ -93,7 +95,7 @@ function createPace(dir, cfg, clock = Date.now) {
   }
   /** The credit renews on this day of the month (0 = unknown). What has been spent so far stays with the current credit. */
   function setResetDay(n) { if (!Number.isInteger(n) || n < 0 || n > 31) return false; spend.resetDay = n; spend.since = ''; today(); save(); return true; }
-  return { allowed, spent, asked, answered, free, extras: () => cfg.paid && allowed() && spare() > 0,
+  return { allowed, spent, asked, tested, answered, free, extras: () => cfg.paid && allowed() && spare() > 0,
     // Looking at a photo is paid for with free messages in the app, so it comes out of the same share.
     looks: () => cfg.paid && allowed(), photo, books, stats, setResetDay, flush };
 }

@@ -76,7 +76,7 @@ const CFG = {
   claudeResetDay: +env('CLAUDE_RESET_DAY', '11'),           // day of the month the credit renews (Console: Billing → Promotional credits); /tech can change it
   claudeDailyUsd: +env('CLAUDE_DAILY_USD', '3'),            // per-day ceiling in $, so one busy day can't eat the budget
   // Free messages per player and day: worked out from what is left of the budget, real costs and the number of players (pace.js).
-  freeMin: +env('FREE_MESSAGES_MIN', '15'),
+  freeMin: +env('FREE_MESSAGES_MIN', '40'),
   freeMax: +env('FREE_MESSAGES_MAX', '100'),
   claudeMain: env('CLAUDE_MAIN', '0') === '1',              // 1 = Claude writes the main replies, the free chain is its fallback
   backupHedgeMs: +env('BACKUP_HEDGE_MS', '4000'),           // how long Gemini (free) gets alone before Claude (paid) is asked too
@@ -182,6 +182,9 @@ function clientIp(req) {
   // Behind the Cloudflare tunnel the real address is in CF-Connecting-IP.
   return (req.headers['cf-connecting-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket.remoteAddress || '').trim();
 }
+// The app's own test runs against the real server: they know the key in data/.test-key, meet no daily limit and are not counted as players.
+const TEST_KEY = (() => { const f = path.join(DATA, '.test-key'); try { if (!fs.existsSync(f)) fs.writeFileSync(f, crypto.randomBytes(24).toString('hex'), { mode: 0o600 }); return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } })();
+function isTest(req) { const k = Buffer.from(String(req.headers['x-velthar-test'] || '')), t = Buffer.from(TEST_KEY); return t.length >= 32 && k.length === t.length && crypto.timingSafeEqual(k, t); }
 function deviceOf(req) {
   const d = String(req.headers['x-velthar-device'] || '');
   return /^[A-Za-z0-9-]{16,64}$/.test(d) ? hash(d) : null;
@@ -517,14 +520,15 @@ async function chat(req, res) {
   if (!hasAi()) return err(res, 503, 'Server has no AI key configured', 'no_key');
   const device = deviceOf(req);
   if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
-  if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests, slow down', 'rate_minute');
+  const test = isTest(req);
+  if (!test && !perMinute(clientIp(req))) return err(res, 429, 'Too many requests, slow down', 'rate_minute');
   const body = await readBody(req, 4 * 1024 * 1024);
   if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 80) return err(res, 400, 'messages required');
   const wantsImage = Array.isArray(body.modalities) && body.modalities.includes('image');
   const textChars = body.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content || '').length), 0);
   if (!wantsImage && textChars > 80_000) return err(res, 413, 'Prompt too long');
   // One message takes up to four requests (reply, style, summary, tags).
-  if (!count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : Math.max(CFG.dailyChat, 4 * CFG.freeMax)))
+  if (!test && !count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : Math.max(CFG.dailyChat, 4 * CFG.freeMax)))
     return err(res, 429, wantsImage ? 'Daily picture limit reached' : 'Daily AI limit reached', 'rate_day');
 
   // Only the fields the app needs are forwarded; the model is chosen here, not by the client.
@@ -544,10 +548,10 @@ async function chat(req, res) {
     const chain = modelChain(model);
     if (chain.length > 1) out.models = chain;
   }
-  const helper = body.model === 'velthar-helper', t0 = Date.now(); if (!wantsImage) pace.asked(device, helper);
+  const helper = body.model === 'velthar-helper', t0 = Date.now(); if (!wantsImage && !test) pace.asked(device, helper);
   const r = wantsImage ? await openrouter(out) : await complete(out, !helper, body.model === 'velthar-story');
-  if (!wantsImage) pace.answered(helper, goodReply(r), modelOf(r), Date.now() - t0, !!r.extra);
-  const drew = helper || wantsImage || !goodReply(r) ? null : drewOnBooks(out.messages, contentOf(r)); if (drew !== null) pace.books(drew);
+  if (test) { if (!wantsImage) pace.tested(!helper && goodReply(r) && !r.extra); } else if (!wantsImage) pace.answered(helper, goodReply(r), modelOf(r), Date.now() - t0, !!r.extra);
+  const drew = test || helper || wantsImage || !goodReply(r) ? null : drewOnBooks(out.messages, contentOf(r)); if (drew !== null) pace.books(drew);
   // Which upstream answered and how long each took: no content, only for tuning the speed settings.
   res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(r.trace ? { 'X-Velthar-Trace': r.trace.join(' ') } : {}) });
   res.end(r.text);

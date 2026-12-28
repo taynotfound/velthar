@@ -297,9 +297,14 @@ internal class Street(val town: Ground) {
     private val lifts = HashMap<String, Float>()
     /** Names over heads; where two would cover each other, the one farther away climbs, without a jump. */
     fun tags(): List<Tag> { val all = signs(); val done = ArrayList<Tag>()
-        fun half(t: Tag) = (0.055f + 0.0105f * (people.firstOrNull { it.id == t.id } ?: mate?.takeIf { it.id == t.id })?.figure?.name.orEmpty().length) * (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f)
+        fun fig(t: Tag) = (people.firstOrNull { it.id == t.id } ?: mate?.takeIf { it.id == t.id })?.figure
+        fun size(t: Tag) = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f)
+        fun says(t: Tag) = fig(t)?.says?.takeIf { it.isNotBlank() && t.far < 9f }
+        fun half(t: Tag) = maxOf(0.055f + 0.0105f * fig(t)?.name.orEmpty().length, says(t)?.let { (0.02f + 0.0075f * it.length).coerceAtMost(0.19f) } ?: 0f) * size(t)
+        // Whoever speaks has their words above the name.
+        fun tall(t: Tag) = LINE + (says(t)?.let { 0.012f + 0.018f * (it.length / 26 + 1).coerceAtMost(3) } ?: 0f) * size(t)
         val out = all.sortedBy { it.far }.map { t -> if (t.id == STROKED || t.id.startsWith("@")) return@map t
-            var up = 0f; for (n in 0..3) { val hit = done.firstOrNull { abs(it.x - t.x) < half(it) + half(t) && abs(it.y - (t.y - up)) < LINE } ?: break; up = t.y - hit.y + LINE + 0.001f }
+            var up = 0f; for (n in 0..3) { val hit = done.firstOrNull { abs(it.x - t.x) < half(it) + half(t) && t.y - up > it.y - tall(it) && t.y - up - tall(t) < it.y } ?: break; up = t.y - hit.y + tall(hit) + 0.001f }
             val was = lifts[t.id] ?: up; val now = was + (up - was) * 0.2f; lifts[t.id] = now; done += Tag(t.id, t.x, t.y - up, t.far, t.alpha); Tag(t.id, t.x, t.y - now, t.far, t.alpha) }
         lifts.keys.retainAll(all.map { it.id }.toSet()); return out }
     private fun signs(): List<Tag> = buildList {

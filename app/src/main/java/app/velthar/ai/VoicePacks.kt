@@ -77,7 +77,7 @@ object VoicePacks {
             if (target.length() == p.size) { done += p.size; continue }
             if (part.length() > p.size) part.delete()
             if (part.length() < p.size) {
-                val c = (URL(pack.url(p)).openConnection() as HttpURLConnection).apply {
+                val c = (app.velthar.ai.Net.open(URL(pack.url(p))) as HttpURLConnection).apply {
                     connectTimeout = 20_000; readTimeout = 60_000
                     if (part.length() > 0) setRequestProperty("Range", "bytes=${part.length()}-")
                 }

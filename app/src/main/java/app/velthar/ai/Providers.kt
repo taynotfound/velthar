@@ -195,7 +195,7 @@ class OpenAiCompatProvider(
     }
 
     private fun http(method: String, url: String, body: String?): String {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+        val c = (app.velthar.ai.Net.open(URL(url)) as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 20_000
             readTimeout = 180_000
@@ -203,6 +203,7 @@ class OpenAiCompatProvider(
             if (cfg.apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer ${cfg.apiKey}")
             if (def.id == "openrouter") setRequestProperty("X-Title", "Velthar")
             if (def.id == "velthar") setRequestProperty("X-Velthar-Device", VeltharApi.deviceId)
+            if (def.id == "velthar") VeltharApi.testKey?.let { setRequestProperty("X-Velthar-Test", it) }
             doOutput = body != null
         }
         try {

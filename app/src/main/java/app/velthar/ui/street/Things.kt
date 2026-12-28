@@ -23,10 +23,10 @@ internal object Things {
             put(name, Thing(pos, nor, col, wooden, leafy, ShortArray(t) { b.short }, (0 until n).minOf { pos[it * 3 + 1] })) } } }
     val names get() = all.keys
     /** Puts [name] down on [y], stretched by [sx], [sy], [sz]; it was made in metres for people a quarter larger than ours. */
-    fun Mesh.thing(name: String, x: Float = 0f, z: Float = 0f, yaw: Float = 0f, y: Float = 0f, sx: Float = 0.8f, sy: Float = sx, sz: Float = sx, wood: Color = BOARD, leaf: Color? = null, dress: Float = Mat.PAINTED, glow: Color? = null) { val t = all.getValue(name); fun of(c: Color, w: Float) = Color((c.red * w).coerceAtMost(1f), (c.green * w).coerceAtMost(1f), (c.blue * w).coerceAtMost(1f))
+    fun Mesh.thing(name: String, x: Float = 0f, z: Float = 0f, yaw: Float = 0f, y: Float = 0f, sx: Float = 0.8f, sy: Float = sx, sz: Float = sx, wood: Color = BOARD, leaf: Color? = null, dress: Float = Mat.PAINTED, cloth: Boolean = false, glow: Color? = null) { val t = all.getValue(name); fun of(c: Color, w: Float) = Color((c.red * w).coerceAtMost(1f), (c.green * w).coerceAtMost(1f), (c.blue * w).coerceAtMost(1f))
         at(x, z, yaw, y) { for (i in t.index) { val k = (i.toInt() and 0xFFFF) * 3; val nx = t.nor[k] / sx; val ny = t.nor[k + 1] / sy; val nz = t.nor[k + 2] / sz; val l = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
             val lit = glow != null && t.col[k / 3].let { it.red > 0.7f && it.red > it.blue * 1.8f }
-            raw(t.pos[k] * sx, (t.pos[k + 1] - t.low) * sy, t.pos[k + 2] * sz, nx / l, ny / l, nz / l, if (lit) glow!! else if (leaf != null && t.leafy[k / 3] > 0f) of(leaf, t.leafy[k / 3]) else t.wooden[k / 3].let { w -> if (w == 0f) t.col[k / 3] else of(wood, w) }, 0f, 0f, if (lit) Mat.GLOW else if (leaf != null && t.leafy[k / 3] > 0f) Mat.LEAF else dress) } } }
+            raw(t.pos[k] * sx, (t.pos[k + 1] - t.low) * sy, t.pos[k + 2] * sz, nx / l, ny / l, nz / l, if (lit) glow!! else if (leaf != null && t.leafy[k / 3] > 0f) of(leaf, t.leafy[k / 3]) else t.wooden[k / 3].let { w -> if (w == 0f) t.col[k / 3] else of(wood, w) }, 0f, 0f, if (lit) Mat.GLOW else if (leaf != null && !cloth && t.leafy[k / 3] > 0f) Mat.LEAF else dress) } } }
     /** Open crates with something to eat, for a market. */
     val GOODS = listOf("crate-carrots", "crate-tomatoes", "crate-cheese", "crate-mushrooms", "crate-buns")
     val BOTTLES = listOf("bottle-a-brown", "bottle-b-green", "bottle-c-brown", "jar-a-medium", "jar-b-medium", "jar-c-medium", "bottle-a-brown")

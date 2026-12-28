@@ -47,7 +47,7 @@ async function call(method, body) {
 function lock() { clearInterval(timer); pw = ''; $('#page').hidden = $('#out').hidden = true; $('#login').hidden = false; }
 function draw(s) {
   const t = s.days.at(-1), week = s.days.slice(-7), sum = (k, a = week) => a.reduce((n, d) => n + (d[k] || 0), 0);
-  $('#now').replaceChildren(card(num(s.free), 'free messages per player today', `between ${s.min} and ${s.max}, planned for ${s.plannedPlayers} players`), card(num(t.players), 'players today', `${s.accounts} accounts, ${s.online} online in Velthar`),
+  $('#now').replaceChildren(card(num(s.free), 'free messages per player today', `between ${s.min} and ${s.max}, planned for ${s.plannedPlayers} players`), card(t.unsure ? '?' : num(t.players), 'players today', (t.unsure ? 'miscounted: automated tests were counted too. ' : '') + `Everyone who wrote to somebody today, with or without an account. ${s.accounts} accounts, ${s.online} online in Velthar`), card(num(t.tests || 0), 'test requests today', 'not players, but they cost credit'),
     card(num(t.in), 'messages in today', num(sum('in')) + ' in 7 days'), card(num(t.replies), 'replies out today', num(sum('replies')) + ' in 7 days'), card(num(t.failed), 'failed today', num(sum('failed')) + ' in 7 days'), card(num(t.helper), 'helper jobs today', 'summaries, tags, memory'),
     card(t.replies ? (t.ms / t.replies / 1000).toFixed(1) + ' s' : '–', 'average reply time'), card(usd(s.perReply), 'planned cost per reply', 'without extras'), card(usd(t.extra || 0), 'extras today', `better stories, memory, photos; ${usd(s.spareToday)} left`), card(num(t.photos || 0), 'photos looked at today', num(sum('photos')) + ' in 7 days'), card(num(t.booksUsed || 0), 'replies that used the library today', `of ${num(t.booksGiven || 0)} given a passage; 7 days: ${num(sum('booksUsed'))} of ${num(sum('booksGiven'))} (estimate)`));
   const bar = el('div', null, 'bar'), i = el('i'); i.style.width = Math.min(100, 100 * s.spent / s.budget) + '%'; bar.append(i);
@@ -55,7 +55,7 @@ function draw(s) {
   if (document.activeElement !== $('#dom')) $('#dom').value = s.resetDay;
   const tk = (k, l) => card(num(t[k]), l + ' today', num(sum(k)) + ' in 7 days'); $('#tokens').replaceChildren(tk('tokensIn', 'in'), tk('cacheWrite', 'written to cache'), tk('cacheRead', 'read from cache'), tk('tokensOut', 'out'));
   const by = {}; week.forEach(d => Object.entries(d.models || {}).forEach(([m, n]) => by[m] = (by[m] || 0) + n)); table($('#models'), ['Model', 'Answers'], Object.entries(by).sort((a, b) => b[1] - a[1]).map(([m, n]) => [m, num(n)]));
-  table($('#days'), ['Day', 'Players', 'In', 'Out', 'Failed', 'Tokens in', 'Tokens out', 'Cost'], [...s.days].reverse().map(d => [d.day, num(d.players), num(d.in), num(d.replies), num(d.failed), num(d.tokensIn + d.cacheWrite + d.cacheRead), num(d.tokensOut), usd(d.usd)]));
+  table($('#days'), ['Day', 'Players', 'In', 'Out', 'Failed', 'Tokens in', 'Tokens out', 'Cost'], [...s.days].reverse().map(d => [d.day, d.unsure ? '?' : num(d.players), num(d.in), num(d.replies), num(d.failed), num(d.tokensIn + d.cacheWrite + d.cacheRead), num(d.tokensOut), usd(d.usd)]));
 }
 async function load() { try { draw(await call('GET')); $('#msg').textContent = ''; $('#page').hidden = $('#out').hidden = false; $('#login').hidden = true; return true; } catch (e) { $('#msg').textContent = e.message; } }
 async function open() { if (await load()) { sessionStorage.setItem('tech', pw); clearInterval(timer); timer = setInterval(load, 30000); } }

@@ -25,7 +25,7 @@ class RpAiTest {
     private val out = File(System.getProperty("velthar.liveOut") ?: "build/live-ai").apply { mkdirs() }
     private val provider: LlmProvider = OpenAiCompatProvider(ProviderDefs.VELTHAR, ProviderConfig(enabled = true))
 
-    init { VeltharApi.deviceId = "rp-ai-test-device-0001" }  // server wants 16–64 chars
+    init { VeltharApi.deviceId = "rp-ai-test-device-0001"; VeltharApi.testKey = System.getenv("VELTHAR_TEST_KEY") }  // server wants 16–64 chars
 
     private suspend fun ask(system: String, history: List<ChatMessage>, dyn: String?): String {
         var last: Exception? = null

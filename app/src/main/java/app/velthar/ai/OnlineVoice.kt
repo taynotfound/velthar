@@ -116,7 +116,7 @@ object OnlineVoice {
     }
 
     private fun post(url: String, headers: Map<String, String>, body: JsonObject): HttpURLConnection {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+        val c = (app.velthar.ai.Net.open(URL(url)) as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 8_000; readTimeout = 25_000; doOutput = true
             setRequestProperty("Content-Type", "application/json"); headers.forEach { (k, v) -> setRequestProperty(k, v) }
         }

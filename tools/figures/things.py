@@ -14,8 +14,10 @@ THINGS = {'dungeon': ['table-round-medium', 'table-medium', 'table-long', 'table
           'resources': ['food-crate-small-berries', 'food-cheese'],
           'forest': ['tree-1-a', 'tree-1-b', 'tree-1-c', 'tree-7-a', 'tree-5-a', 'tree-5-b', 'bush-1-d', 'bush-3-b', 'rock-3-k', 'rock-3-r', 'rock-3-c', 'rock-5-c'],
           'city': ['streetlight-old-single'],
-          'hexagon': ['cart', 'cart-merchant', 'boat', 'building-tent', 'wheelbarrow'],
+          'hexagon': ['cart', 'cart-merchant', 'boat', 'building-tent', 'wheelbarrow', 'tent', 'building-well'],
           'kitchen': ['crate-carrots', 'crate-buns', 'crate-cheese', 'crate-tomatoes', 'crate-mushrooms', 'jar-a-medium', 'jar-b-medium', 'jar-c-medium']}
+
+CLOTH = ('tent', 'building-well')
 
 def load(pack, name):
     folder = next((p for p in [pack, 'weapons', 'adventurers'] if os.path.exists(os.path.join(ROOT, f'kaykit-{p}', name + '.glb'))), None)
@@ -40,7 +42,11 @@ def load(pack, name):
                 out[0].append(V[:, :3]); out[1].append(V[:, 3:6]); out[2].append(V[:, 6:]); out[3].append(I.ravel() + count); count += len(V)
         for c in q.get('children', []): walk(c, at, full, False)
     for r in j['scenes'][j.get('scene', 0)]['nodes']: walk(r, np.zeros(3), np.eye(3), True)
-    return [np.concatenate(x) for x in out]
+    P, N, C, T = [np.concatenate(x) for x in out]
+    if name in CLOTH:      # cloth is dyed by the town: it leaves here in green, as light as it was, the way leaves do
+        r, g, b = C[:, 0], C[:, 1], C[:, 2]; dyed = (b > r * 1.15) if name == 'building-well' else (r > 200)
+        light = (r * 0.3 + g * 0.59 + b * 0.11)[dyed]; light = light / light.max(); C[dyed] = np.stack([light * 90, light * 200, light * 60], 1).round()
+    return [P, N, C, T]
 
 o = bytearray(b'THG1'); names = [(p, n) for p, ns in THINGS.items() for n in ns]; o += struct.pack('<H', len(names))
 for pack, name in names:

@@ -174,6 +174,16 @@ test('health', async () => {
   assert.equal(r.json.ok, true); assert.equal(r.json.ai, true);
 });
 
+test('the app\'s own test runs are let through and are no players', async () => {
+  const f = path.join(process.env.DATA_DIR, '.test-key'), key = fs.readFileSync(f, 'utf8').trim(); assert.equal(key.length, 48);
+  const day = async () => (await call('GET', '/v1/tech', null, { 'Content-Type': 'application/json', Authorization: 'Bearer techpass' })).json.days.at(-1);
+  const ask = (device, extra) => call('POST', '/v1/chat/completions', { messages: [{ role: 'user', content: 'Hi' }] }, { 'Content-Type': 'application/json', 'X-Velthar-Device': device, ...extra });
+  const before = await day(); assert.ok(before);
+  for (let i = 0; i < 40; i++) assert.equal((await ask(`test-run-device-${i}-0000`, { 'X-Velthar-Test': key })).status, 200);
+  const then = await day(); assert.equal(then.players, before.players); assert.equal(then.in, before.in); assert.equal(then.replies, before.replies); assert.equal((then.tests || 0) - (before.tests || 0), 40);
+  assert.equal((await ask('not-a-test-device-0001', { 'X-Velthar-Test': 'x'.repeat(48) })).status, 200); assert.equal((await day()).players, before.players + 1);
+});
+
 test('chat proxy keeps the key server-side and picks the model', async () => {
   const r = await call('POST', '/v1/chat/completions', { model: 'anthropic/claude-expensive', messages: [{ role: 'user', content: 'Hi' }], max_tokens: 99999 });
   assert.equal(r.status, 200);
@@ -867,6 +877,7 @@ test('free messages follow the credit, the real cost and the number of players',
   assert.deepEqual(span(14, '2026-12-27T12:00Z'), ['2026-12-14', '2027-01-14']); assert.deepEqual(span(31, '2027-02-10T00:00Z'), ['2027-01-31', '2027-02-28']);
   assert.deepEqual(span(31, '2027-02-28T00:00Z'), ['2027-02-28', '2027-03-31']); assert.deepEqual(span(20, '2027-01-05T00:00Z'), ['2026-12-20', '2027-01-20']);
   // old spend file (total only): kept when the day is named, back to zero when the credit renews, the sum of all stays
+  assert.equal(freeMessages({ budget: 3, days: [{ players: 700, unsure: true, replies: 1000, usd: 1 }, { players: 6, replies: 100, usd: 0.1 }], min: 40, max: 100 }).players, 8);      // a miscounted day plans nothing
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-')); fs.writeFileSync(path.join(dir, 'claude-spend.json'), '{"total":60,"day":"2027-01-10","today":0.5}');
   let now = Date.parse('2027-01-10T12:00Z'); const p = createPace(dir, { paid: true, budget: 90, daily: 50, min: 15, max: 100, price: { m: { in: 0.1, out: 0.5, read: 0.1 }, big: { in: 2, out: 10, read: 0.05 } } }, () => now);
   assert.ok(p.setResetDay(14)); assert.equal(p.setResetDay(32), false); let s = p.stats();
@@ -878,7 +889,7 @@ test('free messages follow the credit, the real cost and the number of players',
   p.answered(false, true, 'big', 9, true); assert.equal(p.free().free, before); p.spent({ output_tokens: 3e5 }, 'big', true); assert.equal(p.extras(), false); assert.ok(p.allowed() && p.free().free === before);
   assert.equal(p.looks(), true);
   p.flush(); now = Date.parse('2027-01-14T01:00Z'); s = p.stats(); assert.equal(s.spent, 0); assert.ok(s.spentEver > 60); assert.equal(s.resetsOn, '2027-02-14'); assert.equal(s.days.length, 2);
-  const r = await call('GET', '/v1/limits'); assert.equal(r.status, 200); assert.equal(r.json.free, 15);   // the test budget is spent
+  const r = await call('GET', '/v1/limits'); assert.equal(r.status, 200); assert.equal(r.json.free, 40);   // the test budget is spent
 });
 
 test('library: a reply that draws on a passage is told from one that ignores it', async () => {

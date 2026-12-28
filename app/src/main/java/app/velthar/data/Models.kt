@@ -346,6 +346,10 @@ data class World(
 @Serializable
 data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, val need: Int = 12)
 
+/** A book lent to [who]: [length] characters, read in [days] from [since] on; [told] once they have said that they are through. */
+@Serializable
+data class Lent(val id: String = newId(), val who: String = "", val title: String = "", val author: String = "", val length: Int = 0, val since: Long = 0, val days: Int = 7, val told: Boolean = false)
+
 /** A spell you can cast: [id] in game/Spells.kt, [by] = the name of whoever taught it. */
 @Serializable
 data class KnownSpell(val id: String = "", val by: String = "", val time: Long = 0)
@@ -436,6 +440,7 @@ data class Profile(
     val awayNews: String = "",               // "while you were away" card on the home screen (offline adventures)
     val built: List<Built> = emptyList(),    // what the player has built in their own town, oldest first (game/Town.kt, Build)
     val spells: List<KnownSpell> = emptyList(),   // small magic learned from companions (game/Spells.kt)
+    val lent: List<Lent> = emptyList(),      // real books a companion is reading (game/Reading.kt); the text lies in filesDir/books
     val practice: Practice? = null,          // the spell somebody is teaching you right now
     val lesson: Lesson? = null,              // the live lesson running in a companion's chat (game/Lessons.kt)
     val vocab: List<Vocab> = emptyList(),    // words and terms learned in live lessons and language adventures, oldest first

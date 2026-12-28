@@ -375,7 +375,7 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 | Wecker mit Partner-Video, „rangehen“ gegen Münzen | ✅ | Der Wecker klingelt als Anruf; Rangehen kostet keine Münzen |
 | Videosequenzen pro Charakter kaufen | 💡 | wie oben |
 | Bild für Begleiter hochladen (mit Prüfung) | 💡 | Prüfung auf reale Personen/Minderjährige nötig |
-| Rezepte/PDFs/Bücher hochladen, im Multiplayer verleihen, mit Erinnerung verknüpft | 💡 | PDFs als Weltbibel teilweise über Welten-Tab |
+| Rezepte/PDFs/Bücher hochladen, im Multiplayer verleihen, mit Erinnerung verknüpft | 🟡 | Bücher verleihen geht (`game/Reading.kt`): Begleiter lesen EPUB, Text und ab Android 15 PDF über Tage und reden spoilerfrei darüber; Verleih unter Freunden und Rezepte fehlen |
 | Multiplayer (rundenbasiert, Crossover der Szenarien) | 💡 | Braucht Server + Moderation (siehe 7.) |
 | Begleiter in Szenarien anderer bereitstellen (leveln, farmen, sterben) | 💡 | Multiplayer |
 | Tote Charaktere wählbar für Wiederbelebungs-Szenarien | ✅ | `game/Beyond.kt`: aus dem Chat ins Abenteuer auf die andere Seite, auf der letzten Seite kehren sie zu einem Preis zurück |

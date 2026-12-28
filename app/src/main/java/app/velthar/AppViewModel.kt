@@ -264,6 +264,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun markTalkSeen(t: Talk) = updateProfile { p -> p.copy(talks = p.talks.map { if (it == t) it.copy(seen = true) else it }) }
 
     private fun dailyLogin() {
+        booksFinished()
         val t = today()
         val p = profile
         if (p.lastLoginDay == t) return
@@ -1166,9 +1167,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return s.id
     }
 
-    fun deleteCharacter(id: String) = updateProfile { p ->
-        p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id })
-    }
+    fun deleteCharacter(id: String) { takeBackBook(id); updateProfile { p -> p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id }) } }
     fun character(id: String) = profile.characters.firstOrNull { it.id == id }
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
     /** What the player is called: their character's name, else the name they gave in the setup. */
@@ -1869,7 +1868,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (nudge == null) lentNote(charId, userText, before) else "") + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
@@ -2789,6 +2788,36 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** [charId] teaches [topic] in their chat from now on; if the chat is running, they open the lesson themselves. */
+    // ---------------------------------------------------------------- books lent to companions (game/Reading.kt)
+    /** The file of a book is being read in. */
+    var opening by mutableStateOf(false); private set
+    private fun bookFile(id: String) = java.io.File(java.io.File(getApplication<Application>().filesDir, "books").apply { mkdirs() }, "$id.txt")
+    fun lentTo(charId: String) = profile.lent.lastOrNull { it.who == charId }
+    fun lend(charId: String, uri: android.net.Uri) { if (opening) return; opening = true; val mine = profile.id
+        viewModelScope.launch { try {
+            val b = withContext(Dispatchers.IO) { openBook(uri) }
+            if (b == null) error = tr("Darin steht kein lesbarer Text. Es gehen EPUB ohne Kopierschutz und Textdateien" + (if (android.os.Build.VERSION.SDK_INT >= 35) ", dazu PDFs mit echtem Text." else "."), "There is no readable text in there. EPUB files without copy protection and text files work" + (if (android.os.Build.VERSION.SDK_INT >= 35) ", and PDFs with real text." else "."))
+            else if (profile.id == mine) lendBook(charId, b)
+        } finally { opening = false } } }
+    internal fun lendBook(charId: String, b: app.velthar.game.Reading.Book) { val c = character(charId) ?: return; takeBackBook(charId)
+        val l = app.velthar.data.Lent(who = charId, title = b.title.ifBlank { tr("Ein Buch ohne Titel", "A book without a title") }, author = b.author, length = b.text.length, since = System.currentTimeMillis(), days = app.velthar.game.Reading.days(c, b.text.length))
+        try { bookFile(l.id).writeText(b.text) } catch (_: java.io.IOException) { error = tr("Auf dem Handy ist kein Platz für das Buch.", "There is no room for the book on this phone."); return }
+        updateProfile { it.copy(lent = it.lent + l) }; celebrate("📖", tr("${shortName(c)} liest jetzt »${l.title}«", "${shortName(c)} is now reading \"${l.title}\""), Sfx.PAGE) }
+    fun takeBackBook(charId: String) { val gone = profile.lent.filter { it.who == charId }; if (gone.isEmpty()) return; gone.forEach { bookFile(it.id).delete() }; updateProfile { p -> p.copy(lent = p.lent.filter { it.who != charId }) } }
+    private fun openBook(uri: android.net.Uri): app.velthar.game.Reading.Book? { val r = getApplication<Application>().contentResolver; val reading = app.velthar.game.Reading
+        val name = runCatching { r.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+        return try { val head = r.openInputStream(uri)?.use { s -> ByteArray(5).let { b -> val n = s.read(b); b.copyOf(n.coerceAtLeast(0)) } } ?: return null
+            when { head.size >= 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() -> r.openInputStream(uri)?.use(reading::epub)?.let { if (it.title.isBlank()) it.copy(title = reading.titleOf(name)) else it }
+                String(head, Charsets.ISO_8859_1) == "%PDF-" -> if (android.os.Build.VERSION.SDK_INT < 35) null else r.openFileDescriptor(uri, "r")?.use { fd -> android.graphics.pdf.PdfRenderer(fd).use { pdf -> val t = StringBuilder(); for (i in 0 until minOf(pdf.pageCount, 3000)) { if (t.length > reading.LONGEST) break; pdf.openPage(i).use { p -> p.textContents.forEach { t.append(it.text).append("\n") } } }
+                    reading.plain(t.toString()).takeIf { it.length >= reading.LEAST }?.let { app.velthar.game.Reading.Book(reading.titleOf(name), "", it) } } }
+                else -> r.openInputStream(uri)?.use { s -> val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(16_384); while (out.size() < 8_000_000) { val n = s.read(buf); if (n < 0) break; out.write(buf, 0, n) }; reading.text(out.toByteArray(), name) } }
+        } catch (_: java.io.IOException) { null } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null } }
+    private suspend fun lentNote(charId: String, said: String, history: List<ChatMessage>): String { val l = lentTo(charId) ?: return ""
+        return withContext(Dispatchers.IO) { app.velthar.game.Reading.note(l, runCatching { bookFile(l.id).takeIf { it.exists() }?.readText() }.getOrNull(), said, history.lastOrNull { it.role == "assistant" }?.text.orEmpty()) } }
+    /** Whoever has finished a book says so, once. */
+    private fun booksFinished() { val now = profile.lent.filter { !it.told && app.velthar.game.Reading.done(it) }; if (now.isEmpty()) return
+        updateProfile { p -> p.copy(lent = p.lent.map { if (it in now) it.copy(told = true) else it }, characters = p.characters.map { c -> now.firstOrNull { it.who == c.id }?.let { l -> c.copy(nextNudge = app.velthar.game.Reading.finished(l), memories = c.memories + tr("Hat »${l.title}« gelesen, ein Buch vom Spieler.", "Read \"${l.title}\", a book from the player.")) } ?: c }) } }
+
     /** Somebody shows you a spell (game/Spells.kt): they begin in the chat, and it is yours once you have said the words. */
     fun learnSpell(charId: String, id: String) {
         val c = character(charId) ?: return; val s = app.velthar.game.Spells.of(id) ?: return

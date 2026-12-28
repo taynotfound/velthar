@@ -1942,11 +1942,12 @@ ${Prompts.contentRules(profile.filters)}
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 outfit = parsed.outfit ?: it.outfit,
                                 scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
-                                playerFacts = (it.playerFacts + parsed.facts.map { thinks(c, it)!! }.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
+                                playerFacts = (it.playerFacts + parsed.facts.map { thinks(c, it)!! }.filter { f -> app.velthar.ai.Facts.isNew(f, it.playerFacts) }).takeLast(40),
                             ) else it
                         },
                     )
                 }
+                if (nudge == null && parsed.facts.isEmpty()) noteFact(charId, userText)
                 profile.lesson?.takeIf { it.charId == charId }?.let { bookWords(it.topic, parsed.words, userText) }
                 if (got != null) { updateProfile { app.velthar.game.Spells.learned(it, got, c) }; keepMemory("spell:${got.id}", got.emoji, got.name, app.velthar.stickers.Mood.COOL, c) }
                 // Feedback: one sound per reply, the most meaningful one wins.
@@ -1966,6 +1967,16 @@ ${Prompts.contentRules(profile.filters)}
             }
         }
     }
+
+    /** The player told something about themselves and the reply forgot to note it: a helper does, in the background. */
+    private fun noteFact(charId: String, said: String) { if (!Prompts.tellsOfThemselves(said) || said.startsWith("(")) return
+        val who = playerName?.callName() ?: tr("Der Spieler", "The player"); val known = character(charId)?.playerFacts ?: return
+        viewModelScope.launch {
+            val fact = attempt { val (sys, ask) = app.velthar.ai.Facts.ask(said, who, known); app.velthar.ai.Facts.read(stripReasoning(router(Role.UTILITY).complete(sys, ask, "low", 90)), said, who, known) } ?: return@launch
+            // Forgotten or started over in the meantime? Then there is nobody left who heard it.
+            if (chatFor(charId).messages.none { it.role == "user" && it.text == said }) return@launch
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId && app.velthar.ai.Facts.isNew(fact, it.playerFacts)) it.copy(playerFacts = (it.playerFacts + thinks(it, fact)!!).takeLast(40)) else it }) }
+        } }
 
     fun clearChat(charId: String) { chatFor(charId).messages.mapNotNull { it.photo }.forEach(::forgetPhoto); saveChat(PrivateChat(charId)) }
 

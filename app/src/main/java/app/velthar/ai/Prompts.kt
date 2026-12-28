@@ -285,7 +285,8 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
 
     private val ABOUT_ME = Regex("(?i)(?<!\\p{L})(ich (heiße|bin (?!hier|da|neu|dabei|gleich|bereit)|mag|liebe|hasse|habe|hab|vermisse|arbeite|wohne|lebe|studiere|lerne|spiele|fürchte|träume|komme aus|muss morgen|will bald)|mein(e|en|em|er)? \\p{L}+( \\p{L}+)? (heißt|ist|sind|hat|war|wird)|morgen (habe|hab|muss|werde) ich|i('m (?!here)| am (?!here)| love| like| hate| miss| have| work| live| study| play)|my \\p{L}+( \\p{L}+)?('s| is| are| was| has))(?!\\p{L})")
     /** Somebody tells about themselves right now: what they say should be remembered, and small models forget the tag for it. */
-    fun factHint(said: String): String = if (ABOUT_ME.containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), " "))) " | MERKEN: Der Spieler erzählt gerade etwas über sich. Ist es neu und bleibt es wahr (Name, Menschen, Tiere, Vorlieben, Pläne, Sorgen), gehört an dein Ende <fact>kurzer Satz</fact>." else ""
+    fun tellsOfThemselves(said: String) = ABOUT_ME.containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), " "))
+    fun factHint(said: String): String = if (tellsOfThemselves(said)) " | MERKEN: Der Spieler erzählt gerade etwas über sich. Ist es neu und bleibt es wahr (Name, Menschen, Tiere, Vorlieben, Pläne, Sorgen), gehört an dein Ende <fact>kurzer Satz</fact>." else ""
     fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
             (if (Lang.en) "Antwort UND <ideas> auf Englisch. " else "") +

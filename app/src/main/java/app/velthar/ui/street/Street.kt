@@ -304,7 +304,10 @@ internal class Street(val town: Ground) {
         // Whoever speaks has their words above the name.
         fun tall(t: Tag) = LINE + (says(t)?.let { 0.012f + 0.018f * (it.length / 26 + 1).coerceAtMost(3) } ?: 0f) * size(t)
         val out = all.sortedBy { it.far }.map { t -> if (t.id == STROKED || t.id.startsWith("@")) return@map t
-            var up = 0f; for (n in 0..3) { val hit = done.firstOrNull { abs(it.x - t.x) < half(it) + half(t) && t.y - up > it.y - tall(it) && t.y - up - tall(t) < it.y } ?: break; up = t.y - hit.y + tall(hit) + 0.001f }
+            fun hit(up: Float) = done.firstOrNull { abs(it.x - t.x) < half(it) + half(t) && t.y - up > it.y - tall(it) && t.y - up - tall(t) < it.y }
+            var up = 0f; for (n in 0..3) { val h = hit(up) ?: break; up = t.y - h.y + tall(h) + 0.001f }
+            // A little lower is closer to them than far above somebody else's words.
+            if (up > 0.03f) { var low = 0f; for (n in 0..3) { val h = hit(low) ?: break; low = t.y - h.y - tall(t) - 0.001f }; if (-low < up * 0.8f && -low < 0.09f && hit(low) == null) up = low }
             val was = lifts[t.id] ?: up; val now = was + (up - was) * 0.2f; lifts[t.id] = now; done += Tag(t.id, t.x, t.y - up, t.far, t.alpha); Tag(t.id, t.x, t.y - now, t.far, t.alpha) }
         lifts.keys.retainAll(all.map { it.id }.toSet()); return out }
     private fun signs(): List<Tag> = buildList {

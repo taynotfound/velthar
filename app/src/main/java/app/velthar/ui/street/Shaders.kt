@@ -185,7 +185,7 @@ in vec3 vPos, vNor, vCol, vLoc, vLon; in vec2 vUv; in vec4 vLight; flat in float
 uniform vec3 uEye, uAmbient, uBounce; uniform float uTime, uFog;
 uniform sampler2DShadow uShadow; uniform sampler2DArray uSkinA, uSkinB; uniform sampler2D uMirror;
 uniform float uStyle, uMirrorY, uInside, uWet, uPass, uFall; uniform vec4 uSize, uSky;   // uPass 1: this is the world in the mirror · uSize: 1 / picture, 1 if there is a mirror
-uniform vec4 uLampPos[10]; uniform vec3 uLampCol[10]; uniform vec3 uCloth, uHair; uniform vec4 uAnim, uPose;
+uniform vec4 uLampPos[10]; uniform vec3 uLampCol[10]; uniform vec3 uCloth, uHair; uniform vec4 uAnim, uPose; uniform mat4 uModel; uniform float uClose;
 out vec4 frag;
 """ + NOISE + SKY_FN + """
 float shadow(float ndl) {
@@ -214,6 +214,7 @@ vec3 shade(vec3 c, float l) { return c * pow(1.34, l) * (l < 0.0 ? mix(vec3(1.0)
 vec3 around(vec3 r, float rough) { vec3 soft = mix(uBounce, uAmbient, r.y * 0.5 + 0.5) * 1.3; if (uInside > 0.5) return soft; vec3 sharp = r.y > 0.0 ? heaven(r) : mix(uHorizon * 0.5, uBounce, min(1.0, -r.y * 3.0)); return mix(sharp, soft, clamp(rough * 1.25, 0.0, 1.0)); }
 void main() {
   if (uPass > 0.5 && vPos.y < uMirrorY + 0.03) discard;
+  if (uPass < 0.5 && uAnim.z > 0.5) { float d = length(uModel[3].xz - uEye.xz); if (bayer(gl_FragCoord.xy) > smoothstep(uClose, uClose + 0.3, d) * 1.1) discard; }   // who stands between you and the eye thins out
   vec3 n = normalize(vNor); vec3 toEye = uEye - vPos; float dist = length(toEye); vec3 v = toEye / dist; int m = int(vMat + 0.5); bool sand = m == 25; if (sand) m = 2;
   if (dot(n, v) < 0.0 && (m == 9 || m == 16)) n = -n;
   vec3 c = pow(vCol, vec3(2.2)), glow = vec3(0.0), f0 = vec3(0.04); float rough = 0.8, open = 1.0, wall = 0.0, metal = 0.0, mirror = 0.0, through = 0.0; vec3 g = n;
@@ -248,12 +249,13 @@ void main() {
     else if (m == 1 || m == 3 || m == 4) { float gap = smoothstep(0.34, 0.2, A.a), some = 0.25 + 0.75 * smoothstep(0.4, 0.6, noise(metre * 1.3 + 4.0)); c *= mix(vec3(1.0), vec3(0.62, 0.55, 0.66), gap * some * smoothstep(40.0, 10.0, dist)); c *= 0.94 + 0.12 * smoothstep(0.45, 0.55, noise(metre * vec2(1.1, 2.3))); }
     else if (m == 2) c *= mix(vec3(0.93, 0.92, 0.98), vec3(1.0), smoothstep(0.38, 0.5, noise(metre * 1.4) * 0.7 + noise(metre * 6.0) * 0.3)); else if (m == 13 || m == 17) c *= 0.86 + 0.28 * smoothstep(0.4, 0.55, A.a); else if (m == 12) c *= mix(vec3(0.78, 0.84, 0.98), vec3(1.0), smoothstep(0.42, 0.5, noise(metre * vec2(0.8, 1.6))));
   }
-  if (sand && !drawn) { g = n; open = 1.0; rough = 0.92; c = paint * (0.93 + 0.14 * noise(vPos.xz * 38.0)); }   // grains, no cracks
+  if (sand && !drawn) { g = n; open = 1.0; rough = 0.92; c = paint * (0.93 + 0.14 * noise(vPos.xz * 38.0)); }
+  bool snow = sand && vCol.b > vCol.r;   // grains, no cracks
   if (sand && pixel) { vec2 q = floor(vPos.xz * 16.0) / 16.0; float wave = sin(q.y * 9.0 + q.x * 2.6 + floor(noise(q * 0.3) * 24.0) / 2.4 + noise(q * 1.3) * 1.6), some = step(0.36, noise(q * 0.21 + 5.0)) * smoothstep(30.0, 12.0, dist); c = shade(c, some * (wave > 0.80 ? -0.75 : wave > 0.55 ? 0.35 : 0.0)); }
   if (sand && !pixel) {                                            // ripples across the wind, closer together where the sand lies flat
     float bend = noise(vPos.xz * 0.28) * 7.0 + noise(vPos.xz * 1.1) * 1.4, wave = vPos.z * 15.0 + vPos.x * 4.4 + bend * 1.5, near = smoothstep(26.0, 6.0, dist) * smoothstep(0.25, 0.55, noise(vPos.xz * 0.17 + 5.0)); float r = sin(wave);
     if (drawn) c *= 1.0 - 0.13 * near * smoothstep(0.62, 0.86, r); else { c *= 1.0 + 0.09 * near * r; g = normalize(g + vec3(0.28, 0.0, 0.96) * cos(wave) * -0.42 * near); }
-    c *= mix(vec3(0.84, 0.80, 0.78), vec3(1.06, 1.04, 0.98), smoothstep(0.32, 0.62, noise(vPos.xz * 0.11 + 9.0)));
+    c *= mix(snow ? vec3(0.80, 0.87, 0.98) : vec3(0.84, 0.80, 0.78), snow ? vec3(1.0) : vec3(1.06, 1.04, 0.98), smoothstep(0.32, 0.62, noise(vPos.xz * 0.11 + 9.0)));
   }
   if (drawn && m != 12 && m != 14 && m != 15) { if (m == 5) through = 0.12; }
   else if (m == 5) { c *= vec3(0.5, 0.52, 0.5) + 0.5 * big.r; c = mix(c, c * vec3(1.3, 1.08, 0.66), smoothstep(0.5, 0.72, big.g) * 0.45); through = 0.12; }

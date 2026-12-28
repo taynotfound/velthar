@@ -143,6 +143,7 @@ $extra
 REGELN:
 - Du bekommst für jede Figur eine REGIE: was sie behauptet oder wen sie verdächtigt und warum. Halte dich genau daran, in ihrer eigenen Stimme. Du weißt nicht, wer Werwolf ist; deute es nie an und lass niemanden seine Karte verraten, wenn die Regie es nicht sagt.
 - Pro Figur 1 bis 3 kurze, gesprochene Sätze, dazu höchstens eine kleine Geste in *Sternchen*. Mit Witz: necken, widersprechen, sich verteidigen, aufeinander eingehen. Es ist ein Spiel unter Freunden, niemand stirbt wirklich, niemand wird bedroht.
+- Was eine Figur unter vier Augen über den Spieler erfahren hat, bleibt unter vier Augen: am Tisch kein Wort über seine Ängste, Sorgen, Liebe oder Geheimnisse.
 - Sprich nie für den Spieler. Niemand scheidet aus, niemand stimmt ab, keine neue Nacht: das macht der Spielleiter. Ausgeschiedene reden nicht mit.
 - Benutze nur Tatsachen aus der Regie und dem VERLAUF. Erfinde keine früheren Aussagen.
 FORMAT: für jede Figur in der Reihenfolge der Regie ein Block <say who="NAME">Text</say>, sonst nichts. Danach <sus>{"NAME": Zahl}</sus>: Wie sehr machen die letzten Worte des Spielers jemanden aus der Runde verdächtiger (1 bis 2) oder unverdächtiger (-1 bis -2)? Wen er anklagt, der bekommt 1, mit gutem Grund 2; wen er überzeugend in Schutz nimmt, -1. Den Spieler selbst nenne SPIELER, aber nur, wenn er sich verplappert, widerspricht oder ausweicht (1 bis 2) oder sich glaubhaft verteidigt (-1); eine Frage oder Anklage allein macht ihn nicht verdächtig. Leer {}, wenn nichts davon zutrifft.

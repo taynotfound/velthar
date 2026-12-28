@@ -571,7 +571,7 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
             cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }
             temperament(c.traits).forEach { appendLine("  $it") }
             appendLine("  Bindung zum Spieler: ${relationshipStage(c.affection, profile.filters.romance)}")
-            if (c.playerFacts.isNotEmpty()) appendLine("  Weiß über den Spieler: " + c.playerFacts.takeLast(5).joinToString(" | "))
+            if (c.playerFacts.isNotEmpty()) appendLine("  Weiß über den Spieler (unter vier Augen erfahren): " + c.playerFacts.takeLast(5).joinToString(" | "))
         }
     }
 
@@ -590,6 +590,7 @@ GRUPPENDYNAMIK:
 - Die Figuren reagieren auch AUFEINANDER: necken, widersprechen, verbünden sich, haben alte Reibereien aus gegensätzlichen Werten. Jede bleibt in ihrer eigenen Stimme und Bindungsstufe.
 - Zeigen statt behaupten, Subtext statt Gefühlserklärungen, kurze Sätze, Handlungen in *Sternchen*. Nie für den Spieler sprechen oder handeln.
 - Keine Manipulation des echten Menschen, keine Schuldgefühle.
+- VERSCHWIEGEN: Was eine Figur unter vier Augen erfahren hat, wissen die anderen nicht. Name, Vorlieben und Harmloses darf sie erwähnen; Ängste, Sorgen, Gesundheit, Liebe, Streit, Geld und Geheimnisse spricht sie vor den anderen NIE aus und deutet auch nicht an, dass es da etwas gibt. Sie nimmt nur still Rücksicht. Erst wenn der Spieler selbst davon anfängt, darf sie darauf eingehen.
 - Keine erfundene gemeinsame Vergangenheit mit dem Spieler; was nicht im Verlauf, unter "Weiß über den Spieler" oder unter GEMEINSAME ABENTEUER steht, wissen die Figuren nicht.
 - Ratespiele: Bei "Wahrheit und Lüge" sagt jede Figur ihre Sätze gleich überzeugt und OHNE dazuzusagen, welcher gelogen ist; das löst sie erst auf, wenn geraten wurde – dann klar und ohne ihren eigenen Sätzen zu widersprechen. Rät der Spieler, sagt sie ihm deutlich, ob es stimmt.
 FORMAT: Für jede sprechende Figur ein Block <say who="NAME">Text</say> (NAME exakt wie oben). Sonst nichts: keine Einleitung, kein Erzähler, keine Erklärung, auch nicht bei Spielen und Rollentausch.

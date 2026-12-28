@@ -71,7 +71,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for (k in 0 until rings.size - 1) for (i in 0 until n) {
             val a = p(rings[k], i); val b = p(rings[k + 1], i); val d = p(rings[k + 1], i + 1); val e = p(rings[k], i + 1)
             val sand = room == Room.WATERSIDE && shore((a[0] + d[0]) / 2, (a[2] + d[2]) / 2) < 1.09f
-            val c = if (room == Room.PASS) Color(0xFFEDF2F8) else if (room == Room.DESERT) lerp(SAND, Color(0xFFD9AE78), (rings[k] / 160f).coerceAtMost(1f)) else if (sand) Color(0xFFD8C698) else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Color(0xFF8A8178) else lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val mat = if (sand || room == Room.DESERT) Mat.SAND else if ( room == Room.PASS) Mat.PLASTER else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Mat.COBBLE else Mat.GRASS
+            val c = if (room == Room.PASS) Color(0xFFEDF2F8) else if (room == Room.DESERT) lerp(SAND, Color(0xFFD9AE78), (rings[k] / 160f).coerceAtMost(1f)) else if (sand) Color(0xFFD8C698) else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Color(0xFF8A8178) else lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val mat = if (sand || room == Room.DESERT || room == Room.PASS) Mat.SAND else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Mat.COBBLE else Mat.GRASS
             m.tri(a, b, d, c, mat); if (k > 0) m.tri(a, d, e, c, mat)
         }
         if (paved) { m.disc(0f, 0f, 0.02f, R + 1.6f, R + 1.6f, dark(land.edge, 0.06f), Mat.COBBLE, 64); m.disc(0f, 0f, 0.04f, R + 0.9f, R + 0.9f, if (city) land.pave else dark(land.path, 0.1f), Mat.COBBLE, 64); bare += Triple(0f, 0f, R + 1.6f) }
@@ -375,6 +375,10 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         put(5.4f, -1f, -1.1f) { build(Look.HUT, seed % 90, true) }; solid(5.4f, -1f, 2.9f, 3.3f, 5.4f, -1.1f); shine(2f, 2.2f, 0.4f, 8f); fire(-2.6f, 3.4f, 0.8f); log(-4.4f, 2.8f, 1.2f); barrels(2.2f, 5.4f); for (k in 0..6) rock(-7f + k * 2.2f, -9.6f - k % 3, 0.35f + k % 3 * 0.2f, k)
         for (z in listOf(9f, 4f, -2f, -8f, -14f)) for (q in listOf(-1f, 1f)) { m.block(q * 1.9f, z, 0.1f, 0.1f, 0f, 1.5f, OAK); m.block(q * 1.9f, z, 0.12f, 0.12f, 1.1f, 1.3f, Color(0xFFC8443C)) }
         for (k in 0..9) b.tree((if (k % 2 == 0) -1 else 1) * (6.4f + k % 3 * 1.1f), 9f - k * 2.6f, 0.55f + k % 3 * 0.14f, k, true, null, 0f)
+        // Somebody has walked here before you: a trodden way between the poles, and steps that leave it.
+        fun step(x: Float, z: Float, yaw: Float, side: Float) { val c = cos(yaw); val s = sin(yaw); m.disc(x + c * side, z - s * side, 0.03f, 0.10f + 0.07f * abs(s), 0.17f - 0.07f * abs(s), Color(0xFFB9C9E2), Mat.SAND, 10) }
+        for (k in 0..70) { val z = 34f - k * 0.62f; step(0.3f * sin(z * 0.35f), z, 0f, if (k % 2 == 0) 0.16f else -0.16f); if (k % 3 != 0) step(0.75f + 0.25f * sin(z * 0.5f + 1f), z + 0.2f, 0f, if (k % 2 == 0) 0.15f else -0.15f) }
+        for (k in 0..11) step(-0.4f - k * 0.52f * 0.42f, 4.6f - k * 0.1f, 1.45f, if (k % 2 == 0) 0.15f else -0.15f)
         // Down the way you came: pines to both sides, and in the valley the village whose smoke you still see.
         for (k in 0..45) { val z = 17f + Mesh.hash(k * 1.3f + seed) * 44f; val x = (if (k % 2 == 0) -1f else 1f) * (4.4f + Mesh.hash(k * 2.9f) * 15f + (z - 17f) * 0.16f); b.tree(x, z, 0.8f + Mesh.hash(k * 3.7f) * 0.9f, k, true, null, 0f, fine = false) }
         for ((k, p) in listOf(-8f to 58f, 3.4f to 66f, 11f to 56f, -2.6f to 49f).withIndex()) put(p.first, p.second, atan2(-p.first, -p.second), 0f, 0.95f) { build(listOf(Look.HUT, Look.STONE, Look.COTTAGE, Look.HUT)[k], (seed + k * 13) % 97, true) }

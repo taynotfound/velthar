@@ -716,7 +716,8 @@ open class ScreenshotTest {
     }
 
     /** How large the phone sets its type; the screens where that once broke something are kept in both sizes. */
-    private var big = 1f
+    /** VELTHAR_BIG=1.5 looks at any screen in very large type. */
+    private var big = System.getenv("VELTHAR_BIG")?.toFloatOrNull() ?: 1f
     @Test fun largeTypeMap() { big = 1.5f; lit(0f) { screen("99a_large_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { village(it) } } }
     @Test fun largeTypeVillages() { big = 1.5f; villageCards("99b_large_villages") }
     @Test fun largeTypeBook() { big = 1.5f; screen("99d_large_book", { vm -> LifeBookScreen(vm, {}, {}, november) }) { vm -> lived(vm, false) } }

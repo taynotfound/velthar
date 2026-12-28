@@ -60,6 +60,8 @@ class PersonalTest {
         val juna = c("1", "Juna")
         val profile = Profile(name = "Tay", characters = listOf(juna), prefs = Preferences(lifeHeavy = "Prüfungsangst"))
         assertTrue(Prompts.groupSystem(listOf(juna), profile, null).contains("Prüfungsangst"))
+        // They know it, but not in front of the others.
+        assertTrue("VERSCHWIEGEN" in Prompts.groupSystem(listOf(juna), profile, null) && "unter vier Augen erfahren" in Prompts.compactSheet(juna.copy(playerFacts = listOf("Hat Angst")), profile))
         assertTrue(Prompts.SONG_RULE("Juna", "Tay").contains("Tay"))
         assertTrue(Prompts.storySongRule("Juna", "Tay").contains("Tay"))
     }

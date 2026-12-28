@@ -200,7 +200,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
 
         // ---- above the town: who you are and what you have, or whoever you talk to in the street
         if (street && talk.id != null) TalkOver(vm, talk, townName, if (talk.place == WITH_ME) "" else tr("unterwegs ", "out and about ") + (town.spots.firstOrNull { it.c.id == talk.id }?.place?.at ?: "in $townName")) { go(Screen.Chat(it)) }
-        else Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent))).padding(bottom = Gap.xxl)) {
+        else Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to cs.surface.copy(alpha = 0.97f), 0.5f to cs.surface.copy(alpha = 0.88f), 1f to Color.Transparent)).padding(bottom = Gap.xxl)) {
             Row(Modifier.fillMaxWidth().padding(start = Gap.page, end = Gap.page, top = Gap.l), verticalAlignment = Alignment.CenterVertically) {
                 val greet = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
                     in 5..10 -> tr("Guten Morgen", "Good morning")

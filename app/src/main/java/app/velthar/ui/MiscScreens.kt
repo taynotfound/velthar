@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.Screen
@@ -164,7 +166,7 @@ fun SkillsScreen(vm: AppViewModel, back: () -> Unit) {
 
 /** What a skill adds to a roll in the adventures (game/Checks.kt). */
 @Composable
-private fun DiceBonus(skills: List<app.velthar.data.SkillProgress>, skill: String) { val b = app.velthar.game.Checks.bonus(skills, skill); if (b > 0) Text(tr("+$b beim Würfeln", "+$b on rolls"), Modifier.padding(end = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+private fun DiceBonus(skills: List<app.velthar.data.SkillProgress>, skill: String) { val b = app.velthar.game.Checks.bonus(skills, skill); if (b > 0) tr("+$b beim Würfeln", "+$b on rolls").let { said -> Text("🎲 +$b", Modifier.padding(start = 8.dp, end = 10.dp).semantics { contentDescription = said }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false) } }
 
 // ------------------------------------------------------------------ worlds
 

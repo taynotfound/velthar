@@ -252,7 +252,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             }
         }
         if (street && talk.id != null) TalkOver(vm, talk, d.name, "") { go(Screen.Chat(it)) }
-        else Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent))).padding(bottom = if (vm.profile.errand?.place == d.id) Gap.l else Gap.xxl)) {
+        else Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to cs.surface.copy(alpha = 0.97f), 0.62f to cs.surface.copy(alpha = 0.9f), 1f to Color.Transparent)).padding(bottom = if (vm.profile.errand?.place == d.id) Gap.l else Gap.xxl)) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
             Column(Modifier.weight(1f)) {

@@ -1480,7 +1480,10 @@ ${Prompts.contentRules(profile.filters)}
         removed.mapNotNull { it.photo }.forEach(::forgetPhoto)
         saveChat(chat.copy(messages = chat.messages.take(index), ideas = emptyList(), summarizedCount = chat.summarizedCount.coerceAtMost(index)))
         fun gone(have: List<app.velthar.data.Promise>, role: String) = removed.filter { it.role == role }.fold(have) { h, m -> app.velthar.game.Promises.unsaid(h, m.text) }   // a word goes with the message it was given in
-        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection - undo).coerceIn(-100, 100), promises = gone(it.promises, "user"), vows = gone(it.vows, "assistant"), shared = app.velthar.game.Both.without(it.shared, removed)) else it }) }
+        // What changed hands in these replies goes back to where it was, the last one first.
+        val back = removed.asReversed(); val mine = back.any { it.meGained.isNotEmpty() || it.meLost.isNotEmpty() }; val theirs = back.any { it.gained.isNotEmpty() || it.lost.isNotEmpty() }
+        updateProfile { p -> p.copy(inventory = if (mine) back.fold(p.bag) { b, m -> Items.undone(b, m.meGained, m.meLost) } else p.inventory, characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection - undo).coerceIn(-100, 100), inventory = if (theirs) back.fold(it.items) { b, m -> Items.undone(b, m.gained, m.lost) } else it.inventory,
+            milestones = it.milestones - removed.mapNotNull { m -> m.milestone }.toSet(), promises = gone(it.promises, "user"), vows = gone(it.vows, "assistant"), shared = app.velthar.game.Both.without(it.shared, removed)) else it }) }
     }
 
     /**

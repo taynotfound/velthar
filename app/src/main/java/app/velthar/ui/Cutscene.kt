@@ -1,0 +1,120 @@
+package app.velthar.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.velthar.AppViewModel
+import app.velthar.ai.RadioPlay
+import app.velthar.ai.Speech
+import app.velthar.data.*
+import app.velthar.game.Film
+import app.velthar.ui.street.Cam
+import app.velthar.ui.street.RoomStreet
+import app.velthar.ui.street.Skin
+import app.velthar.ui.street.Street
+import app.velthar.ui.street.near3d
+import kotlinx.coroutines.flow.first
+
+/** A film while it runs: which shot, how far into it. [ids] turns the names of the page into the figures of the scene. */
+@Stable
+internal class Reel(val shots: List<Film.Shot>, private val ids: Map<String, String>) {
+    var at by mutableIntStateOf(0); private set
+    var over by mutableStateOf(false); private set
+    /** How much of the picture is black. */
+    var dark by mutableFloatStateOf(1f); private set
+    /** The words of this shot are still being read aloud: it waits for them. */
+    var held = false
+    private var shown = -1; private var t = 0f; private var path: ((Float) -> Cam)? = null
+    val shot get() = shots[at.coerceIn(shots.indices)]
+    fun next() { if (at < shots.lastIndex) { if (at == 0) dark = 0f; at++ } else over = true }
+    fun tick(dt: Float, s: Street) {
+        val now = shot; val len = now.seconds
+        if (shown != at) { val before = shots.take(at).lastOrNull { it.who != null && it.who != now.who }?.who?.let(ids::get); s.stars = true; shown = at; t = 0f
+            s.cue(ids[now.seen ?: now.who], now.text, before); path = s.shoot(now.cut, ids[now.seen], before, now.side) }
+        t += dt; path?.let { s.stand(it((t / len).coerceAtMost(1.15f))) }
+        s.voice = if (now.who != null && (held || t < len - 0.7f)) ids[now.who].orEmpty() else ""
+        dark = when { now.cut == Film.Cut.RISE && at == 0 -> 1f - (t / 1.3f); now.cut == Film.Cut.LEAVE -> (t - len + 1.3f) / 1.2f; else -> 0f }.coerceIn(0f, 1f)
+        if (t >= len && !held) next()
+    }
+}
+
+/** Can this page be shown as a film? There has to be a place for it, and a phone that can draw it. */
+@Composable
+internal fun filmable(s: Story, m: ChatMessage): Pair<Room, String>? { val ctx = LocalContext.current; val able = remember { near3d(ctx) }
+    return if (!able || m.role != "assistant" || s.learn.isNotBlank() || m.text.length < 40) null else remember(m, s.worldId) { walkAs(roomFor(m.place?.place?.ifBlank { null } ?: s.state.location, s.worldId), s.worldId) } }
+
+/** For pictures: this shot, this far into it. */
+internal var filmAt: Int? = null
+
+/** A page of the story as a film, with the people of the page in the place where it happens. A tap goes on, the button leaves. */
+@Composable
+internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Room, String>, faces: Map<String, String> = emptyMap(), seed: Int? = null, close: () -> Unit) {
+    BackHandler(onBack = close)
+    val then = m.place ?: Where(s.state.location, s.state.time, s.state.weather); val where = then.place.ifBlank { s.state.location }; val lines = remember(m) { RadioPlay.cast(app.velthar.game.Finds.aloud(m), vm.rolesOf(s)) }
+    val mates = remember(s.companionIds) { s.companionIds.mapNotNull { vm.character(it) } }; val mine = vm.playerCharacter?.name ?: vm.profile.name.ifBlank { tr("Du", "You") }
+    // Everybody the page names stands in the scene; a voice without a face gets one.
+    val figures = remember(m) { val all = sceneFigures(s.state, vm.playerCharacter, vm.profile.name, mates, m.text, faces, most = 5); val known = all.map { (it.character?.name ?: it.id.removePrefix("npc:")).lowercase() }.toSet()
+        val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name.lowercase() !in known && !it.name.equals(mine, true) }.take(3).map { Figure("npc:${it.name}", it.name, "", Figure.Kind.FOLK) }
+        val mate = all.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id; (all + more).map { it.copy(place = if (it.id == mate) app.velthar.ui.WITH_ME else app.velthar.ui.NEAR, says = null, talks = null) } }
+    val reel = remember(m) { val ids = figures.associate { (if (it.kind == Figure.Kind.ME) mine else it.character?.name ?: it.id.removePrefix("npc:")) to it.id }
+        Reel(Film.of(lines, ids.filter { it.value != "me" }.keys.toList() + mine), ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    LaunchedEffect(reel.over) { if (reel.over) close() }
+    val view = androidx.compose.ui.platform.LocalView.current; DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false; Speech.stop() } }
+    var aloud by remember { mutableStateOf(vm.data.settings.autoRead) }
+    // Read aloud, a shot lasts as long as its words; when no voice comes, the film goes on by itself.
+    LaunchedEffect(reel.at, aloud) { val shot = reel.shot; reel.held = false; if (!aloud || shot.text.isEmpty()) return@LaunchedEffect
+        reel.held = true; Speech.stop(); vm.listen(listOf(RadioPlay.Line(shot.text, lines.firstOrNull { it.role?.name == shot.who && shot.who != null }?.role, m.text)))
+        try { kotlinx.coroutines.withTimeoutOrNull(6_000) { snapshotFlowOf { Speech.speaking } }; kotlinx.coroutines.withTimeoutOrNull(30_000) { snapshotFlowOf { !Speech.speaking } } } finally { reel.held = false } }
+    Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null, onClickLabel = tr("Weiter", "Continue")) { reel.next() }) {
+        RoomStreet(room.first, seed ?: Math.floorMod(where.hashCode(), 10_000), room.second, figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = where, hour = nightFor(then.time), sky = skyOf(weatherFor(then.weather)), film = reel)
+        FilmFrame(reel, m.opens?.let { tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1] to actName(it) } ?: ((if (s.messages.firstOrNull { it.role == "assistant" } === m) s.title else "") to where), listOf(where.takeIf { m.opens != null }.orEmpty(), then.time, then.weather).filter { it.isNotBlank() }.joinToString(" · "), { name -> name.callName() }, aloud, { aloud = !aloud; if (!aloud) Speech.stop() }, close)
+    }
+}
+private suspend fun snapshotFlowOf(ok: () -> Boolean) { snapshotFlow(ok).first { it } }
+
+/** What lies over the picture: two black bars, the title at the start, the words below, and the way out. */
+@Composable
+internal fun BoxScope.FilmFrame(reel: Reel, title: Pair<String, String>, about: String, short: (String) -> String, aloud: Boolean, sound: () -> Unit, close: () -> Unit) {
+    val cs = MaterialTheme.colorScheme; val shot = reel.shot; val low = sideways(); val bar = if (low) 34.dp else 74.dp
+    Box(Modifier.fillMaxWidth().height(bar).background(Color.Black)); Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bar).background(Color.Black))
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = bar).height(if (low) 110.dp else 190.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)))))
+    if (reel.dark > 0f) Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = reel.dark) }
+    if (reel.at == 0) Column(Modifier.align(androidx.compose.ui.BiasAlignment(0f, if (low) -0.35f else -0.55f)).padding(horizontal = Gap.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+        val shade = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 18f)
+        if (title.first.isNotBlank()) Text(title.first, style = MaterialTheme.typography.titleMedium.copy(shadow = shade), color = Color(0xFFF2B863), textAlign = TextAlign.Center)
+        Text(title.second, Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.headlineLarge.copy(shadow = shade), color = OnImage, textAlign = TextAlign.Center)
+        if (about.isNotBlank()) Text(about, Modifier.padding(top = Gap.s), style = MaterialTheme.typography.bodyMedium.copy(shadow = shade), color = OnImage, textAlign = TextAlign.Center) }
+    AnimatedContent(shot, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Gap.l).padding(bottom = bar + Gap.m), transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) }, label = "words") { now ->
+        Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
+            if (now.who != null) Text(short(now.who), style = MaterialTheme.typography.labelLarge, color = Color(0xFFF2B863))
+            if (now.text.isNotEmpty()) Text(if (now.who != null) now.text.trim('»', '«', '"', '„', '“', '”') else now.text, style = MaterialTheme.typography.titleMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)), fontStyle = if (now.who == null) FontStyle.Italic else null, color = OnImage, textAlign = TextAlign.Center) } }
+    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = Gap.s), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(sound) { Icon(if (aloud) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, if (aloud) tr("Stimmen aus", "Voices off") else tr("Mit Stimmen", "With voices"), tint = if (aloud) Color(0xFFF2B863) else OnImage) }
+        Spacer(Modifier.weight(1f)); TextButton(close) { Text(tr("Überspringen", "Skip"), color = OnImage) } }
+    // How far the film is.
+    Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)) { drawRect(cs.primary, size = size.copy(width = size.width * (reel.at + 1f) / reel.shots.size)) }
+}

@@ -695,6 +695,7 @@ data class AppSettings(
     val stickerTarget: String = "off",                // where new stickers go by themselves: off | gallery | whatsapp | telegram
     val streetView: Boolean = false,                   // towns in third person instead of from above
     val dice: Boolean = true,                          // risky choices in a story are rolled for (game/Checks.kt)
+    val films: Boolean = true,                         // a new act, the first page and the end play as a short film
     val sceneBanner: Boolean = true,                   // the painted scene over a story
     val dynamicColor: Boolean = false,                 // Material You colours from the wallpaper (off: Velthar's own colours)
     val themeMode: String = "system",                  // system | dark | light
@@ -767,6 +768,9 @@ object Items {
     }
     fun added(before: List<String>, after: List<String>) = after.filter { a -> before.none { same(it, a) } }
     fun removed(before: List<String>, after: List<String>) = before.filter { b -> after.none { same(it, b) } }
+    /** The bag as if it had never got [got] or given away [gone]. What has left it since stays gone. */
+    fun undone(bag: List<String>, got: List<String>, gone: List<String>) = got.fold(bag) { b, g -> b.indexOfFirst { it.equals(g, true) }.let { i -> if (i < 0) b else b.filterIndexed { k, _ -> k != i } } }.let { b -> b + gone.filter { g -> b.none { it.equals(g, true) } } }
+
     /** "Messer" for "Taschenmesser": a word of the text ends a (compound) word of the item. */
     fun compound(text: String, item: String): Boolean {
         val words = norm(text).filter { it.length >= 4 }

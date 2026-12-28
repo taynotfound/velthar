@@ -126,6 +126,9 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     // … and so does what one hears there.
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce || vm.stepInto == id) }
     val hands = remember(id) { HandsFree() }
+    // The first page, a new act and the end arrive as a film, once, while one is here to see it.
+    var film by remember { mutableStateOf<ChatMessage?>(null) }; var pages by remember(id) { mutableIntStateOf(s.messages.size) }
+    LaunchedEffect(s.messages.size, s.ending != null) { val new = s.messages.lastOrNull(); if (s.messages.size > pages && new?.role == "assistant" && vm.data.settings.films && !hands.on && (new.opens != null || s.ending != null || s.messages.count { it.role == "assistant" } == 1)) film = new; pages = s.messages.size }
     val direct = androidx.compose.runtime.saveable.rememberSaveable(id) { (vm.stepInto == id).also { if (it) vm.stepInto = null } }   // came in from the street and goes back there
     // On a visit the scene plays in the very room you know from walking through the place.
     val trip = remember(s.tags, vm.profile.villages) { s.tags.firstOrNull { it.startsWith(app.velthar.game.Travel.tag("")) }?.let { app.velthar.game.Travel.find(it.removePrefix(app.velthar.game.Travel.tag("")), vm.profile.villages) } }
@@ -202,6 +205,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 }, leadingIcon = { Icon(Icons.Default.Campaign, null) })
                 DropdownMenuItem({ Text(if (vm.data.settings.sceneBanner) tr("Szenenbild oben ausblenden", "Hide the scene at the top") else tr("Szenenbild oben zeigen", "Show the scene at the top")) },
                     { menu = false; vm.updateSettings { it.copy(sceneBanner = !it.sceneBanner) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
+                visible.lastOrNull { it.role == "assistant" }?.let { m -> if (filmable(s, m) != null) { DropdownMenuItem({ Text(tr("Letzte Seite als Film", "Last page as a film")) }, { menu = false; vm.stopSpeaking(); film = m }, leadingIcon = { Icon(Icons.Default.Movie, null) })
+                    DropdownMenuItem({ Text(if (vm.data.settings.films) tr("Zwischenszenen aus", "Cutscenes off") else tr("Zwischenszenen an", "Cutscenes on")) }, { menu = false; vm.updateSettings { it.copy(films = !it.films) } }, leadingIcon = { Icon(Icons.Default.Theaters, null) }) } }
                 DropdownMenuItem({ Text(if (vm.data.settings.dice) tr("Ohne Würfel spielen", "Play without dice") else tr("Mit Würfeln spielen", "Play with dice")) },
                     { menu = false; vm.updateSettings { it.copy(dice = !it.dice) } }, leadingIcon = { Icon(Icons.Default.Casino, null) })
                 if (app.velthar.game.Endings.may(s)) DropdownMenuItem({ Text(tr("Zum Ende bringen", "Bring it to an end")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = { menu = false; vm.endStory(id) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) })
@@ -235,7 +240,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         if (side && !recap) Column(Modifier.weight(1f).fillMaxHeight()) { BoxWithConstraints(Modifier.weight(1f)) { if (maxHeight >= 90.dp) scene(Modifier.fillMaxHeight()) }; below() } }
     }
     LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
-    if (within && ground != null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
+    film?.let { m -> val set = filmable(s, m); if (set == null) film = null else Cutscene(vm, s, m, set, faces, site?.takeIf { m.place == null || m.place.place == s.state.location }?.let { (trip!!.id + it).hashCode() }) { film = null } }
+    if (within && ground != null && film == null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
         StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() },
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}
@@ -250,7 +256,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         else { vm.storyAction(id, pick?.second ?: said, check = pick?.first?.takeIf { vm.data.settings.dice }); vm.story(id)?.messages?.size != before } }
     ReadAlong(listState) { page -> visible.indexOfFirst { it.text == page } }
     var sheet by remember { mutableStateOf<app.velthar.data.Written?>(null) }; sheet?.let { PaperView(it, { b -> vm.sharing = b }) { sheet = null } }
-    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onPaper = m.paper?.let { p -> { sheet = p } }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null,
+    held?.let { m -> MessageMenu(m, { held = null }, { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) }, null, { vm.celebrate("📋", tr("Kopiert", "Copied")) }, onFilm = if (filmable(s, m) != null) ({ vm.stopSpeaking(); film = m }) else null, onPaper = m.paper?.let { p -> { sheet = p } }, onShare = { vm.shareCard { PageCard.ofStory(it, s, m) } }, onListen = if (s.learn.isBlank()) ({ vm.listen(vm.linesOf(s, m)) }) else null,
         onFork = s.messages.indexOfFirst { it === m }.takeIf { app.velthar.game.Paths.may(s, it) }?.let { i -> { fork = i } }) }
     fork?.let { i -> ForkDialog(s, i, { fork = null }) { fork = null; vm.forkStory(id, i)?.let(open) } }
     ShareWhenDone(vm)
@@ -353,11 +359,14 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
             }
         } else {
             drafted?.let { Odds(it, skills.orEmpty(), Modifier.padding(start = 52.dp, bottom = 4.dp)) }
+            // With large letters the tools stand above the line, so that there is room to write.
+            val roomy = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
+            if (roomy) Row { IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }; Spacer(Modifier.weight(1f)); onBag?.let { BagButton(it) }; VoiceInputButton { said -> put((input.text.trimEnd() + " " + said).trim()) } }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
+                if (!roomy) IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
                 OutlinedTextField(input, { input = it; if (it.text.isBlank()) drafted = null }, Modifier.weight(1f).focusRequester(field), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
-                    maxLines = 7, shape = MaterialTheme.shapes.extraLarge, leadingIcon = onBag?.let { b -> { BagButton(b) } },
-                    trailingIcon = { VoiceInputButton { said -> put((input.text.trimEnd() + " " + said).trim()) } })
+                    maxLines = 7, shape = MaterialTheme.shapes.extraLarge, leadingIcon = onBag?.takeIf { !roomy }?.let { b -> { BagButton(b) } },
+                    trailingIcon = if (roomy) null else ({ VoiceInputButton { said -> put((input.text.trimEnd() + " " + said).trim()) } }))
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ if (act(input.text.trim(), drafted)) { put(""); drafted = null; writing = false } }, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp), enabled = input.text.isNotBlank() && enabled) {

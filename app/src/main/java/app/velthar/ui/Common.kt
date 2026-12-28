@@ -38,15 +38,19 @@ fun Scaffolded(
     subtitle: String? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f && title.length > 14
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = if (big) (if (subtitle.isNullOrBlank()) 72.dp else 96.dp) else TopAppBarDefaults.TopAppBarExpandedHeight,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         titleIcon?.let { it(); Spacer(Modifier.width(10.dp)) }
                         Column {
                             // A long title gets smaller before it gets cut off.
-                            Text(title, maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = (if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized).fontSize), style = if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            // Large letters: two lines, instead of small ones for somebody who asked for large ones.
+                            if (big) Text(title, maxLines = 2, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.titleSmallEmphasized.fontSize), style = MaterialTheme.typography.titleSmallEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            else Text(title, maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = (if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized).fontSize), style = if (subtitle.isNullOrBlank()) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleMediumEmphasized, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             if (!subtitle.isNullOrBlank()) Text(subtitle, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }

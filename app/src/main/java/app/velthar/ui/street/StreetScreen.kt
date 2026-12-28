@@ -89,9 +89,12 @@ internal fun StreetScreen(
     ThirdPerson(street, sites, figures, walker, modifier, skin, null, sound, place, onSite, onFigure, world = world)
 }
 
+/** Can this phone draw the world from within? */
+internal fun near3d(ctx: Context) = streetStandIn != null || (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion >= 0x30000
+
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
-internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, playing: Boolean = false, place: String = "Velthar", hour: Float? = null, sky: Climate? = null, at: Offset? = null, call: (() -> Unit)? = null, spin: (() -> Float)? = null) {
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, playing: Boolean = false, place: String = "Velthar", hour: Float? = null, sky: Climate? = null, at: Offset? = null, call: (() -> Unit)? = null, spin: (() -> Float)? = null, film: app.velthar.ui.Reel? = null) {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things, feast) {
         val was = value
@@ -99,11 +102,11 @@ internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figu
             val o = at ?: (r as? RoomTown)?.start ?: (r as PlaceTown).start; s.begin = o; if (call != null) s.callAt(o, spin != null) else if (was == null) s.enter(o, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     LaunchedEffect(street, sky?.rain, sky?.flakes) { if (sky != null) street?.climate = sky }
-    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, playing = playing, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure, call = call, spin = spin, world = world)
+    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, playing = playing, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure, call = call, spin = spin, world = world, film = film)
 }
 
 @Composable
-private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, place: String, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit, hour: Float? = null, playing: Boolean = false, call: (() -> Unit)? = null, spin: (() -> Float)? = null, world: String = "velthar", title: String = place) {
+private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, place: String, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit, hour: Float? = null, playing: Boolean = false, call: (() -> Unit)? = null, spin: (() -> Float)? = null, world: String = "velthar", title: String = place, film: app.velthar.ui.Reel? = null) {
     var photo by remember { mutableStateOf(photoAtOnce) }
     val look by rememberUpdatedState(skin)
     val cs = MaterialTheme.colorScheme
@@ -130,7 +133,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         LaunchedEffect(s, figures) { val new = figures.mapNotNull { it.character }.filterNot(Tones::known); if (new.isNotEmpty()) { if (paintInline) Tones.learn(ctx, new) else withContext(Dispatchers.IO) { Tones.learn(ctx, new) } }; s?.populate(figures) }
         // Whoever is being read aloud talks as long as their voice does; while the narrator reads, nobody moves their lips.
         val read = if (app.velthar.ai.Speech.speaking && !app.velthar.ai.Speech.paused) (app.velthar.ai.Speech.by ?: app.velthar.ai.Speech.solo).orEmpty() else null
-        LaunchedEffect(s, figures, read) { s?.voice = read?.let { n -> figures.firstOrNull { f -> n.isNotEmpty() && (n.equals(f.character?.name, true) || n.equals(f.name, true) || n.equals(f.id.removePrefix("npc:"), true)) }?.id.orEmpty() } }
+        if (film == null) LaunchedEffect(s, figures, read) { s?.voice = read?.let { n -> figures.firstOrNull { f -> n.isNotEmpty() && (n.equals(f.character?.name, true) || n.equals(f.name, true) || n.equals(f.id.removePrefix("npc:"), true)) }?.id.orEmpty() } }
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
         if (call != null) LaunchedEffect(broken) { if (broken) call() }
         val standIn = streetStandIn
@@ -140,7 +143,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             if (!paintInline) withContext(Dispatchers.Default) { Figures.COUNT }; renderer.town = s.town; var last = 0L; var n = 0; var feet = (s.phase / Math.PI).toInt()
             while (true) withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceIn(0f, 0.05f); last = now
-                s.skin = look; if (spin != null) s.spin = spin(); s.step(dt, walker.stick); walker.at = s.onMap(); walker.yaw = s.yaw; walker.moving = false
+                s.skin = look; if (spin != null) s.spin = spin(); if (film != null && ready) film.tick(dt, s); s.step(dt, walker.stick); walker.at = s.onMap(); walker.yaw = s.yaw; walker.moving = false
                 val f = (s.phase / Math.PI).toInt(); if (f != feet) { feet = f; if (sound) app.velthar.ai.Ambience.step(s.stride > 0.8f) }
                 renderer.frame = s.frame(wide / high, night.value); view?.requestRender(); if (standIn != null) drawn++
                 if (n++ % 2 == 0) tags = s.tags()
@@ -149,7 +152,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         }
         if (s == null) LaunchedEffect(view) { while (true) withFrameNanos { view?.requestRender() } }     // the renderer gets ready while the town is still being built
         if (able || standIn != null) Loading(!broken && (s == null || !ready), room, Math.floorMod(place.hashCode(), 97), s?.town?.world ?: world, night.value, title, call != null, Modifier.fillMaxSize().zIndex(8f)) { if (s == null) minOf(renderer.progress, 0.9f) else renderer.progress }
-        if (call != null) return@BoxWithConstraints
+        if (call != null || film != null) return@BoxWithConstraints
         // Looking around.
         Box(Modifier.fillMaxSize().pointerInput(s) {
             awaitEachGesture {

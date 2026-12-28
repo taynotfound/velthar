@@ -1,6 +1,7 @@
 package app.velthar.ui.street
 
 import androidx.compose.ui.geometry.Offset
+import app.velthar.game.Film
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import app.velthar.game.Build
@@ -33,7 +34,7 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     /** Seconds they go on talking; new words start it, as long as it takes to say them. */
     var talk = 0f; val words get() = figure?.let { it.talks ?: it.says }?.takeIf { it.isNotBlank() }
     /** What the words around it say they do: a moment long, then they go on talking. */
-    val told = Gesture.of(figure?.does); var doing = 0f; var speaks = false
+    var told = Gesture.of(figure?.does); var doing = 0f; var speaks = false
     fun heard(was: Person?): Person { talk = if (words == null) 0f else if (words == was?.words) was!!.talk else (1.2f + words!!.length * 0.055f).coerceAtMost(9f)
         val same = was != null && was.words == words && was.figure?.does == figure?.does; doing = if (told.act == Act.NONE || pet) 0f else if (same) was!!.doing else if (told.act == Act.BOW) 2.2f else 2.9f
         if (was != null) { mien = was.mien; felt = was.felt }; return this }
@@ -43,6 +44,8 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     var mien = Mien.CALM; var felt = 0f
     fun feel(dt: Float, want: Mien = told.mien) { if (want != mien) { felt -= dt * 4f; if (felt <= 0f) { felt = 0f; mien = want } } else felt = (felt + dt * 3f).coerceAtMost(1f) }
 }
+/** Where a film looks from and where to; [wide] is the angle of the lens. */
+internal class Cam(val eye: FloatArray, val at: FloatArray, val wide: Float, /** Whoever would stand in the way of this shot and steps aside for it. */ val without: Set<String> = emptySet())
 /** One thing to draw on top of the town: which mesh, where, in which pose and colours. */
 class Piece(val mesh: Int, val model: FloatArray, val anim: FloatArray, val cloth: FloatArray, val hair: FloatArray, val skin: FloatArray, val pose: FloatArray = FloatArray(4), val bones: FloatArray? = null)
 /** How the world is drawn; the numbers are the same in [Shaders]. [cost] in coins, once. */
@@ -73,6 +76,8 @@ internal class Street(val town: Ground) {
     val mateAt: Offset? get() = mate?.let { Offset(it.x, it.z) }
     /** A video call: only their face, seen from where [begin] is, and nobody else. */
     var call = false
+    /** A film: the camera is led ([Reel]) instead of following you. */
+    var film: Cam? = null; var stars = false
     /** A fitting: the whole figure in the picture, turned by [spin]. */
     var fit = false; var spin = 0f; private var far = CALL
     var skin = Skin.REAL; var climate = Climate.CLEAR
@@ -173,9 +178,10 @@ internal class Street(val town: Ground) {
         fun says(p: Person) = !p.pet && (if (voice != null) p.id == voice else p.talk > 0f)
         (people + listOfNotNull(me, mate)).forEach { it.talk -= dt; it.doing -= dt; it.speaks = says(it); if (photo && (it === me || it === mate)) it.feel(dt, if (pose == Act.WAVE || pose == Act.LAUGH || pose == Act.HIPS) Mien.GLAD else it.told.mien) else it.feel(dt) }
         mateSays = mate?.let { it.speaks || it.doing > 0f } == true; val listen = mateSays || voice != null || people.any(::says)   // one speaks, the others listen
-        if (push > 0.1f || photo || mate == null) face = null else if (mateSays && face == null && !mate!!.pet) face = listOf(0.72f, -0.72f, 0.1f).map { k -> Offset(x - sin(yaw) * 1.75f + cos(yaw) * k, z - cos(yaw) * 1.75f - sin(yaw) * k) }.firstOrNull { town.free(it, 0.4f) && people.none { p -> hypot(p.x - it.x, p.z - it.y) < 0.8f } }
+        if (push > 0.1f || photo || mate == null || stars) face = null else if (mateSays && face == null && !mate!!.pet) face = listOf(0.72f, -0.72f, 0.1f).map { k -> Offset(x - sin(yaw) * 1.75f + cos(yaw) * k, z - cos(yaw) * 1.75f - sin(yaw) * k) }.firstOrNull { town.free(it, 0.4f) && people.none { p -> hypot(p.x - it.x, p.z - it.y) < 0.8f } }
         face?.let { facing = near(facing, atan2(it.x - x, it.y - z), 3f * dt) }
-        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) + spin else p.home + spin, (if (fit) 9f else 2.6f) * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (listen && p.act == Act.TALK) Act.NONE else p.act)) }
+        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if (stars && !p.seated && p.act != Act.LEAN && hypot(p.x - x, p.z - z) < 6f) gaze(p) ?: atan2(x - p.x, z - p.z) else if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) + spin else p.home + spin, (if (fit) 9f else 2.6f) * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (listen && p.act == Act.TALK) Act.NONE else p.act)) }
+        if (stars) gaze(me)?.let { facing = near(facing, it, 3.2f * dt) }
         if (photo && turned && push <= 0.1f) facing = near(facing, yaw, 7f * dt)
         me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f && hand > 0.3f) Act.STROKE else if (push <= 0.1f) me.acts(Act.NONE) else Act.NONE)
         hand -= dt; if (push > 0.1f && hand > 0f) hand = minOf(hand, 0.2f); if (hand <= 0f) { thanks = null; stroked = null }
@@ -185,7 +191,7 @@ internal class Street(val town: Ground) {
             // Arm's length, nose to hand.
             val d = hypot(p.x - x, p.z - z).coerceAtLeast(0.05f); val want = 0.72f + 0.55f * p.head; if (abs(want - d) > 0.02f && p.y < 0.2f) { val k = (want - d).coerceIn(-dt * 1.3f, dt * 1.3f) / d; val o = town.push(Offset(x - (p.x - x) * k, z - (p.z - z) * k)); x = o.x; z = o.y } }
         wild.forEach { if (it.body !== stroked) it.step(dt, town, Offset(x, z), push > 0.86f) }
-        mate?.let { follow(it, dt) }; pets.forEach { (p, whose) -> if (p !== stroked) trot(p, whose, dt) }
+        mate?.let { if (!stars) follow(it, dt) else { it.stride += (0f - it.stride) * (dt * 10f).coerceAtMost(1f); it.yaw = near(it.yaw, gaze(it) ?: facing, 2.6f * dt); it.pose(dt, if (it.pet) Act.NONE else it.acts(Act.NONE)) } }; pets.forEach { (p, whose) -> if (p !== stroked) trot(p, whose, dt) }
         strollers.forEachIndexed { i, p ->
             val (a, b) = town.ways[(i * 5 + 1) % town.ways.size]; val len = StreetTown.dist(a, b).coerceAtLeast(1f); val v = 1.15f + i % 3 * 0.2f
             val q = (time * v / len + i * 0.37f) % 2f; val f = if (q < 1f) q else 2f - q; val s = if (q < 1f) 1f else -1f; val u = (b - a) / len
@@ -228,6 +234,54 @@ internal class Street(val town: Ground) {
     private fun faceY() = people.firstOrNull()?.let { if (fit) (if (it.pet) it.head * 0.8f else 0.99f * it.tall) else if (it.pet) it.head else (if (skin == Skin.TOY) 1.5f else FACE) * it.tall } ?: 1.5f
     // The picture of a call is held by hand: it never stands quite still.
     private fun eyeAt(r: Float) = if (call) floatArrayOf(x + sin(time * 0.6f) * 0.018f, faceY() + (if (fit) 0.45f else 0.07f) + sin(time * 0.83f) * 0.01f, z) else floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
+    // ---- a film
+    private var talks: Person? = null; private var heard: Person? = null
+    /** Where somebody looks in a film: the one who speaks at whom it is meant for, all others at the one who speaks. */
+    private fun gaze(p: Person): Float? = (if (p === talks) heard else talks)?.takeIf { it !== p }?.let { val tx = if (it === me) x else it.x; val tz = if (it === me) z else it.z; val px = if (p === me) x else p.x; val pz = if (p === me) z else p.z; atan2(tx - px, tz - pz) }
+    private var slim = 0.5f
+    private fun star(id: String?): Person? = if (id == "me") me.also { it.x = x; it.z = z; it.yaw = facing } else (people + listOfNotNull(mate)).firstOrNull { it.id == id }
+    private fun head(p: Person) = if (p.pet) p.head else FACE * p.tall - (if (p.seated) 0.36f else 0f)
+    /** Everybody who takes part: you, whoever came with you, and those close by. */
+    private fun cast() = (listOfNotNull(star("me"), mate) + people.filter { hypot(it.x - x, it.z - z) < 6f }.sortedBy { hypot(it.x - x, it.z - z) }.take(5))
+    /** Whom [p] talks to: whoever spoke before, else you; you talk to whoever is closest. */
+    private fun other(p: Person, before: String?) = star(before)?.takeIf { it !== p } ?: if (p === me) (people.minByOrNull { hypot(it.x - x, it.z - z) } ?: mate) else me
+    /** Somebody begins to speak or to do something: [words] tell what. */
+    fun cue(id: String?, words: String, before: String?) { val p = star(id) ?: return; p.told = Gesture.of(words); p.doing = if (p.told.act == Act.NONE || p.pet) 0f else 2.9f; talks = p; heard = other(p, before)
+        // A cut hides the turning.
+        if (!p.seated && p.act != Act.LEAN) gaze(p)?.let { p.yaw = it; if (p === me) facing = it } }
+    /** Is the way from the camera to what it shows free, and is there a place for the camera? */
+    /** Those who hide [of] from the camera. */
+    private fun inTheWay(c: Cam, of: Person) = cast().filter { p -> p !== of && (0..12).any { i -> val q = i / 12f; val r = 0.3f + 0.35f * (1f - q); hypot(p.x - c.eye[0] - (of.x - c.eye[0]) * q, p.z - c.eye[2] - (of.z - c.eye[2]) * q) < r && hypot(p.x - of.x, p.z - of.z) > 0.2f } }.map { it.id }.toSet()
+    private fun open(e: FloatArray, at: FloatArray, of: Person?): Boolean {
+        if (e[1] < 0.3f || town.indoors && (e[1] > town.ceiling - 0.3f || !town.bounds.deflate(0.35f).contains(Offset(e[0], e[2])))) return false
+        if (of != null && cast().any { it !== of && hypot(it.x - e[0], it.z - e[2]) < 0.75f && head(it) > e[1] - 0.7f }) return false
+        for (i in 0..12) { val q = i / 14f; val px = e[0] + (at[0] - e[0]) * q; val py = e[1] + (at[1] - e[1]) * q; val pz = e[2] + (at[2] - e[2]) * q
+            if (town.solids.any { it.h > py - 0.1f && it.holds(px, pz, if (i == 0) 0.35f else 0.08f) } || !town.indoors && i == 0 && town.lamps.any { hypot(it.x - px, it.z - pz) < 0.6f && it.y > py - 0.5f }) return false
+            if (of != null && cast().any { it !== of && hypot(it.x - px, it.z - pz) < 0.34f && head(it) + 0.35f > py }) return false }
+        return true }
+    /** The camera for a shot: [seen] is whom it shows, null for all. The returned function moves it from 0 to 1. */
+    fun shoot(cut: app.velthar.game.Film.Cut, seen: String?, before: String?, side: Int): (Float) -> Cam {
+        val all = cast(); val p = star(seen); val mx = all.map { it.x }.average().toFloat(); val mz = all.map { it.z }.average().toFloat(); val inside = town.indoors
+        // An upright picture is narrow: the camera stands farther off and looks lower, so that there is room for the words.
+        val back = if (slim < 0.8f) 1.6f else 1f; val sink = if (slim < 0.8f) 0.3f else 0f
+        fun cam(tx: Float, ty: Float, tz: Float, a: Float, r: Float, h: Float, lens: Float, slip: Float = 0f) = Cam(floatArrayOf(tx + sin(a) * r, h, tz + cos(a) * r), floatArrayOf(tx + cos(a) * slip, ty, tz - sin(a) * slip), lens)
+        /** The first direction from which one sees something; when all is blocked, closer and closer. */
+        fun find(of: Person?, angles: List<Float>, make: (Float, Float) -> Cam): (Float) -> Cam { for ((k, who) in listOf(1f to of, 0.86f to of, 1f to null, 0.86f to null, 0.7f to null, 0.55f to null)) for (a in angles) { val c = make(a, k); if (open(c.eye, c.at, who)) { val out = if (who == null && of != null) inTheWay(c, of) else emptySet(); return { t -> glide(make(a + (t - 0.5f) * 0.07f * side, k * (1.03f - 0.07f * t)), 0f, out) } } }; return { make(angles[0], 0.5f) } }
+        if (p != null && (cut == Film.Cut.FACE || cut == Film.Cut.HALF || cut == Film.Cut.OVER)) { val o = other(p, before); val a = if (o != null) atan2(o.x - p.x, o.z - p.z) else p.yaw; val y = head(p); val s = side * 1f; val lx = p.x + sin(a) * 0.17f; val lz = p.z + cos(a) * 0.17f      // room in the direction they look
+            return when (cut) {
+                Film.Cut.OVER -> { val d = if (o != null) hypot(o.x - p.x, o.z - p.z) else 1.6f; find(p, listOf(0.36f, -0.36f, 0.6f, -0.6f, 0.9f).map { a + it * s }) { g, k -> cam(p.x, y - 0.1f - sink, p.z, g, (d + 1.15f * back) * k, y + 0.34f, 0.72f, 0.12f * s) } }
+                Film.Cut.HALF -> find(p, listOf(0.62f, -0.62f, 1f, -1f, 0.25f, 1.5f, -1.5f).map { a + it * s }) { g, k -> cam(lx, y - 0.3f - sink * 0.6f, lz, g, (if (p.pet) 2f else 2.5f) * (0.6f + 0.4f * back) * k, y - 0.25f, 0.78f, 0.1f * s) }
+                else -> find(p, listOf(0.42f, -0.42f, 0.7f, -0.7f, 0.12f, 1f, -1f).map { a + it * s }) { g, k -> cam(lx, y - 0.02f - sink * 0.8f, lz, g, (if (p.pet) 1.5f else 1.72f) * back * k, y + 0.04f, 0.68f, 0.07f * s) } } }
+        val turn = facing + PI.toFloat(); val round = listOf(0.95f, -0.95f, 1.4f, -1.4f, 0.6f, -0.6f, 1.9f, -1.9f, 2.4f, -2.4f, 0.2f, 3f).map { turn + it * side }
+        if (cut == Film.Cut.PAIR && all.size > 1) { val q = people.filter { it in all }.minByOrNull { hypot(it.x - x, it.z - z) } ?: all[1]; val hx = (x + q.x) / 2; val hz = (z + q.z) / 2; val a = atan2(q.x - x, q.z - z) + 1.5708f * side
+            return find(me, if (slim < 0.8f) listOf(a + 0.95f * side, a + PI.toFloat() - 0.95f * side, a - 0.95f * side, a + PI.toFloat() + 0.95f * side) else listOf(a, a + PI.toFloat(), a + 0.4f, a - 0.4f)) { g, k -> cam(hx, 1.02f - sink, hz, g, (if (slim < 0.8f) 4.6f else 3.1f) * k, 1.3f, 0.86f) } }
+        if (cut == Film.Cut.RISE || cut == Film.Cut.LEAVE) { val from = if (cut == Film.Cut.RISE) 0f else 1f; val c = find(null, round) { g, k -> cam(mx, if (inside) 1.15f else 1.6f, mz, g, (if (inside) 5.4f else 10f) * k, if (inside) 2.3f else 3.2f, 1.02f) }
+            return { t -> val u = kotlin.math.abs(from - t); glide(c(u), (1f - u) * (1f - u) * (if (inside) 0f else 2.4f)) } }
+        return find(null, if (cut == Film.Cut.SIDE) round.drop(2) + round.take(2) else round) { g, k -> cam(mx, 1.05f, mz, g, (if (inside) 4.2f else 5.4f) * k, if (cut == Film.Cut.SIDE) 1.15f else 2f, 0.95f) } }
+    private fun glide(c: Cam, up: Float, out: Set<String> = emptySet()) = Cam(floatArrayOf(c.eye[0] + sin(time * 0.61f) * 0.012f, c.eye[1] + up + sin(time * 0.83f) * 0.009f, c.eye[2]), c.at, c.wide, out)
+    /** The camera of a film stands here now; what lies before it is lit and has shadows. */
+    fun stand(c: Cam) { film = c; yaw = atan2(c.eye[0] - c.at[0], c.eye[2] - c.at[2]) }
+
     /** How far back the camera can stand before a wall is in the way. */
     internal val eyeForTest get() = eyeAt(reach); internal val reachForTest get() = reach
     private fun room(): Float { val zoom = if (face != null) minOf(zoom, 3.7f) else zoom; var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.indoors && e[1] > town.ceiling - 0.4f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) } || !town.indoors && town.lamps.any { abs(it.y - e[1]) < 1.1f && hypot(it.x - e[0], it.z - e[2]) < 0.8f }) return r; r += 0.2f }; return zoom }
@@ -243,8 +297,8 @@ internal class Street(val town: Ground) {
     private var vp = FloatArray(16); private var eye = FloatArray(3)
     /** Everything for one picture. [t]: 0 day … 1 night, as on the map. */
     fun frame(aspect: Float, t: Float): Frame {
-        val fov = if (call) 0.82f else if (aspect < 1f) 1.12f else 0.95f; eye = eyeAt(reach); val e = eye; val cx = x + cos(yaw) * SHOULDER; val cz = z - sin(yaw) * SHOULDER
-        val view = people.firstOrNull()?.takeIf { call }?.let { M4.lookAt(e[0], e[1], e[2], it.x, faceY() - 0.06f, it.z) } ?: M4.lookAt(e[0], e[1], e[2], cx - sin(yaw) * 0.01f, 1.62f, cz - cos(yaw) * 0.01f); vp = M4.mul(M4.perspective(fov, aspect, 0.18f, 720f), view)
+        slim = aspect; val shot = film; val fov = shot?.wide ?: if (call) 0.82f else if (aspect < 1f) 1.12f else 0.95f; eye = shot?.eye ?: eyeAt(reach); val e = eye; val cx = x + cos(yaw) * SHOULDER; val cz = z - sin(yaw) * SHOULDER
+        val view = shot?.let { M4.lookAt(it.eye[0], it.eye[1], it.eye[2], it.at[0], it.at[1], it.at[2]) } ?: people.firstOrNull()?.takeIf { call }?.let { M4.lookAt(e[0], e[1], e[2], it.x, faceY() - 0.06f, it.z) } ?: M4.lookAt(e[0], e[1], e[2], cx - sin(yaw) * 0.01f, 1.62f, cz - cos(yaw) * 0.01f); vp = M4.mul(M4.perspective(fov, aspect, 0.18f, 720f), view)
         val low = (1f - abs(t - 0.45f) / 0.45f).coerceIn(0f, 1f)          // how much of an evening it is
         val sun = if (t < 0.78f) unit(-0.62f, 0.95f - 0.72f * (t / 0.78f), 0.55f) else unit(0.5f, 0.62f, 0.35f)
         fun rgb(day: Long, eve: Long, night: Long): FloatArray { val a = if (t < 0.5f) lerp(Color(day), Color(eve), (t * 2.4f).coerceAtMost(1f)) else lerp(Color(eve), Color(night), ((t - 0.5f) * 2.6f).coerceAtMost(1f)); return FloatArray(3) { i -> Math.pow((if (i == 0) a.red else if (i == 1) a.green else a.blue).toDouble(), 2.2).toFloat() } }
@@ -266,16 +320,16 @@ internal class Street(val town: Ground) {
         val u = mapOf(
             "uVP" to vp, "uLightVP" to M4.mul(M4.ortho(half, if (town.indoors) 100f else 10f, if (town.indoors) 145f else 260f), lv), "uEye" to e, "uTime" to floatArrayOf(time), "uNight" to floatArrayOf(t), "uFog" to floatArrayOf(if (town.world == "aschezeit") 0.0085f else 0.0031f + 0.0012f * low + 0.0035f * grey),
             "uSunDir" to sun, "uSunCol" to times(sunCol, 1f - 0.8f * grey), "uZenith" to dull(rgb(0xFF2F78CC, 0xFF5B6FA8, 0xFF131C3A), grey * 0.9f, 1.75f), "uHorizon" to dull(rgb(0xFFB9DAF0, 0xFFF3B48A, 0xFF2C3A62), grey * 0.9f, 0.82f),
-            "uSky" to floatArrayOf(sky.cover, sky.rain, if (sky.leaves) 0.09f * sky.autumn else sky.flakes, maxOf(sky.autumn, town.gloom)), "uGloom" to floatArrayOf(town.gloom), "uClose" to floatArrayOf(if (call) 0f else (reach * cos(pitch) - 1.2f).coerceAtLeast(0f)), "uFall" to floatArrayOf(if (sky.ash) 1f else if (sky.leaves) 2f else 0f),
-            "uAmbient" to times(rgb(0xFFB9D2EE, 0xFFB9A8C4, 0xFF5B72B0), 0.56f * inside * (1f + 0.35f * grey) * (if (!call) 1f else if (town.indoors) 1.1f else 1.4f)), "uBounce" to times(dull(rgb(0xFFA89C80, 0xFF9A7F70, 0xFF3A4468), sky.cover * 0.8f, 1.35f), 0.42f * inside),
+            "uSky" to floatArrayOf(sky.cover, sky.rain, if (sky.leaves) 0.09f * sky.autumn else sky.flakes, maxOf(sky.autumn, town.gloom)), "uGloom" to floatArrayOf(town.gloom), "uClose" to floatArrayOf(if (call || shot != null) 0f else (reach * cos(pitch) - 1.2f).coerceAtLeast(0f)), "uFall" to floatArrayOf(if (sky.ash) 1f else if (sky.leaves) 2f else 0f),
+            "uAmbient" to times(rgb(0xFFB9D2EE, 0xFFB9A8C4, 0xFF5B72B0), 0.56f * inside * (1f + 0.35f * grey) * (if (shot != null) 1.3f else if (!call) 1f else if (town.indoors) 1.1f else 1.4f)), "uBounce" to times(dull(rgb(0xFFA89C80, 0xFF9A7F70, 0xFF3A4468), sky.cover * 0.8f, 1.35f), 0.42f * inside),
             "uStyle" to floatArrayOf(skin.ordinal.toFloat()), "uInside" to floatArrayOf(if (town.indoors) 1f else 0f), "uWet" to floatArrayOf(if (sky.rain > 0f) maxOf(town.wet, 0.6f + 0.4f * sky.rain) else town.wet * (0.62f + 0.38f * t) * (1f - 0.8f * sky.cover)), "uPass" to floatArrayOf(0f), "uMirrorY" to floatArrayOf(glass),
             // How thick the air is, how fast it thins out upwards, how far it is looked at, how strongly the sun shows in it.
             "uMist" to if (town.indoors) floatArrayOf(0.007f * town.haze, 0f, 16f, 14f) else floatArrayOf((0.0035f + 0.0095f * low + (if (t > 0.6f) 0.004f else 0f)) * (if (town.world == "aschezeit") 1.7f else 1f) * town.haze, 0.11f, 62f, 1.5f),
             "uShade" to grade(0), "uShine" to grade(1), "uMood" to floatArrayOf(if (town.world == "aschezeit") 0.96f else 1.1f, 0.16f, 0.3f, 0.45f + 0.2f * t),
             "uRight" to floatArrayOf(view[0], view[4], view[8], far * aspect), "uUp" to floatArrayOf(view[1], view[5], view[9], far), "uFront" to floatArrayOf(f[0], f[1], f[2], 0f), "uLampPos" to pos, "uLampCol" to col)
         val pieces = buildList {
-            me.x = x; me.z = z; me.yaw = facing; me.phase = phase; me.stride = stride; if (reach > 1.7f && !call) addAll(pieces(me))
-            (people + strollers + sitters + pets.map { it.first } + wild.filter { hypot(it.body.x - e[0], it.body.z - e[2]) < 48f }.map { it.body } + listOfNotNull(cat, mate)).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f || call) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
+            me.x = x; me.z = z; me.yaw = facing; me.phase = phase; me.stride = stride; if (if (shot != null) hypot(x - e[0], z - e[2]) > 0.55f && "me" !in shot.without else reach > 1.7f && !call) addAll(pieces(me))
+            (people + strollers + sitters + pets.map { it.first } + wild.filter { hypot(it.body.x - e[0], it.body.z - e[2]) < 48f }.map { it.body } + listOfNotNull(cat, mate)).filter { shot == null || it.id !in shot.without }.filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (shot != null) 0.55f else if (e[1] > 2.6f || call) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
             town.mills.forEach { m -> add(Piece(SAILS, M4.place(m[0], m[1], m[2], m[3], 1f, time * 0.5f), FloatArray(4), WHITE, WHITE, WHITE)) }
         }
         return Frame(u, pieces).also { fr -> if (glass > -50f) {

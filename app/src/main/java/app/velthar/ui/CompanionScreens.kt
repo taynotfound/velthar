@@ -573,7 +573,7 @@ fun DayHeader(t: Long) {
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
 fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
-                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onAgain: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onPaper: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null, onFork: (() -> Unit)? = null) {
+                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onAgain: (() -> Unit)? = null, onFilm: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onPaper: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null, onFork: (() -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -583,6 +583,8 @@ fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, o
             if (onMark != null) MarkRow(m.mark) { onMark(it); onDismiss() }
             if (onQuote != null) ListItem({ Text(tr("Darauf antworten", "Reply to this")) }, Modifier.clickable { onQuote(); onDismiss() },
                 supportingContent = { Text(tr("Oder die Nachricht nach rechts wischen.", "Or swipe the message to the right.")) }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Reply, null) })
+            if (onFilm != null) ListItem({ Text(tr("Als Film ansehen", "Watch as a film")) }, Modifier.clickable { onFilm(); onDismiss() },
+                supportingContent = { Text(tr("Diese Seite als kurze Szene, mit allen, die darin vorkommen.", "This page as a short scene, with everybody in it.")) }, leadingContent = { Icon(Icons.Default.Movie, null) })
             if (onAgain != null) ListItem({ Text(tr("Anders sagen", "Say it differently")) }, Modifier.clickable { onAgain(); onDismiss() },
                 supportingContent = { Text(tr("Nimmt die Nachricht und die Antwort darauf zurück; dein Text steht wieder in der Zeile. Neu senden zählt als neue Nachricht.", "Takes back the message and the reply to it; your words are back in the line. Sending again counts as a new message.")) }, leadingContent = { Icon(Icons.Default.Edit, null) })
             ListItem({ Text(tr("Kopieren", "Copy")) }, Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(m.text)); onCopied(); onDismiss() },

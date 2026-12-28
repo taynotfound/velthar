@@ -2,7 +2,7 @@
 """Turns the KayKit character models (Kay Lousberg, CC0) into app/src/main/resources/figures.bin.
 
   npm pack @nice2dev/assets-3d-games   (or the packs from kaylousberg.itch.io), unpack it, then
-  python3 tools/figures/build.py <folder with kaykit-adventurers/ and kaykit-animations/>
+  python3 tools/figures/build.py <folder with kaykit-adventurers/ and kaykit-animations/> <folder with Polyfork's dragonborn-monk-base.glb as dragonborn.glb>
 
 What comes out (little endian): the skeleton, a few clips at 15 pictures a second, and the models cut into parts that fit
 each other: bodies, heads, beards, headwear, cloaks. Colours lie in the corners instead of a texture; skin, hair and
@@ -104,10 +104,24 @@ for who in ['barbarian', 'druid', 'engineer', 'knight', 'mage', 'ranger', 'rogue
             add(to, who, P, N, D, M, J, W, T)
             if to == 'barbarian:bearhat':                             # the bear's head is worn whole by who is half a beast: longer in the snout, the ears made elsewhere
                 T = I[np.isin(part[I[:, 0]], [q for q in rs if not (bounds(q)[0][1] > 1.9 and bounds(q)[1][1] > 2.3)])]
-                for name, m, long, flat in (('beast:wolf', HAIR, 1.55, 0.92), ('beast:lizard', SKIN, 1.9, 0.72)):
+                for name, m, long, flat in (('beast:wolf', HAIR, 1.55, 0.92),):
                     Q = P.copy(); front = np.clip((Q[:, 2] - 0.42) / 0.2, 0, 1); Q[:, 2] = np.where(Q[:, 2] > 0.42, 0.42 + (Q[:, 2] - 0.42) * long, Q[:, 2]); Q[:, 0] *= 1 - 0.12 * front
                     Q[:, 1] = 1.95 + (Q[:, 1] - 1.95) * (1 + (flat - 1) * front); Q[:, 1] = 1.0 + (Q[:, 1] - 1.41) * 1.16; Q[:, [0, 2]] *= 1.02
                     small = np.array([(part == q).sum() < 60 and set(cell[part == q]) == {8} for q in range(len(P))])[part]; fur = np.isin(cell, [7, 8, 10]) & ~small; K = np.where(fur, m, 0); add(name, who, Q, N, np.where(fur[:, None], np.clip(C.mean(1) / mid.mean(1), 0, 1.6)[:, None] * 0.6, np.where(small[:, None], 0.1, C)), K, J, W, T)
+
+# ---- the head of a dragonborn (Polyfork, CC BY 4.0), as large as the heads here, in the skin of whoever wears it
+def lizard():
+    b = open(os.path.join(sys.argv[2], 'dragonborn.glb'), 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = Glb.__new__(Glb); g.j = json.loads(b[20:20 + n]); g.b = b[28 + n:]; p = g.j['meshes'][0]['primitives'][0]; a = p['attributes']; bones = [g.j['nodes'][i]['name'] for i in g.j['skins'][0]['joints']]
+    P = g.get(a['POSITION']); N = g.get(a['NORMAL']); C = np.clip(g.get(a['COLOR_0'])[:, :3], 0, 1) ** (1 / 2.2); W = g.get(a['WEIGHTS_0']); J = g.get(a['JOINTS_0']).astype(int); T = g.get(p['indices']).astype(int).reshape(-1, 3) if 'indices' in p else np.arange(len(P)).reshape(-1, 3)
+    skin = (C[:, 1] > C[:, 0] * 1.12) & (C.sum(1) > 0.55); on = (W * np.isin(J, [bones.index('Head'), bones.index('Neck')])).sum(1) > 0.5; T = T[on[T].all(1) & (P[T][:, :, 1].min(1) > 1.5)]
+    head = (W * (J == bones.index('Head'))).sum(1) > 0.5; T = T[(head | skin)[T].all(1)]                      # without the collar
+    _, same = np.unique(np.round(P, 4), axis=0, return_inverse=True); same = same.ravel(); face = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); sums = np.zeros((same.max() + 1, 3))
+    for k in range(3): np.add.at(sums, same[T[:, k]], face)
+    round_ = sums[same]; round_ /= np.linalg.norm(round_, axis=1, keepdims=True) + 1e-9; soft = (round_ * N).sum(1) > 0.55; N = np.where(soft[:, None], round_, N)      # round like its neighbours, sharp where it was meant to be
+    S = np.array([4.3, 4.0, 3.0]); Q = (P - [0, 1.60, 0.16]) * S + [0, 1.10, 0]; N = N / S; N /= np.linalg.norm(N, axis=1, keepdims=True); grey = C.mean(1) / 0.55
+    K = np.where(skin, SKIN, 0); H = np.zeros((len(P), 1), int) + NAMES.index('head'); add('beast:lizard', 'polyfork', Q, N, np.where(skin[:, None], np.clip(grey, 0, 1.6)[:, None] * 0.6, C), K, np.hstack([H, H * 0, H * 0, H * 0]), np.tile([1.0, 0, 0, 0], (len(P), 1)), T.ravel() if PARTS['beast:wolf'][6].ndim == 1 else T)
+    print('lizard', Q[np.unique(T)].min(0), Q[np.unique(T)].max(0), 'wolf', PARTS['beast:wolf'][0].min(0), PARTS['beast:wolf'][0].max(0))
+lizard()
 
 # ---- writing it down
 o = bytearray(); w = lambda f, *v: o.extend(struct.pack('<' + f, *v))

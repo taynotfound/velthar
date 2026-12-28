@@ -128,19 +128,16 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
             for ((k, q) in listOf(floatArrayOf(0f, 3.3f, 0f, 1.45f), floatArrayOf(0.95f, 2.8f, 0.35f, 0.95f), floatArrayOf(-0.85f, 2.95f, -0.4f, 1.02f), floatArrayOf(0.1f, 4.3f, -0.15f, 0.95f)).withIndex()) { if (k == 1 + seed % 2) continue; val cc = if (k == 3) pale(c, 0.08f) else if (k == 0) c else dark(c, 0.06f)
                 lump(q[0] * s, q[1] * s, q[2] * s, q[3] * s, cc, Mat.LEAF, seed + k) } }
     }
-    fun lamppost(x: Float, z: Float, seed: Int, yaw: Float) = m.at(x, z, yaw) {
-        round(0f, 0f, 0f, 0.2f, 0.4f, 0.11f, 8, IRON); round(0f, 0f, 0f, 0.26f, 0.12f, 0.24f, 10, IRON); round(0f, 0f, 0.4f, 0.07f, 3.2f, 0.055f, 8, IRON, cap = false); for (u in listOf(0.44f, 1.5f, 2.95f)) ball(0f, u, 0f, 0.1f, 0.06f, 0.1f, IRON, n = 8); ball(0f, 3.28f, 0f, 0.09f, 0.12f, 0.09f, IRON, n = 8); for (i in 0..5) { val a = i * 0.26f; val b = (i + 1) * 0.26f; box(0.5f - cos(a) * 0.46f, 2.62f + sin(a) * 0.46f, -0.02f, 0.5f - cos(b) * 0.46f + 0.03f, 2.66f + sin(b) * 0.46f, 0.02f, IRON, floor = true) }; box(0f, 3.1f, -0.04f, 0.75f, 3.18f, 0.04f, IRON, floor = true); at(0.7f, 0f, y = 2.78f, scale = 1.35f) { lantern(seed) }
-        sprite(0f, 0.7f, 2.78f, 0f, 1.9f, glow(seed))
-    }
+    fun lamppost(x: Float, z: Float, seed: Int, yaw: Float) = m.at(x, z, yaw) { with(Things) { m.thing("streetlight-old-single", sx = 5.4f, sy = 4.9f, glow = glow(seed)); sprite(0f, 0f, 2.95f, 0f, 1.9f, glow(seed)) } }
     fun fence(x0: Float, z0: Float, x1: Float, z1: Float) {
         val l = kotlin.math.hypot(x1 - x0, z1 - z0); val n = (l / 1.5f).toInt().coerceAtLeast(1); val a = kotlin.math.atan2(-(z1 - z0), x1 - x0)
         m.at(x0, z0, a) { for (i in 0..n) block(l * i / n, 0f, 0.13f, 0.13f, 0f, 1.0f, OAK); for (h in listOf(0.38f, 0.76f)) box(0f, h, -0.04f, l, h + 0.1f, 0.04f, pale(OAK, 0.12f), floor = true) }
     }
-    fun bench(x: Float, z: Float, yaw: Float) = m.at(x, z, yaw) { for (i in 0..2) box(-0.9f, 0.45f, -0.22f + i * 0.17f, 0.9f, 0.51f, -0.08f + i * 0.17f, BOARD, floor = true); for (q in listOf(-0.75f, 0.75f)) box(q - 0.05f, 0f, -0.22f, q + 0.05f, 0.45f, 0.26f, IRON); box(-0.9f, 0.66f, -0.28f, 0.9f, 0.9f, -0.22f, BOARD, floor = true) }
+    fun bench(x: Float, z: Float, yaw: Float) = m.at(x, z, yaw) { with(Things) { m.thing("bench", sx = 1.05f, sy = 0.98f, sz = 0.72f) } }
     fun stall(x: Float, z: Float, yaw: Float, i: Int) = m.at(x, z, yaw) {
         for (a in listOf(-1.4f, 1.4f)) { block(a, 0.7f, 0.12f, 0.12f, 0f, 2.3f, OAK); block(a, -0.8f, 0.12f, 0.12f, 0f, 2.8f, OAK) }
         block(0f, 0.55f, 3f, 1f, 0f, 0.95f, BOARD, Mat.PLANKS); block(0f, 0.55f, 3.2f, 1.15f, 0.95f, 1.03f, pale(BOARD, 0.2f), floor = true)
-        for (g in 0..17) ball(-1.25f + (g % 9) * 0.31f, 1.12f, 0.36f + (g / 9) * 0.36f, 0.14f, 0.13f, 0.14f, DYE[(g / 3 + i) and 3], n = 6)
+        with(Things) { val rich = Math.floorMod(i, 3) - 1; for (g in -1..1) if (g == rich && i % 2 == 0) m.thing(if (i % 4 == 0) "crate-cheese" else "crate-mushrooms", g * 0.98f, 0.56f, y = 1.03f, sx = 0.44f, sy = 0.4f, sz = 0.46f) else m.thing("food-crate-small-berries", g * 0.98f, 0.56f, 0.08f * g, 1.03f, 1.5f, 1f, 1.9f) }
         for (j in 0..5) { val a = -1.65f + j * 0.55f; val c = if (j % 2 == 0) DYE[i and 3] else LIME; quad(p3(a, 2.25f, 1.25f), p3(a + 0.55f, 2.25f, 1.25f), p3(a + 0.55f, 2.95f, -0.9f), p3(a, 2.95f, -0.9f), c); quad(p3(a, 2.95f, -0.9f), p3(a + 0.55f, 2.95f, -0.9f), p3(a + 0.55f, 2.25f, 1.25f), p3(a, 2.25f, 1.25f), dark(c, 0.2f)); quad(p3(a, 1.95f, 1.27f), p3(a + 0.55f, 1.95f, 1.27f), p3(a + 0.55f, 2.25f, 1.25f), p3(a, 2.25f, 1.25f), dark(c, 0.08f)) }
     }
     fun fountain(statue: Boolean) {

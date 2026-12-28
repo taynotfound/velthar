@@ -294,7 +294,15 @@ internal class Street(val town: Ground) {
     private var odd = false
 
     /** Name tags for the last [frame]: people near by, and the places you can see. */
-    fun tags(): List<Tag> = buildList {
+    private val lifts = HashMap<String, Float>()
+    /** Names over heads; where two would cover each other, the one farther away climbs, without a jump. */
+    fun tags(): List<Tag> { val all = signs(); val done = ArrayList<Tag>()
+        fun half(t: Tag) = (0.055f + 0.0105f * (people.firstOrNull { it.id == t.id } ?: mate?.takeIf { it.id == t.id })?.figure?.name.orEmpty().length) * (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f)
+        val out = all.sortedBy { it.far }.map { t -> if (t.id == STROKED || t.id.startsWith("@")) return@map t
+            var up = 0f; for (n in 0..3) { val hit = done.firstOrNull { abs(it.x - t.x) < half(it) + half(t) && abs(it.y - (t.y - up)) < LINE } ?: break; up = t.y - hit.y + LINE + 0.001f }
+            val was = lifts[t.id] ?: up; val now = was + (up - was) * 0.2f; lifts[t.id] = now; done += Tag(t.id, t.x, t.y - up, t.far, t.alpha); Tag(t.id, t.x, t.y - now, t.far, t.alpha) }
+        lifts.keys.retainAll(all.map { it.id }.toSet()); return out }
+    private fun signs(): List<Tag> = buildList {
         fun tag(id: String, px: Float, py: Float, pz: Float, most: Float, own: Solid?) {
             val d = hypot(px - x, pz - z); if (d > most) return; val c = M4.apply(vp, px, py, pz); if (c[3] < 0.4f) return; val sx = c[0] / c[3] * 0.5f + 0.5f; val sy = 0.5f - c[1] / c[3] * 0.5f; if (sx < -0.05f || sx > 1.05f || sy < 0.04f || sy > 1f) return
             // Hidden behind a house?
@@ -326,7 +334,7 @@ internal class Street(val town: Ground) {
         fun figure(p: Person, bones: FloatArray): List<Piece> { val s = p.tall * Figures.SIZE; val m = M4.place(p.x, 0.06f, p.z, p.yaw, s); for (i in listOf(0, 1, 2, 8, 9, 10)) m[i] *= p.wide
             val anim = floatArrayOf(p.phase, p.stride, 2f, p.hat); val pose = FloatArray(4); val a = arr(p.cloth); val b = arr(p.hair); val c = arr(p.skin); return p.parts.map { Piece(FIGURE + it, m, anim, a, b, c, pose, bones) } }
         /** How far a face is from the camera in a call. */
-        const val STROKED = "~stroked"
+        const val STROKED = "~stroked"; private const val LINE = 0.034f      // the height of a name, of the whole picture
         const val RING = "ring:"; const val CALL = 2.55f; const val FACE = 1.34f; const val FIT = 2.95f
         const val TOY = 1; const val SAILS = 3; const val FIGURE = 5 // and one more for each [Cast.mesh]
         const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f

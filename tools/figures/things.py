@@ -9,10 +9,11 @@ from PIL import Image
 ROOT = sys.argv[1]; OUT = os.path.join(os.path.dirname(__file__), '../../app/src/main/resources/things.bin')
 TYPE = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}; WIDE = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}
 THINGS = {'dungeon': ['table-round-medium', 'table-medium', 'table-long', 'table-long-tablecloth', 'chair', 'stool-round', 'barrel-small', 'keg', 'box-large', 'box-small', 'bed-a-single', 'bed-b-single',
-                      'chest', 'candle-triple', 'bottle-a-brown', 'bottle-b-green', 'bottle-c-brown', 'plate-food-a', 'plate-food-b', 'plate-stack', 'trunk-medium-a', 'sword-shield'],
+                      'chest', 'candle-triple', 'bottle-a-brown', 'bottle-b-green', 'bottle-c-brown', 'plate-food-a', 'plate-food-b', 'plate-stack', 'bench', 'trunk-medium-a', 'sword-shield'],
           'adventurers': ['mug-full', 'spellbook-open'], 'weapons': ['potion-medium-blue', 'potion-medium-red', 'potion-large-green', 'potion-small-orange'],
           'resources': ['food-crate-small-berries', 'food-cheese'],
           'forest': ['tree-1-a', 'tree-1-b', 'tree-1-c', 'tree-7-a', 'tree-5-a', 'tree-5-b', 'bush-1-d', 'bush-3-b', 'rock-3-k', 'rock-3-r', 'rock-3-c', 'rock-5-c'],
+          'city': ['streetlight-old-single'],
           'hexagon': ['cart', 'cart-merchant', 'boat', 'building-tent', 'wheelbarrow'],
           'kitchen': ['crate-carrots', 'crate-buns', 'crate-cheese', 'crate-tomatoes', 'crate-mushrooms', 'jar-a-medium', 'jar-b-medium', 'jar-c-medium']}
 

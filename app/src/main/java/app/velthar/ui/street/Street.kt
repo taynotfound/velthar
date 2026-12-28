@@ -308,7 +308,8 @@ internal class Street(val town: Ground) {
 
     private fun person(id: String, px: Float, pz: Float, look: Float, f: Figure?): Person {
         val h = Math.floorMod((f?.body ?: f?.id ?: id).hashCode() * 31 + 7, 9973); val own = f != null && f.kind != Figure.Kind.FOLK; val d = f?.character?.let(::dressOf)
-        if (f?.pet == true) { val kind = f.character?.let { Animals.named(dressWords(it)) } ?: listOf(Animals.Kind.CAT, Animals.Kind.DOG, Animals.Kind.FOX, Animals.Kind.RABBIT)[h % 4]; val fur = d?.hair ?: d?.cloth ?: kind.fur; return Person(id, px, pz, look, f, fur, fur, kind.under(fur), -1f, true, 1f, beast = kind) }
+        if (f?.pet == true) { val wild = f.beast?.let { b -> Animals.named(b)?.let { k -> k to (dressOf(b + " fell").hair ?: k.fur) } }; if (wild != null) return Person(id, px, pz, look, f, wild.second, wild.second, wild.first.under(wild.second), -1f, true, if (wild.first == Animals.Kind.DRAGON) 1.7f else 1.15f, beast = wild.first)
+            val kind = f.character?.let { Animals.named(dressWords(it)) } ?: listOf(Animals.Kind.CAT, Animals.Kind.DOG, Animals.Kind.FOX, Animals.Kind.RABBIT)[h % 4]; val fur = d?.hair ?: d?.cloth ?: kind.fur; return Person(id, px, pz, look, f, fur, fur, kind.under(fur), -1f, true, 1f, beast = kind) }
         val snout = d != null && (Extra.WOLF in d.marks || Extra.LIZARD in d.marks)
         val folk = (if (id == "me" && d == null) Folk.ROVER else folkOf(f, h, town.world)).let { if (snout && it in setOf(Folk.GUARD, Folk.MAGE, Folk.SMITH, Folk.ELDER, Folk.FARMER, Folk.NOBLE)) Folk.ROVER else it }   // no helmet fits over a snout
         val cloth = d?.cloth ?: if (id == "me") Color(0xFFE0A84A) else if (own) Color.hsv(Math.floorMod(f!!.id.hashCode(), 360).toFloat(), 0.5f, 0.68f) else CLOTHS[h % CLOTHS.size]

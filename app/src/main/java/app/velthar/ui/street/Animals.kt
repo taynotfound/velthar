@@ -17,6 +17,7 @@ internal object Animals {
         GOAT(Color(0xFFE5D5AE), Color(0xFF75573A), 0.95f, "ziege|\\bgoat|ziegenbock"), FROG(Color(0xFF6D8F3A), Color(0xFFCFC4A0), 0.26f, "frosch|frösch|kröte|\\bfrog|\\btoad|\\bunke"), RABBIT(Color(0xFF998C7D), Color(0xFFE5E1D8), 0.42f, "\\bhase\\b|häschen|kaninchen|rabbit|bunny|\\bhare\\b"),
         RAT(Color(0xFF2E3134), Color(0xFF2E3134), 0.24f, "ratte\\b|\\brats?\\b|\\w*maus\\b|\\bmouse\\b"), BEAR(Color(0xFF26221F), Color(0xFF26221F), 1.25f, "\\bbär(in|chen)?\\b|braunbär|eisbär|\\bbear\\b"), DRAGON(Color(0xFF9F3D41), Color(0xFFC6773D), 1f, "drache|\\bdragon\\b|wyvern"),
         CHICKEN(Color(0xFFE5D3AA), Color(0xFFE5D3AA), 0.4f, "\\bhuhn\\b|hühner|hühnchen|henne|\\bhahn\\b|gockel|chicken|\\bhen\\b|rooster"), SHEEP(Color(0xFFD7CFB9), Color(0xFFD7CFB9), 0.85f, "\\bschaf|\\blamm\\b|sheep|\\blamb\\b|widder"), HORSE(Color(0xFFA48968), Color(0xFFA48968), 1.75f, "\\w*pferd\\b|\\bpony\\b|\\bhorse|\\bstute\\b|hengst|\\w*ross\\b");
+        val sign get() = when (this) { DOG, HUSKY -> "🐕"; WOLF -> "🐺"; FOX -> "🦊"; CAT -> "🐈"; RAVEN -> "🐦"; OWL -> "🦉"; PARROT -> "🦜"; GOAT -> "🐐"; FROG -> "🐸"; RABBIT -> "🐇"; RAT -> "🐀"; BEAR -> "🐻"; DRAGON -> "🐉"; CHICKEN -> "🐔"; SHEEP -> "🐑"; HORSE -> "🐎" }
         /** With the article, as in the beginning of a sentence. */
         fun label() = when (this) { DOG -> tr("Der Hund", "The dog"); HUSKY -> tr("Der Hund", "The dog"); WOLF -> tr("Der Wolf", "The wolf"); FOX -> tr("Der Fuchs", "The fox"); CAT -> tr("Die Katze", "The cat"); RAVEN -> tr("Der Rabe", "The raven"); OWL -> tr("Die Eule", "The owl"); PARROT -> tr("Der Papagei", "The parrot"); GOAT -> tr("Die Ziege", "The goat"); FROG -> tr("Der Frosch", "The frog")
             RABBIT -> tr("Der Hase", "The rabbit"); RAT -> tr("Die Ratte", "The rat"); BEAR -> tr("Der Bär", "The bear"); DRAGON -> tr("Der Drache", "The dragon"); CHICKEN -> tr("Das Huhn", "The hen"); SHEEP -> tr("Das Schaf", "The sheep"); HORSE -> tr("Das Pferd", "The horse") }
@@ -49,5 +50,14 @@ internal object Animals {
         mix(p.clips[0], time / p.clips[0].end, 1f); mix(p.clips[1], phase * 0.32f, ease(0f, 0.2f)); mix(p.clips[2], if (k.flies) time / p.clips[2].end else phase * 0.17f, ease(0.55f, 0.9f)); return out }
 
     /** The first animal the words name; null when there is no model of it. A hell hound is a hound, too: the longer name wins. */
+    /** Somebody of a story who is an animal: called one ("Der graue Wolf"), or introduced as one ("Kralle: alter Bär · …"). Wolf the smith and the woman with the raven stay people. */
+    fun inStory(name: String, about: String): Kind? {
+        val first = about.substringBefore('·').substringBefore(';').split(ASIDE)[0]; fun words(t: String) = t.split(Regex("[^\\p{L}]+")).filter { it.isNotBlank() }
+        if ((words(name) + words(first)).any { app.velthar.ai.RadioPlay.isPerson(it) && !it.startsWith("alte") }) return null
+        fun whole(w: String) = named(w)?.takeIf { k -> k.said.find(w)?.value?.length == w.length }
+        val said = words(name); val last = said.lastOrNull() ?: return null; val called = whole(last).takeIf { said.size > 1 && said[0].lowercase() in ARTICLES || about.isNotBlank() && said.size == 1 || said.size > 1 && said[0].last() in "er" && said[0].lowercase().dropLast(2) in COATS }
+        return words(first).firstNotNullOfOrNull { w -> whole(w) } ?: called }
+    private val ASIDE = Regex(",|:|\\s(mit|auf|aus|im|in|vom|von|und|der|die|das|with|on|of|and|who|from)\\s", RegexOption.IGNORE_CASE); private val ARTICLES = setOf("der", "die", "das", "ein", "eine", "the", "a", "an")
+    private val COATS = setOf("grau", "schwarz", "weiß", "brau", "braun", "rot", "alt", "jung", "groß", "klein", "wild")
     fun named(words: String): Kind? = Kind.entries.mapNotNull { k -> k.said.find(words)?.let { k to it.range } }.minWithOrNull(compareBy({ it.second.first }, { -it.second.last }))?.first
 }

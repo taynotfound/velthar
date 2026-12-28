@@ -145,7 +145,7 @@ internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: Str
 /** Everyone the narrator has on this page: you, your companions, and the people named in it. */
 internal fun sceneFigures(state: GameState, me: Character?, myName: String, companions: List<Character>, told: String, faces: Map<String, String>): List<Figure> =
     listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
-        presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { Figure("npc:$it", it.callName(), "", Figure.Kind.FOLK, face = faces[it].orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
+        presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { val animal = app.velthar.ui.street.Animals.inStory(it, state.npcs[it].orEmpty()); Figure("npc:$it", it.callName(), "", Figure.Kind.FOLK, pet = animal != null, beast = animal?.let { _ -> it + " " + state.npcs[it].orEmpty() }, face = faces[it] ?: animal?.sign.orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
 
 @Composable
 fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onEnter: (() -> Unit)? = null, onFigure: ((Figure) -> Unit)? = null) {

@@ -40,6 +40,8 @@ object RadioPlay {
 
     /** "Zöllnerin am Torhaus" is also called "die Zöllnerin". */
     fun aliasOf(about: String): List<String> = if (app.velthar.data.Lang.en) emptyList() else Regex("\\p{Lu}\\p{Ll}{3,}").find(about.substringBefore(',').substringBefore(';'))?.value?.takeIf { it.lowercase() !in NOBODY && PERSON.matches(it) || it.endsWith("in") || it.endsWith("er") }?.let(::listOf).orEmpty()
+    /** Is [word] what one calls a person (a trade, a rank, a kind of people)? */
+    fun isPerson(word: String) = PERSON.matches(word)
     private val PERSON = Regex("(?i)(?:.*(?:mann|frau|wirt|händler|wache|wächter|schmied|bauer|bäuer|kutscher|bettler|priester|mönch|soldat|hauptmann|bote|reiter|zöllner|fischer|müller|bäcker|jäger|ritter|magier|hexer?|richter|diener|knecht|magd|krieger|seemann|kapitän|matrose|dieb|räuber|gnom|zwerg|troll|kobold|geist|dämon|alte|fremde|greis|gastwirt|keeper|guard|smith|farmer|merchant|priest|soldier|woman|man|stranger|innkeeper|captain|sailor|thief|dwarf|goblin|ghost|hunter)(?:in|r|n)?)")
     private val SOMEONE = Regex("(?<!\\p{L})(der|die|das|ein|eine|the|an?)\\s+(?:\\p{Ll}+\\s+){0,2}(\\p{L}{3,})", RegexOption.IGNORE_CASE)
 

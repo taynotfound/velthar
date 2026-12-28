@@ -1160,7 +1160,7 @@ fun RoomScene(
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp, start = if (me == null) 0.dp else 50.dp).zIndex(1f), horizontalArrangement = Arrangement.spacedBy(head * 0.22f), verticalAlignment = Alignment.Bottom) {
             shown.forEach { f ->
                 Column(Modifier.onGloballyPositioned { spots[f.id] = it.boundsInRoot().center.x }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!f.says.isNullOrBlank()) Surface(Modifier.widthIn(max = 124.dp).padding(bottom = 2.dp), shape = RoundedCornerShape(10.dp), color = cs.surface, shadowElevation = 2.dp) {
+                    if (!f.says.isNullOrBlank()) Surface(Modifier.widthIn(max = 124.dp).padding(bottom = if (f.badge.isNullOrBlank()) 2.dp else head * 0.5f), shape = RoundedCornerShape(10.dp), color = cs.surface, shadowElevation = 2.dp) {
                         Text(f.says, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Figurine(f, head, onClick = onFigure?.let { on -> { if (me == null) on(f) else go(Offset(((spots[f.id] ?: 0f) - (spots["#"] ?: 0f) - with(density) { head.toPx() } * 0.95f) / wide, 0.97f)) { on(f) } } })

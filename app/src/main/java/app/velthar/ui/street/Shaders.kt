@@ -363,6 +363,7 @@ void main() {
     vec3 box = vec3(15.0, 9.0, 15.0), way = rain ? vec3(1.6, -15.0 - 4.0 * aNor.y, 0.6) : vec3(0.35, (uFall > 0.5 ? -0.45 : -1.0) - 0.5 * aNor.y, 0.2); vec3 q = aPos * box + way * uTime; if (!rain) q += vec3(sin(uTime * 0.9 + aNor.x * 60.0), 0.0, cos(uTime * 0.7 + aNor.x * 90.0)) * 0.35;
     q = mod(q - uEye + box * 0.5, box) - box * 0.5 + uEye; float d = distance(q, uEye), dot1 = uStyle > 2.5 ? 2.6 : 1.0; float a = smoothstep(0.7, 2.0, d) * smoothstep(7.5, 6.0, d);
     q += rain ? uRight.xyz * aUv.x * 0.0055 * dot1 * (0.6 + 0.16 * d) + normalize(way) * aUv.y * 0.34 : (uRight.xyz * aUv.x + uUp.xyz * aUv.y) * (uStyle > 2.5 ? (0.006 + 0.005 * aNor.y) * d : 0.016 + 0.024 * aNor.y);   // in pixel art a flake is a few dots, near or far
+    if (!rain && uStyle > 1.5 && uStyle < 2.5) vKind = 5.2 + 0.6 * aNor.y;
     if (!rain && uStyle > 2.5) { vKind = 6.0; a = step(0.5, a); }
     float dark = mix(1.0, 0.30, uNight); vCol = vec4((rain ? vec3(0.62, 0.70, 0.80) : uFall > 0.5 ? vec3(0.34, 0.31, 0.29) : vec3(0.95, 0.97, 1.0)) * dark, a * (rain ? (uStyle > 1.5 ? 0.75 : 0.42) : 0.95)); gl_Position = uVP * vec4(q, 1.0); return; }
   float seed = aNor.x, size = aNor.y; vec3 p = aPos; float a = 1.0;
@@ -381,7 +382,7 @@ void main() {
 precision highp float;
 in vec2 vUv; in vec4 vCol; flat in float vKind; uniform float uNight, uHdr; out vec4 frag;
 void main() {
-  if (vCol.a < 0.004) discard; if (vKind > 3.5) { float s = vKind < 4.5 ? (1.0 - abs(vUv.x)) * (1.0 - vUv.y * vUv.y) : vKind > 5.5 ? step(min(abs(vUv.x), abs(vUv.y)), 0.36) : smoothstep(1.0, 0.55, length(vUv)); s *= vCol.a; frag = vec4(vCol.rgb * s, s); return; }
+  if (vCol.a < 0.004) discard; if (vKind > 3.5) { float s = vKind < 4.5 ? (1.0 - abs(vUv.x)) * (1.0 - vUv.y * vUv.y) : vKind > 5.9 ? step(min(abs(vUv.x), abs(vUv.y)), 0.36) : vKind > 5.1 ? smoothstep(0.03, -0.03, length(vUv) - 0.66 - 0.16 * sin(atan(vUv.y, vUv.x) * 5.0 + vKind * 40.0) - 0.09 * sin(atan(vUv.y, vUv.x) * 3.0 - vKind * 70.0)) : smoothstep(1.0, 0.55, length(vUv)); s *= vCol.a; frag = vec4(vCol.rgb * s, s); return; }
   float r = length(vUv); if (r > 1.0) discard; float k = 1.0 - r;
   if (vKind > 0.5 && vKind < 1.5) { float a = vCol.a * k * k * (1.6 - 0.7 * sin(vUv.x * 5.0 + vCol.a * 30.0) * sin(vUv.y * 4.0)); a = clamp(a, 0.0, 1.0); frag = vec4(vCol.rgb * mix(1.0, 0.22, uNight) * a, a); }
   else if (vKind > 1.5 && vKind < 2.5) { float w = 0.62 - vUv.y * 0.42; float f = smoothstep(w, w * 0.2, abs(vUv.x)) * smoothstep(1.0, 0.1, r); frag = vec4(mix(vCol.rgb, vec3(1.0, 0.92, 0.6), f) * f * (uHdr > 0.5 ? vec3(4.2, 3.0, 1.7) : vec3(1.0)), f * 0.6); }

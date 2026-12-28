@@ -12,6 +12,12 @@ class ChecksTest {
     }
     @Test fun diceTravelWithTheWords() { val r = Roll("Geschick", 14, 2, 12); for (en in listOf(false, true)) { Lang.en = en; assertEquals("Ich springe." to r, Checks.lineOf(Checks.line("Ich springe.", r))) }; Lang.en = false
         assertEquals("Ich springe. (DICE, Geschick: SUCCESS)", Checks.shared(Checks.line("Ich springe.", r))); for (odd in listOf("Hallo", "🎲 Kraft: 40 + 0 gegen 12", "🎲 Kraft: 20 + 99 gegen 12", "🎲 Kraft: 20 + 0 gegen 1")) { assertEquals(odd to null, Checks.lineOf(odd)); assertEquals(odd, Checks.shared(odd)) } }
+    @Test fun failuresDifferAndARowOfThemLeadsSomewhere() {
+        fun r(die: Int) = app.velthar.data.Roll("Mut", die, 0, 12)
+        fun m(vararg d: Int) = d.map { app.velthar.data.ChatMessage("user", "Ich wage es.", roll = r(it)) }
+        assertEquals("", Checks.turn(m(2, 3), r(15))); val one = Checks.turn(m(), r(3)); val two = Checks.turn(m(3), r(3)); assertTrue("FOLGE DIESMAL" in one && "FOLGE DIESMAL" in two && one != two)
+        assertTrue("Fehlschlag in Folge" !in two); assertTrue("3. Fehlschlag in Folge" in Checks.turn(m(15, 3, 1), r(4))); assertTrue("Fehlschlag in Folge" !in Checks.turn(m(3, 3, 18), r(4)))
+        val now = m(3, 4); assertEquals("the roll itself does not count twice", Checks.turn(now.take(1), now[1].roll!!), Checks.turn(now, now[1].roll!!)) }
     @Test fun companionsLendAHand() { fun c(n: String, tag: String, a: Int = 10) = app.velthar.data.Character(id = n, name = n, tagline = tag, affection = a)
         val ulf = c("Ulf", "Holzfäller und Werwolf"); val mira = c("Mira", "Diebin", 60); val joe = c("Joe", "sitzt gern herum")
         val push = Checks.Check("Kraft", Checks.Hard.HARD); with(Helpers) { assertEquals(Helpers.Helper("Ulf", Helpers.ABLE), of(push, listOf(joe, mira, ulf), emptyList())); assertEquals("a friend helps with anything", Helpers.Helper("Mira", Helpers.FRIEND), of(push, listOf(joe, mira), emptyList())); assertEquals(null, of(push, listOf(joe), emptyList()))

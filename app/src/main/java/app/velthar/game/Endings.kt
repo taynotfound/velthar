@@ -21,14 +21,15 @@ Du schreibst die letzte Seite eines Text-Abenteuers in der Welt ${world.name}. S
 ${companions.joinToString("\n") { "BEGLEITER ${it.name}: ${it.tagline}" + if (it.dead) " (tot)" else "" }}
 Antworte NUR mit JSON: {"title":"…","epilogue":"…","epithet":"…","memories":{${(companions.filter { !it.dead } + listOfNotNull(back)).joinToString(",") { "\"${it.name}\":\"…\"" }}},"next":"…"}
 title: Name dieses Endes, 2 bis 5 Wörter, kein Doppelpunkt.
-epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 oder 3 Absätzen. Löse den zentralen Konflikt so auf, wie es aus dem Erlebten folgt, zahl ein oder zwei offene Fäden aus und zeig, was aus den Leuten wurde. Der letzte Satz bleibt hängen. Kein billiges Happy End, keine Moral, keine neuen Hauptfiguren.
+epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 oder 3 Absätzen. Löse den zentralen Konflikt so auf, wie es aus dem Erlebten folgt, gib auf jede Frage unter OFFENE FÄDEN eine klare Antwort, wenigstens in einem Halbsatz (höchstens eine darf für "next" offen bleiben), und zeig, was aus den Leuten wurde. Der letzte Satz bleibt hängen. Kein billiges Happy End, keine Moral, keine neuen Hauptfiguren.
 epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …"). Er muss aus einer Tat genau dieses Abenteuers kommen und darf für kein anderes passen.
 memories: jeden der Namen oben ausfüllen, je genau ein Satz, höchstens 25 Wörter, was er oder sie von diesem Abenteuer mit dem Spieler behält (der Spieler heißt darin "der Spieler" oder beim Namen, nie "der Mann" oder "die Frau").
 next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb.
 REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In der Hand oder im Gepäck hat der Spieler nur, was unter DER SPIELER TRÄGT BEI SICH steht; was dort fehlt, ist fort. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}
 """.trim()
 
-    fun asked(s: Story): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nDER SPIELER TRÄGT BEI SICH: ${s.state.inventory.joinToString().ifBlank { "nichts" }}\nFIGUREN: " +
+    /** [bag]: what the player carries. In the app that lies in the profile, not in the tale. */
+    fun asked(s: Story, bag: List<String> = s.state.inventory): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nDER SPIELER TRÄGT BEI SICH: ${bag.takeLast(30).joinToString().ifBlank { "nichts" }}\nFIGUREN: " +
         s.state.npcs.entries.toList().takeLast(8).joinToString(" | ") { "${it.key}: ${it.value}" } + "" + Echoes.all(s).takeLast(4).let { l -> if (l.isEmpty()) "" else "\nTATEN MIT FOLGEN: " + l.joinToString(" | ") { (_, e) -> "${e.did} → ${e.back}" } } + "\nBISHER: ${s.summary}\nZULETZT:\n" +
         s.messages.filter { it.role != "image" && !it.text.startsWith("(") }.takeLast(14).joinToString("\n") { (if (it.role == "user") "Spieler: " else "Erzähler: ") + it.text.take(700) }
 

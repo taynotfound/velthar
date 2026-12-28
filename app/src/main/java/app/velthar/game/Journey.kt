@@ -34,7 +34,8 @@ object Journey {
     fun pace(s: Story): String { if (s.learn.isNotBlank() || s.ending != null) return ""; val n = Endings.turns(s); val open = s.state.threads
         val turn = when { s.state.act <= 1 && n >= 7 -> " | WENDEPUNKT: Die Ausgangslage dauert schon $n Züge. Jetzt geschieht etwas, hinter das niemand mehr zurück kann (Verrat, Fund, Verlust, Angriff), und es trifft den zentralen Konflikt. Setze in <state> \"act\": 2."
             s.state.act == 2 && n >= 16 -> " | WENDEPUNKT: Die Geschichte läuft seit $n Zügen. Führe sie auf ihren Tiefpunkt und in die Entscheidung über den zentralen Konflikt. Setze in <state> \"act\": 3."; else -> "" }
-        return turn + away(s) + brief(s) + if (open.size < 4) "" else " | OFFENE FÄDEN: Es sind genug (${open.size}). Öffne keinen neuen. Beantworte jetzt im Geschehen, klar und mit Folgen: »${open.first()}«, und lass ihn in <state> aus \"threads\" weg." }
+        return turn + away(s) + brief(s) + if (s.state.act >= 3 && open.size in 1..3) " | ERNTE: Die Geschichte läuft auf ihr Ende zu. Öffne keine neue Frage mehr${if (open.size > 1) ", auch nicht durch Zettel, Fremde oder Zeichen" else ""}. Beantworte in dieser Szene im Geschehen »${open.first()}« und nimm es in <state> aus \"threads\" heraus${if (open.size > 1) "; die übrigen folgen auf den nächsten Seiten" else ""}."
+            else if (open.size < 4) "" else " | OFFENE FÄDEN: Es sind genug (${open.size}). Öffne keinen neuen. Beantworte jetzt im Geschehen, klar und mit Folgen: »${open.first()}«, und lass ihn in <state> aus \"threads\" weg." }
 
     /** How many pages in a row have played in one and the same spot: from the gate of a castle to its cellar is a way, too. */
     fun lingering(s: Story): Int { val all = s.messages.mapNotNull { it.place?.takeIf { w -> it.role == "assistant" && w.place.isNotBlank() } }; val here = all.lastOrNull() ?: return 0; return all.takeLastWhile { it.place.trim().equals(here.place.trim(), true) }.size }

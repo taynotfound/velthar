@@ -1,5 +1,6 @@
 package app.velthar.game
 
+import app.velthar.data.ChatMessage
 import app.velthar.data.Roll
 import app.velthar.data.SkillProgress
 import app.velthar.data.label
@@ -48,6 +49,14 @@ object Checks {
 
     /** What the narrator is told about the roll. */
     fun told(r: Roll) = " | WÜRFELPROBE auf ${r.skill}, der Ausgang steht fest und ist genau so zu erzählen: ${end(r).told}. Zeig ihn im Geschehen, ohne Würfel, Zahlen oder das Wort Probe zu nennen." + Helpers.told(r)
+
+    /** What a failure can cost, one after the other: otherwise every one of them is a slip, a noise and a pursuer. */
+    private val COSTS = listOf("Es kostet Zeit: Anderswo ist inzwischen etwas geschehen", "Jemand Unbeteiligtes bekommt es mit und will etwas dafür", "Ein Gegenstand geht verloren oder kaputt", "Eine Wahrheit kommt ans Licht, die unbequem ist",
+        "Wer gerade dabei ist, springt ein und zahlt dafür", "Der Weg ist versperrt, dafür tut sich ein anderer, schlechterer auf", "Die Gegenseite gewinnt etwas, zeigt dabei aber eine Schwäche")
+    /** For the narrator: which kind of failure it is this time, and that a row of them has to lead somewhere. [before]: the tale up to this roll, or with it. */
+    fun turn(before: List<ChatMessage>, r: Roll): String { if (end(r).good) return ""; val past = before.mapNotNull { it.roll }.let { if (it.lastOrNull() === r) it.dropLast(1) else it }; val lost = past.count { !end(it).good }
+        val row = past.takeLastWhile { !end(it).good }.size
+        return " FOLGE DIESMAL: ${COSTS[lost % COSTS.size]}. Nicht wieder dasselbe Missgeschick wie zuletzt." + if (row < 2) "" else " Es ist der ${row + 1}. Fehlschlag in Folge: Dieser hier führt trotz allem zu einer echten Entdeckung über den zentralen Konflikt, und die Bedrohung kommt nicht bloß noch näher." }
 
     /** At the end of every turn, where the model looks last: without it the brackets are gone after the first scene. */
     const val REMIND = " Riskante Optionen brauchen die Klammer: \"OPTION: [Geschick mittel] Ich …\" (Fähigkeit, dann leicht, mittel oder schwer), meist 1 oder 2 der 3."

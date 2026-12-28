@@ -19,6 +19,7 @@ class EndingsTest {
     @Test fun theLastPageKnowsWhatIsStillInThePack() {
         val s = app.velthar.data.Story(id = "x", title = "Spur", state = app.velthar.data.GameState(inventory = listOf("Langbogen", "Glocke")))
         assertTrue("DER SPIELER TRÄGT BEI SICH: Langbogen, Glocke\n" in Endings.asked(s))
+        assertTrue("TRÄGT BEI SICH: Seil\n" in Endings.asked(s, listOf("Seil")))
         assertTrue("TRÄGT BEI SICH: nichts\n" in Endings.asked(s.copy(state = app.velthar.data.GameState())))
     }
 }

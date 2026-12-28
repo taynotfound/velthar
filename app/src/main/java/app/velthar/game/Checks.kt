@@ -12,7 +12,8 @@ import app.velthar.data.tr
  */
 object Checks {
     enum class Hard(val need: Int, val de: String, val en: String) { EASY(8, "leicht", "easy"), MEDIUM(12, "mittel", "medium"), HARD(16, "schwer", "hard"); val label get() = tr(de, en) }
-    data class Check(val skill: String, val hard: Hard)
+    /** [helper] lends a hand with it, which is worth [help] points (Helpers.kt). */
+    data class Check(val skill: String, val hard: Hard, val helper: String = "", val help: Int = 0)
     enum class End(val de: String, val en: String, val told: String) {
         TRIUMPH("Meisterhaft!", "Masterful!", "TRIUMPH: Es gelingt glänzend und bringt einen unerwarteten Vorteil dazu"),
         SUCCESS("Gelungen", "Success", "GELUNGEN: Es klappt wie gewollt"),
@@ -31,8 +32,8 @@ object Checks {
     /** Every three levels are worth a point, up to ten. */
     fun bonus(skills: List<SkillProgress>, skill: String) = ((skills.filter { it.skill.equals(skill, true) }.maxOfOrNull { it.level } ?: 0) + 2).div(3).coerceIn(0, 10)
     /** How often it works out in some way, in percent. A 1 always fails and a 20 always wins. */
-    fun chance(c: Check, skills: List<SkillProgress>): Int { val b = bonus(skills, c.skill); return (1..20).count { end(Roll(c.skill, it, b, c.hard.need)).good } * 5 }
-    fun roll(c: Check, skills: List<SkillProgress>, random: kotlin.random.Random = kotlin.random.Random.Default) = Roll(c.skill, random.nextInt(1, 21), bonus(skills, c.skill), c.hard.need)
+    fun chance(c: Check, skills: List<SkillProgress>): Int { val b = bonus(skills, c.skill) + c.help; return (1..20).count { end(Roll(c.skill, it, b, c.hard.need)).good } * 5 }
+    fun roll(c: Check, skills: List<SkillProgress>, random: kotlin.random.Random = kotlin.random.Random.Default) = Roll(c.skill, random.nextInt(1, 21), bonus(skills, c.skill) + c.help, c.hard.need, c.helper)
     fun end(r: Roll) = when { r.die >= 20 -> End.TRIUMPH; r.die <= 1 -> End.FUMBLE; r.die + r.bonus >= r.need -> End.SUCCESS; r.die + r.bonus >= r.need - 3 -> End.PRICE; else -> End.FAIL }
     private val LINE = Regex("\\n?🎲 ([\\p{L}][\\p{L} \\-]{0,29}): (\\d{1,2}) \\+ (\\d{1,2}) (?:gegen|against) (\\d{1,2})\\s*$")
     /** In an adventure with friends the die travels with the words, so everyone sees it; older apps show it as text. */
@@ -46,7 +47,7 @@ object Checks {
     private val BASE get() = listOf(tr("Geschick", "Agility"), tr("Kraft", "Strength"), tr("Heimlichkeit", "Stealth"), tr("Wahrnehmung", "Perception"), tr("Mut", "Courage"))
 
     /** What the narrator is told about the roll. */
-    fun told(r: Roll) = " | WÜRFELPROBE auf ${r.skill}, der Ausgang steht fest und ist genau so zu erzählen: ${end(r).told}. Zeig ihn im Geschehen, ohne Würfel, Zahlen oder das Wort Probe zu nennen."
+    fun told(r: Roll) = " | WÜRFELPROBE auf ${r.skill}, der Ausgang steht fest und ist genau so zu erzählen: ${end(r).told}. Zeig ihn im Geschehen, ohne Würfel, Zahlen oder das Wort Probe zu nennen." + Helpers.told(r)
 
     /** At the end of every turn, where the model looks last: without it the brackets are gone after the first scene. */
     const val REMIND = " Riskante Optionen brauchen die Klammer: \"OPTION: [Geschick mittel] Ich …\" (Fähigkeit, dann leicht, mittel oder schwer), meist 1 oder 2 der 3."

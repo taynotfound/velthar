@@ -12,6 +12,12 @@ class ChecksTest {
     }
     @Test fun diceTravelWithTheWords() { val r = Roll("Geschick", 14, 2, 12); for (en in listOf(false, true)) { Lang.en = en; assertEquals("Ich springe." to r, Checks.lineOf(Checks.line("Ich springe.", r))) }; Lang.en = false
         assertEquals("Ich springe. (DICE, Geschick: SUCCESS)", Checks.shared(Checks.line("Ich springe.", r))); for (odd in listOf("Hallo", "🎲 Kraft: 40 + 0 gegen 12", "🎲 Kraft: 20 + 99 gegen 12", "🎲 Kraft: 20 + 0 gegen 1")) { assertEquals(odd to null, Checks.lineOf(odd)); assertEquals(odd, Checks.shared(odd)) } }
+    @Test fun companionsLendAHand() { fun c(n: String, tag: String, a: Int = 10) = app.velthar.data.Character(id = n, name = n, tagline = tag, affection = a)
+        val ulf = c("Ulf", "Holzfäller und Werwolf"); val mira = c("Mira", "Diebin", 60); val joe = c("Joe", "sitzt gern herum")
+        val push = Checks.Check("Kraft", Checks.Hard.HARD); with(Helpers) { assertEquals(Helpers.Helper("Ulf", Helpers.ABLE), of(push, listOf(joe, mira, ulf), emptyList())); assertEquals("a friend helps with anything", Helpers.Helper("Mira", Helpers.FRIEND), of(push, listOf(joe, mira), emptyList())); assertEquals(null, of(push, listOf(joe), emptyList()))
+            val asked = push.with(of(push, listOf(ulf), emptyList())); assertEquals(Checks.chance(push, emptyList()) + 20, Checks.chance(asked, emptyList())); val r = Checks.roll(asked, emptyList()); assertEquals("Ulf" to 4, r.helper to r.bonus); assertTrue("Ulf packt" in Checks.told(r)); assertTrue("packt" !in Checks.told(r.copy(helper = "")))
+            fun turns(n: Int) = listOf(app.velthar.data.ChatMessage("user", "x", roll = r)) + (1..n).flatMap { listOf(app.velthar.data.ChatMessage("assistant", "y"), app.velthar.data.ChatMessage("user", "z")) }
+            assertEquals("needs a breather", null, of(push, listOf(ulf), turns(2))); assertEquals("Ulf", of(push, listOf(ulf), turns(3))?.name) } }
     @Test fun englishNamesAreTheSameSkill() { Lang.en = true; try { assertEquals("Diplomatie", Checks.split("[Diplomacy hard] I talk.").first!!.skill) } finally { Lang.en = false } }
     @Test fun skillsCount() {
         val good = listOf(SkillProgress("Diplomatie", "velthar", 9), SkillProgress("Kraft", "velthar", 30)); assertEquals(3, Checks.bonus(good, "diplomatie")); assertEquals(10, Checks.bonus(good, "Kraft")); assertEquals(0, Checks.bonus(good, "Mut"))

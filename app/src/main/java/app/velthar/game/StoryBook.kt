@@ -38,7 +38,7 @@ object StoryBook {
     fun italics(text: String): Pair<String, List<IntRange>> { val sb = StringBuilder(); val r = mutableListOf<IntRange>(); val p = text.split("*")
         p.forEachIndexed { i, t -> val from = sb.length; sb.append(t); if (i % 2 == 1 && i < p.lastIndex && t.isNotEmpty()) r += from until sb.length }
         return sb.toString() to r }
-    fun rollLine(r: Roll) = "${label(r.skill)} · ${r.die} + ${r.bonus} ${tr("gegen", "against")} ${r.need} · ${Checks.end(r).label}"
+    fun rollLine(r: Roll) = "${label(r.skill)} · ${r.die} + ${r.bonus} ${tr("gegen", "against")} ${r.need}${if (r.helper.isBlank()) "" else tr(" · mit ", " · with ") + r.helper.substringBefore(' ')} · ${Checks.end(r).label}"
     fun people(names: List<String>) = when (names.size) { 0 -> ""; 1 -> names[0]; else -> names.dropLast(1).joinToString(", ") + tr(" und ", " and ") + names.last() }
     fun fileName(title: String) = title.lowercase().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replace(Regex("[^a-z0-9]+"), "-").trim('-').take(50).ifEmpty { "abenteuer" } + ".pdf"
 }

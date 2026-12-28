@@ -812,6 +812,7 @@ open class ScreenshotTest {
         assertEquals("the hour is the last one told", 1f, placeOf("", listOf(n("Im Wald ist es Nacht."), n("Niemand sagt etwas.")))!!.second); assertEquals(Room.WOODS, placeOf("Ein Wald.", emptyList())!!.first); assertNull(placeOf("Irgendwo.", listOf(n("Still.")))) }
     @Test fun diceDialog() = screen("21h_dice_dialog", { vm -> RollDialog(vm.profile.skills, {}) {} }) { vm -> diced(vm) }
     @Test fun storyDice() = screen("21b_story_dice", { vm -> PlayScreen(vm, "s2") {} }) { vm -> diced(vm) }
+    @Test fun storyHelp() = screen("21b_story_help", { vm -> PlayScreen(vm, "s2") {} }) { vm -> diced(vm); settle(vm, "velthar"); val old = vm.story("s2")!!; vm.deleteStory("s2"); vm.createStory(old.copy(companionIds = vm.wolfFolk().map { it.id }.take(4))) }
     @Test fun storyDiceLight() = screen("21c_story_dice_light", { vm -> PlayScreen(vm, "s2") {} }, "light") { vm -> diced(vm) }
     private fun diced(vm: AppViewModel) { vm.updateSettings { it.copy(sceneBanner = false) }; vm.updateProfile { it.copy(skills = listOf(app.velthar.data.SkillProgress("Diplomatie", "velthar", 9, 4), app.velthar.data.SkillProgress("Klingenkampf", "velthar", 2))) }
         fun you(t: String, s: String, d: Int, b: Int, n: Int) = app.velthar.data.ChatMessage("user", t, time = 0, roll = app.velthar.data.Roll(s, d, b, n))

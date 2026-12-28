@@ -27,6 +27,7 @@ import app.velthar.data.SkillProgress
 import app.velthar.data.tr
 import app.velthar.data.label
 import app.velthar.game.Checks
+import app.velthar.game.Helpers
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,6 +38,11 @@ internal fun Odds(c: Checks.Check, skills: List<SkillProgress>, modifier: Modifi
     val cs = MaterialTheme.colorScheme; val p = Checks.chance(c, skills)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) { D20(null, 18.dp, cs.primary); Spacer(Modifier.width(6.dp)); Text("${label(c.skill)} · ${c.hard.label} · $p %", style = MaterialTheme.typography.labelMedium, color = cs.primary) }
 }
+
+/** Somebody offers to help with a risky move; [on]: you have said yes. */
+@Composable
+internal fun HelpChip(h: Helpers.Helper, who: app.velthar.data.Character?, on: Boolean, enabled: Boolean, modifier: Modifier = Modifier, set: (Boolean) -> Unit) = FilterChip(on, { set(!on) }, { val n = h.name.substringBefore(' '); Text(if (on) tr("$n hilft dir · +${h.plus}", "$n helps you · +${h.plus}") else tr("$n um Hilfe bitten · +${h.plus}", "Ask $n for help · +${h.plus}")) }, modifier, enabled,
+    leadingIcon = who?.let { c -> { CharacterAvatar(c, 22.dp) } })
 
 /** The die under your move. [fresh]: it has only just been thrown and still tumbles. */
 @Composable
@@ -50,7 +56,7 @@ internal fun RollCard(r: Roll, fresh: Boolean, modifier: Modifier = Modifier, on
     Row(modifier.clearAndSetSemantics { contentDescription = said }, verticalAlignment = Alignment.CenterVertically) {
         Column(horizontalAlignment = Alignment.End) {
             Text(if (lies) end.label else "…", style = MaterialTheme.typography.titleSmall, color = c)
-            Text(if (lies) "${label(r.skill)} ${r.die}${if (r.bonus > 0) " + ${r.bonus}" else ""} ${tr("gegen", "vs")} ${r.need}" else label(r.skill), style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = 0.75f))
+            Text(if (lies) "${label(r.skill)} ${r.die}${if (r.bonus > 0) " + ${r.bonus}" else ""} ${tr("gegen", "vs")} ${r.need}${if (r.helper.isBlank()) "" else tr(" · mit ", " · with ") + r.helper.substringBefore(' ')}" else label(r.skill), style = MaterialTheme.typography.labelSmall, color = on.copy(alpha = 0.75f))
         }
         Spacer(Modifier.width(10.dp))
         D20(shown, 46.dp, c, on = on, modifier = Modifier.rotate((1f - spin.value) * 720f).scale(1f + 0.25f * sin(spin.value * PI.toFloat())), full = lies && (end == Checks.End.TRIUMPH || end == Checks.End.FUMBLE))

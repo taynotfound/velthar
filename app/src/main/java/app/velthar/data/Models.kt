@@ -342,9 +342,9 @@ data class World(
     val builtIn: Boolean = false,
 )
 
-/** A d20 thrown for a risky move: [die] + [bonus] against [need]. */
+/** A d20 thrown for a risky move: [die] + [bonus] against [need]; [helper] lent a hand, which is in the bonus. */
 @Serializable
-data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, val need: Int = 12)
+data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, val need: Int = 12, val helper: String = "")
 
 // ---- Werewolf (game/Werewolf.kt)
 @Serializable enum class WolfRole { VILLAGER, WOLF, SEER, WITCH, HUNTER }

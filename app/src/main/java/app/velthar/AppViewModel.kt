@@ -2356,7 +2356,7 @@ ${Prompts.contentRules(profile.filters)}
         val s = story(storyId) ?: return
         // The words of a learned spell are magic however they are said: written, dictated or picked from the book.
         val takes = check ?: app.velthar.game.Spells.castIn(action, profile)?.takeIf { data.settings.dice && s.learn.isBlank() && !action.startsWith("(") }?.let { app.velthar.game.Spells.check(it, s.messages) }
-        val roll = thrown ?: takes?.let { ch -> s.laid.firstOrNull { it.action == action && it.roll.skill == ch.skill }?.roll ?: app.velthar.game.Checks.roll(ch, profile.skills) }
+        val roll = thrown ?: takes?.let { ch -> s.laid.firstOrNull { it.action == action && it.roll.skill == ch.skill }?.roll?.let { r -> app.velthar.game.Checks.roll(ch, profile.skills).copy(die = r.die) } ?: app.velthar.game.Checks.roll(ch, profile.skills) }
         val history = s.messages + ChatMessage("user", action, roll = roll)
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.

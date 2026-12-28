@@ -239,7 +239,7 @@ internal class Street(val town: Ground) {
     private fun glass(): Float { val near = town.waters.map { it to hypot(it[0] - x, it[1] - z) - it[3] }.filter { it.second < 13f }.minByOrNull { it.second }; return near?.first?.get(2) ?: if (town.indoors) 0f else if (town.wet > 0.1f) 0.05f else -99f }
     private fun pieces(p: Person): List<Piece> { val far = hypot(p.x - eye[0], p.z - eye[2]) > 9f
         fun of(mesh: Int) = Piece(mesh, M4.place(p.x, 0.06f, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 1f, p.hat), arr(p.cloth), arr(p.hair), arr(p.skin), floatArrayOf(p.now.ordinal.toFloat(), p.into * p.into * (3f - 2f * p.into), p.mien.ordinal + 0.9f * p.felt, if (p.speaks) -1f else 0f))
-        if (skin == Skin.TOY && !p.pet) { val hat = when { Extra.HOOD in p.extras -> 1f; Extra.HAT in p.extras -> 2f; Extra.HELMET in p.extras || p.folk == Folk.GUARD -> 3f; Extra.LONG in p.extras || p.folk in setOf(Folk.WOMAN, Folk.COOK, Folk.CITY_WOMAN) -> 4f; p.folk == Folk.MAGE -> 1f; p.folk == Folk.FARMER || p.folk == Folk.NOBLE -> 2f; else -> 0f }
+        if (skin == Skin.TOY && !p.pet) { val hat = when { Extra.HOOD in p.extras -> 1f; Extra.HAT in p.extras || Extra.POINTED in p.extras -> 2f; Extra.HELMET in p.extras || p.folk == Folk.GUARD -> 3f; Extra.LONG in p.extras || p.folk in setOf(Folk.WOMAN, Folk.COOK, Folk.CITY_WOMAN) -> 4f; p.folk == Folk.MAGE -> 1f; p.folk == Folk.FARMER || p.folk == Folk.NOBLE -> 2f; else -> 0f }
             return listOf(of(TOY).also { it.pose[2] = hat; it.pose[3] = 1f }) }
         return if (p.pet) listOf(of(PET)) else listOf(of(PEOPLE + p.folk.ordinal + if (far) PersonMesh.FOLK else 0)) + p.extras.map { of(PEOPLE + 2 * PersonMesh.FOLK + it.ordinal) } }
 
@@ -263,10 +263,10 @@ internal class Street(val town: Ground) {
         val cloth = d?.cloth ?: if (id == "me") Color(0xFFE0A84A) else if (own) Color.hsv(Math.floorMod(f!!.id.hashCode(), 360).toFloat(), 0.5f, 0.68f) else CLOTHS[h % CLOTHS.size]
         val hair = d?.hair ?: f?.character?.let(Tones::hairOf) ?: if (folk.grey) HAIRS[5] else if (id == "me") HAIRS[1] else HAIRS[h / 7 % 5]
         // What the description says wins over what the body comes with.
-        val extras = ((if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> Extra.HAT; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })) + d?.marks.orEmpty().mapNotNull { if (folk == Folk.CHILD) it.small else it }).let { all ->
+        val extras = ((if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> if (WIZARD.containsMatchIn(f?.character?.let { it.tagline + " " + it.categories["Job"].orEmpty() }.orEmpty())) Extra.POINTED else Extra.HAT; 5f -> Extra.POINTED; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })) + d?.marks.orEmpty().mapNotNull { if (folk == Folk.CHILD) it.small else it }).let { all ->
             // A snout leaves no room for a beard or combed hair, and nobody needs two beards.
             if (Extra.WOLF in all || Extra.LIZARD in all) all.filter { it == Extra.WOLF || it == Extra.LIZARD || it == Extra.HORNS } else if (folk == Folk.ELDER && Extra.LONG !in all && Extra.SHORT !in all) all - Extra.BEARD else all }
-        return Person(id, px, pz, look, f, cloth, if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else if (Extra.LIZARD in extras) dark(d?.skin ?: hair, 0.45f) else hair, (if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else null) ?: d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LIZARD in extras) 2f else if (snout || Extra.LONG in extras || Extra.SHORT in extras) 1f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
+        return Person(id, px, pz, look, f, cloth, if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else if (Extra.LIZARD in extras) dark(d?.skin ?: hair, 0.45f) else hair, (if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else null) ?: d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LIZARD in extras) 2f else if (snout || Extra.LONG in extras || Extra.SHORT in extras || Extra.HOOD in extras) 1f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
     }
 
     companion object {
@@ -274,6 +274,7 @@ internal class Street(val town: Ground) {
         const val CALL = 1.35f
         const val TOY = 1; const val PET = 2; const val SAILS = 3; const val PEOPLE = 10 // and one more for each [PersonMesh.of]
         const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f
+        private val WIZARD = Regex("zauber|magier|hexe|hexer|wizard|witch|\\bmage\\b|sorcer", RegexOption.IGNORE_CASE)
         private val WHITE = floatArrayOf(1f, 1f, 1f)
         private fun arr(c: Color) = floatArrayOf(c.red, c.green, c.blue)
         private fun unit(a: Float, b: Float, c: Float): FloatArray { val l = kotlin.math.sqrt(a * a + b * b + c * c); return floatArrayOf(a / l, b / l, c / l) }

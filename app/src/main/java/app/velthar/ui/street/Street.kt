@@ -67,6 +67,8 @@ internal class Street(val town: Ground) {
     val mateAt: Offset? get() = mate?.let { Offset(it.x, it.z) }
     /** A video call: only their face, seen from where [begin] is, and nobody else. */
     var call = false
+    /** A fitting: the whole figure in the picture, turned by [spin]. */
+    var fit = false; var spin = 0f; private var far = CALL
     var skin = Skin.REAL; var climate = Climate.CLEAR
     /** The id of whoever is being read aloud right now. */
     var voice: String? = null
@@ -92,8 +94,8 @@ internal class Street(val town: Ground) {
             facing = yaw + PI.toFloat()
         }; reach = room() }
     /** A call to somebody who stands at [o]: the camera is an arm's length away, on the side where nothing hides their face. */
-    fun callAt(from: Offset) { val o = town.push(from); call = true; begin = o; yaw = listOf(0f, 0.5f, -0.5f, 1f, -1f, 1.6f, -1.6f).firstOrNull { a -> listOf(0.6f, 1f).none { k -> val px = o.x + sin(a) * CALL * k; val pz = o.y + cos(a) * CALL * k; town.solids.any { it.h > 1.3f && it.holds(px, pz, 0.2f) } } } ?: 0f
-        x = o.x + sin(yaw) * CALL; z = o.y + cos(yaw) * CALL; facing = yaw + PI.toFloat() }
+    fun callAt(from: Offset, whole: Boolean = false) { val o = town.push(from); call = true; fit = whole; far = if (whole) FIT else CALL; begin = o; yaw = listOf(0f, 0.5f, -0.5f, 1f, -1f, 1.6f, -1.6f).firstOrNull { a -> listOf(0.6f, 1f).none { k -> val px = o.x + sin(a) * far * k; val pz = o.y + cos(a) * far * k; town.solids.any { it.h > 1.3f && it.holds(px, pz, 0.2f) } } } ?: 0f
+        x = o.x + sin(yaw) * far; z = o.y + cos(yaw) * far; facing = yaw + PI.toFloat() }
     fun turn(dx: Float, dy: Float) { yaw -= dx; pitch = (pitch + dy).coerceIn(-0.12f, 1.05f); still = 0f }
 
     /** Where this visit began; whoever came with you ([NEAR]) stands in a loose half circle ahead of it, one alone a step before you. */
@@ -107,7 +109,7 @@ internal class Street(val town: Ground) {
             person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride; it.now = was.now; it.into = was.into }; it.heard(was) } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
         if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map { if (call) (begin ?: Offset(x, z)) to yaw else ahead(it, near.size) }; val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
-            people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; it.heard(was); if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.now = was.now; it.into = was.into } } } }
+            people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true || fit) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; it.heard(was); if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.now = was.now; it.into = was.into } } } }
         else people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
             val s = town.stand(site) ?: return@flatMap emptyList()
             all.mapIndexed { i, f ->
@@ -145,7 +147,7 @@ internal class Street(val town: Ground) {
         mateSays = mate?.let { it.speaks || it.doing > 0f } == true; val listen = mateSays || voice != null || people.any(::says)   // one speaks, the others listen
         if (push > 0.1f || photo || mate == null) face = null else if (mateSays && face == null && !mate!!.pet) face = listOf(0.72f, -0.72f, 0.1f).map { k -> Offset(x - sin(yaw) * 1.75f + cos(yaw) * k, z - cos(yaw) * 1.75f - sin(yaw) * k) }.firstOrNull { town.free(it, 0.4f) && people.none { p -> hypot(p.x - it.x, p.z - it.y) < 0.8f } }
         face?.let { facing = near(facing, atan2(it.x - x, it.y - z), 3f * dt) }
-        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) else p.home, 2.6f * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (listen && p.act == Act.TALK) Act.NONE else p.act)) }
+        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) + spin else p.home + spin, (if (fit) 9f else 2.6f) * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (listen && p.act == Act.TALK) Act.NONE else p.act)) }
         if (photo && turned && push <= 0.1f) facing = near(facing, yaw, 7f * dt)
         me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f) me.acts(Act.NONE) else Act.NONE)
         mate?.let { follow(it, dt) }
@@ -179,9 +181,9 @@ internal class Street(val town: Ground) {
     private fun near(from: Float, to: Float, most: Float): Float { var d = (to - from) % Mesh.TAU; if (d > PI) d -= Mesh.TAU; if (d < -PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
 
     /** The height of the face one looks at in a call. */
-    private fun faceY() = people.firstOrNull()?.let { if (it.pet) 0.62f else 1.5f * it.tall } ?: 1.5f
+    private fun faceY() = people.firstOrNull()?.let { if (fit) (if (it.pet) 0.45f else 0.99f * it.tall) else if (it.pet) 0.62f else 1.5f * it.tall } ?: 1.5f
     // The picture of a call is held by hand: it never stands quite still.
-    private fun eyeAt(r: Float) = if (call) floatArrayOf(x + sin(time * 0.6f) * 0.018f, faceY() + 0.07f + sin(time * 0.83f) * 0.01f, z) else floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
+    private fun eyeAt(r: Float) = if (call) floatArrayOf(x + sin(time * 0.6f) * 0.018f, faceY() + (if (fit) 0.45f else 0.07f) + sin(time * 0.83f) * 0.01f, z) else floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
     /** How far back the camera can stand before a wall is in the way. */
     private fun room(): Float { val zoom = if (face != null) minOf(zoom, 3.7f) else zoom; var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.indoors && e[1] > town.ceiling - 0.4f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) }) return r; r += 0.2f }; return zoom }
 
@@ -266,12 +268,12 @@ internal class Street(val town: Ground) {
         val extras = ((if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> if (WIZARD.containsMatchIn(f?.character?.let { it.tagline + " " + it.categories["Job"].orEmpty() }.orEmpty())) Extra.POINTED else Extra.HAT; 5f -> Extra.POINTED; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })) + d?.marks.orEmpty().mapNotNull { if (folk == Folk.CHILD) it.small else it }).let { all ->
             // A snout leaves no room for a beard or combed hair, and nobody needs two beards.
             if (Extra.WOLF in all || Extra.LIZARD in all) all.filter { it == Extra.WOLF || it == Extra.LIZARD || it == Extra.HORNS } else if (folk == Folk.ELDER && Extra.LONG !in all && Extra.SHORT !in all) all - Extra.BEARD else all }
-        return Person(id, px, pz, look, f, cloth, if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else if (Extra.LIZARD in extras) dark(d?.skin ?: hair, 0.45f) else hair, (if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else null) ?: d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LIZARD in extras) 2f else if (snout || Extra.LONG in extras || Extra.SHORT in extras || Extra.HOOD in extras) 1f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
+        return Person(id, px, pz, look, f, cloth, if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else if (Extra.LIZARD in extras) dark(d?.skin ?: hair, 0.45f) else hair, (if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else null) ?: d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LIZARD in extras) 2f else if (snout || Extra.LONG in extras || Extra.SHORT in extras || Extra.HOOD in extras) 1f else if (Extra.POINTED in extras) 0.3f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
     }
 
     companion object {
         /** How far a face is from the camera in a call. */
-        const val CALL = 1.35f
+        const val CALL = 1.35f; const val FIT = 2.95f
         const val TOY = 1; const val PET = 2; const val SAILS = 3; const val PEOPLE = 10 // and one more for each [PersonMesh.of]
         const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f
         private val WIZARD = Regex("zauber|magier|hexe|hexer|wizard|witch|\\bmage\\b|sorcer", RegexOption.IGNORE_CASE)

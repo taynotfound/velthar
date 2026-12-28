@@ -25,8 +25,14 @@ internal fun dressWords(c: Character) = listOf(c.look.ifBlank { c.template?.look
 /** Where a look leaves open whether it is a woman or a man, the rest of the sheet often says it. */
 internal fun aboutWords(c: Character) = c.categories.filterKeys { it != "Aussehen" }.values.joinToString(" | ")
 /** What the sheet says; what it leaves open comes from the words the portrait was painted from. */
-internal fun dressOf(c: Character): Dress { val d = dressOf(c.appearanceSource); val p = dressOf(c.look.ifBlank { c.template?.look.orEmpty() })
-    return Dress(d.cloth ?: p.cloth, d.hair ?: p.hair, d.skin ?: p.skin, d.hat ?: p.hat, d.beard || p.beard, d.marks + p.marks, minOf(d.size, p.size)) }
+/** What they have put on since they were painted: an outfit of the player's, or one they changed into in a scene. */
+internal fun wornOf(c: Character) = c.outfit.trim().takeIf { it != c.template?.outfit?.trim() }.orEmpty()
+private val BARE = Regex("(ohne|kein\\w*|without( a)?|no) (hut|helm|kapuze|hat|helmet|hood)\\w*", RegexOption.IGNORE_CASE)
+internal fun dressOf(c: Character): Dress { val d = dressOf(c.appearanceSource); val p = dressOf(c.look.ifBlank { c.template?.look.orEmpty() }); val on = wornOf(c); val w = dressOf(on.replace(BARE, " "))
+    // A new outfit brings its own headwear or none is said; hair stays hair.
+    val hat = w.hat?.takeIf { it in HEADWEAR } ?: (d.hat ?: p.hat).let { if (it in HEADWEAR && BARE.containsMatchIn(on)) null else it }
+    return Dress(w.cloth ?: d.cloth ?: p.cloth, d.hair ?: p.hair, d.skin ?: p.skin, hat, d.beard || p.beard, d.marks + p.marks, minOf(d.size, p.size)) }
+private val HEADWEAR = setOf<Float?>(1f, 2f, 3f, 5f)
 /** What marks someone as no ordinary human. */
 private fun marksOf(s: String) = setOfNotNull(Extra.HORNS.takeIf { Regex("hörner|gehörnt|\\bhorns\\b|horned|tiefling").containsMatchIn(s) }, Extra.EARS.takeIf { Regex("\\bel[fb](e|en|in|isch\\w*)?\\b|\\w+el[fb]e?\\b|\\belven|elvish|(spitze|lange|pointed|pointy|bat) (ohren|ears)|spitzohr|fledermausohr|goblin|gremlin|kobold|\\bork|\\borc\\b|\\btroll").containsMatchIn(s.replace("zwölf", "")) },
     Extra.FOX.takeIf { Regex("(fuchs|katzen|wolfs|tier)ohr|(fox|cat|wolf|animal) ears|fox spirit|fuchsgeist|kitsune|\\bneko").containsMatchIn(s) },

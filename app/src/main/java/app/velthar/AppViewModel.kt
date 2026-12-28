@@ -2924,6 +2924,8 @@ ${Prompts.contentRules(profile.filters)}
         val t = text.trim().take(200)
         if (t.length >= 3) editCharacter(charId) { c -> if (c.wardrobe.any { it.text.equals(t, true) }) c else c.copy(wardrobe = c.wardrobe + Outfit(text = t)) }
     }
+    /** Into the wardrobe and on at once. */
+    fun dressIn(charId: String, text: String) { addOutfit(charId, text); editCharacter(charId) { it.copy(outfit = text.trim()) } }
     fun removeOutfit(charId: String, id: String) = editCharacter(charId) { c -> c.copy(wardrobe = c.wardrobe.filterNot { it.id == id }) }
     fun wearOutfit(charId: String, id: String) = editCharacter(charId) { c -> c.wardrobe.firstOrNull { it.id == id }?.let { c.copy(outfit = it.text) } ?: c }
     /** A picture of the character in that outfit. Coins leave the purse only when the picture has really come. */
@@ -3009,6 +3011,8 @@ ${Prompts.contentRules(profile.filters)}
         if (!profile.onboarded && data.settings.seenVersion != appVersion) updateSettings { it.copy(seenVersion = appVersion) }
         Multiplayer.token = data.settings.mpToken
         Embeddings.file = java.io.File(app.filesDir, "embeddings.bin")
+        // Books that no save knows any more (a deleted save, a restored backup) make room.
+        data.profiles.flatMap { p -> p.lent.map { "${it.id}.txt" } }.toSet().let { kept -> viewModelScope.launch(Dispatchers.IO) { java.io.File(app.filesDir, "books").listFiles()?.filter { it.name !in kept && System.currentTimeMillis() - it.lastModified() > 3_600_000L }?.forEach { it.delete() } } }
         // Quietly look for a new version on start (at most hourly); a popup shows when there is one.
         if (data.settings.autoUpdateCheck && System.currentTimeMillis() - data.settings.lastUpdateCheck > 3_600_000L) checkForUpdate(manual = false)
         SfxPlayer.enabled = data.settings.sfx

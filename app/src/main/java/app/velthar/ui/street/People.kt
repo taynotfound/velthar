@@ -53,8 +53,24 @@ internal fun folkOf(words: String, h: Int, world: String, more: String = ""): Fo
 internal fun folkOf(f: Figure?, h: Int, world: String): Folk {
     val c = f?.character
     if (f == null) return if (world == "neonia") listOf(Folk.CITY_MAN, Folk.CITY_WOMAN)[h % 2] else listOf(Folk.WOMAN, Folk.MAN, Folk.FARMER, Folk.COOK, Folk.CHILD, Folk.ELDER, Folk.RANGER, Folk.SMITH, Folk.GRANNY, Folk.NOBLE)[h % 10]
-    return folkOf(if (c != null) dressWords(c) else f.face + " " + f.about.substringBefore(", "), h, world, c?.let(::aboutWords).orEmpty())
+    val folk = folkOf(if (c != null) dressWords(c) else f.face + " " + f.about.substringBefore(", "), h, world, c?.let(::aboutWords).orEmpty())
+    return if (c == null) folk else wearing(folk, wornOf(c), folk.female ?: herOf(dressWords(c), aboutWords(c)) ?: (h % 2 == 0))
 }
+/** A woman (true), a man, or not said. */
+private fun herOf(words: String, more: String): Boolean? { val s = words.lowercase(); val said = s.takeIf { FEMALE.containsMatchIn(it) || MALE.containsMatchIn(it) } ?: more.lowercase(); val her = FEMALE.find(said)?.range?.first; val him = MALE.find(said)?.range?.first
+    return if (her != null && (him == null || her < him)) true else if (him != null) false else null }
+/** The body in the clothes of [outfit]: a knight in a dress wears no plates. Who is small or old keeps their own. */
+internal fun wearing(folk: Folk, outfit: String, her: Boolean): Folk { if (outfit.isBlank() || folk == Folk.CHILD || folk.grey) return folk; val s = outfit.lowercase(); fun has(r: String) = Regex(r).containsMatchIn(s)
+    return when {
+        has("rüstung|harnisch|kettenhemd|kettenpanzer|brustpanzer|plattenpanzer|armou?r\\b|chainmail|breastplate") -> Folk.GUARD
+        has("hoodie|kapuzenpull|jeans|t-shirt|sneaker|turnschuh|bomberjacke|jogging|tracksuit") -> if (her) Folk.CITY_WOMAN else Folk.CITY_MAN
+        has("\\brobe|zauberrobe|talar|kutte|priestergewand|zaubergewand|\\bgown|abendkleid|ballkleid") -> Folk.MAGE
+        has("schürze|apron") -> if (her) Folk.COOK else Folk.KEEPER
+        has("anzug|gehrock|brokat|frack|wams|brocade|tailcoat|frock coat|\\bsuit\\b|doublet") && !has("leder|leather") -> if (her) Folk.RANGER else Folk.NOBLE
+        has("kleid(er)?\\b|\\brock\\b|bluse|dress\\b|skirt|blouse") && her -> Folk.WOMAN
+        has("mantel|umhang|jacke|weste|leder|wams|\\bcoat|cloak|jacket|vest\\b|leather|jerkin") -> if (her) Folk.RANGER else Folk.ROVER
+        has("hemd|tunika|kleid(er)?\\b|shirt|tunic|dress\\b|bluse|blouse") -> if (her) Folk.WOMAN else Folk.MAN
+        else -> folk } }
 
 /**
  * Bodies made of smooth surfaces, 1.75 m tall. The texture coordinate u says which limb a corner belongs to, for the shader:

@@ -80,6 +80,9 @@ object Spells {
     fun told(action: String, p: Profile, roll: Roll? = null): String { if (action.startsWith("(")) return ""; val s = castIn(action, p) ?: return ""
         if (roll != null && !Checks.end(roll).good) return " | ZAUBER MISSLINGT: Der Spieler spricht „${s.words}“, aber »${s.name}« wirkt diesmal NICHT wie gedacht. Was es sonst täte (${s.told}), geschieht nicht: Die Magie verpufft oder tut sichtbar etwas anderes, Falsches. Das Hindernis besteht weiter."
         return " | ZAUBER: Der Spieler spricht „${s.words}“ und wirkt damit »${s.name}«. Er kann das wirklich, in jeder Welt. Wirkung, wenn es gelingt: ${s.told}. Zeig die Magie mit einem eigenen Bild und lass Umstehende darauf reagieren; mehr als das kann der Zauber nicht." }
+    /** The same for the narrator of an adventure with friends: whoever throws for magic there has learned it. */
+    fun shared(text: String): String { val (said, roll) = Checks.lineOf(text); if (roll == null || roll.skill != SKILL && roll.skill != tr(SKILL, "Magic")) return ""; val s = ALL.map { it to heard(said, it) }.filter { it.second >= SAID }.maxByOrNull { it.second }?.first ?: return ""
+        return if (Checks.end(roll).good) " (SPELL, really learned: ${s.told} Show it as real magic.)" else " (SPELL FAILS: this does NOT happen: ${s.told} The magic fizzles or does something else, the obstacle stays.)" }
     fun known(p: Profile) = p.spells.mapNotNull { of(it.id) }.takeIf { it.isNotEmpty() }?.joinToString("; ", " | GELERNTE ZAUBER des Spielers: ", ". Passt einer wirklich zur Lage, darf höchstens eine der Optionen ihn nutzen, mit seinem genauen Wortlaut in Anführungszeichen: \"OPTION: [$SKILL mittel] Ich flüstere: „…“\". Andere Zauber kann er nicht, also keine Option mit $SKILL ohne einen dieser Sprüche.") { "${it.name} „${it.words}“" }.orEmpty()
 
     /** For the companion who teaches: the words come out in the talk, not as a school lesson. */

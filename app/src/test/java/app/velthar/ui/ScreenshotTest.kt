@@ -117,13 +117,13 @@ open class ScreenshotTest {
 
     @Test fun homeTown() = lit(0f) { screen("40_home_town", { vm -> HomeScreen(vm, {}) {} }) { settle(it, "velthar") } }
     /** The same screens in third person. The picture itself comes from the graphics chip: with VELTHAR_STREET=folder the frame is written there, and a picture found there is put behind the controls. */
-    private fun street(name: String, night: Float, setup: (AppViewModel) -> Unit = {}, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit) {
+    private fun street(name: String, night: Float, setup: (AppViewModel) -> Unit = {}, aspect: Float = 1080f / 2338f, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit) {
         val dir = System.getenv("VELTHAR_STREET")?.let { java.io.File(it) }; var seen: app.velthar.ui.street.Frame? = null; var town: app.velthar.ui.street.Ground? = null
         val back = dir?.let { java.io.File(it, "$name.png") }?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
         app.velthar.ui.street.streetStandIn = { t, f -> town = t; seen = f ?: seen; back?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds) } }
         try { lit(night) { screen(name, content) { vm -> setup(vm); vm.updateSettings { it.copy(streetView = true) } } } } finally { app.velthar.ui.street.streetStandIn = null }
         assertNotNull("nothing was drawn", seen)
-        if (dir != null) app.velthar.ui.street.writeFrame(dir, name, town!!, seen!!, 1080f / 2338f)
+        if (dir != null) app.velthar.ui.street.writeFrame(dir, name, town!!, seen!!, aspect)
     }
     /** Places under the open sky, from behind your shoulder. */
     @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
@@ -201,6 +201,12 @@ open class ScreenshotTest {
     @Test fun noBookYet() = screen("99t_lend", { vm -> val c = vm.profile.characters.first(); sheet { LendBook(vm, c) }() }) { vm -> inTheLibrary(vm) }
     @Test fun aBookIsReadToTheEnd() { val vm = vm(); val c = inTheLibrary(vm); vm.lendBook(c.id, whale); val l = vm.lentTo(c.id)!!; vm.lendBook(c.id, whale.copy(title = "Zwei")); assertEquals("one at a time", 1, vm.profile.lent.size)
         vm.updateProfile { p -> p.copy(lent = p.lent.map { it.copy(since = 0) }) }; vm.switchProfile(vm.profile.id); assertTrue(vm.character(c.id)!!.nextNudge.contains("Zwei")); assertTrue(vm.lentTo(c.id)!!.told); vm.takeBackBook(c.id); assertNull(vm.lentTo(c.id)); assertNotEquals("", l.id) }
+    private fun fitting(name: String, parts: Triple<Int, Int, Int>) = street("99u_fit_$name", 0.1f, { inTheLibrary(it) }, 0.706f) { vm -> Fitting(vm, vm.profile.characters.first { !it.isPlayer }, parts) {} }
+    @Test fun aCoatIsTriedOn() = fitting("coat", Triple(0, 6, 2))
+    @Test fun aGownIsTriedOn() = fitting("gown", Triple(2, 3, -1))
+    @Test fun armourIsTriedOn() = fitting("armour", Triple(4, 2, 4))
+    @Test fun aRobeIsTriedOn() = fitting("robe", Triple(3, 9, 3))
+    @Test fun whatIsPutOnHangsInTheWardrobe() { val vm = vm(); val c = inTheLibrary(vm); vm.dressIn(c.id, "Kleid in Rot"); assertEquals("Kleid in Rot", vm.character(c.id)!!.outfit); assertEquals("Kleid in Rot", vm.character(c.id)!!.wardrobe.last().text) }
     @Test fun aGuestInTown() = street("99o_guest_street", 0.2f, { stroll(it) }) { vm -> HomeScreen(vm, {}) {} }
     @Test fun aGuestUpClose() = screen("99p_guest", { vm -> GuestTold(app.velthar.data.Guests.of("ulf")!!) {} })
     @Test fun theGuestStays() { val vm = vm(); val g = vm.guest()!!; val id = vm.welcome(g, "velthar"); assertEquals(g.t.id, vm.character(id)!!.fromTemplate); assertEquals(g.hello, vm.chatFor(id).messages.single().text); assertNull(vm.guest()); assertEquals("not your own creation", 0, vm.profile.createdCount); assertTrue(vm.character(id)!!.canDm) }

@@ -386,7 +386,7 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 | Story-Modus: Team erweitern durch Verführung („Harem“) | 💡 | nur einvernehmlich, Fade-to-black |
 | Personalisiertes Maskottchen (Anstandsdame) | ✅ | Pip |
 | Zweites Maskottchen, das verführt und alte Chats nutzt | ⛔ | manipulativ |
-| Outfit-Creator, der Stimmung erzeugt; günstige Outfits | 💡 | mit Bildgenerierung jetzt machbar |
+| Outfit-Creator, der Stimmung erzeugt; günstige Outfits | ✅ | Anprobe (`ui/Fitting.kt`): zusammenstellen, in 3D sehen, drehen, anziehen; gilt in Stadt und Anrufen |
 | Szenario wählen → Szene folgt | ✅ | Story-Szenarien |
 | Prompt-Generator, der Situationen als Bild/Video in „Erinnerungen“ speichert | 🟡 | Bilder ja, Video nein |
 | KI liest den Chat und formuliert ihn als Prompt um | ✅ | Szenenbild-Prompts |

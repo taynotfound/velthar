@@ -709,8 +709,10 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     LaunchedEffect(msgs.lastOrNull { it.role == "narrator" }?.seq) { ideas = emptyList() }   // moves for a scene that has passed
 
     val r = room; val adventure = r?.adventure == true
+    fun mine() = msgs.filter { it.role == "player" && it.from == me }.map { app.velthar.data.ChatMessage("user", it.text) }
+    var casting by remember { mutableStateOf(false) }
     fun send(plain: String) {
-        val roll = thrown ?: check?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
+        val magic = if (r?.adventure == true && check == null) app.velthar.game.Spells.castIn(plain, vm.profile)?.let { app.velthar.game.Spells.check(it, mine()) } else null; val roll = thrown ?: (check ?: magic)?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
         input = ""; thrown = roll
         scope.launch {
             try {
@@ -777,6 +779,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
               }
               Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r?.adventure == true) IconButton({ choosing = true }, enabled = thrown == null) { Icon(Icons.Default.Casino, tr("Würfeln", "Roll the dice")) }
+                if (r?.adventure == true && vm.profile.spells.isNotEmpty()) IconButton({ casting = true }, enabled = thrown == null) { Icon(Icons.Default.AutoFixHigh, tr("Zaubern", "Cast a spell")) }
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
                     placeholder = { Text(when { r?.adventure == true -> tr("Was tust du?", "What do you do?"); r?.id == Multiplayer.LOBBY -> tr("Auf dem Marktplatz etwas sagen", "Say something on the square"); r?.kind == "lobby" -> tr("Hier etwas sagen", "Say something here"); else -> tr("Nachricht", "Message") }) })
                 IconButton({ send(input.trim()) }, enabled = input.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send")) }
@@ -784,6 +787,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             }
         }
     }
+    if (casting) CastSheet(vm, app.velthar.data.Story(messages = mine()), thrown == null, { casting = false }) { words, c -> casting = false; check = c; send(words) }
     if (choosing) RollDialog(vm.profile.skills, { choosing = false }) { check = it; choosing = false }
 
     picked?.takeIf { !reporting }?.let { m ->

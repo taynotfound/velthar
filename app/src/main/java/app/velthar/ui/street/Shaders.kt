@@ -23,6 +23,7 @@ vec3 pose(vec3 p, inout vec3 n) {
     float part = aUv.x; bool pet = uAnim.w < -0.5;
     int act = pet ? 0 : int(uPose.x + 0.5); float into = uPose.y; bool sit = act == 2, toy = uPose.w > 0.5; float hipY = toy ? 0.62 : 0.9; float own = uTime + uAnim.x * 7.0, calm = 1.0 - clamp(uAnim.y * 2.0, 0.0, 1.0);
     if (part > 19.5 && uAnim.w > 0.5) return vec3(0.0, -50.0, 0.0);
+    if (part > 16.5 && uAnim.w > 0.2 && uAnim.w < 0.5 && p.y > 1.69) { p.xz *= 0.7; p.y = min(p.y, 1.72); }   // hair lies flat under a pointed hat
     if (part > 10.5 && part < 14.5) { if (abs(part - 10.0 - uPose.z) > 0.5) return vec3(0.0, -50.0, 0.0); part = 0.0; }   // the hats of the toy figures
     bool drawn = uStyle > 1.5 && !pet && !toy, pixel = uStyle > 2.5;
     if (part > 16.5 && part < 17.5) { if (!drawn || uAnim.w > 0.5) return vec3(0.0, -50.0, 0.0); part = 20.0; }   // drawn locks of their own hair

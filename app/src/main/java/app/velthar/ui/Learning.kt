@@ -173,6 +173,9 @@ fun WardrobeSheet(vm: AppViewModel, charId: String) {
             Text(tr("Trägt gerade: ", "Wearing now: ") + c.outfit, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (c.wardrobe.none { it.text.equals(c.outfit.trim(), true) }) TextButton({ vm.addOutfit(charId, c.outfit) }) { Text(tr("Einlagern", "Store")) }
         }
+        var trying by remember { mutableStateOf(false) }
+        if (c.kindOf != app.velthar.data.Kind.PET) Button({ trying = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Default.Checkroom, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Zusammenstellen und anprobieren", "Put together and try on")) }
+        if (trying) FittingDialog(vm, c) { trying = false }
         OutlinedTextField(text, { text = it.take(200) }, Modifier.fillMaxWidth(), minLines = 2, label = { Text(tr("Outfit beschreiben", "Describe an outfit")) },
             placeholder = { Text(tr("z. B. dunkelgrüner Samtmantel, hohe Stiefel, silberne Brosche", "e.g. dark green velvet coat, high boots, silver brooch")) })
         Row(verticalAlignment = Alignment.CenterVertically) {

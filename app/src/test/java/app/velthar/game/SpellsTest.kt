@@ -24,4 +24,6 @@ class SpellsTest {
         assertEquals(Spells.ALL.toSet(), all.flatMap { Spells.taughtBy(it) }.toSet()); assertTrue(Spells.taughtBy(Character(name = "Rex", kind = Kind.PET)).isEmpty()) }
     @Test fun learnedOnce() { val c = Character(name = "Eldrin"); val p = Spells.learned(Profile(practice = Practice("x", "spark")), spark, c, 5); assertNull(p.practice); assertEquals(listOf(KnownSpell("spark", "Eldrin", 5)), p.spells); assertEquals(1, Checks.bonus(p.skills, Spells.SKILL)); assertEquals(p, Spells.learned(p, spark, c, 9)) }
     @Test fun theTeacherSaysTheWords() { val c = Character(name = "Eldrin"); assertTrue(Spells.teachNote(c, spark, "Zeig ihn mir!").contains(spark.de)); assertTrue(Spells.teachNote(c, spark, "Funke, wach auf und tanz!").contains("GELERNT")) }
+    @Test fun friendsSeeTheMagicToo() { val d = Spells.of("door")!!; val hit = Checks.line("„${d.de}!“", Roll(Spells.SKILL, 18, 2, 12)); assertTrue(Spells.shared(hit).contains(d.told)); assertTrue(Spells.shared(Checks.line("„${d.de}!“", Roll(Spells.SKILL, 1, 0, 12))).contains("FAILS"))
+        assertEquals("", Spells.shared("„${d.de}!“")); assertEquals("", Spells.shared(Checks.line("Ich klettere.", Roll("Kraft", 18, 2, 12)))) }
 }

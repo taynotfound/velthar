@@ -136,31 +136,66 @@ private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.gr
 @Composable
 private fun Going(what: String) = Row(Modifier.padding(start = Gap.l, top = Gap.s), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(16.dp), color = OnImage, strokeWidth = 2.dp); Spacer(Modifier.width(Gap.s)); Text(what, style = MaterialTheme.typography.labelLarge, color = OnImage) }
 
-/** A room of the town where you walked up to someone: its name and [seed], what the chat should know of it, and since when you talk. */
-internal class Meeting(val title: String, val seed: Int, val scene: String, val since: Long, val doing: String = "", val others: List<Figure> = emptyList(), val toChat: () -> Unit)
+/** Whom you are talking to while you walk about in 3D: the scene stays as it is, the words lie over it. */
+@androidx.compose.runtime.Stable
+internal class Talk(id: String? = null, place: String = "", since: Long = 0L) {
+    var id by mutableStateOf(id); var place by mutableStateOf(place); var since by mutableLongStateOf(since); var words by mutableStateOf<String?>(null)
+    /** What was said in the last twenty minutes still belongs to it; anything older stays in the chat. */
+    fun to(f: Figure) { if (id == f.id) { if (words == null) words = "" } else { id = f.id; place = f.place; since = System.currentTimeMillis() - 20 * 60_000L; words = null } }
+    fun end() { id = null; words = null }
+    fun last(vm: AppViewModel): String = id?.let { vm.chatFor(it).messages }?.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { it.time >= since }?.text.orEmpty()
+}
+@Composable
+internal fun rememberTalk() = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver({ listOf(it.id.orEmpty(), it.place, it.since) }, { Talk((it[0] as String).ifEmpty { null }, it[1] as String, it[2] as Long) })) { Talk(talkAtOnce) }
+/** For pictures: whom you talk to from the first moment on. */
+internal var talkAtOnce: String? = null
+
+/** The figures of a scene in which you talk to one of them: that one turns to you, stays where they are and does what they say; the others are quiet. */
+internal fun List<Figure>.talking(vm: AppViewModel, t: Talk): List<Figure> { val c = t.id?.let { vm.character(it) } ?: return this
+    val last = t.last(vm); val mine = if (vm.isWaiting(c.id)) vm.chatFor(c.id).messages.lastOrNull { it.role == "user" }?.let { app.velthar.ui.street.Gesture.inside(it.text) } else null
+    // A chat takes them out of their day plan, and the town would put them somewhere else.
+    val one = (firstOrNull { it.id == c.id } ?: Figure(c.id, shortName(c), t.place, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET)).let { f -> f.copy(place = t.place.ifEmpty { f.place }, talks = app.velthar.ai.Voice.spokenPart(last), does = app.velthar.ui.street.Gesture.inside(last), says = f.about.takeIf { last.isBlank() && f.place != WITH_ME }, badge = null) }
+    return map { if (it.id == c.id) one else if (it.kind == Figure.Kind.ME) it.copy(does = mine) else it.copy(says = null) } + listOfNotNull(one.takeIf { none { f -> f.id == c.id } }) }
+
+/** The words over the scene. [scene]: where you two are, for the chat; blank when it knows already. */
+@Composable
+internal fun TalkOver(vm: AppViewModel, t: Talk, place: String, scene: String, toChat: (String) -> Unit) {
+    val c = t.id?.let { vm.character(it) } ?: return; val last = t.last(vm); val busy = vm.isWaiting(c.id); var open by remember(last) { mutableStateOf(true) }
+    BackHandler { if (t.words != null) t.words = null else t.end() }
+    DisposableEffect(c.id) { vm.focus = c.id; onDispose { if (vm.focus == c.id) vm.focus = null; vm.stopSpeaking() } }
+    val say = { words: String -> vm.meetHere(c.id, scene); vm.sendToCompanion(c.id, words) }
+    Box(Modifier.fillMaxSize()) {
+        InsideTop(shortName(c), place, Icons.AutoMirrored.Filled.ArrowBack, tr("Weitergehen", "Walk on"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, { t.end() }, { vm.speak(c, last) }, also = Triple(Icons.AutoMirrored.Filled.Chat, tr("Zum ganzen Chat", "To the whole chat"), { t.end(); toChat(c.id) })) {
+            Answers(c, busy, if (last.isBlank()) emptyList() else vm.chatFor(c.id).ideas, { t.words = "" }) { say(it) } }
+        t.words?.let { SpeakBar(it, { w -> t.words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { w -> if (say(w)) t.words = null } }
+    }
+}
+/** What you could say next, or that they are about to. */
+@Composable
+private fun Answers(c: Character, busy: Boolean, ideas: List<String>, write: () -> Unit, say: (String) -> Unit) {
+    if (busy) Going(tr("${shortName(c)} antwortet …", "${shortName(c)} is answering …"))
+    else if (c.canDm) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+        item { FilledTonalButton(write, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
+        items(ideas.size) { i -> Surface({ say(ideas[i]) }, Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)) { Box(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), contentAlignment = Alignment.CenterStart) { Text(renderEmphasis(ideas[i], MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
+    }
+}
 
 /** A meeting from within: the two of you walk where your talk has led you, and go on talking there. */
 @Composable
-internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, at: Meeting? = null, close: () -> Unit) {
+internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, close: () -> Unit) {
     var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }
-    val last = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { at == null || it.time >= at.since }?.text.orEmpty(); var open by remember(last) { mutableStateOf(true) }; val busy = vm.isWaiting(c.id)
-    val where = at?.scene ?: c.scene
-    if (at != null) DisposableEffect(c.id) { vm.focus = c.id; onDispose { if (vm.focus == c.id) vm.focus = null; vm.stopSpeaking() } }
-    // Until they answer you do what you wrote: "*Ich verbeuge mich.*"
+    val last = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.text.orEmpty(); var open by remember(last) { mutableStateOf(true) }; val busy = vm.isWaiting(c.id)
+        // Until they answer you do what you wrote: "*Ich verbeuge mich.*"
     val mine = if (busy) vm.chatFor(c.id).messages.lastOrNull { it.role == "user" }?.let { app.velthar.ui.street.Gesture.inside(it.text) } else null
-    val here = remember(c, last, open, at?.others, mine) { at?.others.orEmpty() + listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, does = mine), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, does = app.velthar.ui.street.Gesture.inside(last), talks = app.velthar.ai.Voice.spokenPart(last),
-        says = (if (last.isBlank()) at?.doing.orEmpty() else app.velthar.ai.Voice.spokenPart(last).takeIf { !open }.orEmpty()).takeIf { it.isNotBlank() }?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it })) }
+    val here = remember(c, last, open, mine) { listOf(Figure("me", vm.profile.name, "", Figure.Kind.ME, character = vm.playerCharacter, does = mine), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, does = app.velthar.ui.street.Gesture.inside(last), talks = app.velthar.ai.Voice.spokenPart(last),
+        says = app.velthar.ai.Voice.spokenPart(last).takeIf { !open && it.isNotBlank() }?.let { if (it.length > 110) it.take(108).substringBeforeLast(' ') + " …" else it })) }
     val talk = { if (!busy && c.canDm && words == null) words = "" }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
-        key(room, at?.title ?: c.scene) { RoomStreet(room.first, at?.seed ?: Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { f -> if (f.id == c.id) talk() }, place = where, sky = weatherFor(where).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
-        InsideTop(at?.title ?: c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), if (at != null) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.Chat, if (at != null) tr("Weitergehen", "Walk on") else tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }, also = at?.let { Triple(Icons.AutoMirrored.Filled.Chat, tr("Zum ganzen Chat", "To the whole chat"), it.toChat) }) {
-            if (busy) Going(tr("${shortName(c)} antwortet …", "${shortName(c)} is answering …"))
-            else if (c.canDm) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
-                item { FilledTonalButton({ talk() }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
-                items(ideas.size) { i -> Surface({ at?.let { vm.meetHere(c.id, it.scene) }; vm.sendToCompanion(c.id, ideas[i]) }, Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)) { Box(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), contentAlignment = Alignment.CenterStart) { Text(renderEmphasis(ideas[i], MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
-            }
+        key(room, c.scene) { RoomStreet(room.first, Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { talk() }, place = c.scene, sky = weatherFor(c.scene).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
+        InsideTop(c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }) {
+            Answers(c, busy, ideas, { talk() }) { vm.sendToCompanion(c.id, it) }
         }
-        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> at?.let { vm.meetHere(c.id, it.scene) }; if (vm.sendToCompanion(c.id, t)) words = null } }
+        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (vm.sendToCompanion(c.id, t)) words = null } }
     }
 }
 

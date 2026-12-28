@@ -111,13 +111,13 @@ internal fun besideYou(vm: AppViewModel, id: String, site: String?, place: Strin
 
 /** Your companion on the road: talk to them, or go on alone. */
 @Composable
-internal fun PartnerSheet(vm: AppViewModel, said: String?, close: () -> Unit, go: (Screen) -> Unit) = ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+internal fun PartnerSheet(vm: AppViewModel, said: String?, close: () -> Unit, go: (Screen) -> Unit, here: (() -> Unit)? = null) = ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     val c = vm.partner
     if (c != null) Column(Modifier.fillMaxWidth().padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) { CharacterAvatar(c, 60.dp); Spacer(Modifier.width(Gap.m))
             Column { Text(c.name, style = MaterialTheme.typography.headlineSmall); Text(tr("ist mit dir unterwegs", "is out with you"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         if (said != null) Text(tr("„$said“", "“$said”"), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic)
-        Button({ close(); go(Screen.Chat(c.id)) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Mit ${shortName(c)} reden", "Talk to ${shortName(c)}")) }
+        Button({ close(); if (here != null && vm.streetView) here() else go(Screen.Chat(c.id)) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Mit ${shortName(c)} reden", "Talk to ${shortName(c)}")) }
         OutlinedButton({ close(); vm.travelWith("") }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(tr("Allein weitergehen", "Go on alone")) }
     }
 }
@@ -229,7 +229,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     val story = vm.visitOf(d); val known = remember(story?.messages?.size, d) { Known.people(story, d.staysAt(now).map { it.who }) }
     // A market with fifty people would hide itself: the first few stand outside, the rest are met inside. Sleepers stay in bed.
     val shown = remember(stays, vm.profile.errand, known) { stays.filter { !it.asleep }.sortedBy { when (signOf(vm, d, it, known)) { "❗" -> 0; "💬" -> 1; else -> 2 } }.groupBy { it.site }.flatMap { (site, all) -> all.take(if (site.startsWith("home:")) 1 else if (feast != null && site == d.square) 9 else if (modelOf(d, site).wide) 4 else 2) } }
-    var meet by remember { mutableStateOf<String?>(null) }
+    var meet by remember { mutableStateOf<String?>(null) }; val talk = rememberTalk()
     var jump by remember { mutableStateOf<Offset?>(null) }
     var turn by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(4_500); turn++ } }
@@ -243,15 +243,16 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
     Box(Modifier.fillMaxSize()) {
         key(d.id) {
             val gate = d.plan.byId("gate")
-            val onSite = { it: Site -> go(Screen.VisitInside(d.id, it.id)) }; val onFigure = { it: Figure -> if (it.kind != Figure.Kind.ME) meet = it.id }
-            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures, d.id, walker, wallsOf(d), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, onSite, d.name, onFigure)
+            val onSite = { it: Site -> go(Screen.VisitInside(d.id, it.id)) }; val onFigure = { it: Figure -> if (it.id == talk.id) talk.to(it) else if (it.kind != Figure.Kind.ME) { talk.end(); meet = it.id } }
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures.talking(vm, talk), d.id, walker, wallsOf(d), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, onSite, d.name, onFigure)
             else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f, walker = walker, greet = true, walls = wallsOf(d),
 
                     onSite = onSite, onFigure = onFigure)
             }
         }
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent))).padding(bottom = if (vm.profile.errand?.place == d.id) Gap.l else Gap.xxl)) {
+        if (street && talk.id != null) TalkOver(vm, talk, d.name, "") { go(Screen.Chat(it)) }
+        else Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.96f), cs.surface.copy(alpha = 0.8f), Color.Transparent))).padding(bottom = if (vm.profile.errand?.place == d.id) Gap.l else Gap.xxl)) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück", "Back")) }
             Column(Modifier.weight(1f)) {
@@ -289,7 +290,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
             }
         }
     }
-    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, null), { meet = null }, go)
+    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, null), { meet = null }, go) { figures.firstOrNull { it.place == WITH_ME }?.let(talk::to) }
     stays.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; val id = vm.playVisit(d, s.site, s.who, help); if (vm.streetView) vm.stepInto = id; go(Screen.Play(id)) } }
 }
 
@@ -302,7 +303,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val story = vm.visitOf(d); val known = remember(story?.messages?.size, d) { Known.people(story, d.staysAt(now).map { it.who }) }
     val here = remember(d, now, site, vm.profile.errand, known) { d.staysAt(now).filter { it.site == site }.sortedBy { when (signOf(vm, d, it, known)) { "❗" -> 0; "💬" -> 1; else -> 2 } } }
     val look = remember(d, site) { modelOf(d, site) }
-    var meet by remember { mutableStateOf<String?>(null) }
+    var meet by remember { mutableStateOf<String?>(null) }; val talk = rememberTalk()
     // Who walks through the place goes on walking: the scene opens from within, not as a page.
     val play = { id: String -> if (vm.streetView) vm.stepInto = id; go(Screen.Play(id)) }
     var all by remember(site) { mutableStateOf(false) }
@@ -335,8 +336,8 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     val room = roomAt(d, site)
     if (vm.streetView) Box { RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
         remember(d.villageId, site, app.velthar.data.Lang.en) { if (d.villageId != null && site == "townhall") mapOf(RoomTown.BOOKS to tr("Einwohnerregister", "Residents' register")) else emptyMap() },
-        sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { meet = it.id }, feast = feast != null, more = rest)
-        ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = 84.dp)) { if (it != site) back() } }
+        sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { if (it.id == talk.id) talk.to(it) else { talk.end(); meet = it.id } }, feast = feast != null, talk = talk, go = go, more = rest)
+        if (talk.id == null) ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = 84.dp)) { if (it != site) back() } }
     else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück nach ${d.name}", "Back to ${d.name}")) }
@@ -355,7 +356,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
             Spacer(Modifier.height(Gap.xl))
         }
     }
-    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, site), { meet = null }, go)
+    if (meet != null && meet == vm.partner?.id) PartnerSheet(vm, vm.remarkAt(d.id, site), { meet = null }, go) { figures.firstOrNull { it.place == WITH_ME }?.let(talk::to) }
     here.firstOrNull { it.who.id == meet }?.let { s -> MeetSheet(vm, d, s, { meet = null }, { id -> meet = null; go(Screen.Chat(id)) }) { help -> meet = null; play(vm.playVisit(d, site, s.who, help)) } }
 }
 
@@ -533,13 +534,14 @@ internal fun SkinList(vm: AppViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RoomPage(vm: AppViewModel, title: String, subtitle: String, back: () -> Unit, room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, sheet: Boolean, onSheet: (Boolean) -> Unit,
-    onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, more: @Composable () -> Unit) {
+    onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, talk: Talk? = null, scene: String = "", go: (Screen) -> Unit = {}, more: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     // An inn plays its own tune.
     if (room == Room.TAVERN) DisposableEffect(vm.data.settings.music) { vm.scoreScene("menu", app.velthar.ai.Mood.TAVERN); onDispose { vm.scoreScene("menu", vm.menuMood()) } }
     Box(Modifier.fillMaxSize()) {
-        app.velthar.ui.street.RoomStreet(room, seed, world, figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure, feast, title)
-        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
+        app.velthar.ui.street.RoomStreet(room, seed, world, if (talk != null) figures.talking(vm, talk) else figures, things, Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, back, onThing, onFigure, feast, title)
+        if (talk?.id != null) TalkOver(vm, talk, title, if (talk.place == WITH_ME) "" else scene) { go(Screen.Chat(it)) }
+        else Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(cs.surface.copy(alpha = 0.92f), cs.surface.copy(alpha = 0.6f), Color.Transparent))).padding(start = Gap.xs, end = Gap.page, top = Gap.s, bottom = Gap.xl), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Hinaus", "Outside")) }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)

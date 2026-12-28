@@ -164,9 +164,16 @@ open class ScreenshotTest {
     @Test fun strollHouse() = street("99_stroll_house", 0f, { stroll(it) }) { vm -> InsideScreen(vm, "velthar", "me", {}, {}, {}) }
     /** Walk up to someone in town and talk right there; the page opens only when you ask for it. */
     private fun inTheLibrary(vm: AppViewModel): app.velthar.data.Character { val ids = settle(vm, "velthar"); return vm.character(ids[0])!! }
-    @Test fun talkInTheRoom() = street("99d_talk_room", 0f, { vm -> val c = inTheLibrary(vm); vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", "Was liest du da?"),
-        app.velthar.data.ChatMessage("assistant", "*klappt das Buch zu, aber nicht schnell genug* Ein Kochbuch. Von 1740. Darin steht, wie man einen Schwan so brät, dass er danach noch lebendig aussieht. Frag nicht, warum ich das wissen will.", speaker = c.name)), ideas = listOf("Warum willst du das wissen?", "*Ich setze mich dazu.*")))) } }) { vm ->
-        val c = vm.profile.characters.first { it.homeWorld == "velthar" }; MeetInside(vm, c, Room.LIBRARY to "velthar", vm.chatFor(c.id).ideas, Meeting("Bibliothek", 7, "in der Bibliothek", 0L) {}) {} }
+    private fun said(vm: AppViewModel, c: app.velthar.data.Character, q: String, a: String, ideas: List<String>) = vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", q), app.velthar.data.ChatMessage("assistant", a, speaker = c.name)), ideas = ideas))) }
+    private fun talkingTo(shot: () -> Unit) { try { shot() } finally { talkAtOnce = null } }
+    @Test fun talkInTheRoom() = talkingTo { street("99d_talk_room", 0f, { vm -> val c = inTheLibrary(vm); talkAtOnce = c.id
+        said(vm, c, "Was liest du da?", "*klappt das Buch zu, aber nicht schnell genug, und verschränkt die Arme* Ein Kochbuch. Von 1740. Darin steht, wie man einen Schwan so brät, dass er danach noch lebendig aussieht. Frag nicht, warum ich das wissen will.", listOf("Warum willst du das wissen?", "*Ich setze mich dazu.*")) }) { vm -> InsideScreen(vm, "velthar", "house:$talkAtOnce", {}, {}) {} } }
+    @Test fun talkInTheStreet() = talkingTo { street("99i_talk_street", 0f, { vm -> stroll(vm); val c = vm.partner!!; talkAtOnce = c.id
+        said(vm, c, "Schöner Tag heute.", "*zeigt auf den Brunnen und grinst* Der tropft seit Dienstag. Ich hab nichts angefasst. Fast nichts.", listOf("Was hast du angefasst?", "*Ich lache.*")) }) { vm -> HomeScreen(vm, {}) {} } }
+    @Test fun whomYouTalkToStaysThere() { val vm = vm(); val c = inTheLibrary(vm); val t = Talk(); val f = Figure(c.id, "A", "library", Figure.Kind.COMPANION, character = c, about = "liest"); t.to(f); assertNull(t.words)
+        assertEquals("they say what they do until you talk", "liest", listOf(f).talking(vm, t).single().says)
+        said(vm, c, "Na?", "*nickt* Na.", emptyList()); val others = listOf(Figure("b", "B", "library", Figure.Kind.COMPANION, says = "hm"))
+        val one = others.talking(vm, t); assertEquals(null, one[0].says); assertEquals("library", one[1].place); assertEquals("Na.", one[1].talks); assertEquals("nickt", one[1].does); t.to(f); assertEquals("", t.words); t.end(); assertEquals(others, others.talking(vm, t)) }
     @Test fun talkOnAVisit() = street("99e_talk_visit", 0f, { vm -> told(vm); vm.stepInto = vm.visitOf(app.velthar.game.VillageTown.of(hamlet))!!.id }) { vm -> PlayScreen(vm, androidx.compose.runtime.remember { vm.visitOf(app.velthar.game.VillageTown.of(hamlet))!!.id }) {} }
     @Test fun aVisitPlaysInTheRoomYouKnow() { val vm = vm(); told(vm); val d = app.velthar.game.VillageTown.of(hamlet); val s = vm.visitOf(d)!!; val who = errandIn(vm).second
         assertEquals(who.site, siteNamed(d, s.state.location)); assertNull(siteNamed(d, "Im tiefen Wald")); assertNull(siteNamed(d, ""))

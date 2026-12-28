@@ -12,6 +12,7 @@ THINGS = {'dungeon': ['table-round-medium', 'table-medium', 'table-long', 'table
                       'chest', 'candle-triple', 'bottle-a-brown', 'bottle-b-green', 'bottle-c-brown', 'plate-food-a', 'plate-food-b', 'plate-stack', 'trunk-medium-a', 'sword-shield'],
           'adventurers': ['mug-full', 'spellbook-open'], 'weapons': ['potion-medium-blue', 'potion-medium-red', 'potion-large-green', 'potion-small-orange'],
           'resources': ['food-crate-small-berries', 'food-cheese'],
+          'forest': ['tree-1-a', 'tree-1-b', 'tree-1-c', 'tree-7-a', 'tree-5-a', 'tree-5-b', 'bush-1-d', 'bush-3-b'],
           'kitchen': ['crate-carrots', 'crate-buns', 'crate-cheese', 'crate-tomatoes', 'crate-mushrooms', 'jar-a-medium', 'jar-b-medium', 'jar-c-medium']}
 
 def load(pack, name):

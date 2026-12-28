@@ -125,6 +125,16 @@ open class ScreenshotTest {
         assertNotNull("nothing was drawn", seen)
         if (dir != null) app.velthar.ui.street.writeFrame(dir, name, town!!, seen!!, aspect)
     }
+    /** Walk up to a dog, tap, and it says thank you in its own way. */
+    @Test fun strokeADog() { val dir = System.getenv("VELTHAR_STREET")?.let { java.io.File(it) }; val name = "99z_stroke"; val back = dir?.let { java.io.File(it, "$name.png") }?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }; var seen: app.velthar.ui.street.Frame? = null; var town: app.velthar.ui.street.Ground? = null
+        val d = app.velthar.game.VillageTown.of(app.velthar.game.VillageGenerator.generate(42, app.velthar.game.Morality.NEUTRAL, populationOverride = 280)); val sites = visitSites(d, d.staysAt(1_790_000_000_000L)); val roads = roadsOf(d.plan)
+        val dog = app.velthar.ui.street.Critter.all(app.velthar.ui.street.StreetTown(sites, roads, d.id, wallsOf(d))).first { it.body.beast == app.velthar.ui.street.Animals.Kind.DOG }.body
+        app.velthar.ui.street.streetStandIn = { g, f -> town = g; seen = f ?: seen; back?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds) } }
+        try { lit(0f) { compose.mainClock.autoAdvance = false; val walker = Walker().apply { at = androidx.compose.ui.geometry.Offset((dog.x + 1f + app.velthar.ui.street.StreetTown.HX) * app.velthar.ui.street.StreetTown.M, (dog.z + 0.5f + app.velthar.ui.street.StreetTown.HZ) * app.velthar.ui.street.StreetTown.M); yaw = 0.9f }
+            compose.setContent { VelTheme(app.velthar.data.AppSettings(dynamicColor = false, themeMode = "dark")) { app.velthar.ui.street.StreetScreen(sites, roads, emptyList(), d.id, walker, wallsOf(d), Modifier.fillMaxSize(), onSite = {}, onFigure = {}) } }
+            wait { compose.onAllNodes(androidx.compose.ui.test.hasText(app.velthar.data.tr("Streicheln", "Pet"))).fetchSemanticsNodes().isNotEmpty() }; compose.mainClock.advanceTimeBy(900); compose.onNodeWithText(app.velthar.data.tr("Streicheln", "Pet")).performClick(); compose.mainClock.advanceTimeBy(1_500)
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png"); assertTrue("no thanks", compose.onAllNodes(androidx.compose.ui.test.hasText("❤️", substring = true)).fetchSemanticsNodes().isNotEmpty()) } } finally { app.velthar.ui.street.streetStandIn = null }
+        if (dir != null) app.velthar.ui.street.writeFrame(dir, name, town!!, seen!!, 1080f / 2338f) }
     /** Places under the open sky, from behind your shoulder. */
     @Test fun marketStreet() = street("88_market_street", 0f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "market", {}, {}) }
     @Test fun gateStreet() = street("89_gate_street", 0.45f, { village(it) }) { vm -> VisitInsideScreen(vm, hamlet.id, "gate", {}, {}) }

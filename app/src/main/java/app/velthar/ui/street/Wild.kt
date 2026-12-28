@@ -33,7 +33,7 @@ internal class Critter(val body: Person, private var home: Offset, private val r
     private fun turned(from: Float, want: Float, most: Float): Float { var d = (want - from) % Mesh.TAU; if (d > Math.PI) d -= Mesh.TAU; if (d < -Math.PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
 
     companion object {
-        private val COATS = mapOf(Animals.Kind.CAT to listOf(0xFF917861, 0xFF3A3436, 0xFFC98A4B, 0xFF8A8580), Animals.Kind.DOG to listOf(0xFFC08A4E, 0xFF6B4A32, 0xFF4A4644, 0xFFD9C29A), Animals.Kind.HORSE to listOf(0xFFA48968, 0xFF6A4228, 0xFF3B2C26, 0xFFD8CDBB), Animals.Kind.CHICKEN to listOf(0xFFE5D3AA, 0xFFB9683A, 0xFFF1ECE0), Animals.Kind.GOAT to listOf(0xFFE5D5AE, 0xFF9A7A58))
+        private val COATS = mapOf(Animals.Kind.CAT to listOf(0xFF917861, 0xFF3A3436, 0xFFC98A4B, 0xFF8A8580), Animals.Kind.DOG to listOf(0xFFC08A4E, 0xFF6B4A32, 0xFF4A4644, 0xFFD9C29A), Animals.Kind.HORSE to listOf(0xFFA48968, 0xFF6A4228, 0xFF6B4A36, 0xFFD8CDBB), Animals.Kind.CHICKEN to listOf(0xFFE5D3AA, 0xFFB9683A, 0xFFF1ECE0), Animals.Kind.GOAT to listOf(0xFFE5D5AE, 0xFF9A7A58))
         /** Who lives in a town of [world], each with how far it roams. */
         fun of(world: String): List<Pair<Animals.Kind, Float>> = when (world) {
             "neonia" -> listOf(Animals.Kind.RAT to 4f, Animals.Kind.RAT to 4f, Animals.Kind.RAVEN to 3f, Animals.Kind.RAVEN to 3f, Animals.Kind.CAT to 5f, Animals.Kind.DOG to 7f)

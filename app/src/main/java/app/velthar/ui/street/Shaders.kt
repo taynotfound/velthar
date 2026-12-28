@@ -222,15 +222,15 @@ void main() {
   // ---- the surface: which texture, how large, how deep
   int layer = 0; float size = 2.0, deep = 0.5; vec2 uv = vUv;
   if (m == 1) { layer = 1; uv /= vec2(2.4, 2.72); deep = 1.0; } else if (m == 2) { layer = 2; uv /= 3.0; deep = 0.5; wall = 1.0; } else if (m == 3) { layer = 3; uv /= vec2(3.12, 3.36); deep = 0.95; wall = 1.0; }
-  else if (m == 4) { layer = 4; uv /= vec2(1.92, 3.84); deep = 0.6; wall = 1.0; } else if (m == 5) { layer = 5; uv = vPos.xz / 1.7; deep = 0.9; } else if (m == 6) { layer = 6; uv = vPos.xz / 2.75; deep = 1.1; }
-  else if (m == 9 || m == 16) { layer = 8; uv = vec2(vLoc.x + vLoc.z * 0.6, vLoc.y + vLoc.z * 0.35) / 2.3; deep = 0.6; } else if (m == 12) { layer = 9; uv = flat2(vLoc, vLon) / (dist > 60.0 ? 40.0 : 2.2); deep = 1.0; } else if (m == 13) { layer = 10; uv /= 2.0; deep = 0.9; }
+  else if (m == 4) { layer = 4; uv /= vec2(1.92, 3.84); deep = 0.6; wall = 1.0; } else if (m == 5) { layer = 5; uv = vPos.xz / 1.7; deep = 0.4; } else if (m == 6) { layer = 6; uv = vPos.xz / 2.75; deep = 1.1; }
+  else if (m == 9 || m == 16) { layer = 8; uv = vec2(vLoc.x + vLoc.z * 0.6, vLoc.y + vLoc.z * 0.35) / 2.3; deep = 0.07; } else if (m == 12) { layer = 9; uv = flat2(vLoc, vLon) / (dist > 60.0 ? 40.0 : 2.2); deep = 1.0; } else if (m == 13) { layer = 10; uv /= 2.0; deep = 0.9; }
   else if (m == 14) { layer = 12; uv = flat2(vLoc, vLon) / 0.8; deep = 0.25; } else if (m == 15) { layer = 12; uv = flat2(vLoc, vLon) / 0.7; deep = 0.4; } else if (m == 17) { layer = 11; vec3 a = abs(vLon); uv = (a.y > 0.7 ? vLoc.xz : a.x > a.z ? vLoc.zy : vLoc.xy) / vec2(0.5, 1.6); deep = 0.5; }
   else if (m == 20) { layer = 7; uv = flat2(vLoc, vLon) / 0.075; deep = 0.24 * smoothstep(9.0, 2.0, dist); } else if (m == 21) { layer = 10; uv = vec2(atan(vLoc.x, vLoc.z + 0.01) * 0.25, vLoc.y * 0.7 + 0.44); deep = 0.4; } else { uv = flat2(vLoc, vLon) / 1.2; deep = 0.25; }
   vec2 metre = m == 9 || m == 16 ? uv * 2.3 : m == 12 ? uv * (dist > 60.0 ? 9.0 : 2.2) : m == 17 ? uv * vec2(0.5, 1.6) : m == 21 ? uv * vec2(0.9, 1.0) : m == 5 || m == 6 ? vPos.xz : vUv;
   vec4 A = texture(uSkinA, vec3(uv, float(layer))), B = texture(uSkinB, vec3(uv, float(layer))); vec3 big = texture(uSkinA, vec3(vPos.xz * 0.021 + vPos.y * 0.013, 13.0)).rgb;
   bool window = m == 7 || m == 8, plain = m == 10 || m == 11 || m == 22;
   if (!window && !plain) {
-    c *= A.rgb * 2.0; rough = B.z; open = B.w;
+    if (m == 9) { c *= mix(vec3(1.0), A.rgb * 2.0, 0.22); rough = 0.85; open = mix(1.0, B.w, 0.2); } else if (m == 5) { c *= mix(vec3(1.0), A.rgb * 2.0, 0.45); rough = B.z; open = mix(1.0, B.w, 0.5); } else { c *= A.rgb * 2.0; rough = B.z; open = B.w; }      // leaves keep the light their modeller gave them
     if (uPass < 0.5 && dist < 45.0) {                              // tilt the normal along the slopes of the texture
       vec3 dx = dFdx(vPos), dy = dFdy(vPos); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 px = cross(dy, n), py = cross(n, dx); vec3 T = px * ux.x + py * uy.x, U = px * ux.y + py * uy.y; float k = max(dot(T, T), dot(U, U));
       if (k > 1e-16) { k = inversesqrt(k); vec2 s = (B.xy - 0.5) * 2.0 * deep * smoothstep(45.0, 12.0, dist); g = normalize(n - (T * s.x + U * s.y) * k * 1.5); }

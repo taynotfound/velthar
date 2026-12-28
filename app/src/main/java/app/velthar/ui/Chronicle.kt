@@ -103,6 +103,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth().padding(top = 12.dp), details = false)
                     YourWord(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     TheirVows(c, Modifier.fillMaxWidth().padding(top = Gap.l))
+                    WhatYouTold(c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { reread(vm, it, go) }
                 }
             }

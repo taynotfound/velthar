@@ -110,6 +110,7 @@ data class Character(
     val scene: String = "",                            // where they are with you right now ("auf dem Schiff", "in »Jahrmarkt« · am Riesenrad")
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
     val promises: List<Promise> = emptyList(),         // what the player gave them their word on (game/Promises.kt)
+    val shared: List<Shared> = emptyList(),            // questions you both answered (game/Both.kt)
     val vows: List<Promise> = emptyList(),             // … and what they gave the player theirs on
     val bonds: List<Bond> = emptyList(),               // friendships and rivalries with other companions (game/Bonds.kt)
 )
@@ -125,6 +126,10 @@ data class ActOpening(val act: Int, val beat: String = "")
 /** A word the player gave, in their words. [kept]: when it was kept, 0 = open. [asked]: when they last asked. [told]: they know it was kept. */
 @Serializable
 data class Promise(val what: String, val at: Long, val kept: Long = 0, val asked: Long = 0, val told: Boolean = false)
+
+/** A question for two: what the player said to it, and what the companion said. */
+@Serializable
+data class Shared(val card: String, val mine: String, val theirs: String, val at: Long)
 
 /** How one companion stands with another – grows when their days cross on the map, both sides keep the same score. */
 @Serializable

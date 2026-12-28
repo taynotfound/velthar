@@ -1102,6 +1102,13 @@ open class ScreenshotTest {
         vm.updateProfile { p -> p.copy(characters = p.characters.map { it.copy(affection = 20, promises = listOf(a, b).map { w -> app.velthar.data.Promise(w, 5L) }, vows = listOf(app.velthar.data.Promise(app.velthar.game.Promises.read(c)!!, 5L))) },
             chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", a), app.velthar.data.ChatMessage("assistant", "Gut."), app.velthar.data.ChatMessage("user", b), app.velthar.data.ChatMessage("assistant", c, affection = 2))))) }
         vm.deleteFrom(pim.id, 2); val now = vm.character(pim.id)!!; assertEquals(listOf(a), now.promises.map { it.what }); assertEquals(0, now.vows.size); assertEquals(18, now.affection) }
+    private fun bothAsked(vm: AppViewModel) { val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!); val n = System.currentTimeMillis(); val q = app.velthar.game.Both.CARDS
+        val mine = "Dass ich jeden Morgen aufstehe, auch wenn ich nicht will."; val his = "*zieht den Kiesel aus dem Ohr* Das zählt. Ich hab siebzehn Kiesel gezählt, rückwärts. Beim ersten Mal."
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { it.copy(affection = 45, shared = app.velthar.game.Both.kept(listOf(app.velthar.data.Shared(q[0].id, "Nasses Gras.", "Ruß und alte Socken. Zuhause eben.", n)), app.velthar.data.ChatMessage("user", mine, quote = q[2].ask), his, n)) },
+            chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", mine, quote = q[2].ask, time = n - 60_000L), app.velthar.data.ChatMessage("assistant", his, time = n))))) } }
+    @Test fun aQuestionForBoth() { screen("25d_question_card", { vm -> androidx.compose.foundation.layout.Box(Modifier.padding(top = 40.dp)) { QuestionCard(vm.profile.characters.first()) { _, _ -> } } }) { vm -> bothAsked(vm) } }
+    @Test fun aQuestionAnswered() = screen("25e_question_chat", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm -> bothAsked(vm) }
+    @Test fun whatYouKnow() = screen("25f_question_kept", { vm -> androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { WhatYouTold(vm.profile.characters.first(), Modifier) } }) { vm -> bothAsked(vm) }
     @Test fun chronicle() = screen("25_chronicle", { vm -> ChronicleScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         vm.updateProfile { p -> p.copy(

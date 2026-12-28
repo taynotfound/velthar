@@ -18,7 +18,7 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /** Someone in the street. [figure] is null for passers-by. */
-internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float, val figure: Figure?, val cloth: Color, val hair: Color, val skin: Color, val hat: Float, val pet: Boolean, val tall: Float, val folk: Folk = Folk.MAN, val extras: List<Extra> = emptyList()) {
+internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float, val figure: Figure?, val cloth: Color, val hair: Color, val skin: Color, val hat: Float, val pet: Boolean, val tall: Float, val folk: Folk = Folk.MAN, val extras: List<Extra> = emptyList(), val build: Physique = Physique()) {
     var phase = Math.floorMod(id.hashCode(), 100) / 10f; var stride = 0f; val home = yaw
     /** What they do when nobody disturbs them, what they do now, and how far they are into it. */
     var act = Act.NONE; var now = Act.NONE; var into = 0f; var wave = 0f; var greeted = -99f
@@ -38,7 +38,7 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     fun feel(dt: Float, want: Mien = told.mien) { if (want != mien) { felt -= dt * 4f; if (felt <= 0f) { felt = 0f; mien = want } } else felt = (felt + dt * 3f).coerceAtMost(1f) }
 }
 /** One thing to draw on top of the town: which mesh, where, in which pose and colours. */
-class Piece(val mesh: Int, val model: FloatArray, val anim: FloatArray, val cloth: FloatArray, val hair: FloatArray, val skin: FloatArray, val pose: FloatArray = FloatArray(4))
+class Piece(val mesh: Int, val model: FloatArray, val anim: FloatArray, val cloth: FloatArray, val hair: FloatArray, val skin: FloatArray, val pose: FloatArray = FloatArray(4), val build: Physique? = null)
 /** How the world is drawn; the numbers are the same in [Shaders]. [cost] in coins, once. */
 enum class Skin(val emoji: String, private val de: String, private val en: String, private val aboutDe: String, private val aboutEn: String, val cost: Int) {
     REAL("🏰", "Realistisch", "Realistic", "Echtes Licht, Nebel und Spiegelungen", "Real light, mist and reflections", 0),
@@ -184,7 +184,9 @@ internal class Street(val town: Ground) {
     private fun near(from: Float, to: Float, most: Float): Float { var d = (to - from) % Mesh.TAU; if (d > PI) d -= Mesh.TAU; if (d < -PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
 
     /** The height of the face one looks at in a call. */
-    private fun faceY() = people.firstOrNull()?.let { if (fit) (if (it.pet) 0.45f else 0.99f * it.tall) else if (it.pet) 0.62f else 1.5f * it.tall } ?: 1.5f
+    /** How much higher than usual somebody's head sits: long legs, short legs. */
+    private fun lift(p: Person) = if (p.pet || skin == Skin.TOY) 0f else -0.9f * (1f - p.build.legs) * p.tall
+    private fun faceY() = people.firstOrNull()?.let { if (fit) (if (it.pet) 0.45f else 0.99f * it.tall) else if (it.pet) 0.62f else 1.5f * it.tall + lift(it) } ?: 1.5f
     // The picture of a call is held by hand: it never stands quite still.
     private fun eyeAt(r: Float) = if (call) floatArrayOf(x + sin(time * 0.6f) * 0.018f, faceY() + (if (fit) 0.45f else 0.07f) + sin(time * 0.83f) * 0.01f, z) else floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
     /** How far back the camera can stand before a wall is in the way. */
@@ -243,7 +245,7 @@ internal class Street(val town: Ground) {
     /** The height of what mirrors: water close by, else the floor or wet stones; -99 for none. */
     private fun glass(): Float { val near = town.waters.map { it to hypot(it[0] - x, it[1] - z) - it[3] }.filter { it.second < 13f }.minByOrNull { it.second }; return near?.first?.get(2) ?: if (town.indoors) 0f else if (town.wet > 0.1f) 0.05f else -99f }
     private fun pieces(p: Person): List<Piece> { val far = hypot(p.x - eye[0], p.z - eye[2]) > 9f
-        fun of(mesh: Int) = Piece(mesh, M4.place(p.x, 0.06f, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 1f, p.hat), arr(p.cloth), arr(p.hair), arr(p.skin), floatArrayOf(p.now.ordinal.toFloat(), p.into * p.into * (3f - 2f * p.into), p.mien.ordinal + 0.9f * p.felt, if (p.speaks) -1f else 0f))
+        fun of(mesh: Int) = Piece(mesh, M4.place(p.x, 0.06f, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 1f, p.hat), arr(p.cloth), arr(p.hair), arr(p.skin), floatArrayOf(p.now.ordinal.toFloat(), p.into * p.into * (3f - 2f * p.into), p.mien.ordinal + 0.9f * p.felt, if (p.speaks) -1f else 0f), if (p.pet || skin == Skin.TOY) null else p.build)
         if (skin == Skin.TOY && !p.pet) { val hat = when { Extra.HOOD in p.extras -> 1f; Extra.HAT in p.extras || Extra.POINTED in p.extras -> 2f; Extra.HELMET in p.extras || p.folk == Folk.GUARD -> 3f; Extra.LONG in p.extras || p.folk in setOf(Folk.WOMAN, Folk.COOK, Folk.CITY_WOMAN) -> 4f; p.folk == Folk.MAGE -> 1f; p.folk == Folk.FARMER || p.folk == Folk.NOBLE -> 2f; else -> 0f }
             return listOf(of(TOY).also { it.pose[2] = hat; it.pose[3] = 1f }) }
         return if (p.pet) listOf(of(PET)) else listOf(of(PEOPLE + p.folk.ordinal + if (far) PersonMesh.FOLK else 0)) + p.extras.map { of(PEOPLE + 2 * PersonMesh.FOLK + it.ordinal) } }
@@ -256,7 +258,7 @@ internal class Street(val town: Ground) {
             val n = (d / 0.8f).toInt().coerceIn(2, 60); for (i in 1 until n) { val q = i / n.toFloat(); val qx = eye[0] + (px - eye[0]) * q; val qz = eye[2] + (pz - eye[2]) * q; val qy = eye[1] + (py - eye[1]) * q; if (town.solids.any { it !== own && it.h > qy + 0.2f && it.h > 1.5f && it.holds(qx, qz, 0f) && !(own != null && it.holds(own.x, own.z, 0f)) }) return }
             add(Tag(id, sx, sy, d, ((most - d) / (most * 0.25f)).coerceIn(0f, 1f)))
         }
-        (people + listOfNotNull(mate)).forEach { p -> if (p.figure != null) tag(p.id, p.x, if (p.pet) 1.35f else 2.12f * p.tall - (if (p.seated) 0.36f else 0f), p.z, if (p.figure.badge == "❗") 60f else 15f, null) }
+        (people + listOfNotNull(mate)).forEach { p -> if (p.figure != null) tag(p.id, p.x, if (p.pet) 1.35f else 2.12f * p.tall + lift(p) + 0.05f - (if (p.seated) 0.36f else 0f), p.z, if (p.figure.badge == "❗") 60f else 15f, null) }
         town.stands.forEach { s -> if (s.site.name.isNotBlank()) { val dx = if (s.open) 0f else sin(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val dz = if (s.open) 0f else cos(s.yaw) * (sizeOf(s.site.look)[1] / 2 + 0.6f); val own = Solid(s.x, s.z, sizeOf(s.site.look)[0] / 2 + 0.2f, sizeOf(s.site.look)[1] / 2 + 0.2f, s.yaw, 0f); tag("@" + s.site.id, s.x + dx, if (town.indoors) s.h else if (s.open) 4f else 3.5f, s.z + dz, if (town.indoors) 12f else if (s.site.look.wide) 48f else 26f, if (s.open) null else own) } }
     }
 
@@ -271,7 +273,7 @@ internal class Street(val town: Ground) {
         val extras = ((if (folk == Folk.CHILD) emptyList() else listOfNotNull(when (d?.hat) { 1f -> Extra.HOOD; 2f -> if (WIZARD.containsMatchIn(f?.character?.let { it.tagline + " " + it.categories["Job"].orEmpty() }.orEmpty())) Extra.POINTED else Extra.HAT; 5f -> Extra.POINTED; 3f -> Extra.HELMET; 4f -> Extra.LONG; 0f -> Extra.SHORT; else -> null }, Extra.BEARD.takeIf { d?.beard == true })) + d?.marks.orEmpty().mapNotNull { if (folk == Folk.CHILD) it.small else it }).let { all ->
             // A snout leaves no room for a beard or combed hair, and nobody needs two beards.
             if (Extra.WOLF in all || Extra.LIZARD in all) all.filter { it == Extra.WOLF || it == Extra.LIZARD || it == Extra.HORNS } else if (folk == Folk.ELDER && Extra.LONG !in all && Extra.SHORT !in all) all - Extra.BEARD else all }
-        return Person(id, px, pz, look, f, cloth, if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else if (Extra.LIZARD in extras) dark(d?.skin ?: hair, 0.45f) else hair, (if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else null) ?: d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LIZARD in extras) 2f else if (snout || Extra.LONG in extras || Extra.SHORT in extras || Extra.HOOD in extras) 1f else if (Extra.POINTED in extras) 0.3f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras)
+        return Person(id, px, pz, look, f, cloth, if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else if (Extra.LIZARD in extras) dark(d?.skin ?: hair, 0.45f) else hair, (if (Extra.WOLF in extras) lerp(hair, Color(0xFF8A8780), 0.4f) else null) ?: d?.skin ?: f?.character?.let(Tones::of) ?: SKINS[(if (id == "me") 0 else h / 3) % SKINS.size], if (Extra.LIZARD in extras) 2f else if (snout || Extra.LONG in extras || Extra.SHORT in extras || Extra.HOOD in extras) 1f else if (Extra.POINTED in extras) 0.3f else 0f, false, folk.tall * (d?.size ?: 1f) * (0.98f + h % 5 * 0.01f), folk, extras, Physique.of(folk, f?.character, h).wearing(folk, extras))
     }
 
     companion object {

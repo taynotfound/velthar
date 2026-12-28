@@ -325,11 +325,11 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         if (from >= 0) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, from, to - from)
     }
     private fun world(p: Program, f: Frame, more: Map<String, FloatArray> = emptyMap(), seen: String = "uVP") {
-        use(p, f); more.forEach { (k, v) -> set(p, k, v) }; set(p, "uModel", ONE); set(p, "uAnim", STILL); set(p, "uPose", STILL); set(p, "uCloth", WHITE); set(p, "uHair", WHITE); set(p, "uSkin", WHITE)
+        use(p, f); more.forEach { (k, v) -> set(p, k, v) }; set(p, "uModel", ONE); set(p, "uAnim", STILL); set(p, "uPose", STILL); set(p, "uBody", STILL); set(p, "uLimb", STILL); set(p, "uFace", STILL); set(p, "uMore", STILL); set(p, "uCloth", WHITE); set(p, "uHair", WHITE); set(p, "uSkin", WHITE)
         // Houses show only their outsides; in the mirror left and right are changed round.
         if (seen == "uVP") { GLES30.glEnable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(if ("uVP" in more) GLES30.GL_CW else GLES30.GL_CCW) }
         ground(more[seen] ?: f.uniforms[seen]!!); GLES30.glDisable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(GLES30.GL_CCW)
-        for (q in f.pieces) { set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uPose", q.pose); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); draw(q.mesh) }
+        for (q in f.pieces) { set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uPose", q.pose); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); set(p, "uBody", q.build?.body ?: STILL); set(p, "uLimb", q.build?.limb ?: STILL); set(p, "uFace", q.build?.face ?: STILL); set(p, "uMore", q.build?.more ?: STILL); draw(q.mesh) }
     }
     private fun draw(i: Int) { val s = shapes[i] ?: (if (i >= Street.PEOPLE) upload(PersonMesh.of(i - Street.PEOPLE)).also { shapes[i] = it } else return); if (s.count == 0) return; GLES30.glBindVertexArray(s.vao); GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.count) }
     private fun use(p: Program, f: Frame) { GLES30.glUseProgram(p.id); f.uniforms.forEach { (k, v) -> set(p, k, v) } }

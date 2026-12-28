@@ -8,7 +8,7 @@ Velthar is an Android app (Kotlin, Jetpack Compose, Material 3 Expressive). Its 
 - **Private:** saves live only on your device. The server neither stores nor logs chats.
 - Overall concept, principles and idea backlog: [CONCEPT.md](CONCEPT.md). Server: [server/README.md](server/README.md).
 
-**APK:** on GitHub under Releases (`nightly` = latest `main`), for sideloading (allow "unknown sources"). After that, updates come through the update button in the app.
+**APK:** on GitHub under Releases (`nightly` = last build of `main`), for sideloading (allow "unknown sources"). After that, updates come through the update button in the app.
 
 ## What it looks like
 
@@ -189,7 +189,7 @@ cd server && npm test            # real server against mock OpenRouter/Gemini/Po
 
 ## Release & CI
 
-`.github/workflows/android.yml` builds on every push, runs the unit tests and signs the APK. The key comes from the secrets `VELTHAR_KEYSTORE_B64` and `VELTHAR_KEYSTORE_PASSWORD`, so updates install over the old version.
+`.github/workflows/android.yml` builds on release commits (`vX.Y.Z …` on `main`) and on demand ("Run workflow"), runs the unit tests and signs the APK. The key comes from the secrets `VELTHAR_KEYSTORE_B64` and `VELTHAR_KEYSTORE_PASSWORD`, so updates install over the old version.
 
 - Every push to `main` replaces the **nightly** pre-release.
 - If the commit message starts with `vX.X.X` (e.g. `v0.26.0 Favourite moments`), a full release with that tag is created.

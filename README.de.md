@@ -8,7 +8,7 @@ Velthar ist eine Android-App (Kotlin, Jetpack Compose, Material 3 Expressive). I
 - **Privat:** Spielstände liegen nur auf dem Gerät. Der Server speichert und loggt keine Chats.
 - Gesamtkonzept, Grundsätze und Ideen-Backlog: [CONCEPT.md](CONCEPT.md). Server: [server/README.md](server/README.md).
 
-**APK:** auf GitHub unter Releases (`nightly` = neuester Stand von `main`) zum Sideloaden („Unbekannte Quellen“ erlauben). Updates kommen danach über den Update-Knopf in der App.
+**APK:** auf GitHub unter Releases (`nightly` = letzter Bau von `main`) zum Sideloaden („Unbekannte Quellen“ erlauben). Updates kommen danach über den Update-Knopf in der App.
 
 ## So sieht es aus
 
@@ -189,7 +189,7 @@ cd server && npm test            # echter Server gegen Mock-OpenRouter/Gemini/Po
 
 ## Release & CI
 
-`.github/workflows/android.yml` baut bei jedem Push, führt die Unit-Tests aus und signiert die APK. Der Schlüssel kommt aus den Secrets `VELTHAR_KEYSTORE_B64` und `VELTHAR_KEYSTORE_PASSWORD`, damit Updates sich drüber installieren.
+`.github/workflows/android.yml` baut bei Release-Commits (`vX.Y.Z …` auf `main`) und auf Knopfdruck („Run workflow“), führt die Unit-Tests aus und signiert die APK. Der Schlüssel kommt aus den Secrets `VELTHAR_KEYSTORE_B64` und `VELTHAR_KEYSTORE_PASSWORD`, damit Updates sich drüber installieren.
 
 - Jeder Push auf `main` ersetzt das Pre-Release **nightly**.
 - Beginnt die Commit-Nachricht mit `vX.X.X` (z. B. `v0.26.0 Lieblingsmomente`), entsteht ein vollständiges Release mit diesem Tag.

@@ -14,7 +14,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.data.*
+import app.velthar.game.Dreams
 import app.velthar.game.Venture
+import androidx.compose.material.icons.filled.Bedtime
 
 /** Between the talk and the text line: when the talk is itching for the road, the way out of the door; and back into an adventure that is still going. */
 @Composable
@@ -28,7 +30,10 @@ internal fun VentureBar(vm: AppViewModel, c: Character, chat: PrivateChat, calm:
     val title: String; val line: String; val tap: () -> Unit
     if (running != null) { title = running.title; line = tr("Euer Abenteuer wartet", "Your adventure is waiting"); tap = { play(running.id) } }
     else if (Venture.calls(chat.messages)) { title = tr("Zusammen aufbrechen", "Set out together"); line = tr("Macht ein Abenteuer daraus · 1 Nachricht", "Turn it into an adventure · 1 message"); tap = { vm.startVenture(c.id) } }
-    else return
+    else { val dream = Dreams.running(vm.profile, c.id)
+        if (dream != null) Way(Icons.Default.Bedtime, dream.title, tr("Der Traum wartet auf dich", "The dream is waiting for you")) { play(dream.id) }
+        else if (Dreams.may(c, vm.profile) && Dreams.calls(chat.messages)) Way(Icons.Default.Bedtime, tr("In ${shortName(c)}s Traum gehen", "Step into ${shortName(c)}'s dream").replace("ss Traum", "s’ Traum"), tr("Kurz und seltsam · 1 Nachricht", "Short and strange · 1 message")) { vm.startDream(c.id)?.let(play) }
+        return }
     Way(Icons.Default.Explore, title, line, tap)
 }
 

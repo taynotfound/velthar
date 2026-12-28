@@ -26,12 +26,12 @@ object Journey {
     fun known(s: Story): String = of(s).stops.takeLast(8).takeIf { it.isNotEmpty() }?.joinToString("; ", " | BEKANNTE ORTE (seid ihr dort oder kehrt ihr dorthin zurück, schreibe location wortgleich so; ein neuer Ort bekommt einen neuen Namen): ") { it.where.place }.orEmpty()
 
     /** For the narrator: the clock has stood still for some pages, so this turn it has to move on. */
-    fun clock(s: Story): String { val now = s.state.time.trim(); if (now.isEmpty()) return " | UHR: Noch keine Zeit bekannt – setze in <state> \"time\" (z. B. \"Tag 1, 21:40\")."
+    fun clock(s: Story): String { if (Dreams.isDream(s)) return ""; val now = s.state.time.trim(); if (now.isEmpty()) return " | UHR: Noch keine Zeit bekannt – setze in <state> \"time\" (z. B. \"Tag 1, 21:40\")."
         val still = s.messages.filter { it.role == "assistant" && it.place != null }.takeLastWhile { it.place?.time?.trim() == now }.size
         return if (still < 2) "" else " | UHR: steht seit $still Runden auf »$now«. Seitdem ist Zeit vergangen (ein Gespräch dauert Minuten, eine Suche oder ein Weg länger): setze in <state> eine passende spätere \"time\" im selben Format." }
 
     /** For the narrator: a tale that lingers in its beginning gets its turning point, and too many open questions get an answer. */
-    fun pace(s: Story): String { if (s.learn.isNotBlank() || s.ending != null) return ""; val n = Endings.turns(s); val open = s.state.threads
+    fun pace(s: Story): String { if (s.learn.isNotBlank() || s.ending != null || Dreams.isDream(s)) return ""; val n = Endings.turns(s); val open = s.state.threads
         val turn = when { s.state.act <= 1 && n >= 7 -> " | WENDEPUNKT: Die Ausgangslage dauert schon $n Züge. Jetzt geschieht etwas, hinter das niemand mehr zurück kann (Verrat, Fund, Verlust, Angriff), und es trifft den zentralen Konflikt. Setze in <state> \"act\": 2."
             s.state.act == 2 && n >= 16 -> " | WENDEPUNKT: Die Geschichte läuft seit $n Zügen. Führe sie auf ihren Tiefpunkt und in die Entscheidung über den zentralen Konflikt. Setze in <state> \"act\": 3."; else -> "" }
         return turn + away(s) + brief(s) + if (s.state.act >= 3 && open.size in 1..3) " | ERNTE: Die Geschichte läuft auf ihr Ende zu. Öffne keine neue Frage mehr${if (open.size > 1) ", auch nicht durch Zettel, Fremde oder Zeichen" else ""}. Beantworte in dieser Szene im Geschehen »${open.first()}« und nimm es in <state> aus \"threads\" heraus${if (open.size > 1) "; die übrigen folgen auf den nächsten Seiten" else ""}."
@@ -48,7 +48,7 @@ object Journey {
     private fun brief(s: Story): String { val last = s.messages.filter { it.role == "assistant" }.takeLast(2).map { it.text.split(Regex("\\s+")).size }; val n = if (last.size < 2) 0 else last.average().toInt()
         return if (n <= 145) "" else " | LÄNGE: Die letzten Szenen hatten rund $n Wörter, das ist zu lang. Diesmal höchstens 120: eine Wendung, höchstens zwei sprechende Figuren, keine Wiederholung von schon Gesagtem oder Beschriebenem." }
     /** The act after this turn. The narrator was asked for the turning point three times and forgot to write it down: then the book does. */
-    fun act(s: Story, said: Int): Int { if (s.learn.isNotBlank() || s.ending != null) return said; val n = Endings.turns(s); return maxOf(s.state.act, when { said <= 1 && n >= 10 -> 2; said == 2 && n >= 19 -> 3; else -> said }) }   // a tale never goes back an act
+    fun act(s: Story, said: Int): Int { if (s.learn.isNotBlank() || s.ending != null) return said; val n = Endings.turns(s); if (Dreams.isDream(s)) return Dreams.act(n, s.state.act, said); return maxOf(s.state.act, when { said <= 1 && n >= 10 -> 2; said == 2 && n >= 19 -> 3; else -> said }) }   // a tale never goes back an act
 
     /** What stands over the page when the tale enters its second or third act; an act is never opened twice. */
     fun opening(s: Story, act: Int, beat: String): ActOpening? = if (act < 2 || act <= s.state.act || s.learn.isNotBlank() || s.messages.any { (it.opens?.act ?: 0) >= act }) null

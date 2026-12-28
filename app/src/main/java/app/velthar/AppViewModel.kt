@@ -2502,7 +2502,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) + app.velthar.game.Checks.turn(s.messages, it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) + app.velthar.game.Paws.known(comps) + app.velthar.game.Paws.told(action, comps, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + app.velthar.game.Laws.note(s, action) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + app.velthar.game.Journey.pace(s.copy(state = stateNow)) + (if (action.startsWith("(") || !Prompts.safetyNote(action, profile.filters.safeword).isEmpty()) "" else app.velthar.game.Echoes.note(s.copy(messages = history)).ifEmpty { app.velthar.game.Returns.note(guest) }.ifEmpty { app.velthar.game.Finds.nudge(s) }) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) + app.velthar.game.Checks.turn(s.messages, it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) + app.velthar.game.Paws.known(comps) + app.velthar.game.Paws.told(action, comps, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + app.velthar.game.Laws.note(s, action) + app.velthar.game.Dreams.note(s, comps.any { it.kindOf == Kind.PET }) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + app.velthar.game.Journey.pace(s.copy(state = stateNow)) + (if (action.startsWith("(") || !Prompts.safetyNote(action, profile.filters.safeword).isEmpty()) "" else app.velthar.game.Echoes.note(s.copy(messages = history)).ifEmpty { app.velthar.game.Returns.note(guest) }.ifEmpty { app.velthar.game.Finds.nudge(s) }) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
@@ -2540,6 +2540,7 @@ ${Prompts.contentRules(profile.filters)}
                 }
                 newBag = app.velthar.ai.Told.ownThings(newBag, myBag, comps.flatMap { it.items }, action, parsed.text)
                 newBag = app.velthar.ai.Told.ownMagic(newBag, myBag, comps.flatMap { it.items })
+                val dreamt = app.velthar.game.Dreams.isDream(s); if (dreamt) { newBag = myBag; compFix.clear() }   // one wakes up with what one had
                 val bagGained = Items.added(myBag, newBag); val bagLost = Items.removed(myBag, newBag)
                 val cur = story(storyId) ?: return@aiLaunch; val was = profile
                 val here = (parsed.state ?: cur.state).let { st -> st.location.takeIf { it.isNotBlank() }?.let { Where(it, st.time, st.weather) } }
@@ -2592,7 +2593,7 @@ ${Prompts.contentRules(profile.filters)}
                             // Out on an adventure with you: the map shows them there, not at their usual market stall.
                             scene = "in »${s.title}«" + ((parsed.state ?: cur.state).location.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
                             sceneAt = System.currentTimeMillis(),
-                            inventory = compFix[ch.id] ?: parsed.companionItems.forChar() ?: ch.inventory,
+                            inventory = compFix[ch.id] ?: parsed.companionItems.forChar()?.takeIf { !dreamt } ?: ch.inventory,
                             affection = aff,
                             milestones = ch.milestones + listOfNotNull(ms?.let { "$it (${s.title})" }) +
                                 listOfNotNull(tr("Schreibt dir jetzt", "Texts you now").takeIf { opens }),
@@ -2617,7 +2618,7 @@ ${Prompts.contentRules(profile.filters)}
         if (isWaiting("story:$storyId") || !app.velthar.game.Endings.may(s) || !spendMessage()) return
         aiLaunch(tr("Der Erzähler schreibt die letzte Seite …", "The narrator is writing the last page …"), key = "story:$storyId", paid = 1) { var written = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val comps = s.companionIds.mapNotNull { character(it) }; val lost = app.velthar.game.Beyond.soughtIn(s)?.let { character(it) }?.takeIf { it.dead }
-            val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost) + "\n" + Prompts.contentRules(profile.filters); var told: app.velthar.game.Endings.Told? = null
+            val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost, app.velthar.game.Dreams.dreamer(s)?.let(::character)) + "\n" + Prompts.contentRules(profile.filters); var told: app.velthar.game.Endings.Told? = null
             for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", if (s.hunches.isEmpty()) 1400 else 1650)); told = app.velthar.game.Endings.read(raw)?.copy(verdicts = app.velthar.game.Hunches.read(raw, s)); if (told != null) break }
             val e = told?.let { it.copy(epithet = app.velthar.game.Endings.unguessed(it.epithet, profile.prefs.gender)) } ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
             val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended
@@ -2626,7 +2627,7 @@ ${Prompts.contentRules(profile.filters)}
                 val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"; val paths = app.velthar.game.Paths.of(cur, p.stories).map { it.title }
                 ch.copy(memories = ch.memories.filterNot { m -> m.startsWith("$about mit dem Spieler zu Ende") || paths.any { m.startsWith("»$it« mit dem Spieler zu Ende") || m.startsWith("Saw \"$it\" through") } } + kept.trim()) } }) }
             // One of them brings it up on their own the next time they text.
-            if (first) comps.filter { it.canDm && !it.dead && it.kind != Kind.PET && it.kind != Kind.CREATURE }.randomOrNull()?.let { who -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == who.id) it.copy(nextNudge = tr("Ich muss immer noch an »${cur.title}« denken. Du auch?", "I still keep thinking about \"${cur.title}\". Do you?")) else it }) } }
+            if (first) comps.filter { it.canDm && !it.dead && it.kind != Kind.PET && it.kind != Kind.CREATURE }.randomOrNull()?.let { who -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == who.id) it.copy(nextNudge = if (app.velthar.game.Dreams.isDream(cur)) app.velthar.game.Dreams.nudge() else tr("Ich muss immer noch an »${cur.title}« denken. Du auch?", "I still keep thinking about \"${cur.title}\". Do you?")) else it }) } }
             if (lost != null) { updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == lost.id && it.dead) app.velthar.game.Beyond.back(it, cur, story(storyId)!!.ending!!, e.memories.forName(it.name).orEmpty()) else it }) }; keepMemory("beyond:$storyId", "🕯️", tr("${shortName(lost)} ist zurück", "${shortName(lost)} is back"), app.velthar.stickers.Mood.LOVE, lost) }
             notifyReply(cur.title, e.title, storyId = storyId)
             if (lost != null) celebrate("🕯️", tr("${shortName(lost)} atmet wieder", "${shortName(lost)} breathes again"), Sfx.MILESTONE, big = true) else celebrate("📖", tr("Ende: ${e.title}", "The end: ${e.title}") + if (first) " · +${app.velthar.game.Endings.COINS} 🪙" else "", Sfx.MILESTONE, big = true)
@@ -2710,6 +2711,10 @@ ${Prompts.contentRules(profile.filters)}
     fun startBeyond(charId: String): String? { val c = character(charId)?.takeIf { it.dead } ?: return null; app.velthar.game.Beyond.running(profile, charId)?.let { return it.id }
         if (!spendMessage()) return null
         val s = app.velthar.game.Beyond.story(c, partner?.takeIf { it.kindOf != Kind.PET }, Life.mapOf(c).id.takeIf { id -> worlds.any { it.id == id } } ?: "velthar", profile.stories.map { it.title }); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
+    /** Follows somebody into tonight's dream (game/Dreams.kt). One message. */
+    fun startDream(charId: String): String? { val d = app.velthar.game.Dreams; val c = character(charId) ?: return null; d.running(profile, charId)?.let { return it.id }
+        if (!d.may(c, profile) || !spendMessage()) return null
+        val s = d.story(c, Life.mapOf(c).id.takeIf { id -> worlds.any { it.id == id } } ?: "velthar", profile.stories.map { it.title }); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
     /** Another path from page [page] on; the old adventure stays as it is. */
     fun forkStory(storyId: String, page: Int): String? { val n = story(storyId)?.let { app.velthar.game.Paths.fork(it, page, profile.stories) } ?: return null

@@ -35,7 +35,7 @@ object Asides {
     private fun String.flat(n: Int) = replace("\n", " ").replace("*", "").take(n)
 
     /** Ways to begin, some of them about what is still open. */
-    fun openers(s: Story): List<String> = listOfNotNull(tr("Was hältst du davon?", "What do you make of this?"),
+    fun openers(s: Story, c: Character? = null): List<String> = listOfNotNull(tr("Ich habe euch vorhin gehört.", "I heard you two earlier.").takeIf { c != null && Eavesdrop.recall(s, c).isNotEmpty() }, tr("Was hältst du davon?", "What do you make of this?"),
         Met.people(s, Profile()).firstOrNull { (n, _) -> s.messages.lastOrNull { it.role == "assistant" }?.let { Met.named(it.text, n) } == true }?.let { tr("${it.first}: trauen oder nicht?", "${it.first}: trust or not?") },
         s.state.threads.lastOrNull { it.trim().endsWith("?") && it.length < 60 }, tr("Bleib dicht bei mir.", "Stay close to me."), tr("Lenk sie ab, wenn ich das Zeichen gebe.", "Distract them when I give the sign.")).distinct()
 }

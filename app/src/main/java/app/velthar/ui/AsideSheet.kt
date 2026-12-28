@@ -54,7 +54,7 @@ internal fun AsideTalk(vm: AppViewModel, s: Story, first: String, modifier: Modi
             if (writing) { sent?.let { MessageBubble(ChatMessage("user", it)) }; TypingBubble(c, tr("${shortName(c)} beugt sich zu dir …", "${shortName(c)} leans in …")) }
         }
         if (!writing && input.isBlank()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
-            remember(s.messages.size) { Asides.openers(s) }.filter { o -> said.none { it.asked == o } }.forEach { o -> SuggestionChip({ input = o }, { Text(o) }, Modifier.heightIn(min = 48.dp)) } }
+            remember(s.messages.size, s.asides.size, c.id) { Asides.openers(s, c) }.filter { o -> said.none { it.asked == o } }.forEach { o -> SuggestionChip({ input = o }, { Text(o) }, Modifier.heightIn(min = 48.dp)) } }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Flüstere etwas …", "Whisper something …")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge, trailingIcon = { VoiceInputButton { t -> input = (input.trimEnd() + " " + t).trim() } })
             Spacer(Modifier.width(Gap.s))

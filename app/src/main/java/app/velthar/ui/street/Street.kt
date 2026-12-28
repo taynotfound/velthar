@@ -237,9 +237,11 @@ internal class Street(val town: Ground) {
     // The picture of a call is held by hand: it never stands quite still.
     private fun eyeAt(r: Float) = if (call) floatArrayOf(x + sin(time * 0.6f) * 0.018f, faceY() + (if (fit) 0.45f else 0.07f) + sin(time * 0.83f) * 0.01f, z) else floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
     // ---- a film
+    /** Who is behind the camera has been noticed: everybody looks there. */
+    var seesYou = false
     private var talks: Person? = null; private var heard: Person? = null
     /** Where somebody looks in a film: the one who speaks at whom it is meant for, all others at the one who speaks. */
-    private fun gaze(p: Person): Float? = (if (p === talks) heard else talks)?.takeIf { it !== p }?.let { val tx = if (it === me) x else it.x; val tz = if (it === me) z else it.z; val px = if (p === me) x else p.x; val pz = if (p === me) z else p.z; atan2(tx - px, tz - pz) }
+    private fun gaze(p: Person): Float? = film?.takeIf { seesYou }?.let { atan2(it.eye[0] - (if (p === me) x else p.x), it.eye[2] - (if (p === me) z else p.z)) } ?: (if (p === talks) heard else talks)?.takeIf { it !== p }?.let { val tx = if (it === me) x else it.x; val tz = if (it === me) z else it.z; val px = if (p === me) x else p.x; val pz = if (p === me) z else p.z; atan2(tx - px, tz - pz) }
     private var slim = 0.5f
     private fun star(id: String?): Person? = if (id == "me") me.also { it.x = x; it.z = z; it.yaw = facing } else (people + listOfNotNull(mate)).firstOrNull { it.id == id }
     private fun head(p: Person) = if (p.pet) p.head else FACE * p.tall - (if (p.seated) 0.36f else 0f)
@@ -298,7 +300,7 @@ internal class Street(val town: Ground) {
         return find(null, if (cut == Film.Cut.SIDE) round.drop(2) + round.take(2) else round) { g, k -> cam(mx, 1.05f, mz, g, (if (inside) 4.2f else 5.4f) * k, if (cut == Film.Cut.SIDE) 1.15f else 2f, 0.95f) } }
     private fun glide(c: Cam, up: Float, out: Set<String> = emptySet()) = Cam(floatArrayOf(c.eye[0] + sin(time * 0.61f) * 0.012f, c.eye[1] + up + sin(time * 0.83f) * 0.009f, c.eye[2]), c.at, c.wide, out)
     /** The camera of a film stands here now; what lies before it is lit and has shadows. */
-    fun stand(c: Cam) { film = c; yaw = atan2(c.eye[0] - c.at[0], c.eye[2] - c.at[2]) }
+    fun stand(c: Cam) { film = c; if (seesYou) talks?.let { p -> if (!p.seated && p.act != Act.LEAN) gaze(p)?.let { to -> if (p === me) facing = near(facing, to, 0.12f) else p.yaw = near(p.yaw, to, 0.12f) } }; yaw = atan2(c.eye[0] - c.at[0], c.eye[2] - c.at[2]) }
 
     /** How far back the camera can stand before a wall is in the way. */
     internal val eyeForTest get() = eyeAt(reach); internal val reachForTest get() = reach

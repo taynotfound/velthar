@@ -13,7 +13,7 @@ object Film {
     /** How the camera looks. RISE opens a scene, LEAVE ends it; FACE close, HALF from the waist up, PAIR two in profile, OVER past a shoulder. */
     enum class Cut { RISE, WIDE, SIDE, FACE, HALF, PAIR, OVER, LEAVE }
     /** [who]: the name of whoever speaks, null for the narrator. [seen]: whom the camera looks at, null = everybody. [side] 1 or -1. */
-    data class Shot(val cut: Cut, val text: String, val who: String?, val seen: String?, val seconds: Float, val side: Int)
+    data class Shot(val cut: Cut, val text: String, val who: String?, val seen: String?, val seconds: Float, val side: Int, /** Said to whoever looks through the camera. */ val you: Boolean = false)
 
     private const val MOST = 118
     /** Pieces that fit under a picture, cut where one breathes. */
@@ -67,6 +67,9 @@ object Film {
         val two = listOfNotNull(told, said).ifEmpty { mid.take(2) }.sortedBy(mid::indexOf)
         return listOf(all.first()) + two + (if (last) all.last() else all.last().copy(seconds = 1.4f))
     }
+    /** They noticed the one behind the camera: the last words are said to them, and everybody looks round. */
+    fun caught(shots: List<Shot>): List<Shot> { val last = shots.indexOfLast { it.who != null }; if (last < 0) return shots; val who = shots[last].who; var from = last; while (from > 0 && shots[from - 1].who == who) from--
+        return shots.mapIndexed { i, x -> if (i >= from) x.copy(you = true) else x } }
     /** Who else was in it, for the names at the end. */
     fun others(s: Story, most: Int = 6) = s.state.npcs.keys.filter { it.isNotBlank() }.sortedByDescending { n -> s.messages.count { it.role == "assistant" && n in it.text } }.take(most)
     /** The part of a talk that ends with [m]: what was said to it, what came back, and a little of what went before when that was short. */

@@ -24,4 +24,7 @@ class EavesdropTest {
     @Test fun whatTheySayIsReadAndTheirSecretsStayTheirs() { val raw = "{\"topic\":\"Der Korb\",\"lines\":[{\"who\":\"${ys.name}\",\"text\":\"Leise.\"},{\"who\":\"Brann\",\"text\":\"Ich bin leise.\"},{\"who\":\"Ysolde\",\"text\":\"Bist du nie.\"}]}"
         assertEquals(listOf(ys.id, br.id, ys.id), Overheard.parse(raw, ys, br)!!.second.map { it.who })
         val w = Prompts.BUILTIN_WORLDS.first(); val sys = Prompts.eavesdropSystem(ys, br, s, w, p, null, false); assertTrue("verrät sie der anderen nicht" in sys && "bemerken" in sys && "JSON" in sys); assertTrue("direkt zu" in Prompts.eavesdropSystem(ys, br, s, w, p, null, true)) }
+    @Test fun youCanOwnUpToIt() { assertTrue(Asides.openers(heard(s), ys).first().startsWith("Ich habe euch")); assertFalse(Asides.openers(heard(s), va).any { it.startsWith("Ich habe euch") }); assertFalse(Asides.openers(s, ys).any { it.startsWith("Ich habe euch") }) }
+    @Test fun caughtTheyLookRound() { val role = { n: String -> app.velthar.ai.RadioPlay.Role(n, null) }; val shots = Film.of(listOf("A" to "Leise jetzt.", "B" to "Warum denn?", "A" to "Weil da jemand steht.").map { (n, t) -> app.velthar.ai.RadioPlay.Line(t, role(n)) }, listOf("A", "B"))
+        assertTrue(shots.none { it.you }); val c = Film.caught(shots); assertEquals(listOf("Weil da jemand steht.", ""), c.filter { it.you }.map { it.text }) }
 }

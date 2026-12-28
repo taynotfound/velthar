@@ -182,7 +182,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val scene: @Composable (Modifier) -> Unit = { size ->
             if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
                 SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.myName, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).then(size),
-                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces, onEnter = if (ground != null) ({ within = true }) else null,
+                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces, dream = app.velthar.game.Dreams.isDream(s), onEnter = if (ground != null) ({ within = true }) else null,
                     // Everyone in the picture can be spoken to: those at your side quietly, the others out loud.
                     onFigure = { f -> when { f.kind == Figure.Kind.ME -> showState = true
                         vm.isWaiting("story:$id") || !app.velthar.game.Asides.between(s) -> {}

@@ -54,7 +54,7 @@ internal class Reel(val shots: List<Film.Shot>, private val ids: Map<String, Str
     fun tick(dt: Float, s: Street) {
         val now = shot; val len = now.seconds
         if (shown != at) { val before = shots.take(at).lastOrNull { it.who != null && it.who != now.who }?.who?.let(ids::get); s.stars = true; shown = at; t = 0f
-            s.cue(ids[now.seen ?: now.who], if (now.who == null) now.text else Film.how(page, now.text), before); path = s.shoot(now.cut, ids[now.seen], before, now.side) }
+            s.cue(ids[now.seen ?: now.who], if (now.who == null) now.text else Film.how(page, now.text), before); s.seesYou = now.you; path = s.shoot(now.cut, ids[now.seen], before, now.side) }
         t += dt; path?.let { s.stand(it((t / len).coerceAtMost(1.15f))) }
         s.voice = if (now.who != null && (held || t < len - 0.7f)) ids[now.who].orEmpty() else ""
         dark = when { now.cut == Film.Cut.RISE && at == 0 -> 1f - (t / 1.3f); now.cut == Film.Cut.LEAVE -> (t - len + 1.3f) / 1.2f; else -> 0f }.coerceIn(0f, 1f)
@@ -85,7 +85,7 @@ internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Roo
     // The music of this page, and afterwards that of the story again.
     DisposableEffect(m) { vm.scoreScene("story:${s.id}", app.velthar.ai.MusicSynth.moodOf(m.text, where, then.weather)); onDispose { vm.scoreScene("story:${s.id}", vm.moodForStory(s)) } }
     Stage(vm, reel, lines, m.text, figures, room, seed ?: Math.floorMod(where.hashCode(), 10_000), where, nightFor(then.time), weatherFor(then.weather),
-        m.opens?.let { actHead(it) to actName(it) } ?: ((if (s.messages.firstOrNull { it.role == "assistant" } === m) s.title else "") to where), listOf(where.takeIf { m.opens != null }.orEmpty(), then.time, then.weather).filter { it.isNotBlank() }.joinToString(" · "), voice, leave, close)
+        m.opens?.let { actHead(it) to actName(it) } ?: (tr("Ein Traum", "A dream") to s.title).takeIf { app.velthar.game.Dreams.isDream(s) && s.messages.firstOrNull { it.role == "assistant" } === m } ?: ((if (s.messages.firstOrNull { it.role == "assistant" } === m) s.title else "") to where), listOf(where.takeIf { m.opens != null }.orEmpty(), then.time, then.weather).filter { it.isNotBlank() }.joinToString(" · "), voice, leave, close, dream = app.velthar.game.Dreams.isDream(s))
 }
 /** The same for an adventure with friends: whoever plays along stands there under the name of their hero. */
 @Composable
@@ -122,7 +122,7 @@ internal fun HeardFilm(vm: AppViewModel, s: Story, a: Aside, room: Pair<Room, St
         l.map { it.first } to java.util.IdentityHashMap(l.associate { it.first to it.second }) }
     // The first of them stands where you would stand, so that the camera finds both.
     val figures = remember(a) { listOf(Figure("me", shortName(two[0]), "", Figure.Kind.ME, character = two[0])) + two.drop(1).map { Figure(it.id, shortName(it), NEAR, Figure.Kind.COMPANION, character = it) } }
-    val reel = remember(a) { Reel(Film.of(lines, two.map { it.name }, 2.8f, { does[it] }), two.mapIndexed { i, c -> c.name to if (i == 0) "me" else c.id }.toMap()).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    val reel = remember(a) { Reel(Film.of(lines, two.map { it.name }, 2.8f, { does[it] }).let { if (a.noticed) Film.caught(it) else it }, two.mapIndexed { i, c -> c.name to if (i == 0) "me" else c.id }.toMap()).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
     Stage(vm, reel, lines, a.told, figures, room, Math.floorMod(at.place.hashCode(), 10_000), at.place, nightFor(at.time), weatherFor(at.weather), tr("Belauscht", "Overheard") to a.name, at.place, null, close, close)
 }
 /** Where a meeting played: null when the two of you only wrote to each other. */
@@ -133,7 +133,7 @@ internal fun filmPlace(r: app.velthar.ai.Multiplayer.Room, msgs: List<app.veltha
 
 /** The film itself: the place, the people, the words, and the voices if one wants them. */
 @Composable
-private fun Stage(vm: AppViewModel, reel: Reel, lines: List<RadioPlay.Line>, text: String, figures: List<Figure>, room: Pair<Room, String>, seed: Int, where: String, hour: Float?, weather: Weather, title: Pair<String, String>, about: String, voice: MutableState<Boolean>?, leave: () -> Unit, close: () -> Unit) {
+private fun Stage(vm: AppViewModel, reel: Reel, lines: List<RadioPlay.Line>, text: String, figures: List<Figure>, room: Pair<Room, String>, seed: Int, where: String, hour: Float?, weather: Weather, title: Pair<String, String>, about: String, voice: MutableState<Boolean>?, leave: () -> Unit, close: () -> Unit, dream: Boolean = false) {
     LaunchedEffect(reel.over) { if (reel.over) close() }
     val view = androidx.compose.ui.platform.LocalView.current; DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false; Speech.stop() } }
     val own = remember { mutableStateOf(vm.data.settings.autoRead) }; var aloud by (voice ?: own)
@@ -143,6 +143,7 @@ private fun Stage(vm: AppViewModel, reel: Reel, lines: List<RadioPlay.Line>, tex
         try { kotlinx.coroutines.withTimeoutOrNull(6_000) { snapshotFlowOf { Speech.speaking } }; kotlinx.coroutines.withTimeoutOrNull(30_000) { snapshotFlowOf { !Speech.speaking } } } finally { reel.held = false } }
     Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null, onClickLabel = tr("Weiter", "Continue")) { reel.next() }) {
         RoomStreet(room.first, seed, room.second, figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = where, hour = hour, sky = skyOf(weather), film = reel)
+        if (dream) DreamVeil()
         FilmFrame(reel, title, about, { name -> name.callName() }, aloud, { aloud = !aloud; if (!aloud) Speech.stop() }, leave)
     }
 }

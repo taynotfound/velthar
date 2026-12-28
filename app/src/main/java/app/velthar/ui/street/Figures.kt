@@ -42,9 +42,9 @@ internal object Figures {
     fun part(name: String) = names.indexOf(name).also { require(it >= 0) { name } }
 
     /** The part as the renderer wants it. Bones and their weights lie where other meshes keep their part numbers. */
-    fun mesh(i: Int): FloatArray { val p = parts[i]; val s = Mesh.STRIDE; val out = FloatArray(p.stuff.size * s); var o = 0
+    fun mesh(i: Int): FloatArray { val p = parts[i]; val s = Mesh.STRIDE; val out = FloatArray(p.stuff.size * s); var o = 0; val fine = p.name == "rogue:eyes" || p.name == "mage:eyes"   // the brows women get are not as heavy
         for (k in p.stuff.indices) { val m = p.stuff[k].toInt()
-            for (a in 0..2) { out[o + a] = p.pos[k * 3 + a] / 8192f; out[o + 3 + a] = p.nor[k * 3 + a] / 127f; val c = (p.col[k * 3 + a].toInt() and 0xFF) / 255f; out[o + 6 + a] = if (m in 1..4 || m == 6) c / 0.6f * DYED[a] else c }
+            for (a in 0..2) { out[o + a] = p.pos[k * 3 + a] / 8192f; if (a == 1 && m == 6 && fine) out[o + 1] = BROW_Y + (out[o + 1] - BROW_Y) * 0.55f; out[o + 3 + a] = p.nor[k * 3 + a] / 127f; val c = (p.col[k * 3 + a].toInt() and 0xFF) / 255f; out[o + 6 + a] = if (m in 1..4 || m == 6) c / 0.6f * DYED[a] else c }
             val j = when (m) { 5 -> EYES; 6 -> if (p.pos[k * 3] > 0) BROW_L else BROW_R; else -> p.bones[k * 3].toInt() }; val own = m == 5 || m == 6
             out[o + 9] = j + if (own) 0f else 32f * p.bones[k * 3 + 1] + 1024f * p.bones[k * 3 + 2]
             out[o + 10] = if (own) 255f else (p.weights[k * 2].toInt() and 0xFF) + 256f * (p.weights[k * 2 + 1].toInt() and 0xFF)

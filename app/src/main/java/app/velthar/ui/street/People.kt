@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 /** Who there is: every one of these has a body, clothes and hair of their own. [tall] is relative to 1.75 m; [grey]: grey hair. */
 internal enum class Folk(val tall: Float, val female: Boolean?, val grey: Boolean = false) {
     MAN(1f, false), WOMAN(0.95f, true), ROVER(0.99f, null), RANGER(0.96f, true), KEEPER(1f, false), COOK(0.94f, true), FARMER(1.01f, false), SMITH(1.05f, false), GUARD(1.04f, null),
-    ELDER(0.95f, false, true), GRANNY(0.89f, true, true), MAGE(1.01f, null), NOBLE(1.03f, false), CHILD(0.68f, null), CITY_MAN(1.02f, false), CITY_WOMAN(0.97f, true)
+    ELDER(0.95f, false, true), GRANNY(0.89f, true, true), MAGE(1.01f, null), NOBLE(1.03f, false), CHILD(0.68f, null), CITY_MAN(1.02f, false), CITY_WOMAN(0.97f, true), LADY(1f, true)
 }
 
 /** What the words can add to a body. */
@@ -45,7 +45,7 @@ internal fun folkOf(words: String, h: Int, world: String, more: String = ""): Fo
         has("🌾|bauer|bäuer|farmer|händler|merchant|gärtner|garden") -> if (f) Folk.WOMAN else Folk.FARMER
         has("waldläufer|ranger|jäger|hunter|dieb|thief|rogue|abenteu|adventur|barde|bard\\b|kämpfer|fighter|reise|travel|kapitän|captain") -> if (f) Folk.RANGER else Folk.ROVER
         has("🤴|adel|adlig|aristo|elegant|noble|\\blord|\\bprinz|prince\\b|graf\\b|baron|händlerfürst|richter|judge") && !f -> Folk.NOBLE
-        has("elegant|adel|adlig|aristo|noble|\\blady|gräfin|countess|prinzessin|princess|königin|queen|dämon|demon|vampir") && f -> Folk.MAGE
+        has("elegant|adel|adlig|aristo|noble|\\blady|gräfin|countess|prinzessin|princess|königin|queen|dämon|demon|vampir") && f -> Folk.LADY
         f -> listOf(Folk.WOMAN, Folk.RANGER, Folk.WOMAN, Folk.COOK)[h / 2 % 4]
         else -> listOf(Folk.MAN, Folk.FARMER, Folk.ROVER, Folk.MAN, Folk.NOBLE)[h / 2 % 5]
     }
@@ -66,10 +66,11 @@ internal fun wearing(folk: Folk, outfit: String, her: Boolean): Folk { if (outfi
     return when {
         has("rüstung|harnisch|kettenhemd|kettenpanzer|brustpanzer|plattenpanzer|armou?r\\b|chainmail|breastplate") -> Folk.GUARD
         has("hoodie|kapuzenpull|jeans|t-shirt|sneaker|turnschuh|bomberjacke|jogging|tracksuit") -> if (her) Folk.CITY_WOMAN else Folk.CITY_MAN
-        has("\\brobe|zauberrobe|talar|kutte|priestergewand|zaubergewand|\\bgown|abendkleid|ballkleid") -> Folk.MAGE
+        has("\\brobe|zauberrobe|talar|kutte|priestergewand|zaubergewand") -> Folk.MAGE
+        has("\\bgown|abendkleid|ballkleid") -> if (her) Folk.LADY else Folk.NOBLE
         has("schürze|apron") -> if (her) Folk.COOK else Folk.KEEPER
         has("anzug|gehrock|brokat|frack|wams|brocade|tailcoat|frock coat|\\bsuit\\b|doublet") && !has("leder|leather") -> if (her) Folk.RANGER else Folk.NOBLE
-        has("kleid(er)?\\b|\\brock\\b|bluse|dress\\b|skirt|blouse") && her -> Folk.WOMAN
+        has("kleid(er)?\\b|\\brock\\b|bluse|dress\\b|skirt|blouse") && her -> Folk.LADY
         has("mantel|umhang|jacke|weste|leder|wams|\\bcoat|cloak|jacket|vest\\b|leather|jerkin") -> if (her) Folk.RANGER else Folk.ROVER
         has("hemd|tunika|kleid(er)?\\b|shirt|tunic|dress\\b|bluse|blouse") -> if (her) Folk.WOMAN else Folk.MAN
         else -> folk } }

@@ -295,23 +295,25 @@ object Course {
 
     /**
      * What a proofreader is asked. Measured on 86 sentences in seven languages (2026-12-23): 39 of 40 mistakes found, none of
-     * the 46 right ones touched. Its reasons were often wrong, so they are asked for (it thinks better that way) but never shown.
+     * the 46 right ones touched. Naming every verb first caught the plain infinitives it had let through (2026-12-28, LiveAiTest.proofreading). Its reasons were often wrong, so they are asked for (it thinks better that way) but never shown.
      */
     fun checkPrompt(lang: Language, book: Book?, said: String): String =
         "Du bist Muttersprachler für ${lang.de} und prüfst die Chatnachricht eines Anfängers. Teile in einer anderen Sprache und *Handlungen* bleiben unverändert stehen, auch mitten im Satz; übersetze nichts. " +
             "Nur was auf ${lang.de} dasteht, prüfst du: Verb, Person, Zeit, Hilfsverb, „haben“ oder „sein“, Fall, Partikel, Artikel, Präposition, Verneinung, Wortstellung.\n" +
             "Ändere nur, was wirklich falsch ist, und so wenig wie möglich. Satzzeichen, Großschreibung, fehlende Akzente, Umgangssprache, Stil und das Geschlecht der sprechenden Person sind keine Fehler.\n" +
-            "Antworte mit genau zwei Zeilen, sonst nichts:\nGRUND: ein kurzer, einfacher Satz auf Deutsch: was falsch ist und warum. Ist alles richtig: -\n" +
+            "Er schreibt oft die Grundform oder die falsche Person: Prüfe bei jedem Verb, ob es zu seinem Subjekt passt. Steht es in der Grundform oder in einer anderen Person, ist es falsch, auch wenn man ihn versteht.\n" +
+            "Behalte, was er sagen will, und seine Verben: nur richtig gebeugt, im Zweifel in der Gegenwart. Füge kein „müssen“, „wollen“ oder „können“ hinzu, das nicht dasteht.\n" +
+            "Antworte mit genau drei Zeilen, sonst nichts:\nVERBEN: jedes Verb mit seinem Subjekt und ob die Form passt\nGRUND: ein kurzer, einfacher Satz auf Deutsch: was falsch ist und warum. Ist alles richtig: -\n" +
             "TEXT: die ganze Nachricht, richtig geschrieben. Ist alles richtig: unverändert abgeschrieben" +
             // "Sono vent'anni" was let through in 4 of 6 tries without its checked neighbour, in none of 6 with it.
-            (book?.let { close(it, lang.code, said) }?.takeIf { it.isNotEmpty() }?.let { n -> "\nSo heißt es sicher richtig, falls er etwas Ähnliches sagen wollte: " + n.joinToString(" / ") { "»${it.t}« = ${it.meaning}" } } ?: "")
+            (book?.let { close(it, lang.code, said) }?.takeIf { it.isNotEmpty() }?.let { n -> "\nSo heißt es sicher richtig, aber nur, falls er genau das sagen wollte: " + n.joinToString(" / ") { "»${it.t}« = ${it.meaning}" } } ?: "")
 
     /** The proofreader's answer: right, wrong with a correction – or null if it can't be trusted. */
     fun parseCheck(raw: String, said: String, lang: String, book: Book?): Checked? {
         val text = Regex("TEXT:\\s*(.+)", RegexOption.DOT_MATCHES_ALL).find(raw)?.groupValues?.get(1)?.substringBefore("\n\n")?.trim()?.ifEmpty { null } ?: return null
         fun same(a: String, b: String) = bare(plain(a, lang)) == bare(plain(b, lang))   // accents and commas aren't worth a card
         // "No mistake" with a changed text: it slipped while copying ("Hier, …" is French for yesterday, not a German word to drop).
-        if (same(text, said) || Regex("GRUND:\\s*[-–—]?\\s*(\n|TEXT:)").containsMatchIn(raw)) return Checked(null)
+        if (same(text, said) || text.startsWith("unverändert", true) || Regex("GRUND:\\s*[-–—]?\\s*(\n|TEXT:)").containsMatchIn(raw)) return Checked(null)
         // Only the sentence that changed, if they still match up one by one.
         val a = lines(said); val b = lines(text)
         val (was, now) = if (a.size == b.size) a.zip(b).filter { (x, y) -> !same(x, y) }.let { c -> c.joinToString(" ") { it.first } to c.joinToString(" ") { it.second } } else said.trim() to text

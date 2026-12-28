@@ -61,7 +61,8 @@ internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, on
             if (remember(s.messages) { app.velthar.game.Journey.drawn(s).stops.size } > 1) Part(tr("Euer Weg", "Your way so far")) { JourneyMap(s, onPage = onPage)
                 if (onPage != null) Text(tr("Tippe einen Ort an, um dort nachzulesen.", "Tap a place to read what happened there."), style = type.bodySmall, color = cs.onSurfaceVariant) }
             val finds = remember(s.messages) { app.velthar.game.Finds.of(s) }
-            if (finds.isNotEmpty()) Part(tr("Gefunden und gelesen", "Found and read")) { finds.takeLast(12).asReversed().forEach { (i, p) -> PaperCard(p, small = true, onClick = onPage?.let { go -> { go(i) } }) } }
+            var sheet by remember { mutableStateOf<Pair<Int, app.velthar.data.Written>?>(null) }; sheet?.let { (i, p) -> PaperView(p, { vm.sharing = it }, onPage?.let { go -> { sheet = null; go(i) } }) { sheet = null }; ShareWhenDone(vm) }
+            if (finds.isNotEmpty()) Part(tr("Gefunden und gelesen", "Found and read")) { finds.takeLast(12).asReversed().forEach { (i, p) -> PaperCard(p, small = true, onClick = { sheet = i to p }) } }
             val paths = remember(vm.profile.stories) { app.velthar.game.Paths.of(s, vm.profile.stories) }
             if (paths.size > 1) Part(tr("Wege dieser Geschichte", "Paths of this tale")) { paths.forEachIndexed { i, q -> PathRow(q, i + 1, q.id == s.id) { onPath(q.id) } } }
             val open = (st.quests + st.threads).map { it.trim() }.filter { it.isNotEmpty() }.distinct()

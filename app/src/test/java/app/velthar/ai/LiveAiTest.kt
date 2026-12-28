@@ -1,6 +1,7 @@
 package app.velthar.ai
 
 import app.velthar.data.*
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -272,6 +273,42 @@ class LiveAiTest {
         val msgs = listOf(Multiplayer.Msg(1, "tay", "narrator", "Am Torpfosten hängt ein durchweichter Zettel, mit einem Dolch festgenagelt."), Multiplayer.Msg(2, "david", "player", "Ich ziehe den Dolch heraus und lese den Zettel laut vor."))
         val told = ask(Multiplayer.narratorSystem(room, false, ""), Multiplayer.narratorHistory(room, msgs), "", 700); val (page, paper) = app.velthar.game.Finds.read(app.velthar.game.Finds.share(told)); report.appendLine("## Mit Freunden\n\n$page\n\n> $paper"); check("friends find something to read", paper != null); check("no tag left", "<doc" !in page)
         finish("letter")
+    }
+    /** Lessons: a companion who teaches, and a harbour where nobody speaks German. */
+    @Test fun learningItalian() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val me = Templates.companion("ysolde")!!.toCharacter().copy(affection = 45); val topic = "Italienisch"; val lesson = Lesson(me.id, topic); val profile = Profile(name = "Tay", onboarded = true, characters = listOf(me), lesson = lesson)
+        val lang = app.velthar.game.Course.forTopic(topic)!!; val file = "src/main/assets/courses/${lang.code}.json"; val book = app.velthar.game.Course.parse((java.io.File(file).takeIf { it.exists() } ?: java.io.File("app/$file")).readText())
+        // What the app sends along: the textbook, the next card and whether the sentence was right.
+        suspend fun taught(said: String, before: List<ChatMessage>, story: Boolean): String { val c = if (said.startsWith("(") || !app.velthar.game.Course.foreign(said, lang.code)) null else app.velthar.game.Course.parseCheck(ask(app.velthar.game.Course.checkPrompt(lang, book, said), listOf(ChatMessage("user", said)), null, 300), said, lang.code, book)
+            report.appendLine("(geprüft: $c)\n"); return app.velthar.game.Course.chatNote(profile, lang, book, app.velthar.game.Course.nextDrill(profile, lang, book, before.filter { it.role == "assistant" }.takeLast(2).asReversed().map { it.drill }, 1), said, c, story) }
+        var h = emptyList<ChatMessage>()
+        for (said in listOf("Bring mir ein bisschen Italienisch bei!", "Ciao! Io sono andare a casa.", "Was heißt nochmal danke?")) { h = h + ChatMessage("user", said)
+            val p = OutputParser.parse(ask(Prompts.companionSystem(me, profile, null), h, ContextWindow.dynamic("", app.velthar.game.Lessons.note(lesson, emptyList(), "Ysolde", Filters()) + taught(said, h, false)), 800)); report.appendLine("### 🧑 $said\n\n${p.text}\n\nwords=${p.words} fix=${p.fix}\n")
+            check("no raw tags", !rawTag.containsMatchIn(p.text) && "<w" !in p.text && "<fix" !in p.text); check("German around it", Regex("\\b(und|ich|du|nicht|das|ist)\\b").containsMatchIn(p.text)); check("short", p.text.split(Regex("\\s+")).size <= 150)
+            if (said.startsWith("Ciao")) check("corrects gently", "vado" in p.text.lowercase() || "vado" in p.fix.orEmpty()); if (said.startsWith("Ciao")) check("does not praise the mistake", !Regex("Io sono[^.]*richtig").containsMatchIn(p.text)); if ("danke" in said) check("answers", "grazie" in p.text.lowercase())
+            h = h + ChatMessage("assistant", p.text) }
+        val s = Story(title = "Sprachreise: $topic", genre = "Abenteuer", learn = topic, hook = "Ein Hafen fern der Heimat: Hier spricht jeder nur $topic. Du brauchst ein Bett und etwas zu essen."); val world = Prompts.BUILTIN_WORLDS.first { it.id == s.worldId }; var t = emptyList<ChatMessage>()
+        for (act in listOf("(Starte die erste Szene.)", "Ich sage zum Wirt: Buona sera!", "Ich zeige auf das Brot und hebe einen Finger.")) { t = t + ChatMessage("user", act)
+            val p = OutputParser.parse(ask(Prompts.narratorSystem(s, world, profile, emptyList(), null, null, dice = false), t, ContextWindow.dynamic("", app.velthar.game.Lessons.storyNote(topic, emptyList()) + Prompts.STORY_REMINDER + taught(act, t, true)), 1500), s.state); report.appendLine("### ▶ $act\n\n${p.text}\n\n" + p.options.joinToString("\n") { "- $it" } + "\n\nwords=${p.words}\n")
+            check("options", p.options.size in 2..4); check("someone speaks Italian", Regex("\\b(buon|ciao|grazie|pane|prego|vuoi|ecco|come|sì|sera|il|un|una)", RegexOption.IGNORE_CASE).containsMatchIn(p.text)); check("no raw tags", !rawTag.containsMatchIn(p.text)); t = t + ChatMessage("assistant", p.text) }
+        finish("lesson")
+    }
+    /** Beginners' mistakes, each with what the right sentence must hold – and right sentences nobody may touch. */
+    @Test fun proofreading() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val wrong = listOf("it" to "Io sono andare a casa." to "vado|sto andando|sono andat", "it" to "Ciao! Io sono andare a casa." to "vado|sto andando|sono andat", "fr" to "Salut ! Je suis aller à la maison." to "vais|suis allé", "es" to "Hola, yo soy ir a casa." to "voy", "it" to "Io essere stanco." to "sono", "it" to "Sono vent'anni." to "ho", "it" to "Io volere un caffè." to "voglio|vorrei", "it" to "Noi mangiare la pizza." to "mangiamo", "it" to "Ho andato al mare." to "sono andat", "it" to "Lui parlare italiano." to "parla",
+            "es" to "Yo ir a la playa." to "voy", "es" to "Yo soy hambre." to "tengo", "es" to "Ella tener un perro." to "tiene", "es" to "Yo es cansado." to "estoy|soy", "fr" to "Je suis aller à la maison." to "vais|suis allé", "fr" to "Je suis faim." to "ai faim", "fr" to "Nous manger du pain." to "mangeons", "en" to "I has a dog." to "have", "en" to "She go to school yesterday." to "went", "ru" to "Я жить в Берлине." to "живу", "ja" to "音楽を好きです。" to "音楽が", "it" to "*winkt* Buongiorno! Heute io avere fame." to "ho fame")
+        val right = listOf("it" to "Vado a casa.", "it" to "Devo andare a casa.", "it" to "Sono stanco.", "it" to "Mi piace il mare.", "es" to "Voy a la playa.", "es" to "Tengo hambre.", "es" to "Me gusta leer.", "fr" to "Je vais à la maison.", "fr" to "Je suis fatigué.", "fr" to "J'ai mangé du pain.", "en" to "I have a dog.", "en" to "She went home.", "ru" to "Я живу в Берлине.", "ja" to "音楽が好きです。", "it" to "*winkt* Buongiorno! Heute habe ich Zeit, e tu?", "it" to "Ich glaube, sono un po' stanco.")
+        // Words that would say something the player never meant.
+        val new = Regex("\\b(devo|posso|voglio|debo|puedo|quiero|tengo que|dois|peux|veux|must|can|want)\\b"); val gate = kotlinx.coroutines.sync.Semaphore(6)
+        val seen = mutableListOf<String>()
+        suspend fun look(code: String, said: String): app.velthar.game.Course.Checked? { val l = app.velthar.game.Course.LANGUAGES.first { it.code == code }; val f = "src/main/assets/courses/$code.json"; val b = app.velthar.game.Course.parse((java.io.File(f).takeIf { it.exists() } ?: java.io.File("app/$f")).readText())
+            gate.acquire(); try { val raw = ask(app.velthar.game.Course.checkPrompt(l, b, said), listOf(ChatMessage("user", said)), null, 450); val c = app.velthar.game.Course.parseCheck(raw, said, code, b); if (c == null || code == "es") synchronized(seen) { seen += "$said → $c\n$raw\n" }; return c } finally { gate.release() } }
+        kotlinx.coroutines.coroutineScope { val a = wrong.flatMap { w -> List(3) { w } }.map { w -> w to async { look(w.first.first, w.first.second) } }; val b = right.flatMap { w -> List(2) { w } }.map { w -> w to async { look(w.first, w.second) } }
+            for ((w, d) in a) { val got = d.await()?.fix?.right?.lowercase(); check(w.first.second, got != null && Regex("(?<!\\p{L})(${w.second})").containsMatchIn(got) && (new.find(got)?.value?.let { it in w.second } ?: true), "$got") }
+            for ((w, d) in b) { val got = d.await(); check(w.second, got?.fix == null, got?.fix?.right.orEmpty()) } }
+        report.appendLine("\n## Raw\n\n" + seen.joinToString("\n")); finish("proof")
     }
     @Test fun somethingToRead() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)

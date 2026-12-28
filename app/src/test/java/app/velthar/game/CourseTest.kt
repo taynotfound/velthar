@@ -175,6 +175,7 @@ class CourseTest {
         assertNull("something else entirely", check("Mi piace il gatto nero", "Domani andiamo tutti al mare insieme"))
         assertNull("it found nothing wrong and only slipped while copying", Course.parseCheck("GRUND: -\nTEXT: Je suis allé au marché.", "Hier, je suis allé au marché.", "fr", book("fr"))!!.fix)
         assertNull(Course.parseCheck("Alles gut!", "Ho fame.", "it", b))
+        assertNull("said so instead of copying", Course.parseCheck("VERBEN: x\nGRUND: Alles richtig.\nTEXT: unverändert abgeschrieben", "Me gusta leer.", "es", book("es"))!!.fix)
         assertTrue("a checked neighbour goes along", "»Ho vent'anni.«" in Course.checkPrompt(it, b, "Sono vent'anni."))
         assertEquals("音楽が好きです。", Course.parseCheck("GRUND: x\nTEXT: 音楽が好きです。", "音楽を好きです。", "ja", book("ja"))!!.fix!!.right)
     }

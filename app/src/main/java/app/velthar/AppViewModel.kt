@@ -3026,7 +3026,7 @@ ${Prompts.contentRules(profile.filters)}
         if (said.length > 600 || !app.velthar.game.Course.foreign(said, l.code)) return null
         return kotlinx.coroutines.withTimeoutOrNull(7_000) {
             try {
-                val raw = router(Role.HELPER, skipLocal = true).complete(app.velthar.game.Course.checkPrompt(l, book, said), listOf(ChatMessage("user", said)), "low", 300)
+                val raw = router(Role.HELPER, skipLocal = true).complete(app.velthar.game.Course.checkPrompt(l, book, said), listOf(ChatMessage("user", said)), "low", 450)
                 app.velthar.game.Course.parseCheck(stripReasoning(raw), said, l.code, book)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         }

@@ -790,8 +790,10 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     if (casting) CastSheet(vm, app.velthar.data.Story(messages = mine()), thrown == null, { casting = false }) { words, c -> casting = false; check = c; send(words) }
     if (choosing) RollDialog(vm.profile.skills, { choosing = false }) { check = it; choosing = false }
 
+    var sheet by remember { mutableStateOf<app.velthar.data.Written?>(null) }; sheet?.let { PaperView(it, { b -> vm.sharing = b }) { sheet = null } }
     picked?.takeIf { !reporting }?.let { m ->
         MessageMenu(app.velthar.data.ChatMessage("assistant", m.text), { if (!reporting) picked = null }, onSpeak = { vm.speak(null, m.text, narrator = true, roles = vm.rolesOf(room)) }, onDelete = null, onCopied = {},
+            onPaper = app.velthar.game.Finds.read(m.text).second?.let { p -> { sheet = p } },
             onReport = if (m.from != me) ({ reporting = true }) else null,
             onShare = { val (place, night, weather) = placeOf(r?.premise.orEmpty(), listOf(m)) ?: placeOf(r?.premise.orEmpty(), msgs) ?: Triple(Room.WOODS, 0.35f, Weather.CLEAR)
                 val title = r?.title.orEmpty(); val with = r?.members.orEmpty().joinToString(" · ") { it.name }

@@ -50,14 +50,15 @@ private fun DrawScope.nail(o: Offset) { val r = 5.5.dp.toPx(); drawCircle(Color.
 
 /** The thing by itself, large, on a dark table: to read in peace, or to pass on as a picture. */
 @Composable
-internal fun PaperView(p: Written, share: (android.graphics.Bitmap) -> Unit, close: () -> Unit) = androidx.compose.ui.window.Dialog(close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { PaperTable(p, share, close) }
+internal fun PaperView(p: Written, share: (android.graphics.Bitmap) -> Unit, onPage: (() -> Unit)? = null, close: () -> Unit) = androidx.compose.ui.window.Dialog(close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { PaperTable(p, share, onPage, close) }
 @Composable
-internal fun PaperTable(p: Written, share: (android.graphics.Bitmap) -> Unit, close: () -> Unit) { val layer = androidx.compose.ui.graphics.rememberGraphicsLayer(); val scope = rememberCoroutineScope(); var from by remember { mutableIntStateOf(0) }; var high by remember { mutableIntStateOf(0) }
+internal fun PaperTable(p: Written, share: (android.graphics.Bitmap) -> Unit, onPage: (() -> Unit)? = null, close: () -> Unit) { val layer = androidx.compose.ui.graphics.rememberGraphicsLayer(); val scope = rememberCoroutineScope(); var from by remember { mutableIntStateOf(0) }; var high by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().background(Color(0xFF140E09)).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val tall = maxHeight
             Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = tall).drawWithContent { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) }.drawBehind { clipRect { table() } }.padding(horizontal = Gap.page), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
               Column(Modifier.onPlaced { from = it.positionInParent().y.toInt(); high = it.size.height }.padding(vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 PaperCard(p); Text("Velthar", Modifier.padding(top = 26.dp), style = TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = Color(0xFFF0C878))) } } }
+        if (onPage != null) androidx.compose.material3.TextButton(onPage, Modifier.padding(top = Gap.s).heightIn(min = 48.dp)) { Text(tr("Zur Stelle im Abenteuer", "To where you found it"), color = Color(0xFFF0C878)) }
         Row(Modifier.fillMaxWidth().padding(Gap.page), horizontalArrangement = Arrangement.spacedBy(Gap.m)) {
             androidx.compose.material3.OutlinedButton(close, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(tr("Zurück", "Back"), color = Color(0xFFF3E6CC)) }
             androidx.compose.material3.Button({ if (layer.size.width > 0 && layer.size.height > 0) scope.launch { val all = layer.toImageBitmap().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false); val y = from.coerceIn(0, all.height - 1); share(android.graphics.Bitmap.createBitmap(all, 0, y, all.width, high.coerceIn(1, all.height - y))) } }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(tr("Als Bild teilen", "Share as a picture")) } } } }

@@ -29,7 +29,7 @@ object Paths {
     fun fork(s: Story, i: Int, all: List<Story>, now: Long = System.currentTimeMillis()): Story? { if (!may(s, i)) return null
         val at = i + 1; val then = chosen(s, i)!!; val pages = s.messages.take(at); val mark = s.marks.lastOrNull { it.at <= at }; val exact = mark?.takeIf { it.at == at }
         val told = pages.joinToString("\n") { it.text }; fun <T> Map<String, T>.known() = filterKeys { k -> k.split(' ').any { it.length > 2 && told.contains(it, true) } }
-        val base = mark?.state ?: s.state.copy(quests = emptyList(), knowledge = emptyList(), obligations = emptyList(), threads = emptyList(), recentXp = emptyList(), beat = "", act = pages.maxOfOrNull { it.opens?.act ?: 1 } ?: 1, health = "unverletzt", npcs = s.state.npcs.known(), relations = s.state.relations.known(), factions = s.state.factions.known(), reputation = s.state.reputation.known())
+        val base = mark?.state ?: s.state.copy(quests = emptyList(), knowledge = emptyList(), obligations = emptyList(), threads = emptyList(), recentXp = emptyList(), beat = "", act = (pages.maxOfOrNull { it.opens?.act ?: 1 } ?: 1).coerceAtLeast(1), health = "unverletzt", npcs = s.state.npcs.known(), relations = s.state.relations.known(), factions = s.state.factions.known(), reputation = s.state.reputation.known())
         val here = pages.lastOrNull { it.place != null }?.place; val state = if (exact != null || here == null) base else base.copy(location = here.place, time = here.time, weather = here.weather)
         val past = mark?.takeIf { it.summary.isNotBlank() && it.summarized <= at }
         val left = exact?.options.orEmpty().filter { Checks.split(it).second.trim() != then.text.trim() }

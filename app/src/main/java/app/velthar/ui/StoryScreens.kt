@@ -228,7 +228,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().fadeBelow(listState).padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Column { m.opens?.let { ActOpens(it) }; arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
+                    items(visible) { m -> Column { if (m === visible.firstOrNull()) app.velthar.game.Laws.motto(s.worldId)?.let { LawOfTheLand(it) }; m.opens?.let { ActOpens(it) }; arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     // From the third move on there is something to suspect.
@@ -398,7 +398,9 @@ internal fun RecapCard(told: app.velthar.game.Recap.Told, onPage: (Int) -> Unit,
 /** The narrator in the page's ink, what people say in a warmer one: a glance finds the voices. */
 private fun renderSpoken(s: String, cs: ColorScheme, opened: Boolean = false): AnnotatedString {
     val page = renderEmphasis(s, cs.onSurfaceVariant)
-    return androidx.compose.ui.text.buildAnnotatedString { append(page); spokenIn(page.text, opened).forEach { r -> addStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.primary, 0.62f)), r.first, r.last + 1) } }
+    return androidx.compose.ui.text.buildAnnotatedString { append(page); spokenIn(page.text, opened).forEach { r -> addStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.lerp(cs.onSurface, cs.primary, 0.62f)), r.first, r.last + 1) }
+        // Sung lines, as the people of Liedmark cannot help it.
+        Regex("(?m)^.*♪.*$").findAll(page.text).forEach { addStyle(androidx.compose.ui.text.SpanStyle(color = cs.tertiary, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), it.range.first, it.range.last + 1) } }
 }
 
 
@@ -469,8 +471,15 @@ private fun Modifier.fadeBelow(state: androidx.compose.foundation.lazy.LazyListS
         androidx.compose.ui.geometry.Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }
 
 /** „Akt II“, or „Kapitel 3“ with friends. */
-internal fun actHead(o: app.velthar.data.ActOpening) = if (o.chapter) tr("Kapitel ", "Chapter ") + o.act else tr("Akt ", "Act ") + listOf("I", "II", "III")[o.act.coerceIn(1, 3) - 1]
-internal fun actName(o: app.velthar.data.ActOpening) = o.beat.ifBlank { if (o.chapter) tr("Es geht weiter", "The tale goes on") else if (o.act == 2) tr("Es spitzt sich zu", "Things come to a head") else tr("Die Entscheidung", "The reckoning") }.replaceFirstChar { it.uppercase() }
+internal fun actHead(o: app.velthar.data.ActOpening) = if (o.act == 0 && o.sunday > 0) tr("Wieder Sonntag", "Sunday again") else if (o.chapter) tr("Kapitel ", "Chapter ") + o.act else tr("Akt ", "Act ") + listOf("I", "II", "III")[o.act.coerceIn(1, 3) - 1]
+internal fun actName(o: app.velthar.data.ActOpening) = o.beat.ifBlank { if (o.sunday > 0) (if (app.velthar.data.Lang.en) "The ${ordinal(o.sunday)} time" else "Zum ${o.sunday}. Mal") else if (o.chapter) tr("Es geht weiter", "The tale goes on") else if (o.act == 2) tr("Es spitzt sich zu", "Things come to a head") else tr("Die Entscheidung", "The reckoning") }.replaceFirstChar { it.uppercase() }
+private fun ordinal(n: Int) = "$n" + if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
+/** Over the very first page: the one law that is different here. */
+@Composable
+private fun LawOfTheLand(law: String) { val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(top = Gap.m, bottom = Gap.l, start = Gap.l, end = Gap.l).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(tr("Das Gesetz dieser Welt", "The law of this world"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+        Text(law, Modifier.padding(top = Gap.xs), style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }
 /** The first page of a new act: like the leaf between two parts of a book. */
 @Composable
 internal fun ActOpens(o: app.velthar.data.ActOpening, modifier: Modifier = Modifier) { val cs = MaterialTheme.colorScheme
@@ -479,7 +488,7 @@ internal fun ActOpens(o: app.velthar.data.ActOpening, modifier: Modifier = Modif
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.8f).height(14.dp)) { val y = size.height / 2; val m = size.width / 2; val gap = 30.dp.toPx(); val r = 4.dp.toPx(); val line = 1.dp.toPx()
             for (q in listOf(-1f, 1f)) drawLine(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(cs.primary.copy(alpha = 0f), cs.primary).let { if (q < 0) it else it.reversed() }, minOf(m + q * gap, m + q * m), maxOf(m + q * gap, m + q * m)),
                 androidx.compose.ui.geometry.Offset(m + q * m, y), androidx.compose.ui.geometry.Offset(m + q * gap, y), line)
-            if (o.chapter) drawCircle(cs.primary, r, center) else for (i in 1..3) { val at = androidx.compose.ui.geometry.Offset(m + (i - 2) * 16.dp.toPx(), y); if (i <= o.act) drawCircle(cs.primary, r, at) else drawCircle(cs.outline, r, at, style = androidx.compose.ui.graphics.drawscope.Stroke(line)) } }
+            if (o.chapter || o.act == 0) drawCircle(cs.primary, r, center) else for (i in 1..3) { val at = androidx.compose.ui.geometry.Offset(m + (i - 2) * 16.dp.toPx(), y); if (i <= o.act) drawCircle(cs.primary, r, at) else drawCircle(cs.outline, r, at, style = androidx.compose.ui.graphics.drawscope.Stroke(line)) } }
         Text(actHead(o), Modifier.padding(top = Gap.m), style = MaterialTheme.typography.titleMedium, color = cs.primary)
         Text(name, Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.headlineMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }

@@ -121,7 +121,8 @@ data class Plan(val day: Long, val what: String = "", val at: Long = 0, val wish
 
 /** The act that begins, and what the narrator calls this part. */
 @Serializable
-data class ActOpening(val act: Int, val beat: String = "", /** A chapter of an adventure with friends instead of an act. */ val chapter: Boolean = false)
+data class ActOpening(val act: Int, val beat: String = "", /** A chapter of an adventure with friends instead of an act. */ val chapter: Boolean = false,
+                      /** In the world where it is always the same Sunday: which one begins here; [act] is 0 when no act begins with it. */ val sunday: Int = 0)
 
 /** A word the player gave, in their words. [kept]: when it was kept, 0 = open. [asked]: when they last asked. [told]: they know it was kept. */
 @Serializable

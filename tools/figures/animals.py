@@ -15,10 +15,12 @@ TYPE = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np
 CLIPS = [(('Idle', 'Idle (folded wings)'), 10), (('Walk', 'Walk (folded wings)'), 15), (('Fly', 'Run (open wings)', 'Gallop', 'Run'), 18)]
 RAW, FUR, LIGHT = range(3)
 # Which colours a description may change: the coat, and what is lighter under it (None: painted as it is).
-DYE = {'cat': 2, 'raven': 1, 'goat': 2, 'rabbit': 2, 'rat': 1, 'bear': 1, 'dragon': 2, 'chicken': 1, 'sheep': 1, 'horse': 1}
+DYE = {'cat': 2, 'raven': 1, 'goat': 2, 'rabbit': 2, 'rat': 1, 'bear': 1, 'dragon': 2, 'chicken': 1, 'sheep': 1, 'horse': 1, 'salamander': 2, 'peacock': 1, 'duck': 1, 'donkey': 1}
 ANIMALS = {'dog': ('shiba', 0.78), 'husky': ('husky', 0.92), 'wolf': ('wolf', 1.0), 'fox': ('fox', 0.68), 'cat': ('cat', 0.46), 'raven': ('crow', 0.42), 'owl': ('owl', 0.45), 'parrot': ('parrot', 0.46),
            'goat': ('goat', 0.95), 'frog': ('frog', 0.26), 'rabbit': ('rabbit', 0.42), 'rat': ('rat', 0.24), 'bear': ('bear', 1.25), 'dragon': ('red-fire-dragon', 1.0),
-           'chicken': ('chicken', 0.4), 'sheep': ('sheep', 0.85), 'horse': ('horse', 1.75)}   # model, height in metres
+           'chicken': ('chicken', 0.4), 'sheep': ('sheep', 0.85), 'horse': ('horse', 1.75),
+           'beetle': ('stag-beetle', 0.2), 'gull': ('herring-gull', 0.44), 'hedgehog': ('thorn-boar', 0.3), 'imp': ('magma-goblin', 0.5), 'salamander': ('crocodile', 0.15), 'peacock': ('chicken', 0.62),
+           'duck': ('duck', 0.36), 'pig': ('pig', 0.8), 'cow': ('cow', 1.4), 'deer': ('deer', 1.6), 'donkey': ('donkey', 1.3)}   # model, height in metres
 
 def matrix(t, q, s):
     x, y, z, w = q; R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
@@ -79,6 +81,26 @@ for name, (model, tall) in ANIMALS.items():
             if name == 'cat': part = 1 - part      # the patches are dyed, not the white
             on = free & (np.linalg.norm(C - mid, axis=1) < 0.24); tone[part] = np.average(C[on], axis=0, weights=area[on] + 1e-9); M[on] = (FUR, LIGHT)[part]
         for part, mid in tone.items(): on = M == (FUR, LIGHT)[part]; C[on] = np.clip(C[on] / mid * [0.922, 0.867, 0.753], 0, 1); print('  ', ('coat', 'light')[part], '%.0f%%' % (100 * area[on].sum() / area.sum()), '0xFF' + ''.join('%02X' % int(round(v * 255)) for v in mid))
+    if name == 'peacock':
+        # A longer neck, a slimmer and lower body.
+        y0 = 0.6 * tall; up = P[:, 1] > y0; P[:, 1] = np.where(up, y0 * 0.72 + (P[:, 1] - y0) * (1 - 0.6 * 0.72) / 0.4, P[:, 1] * 0.72); slim = 0.82 - 0.24 * np.clip((P[:, 1] / tall - 0.42) / 0.25, 0, 1); mid = P[up][:, 2].mean(); P[:, 0] *= slim; P[:, 2] = np.where(up, mid + (P[:, 2] - mid) * 0.72, P[:, 2])
+        # The train: long feathers that trail behind, each with an eye at its end. Drawn here, no model of one was free.
+        red = (M == RAW) & (C[:, 0] > C[:, 2] + 0.25) & (P[:, 1] > tall * 0.6); C[red & (C[:, 1] < 0.4)] = (0.10, 0.42, 0.46)      # no red comb
+        body = max(range(len(used)), key=lambda i: W[J == i].sum()); z0 = P[:, 2].min(); base = np.array([0, tall * 0.4, z0 + 0.16]); new = []
+        for f in range(13):
+            a = np.radians((f - 6) * 6.5); long = 0.95 - 0.02 * abs(f - 6); lift = 0.035 * (f % 2); way = np.array([np.sin(a), 0, -np.cos(a)]); side = np.array([np.cos(a), 0, np.sin(a)])
+            def at_(u, v): return base + way * long * u + side * v + [0, -0.24 * u - 0.05 * u * u + lift * u, 0]
+            for u0, u1, w0, w1, col in ((0, 0.5, 0.012, 0.05, (0.13, 0.42, 0.32)), (0.5, 0.86, 0.05, 0.062, (0.20, 0.52, 0.30)), (0.86, 1.0, 0.062, 0.012, (0.36, 0.58, 0.24))):
+                new.append(([at_(u0, -w0), at_(u0, w0), at_(u1, w1), at_(u1, -w1)], col))
+            for size, up, col in ((0.046, 0.004, (0.80, 0.58, 0.22)), (0.032, 0.008, (0.10, 0.55, 0.62)), (0.018, 0.012, (0.08, 0.10, 0.36))):
+                m = at_(0.85, 0) + [0, up, 0]; ring = [m + way * size * np.cos(t) * 1.25 + side * size * np.sin(t) for t in np.linspace(0, 2 * np.pi, 9)[:-1]]
+                for q in range(0, 6, 2): new.append(([ring[0], ring[q + 1], ring[q + 2], ring[(q + 3) % 8]], col))
+        for quad, col in new:
+            q = np.array(quad); n = np.cross(q[1] - q[0], q[2] - q[0]); n = n / (np.linalg.norm(n) + 1e-9); n = n if n[1] > 0 else -n; order = [0, 1, 2, 0, 2, 3] if np.cross(q[1] - q[0], q[2] - q[0])[1] > 0 else [0, 2, 1, 0, 3, 2]
+            for sgn, tri in ((1, order), (-1, order[::-1])):
+                I = np.concatenate([I, np.array(tri) + len(P)]); P = np.concatenate([P, q - [0, 0.002 if sgn < 0 else 0, 0]]); Nn = np.concatenate([Nn, np.repeat(n[None] * sgn, 4, 0)]); C = np.concatenate([C, np.repeat(np.array(col)[None], 4, 0)]); M = np.concatenate([M, np.full(4, RAW)])
+                j = np.zeros((4, J.shape[1]), int) + body; ww = np.zeros((4, W.shape[1])); ww[:, 0] = 1; J = np.concatenate([J, j]); W = np.concatenate([W, ww])
+    if name == 'hedgehog': moss = (C[:, 1] > C[:, 0] * 0.96) & (C[:, 1] > C[:, 2] * 1.15); g0 = C[moss].mean(1, keepdims=True); C[moss] = np.clip(g0 * [1.12, 0.86, 0.64], 0, 1)      # no moss: brown
     # Corners that are the same in everything are kept once.
     top = np.argsort(-W, 1)[:, :3]; w3 = np.take_along_axis(W, top, 1); j3 = np.take_along_axis(J, top, 1); w3 /= w3.sum(1, keepdims=True); j3 = np.where(w3 < 0.004, 0, j3)
     row = np.concatenate([np.round(P * 8192), np.round(Nn * 127), np.round(C * 255), M[:, None], j3, np.round(w3[:, :2] * 255)], 1).astype(int); _, first, back2 = np.unique(row, axis=0, return_index=True, return_inverse=True); P, Nn, C, M, j3, w3, I = P[first], Nn[first], C[first], M[first], j3[first], w3[first], back2.ravel()[I]; print('  kept', len(P))

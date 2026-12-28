@@ -904,6 +904,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The story that opens from within the next time it is shown (you were walking there already). */
     var stepInto: String? = null
     /** You walked up to them and talk: the chat knows where. Where you found them counts, whatever scene came before. */
+    /** You stroked the animal of [id], and they saw it. */
+    fun strokedPet(id: String) = character(id)?.let { c -> if (app.velthar.game.PetCare.seen(c) !== c) updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == id) app.velthar.game.PetCare.seen(it) else it }) } } ?: Unit
     fun meetHere(id: String, scene: String) { if (scene.isNotBlank()) updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == id) it.copy(scene = scene, sceneAt = System.currentTimeMillis()) else it }) } }
     /** A walk through the town you live in; [at] is "in der Bibliothek", [here] who is there and what they do. */
     fun strollTogether(map: String, town: String, site: String?, at: String?, here: List<Pair<String, String>>) =

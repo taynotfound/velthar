@@ -63,6 +63,9 @@ import javax.microedition.khronos.opengles.GL10
 /** Tests have no graphics chip: they put their own picture here. */
 internal var streetStandIn: (@Composable (Ground, Frame?) -> Unit)? = null
 
+/** Told with the id of the owner when you stroke somebody's animal. */
+internal val LocalStroked = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /**
  * A town in third person: you from behind, the thumb on the left walks (all the way: run), a finger anywhere else looks
  * around, two fingers move the camera closer or away. The same sites, roads and people as on the map.
@@ -105,6 +108,8 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
     var tags by remember { mutableStateOf(emptyList<Tag>()) }
     var talk by remember { mutableStateOf<Figure?>(null) }
     var door by remember { mutableStateOf<Site?>(null) }
+    val stroked = LocalStroked.current; var remark by remember { mutableStateOf<Pair<String, String>?>(null) }; var strokes by remember { mutableIntStateOf(0) }
+    LaunchedEffect(remark) { if (remark != null) { kotlinx.coroutines.delay(5_000); remark = null } }
     var animal by remember { mutableStateOf<Pair<Person, String?>?>(null) }
     val ctx = LocalContext.current
     val able = remember { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion >= 0x30000 }
@@ -167,7 +172,9 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { if (f.character != null) CharacterAvatar(f.character, 26.dp) else Text(f.face.ifBlank { f.name.take(1) }) }
                         Spacer(Modifier.width(5.dp)); Text(f.name + (f.badge?.let { " $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = OnImage, maxLines = 1)
                     }
-                } else if (thanks != null) Surface(Modifier.widthIn(max = 220.dp), shape = RoundedCornerShape(12.dp), color = cs.surface.copy(alpha = 0.94f), contentColor = cs.onSurface) { Text("❤️ $thanks", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge) }
+                } else if (thanks != null) Surface(Modifier.widthIn(max = 220.dp), shape = RoundedCornerShape(12.dp), color = cs.surface.copy(alpha = 0.94f), contentColor = cs.onSurface) { Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) { Text("❤️ $thanks", style = MaterialTheme.typography.labelLarge)
+                    // The owner may stand outside the picture, so the words come along.
+                    remark?.let { (who, words) -> Text(tr("$who: „$words“", "$who: “$words”"), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, color = cs.primary) } } }
                 else if (site != null) Text(site.name + (site.badge?.let { " · $it" } ?: ""), Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelLarge, color = OnImage, maxLines = 1)
             }
         } }
@@ -181,7 +188,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         WalkStick(walker, Modifier.align(Alignment.BottomStart).padding(start = Gap.page, bottom = 28.dp))
         Column(Modifier.align(Alignment.BottomEnd).padding(end = Gap.page, bottom = 32.dp).widthIn(max = 210.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (s != null && !broken) FilledTonalIconButton({ photo = true }, Modifier.size(48.dp)) { Icon(Icons.Default.PhotoCamera, tr("Foto machen", "Take a picture")) }
-            animal?.let { (a, name) -> FilledTonalButton({ walker.stick = Offset.Zero; animal = null; s?.stroke(a) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Pets, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(name?.let { tr("$it streicheln", "Pet $it") } ?: tr("Streicheln", "Pet"), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+            animal?.let { (a, name) -> FilledTonalButton({ walker.stick = Offset.Zero; animal = null; remark = null; s?.stroke(a); s?.ownerOf(a)?.let { o -> o.character?.let { c -> app.velthar.game.PetCare.line(c, strokes++)?.let { remark = o.name to it }; stroked(c.id) } } }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Pets, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(name?.let { tr("$it streicheln", "Pet $it") } ?: tr("Streicheln", "Pet"), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             talk?.let { f -> FilledTonalButton({ walker.stick = Offset.Zero; onFigure(f) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             door?.let { d -> Button({ walker.stick = Offset.Zero; onSite(d) }, Modifier.heightIn(min = 52.dp)) { Icon(if (d.id == RoomTown.EXIT) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
         }

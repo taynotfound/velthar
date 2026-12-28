@@ -214,11 +214,16 @@ data class ChatMessage(
     val quote: String? = null,                 // the words this message answers
     val place: Where? = null,                  // story: where and when this page plays
     val paper: Written? = null,                // story: something written that lies on this page (game/Finds.kt)
+    val echo: Echo? = null,                    // story: an older move of yours that came back on this page (game/Echoes.kt)
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
     fun told(): ChatMessage = if (paper != null) copy(paper = null, text = app.velthar.game.Finds.whole(text, paper)).told() else if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
         (seen ?: "nichts Klares, es ist verwackelt und viel zu dunkel. Erfinde nicht, was darauf sein könnte") + "]").trim())
 }
+
+/** An older move that returned: [at] its place in the story, [did] the move, [back] what came of it. */
+@Serializable
+data class Echo(val at: Int, val did: String, val back: String = "")
 
 /** Something written, found in a story. [kind]: one of app.velthar.game.Finds.Kind. [by]: who wrote it, if it says so. */
 @Serializable

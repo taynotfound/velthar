@@ -114,7 +114,7 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
             if (details && ahead.isNotEmpty()) { Spacer(Modifier.height(14.dp)); Text(tr("Was bei dir ansteht", "What you have ahead"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant); Spacer(Modifier.height(4.dp))
                 ahead.forEach { p -> val d = java.time.LocalDate.ofEpochDay(p.day)
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { DayLeaf(d); Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) { Text(app.velthar.game.Plans.day(p, today).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = cs.primary); Text(p.what, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                        Column(Modifier.weight(1f)) { Text(app.velthar.game.Plans.day(p, today).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = cs.primary); Text(app.velthar.game.Plans.quoted(p, today), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                         if (drop != null) IconButton({ drop(p) }) { Icon(Icons.Default.Close, tr("Vergessen lassen: ${p.what}", "Make them forget: ${p.what}"), Modifier.size(18.dp), tint = cs.onSurfaceVariant) } } } }
             if (details && c.playerFacts.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))

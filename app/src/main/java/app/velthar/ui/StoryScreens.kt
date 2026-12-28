@@ -207,7 +207,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
+                    items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
@@ -386,12 +386,20 @@ internal fun storyPage(told: String): AnnotatedString { val cs = MaterialTheme.c
     }
 }
 
+/** Above a page on which an older move returns: what you did back then. A tap leads there. */
+@Composable
+private fun EchoLine(e: app.velthar.data.Echo, onEcho: ((app.velthar.data.Echo) -> Unit)?) { val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(12.dp)).then(if (onEcho == null) Modifier else Modifier.clickable(onClickLabel = tr("Dort nachlesen", "Read it there")) { onEcho(e) }).heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(androidx.compose.material.icons.Icons.Default.History, null, Modifier.size(22.dp), tint = cs.primary); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) { Text(tr("Das kommt auf dich zurück", "This comes back to you"), style = MaterialTheme.typography.labelLarge, color = cs.primary)
+            Text("„${e.did}“", style = StoryText.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 14.sp, lineHeight = 20.sp), color = cs.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } } }
+
 /**
  * Story mode reads like a book: the narrator writes full-width pages in Literata with a gilded initial,
  * your moves are short italic margin notes, pictures are plates. Turns are separated by a small ornament.
  */
 @Composable
-fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -> Unit)? = null, drill: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
+fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -> Unit)? = null, onEcho: ((app.velthar.data.Echo) -> Unit)? = null, drill: @Composable () -> Unit = {}, onSpeak: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     when {
         m.image != null -> MessageBubble(m)
@@ -402,6 +410,7 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -
         }
         else -> Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
             Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp)
+            m.echo?.let { EchoLine(it, onEcho) }
             PageWith(storyPage(m.text), m.paper, StoryText, cs.onSurface, onPaper = onSpeak, modifier = Modifier.combinedClickable(onLongClick = onHold, onLongClickLabel = tr("Mehr mit dieser Seite", "More with this page"), onClick = onSpeak))
             song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }
             drill()

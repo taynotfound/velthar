@@ -52,8 +52,10 @@ object Plans {
     fun heard(plans: List<Plan>, said: String, today: Long, now: Long = System.currentTimeMillis()): List<Plan> { val t = LocalDate.ofEpochDay(today); val kept = plans.filter { today - it.day <= KEEP }
         val off = sentences(said).filter { OFF.containsMatchIn(it) && !it.endsWith("?") }.mapNotNull { dayIn(it, t) ?: dayIn("am $it", t) }.map { it.toEpochDay() }.toSet()
         val left = kept.filterNot { it.day in off }; val new = read(said, today, now) ?: return left
-        return if (left.any { it.day == new.day && it.what.equals(new.what, true) }) left else (left + new).sortedBy { it.day }.takeLast(MOST) }
+        return if (left.any { it.day == new.day && it.what.equals(new.what, true) }) left else (left.filterNot { it.day == new.day && alike(it.what, new.what) } + new).sortedBy { it.day }.takeLast(MOST) }
 
+    /** The same thing told again, perhaps corrected: half of its words are the same. */
+    private fun alike(a: String, b: String): Boolean { val w = { s: String -> Regex("\\p{L}{4,}").findAll(timeless(s).lowercase()).map { it.value }.toSet() }; val x = w(a); val y = w(b); return x.isNotEmpty() && (x intersect y).size * 2 >= minOf(x.size, y.size) }
     /** To be asked about: over since yesterday or a little longer. */
     fun over(plans: List<Plan>, today: Long) = plans.firstOrNull { !it.asked && today - it.day in 1..KEEP }
     /** To be wished something for: today or tomorrow. */
@@ -64,7 +66,9 @@ object Plans {
             else -> if (n > 0) tr("in $n Tagen", "in $n days") else tr("vor ${-n} Tagen", "${-n} days ago") } }
 
     /** Their words without the "in three days" of back then: a day later it would be wrong. */
-    internal fun timeless(what: String) = (listOf(AFTER, DATE, DATE_EN, COUNT) + WEEKDAY + TOMORROW).fold(what) { t, r -> r.replace(t, "…") }
+    internal fun timeless(what: String, day: String = "…") = (listOf(AFTER, DATE, DATE_EN, COUNT) + WEEKDAY + TOMORROW).fold(what) { t, r -> r.replace(t) { "\u0001" } }.replace("\u0001", day)
+    /** For showing: "Tomorrow I have the talk" would be wrong a day later, so the day is put as it is seen [today]. */
+    fun quoted(p: Plan, today: Long) = timeless(p.what, day(p, today)).replaceFirstChar { it.uppercase() }.let { if (it.length <= 90) it else it.take(90).substringBeforeLast(' ') + " …" }
     private val ASKS = Regex("$I(weißt du noch|wann|vorhab\\p{L}*|vor habe|ansteht|steh\\p{L}* an|plan|pläne|termin\\p{L}*|kalender|remember|when|plans?|coming up)$E", RegexOption.IGNORE_CASE)
     private fun touches(p: Plan, said: String) = ASKS.containsMatchIn(said) || Regex("\\p{L}{5,}").findAll(p.what.lowercase()).any { it.value !in SMALL && said.contains(it.value, true) }
     private val SMALL = setOf("meine", "meiner", "meinem", "meinen", "morgen", "einen", "einem", "einer", "werde", "möchte", "there", "going")
@@ -83,8 +87,15 @@ object Plans {
     fun told(plans: List<Plan>, today: Long): List<Plan> { val over = over(plans, today); val near = near(plans, today).takeIf { over == null }; return plans.map { when { it === over -> it.copy(asked = true, wished = true); it === near -> it.copy(wished = true); else -> it } } }
 
     /** The line of a notification; plain enough for a birthday as well as for a funeral. */
-    fun ping(plans: List<Plan>, today: Long): String? = plans.firstOrNull { !it.asked && today - it.day == 1L }?.let { tr("Ich habe gestern an dich gedacht. Wie war es? „${it.what.take(80)}“", "I thought of you yesterday. How was it? “${it.what.take(80)}”") }
-        ?: plans.firstOrNull { it.day == today }?.let { tr("Heute ist der Tag. Ich denk an dich. „${it.what.take(80)}“", "Today is the day. I'm thinking of you. “${it.what.take(80)}”") }
+    fun ping(plans: List<Plan>, today: Long): String? = plans.firstOrNull { !it.asked && today - it.day == 1L }?.let { tr("Ich habe gestern an dich gedacht. Wie war es? „${quoted(it, today)}“", "I thought of you yesterday. How was it? “${quoted(it, today)}”") }
+        ?: plans.firstOrNull { it.day == today }?.let { tr("Heute ist der Tag. Ich denk an dich. „${quoted(it, today)}“", "Today is the day. I'm thinking of you. “${quoted(it, today)}”") }
+
+    /** One calendar for a round: a day somebody has asked about already is asked about. */
+    fun shared(all: List<List<Plan>>): List<Plan> = all.flatten().groupBy { it.day to it.what.lowercase() }.values.map { same -> same.first().copy(asked = same.any { it.asked }, wished = same.any { it.wished }) }.sortedBy { it.day }
+
+    /** Who may write about it: nobody without words, nobody who doesn't text yet; once one of them asked, the others leave it. */
+    fun callers(all: List<Character>): List<Character> { val asked = all.flatMap { it.plans }.filter { it.asked }.map { it.day to it.what.lowercase() }.toSet()
+        return all.filter { !it.isPlayer && !it.dead && !it.dmLocked && it.kindOf != Kind.PET }.sortedByDescending { it.affection }.map { c -> c.copy(plans = c.plans.filterNot { !it.asked && (it.day to it.what.lowercase()) in asked }) } }
 
     private const val KEEP = 10L; private const val MOST = 12
 }

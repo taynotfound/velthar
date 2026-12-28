@@ -335,7 +335,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (picking) PortraitPickerSheet(vm, vm.canPaint, onPaint = { vm.generatePortrait(c.id) },
                         onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
                     Spacer(Modifier.height(8.dp))
-                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth())
+                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), forget = { vm.forgetFact(c.id, it) })
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { b -> if (b.id == id) { hideChat = false; listState.requestScrollToItem(b.at) } else reread(vm, b, go) }
                     // Their life with the others: who they meet on the map and how that's going.
                     val bonds = c.bonds.filter { b -> vm.character(b.id)?.dead == false }.sortedByDescending { it.score }

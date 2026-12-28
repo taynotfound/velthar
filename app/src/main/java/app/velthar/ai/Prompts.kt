@@ -255,7 +255,7 @@ ${buildingSheet(built)}
 - Rathaus: die Karte zu anderen Orten. Dort ein Dorf oder eine Stadt antippen und hineingehen: Gebäude antippen heißt eintreten, Leute antippen heißt kennenlernen, „Ansprechen“ beginnt eine Szene. Ein Kundschafter findet dort neue Dörfer. Umsehen ist gratis.
 - Laufen: Boden, Haus oder Leute antippen, die Figur geht hin; in fremden Orten auch mit dem Steuerknüppel unten rechts. Dritte Person: Der Knopf mit der gehenden Figur oben rechts führt in 3D durch die Straßen, der Kartenknopf an derselben Stelle zurück. Links laufen, sonst wo wischen dreht die Kamera, zwei Finger zoomen. Auch Häuser sind dann innen 3D: Möbel wie Schrank, Truhe und Bücherregal kann man benutzen, der Rest des Ortes steht unter „Mehr“. Orte im Freien (Markt, See, Wald, Tor …) ebenso, hinaus geht es am Wegweiser. Wie Figuren dort aussehen, folgt ihrer Beschreibung (Haare, Bart, Kleidung, Hut). In Räumen genauso. Draußen gibt es dort Wetter und Jahreszeiten. Händler in Dörfern und Städten: antippen, dann unter „Im Angebot“ für Münzen kaufen, die Sache liegt in der Tasche. Der Palettenknopf dort öffnet die Weltenskins (Realistisch, Erster Prototyp, Anime, Pixel-Art; einmal mit Münzen kaufen). Erlebtes wird von selbst zum Sticker im Album. Sticker: unter Welt → Sticker, im eigenen Haus oder oben in „Bilder & Erinnerungen“ zufällige Sticker-Pakete würfeln (gratis, ohne Internet, 6 bis 30 Stück) und in die Galerie, zu WhatsApp, Telegram oder andere Apps schicken; auf Wunsch geht jeder neue Wurf von selbst dorthin, im Messenger bestätigt man einmal. Szenenbild über einer Story: im Menü (drei Punkte) aus- und einblenden. Bilder von selbst: Einstellungen → KI-Anbieter → Bilder.
 - Stadttor: hinüber nach Velthar, zum Rathaus mit den anderen Dörfern, eine neue Story beginnen.
-- Etwas spielen: im Chat mit einem Begleiter Menü ⋮ → „Etwas spielen“ (auch auf dem Platz und am Lagerfeuer). Werwolf in der Runde (das Einladen kostet einmal eine Nachricht für alle), Mäxchen mit Würfeln in der Taverne (gratis), Zwei Wahrheiten, eine Lüge zu zweit (drei Nachrichten; was stimmt, merkt sich der Begleiter).
+- Etwas spielen: im Chat mit einem Begleiter Menü ⋮ → „Etwas spielen“ (auch auf dem Platz und am Lagerfeuer). Werwolf in der Runde (das Einladen kostet einmal eine Nachricht für alle), Mäxchen mit Würfeln in der Taverne (gratis), Zwei Wahrheiten, eine Lüge zu zweit (drei Nachrichten; was stimmt, merkt sich der Begleiter), „Wer ist es?“ zu zweit (zehn Gesichter, acht Fragen in eigenen Worten; zwei Fragen kosten eine Nachricht).
 - Im Abenteuer zurück: unter der letzten Seite „Zurücknehmen“ (gratis) oder „Neu erzählen“. Eine ältere Seite lang drücken → „Hier anders entscheiden“: ab da zweigt ein eigenes Abenteuer ab, das alte bleibt; alle Wege stehen im Reisetagebuch. Nach dem Ende werden die wichtigsten Entscheidungen dafür angeboten.
 - Proben in Storys: Steht unter einer Möglichkeit ein Würfel, zeigt er Fähigkeit und Chance. „… um Hilfe bitten“ darunter hebt die Chance: +4, wenn der Begleiter sich damit auskennt, +2 unter guten Freunden. Danach braucht er ein paar Züge Pause.
 - Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
@@ -296,13 +296,17 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             "Du musst dem Spieler nicht gefallen: Abneigung, Widerspruch und offene Ablehnung sind erlaubt, wenn sie zu dir und seinem Verhalten passen. " +
             "Aufbau: <thoughts>…</thoughts>" + (if (prefs?.gender == "m" || prefs?.gender == "w" || playerName.isNullOrBlank()) "" else " (Ich-Form; der Spieler heißt darin $playerName, nie \"er\", \"sie\", \"der Kerl\" oder \"die Kleine\")") + ", dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht; passend zum JETZIGEN Stand: nichts, was er schon getan hat – sitzt er im Wasser, steigt er nicht noch einmal hinein –, nichts gegen das, was du gerade gesagt oder getan hast) und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
-    /** The character's own gender, read from what the player wrote about them – so a reply never mixes it up. */
-    fun genderOf(c: Character): String? {
-        val t = (listOf(c.look, c.tagline) + listOf("Aussehen", "Kernkonzept").map { (Templates.companion(c.fromTemplate)?.categories.orEmpty() + c.categories)[it].orEmpty() })
-            .joinToString(" ").lowercase()
-        val f = Regex("\\b(frau|mädchen|dame|königin|prinzessin|hexe|göttin|woman|girl|female|weiblich|lady|queen)\\b").containsMatchIn(t)
-        val m = Regex("\\b(mann|herr|könig|prinz|gott|adult man|old man|young man|boy|male|männlich|lord|king|zwerg|dwarf)\\b").containsMatchIn(t)
-        return when { f && !m -> "weiblich (sie/ihr)"; m && !f -> "männlich (er/ihm)"; else -> null }
+    private val SHE = Regex("(?<!\\p{L})(\\p{L}*frau|mädchen|dame|königin|prinzessin|hexe|weiblich\\p{L}*|woman|girl|1girl|female|lady|queen|princess|witch|\\p{L}{3,}(erin|ärin|örin)|\\p{L}*(göttin|fürstin|gräfin|kapitänin|ärztin|dämonin|bardin|wirtin|diebin|piratin|spionin|mönchin|magd|elfin|zwergin|füchsin|wölfin))(?!\\p{L})")
+    // "man" alone is a German word for anybody.
+    private val HE = Regex("(?<!\\p{L})(mann|herr|könig|prinz|gott|männlich\\p{L}*|nobleman|(an?|the|adult|old|young|tall|huge|strong|sturdy|slim|handsome|aged|ancient|very old|tiny|small|bearded) man|\\p{L}*zauberer|wizard|boy|1boy|male|lord|king|prince)(?!\\p{L})")
+    /**
+     * The character's own gender, so a reply never mixes it up. What the player wrote about them counts first, then the words the portrait was
+     * painted from; a text that speaks of both says nothing.
+     */
+    fun genderOf(c: Character): String? { val t = Templates.companion(c.fromTemplate)
+        for (words in listOf(c.look, c.categories["Aussehen"], c.tagline, t?.look, t?.categories?.get("Aussehen"), c.categories["Kernkonzept"], t?.categories?.get("Kernkonzept"))) { val w = words.orEmpty().lowercase()
+            val f = SHE.containsMatchIn(w); val m = HE.containsMatchIn(w); if (f != m) return if (f) "weiblich (sie/ihr)" else "männlich (er/ihm)" }
+        return null
     }
 
     /**

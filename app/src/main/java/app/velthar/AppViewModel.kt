@@ -1978,6 +1978,10 @@ ${Prompts.contentRules(profile.filters)}
             updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId && app.velthar.ai.Facts.isNew(fact, it.playerFacts)) it.copy(playerFacts = (it.playerFacts + thinks(it, fact)!!).takeLast(40)) else it }) }
         } }
 
+    /** You want them to forget this about you; whoever heard it from them forgets it too. */
+    fun forgetFact(charId: String, fact: String) { val who = character(charId)?.name?.callName() ?: return; sfx(Sfx.PAGE)
+        updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(playerFacts = c.playerFacts.filterNot { it.equals(fact, true) }) else c.copy(bonds = c.bonds.map { b -> if (b.id == charId) b.copy(heard = b.heard.filterNot { it.contains(fact, true) }) else b }) }) } }
+
     fun clearChat(charId: String) { chatFor(charId).messages.mapNotNull { it.photo }.forEach(::forgetPhoto); saveChat(PrivateChat(charId)) }
 
     /**
@@ -2911,6 +2915,33 @@ ${Prompts.contentRules(profile.filters)}
     private fun truthsPaid(g: TruthGame) { val t = app.velthar.game.Truths; val won = t.won(g); val coins = if (profile.truthsDay == today()) 0 else if (won) t.WINNER else t.COINS
         updateProfile { p -> keepTold(gainXp(p, if (won) 10 else 6), g).let { q -> q.copy(coins = q.coins + coins, truthsWon = q.truthsWon + if (won) 1 else 0, truthsDay = today(), characters = q.characters.map { c -> if (c.id != g.who) c else c.copy(affection = (c.affection + 3).coerceAtMost(100)) }) } }
         celebrate("🤥", (if (won) tr("Du liest ${g.name} wie ein Buch!", "You read ${g.name} like a book!") else if (g.mine == g.theirs) tr("Unentschieden. Ihr kennt euch jetzt besser.", "A draw. You know each other better now.") else tr("${g.name} hat dich durchschaut.", "${g.name} saw right through you.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
+
+    // ---------------------------------------------------------------- Who is it? (game/Guess.kt)
+    val guess: GuessGame? get() = profile.guess
+    val guessBusy: Boolean get() = isWaiting("guess")
+    /** Somebody on the table: one of yours, or anyone from the gallery or passing through. */
+    fun face(id: String): Character? = character(id) ?: Templates.companion(id)?.toCharacter() ?: app.velthar.data.Guests.of(id)?.t?.toCharacter()
+    fun startGuess(id: String, seed: Long = System.currentTimeMillis()) { val c = character(id) ?: return; sfx(Sfx.DICE); val mine = profile.characters.filter { !it.isPlayer && !it.dead && it.kindOf != Kind.PET }
+        val had = mine.mapNotNull { it.fromTemplate }.toSet(); val more = (Templates.available(profile.unlocks).filter { it.kind != Kind.PET } + app.velthar.data.Guests.ALL.map { it.t }).filter { it.id !in had }
+        val names = mine.map { shortName(it) }.toMutableSet(); val fresh = more.shuffled(kotlin.random.Random(seed)).filter { names.add(it.name.callName()) }
+        updateProfile { it.copy(guess = app.velthar.game.Guess.start(id, shortName(c), mine.map { m -> m.id }, fresh.map { t -> t.id }, seed)) } }
+    fun askGuess(text: String) { val gu = app.velthar.game.Guess; val g = guess ?: return; val c = character(g.who) ?: return; val secret = face(g.secret) ?: return; val q = text.trim().take(gu.LONG); if (guessBusy || g.over || q.isBlank() || gu.left(g) <= 0) return
+        val costs = gu.costs(g); if (costs && !canSpend()) { spendMessage(); return }; sfx(Sfx.SEND)
+        aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "guess") {
+            val names = g.board.mapNotNull { face(it) }.filter { it.name != c.name }.flatMap { listOf(it.name, it.name.callName()) }.distinct()
+            // What they know about you is none of this game's business.
+            val sys = gu.system(Prompts.compactSheet(c.copy(playerFacts = emptyList()), profile), gu.nameless(Prompts.compactSheet(secret.copy(playerFacts = emptyList(), affection = 0), profile), secret.name), Prompts.genderOf(secret), Prompts.contentRules(profile.filters), Prompts.LANG, g.asked)
+            val t = truthsRaw(sys, gu.clean(q))?.let { gu.read(it, q, names) }
+            if (guess?.seed != g.seed) return@aiLaunch
+            if (t == null) { error = truthsLost; return@aiLaunch }
+            if (costs && t.counts) spendMessage(); updateProfile { p -> p.copy(guess = p.guess?.let { gu.answered(it, t) }) }; sfx(Sfx.RECEIVE); if (data.settings.autoRead && t.says.isNotBlank()) speak(c, t.says, auto = true) } }
+    fun flipGuess(id: String) { sfx(Sfx.PAGE); updateProfile { p -> p.copy(guess = p.guess?.let { app.velthar.game.Guess.flip(it, id) }) } }
+    fun nameGuess(id: String) { val gu = app.velthar.game.Guess; val was = guess ?: return; val g = gu.name(was, id); if (g == was || guessBusy) return
+        if (!g.over) { sfx(Sfx.COOLER); updateProfile { it.copy(guess = g) }; return }
+        val coins = if (profile.guessDay == today()) 0 else if (g.won) gu.WINNER else gu.COINS; val told = gu.memory(g, face(g.secret)?.name.orEmpty())
+        updateProfile { p -> gainXp(p, if (g.won) 10 else 5).let { q -> q.copy(guess = g, coins = q.coins + coins, guessWon = q.guessWon + if (g.won) 1 else 0, guessDay = today(), characters = q.characters.map { c -> if (c.id != g.who) c else c.copy(affection = (c.affection + 2).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
+        celebrate("🔎", (if (g.won) tr("Richtig geraten!", "You got it!") else tr("${g.name} behält das letzte Wort.", "${g.name} has the last word.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (g.won) Sfx.LEVEL_UP else Sfx.COOLER, big = g.won) }
+    fun quitGuess() { cancelFor("guess"); updateProfile { it.copy(guess = null) } }
 
     // ---------------------------------------------------------------- books lent to companions (game/Reading.kt)
     /** The file of a book is being read in. */

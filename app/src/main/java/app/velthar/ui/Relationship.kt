@@ -4,6 +4,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,7 +32,7 @@ private fun stageIndex(affection: Int) = STAGES.indexOfLast { affection >= it.fr
 
 /** The relationship at a glance: stage, a five-step arc, milestones and what the character knows about you. */
 @Composable
-fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true) {
+fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, forget: ((String) -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val idx = stageIndex(c.affection)
     val stage = STAGES[idx]
@@ -107,7 +109,12 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
             if (details && c.playerFacts.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Text(tr("Weiß über dich", "Knows about you"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
-                c.playerFacts.takeLast(6).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                var all by remember(c.id) { mutableStateOf(false) }; var sure by remember(c.id) { mutableStateOf<String?>(null) }
+                (if (all) c.playerFacts else c.playerFacts.takeLast(6)).asReversed().forEach { f -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("• $f", Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
+                    if (forget != null) IconButton({ sure = f }) { Icon(Icons.Default.Close, tr("Vergessen lassen: $f", "Make them forget: $f"), Modifier.size(18.dp), tint = cs.onSurfaceVariant) } } }
+                if (c.playerFacts.size > 6) TextButton({ all = !all }) { Text(if (all) tr("Weniger", "Less") else tr("Alle ${c.playerFacts.size} zeigen", "Show all ${c.playerFacts.size}")) }
+                sure?.let { f -> SureDialog(tr("Vergessen lassen?", "Make them forget?"), tr("${c.name.callName()} weiß dann nicht mehr: „$f“", "${c.name.callName()} will no longer know: “$f”"), tr("Vergessen", "Forget"), { sure = null }) { forget?.invoke(f) } }
             }
         }
     }

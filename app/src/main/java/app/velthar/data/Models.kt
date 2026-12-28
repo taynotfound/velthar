@@ -391,6 +391,14 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
     val said: List<String> = emptyList(), val lie: Int = 0, val line: String = "", val told: List<String> = emptyList(), val mine: Int = 0, val theirs: Int = 0, val seed: Long = 0,
 )
 
+// ---- Who is it? (game/Guess.kt)
+/** A question and what they answered; [a] is one of the words below, [says] how they put it. */
+@Serializable data class GuessTurn(val q: String = "", val a: String = UNSURE, val says: String = "") { val counts get() = a != NONE
+    companion object { const val YES = "ja"; const val NO = "nein"; const val PARTLY = "teils"; const val UNSURE = "weissnicht"; const val NONE = "keinefrage" } }
+/** [board]: ids of companions or templates, [secret] one of them; [down]: turned over by you, [missed]: named and wrong. */
+@Serializable data class GuessGame(val who: String = "", val name: String = "", val seed: Long = 0, val board: List<String> = emptyList(), val secret: String = "",
+    val down: List<String> = emptyList(), val asked: List<GuessTurn> = emptyList(), val missed: List<String> = emptyList(), val over: Boolean = false, val won: Boolean = false)
+
 /** A book lent to [who]: [length] characters, read in [days] from [since] on; [told] once they have said that they are through. */
 @Serializable
 data class Lent(val id: String = newId(), val who: String = "", val title: String = "", val author: String = "", val length: Int = 0, val since: Long = 0, val days: Int = 7, val told: Boolean = false)
@@ -489,6 +497,7 @@ data class Profile(
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)
     val truths: TruthGame? = null, val truthsWon: Int = 0, val truthsDay: Long = 0,   // two truths and a lie (game/Truths.kt)
+    val guess: GuessGame? = null, val guessWon: Int = 0, val guessDay: Long = 0,   // who is it? (game/Guess.kt)
     val wolfPlayed: Int = 0, val wolfWon: Int = 0, val wolfDay: Long = 0,   // rounds, victories, and the day coins were last given for one
     val practice: Practice? = null,          // the spell somebody is teaching you right now
     val lesson: Lesson? = null,              // the live lesson running in a companion's chat (game/Lessons.kt)

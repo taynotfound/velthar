@@ -1,0 +1,42 @@
+package app.velthar.game
+
+import app.velthar.data.*
+
+/**
+ * Somebody you know. Whoever mattered to you in an adventure that is over can cross your way once more in a later one of
+ * the same world: with a life since, a memory of you and a reason to be there. Everybody returns only once.
+ */
+object Returns {
+    private const val FIRST = 4; private const val LAST = 8      // moves of the player: settled in, but not yet at the climax
+    /** [name] of the finished adventure [from]; [scene] is what they last had to do with you. */
+    class Guest(val from: Story, val name: String, val about: String, val bond: String, val scene: String)
+
+    private val GONE = Regex("(?<!\\p{L})(tot|tote[rsn]?|gestorben|stirbt|starb|verstorben|leiche|begraben|dead|died|dies|killed|corpse|buried)(?!\\p{L})|†", RegexOption.IGNORE_CASE)
+    private val CALLED = Regex("^(der|die|das|ein|eine|einer|the|an?)\\s", RegexOption.IGNORE_CASE)
+    private fun tale(s: Story) = s.learn.isBlank() && s.tags.none { it.startsWith(Travel.tag("")) || it == GROUP_TAG }
+    private fun sentences(t: String) = t.replace(Regex("[*_#]"), "").replace(Regex("\\s+"), " ").split(Regex("(?<=[.!?…][“\"«]?)\\s+"))
+    private fun lives(s: Story, name: String) = listOf(s.state.npcs[name].orEmpty(), s.state.relations.entries.firstOrNull { it.key.equals(name, true) }?.value.orEmpty()).none(GONE::containsMatchIn) &&
+        (s.messages.takeLast(8).filter { it.role == "assistant" }.map { it.text } + s.ending?.text.orEmpty()).flatMap(::sentences).none { Met.named(it, name) && GONE.containsMatchIn(it) }
+
+    /** Who turns up on the next page of [s]; null = nobody this time. */
+    fun due(s: Story, p: Profile): Guest? {
+        if (!tale(s) || s.ending != null || s.state.act >= 3 || s.messages.any { it.known != null }) return null
+        if (s.messages.count { it.role == "user" && !it.text.startsWith("(") } !in FIRST..LAST || Echoes.due(s) != null) return null
+        val back = p.stories.flatMap { t -> t.messages.mapNotNull { it.known } }.map { it.story to it.name }.toSet()
+        val here = s.state.npcs.keys + s.companionIds.mapNotNull { id -> p.characters.firstOrNull { it.id == id }?.name }; val pages = s.messages.joinToString("\n") { it.text } + s.hook + s.summary
+        // The adventure that ended last comes first; in it, whoever you had most to do with.
+        return Paths.lived(p.stories).filter { it.id != s.id && it.ending != null && it.worldId == s.worldId && tale(it) && Paths.root(it) != Paths.root(s) }.sortedByDescending { it.ending!!.time }.firstNotNullOfOrNull { o ->
+            val friends = Met.kept(o, p).keys
+            Met.people(o, p).map { it.first }.filter { n -> !CALLED.containsMatchIn(n) && n !in friends && (o.id to n) !in back && here.none { h -> h.callName().equals(n.callName(), true) } && !Met.named(pages, n) && lives(o, n) }
+                .map { n -> val bond = o.state.relations.entries.firstOrNull { it.key.equals(n, true) }?.value.orEmpty(); Triple(n, bond, (if (bond.isBlank()) 0 else 3) + o.messages.count { it.role == "assistant" && Met.named(it.text, n) }.coerceAtMost(6)) }
+                .filter { it.third >= 2 }.maxByOrNull { it.third }?.let { (n, bond, _) -> Guest(o, n, Met.about(o, n), bond, Met.scenes(o, n, 2).takeLast(700)) } }
+    }
+
+    fun note(g: Guest?): String = if (g == null) "" else " | ALTE BEKANNTSCHAFT: Im früheren, abgeschlossenen Abenteuer »${g.from.title}« hatte der Spieler mit ${g.name} zu tun (${g.about.ifBlank { "Nebenfigur" }}${if (g.bond.isBlank()) "" else "; Verhältnis: ${g.bond}"}). Zuletzt: »${g.scene.replace('\n', ' ')}«" +
+        (g.from.ending?.text?.takeIf { it.isNotBlank() }?.let { " So ging es damals aus: »${it.replace('\n', ' ').take(400)}«" } ?: "") +
+        " Lass ${g.name} in DIESER Szene auftauchen, als Teil der Antwort auf seinen Zug: mit einem eigenen Grund, hier zu sein, und mit etwas, das sich seither verändert hat. ${g.name} erkennt den Spieler und lässt EIN bestimmtes Detail von damals fallen, ohne die alte Geschichte nachzuerzählen, und kann ihm jetzt helfen, schaden oder etwas verraten. " +
+        "Der laufende Konflikt bleibt der Konflikt; niemand muss mitkommen. Trag ${g.name} in \"npcs\" ein. Ist die Person an diesem Ort ganz unmöglich, kommt stattdessen eine Nachricht oder ein Gegenstand von ihr, mit Namen."
+
+    /** What the page keeps, if they really came. */
+    fun of(g: Guest?, page: String): Acquaintance? = g?.takeIf { Met.named(page, it.name) }?.let { Acquaintance(it.from.id, it.name, it.from.title) }
+}

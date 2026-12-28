@@ -136,7 +136,9 @@ internal class Street(val town: Ground) {
                 var o: Offset; var look: Float
                 if (s.open && s.site.look != Look.GATE) { val a = 0.5f + i * 2.4f; val r = if (s.site.look == Look.STALLS) 3f else if (s.site.look == Look.FOUNTAIN) 4.4f else 6.9f; o = Offset(s.x + sin(a) * r, s.z + cos(a) * r); look = a + PI.toFloat() * (if (i % 3 == 0) 0f else 1f) }
                 else { val c = cos(s.yaw); val n = sin(s.yaw); val u = (if (i % 2 == 0) 1 else -1) * (0.9f + i / 2 * 1.5f); val v = (i % 3) * 0.8f; o = Offset(s.front.x + c * u + n * v, s.front.y - n * u + c * v); look = s.yaw + (if (i % 2 == 0) -0.9f else 0.9f) }
-                repeat(6) { o = town.push(o, 0.45f); taken.firstOrNull { StreetTown.dist(it, o) < 1f }?.let { t -> val d = o - t; val l = d.getDistance(); o = if (l < 0.05f) o + Offset(1f, 0.4f) else t + d * (1.1f / l) } }; taken += o
+                repeat(6) { o = town.push(o, 0.45f); taken.firstOrNull { StreetTown.dist(it, o) < 1f }?.let { t -> val d = o - t; val l = d.getDistance(); o = if (l < 0.05f) o + Offset(1f, 0.4f) else t + d * (1.1f / l) }
+                    // Whoever has just arrived gets room to look around: nobody stands at their shoulder.
+                    begin?.let { b -> val d = o - b; val l = d.getDistance(); if (l < 2.6f) o = b + (if (l < 0.05f) Offset(2.7f, 0f) else d * (2.7f / l)) } }; taken += o
                 val was = old[f.id]
                 if (was != null && StreetTown.dist(Offset(was.x, was.z), o) < 3f) person(f.id, was.x, was.z, look, f).also { it.phase = was.phase; it.yaw = was.yaw } else person(f.id, o.x, o.y, look, f)
             }

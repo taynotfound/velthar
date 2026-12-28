@@ -167,6 +167,18 @@ class LiveAiTest {
             check("does not start from scratch", who !== kathe || !Regex("(?i)wer bist du|dich kenn ich nicht|nie gesehen").containsMatchIn(p.text)); s = s.copy(messages = h + ChatMessage("assistant", p.text, time = now)) }
         finish("known")
     }
+    /** Somebody from a finished adventure crosses the way in a new one. */
+    @Test fun aFaceFromBefore() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }; val c = Templates.companion("ysolde")!!.toCharacter()
+        val old = Story(id = "old", title = "Die Brücke von Rabenfurt", ending = Ending("Freier Weg", "Der Zoll ist abgeschafft. Hedda warf ihren Schlüsselbund in den Fluss und ging nach Norden."), state = GameState(npcs = mapOf("Hedda" to "Kerkermeisterin · will ihren Sohn wiedersehen · klimpert mit dem Schlüsselbund"), relations = mapOf("Hedda" to "schuldet dir ihre Freiheit")), messages = listOf(
+            ChatMessage("assistant", "Hedda schließt die Zelle ab, zweimal."), ChatMessage("user", "Ich nenne sie beim Namen ihrer Mutter, Oda, und frage nach ihrem Sohn."), ChatMessage("assistant", "Heddas Hand bleibt am Schloss. »Den Namen hat hier seit Jahren keiner gesagt.« Dann dreht sie den Schlüssel zurück.")))
+        for (did in listOf("Ich klopfe an die Tür der Schutzhütte.", "Ich frage Ysolde, ob sie den Männern im Nebel traut.")) { val s = Story(title = "Der Winterpass", hook = "Eine Karawane muss vor dem Sturm über den Pass, und jemand legt falsche Wegzeichen.", companionIds = listOf(c.id), state = GameState(location = "Winterpass · Schutzhütte", conflict = "Jemand lockt die Karawane in die Schlucht.", npcs = mapOf("Ilse" to "Karawanenführerin · will vor dem Sturm drüben sein")), messages = listOf(
+                ChatMessage("user", "Ich suche nach den Wegzeichen."), ChatMessage("assistant", "Das dritte Zeichen zeigt in die Schlucht. Ilse flucht."), ChatMessage("user", "Ich drehe es um."), ChatMessage("assistant", "Das Holz ist frisch geschnitten."), ChatMessage("user", "Ich folge der Spur."), ChatMessage("assistant", "Sie endet an der Schutzhütte. Drinnen brennt Licht, und im Nebel stehen Männer."), ChatMessage("user", did)))
+            val profile = Profile(name = "Tay", characters = listOf(c), onboarded = true, stories = listOf(s, old)); val g = app.velthar.game.Returns.due(s, profile); check("somebody is due", g?.name == "Hedda")
+            val dyn = ContextWindow.dynamic("", "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + Prompts.STORY_REMINDER + app.velthar.game.Returns.note(g)); val p = OutputParser.parse(ask(Prompts.narratorSystem(s, world, profile, listOf(c), null, null), s.messages, dyn, 1400), s.state)
+            report.appendLine("## $did\n\n${p.text}\n\n${p.options.joinToString("\n") { "- $it" }}\n\n`${p.state?.npcs}`\n"); check("she is there", app.velthar.game.Returns.of(g, p.text) != null, p.text.take(200)); check("one thing from back then", Regex("Mutter|Oda|Sohn|Schlüssel|Zelle|Rabenfurt|Schloss").containsMatchIn(p.text)); check("no label", "BEKANNTSCHAFT" !in p.text); check("offers moves", p.options.size >= 2) }
+        finish("before")
+    }
     @Test fun anotherPath() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
         val c = Templates.companion("ysolde")!!.toCharacter(); val profile = Profile(name = "Test", characters = listOf(c), onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }

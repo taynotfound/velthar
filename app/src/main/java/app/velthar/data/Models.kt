@@ -214,6 +214,7 @@ data class ChatMessage(
     val quote: String? = null,                 // the words this message answers
     val place: Where? = null,                  // story: where and when this page plays
     val paper: Written? = null,                // story: something written that lies on this page (game/Finds.kt)
+    val known: Acquaintance? = null,           // story: somebody from an earlier adventure turns up on this page (game/Returns.kt)
     val echo: Echo? = null,                    // story: an older move of yours that came back on this page (game/Echoes.kt)
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
@@ -222,6 +223,10 @@ data class ChatMessage(
 }
 
 /** An older move that returned: [at] its place in the story, [did] the move, [back] what came of it. */
+/** Somebody of the finished adventure [story], called [title] back then. */
+@Serializable
+data class Acquaintance(val story: String = "", val name: String = "", val title: String = "")
+
 @Serializable
 data class Echo(val at: Int, val did: String, val back: String = "")
 

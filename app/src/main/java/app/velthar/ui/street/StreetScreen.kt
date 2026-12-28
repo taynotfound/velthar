@@ -80,7 +80,7 @@ internal fun StreetScreen(
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { Street(StreetTown(sites, roads, world, walls)) }.also { s -> s.climate = Climate.of(world, System.currentTimeMillis());
             if (was != null && was.town.world == world) { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time }
-            else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
+            else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.begin = at; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
         }
     }
     ThirdPerson(street, sites, figures, walker, modifier, skin, null, sound, place, onSite, onFigure, world = world)

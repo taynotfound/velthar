@@ -276,7 +276,8 @@ void main() {
   if (uInside < 0.5 && uAnim.z < 0.5 && (m < 20 || m == 24) && !window && m != 10 && m != 11 && m != 18) {   // the season lies on everything
     if (uSky.w > 0.0 && (m == 9 || m == 5)) { float l = dot(c, vec3(0.3, 0.59, 0.11)), k = noise(vPos.xz * 0.16 + 3.0), warm = smoothstep(0.9, 1.7, vCol.g / max(vCol.b, 0.02)); vec3 leaf = mix(vec3(2.3, 0.62, 0.16), vec3(1.95, 1.12, 0.20), smoothstep(0.35, 0.65, k)); c = mix(c, l * (m == 9 ? leaf : vec3(1.35, 1.08, 0.42)), uSky.w * (m == 9 ? 0.92 * warm : 0.45)); }
     if (uSky.y > 0.0) c *= 1.0 - 0.22 * uSky.y * smoothstep(-0.2, 0.6, n.y);
-    float some = noise(vPos.xz * 1.1) * 0.6 + noise(vPos.xz * 3.7) * 0.4, lie = uSky.x * smoothstep(0.50, 0.66, n.y + (some - 0.5) * 0.5 * smoothstep(0.5, 0.75, n.y)); if (m == 6) lie *= 0.10 + 0.90 * smoothstep(0.44, 0.78, noise(vPos.xz * 0.45 + 9.0) * 0.72 + noise(vPos.xz * 1.9 + 2.0) * 0.30 + (0.42 - A.a) * 0.45);   // trodden away where people walk
+    float some = noise(vPos.xz * 1.1) * 0.6 + noise(vPos.xz * 3.7) * 0.4, lie = uSky.x * smoothstep(0.50, 0.66, n.y + (some - 0.5) * (m == 6 ? 0.5 : 0.24) * smoothstep(0.5, 0.75, n.y)); if (m == 6) lie *= 0.10 + 0.90 * smoothstep(0.44, 0.78, noise(vPos.xz * 0.45 + 9.0) * 0.72 + noise(vPos.xz * 1.9 + 2.0) * 0.30 + (0.42 - A.a) * 0.45);   // trodden away where people walk
+    if (m != 6 && !drawn) c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * 1.25, smoothstep(0.0, 0.5, lie));   // where it lies thin, no bright tiles shine through
     if (drawn) lie = smoothstep(0.45, 0.55, lie) * uSky.x;
     if (lie > 0.0) { c = mix(c, vec3(0.74, 0.79, 0.88) * (0.95 + 0.1 * some), lie); g = normalize(mix(g, n, lie * 0.75)); rough = mix(rough, 0.75, lie); metal *= 1.0 - lie; mirror *= 1.0 - lie; open = mix(open, 1.0, lie * 0.6); } }
   // ---- the light
@@ -291,6 +292,7 @@ void main() {
       float hatch = smoothstep(0.30, 0.20, abs(fract((vLoc.x * 0.8 + vLoc.z * 0.5 + vLoc.y) * 62.0 + noise(vLoc.xy * 20.0) * 0.8) - 0.5)); on *= 1.0 - 0.55 * hatch * fine * smoothstep(0.26, 0.12, edge) * step(vUv.x, 15.5);
     }
     vec3 cool = mix(uBounce, uAmbient, pixel ? 0.65 + 0.35 * floor(g.y * 1.5 + 0.5) / 1.5 : 0.75); light = uSunCol * on * 0.72 + cool * low * mix(pixel ? vec3(0.92, 0.94, 1.16) : vec3(0.98, 0.94, 1.12), vec3(1.0), on) * 1.2; if (anime) light = mix(light, vec3(dot(light, vec3(0.3, 0.59, 0.11))), on * 0.45); if (anime) light += uSunCol * 0.22 * smoothstep(0.72, 0.78, 1.0 - nv) * (m >= 20 ? 1.0 : 0.0) * (0.35 + 0.65 * on); ndl = on; }
+  if (m >= 20 && !drawn) { light += uNight * uAmbient * 0.7; spec += uNight * vec3(0.20, 0.30, 0.62) * pow(1.0 - nv, 2.2) * smoothstep(-0.1, 0.7, g.y) * open; }   // at night the sky draws an edge around people, or they drown in the dark
   float vk = rough * 0.5 + 0.02; vec3 hv = normalize(uSunDir + v); float nh = max(dot(g, hv), 0.0); float dd = nh * nh * (a2 - 1.0) + 1.0; float fr = pow(1.0 - max(dot(hv, v), 0.0), 5.0);
   if (uPass < 0.5) spec += uSunCol * sh * ndl * min(a2 / (dd * dd), 60.0) * 0.25 / ((nv * (1.0 - vk) + vk) * (ndl * (1.0 - vk) + vk)) * (f0 + (1.0 - f0) * fr);
   for (int i = 0; i < 10; i++) { vec3 l = uLampPos[i].xyz - vPos; float d2 = dot(l, l); float r = uLampPos[i].w; if (d2 < r * r) { float k = 1.0 - d2 / (r * r); l *= inversesqrt(d2); vec3 e = uLampCol[i] * k * k / (1.0 + d2 * 0.09); float nl = max(dot(g, l), 0.0); if (drawn) { nl = 0.35 + 0.65 * smoothstep(0.2, 0.27, nl); if (pixel) e = uLampCol[i] * floor(k * k / (1.0 + d2 * 0.09) * 7.0 + 0.5 + by * 0.3) / 7.0; } light += e * (0.3 + 0.7 * nl) * mix(open, 1.0, 0.5);

@@ -32,7 +32,7 @@ internal fun AsideSheet(vm: AppViewModel, s: Story, first: String, onFilm: (Asid
 
 @Composable
 internal fun AsideTalk(vm: AppViewModel, s: Story, first: String, modifier: Modifier = Modifier, onFilm: (Aside) -> Unit = {}) {
-    val mates = Asides.mates(s, vm.profile); var who by remember { mutableStateOf(first.ifEmpty { s.asides.lastOrNull { it.lines.isEmpty() }?.who.orEmpty() }) }
+    val mates = Asides.mates(s, vm.profile); var who by remember { mutableStateOf(first.ifEmpty { s.asides.lastOrNull { it.lines.isEmpty() && !it.eyes }?.who.orEmpty() }) }
     val talkers = Eavesdrop.talkers(s, vm.profile); val listen = talkers.size >= 2 && s.learn.isBlank()
     @Composable fun Whom() { if (mates.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
         mates.forEach { m -> FilterChip(who != EARS && m.id == (mates.firstOrNull { it.id == who } ?: mates.first()).id, { who = m.id }, { Text(shortName(m)) }, leadingIcon = { CharacterAvatar(m, 24.dp) }, modifier = Modifier.heightIn(min = 48.dp)) }

@@ -32,7 +32,7 @@ internal fun VentureBar(vm: AppViewModel, c: Character, chat: PrivateChat, calm:
     else if (Venture.calls(chat.messages)) { title = tr("Zusammen aufbrechen", "Set out together"); line = tr("Macht ein Abenteuer daraus · 1 Nachricht", "Turn it into an adventure · 1 message"); tap = { vm.startVenture(c.id) } }
     else { val dream = Dreams.running(vm.profile, c.id)
         if (dream != null) Way(Icons.Default.Bedtime, dream.title, tr("Der Traum wartet auf dich", "The dream is waiting for you")) { play(dream.id) }
-        else if (Dreams.may(c, vm.profile) && Dreams.calls(chat.messages)) Way(Icons.Default.Bedtime, tr("In ${shortName(c)}s Traum gehen", "Step into ${shortName(c)}'s dream").replace("ss Traum", "s’ Traum"), tr("Kurz und seltsam · 1 Nachricht", "Short and strange · 1 message")) { vm.startDream(c.id)?.let(play) }
+        else if (Dreams.may(c, vm.profile) && Dreams.calls(chat.messages)) Way(Icons.Default.Bedtime, app.velthar.game.Eyes.whose(shortName(c)).let { tr("In $it Traum gehen", "Step into $it dream") }, tr("Kurz und seltsam · 1 Nachricht", "Short and strange · 1 message")) { vm.startDream(c.id)?.let(play) }
         return }
     Way(Icons.Default.Explore, title, line, tap)
 }

@@ -13,7 +13,7 @@ object Returns {
 
     private val GONE = Regex("(?<!\\p{L})(tot|tote[rsn]?|gestorben|stirbt|starb|verstorben|leiche|begraben|dead|died|dies|killed|corpse|buried)(?!\\p{L})|†", RegexOption.IGNORE_CASE)
     private val CALLED = Regex("^(der|die|das|ein|eine|einer|the|an?)\\s", RegexOption.IGNORE_CASE)
-    private fun tale(s: Story) = s.learn.isBlank() && s.tags.none { it.startsWith(Travel.tag("")) || it == GROUP_TAG }
+    private fun tale(s: Story) = s.learn.isBlank() && !Dreams.isDream(s) && s.tags.none { it.startsWith(Travel.tag("")) || it == GROUP_TAG }
     private fun sentences(t: String) = t.replace(Regex("[*_#]"), "").replace(Regex("\\s+"), " ").split(Regex("(?<=[.!?…][“\"«]?)\\s+"))
     private fun lives(s: Story, name: String) = listOf(s.state.npcs[name].orEmpty(), s.state.relations.entries.firstOrNull { it.key.equals(name, true) }?.value.orEmpty()).none(GONE::containsMatchIn) &&
         (s.messages.takeLast(8).filter { it.role == "assistant" }.map { it.text } + s.ending?.text.orEmpty()).flatMap(::sentences).none { Met.named(it, name) && GONE.containsMatchIn(it) }

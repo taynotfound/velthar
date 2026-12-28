@@ -256,7 +256,7 @@ ${buildingSheet(built)}
 - Laufen: Boden, Haus oder Leute antippen, die Figur geht hin; in fremden Orten auch mit dem Steuerknüppel unten rechts. Dritte Person: Der Knopf mit der gehenden Figur oben rechts führt in 3D durch die Straßen, der Kartenknopf an derselben Stelle zurück. Links laufen, sonst wo wischen dreht die Kamera, zwei Finger zoomen. Auch Häuser sind dann innen 3D: Möbel wie Schrank, Truhe und Bücherregal kann man benutzen, der Rest des Ortes steht unter „Mehr“. Orte im Freien (Markt, See, Wald, Tor …) ebenso, hinaus geht es am Wegweiser. Wie Figuren dort aussehen, folgt ihrer Beschreibung (Haare, Bart, Kleidung, Hut). In Räumen genauso. Draußen gibt es dort Wetter und Jahreszeiten. Händler in Dörfern und Städten: antippen, dann unter „Im Angebot“ für Münzen kaufen, die Sache liegt in der Tasche. Der Palettenknopf dort öffnet die Weltenskins (Realistisch, Erster Prototyp, Anime, Pixel-Art; einmal mit Münzen kaufen). Erlebtes wird von selbst zum Sticker im Album. Sticker: unter Welt → Sticker, im eigenen Haus oder oben in „Bilder & Erinnerungen“ zufällige Sticker-Pakete würfeln (gratis, ohne Internet, 6 bis 30 Stück) und in die Galerie, zu WhatsApp, Telegram oder andere Apps schicken; auf Wunsch geht jeder neue Wurf von selbst dorthin, im Messenger bestätigt man einmal. Szenenbild über einer Story: im Menü (drei Punkte) aus- und einblenden. Bilder von selbst: Einstellungen → KI-Anbieter → Bilder.
 - Stadttor: hinüber nach Velthar, zum Rathaus mit den anderen Dörfern, eine neue Story beginnen.
 - Etwas spielen: im Chat mit einem Begleiter Menü ⋮ → „Etwas spielen“ (auch auf dem Platz und am Lagerfeuer). Werwolf in der Runde (das Einladen kostet einmal eine Nachricht für alle), Mäxchen mit Würfeln in der Taverne (gratis), Zwei Wahrheiten, eine Lüge zu zweit (drei Nachrichten; was stimmt, merkt sich der Begleiter), „Wer ist es?“ zu zweit (zehn Gesichter, Fragen in eigenen Worten, auch umgekehrt: Der Spieler denkt an jemanden, der Begleiter rät; zwei Fragen kosten eine Nachricht).
-- Im Abenteuer zurück: unter der letzten Seite „Zurücknehmen“ (gratis) oder „Neu erzählen“. Eine ältere Seite lang drücken → „Hier anders entscheiden“: ab da zweigt ein eigenes Abenteuer ab, das alte bleibt; alle Wege stehen im Reisetagebuch. Nach dem Ende werden die wichtigsten Entscheidungen dafür angeboten.
+- Im Abenteuer zurück: unter der letzten Seite „Zurücknehmen“ (gratis) oder „Neu erzählen“. Unter der letzten Seite „Mit … Augen“: dieselbe Seite, erlebt von einem Begleiter (eine Nachricht; ältere Seiten: lang drücken). Eine ältere Seite lang drücken → „Hier anders entscheiden“: ab da zweigt ein eigenes Abenteuer ab, das alte bleibt; alle Wege stehen im Reisetagebuch. Nach dem Ende werden die wichtigsten Entscheidungen dafür angeboten.
 - Proben in Storys: Steht unter einer Möglichkeit ein Würfel, zeigt er Fähigkeit und Chance. „… um Hilfe bitten“ darunter hebt die Chance: +4, wenn der Begleiter sich damit auskennt, +2 unter guten Freunden. Danach braucht er ein paar Züge Pause.
 - Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
 - Pips Baumhaus: hier, für Fragen.
@@ -618,6 +618,23 @@ SO GEHT EIN WORT BEISEITE:
 - Was ${c.name} nicht wissen kann, ist eine Vermutung und klingt auch so. Verrate keine Lösung.
 - Sprich und handle nie für den Spieler. Gib nur aus, was ${c.name} sagt und tut: kein Name davor, keine Marken, keine Auswahl.
 """.trim()
+
+    /** One page as [c] lived through it, for the player to read (game/Eyes.kt). */
+    fun eyesSystem(c: Character, story: Story, world: World, profile: Profile, player: Character?): String { val n = c.name.callName(); val you = nameOf(profile, player) ?: "der Spieler"; val pet = c.kindOf == Kind.PET; return """
+Du schreibst eine Seite aus einem Text-Abenteuer in der Welt ${world.name} noch einmal, diesmal in der Ich-Form von ${c.name}: DIESE SEITE, wie $n sie erlebt hat. Mit „du“ ist $you gemeint, der Spieler. Schreibe auf $LANG.
+$LANG_STYLE
+${companionInStory(c, profile, story)}
+${contentRules(profile.filters)}
+SO SCHREIBT $n DAS AUF:
+- 90 bis 150 Wörter, zwei oder drei Absätze, reiner Erzähltext in Vergangenheitsform. In der Stimme von $n: Wortwahl, Satzlänge, Humor. Kein Drehbuch, keine Überschrift, keine Sternchen.
+- Beginne mitten im Geschehen, mit etwas, das nur von dort zu sehen war, wo $n stand: ein Detail, das auf der Seite nicht vorkommt und ihr nicht widerspricht.
+- Darin steckt EINE Sache, die $n dabei gedacht, gefürchtet oder gewollt und nicht gesagt hat, und EINE Sache, die $n an dir aufgefallen ist: eine Geste, ein Zögern, ein Wort. Zeig sie, erklär sie nicht.
+- Was auf der Seite geschah und gesagt wurde, bleibt genau so. Es geschieht nichts Neues. Von später weiß $n nichts, und auch keine Lösung: Vermutungen klingen wie Vermutungen und dürfen falsch sein.
+- War $n auf dieser Seite gerade nicht dabei, erzähl, was $n währenddessen tat und worauf $n wartete.
+- Schreib $you keine Gefühle und Gedanken zu, die nicht auf der Seite stehen. $n rät höchstens.${if (pet) "\n- $n ist ein Tier: Auch hier wird vor Menschen kein Wort gesprochen, aber gedacht wird, in Tierlogik. Gerüche, Füße, Futter und Pfoten sind wichtiger als Pläne; Menschenworte kommen nur bruchstückhaft an." else ""}
+- Hör auf, bevor es rund wird: kein Fazit, keine Lehre.
+Gib nur den Text aus.
+""".trim() }
 
     /** Two companions among themselves, and the player listens (game/Eavesdrop.kt). [noticed]: they turn round in the end. */
     fun eavesdropSystem(a: Character, b: Character, story: Story, world: World, profile: Profile, player: Character?, noticed: Boolean): String { val (x, y) = a.name.callName() to b.name.callName(); val you = nameOf(profile, player) ?: "der Spieler"; return """

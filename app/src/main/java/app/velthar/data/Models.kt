@@ -367,7 +367,7 @@ data class Branch(val root: String = "", val story: String = "", val at: Int = 0
 /** Whispered with companion [who] when the story was [at] messages long: what you said, and what they said back. */
 @Serializable
 data class Aside(val who: String = "", val name: String = "", val asked: String = "", val told: String = "", val at: Int = 0, val time: Long = System.currentTimeMillis(),
-    val lines: List<TalkLine> = emptyList(), val noticed: Boolean = false)   // not whispered to you but overheard (game/Eavesdrop.kt): who said what, and whether they saw you
+    val lines: List<TalkLine> = emptyList(), val noticed: Boolean = false, val eyes: Boolean = false)   // eyes: a page seen by them (game/Eyes.kt). lines: not whispered to you but overheard (game/Eavesdrop.kt): who said what, and whether they saw you
 
 /** The last turn of a story and how things stood before it. */
 @Serializable

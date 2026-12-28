@@ -112,7 +112,7 @@ internal fun TalkFilm(vm: AppViewModel, c: Character, m: ChatMessage, room: Pair
 /** Where the two stood while you listened. */
 @Composable
 internal fun heardSet(s: Story, a: Aside): Pair<Room, String>? { val ctx = LocalContext.current; val able = remember { near3d(ctx) }
-    return if (!able || a.lines.isEmpty()) null else remember(a, s.worldId) { walkAs(roomFor(heardAt(s, a).place, s.worldId), s.worldId) } }
+    return if (!able || a.lines.isEmpty() && !a.eyes) null else remember(a, s.worldId) { walkAs(roomFor(heardAt(s, a).place, s.worldId), s.worldId) } }
 private fun heardAt(s: Story, a: Aside) = s.messages.getOrNull(a.at - 1)?.place?.takeIf { it.place.isNotBlank() } ?: Where(s.state.location, s.state.time, s.state.weather)
 /** What you overheard as a film. You are not in the picture: you are the one who looks. */
 @Composable
@@ -124,6 +124,16 @@ internal fun HeardFilm(vm: AppViewModel, s: Story, a: Aside, room: Pair<Room, St
     val figures = remember(a) { listOf(Figure("me", shortName(two[0]), "", Figure.Kind.ME, character = two[0])) + two.drop(1).map { Figure(it.id, shortName(it), NEAR, Figure.Kind.COMPANION, character = it) } }
     val reel = remember(a) { Reel(Film.of(lines, two.map { it.name }, 2.8f, { does[it] }).let { if (a.noticed) Film.caught(it) else it }, two.mapIndexed { i, c -> c.name to if (i == 0) "me" else c.id }.toMap()).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
     Stage(vm, reel, lines, a.told, figures, room, Math.floorMod(at.place.hashCode(), 10_000), at.place, nightFor(at.time), weatherFor(at.weather), tr("Belauscht", "Overheard") to a.name, at.place, null, close, close)
+}
+/** A page through the eyes of somebody who was there (game/Eyes.kt): you see yourself, and their voice tells it. They are not in the picture; the camera is where they stood. */
+@Composable
+internal fun EyesFilm(vm: AppViewModel, s: Story, a: Aside, room: Pair<Room, String>, close: () -> Unit) {
+    BackHandler(onBack = close); val at = heardAt(s, a); val c = vm.character(a.who); val mine = vm.myName; val page = s.messages.getOrNull(a.at - 1)?.text.orEmpty()
+    val figures = remember(a) { sceneFigures(s.state, vm.playerCharacter, mine, s.companionIds.filter { it != a.who }.mapNotNull(vm::character).filter { app.velthar.game.Met.named(page, it.name.callName()) }, page, emptyMap(), most = 4).map { it.copy(place = NEAR, says = null, talks = null) } }
+    val lines = remember(a) { val role = RadioPlay.Role(c?.name ?: a.name, c?.let(app.velthar.ai.NaturalVoice::voiceFor), who = c); app.velthar.game.Eyes.sentences(a.told).map { RadioPlay.Line(it, role, a.told) } }
+    val reel = remember(a) { val ids = figures.associate { (if (it.kind == Figure.Kind.ME) mine else it.character?.name ?: it.id.removePrefix("npc:")) to it.id }
+        Reel(Film.of(lines, ids.keys.toList(), 3f) { if (app.velthar.game.Eyes.ofYou(it.text)) mine else null }, ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    Stage(vm, reel, lines, a.told, figures, room, Math.floorMod(at.place.hashCode(), 10_000), at.place, nightFor(at.time), weatherFor(at.weather), app.velthar.game.Eyes.title(a.name) to at.place, listOf(at.time, at.weather).filter { it.isNotBlank() }.joinToString(" · "), null, close, close, dream = app.velthar.game.Dreams.isDream(s))
 }
 /** Where a meeting played: null when the two of you only wrote to each other. */
 internal fun talkPlace(c: Character, m: ChatMessage): Pair<Room, String>? = (m.place?.place?.ifBlank { null }?.let(::roomFor) ?: m.place?.let { meetingPlace(c) })?.let { walkAs(it, app.velthar.game.Life.mapOf(c).id) }

@@ -2689,6 +2689,21 @@ ${Prompts.contentRules(profile.filters)}
             if (data.settings.autoRead && !handsFree && data.settings.voiceEngine != "online") listen(linesOf(heard))
         } finally { if (!there) giveBack(1) } }
     }
+    /** Page [i] once more, seen by [charId]. One message; it comes back if nothing came of it. */
+    fun seeThrough(storyId: String, i: Int, charId: String) {
+        val e = app.velthar.game.Eyes; val s = story(storyId) ?: return; val key = e.key(storyId); val c = e.witnesses(s, profile).firstOrNull { it.id == charId } ?: return
+        if (!e.may(s, profile, i) || e.seen(s, i, charId) != null || isWaiting(key) || !spendMessage()) return
+        val page = s.messages[i]
+        aiLaunch(tr("${shortName(c)} denkt zurück …", "${shortName(c)} thinks back …"), key = key, paid = 1) { var there = false; try {
+            val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); var told = ""
+            for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN, story = true).complete(Prompts.eyesSystem(c, s, world, profile, playerCharacter), listOf(ChatMessage("user", tr("Wie hast du das erlebt?", "How was that for you?"))), "low", 1000, e.scene(s, i))), c, app.velthar.game.Eyes.LONGEST); if (!outOfCharacter(told)) break; told = "" }
+            noteProvider(); val cur = story(storyId) ?: return@aiLaunch; val at = cur.messages.indexOfFirst { it.time == page.time && it.text == page.text }
+            if (told.isBlank()) { error = tr("Der Blick verschwamm. Versuch es noch einmal.", "The view blurred. Try again."); return@aiLaunch }
+            if (at < 0) return@aiLaunch   // the page was taken back meanwhile
+            there = true; saveStory(app.velthar.game.Asides.added(cur, e.aside(c, at, told))); notifyReply(e.title(shortName(c)), told, storyId = storyId); sfx(Sfx.RECEIVE)
+            if (data.settings.autoRead && !handsFree) speak(c, told, auto = true)
+        } finally { if (!there) giveBack(1) } }
+    }
     /** What was overheard, each in their own voice. */
     fun linesOf(a: Aside) = a.lines.mapNotNull { l -> val c = character(l.who) ?: return@mapNotNull null; Voice.spokenPart(l.text).takeIf { t -> t.any(Char::isLetterOrDigit) }?.let { app.velthar.ai.RadioPlay.Line(it, app.velthar.ai.RadioPlay.Role(c.name, NaturalVoice.voiceFor(c), who = c), a.told) } }
     /** What was searched for last, and the found place a chat or an adventure should open at. */

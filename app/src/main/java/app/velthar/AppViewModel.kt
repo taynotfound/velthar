@@ -2152,7 +2152,8 @@ ${Prompts.contentRules(profile.filters)}
         }.orEmpty()
         val seed = "Spontane Runde: Der Spieler hat gerade privat mit ${a.name} geredet, dabei fiel der Name ${b.name}, und jetzt ist ${b.name} dazugekommen. " +
             "${b.name} weiß nur, was ${a.name} erzählt oder was sie gerade mitbekommt. Zuletzt im Gespräch: $context"
-        val g = existing?.copy(summary = seed) ?: GroupChat(title = "${shortName(a)} & ${shortName(b)}", memberIds = members, summary = seed, auto = true)
+        // What was told in earlier rounds stays; only the reason why they sit together is a new one.
+        val g = existing?.copy(summary = (existing.summary.substringBefore("Spontane Runde:").trim() + " " + seed).trim()) ?: GroupChat(title = "${shortName(a)} & ${shortName(b)}", memberIds = members, summary = seed, auto = true)
         saveGroup(g)
         if (existing == null) sendToGroup(g.id, tr("*holt ${shortName(b)} dazu*", "*brings ${shortName(b)} in*"))
         return g.id
@@ -2189,8 +2190,8 @@ ${Prompts.contentRules(profile.filters)}
                 val recall = if (listening || isSafety(text)) "" else recallNote(history, g.summarizedCount, text, members.first().name, header = "FRÜHER IN DIESER RUNDE")
                 // What the player has ahead is asked about by one of them, not by everybody in turn.
                 val due = if (listening || isSafety(text)) "" else app.velthar.game.Plans.note(app.velthar.game.Plans.shared(members.filter { it.kindOf != Kind.PET }.map { it.plans }), today(), text)
-                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + app.velthar.game.Fireside.note(history) + due + recall + (if (isSafety(text)) "" else app.velthar.game.Rhythm.round(history, playerName?.callName()?.takeIf { profile.prefs.gender !in setOf("m", "w") }))).ifBlank { null }), transcript, maxTokens)
-                val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name)
+                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + app.velthar.game.Fireside.note(history) + (if (isSafety(text)) "" else app.velthar.game.Fireside.pause(g.messages)) + due + recall + (if (isSafety(text)) "" else app.velthar.game.Rhythm.round(history, playerName?.callName()?.takeIf { profile.prefs.gender !in setOf("m", "w") }))).ifBlank { null }), transcript, maxTokens)
+                val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name, playerName)
                 noteProvider()
                 val now = System.currentTimeMillis()
                 val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", l.text, speaker = l.speaker, time = now + i) }
@@ -2200,7 +2201,10 @@ ${Prompts.contentRules(profile.filters)}
                 val all = cur.messages + replies
                 saveGroup(cur.copy(messages = all))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.callName()}: ${it.text}") }
-                if (data.settings.autoRead && !handsFree) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
+                if (data.settings.autoRead && !handsFree) replies.firstOrNull()?.let { m ->
+                    // Everybody who spoke is heard, one after the other; only a voice from the internet reads just the first.
+                    if (replies.size > 1 && data.settings.voiceEngine != "online") linesOf(replies, m) { x -> members.firstOrNull { it.name == x.speaker } }.takeIf { it.isNotEmpty() }?.let(::listen)
+                    else speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
                 if (!listening && !isSafety(text)) noteFactAtFire(groupId, members.filter { it.kindOf != Kind.PET }.map { it.id }, text)
                 sfx(Sfx.RECEIVE)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount, { group(groupId)?.messages.orEmpty() }) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }

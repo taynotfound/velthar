@@ -42,6 +42,10 @@ object Fireside {
             else -> "Der Spieler hat es noch nicht gelöst. Meint seine Nachricht mit anderen Worten dasselbe wie die Lösung, gilt sie als richtig: feiert ihn. Ist sie ein anderer Versuch, ist er falsch: gebt einen kleinen Hinweis. Gibt er auf, sagt ihm die Lösung." }
         return " | RÄTSELRUNDE: Das Rätsel lautet genau so: \"${r.ask}\" Die Lösung ist: ${r.answer}. Verratet sie nie von selbst. $now" }
 
+    /** The fire was cold for hours: it is another evening, and nobody goes on in the middle of a sentence. */
+    fun pause(before: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val last = before.lastOrNull { it.role != "image" }?.time ?: return ""; val gap = now - last; if (gap < 4 * 3_600_000L) return ""
+        return " | ZEIT: Seit dem letzten Wort am Feuer sind ${Life.duration(gap)} vergangen, jetzt ist ${Life.daypart(now)}. Alle waren inzwischen weg und sitzen wieder zusammen; eine Figur darf in einem Halbsatz zeigen, was sie seitdem getan hat. Das Gespräch von damals ist vorbei: Knüpft nur daran an, wenn der Spieler es tut oder etwas offen blieb. Kein Vorwurf wegen der Pause." }
+
     /** A few of them, others every evening, and none that was played round this fire lately. */
     fun offered(g: GroupChat, day: Long, n: Int = 5): List<Round> { val said = g.messages.filter { it.role == "user" }.takeLast(12).map { it.text }.toSet(); val left = ROUNDS.filter { it.say !in said }; if (left.isEmpty()) return emptyList()
         val from = ((day * 3 + g.id.hashCode()) % left.size + left.size).toInt() % left.size; return (0 until minOf(n, left.size)).map { left[(from + it) % left.size] } }

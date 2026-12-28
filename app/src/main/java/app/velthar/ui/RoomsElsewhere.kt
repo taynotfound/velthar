@@ -25,6 +25,7 @@ internal fun Scene.elsewhere(room: Room, world: String): Boolean {
         world == "winzig" && room != Room.SHOP -> walkAs(room, world).let { if (it?.first == Room.GARDEN) giantsGarden() else giantsKitchen() }
         world == "sternfahrt" && room == Room.GARDEN -> gardenRing()
         world == "sternfahrt" && room.indoors && room !in setOf(Room.STARSHIP, Room.CORRIDOR, Room.CAVE, Room.DUNGEON) -> { aboard = true; return false }
+        (world == "neonia" || world == "halvern") && room.indoors -> { city = true; return false }
         else -> return false
     }
     return true
@@ -44,6 +45,12 @@ internal fun Scene.hull() { val wall = listOf(Color(0xFFDDD6C2), Color(0xFFB4C8B
     for ((y, r, c) in listOf(Triple(u * 0.75f, u * 0.13f, Color(0xFFB98A3A)), Triple(u * 1.03f, u * 0.08f, Color(0xFF8E9BAE)))) { rect(0f, y - r, w, r * 2, c); line(0f, y - r * 0.4f, w, y - r * 0.4f, r * 0.35f, li(c, 0.35f)); for (i in 0..4) round(w * (0.1f + i * 0.2f), y - r * 1.4f, u * 0.14f, r * 2.8f, u * 0.03f, sh(c, 0.3f)) }
     // The floor: plates running towards you.
     val floor = Color(0xFF737D8C); rect(0f, fl, w, h - fl, floor); for (i in -8..8) line(w / 2 + i * w * 0.1f, fl, w / 2 + i * w * 0.2f, h, u * 0.03f, sh(floor, 0.35f)); for (k in 1..3) { val y = fl + (h - fl) * k * k / 10f; line(0f, y, w, y, u * 0.03f, sh(floor, 0.35f)) }; rect(0f, fl, w, u * 0.09f, sh(floor, 0.45f)) }
+/** The houses across the street, their windows lit when it gets dark. */
+internal fun Scene.skyline(l: Float, y: Float, ww: Float, wh: Float) { val rnd = Random(seed + l.toInt()); val far = lerp(Color(0xFF9AA6B8), Color(0xFF1A2238), t); val near = lerp(Color(0xFF8A6A60), Color(0xFF10162A), t)
+    for ((k, c) in listOf(far, near).withIndex()) { var x = l - ww * 0.1f; while (x < l + ww) { val bw = ww * (0.2f + rnd.nextFloat() * 0.14f); val top = y + wh * (if (k == 0) 0.08f + rnd.nextFloat() * 0.3f else 0.42f + rnd.nextFloat() * 0.24f); val tone = lerp(c, Color.White, rnd.nextFloat() * 0.12f); d.drawRect(tone, Offset(x, top), Size(bw + 1f, y + wh - top))
+        val cols = 3; val cw = bw / (cols * 2 + 1); var r = top + cw * 1.2f; while (r < y + wh) { for (i in 0 until cols) { val on = rnd.nextFloat() < 0.25f + t * 0.35f; d.drawRect(if (on && t > 0.35f) listOf(Color(0xFFFFD27A), Color(0xFFFFE9B8), Color(0xFF8FE3F0))[rnd.nextInt(3)] else lerp(tone, if (t > 0.5f) Color.Black else Color.White, 0.22f), Offset(x + cw * (1 + i * 2), r), Size(cw, cw * 1.3f)) }; r += cw * 2.5f }
+        x += bw + (if (k == 1) ww * 0.05f else 0f) } } }
+internal fun Scene.pendants(x: Float, y: Float, r: Float) { for (i in -1..1) { val px = x + i * r * 0.9f; val c = DYES[Math.floorMod(seed + i, DYES.size)]; line(px, 0f, px, y - u * 0.2f, u * 0.035f, Color(0xFF3A3A42)); poly(c, px - u * 0.1f, y - u * 0.24f, px + u * 0.1f, y - u * 0.24f, px + u * 0.36f, y + u * 0.1f, px - u * 0.36f, y + u * 0.1f); d.drawOval(Color(0xFFFFEBC0), Offset(px - u * 0.2f, y + u * 0.02f), Size(u * 0.4f, u * 0.18f)); light(px, y + u * 0.2f, u * 2.4f) } }
 /** A round window with a steel rim, and behind it nothing but stars. */
 internal fun Scene.porthole(x: Float, y: Float, r: Float) { val rim = Color(0xFF8D9AB2); dot(x, y, r * 1.24f, sh(rim, 0.3f)); dot(x, y, r * 1.18f, rim); d.drawCircle(Color(0xFF060A16), r, Offset(x, y)); val rnd = Random(seed + x.toInt())
     repeat(22) { val a = rnd.nextFloat() * 6.283f; val q = r * 0.92f * kotlin.math.sqrt(rnd.nextFloat()); d.drawCircle(if (it % 7 == 0) Color(0xFFFFD9A8) else Color.White.copy(alpha = 0.5f + 0.5f * rnd.nextFloat()), u * (0.015f + rnd.nextFloat() * 0.03f), Offset(x + cos(a) * q, y + sin(a) * q)) }

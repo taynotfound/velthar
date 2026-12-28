@@ -375,9 +375,11 @@ object Told {
 /** Group replies: <say who="Pim">…</say> blocks → (speaker, text); a reply without tags is spoken by [fallback]. */
 object GroupParser {
     data class Line(val speaker: String, val text: String)
+    private val PLAYER = Regex("(?:der |die |the )?(?:spieler(?:in)?|player|du|you|user|ich|me)", RegexOption.IGNORE_CASE)
     data class Result(val lines: List<Line>, val bond: Map<String, Int>)
 
-    fun parse(raw: String, names: List<String>, fallback: String): Result {
+    /** [player]: nobody else speaks for them, whatever the model wrote. */
+    fun parse(raw: String, names: List<String>, fallback: String, player: String? = null): Result {
         val bond = mutableMapOf<String, Int>()
         Regex("<bond>(.*?)</bond>", RegexOption.DOT_MATCHES_ALL).find(raw)?.groupValues?.get(1)?.let { body ->
             runCatching { Json.parseToJsonElement(body.trim()).jsonObject }.getOrNull()
@@ -390,7 +392,7 @@ object GroupParser {
                 val who = m.groupValues[1].trim()
                 val name = names.firstOrNull { it.equals(who, true) } ?: names.firstOrNull { it.callName().equals(who.callName(), true) } ?: who
                 val said = OutputParser.tidy(m.groupValues[2].replace(Regex("<[^>]+>"), "").trim())
-                if (said.isBlank()) null else Line(name, said)
+                if (said.isBlank() || name !in names && (PLAYER.matches(who) || player != null && who.callName().equals(player.callName(), true))) null else Line(name, said)
             }.toList()
         // One figure in a row of tiny blocks is still one person talking: one bubble.
         if (lines.isNotEmpty()) return Result(lines.fold(mutableListOf()) { l, x -> if (l.lastOrNull()?.speaker == x.speaker) l[l.lastIndex] = Line(x.speaker, l.last().text + " " + x.text) else l += x; l }, bond)

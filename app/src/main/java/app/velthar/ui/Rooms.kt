@@ -124,7 +124,7 @@ private val STRAW = Color(0xFFD4B25E)
 private val SOOT = Color(0xFF241812)
 private val RAVEN = Color(0xFF23232B)
 private val SPINES = listOf(0xFF8E3B34, 0xFF2F5D7C, 0xFF4F7A4E, 0xFFB98A3A, 0xFF6B4A7A, 0xFF3F3A36).map { Color(it) }
-private val DYES = listOf(0xFFB5483C, 0xFF3E6F9E, 0xFF5B8C5A, 0xFFC89B3C, 0xFF7A5490).map { Color(it) }
+internal val DYES = listOf(0xFFB5483C, 0xFF3E6F9E, 0xFF5B8C5A, 0xFFC89B3C, 0xFF7A5490).map { Color(it) }
 
 /**
  * Paints one room. [t]: how dark it is outside, 0 day … 1 night · [clock]: seconds, for what flickers ·
@@ -136,6 +136,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
     val u = h / 8.5f                // one unit of furniture: a little more than a tenth of the picture's height
     var fl = h * 0.7f               // where the wall meets the floor; outdoors the horizon
     var aboard = false              // plates, pipes and stars instead of timber and meadows (RoomsElsewhere.kt)
+    var city = false                // houses across the street, lamps on cables
     var dim = 0.5f                  // indoors the night only dims, lamps are lit; outdoors it falls fully
 
     fun c(color: Color, k: Float = dim) = lerp(color, Color(color.red * 0.34f, color.green * 0.38f, color.blue * 0.54f, color.alpha), (t * k).coerceAtMost(1f))
@@ -243,7 +244,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
 
     /** A wheel of candles under the ceiling. */
     fun chandelier(x: Float, y: Float, r: Float = u * 1.3f) {
-        if (aboard) return tubeLight(x, r)
+        if (aboard) return tubeLight(x, r); if (city) return pendants(x, y, r)
         line(x, 0f, x, y - u * 0.5f, u * 0.05f, IRON); line(x, y - u * 0.5f, x - r, y, u * 0.035f, IRON); line(x, y - u * 0.5f, x + r, y, u * 0.035f, IRON)
         d.drawOval(c(IRON), Offset(x - r, y - r * 0.14f), Size(r * 2, r * 0.3f), style = Stroke(u * 0.1f))
         for (i in 0..4) candle(x - r + i * r / 2f, y + (if (i in 1..3) u * 0.12f else 0f))
@@ -277,7 +278,7 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
             d.drawRect(Brush.verticalGradient(listOf(sky, lerp(sky, Color(0xFFF7E3BE), 0.5f * (1f - t))), y - arch, y + wh), Offset(l, y - arch), Size(ww, wh + arch))
             if (t < 0.5f) for (i in 0..1) d.drawOval(Color.White.copy(alpha = 0.6f * (1f - t * 2f)), Offset(l + ww * (0.1f + i * 0.4f) + sin(clock * 0.05f + i) * ww * 0.14f, y + wh * (0.1f + i * 0.17f)), Size(ww * 0.52f, wh * 0.13f))
             else { d.drawCircle(Color(0xFFF2EFDF), ww * 0.13f, Offset(l + ww * 0.7f, y + wh * 0.12f)); stars(l, y - arch * 0.4f, ww, wh * 0.8f, 9) }
-            d.drawOval(lerp(lerp(land.far, sky, 0.4f), Color(0xFF101626), t * 0.7f), Offset(l - ww * 0.3f, y + wh * 0.68f), Size(ww * 1.1f, wh * 0.8f)); d.drawOval(lerp(land.leaf, Color(0xFF0C1220), t * 0.8f), Offset(l + ww * 0.3f, y + wh * 0.78f), Size(ww * 1.1f, wh * 0.7f))
+            if (city) skyline(l, y, ww, wh) else { d.drawOval(lerp(lerp(land.far, sky, 0.4f), Color(0xFF101626), t * 0.7f), Offset(l - ww * 0.3f, y + wh * 0.68f), Size(ww * 1.1f, wh * 0.8f)); d.drawOval(lerp(land.leaf, Color(0xFF0C1220), t * 0.8f), Offset(l + ww * 0.3f, y + wh * 0.78f), Size(ww * 1.1f, wh * 0.7f)) }
         }
         line(x, y - arch * 0.56f, x, y + wh, u * 0.07f, TIMBER); line(l, y + wh * 0.36f, l + ww, y + wh * 0.36f, u * 0.06f, TIMBER)
         for (i in 1..3) if (i != 2) line(l + ww * i / 4f, y - arch * 0.42f, l + ww * i / 4f, y + wh, u * 0.022f, IRON)

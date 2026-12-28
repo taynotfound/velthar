@@ -114,6 +114,22 @@ class LiveAiTest {
     }
 
     /** What if: the narrator tells another path from an old page and does not slip back into the first one. */
+    /** An ordinary long evening: does she keep the thread, or does she turn in circles? */
+    @Test fun longTalk() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        var me = Templates.companion("ysolde")!!.toCharacter().copy(affection = 35); val profile = Profile(name = "Tay", onboarded = true, characters = listOf(me)); val h = mutableListOf<ChatMessage>(); val said = mutableListOf<String>()
+        for (u in listOf("Hey. Bin wieder da.", "War anstrengend heute.", "Meine Chefin hat mich vor allen angemeckert.", "Wegen einem Fehler, den ich gar nicht gemacht hab.", "Nein, hab nichts gesagt.", "Weiß nicht. Vielleicht hatte ich Angst.", "Hm.", "Erzähl lieber was von dir.", "Haha, echt?", "Und dann?", "Ich fahr am Samstag zu meiner Schwester Lena. Die hat Geburtstag.",
+            "Sie wird 30. Ich hab noch kein Geschenk.", "Sie mag Pflanzen.", "Gute Idee.", "Was machst du eigentlich, wenn du nicht schlafen kannst?", "Darf ich da mal mit?", "*setzt sich näher ans Feuer*", "Ist dir eigentlich auch kalt?", "ok", "Magst du mich eigentlich?", "Du weichst aus.", "Was mach ich morgen wegen der Chefin?", "Das trau ich mich.", "Weißt du noch, was ich am Samstag vorhabe?", "Gute Nacht.")) { h += ChatMessage("user", u)
+            val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: ${me.affection} (-100..100)" + Prompts.recentOpenings(h) + Prompts.chatReminder(me.name, "Tay", profile.prefs) + Prompts.factHint(u) + app.velthar.game.Finds.chatNote(me, u, h.dropLast(1)) + Prompts.selfReminder(me) + app.velthar.game.Rhythm.note(h, u))
+            val p = OutputParser.parse(ask(Prompts.companionSystem(me, profile, null), h.takeLast(24), dyn)); h += ChatMessage("assistant", p.text, speaker = me.name); said += p.text; me = me.copy(affection = me.affection + p.affectionDelta, playerFacts = me.playerFacts + p.facts)
+            report.appendLine("### 🧑 $u\n\n${p.text}\n\n${p.facts.joinToString().ifBlank { "" }.let { if (it.isBlank()) "" else "facts: $it\n" }}") }
+        val words = said.map { it.split(Regex("\\s+")).size }; val ends = said.count { it.trimEnd('*', ' ', '“', '"').endsWith("?") }; val starts = said.count { it.startsWith("*") }
+        fun grams(t: String) = Regex("\\p{L}+").findAll(t.lowercase()).map { it.value }.toList().windowed(3).map { it.joinToString(" ") }.toSet()
+        val again = said.flatMap { grams(it) }.groupingBy { it }.eachCount().filter { it.value >= 4 }; val things = Regex("\\p{Lu}\\p{L}{3,}").let { r -> said.flatMap { t -> r.findAll(t).map { it.value }.toSet() }.groupingBy { it }.eachCount().filter { it.value >= 8 } }
+        report.appendLine("words=$words\nends with a question: $ends/${said.size}\nstarts with a gesture: $starts/${said.size}\nagain and again: $again\nthings: $things\naffection ${me.affection}\nfacts ${me.playerFacts}\n")
+        check("remembers the sister", "Lena" in said[23] || "Schwester" in said[23], said[23].take(120)); check("keeps what matters", me.playerFacts.any { "Lena" in it || "Schwester" in it }, "${me.playerFacts}"); check("not always a question", ends <= said.size * 0.7, "$ends"); check("not always a gesture first", starts <= said.size * 0.75, "$starts"); check("no phrase worn out", again.all { it.value <= 5 }, "$again"); check("length follows the talk", words.toSet().size > 10 && words.max() < 160, "$words"); check("in role", said.none(::outOfCharacter)); check("no raw tags", said.none { rawTag.containsMatchIn(it) })
+        finish("talk")
+    }
     @Test fun anotherPath() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
         val c = Templates.companion("ysolde")!!.toCharacter(); val profile = Profile(name = "Test", characters = listOf(c), onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }

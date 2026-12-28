@@ -51,7 +51,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val GOOD = Color(0xFF7FC59A); private val HARD = Color(0xFFE08A7B)
+/** Readable on night as well as on paper. */
+private val GOOD @Composable get() = if (isDarkScheme()) Color(0xFF7FC59A) else Color(0xFF2B6E47); private val HARD @Composable get() = if (isDarkScheme()) Color(0xFFE08A7B) else Color(0xFFA83A2A)
 
 /** The player's life book: what they noted, added up by the month, told by the companion who keeps it. */
 @Composable
@@ -222,7 +223,7 @@ private fun Money(m: LifeMonth) = BookPanel {
 @Composable
 private fun PeopleMap(m: LifeMonth, today: Long) {
     val cs = MaterialTheme.colorScheme; val people = m.friends.take(8); val end = minOf(today, m.month.atEndOfMonth().toEpochDay()); val most = people.maxOf { it.minutes }.coerceAtLeast(1)
-    fun color(e: Int) = if (e > 0) GOOD else if (e < 0) HARD else cs.outline
+    val good = GOOD; val hard = HARD; fun color(e: Int) = if (e > 0) good else if (e < 0) hard else cs.outline
     BookPanel {
         BoxWithConstraints(Modifier.fillMaxWidth().height(290.dp)) {
             val w = maxWidth; val h = maxHeight

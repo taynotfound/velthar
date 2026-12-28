@@ -13,6 +13,13 @@ object Unguessed {
     /** "Der Mann – Tay – lügt": the guess stands right beside the name it is about. */
     private fun beside(name: String) = Regex("(?<!\\p{L})(?:[Dd](?:er|en|em)|[Dd]iese[rmn]|[Tt]h(?:e|is)) (?:\\p{Ll}+ )?(?:Mann|Kerl|Junge|Jungen|Bursche|Burschen|Typ|Herr|Herrn|man|guy|boy|fellow|lad)(\\s*[–—,-]) ?" + Regex.escape(name) + "(?:\\s*[–—,-](?!\\p{L})|(?=[.!?…]))")
 
+    private val HIS = Regex("(?<!(?<!\\p{L})[Ee]in\\p{L}{0,2} )(?<!\\p{L})(?:sein(?:e[rnms]?)?(?= (?:\\p{Ll}+ )?\\p{Lu})|his(?= \\p{Ll}))")
+    /** A line kept about the player: "Tay fährt zu seiner Schwester" becomes "Tay fährt zu Tays Schwester". Only where the name itself leads and nobody else has come up. */
+    fun fact(x: String, name: String?, gender: String): String { if (name.isNullOrBlank() || gender == "m" || gender == "w" || !Regex("^" + Regex.escape(name) + " ").containsMatchIn(x)) return x
+        val m = HIS.find(x) ?: return x; val his = if (m.value == "his") "$name's" else if (name.last().lowercaseChar() in "sxzß") "$name’" else name + "s"
+        // "Tay mag Lena und ihren Hund, sein Fell": by then it is somebody else's.
+        return if (',' in x.take(m.range.first)) x else x.replaceRange(m.range, his) }
+
     /** [others]: everybody else who could be a "he" here (pets, companions, people of the town). */
     fun thoughts(t: String?, name: String?, gender: String, others: Collection<String> = emptyList()): String? {
         if (t == null || name.isNullOrBlank() || gender == "m" || gender == "w") return t

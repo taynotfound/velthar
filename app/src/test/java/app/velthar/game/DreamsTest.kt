@@ -17,4 +17,5 @@ class DreamsTest {
         assertNotEquals(five[0].title, Dreams.story(ys, "velthar", listOf(five[0].title), now).title) }
     @Test fun aDreamIsShort() { var s = Dreams.story(ys, "velthar", emptyList(), now); val acts = mutableListOf<Int>(); for (i in 1..4) { s = s.copy(messages = s.messages + u("Zug $i")); s = s.copy(state = s.state.copy(act = Journey.act(s, 1)), messages = s.messages + a("Seite")); acts += s.state.act; assertEquals(i == 4, Endings.ripe(s)) }; assertEquals(listOf(1, 2, 2, 3), acts)
         assertTrue("Morgen drückt" in Dreams.note(s)); assertEquals("", Dreams.note(s.copy(tags = emptyList()))); assertEquals("", Journey.pace(s)); assertTrue("AUFWACHEN" in Endings.prompt(s, Prompts.BUILTIN_WORLDS.first(), listOf(ys), dreamer = ys)); assertFalse("AUFWACHEN" in Endings.prompt(s, Prompts.BUILTIN_WORLDS.first(), listOf(ys))) }
+    @Test fun dreamingOnStaysADream() { val s = Dreams.story(ys, "velthar", emptyList(), now).copy(ending = Ending("Wach", next = "Das Buch steht wieder da.")); val n = Endings.sequel(s); assertTrue(Dreams.isDream(n)); assertEquals(s.state.time, n.state.time); assertEquals(s.state.weather, n.state.weather) }
 }

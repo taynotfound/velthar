@@ -170,8 +170,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
             val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
             if (recap) Unit   // first read where you were, then the choices
-            else { if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
-            if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
+            else { if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued, app.velthar.game.Dreams.isDream(s)) { vm.endStory(id) }
+            if (s.ending != null) EndChoices(s.ending.next, app.velthar.game.Dreams.isDream(s), { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
             else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onBag = if (vm.profile.bag.isNotEmpty() || s.companionIds.isNotEmpty()) ({ showBag = true }) else null, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages) { it, check ->
                 // Not taken (no messages left today): what you wrote stays where it is.
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
@@ -214,7 +214,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                     DropdownMenuItem({ Text(if (vm.data.settings.films) tr("Zwischenszenen aus", "Cutscenes off") else tr("Zwischenszenen an", "Cutscenes on")) }, { menu = false; vm.updateSettings { it.copy(films = !it.films) } }, leadingIcon = { Icon(Icons.Default.Theaters, null) }) } }
                 DropdownMenuItem({ Text(if (vm.data.settings.dice) tr("Ohne Würfel spielen", "Play without dice") else tr("Mit Würfeln spielen", "Play with dice")) },
                     { menu = false; vm.updateSettings { it.copy(dice = !it.dice) } }, leadingIcon = { Icon(Icons.Default.Casino, null) })
-                if (app.velthar.game.Endings.may(s)) DropdownMenuItem({ Text(tr("Zum Ende bringen", "Bring it to an end")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = { menu = false; vm.endStory(id) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) })
+                if (app.velthar.game.Endings.may(s)) DropdownMenuItem({ Text(if (app.velthar.game.Dreams.isDream(s)) tr("Aufwachen", "Wake up") else tr("Zum Ende bringen", "Bring it to an end")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = { menu = false; vm.endStory(id) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 if (app.velthar.game.StoryBook.may(s)) DropdownMenuItem({ Text(tr("Als Buch (PDF)", "As a book (PDF)")) }, { menu = false; vm.makeBook(id, book) }, enabled = !vm.binding, leadingIcon = { Icon(Icons.Default.ImportContacts, null) })
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
@@ -236,7 +236,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                         asides[m]?.forEach { a -> if (a.lines.isNotEmpty()) HeardNote(vm, s, a) { vm.stopSpeaking(); eared = it } else AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     // From the third move on there is something to suspect.
-                    if (app.velthar.game.Hunches.may(s) && app.velthar.game.Endings.turns(s) >= 3) item(key = "hunch") { TextButton({ hunch = true }, contentPadding = PaddingValues(horizontal = 10.dp)) { Icon(Icons.Default.Lightbulb, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                    if (app.velthar.game.Hunches.may(s) && !app.velthar.game.Dreams.isDream(s) && app.velthar.game.Endings.turns(s) >= 3) item(key = "hunch") { TextButton({ hunch = true }, contentPadding = PaddingValues(horizontal = 10.dp)) { Icon(Icons.Default.Lightbulb, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
                         Text(if (s.hunches.isEmpty()) tr("Hast du einen Verdacht?", "Do you have a hunch?") else tr("Dein Verdacht", "Your hunch") + " (${s.hunches.size})") } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { WatchAll(s) { vm.stopSpeaking(); whole = true }; Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
                 }

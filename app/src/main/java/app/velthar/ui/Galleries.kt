@@ -354,7 +354,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
                 shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.padding(Gap.m), verticalAlignment = Alignment.CenterVertically) {
-                    SmallBook(tpl?.id ?: s.id, remember(s.state.location, s.state.time, s.state.weather) { viewOf(s) }, tpl?.emoji ?: "📖", 64.dp)
+                    SmallBook(tpl?.id ?: s.id, remember(s.state.location, s.state.time, s.state.weather) { viewOf(s) }, tpl?.emoji ?: if (app.velthar.game.Dreams.isDream(s)) "🌙" else "📖", 64.dp)
                     Spacer(Modifier.width(Gap.l))
                     Column(Modifier.weight(1f)) {
                         Text(s.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)

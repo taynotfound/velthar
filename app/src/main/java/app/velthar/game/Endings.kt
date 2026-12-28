@@ -66,5 +66,5 @@ REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In
     fun sequel(s: Story): Story { val e = s.ending!!; return Story(title = nextTitle(s.title), worldId = s.worldId, genre = s.genre, companionIds = s.companionIds, villageId = s.villageId, tags = s.tags, sharedBag = true,
         hook = e.next.ifBlank { tr("Einige Zeit später holt dich ein loser Faden von damals ein.", "Some time later a loose thread from back then catches up with you.") },
         summary = "FORTSETZUNG von »${s.title}«. So ging es aus (${e.title}): ${e.text}" + if (e.epithet.isBlank()) "" else " Seitdem nennt man den Spieler: ${e.epithet}.",
-        state = GameState(location = s.state.location, gold = s.state.gold, npcs = s.state.npcs, factions = s.state.factions, reputation = s.state.reputation, relations = s.state.relations, obligations = s.state.obligations, knowledge = s.state.knowledge)) }
+        state = GameState(location = s.state.location, time = if (Dreams.isDream(s)) s.state.time else "", weather = if (Dreams.isDream(s)) s.state.weather else "", gold = s.state.gold, npcs = s.state.npcs, factions = s.state.factions, reputation = s.state.reputation, relations = s.state.relations, obligations = s.state.obligations, knowledge = s.state.knowledge)) }
 }

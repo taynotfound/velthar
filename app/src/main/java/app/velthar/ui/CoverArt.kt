@@ -24,7 +24,7 @@ import app.velthar.data.*
  */
 
 /** A view for a cover. [night] 0 = noon, 1 = midnight. */
-class View(val room: Room, val night: Float, val weather: Weather, val world: String, val seed: Int)
+class View(val room: Room, val night: Float, val weather: Weather, val world: String, val seed: Int, /** Nobody is awake there. */ val dream: Boolean = false)
 
 private val VIEWS: Map<String, Triple<Room, Float, Weather>> = mapOf(
     "gasthaus" to Triple(Room.TAVERN, 1f, Weather.CLEAR), "krone" to Triple(Room.HARBOUR, 0.6f, Weather.FOG), "belagerung" to Triple(Room.GATEWAY, 0.5f, Weather.CLEAR),
@@ -44,12 +44,12 @@ private val VIEWS: Map<String, Triple<Room, Float, Weather>> = mapOf(
 fun viewOf(t: StoryTemplate): View { val (r, n, w) = VIEWS[t.id] ?: Triple(roomFor(t.hook) ?: Room.LOOKOUT, 0.5f, weatherFor(t.hook)); return View(r, n, w, t.worldId, visualSeed(t.id)) }
 /** Where a story stands right now; before its first scene, and where the place says nothing, what its scenario shows. */
 fun viewOf(s: Story): View { val t = Templates.STORIES.firstOrNull { it.id == s.templateId || it.title == s.title }; val now = roomFor(s.state.location, s.worldId)
-    return if (now == null) t?.let(::viewOf) ?: View(roomFor(s.hook) ?: Room.LOOKOUT, 0.5f, weatherFor(s.hook), s.worldId, visualSeed(s.id)) else View(now, nightFor(s.state.time) ?: 0.4f, weatherFor(s.state.weather), s.worldId, Math.floorMod(s.state.location.hashCode(), 10_000)) }
+    return if (now == null) t?.let(::viewOf) ?: View(roomFor(s.hook) ?: Room.LOOKOUT, 0.5f, weatherFor(s.hook), s.worldId, visualSeed(s.id)) else View(now, nightFor(s.state.time) ?: 0.4f, weatherFor(s.state.weather), s.worldId, Math.floorMod(s.state.location.hashCode(), 10_000), app.velthar.game.Dreams.isDream(s)) }
 
 /** The painting on a cover, running out into the cloth below it. [part] = how much of the cover it takes. */
 @Composable
 fun BoxScope.CoverArt(v: View, part: Float) = ScenePainting(v, Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(part).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent(); drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.66f), 0.3f to Color.Transparent)); drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) })
+    drawContent(); if (v.dream) veil(0.3f); drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.66f), 0.3f to Color.Transparent)); drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn) })
 
 /** The adventure you are in, as you left it: the place, who is with you, and the last thing that was told. */
 @Composable
@@ -57,6 +57,7 @@ fun GoOn(vm: app.velthar.AppViewModel, s: Story, modifier: Modifier = Modifier, 
     val v = remember(s.state.location, s.state.time, s.state.weather) { viewOf(s) }; val with = s.companionIds.mapNotNull { vm.character(it) }.filter { !it.dead }.take(4)
     Column { Box(Modifier.fillMaxWidth().height(170.dp)) {
             RoomScene(v.room, listOf(Figure("me", vm.myName, "", Figure.Kind.ME, character = vm.playerCharacter)) + with.map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == app.velthar.data.Kind.PET) }, Modifier.fillMaxSize(), seed = v.seed, world = v.world, night = v.night, weather = v.weather, names = false)
+            if (v.dream) DreamVeil()
             Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.78f), Color.Black.copy(alpha = 0.45f), Color.Transparent))).padding(horizontal = Gap.l).padding(top = Gap.m, bottom = Gap.l)) {
                 Text(s.title, style = MaterialTheme.typography.titleLargeEmphasized, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOf(s.state.location, s.state.time, s.state.weather).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { label(s.genre) }, style = MaterialTheme.typography.labelMedium, color = Gilt, maxLines = 1, overflow = TextOverflow.Ellipsis) } }

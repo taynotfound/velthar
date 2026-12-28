@@ -43,7 +43,7 @@ object Dreams {
     /** For the narrator, every turn. [turns]: how many moves were made before this one. */
     fun note(s: Story, pet: Boolean = false): String { if (!isDream(s) || s.ending != null) return ""; val n = Endings.turns(s)
         return " | TRAUM: Hier gilt Traumlogik. Orte gehen ineinander über, Dinge sind zugleich etwas anderes, Unmögliches wird beiläufig erzählt; aber jede Szene hat EIN klares Bild und etwas, das man tun kann. Statt Gefahr für Leib und Leben: etwas entgleitet, verwandelt sich, geht verloren. Niemand stirbt." +
-            " Was die träumende Figur beschwert, zeigt sich nur als Bild oder Gegenstand, nie als Erklärung." + (if (pet) " Im Traum kann das Tier sprechen, knapp und in Tierlogik." else "") +
+            " Was die träumende Figur beschwert, zeigt sich nur als Bild oder Gegenstand, nie als Erklärung." + (if (pet) " Das Tier spricht sonst nie; in seinem Traum ausnahmsweise doch, knapp und in Tierlogik, und niemand wundert sich." else "") +
             " Nichts von hier ist nach dem Aufwachen noch da: Gib und nimm keine echten Gegenstände und kein Gold. " + when { n <= 1 -> "Der Traum beginnt: ein Bild, das nicht stimmt, und ein Wunsch."
                 n <= 3 -> "Der Traum kippt: Etwas Vertrautes ist falsch, und die träumende Figur ahnt, dass sie träumt."
                 else -> "Der Morgen drückt herein (Licht, ein Geräusch von draußen, eine Stimme). Führe zum Kern: die eine Sache, die im Traum gesagt oder getan werden muss, bevor er endet. Keine neuen Orte und Rätsel mehr." } }

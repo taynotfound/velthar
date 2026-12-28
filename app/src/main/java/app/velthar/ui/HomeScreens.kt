@@ -159,7 +159,7 @@ fun Today(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (app.velthar.Tab) -
             lastStory?.let { st ->
                 val hook = remember(st.messages) { app.velthar.notify.Notify.cliffhanger(st.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()) }
                 val tpl = app.velthar.data.Templates.STORIES.firstOrNull { it.title == st.title }
-                ContinueStory(st.id, viewOf(st), tpl?.emoji ?: "📖", st.title, hook.ifBlank { st.state.location.ifBlank { st.genre } }) { go(Screen.Play(st.id)) }
+                ContinueStory(st.id, viewOf(st), tpl?.emoji ?: if (app.velthar.game.Dreams.isDream(st)) "🌙" else "📖", st.title, hook.ifBlank { st.state.location.ifBlank { st.genre } }) { go(Screen.Play(st.id)) }
             }
 
             if (vm.dailyQuestionsPending || p.prefs.lifeNow.isBlank() && p.prefs.lifeLoves.isBlank() && p.prefs.lifeHeavy.isBlank() && p.prefs.lifeNotes.isEmpty()) Spacer(Modifier.height(Gap.m))

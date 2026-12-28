@@ -2092,7 +2092,7 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { p -> p.copy(
             stories = p.stories.map { if (it.id == storyId) Story(id = it.id, title = it.title, worldId = it.worldId, genre = it.genre,
                 companionIds = it.companionIds.filterNot { c -> c in metHere }, villageId = it.villageId, hook = it.hook,
-                userCreated = it.userCreated, templateId = it.templateId, tags = it.tags, learn = it.learn, ended = it.ended) else it },
+                userCreated = it.userCreated, templateId = it.templateId, tags = it.tags, learn = it.learn, ended = it.ended, state = began(it)) else it },
             chats = p.chats.filterNot { it.characterId in metHere },
             unlocks = p.unlocks - p.characters.filter { it.id in metHere }.mapNotNull { it.fromTemplate?.let(Templates::unlockKey) }.toSet(),
             characters = p.characters.filterNot { it.id in metHere }.map { ch ->
@@ -2435,6 +2435,8 @@ ${Prompts.contentRules(profile.filters)}
     fun createStory(s: Story) = updateProfile { it.copy(stories = it.stories + s) }
     fun story(id: String) = profile.stories.firstOrNull { it.id == id }
     fun deleteStory(id: String) { val title = story(id)?.title; cancelFor("story:$id"); dropDrafts(setOf(id)); updateProfile { it.copy(stories = it.stories.filterNot { s -> s.id == id }, characters = if (title == null) it.characters else it.characters.map { c -> c.copy(scene = leaves(c, title)) }) } }
+    /** Where the first page played: an adventure that starts over starts there again. */
+    private fun began(s: Story) = s.messages.firstOrNull { it.role == "assistant" }?.place?.let { GameState(location = it.place, time = it.time, weather = it.weather) } ?: if (s.messages.none { it.role == "assistant" }) s.state else GameState()
     /** Nobody stands about in an adventure that is gone. */
     private fun leaves(c: Character, title: String) = if (c.scene.startsWith("in »$title«")) "" else c.scene
     private fun saveStory(s: Story) = updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == s.id) s else it }) }
@@ -2621,8 +2623,8 @@ ${Prompts.contentRules(profile.filters)}
             val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost, app.velthar.game.Dreams.dreamer(s)?.let(::character)) + "\n" + Prompts.contentRules(profile.filters); var told: app.velthar.game.Endings.Told? = null
             for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", if (s.hunches.isEmpty()) 1400 else 1650)); told = app.velthar.game.Endings.read(raw)?.copy(verdicts = app.velthar.game.Hunches.read(raw, s)); if (told != null) break }
             val e = told?.let { it.copy(epithet = app.velthar.game.Endings.unguessed(it.epithet, profile.prefs.gender)) } ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
-            val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended
-            saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, e.epithet, e.next, verdicts = e.verdicts), ended = true, lastPlayed = System.currentTimeMillis())); written = true
+            val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended; val dream = app.velthar.game.Dreams.isDream(cur)
+            saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, if (dream) "" else e.epithet, e.next, verdicts = e.verdicts), ended = true, lastPlayed = System.currentTimeMillis())); written = true
             updateProfile { p -> p.copy(coins = p.coins + if (first) app.velthar.game.Endings.COINS else 0, characters = p.characters.map { ch -> if (ch.id !in cur.companionIds || ch.dead) ch else {
                 val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"; val paths = app.velthar.game.Paths.of(cur, p.stories).map { it.title }
                 ch.copy(memories = ch.memories.filterNot { m -> m.startsWith("$about mit dem Spieler zu Ende") || paths.any { m.startsWith("»$it« mit dem Spieler zu Ende") || m.startsWith("Saw \"$it\" through") } } + kept.trim()) } }) }
@@ -2630,8 +2632,8 @@ ${Prompts.contentRules(profile.filters)}
             if (first) comps.filter { it.canDm && !it.dead && it.kind != Kind.PET && it.kind != Kind.CREATURE }.randomOrNull()?.let { who -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == who.id) it.copy(nextNudge = if (app.velthar.game.Dreams.isDream(cur)) app.velthar.game.Dreams.nudge() else tr("Ich muss immer noch an »${cur.title}« denken. Du auch?", "I still keep thinking about \"${cur.title}\". Do you?")) else it }) } }
             if (lost != null) { updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == lost.id && it.dead) app.velthar.game.Beyond.back(it, cur, story(storyId)!!.ending!!, e.memories.forName(it.name).orEmpty()) else it }) }; keepMemory("beyond:$storyId", "🕯️", tr("${shortName(lost)} ist zurück", "${shortName(lost)} is back"), app.velthar.stickers.Mood.LOVE, lost) }
             notifyReply(cur.title, e.title, storyId = storyId)
-            if (lost != null) celebrate("🕯️", tr("${shortName(lost)} atmet wieder", "${shortName(lost)} breathes again"), Sfx.MILESTONE, big = true) else celebrate("📖", tr("Ende: ${e.title}", "The end: ${e.title}") + if (first) " · +${app.velthar.game.Endings.COINS} 🪙" else "", Sfx.MILESTONE, big = true)
-            if (first) keepMemory("ending:$storyId", "📖", e.epithet.ifBlank { e.title }, app.velthar.stickers.Mood.COOL)
+            if (lost != null) celebrate("🕯️", tr("${shortName(lost)} atmet wieder", "${shortName(lost)} breathes again"), Sfx.MILESTONE, big = true) else celebrate(if (dream) "🌙" else "📖", tr("Ende: ${e.title}", "The end: ${e.title}") + if (first) " · +${app.velthar.game.Endings.COINS} 🪙" else "", Sfx.MILESTONE, big = true)
+            if (first) keepMemory("ending:$storyId", if (dream) "🌙" else "📖", if (dream) e.title else e.epithet.ifBlank { e.title }, app.velthar.stickers.Mood.COOL)
         } finally { if (!written) giveBack(1) } }
     }
     /** Somebody the narrator made up becomes a person you can write to, and writes first. Costs a message; given back if it fails. */

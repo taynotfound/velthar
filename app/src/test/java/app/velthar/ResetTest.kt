@@ -64,4 +64,8 @@ class ResetTest {
         assertEquals("the people there still speak their language", "it", r.learn); assertEquals("", vm.character(y.id)!!.scene)
         vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == y.id) it.copy(scene = "in »Test« · Turm") else it }) }; vm.deleteStory(s.id); assertEquals("", vm.character(y.id)!!.scene)
     }
+
+    @Test fun itStartsWhereItBegan() { val vm = vm(); val y = vm.adoptTemplate(Templates.COMPANIONS[0])
+        vm.createStory(Story(id = "d", title = "Traum", companionIds = listOf(y.id), messages = listOf(ChatMessage("user", "(Starte.)"), ChatMessage("assistant", "Es schneit Buchstaben.", place = app.velthar.data.Where("Bibliothek ohne Dach", "Nacht, im Traum", "Nebel")), ChatMessage("user", "Weiter."), ChatMessage("assistant", "Weiter.", place = app.velthar.data.Where("Brücke"))), state = GameState(location = "Brücke", gold = 5)))
+        vm.restartStory("d"); assertEquals(GameState(location = "Bibliothek ohne Dach", time = "Nacht, im Traum", weather = "Nebel"), vm.story("d")!!.state) }
 }

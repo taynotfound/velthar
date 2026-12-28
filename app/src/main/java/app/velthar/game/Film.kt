@@ -33,7 +33,7 @@ object Film {
     fun seconds(text: String) = (1.5f + text.length * 0.058f).coerceIn(2.4f, 9f)
 
     /** The film of a page. [there]: the names of those one can show, as they stand in the page. */
-    fun of(lines: List<RadioPlay.Line>, there: List<String>, title: Float = 3.6f): List<Shot> {
+    fun of(lines: List<RadioPlay.Line>, there: List<String>, title: Float = 3.6f, does: (RadioPlay.Line) -> String? = { null }): List<Shot> {
         val out = mutableListOf(Shot(Cut.RISE, "", null, null, title, 1)); val sides = HashMap<String, Int>(); var last: String? = null; var wide = 0
         fun named(t: String) = there.map { n -> n to words(n).mapNotNull { w -> Regex("(?<!\\p{L})" + Regex.escape(w) + "s?(?!\\p{L})", RegexOption.IGNORE_CASE).find(t)?.range?.first }.let { it.minOrNull() ?: -1 } }.filter { it.second >= 0 }.minByOrNull { it.second }?.first
         for (l in lines) pieces(l.text).forEachIndexed { i, p ->
@@ -44,7 +44,7 @@ object Film {
                 val cut = if (before.seen != who || before.cut == Cut.PAIR) (if (last != null && last != who && i == 0 && wide % 3 == 2) Cut.OVER else Cut.FACE) else if (before.cut == Cut.FACE) Cut.HALF else Cut.FACE
                 out += Shot(cut, p, who, who, seconds(p), side); if (i == 0) wide++; last = who
             } else {
-                val seen = named(p); val cut = if (seen != null && !(before.seen == seen && before.cut == Cut.HALF)) Cut.HALF else when (wide++ % 3) { 0 -> Cut.SIDE; 1 -> if (there.size > 1) Cut.PAIR else Cut.WIDE; else -> Cut.WIDE }
+                val seen = does(l)?.takeIf { it in there } ?: named(p); val cut = if (seen != null && !(before.seen == seen && before.cut == Cut.HALF)) Cut.HALF else when (wide++ % 3) { 0 -> Cut.SIDE; 1 -> if (there.size > 1) Cut.PAIR else Cut.WIDE; else -> Cut.WIDE }
                 out += Shot(if (cut == before.cut && cut != Cut.HALF) Cut.WIDE.takeIf { before.cut != Cut.WIDE } ?: Cut.SIDE else cut, p, who, if (cut == Cut.HALF) seen else null, seconds(p), if (cut == Cut.HALF) sides[seen] ?: 1 else if (wide % 2 == 0) 1 else -1)
             }
         }
@@ -69,6 +69,22 @@ object Film {
     }
     /** Who else was in it, for the names at the end. */
     fun others(s: Story, most: Int = 6) = s.state.npcs.keys.filter { it.isNotBlank() }.sortedByDescending { n -> s.messages.count { it.role == "assistant" && n in it.text } }.take(most)
+    /** The part of a talk that ends with [m]: what was said to it, what came back, and a little of what went before when that was short. */
+    fun exchange(all: List<ChatMessage>, m: ChatMessage, enough: Int = 260): List<ChatMessage> { val till = all.indexOfFirst { it === m }.takeIf { it >= 0 } ?: all.indexOf(m); if (till < 0) return listOf(m)
+        val out = ArrayDeque<ChatMessage>(); var i = till
+        while (i >= 0 && out.size < 8) { val x = all[i--]; if (x.role != "user" && x.role != "assistant" || x.image != null) continue
+            if (out.isNotEmpty() && x.role == "assistant" && out.first().role == "user" && out.sumOf { it.text.length } >= enough) break
+            if (out.isNotEmpty() && m.time - x.time > 6 * 3_600_000L && x.time > 0) break
+            out.addFirst(x) }
+        return out.toList() }
+    private val ACT = Regex("\\*([^*]+)\\*")
+    /** A chat as lines: what stands between asterisks is told, the rest is said. With each line whoever does or says it. */
+    fun talk(messages: List<ChatMessage>, role: (ChatMessage) -> RadioPlay.Role, call: (ChatMessage) -> String): List<Pair<RadioPlay.Line, String>> = messages.flatMap { m -> val who = role(m); val out = mutableListOf<Pair<RadioPlay.Line, String>>(); var from = 0; val t = m.text
+        fun said(x: String) { x.replace(Regex("\\s+"), " ").trim().takeIf { s -> s.any(Char::isLetterOrDigit) }?.let { out += RadioPlay.Line(it, who, t) to who.name } }
+        for (a in ACT.findAll(t)) { said(t.substring(from, a.range.first)); from = a.range.last + 1
+            val act = a.groupValues[1].trim(); if (act.none(Char::isLetterOrDigit)) continue
+            out += RadioPlay.Line((if (m.role == "assistant" && act[0].isLowerCase()) call(m) + " " + act else act.replaceFirstChar(Char::uppercase)).let { if (it.last().isLetterOrDigit()) "$it." else it }, null, t) to who.name }
+        said(t.substring(from)); out }
     /** How something is said: the words around it, "knurrt Osdred und ballt die Faust". What stands between two quotes belongs to the first, a sentence that ends in a colon to the second. */
     fun how(page: String, said: String): String { val text = page.replace(Regex("\\s+"), " "); val at = text.indexOf(said.take(24)).takeIf { it >= 0 && said.isNotBlank() } ?: return said
         val end = text.indexOfAny(charArrayOf('“', '”', '"', '«'), at + minOf(said.length, 24)).takeIf { it >= 0 } ?: return said

@@ -23,4 +23,10 @@ class FilmTest {
     @Test fun aGreatMomentIsShort() { val f = Film.short(RadioPlay.cast(page, listOf(hedda, tay)), listOf("Hedda", "Tay")); assertEquals(4, f.size); assertTrue(f.any { it.who != null }); assertTrue(f.sumOf { it.seconds.toDouble() } < 20) }
     @Test fun theWordsAroundASentenceTellHowItIsSaid() { val p = "Osdred ballt die Faust und knurrt: „Raus hier!“ „Nein“, sagt Hedda und lacht laut. „Dann eben nicht.“ Der Regen weint."
         assertEquals("Osdred ballt die Faust und knurrt", Film.how(p, "Raus hier!")); assertEquals(", sagt Hedda und lacht laut", Film.how(p, "Nein")); assertEquals("", Film.how(p, "Dann eben nicht.")) }
+    @Test fun aTalkIsAFilmToo() { fun m(r: String, t: String) = app.velthar.data.ChatMessage(r, t, time = 0)
+        val all = listOf(m("user", "Alt ".repeat(80)), m("assistant", "Früher ".repeat(50)), m("user", "*nicke* Komm mit."), m("assistant", "*lacht leise* Wohin denn? *zeigt auf den See* Dahin?"))
+        val part = Film.exchange(all, all.last(), 40); assertEquals(2, part.size)
+        val l = Film.talk(part, { if (it.role == "user") tay else hedda }) { "Hedda" }
+        assertEquals(listOf("Nicke.", "Komm mit.", "Hedda lacht leise.", "Wohin denn?", "Hedda zeigt auf den See.", "Dahin?"), l.map { it.first.text }); assertEquals(listOf("Tay", "Tay", "Hedda", "Hedda", "Hedda", "Hedda"), l.map { it.second })
+        val f = Film.of(l.map { it.first }, listOf("Hedda", "Tay"), does = { x -> l.first { it.first === x }.second }); assertEquals("Tay", f[1].seen); assertTrue(f.drop(1).dropLast(1).all { it.seen != null }) }
 }

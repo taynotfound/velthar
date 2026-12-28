@@ -99,6 +99,19 @@ internal fun PartyFilm(vm: AppViewModel, r: app.velthar.ai.Multiplayer.Room, msg
     val reel = remember(m.seq) { Reel(Film.of(lines, ids.keys.toList()), ids, page).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
     Stage(vm, reel, lines, page, figures, set, Math.floorMod(r.id.hashCode(), 10_000), r.title, night, weather, "" to r.title, "", null, close, close)
 }
+/** A piece of a meeting as a film: the two of you, where the talk has led you. */
+@Composable
+internal fun TalkFilm(vm: AppViewModel, c: Character, m: ChatMessage, room: Pair<Room, String>, title: String? = null, close: () -> Unit) {
+    BackHandler(onBack = close); val where = (m.place?.place?.ifBlank { null } ?: c.scene).replaceFirstChar { it.uppercase() }; val mine = vm.playerCharacter?.name ?: vm.profile.name.ifBlank { tr("Du", "You") }
+    val (lines, does) = remember(m) { val l = Film.talk(Film.exchange(vm.chatFor(c.id).messages, m).map { it.copy(text = app.velthar.game.Finds.aloud(it)) }, { if (it.role == "user") RadioPlay.Role(mine, vm.playerCharacter?.let(app.velthar.ai.NaturalVoice::voiceFor), who = vm.playerCharacter) else RadioPlay.Role(c.name, app.velthar.ai.NaturalVoice.voiceFor(c), who = c) }) { shortName(c) }
+        l.map { it.first } to java.util.IdentityHashMap(l.associate { it.first to it.second }) }
+    val figures = remember(c.id) { listOf(Figure("me", mine, "", Figure.Kind.ME, character = vm.playerCharacter), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET)) }
+    val reel = remember(m) { Reel(Film.of(lines, listOf(c.name, mine), if (title == null) 2.8f else 3.6f, { does[it] }), mapOf(c.name to c.id, mine to "me")).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    Stage(vm, reel, lines, m.text, figures, room, Math.floorMod(where.hashCode(), 10_000), where, m.place?.time?.let(::nightFor), weatherFor(where), title.orEmpty() to where, tr("mit ${shortName(c)}", "with ${shortName(c)}"), null, close, close)
+}
+/** Where a meeting played: null when the two of you only wrote to each other. */
+internal fun talkPlace(c: Character, m: ChatMessage): Pair<Room, String>? = (m.place?.place?.ifBlank { null }?.let(::roomFor) ?: m.place?.let { meetingPlace(c) })?.let { walkAs(it, app.velthar.game.Life.mapOf(c).id) }
+
 /** Where a page of an adventure with friends plays: what it says itself, else where they were last. */
 internal fun filmPlace(r: app.velthar.ai.Multiplayer.Room, msgs: List<app.velthar.ai.Multiplayer.Msg>, m: app.velthar.ai.Multiplayer.Msg) = placeOf(r.premise, msgs.filter { it.seq <= m.seq })
 
@@ -126,6 +139,7 @@ internal fun BoxScope.FilmFrame(reel: Reel, title: Pair<String, String>, about: 
     Box(Modifier.fillMaxWidth().height(bar).background(Color.Black)); Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bar).background(Color.Black))
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = bar).height(if (low) 110.dp else 190.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)))))
     if (reel.dark > 0f) Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = reel.dark) }
+    if (reel.at == 0) Box(Modifier.fillMaxSize().padding(vertical = bar).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.36f), Color.Black.copy(alpha = 0.26f), Color.Transparent), endY = Float.POSITIVE_INFINITY)))
     if (reel.at == 0) Column(Modifier.align(androidx.compose.ui.BiasAlignment(0f, if (low) -0.35f else -0.55f)).padding(horizontal = Gap.xl), horizontalAlignment = Alignment.CenterHorizontally) {
         val shade = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 18f)
         if (title.first.isNotBlank()) Text(title.first, style = MaterialTheme.typography.titleMedium.copy(shadow = shade), color = Color(0xFFF2B863), textAlign = TextAlign.Center)

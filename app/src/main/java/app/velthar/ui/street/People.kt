@@ -56,6 +56,8 @@ internal fun folkOf(f: Figure?, h: Int, world: String): Folk {
     val folk = folkOf(if (c != null) dressWords(c) else f.face + " " + f.about.substringBefore(", "), h, world, c?.let(::aboutWords).orEmpty())
     return if (c == null) folk else wearing(folk, wornOf(c), folk.female ?: herOf(dressWords(c), aboutWords(c)) ?: (h % 2 == 0))
 }
+/** The same for somebody on the street. */
+internal fun herOf(f: Figure?): Boolean? = f?.character?.let { herOf(dressWords(it), aboutWords(it)) } ?: f?.let { herOf(it.face + " " + it.about.substringBefore(", "), "") }
 /** A woman (true), a man, or not said. */
 private fun herOf(words: String, more: String): Boolean? { val s = words.lowercase(); val said = s.takeIf { FEMALE.containsMatchIn(it) || MALE.containsMatchIn(it) } ?: more.lowercase(); val her = FEMALE.find(said)?.range?.first; val him = MALE.find(said)?.range?.first
     return if (her != null && (him == null || her < him)) true else if (him != null) false else null }

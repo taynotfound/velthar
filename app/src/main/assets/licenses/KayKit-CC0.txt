@@ -1,0 +1,4 @@
+The people of the third-person view are made from
+  KayKit Adventurers 2.0 and KayKit Character Animations by Kay Lousberg (www.kaylousberg.com)
+Licence: Creative Commons Zero 1.0 (public domain), http://creativecommons.org/publicdomain/zero/1.0/
+Taken from the npm package @nice2dev/assets-3d-games 1.1.0, cut into parts and packed by tools/figures/build.py.

@@ -13,7 +13,8 @@ precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aCol; layout(location=3) in vec2 aUv; layout(location=4) in float aMat;
 uniform mat4 uModel; uniform float uTime; uniform float uStyle; uniform vec4 uPose;   // which posture ([Act]), how far into it, the face ([Mien] and how much of it in the fraction; the hat of a toy), 1 a toy, -1 speaking
 uniform vec4 uBody, uLimb, uFace, uMore;   // the build of a person (Physique.kt); all 0 for the town, animals and toys
-uniform vec4 uAnim;   // stride phase, how much of a stride, 1 for a living thing, 1 with other hair than their own, below 0 an animal
+uniform vec4 uBone[84];   // three rows for each bone of a figure (Figures.kt)
+uniform vec4 uAnim;   // stride phase, how much of a stride, 1 for a living thing (2: with bones), 1 with other hair than their own, below 0 an animal
 vec3 turnX(vec3 p, float y, float a) { p.y -= y; float c = cos(a), s = sin(a); p = vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); p.y += y; return p; }
 // Outwards (away from the body) and inwards (before the chest), for the arm on side q.
 void lift(inout vec3 p, inout vec3 n, vec2 o, float a, float q) { float c = cos(a), s = sin(a) * q; p.xy -= o; p.xy = vec2(c * p.x - s * p.y, c * p.y + s * p.x) + o; n.xy = vec2(c * n.x - s * n.y, c * n.y + s * n.x); }
@@ -36,7 +37,11 @@ vec3 shaped(vec3 p, float part, bool drawn) {
   float up = smoothstep(1.08, 1.30, y) * smoothstep(1.47, 1.40, y), mid = smoothstep(0.90, 1.04, y) * smoothstep(1.26, 1.10, y), lower = smoothstep(1.02, 0.84, y); float k = 1.0 + (uBody.x - 1.0) * up + (uBody.y - 1.0) * mid + (uBody.z - 1.0) * lower;
   p.x *= k; p.z *= mix(1.0, k, part > 8.5 ? 0.9 : 0.62); p.z += (p.z > 0.0 ? 1.0 : 0.12) * uBody.w * smoothstep(0.62, 1.0, y) * smoothstep(1.30, 1.08, y); return p;
 }
+void bone(float at, float k, vec4 p, vec4 n, inout vec3 q, inout vec3 m) { int i = int(at + 0.5) * 3; q += k * vec3(dot(uBone[i], p), dot(uBone[i + 1], p), dot(uBone[i + 2], p)); m += k * vec3(dot(uBone[i], n), dot(uBone[i + 1], n), dot(uBone[i + 2], n)); }
 vec3 pose(vec3 p, inout vec3 n) {
+  if (uAnim.z > 1.5) {                                               // three bones and two weights, packed
+    float a = mod(aUv.x, 32.0), b = mod(floor(aUv.x / 32.0), 32.0), c = floor(aUv.x / 1024.0), u = mod(aUv.y, 256.0) / 255.0, v = floor(aUv.y / 256.0) / 255.0; vec3 q = vec3(0.0), m = vec3(0.0); vec4 p4 = vec4(p, 1.0), n4 = vec4(n, 0.0);
+    bone(a, u, p4, n4, q, m); if (v > 0.0) bone(b, v, p4, n4, q, m); if (u + v < 0.995) bone(c, 1.0 - u - v, p4, n4, q, m); n = m; return q; }
   float uTime = uStyle > 2.5 ? floor(uTime * 8.0) / 8.0 : uStyle > 1.5 ? floor(uTime * 12.0) / 12.0 : uTime; float beat = uStyle > 2.5 ? 1.2732 : 2.5465; vec4 uAnim = uStyle > 1.5 && uAnim.z > 0.5 ? vec4(floor(uAnim.x * beat) / beat, uAnim.yzw) : uAnim;   // drawn people move in single pictures
   if (uAnim.z > 0.5) {
     float part = aUv.x; bool pet = uAnim.w < -0.5;
@@ -120,7 +125,7 @@ uniform mat4 uVP, uLightVP; uniform vec3 uCloth, uHair, uSkin;
 out vec3 vPos, vNor, vCol, vLoc, vLon; out vec2 vUv; out vec4 vLight; flat out float vMat;
 void main() {
   vec3 n = aNor; vec4 w = uModel * vec4(pose(aPos, n), 1.0);
-  vPos = w.xyz; vNor = normalize(mat3(uModel) * n); vCol = aCol; vUv = aUv; vMat = aMat; vLoc = aPos; vLon = aNor;
+  vPos = w.xyz; vNor = normalize(mat3(uModel) * n); vCol = aCol; vUv = uAnim.z > 1.5 ? vec2(9.4, 0.0) : aUv; vMat = aMat; vLoc = aPos; vLon = aNor;
   if (aMat > 19.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : uAnim.w < -0.5 ? uCloth * 0.7 : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vCol *= aCol / vec3(0.922, 0.867, 0.753); vMat = aMat > 22.5 ? 20.0 : aMat; }   // hair and skin may be shaded; a cloak in another colour than the coat
   vLight = uLightVP * vec4(vPos + vNor * 0.06, 1.0);
   gl_Position = uVP * w;
@@ -298,6 +303,7 @@ void main() {
   }
   bool toy = uStyle > 0.5 && uStyle < 1.5, drawn = uStyle > 1.5; float by = bayer(gl_FragCoord.xy) - 0.5; vec3 paint = pow(vCol, vec3(2.2));
   if ((toy || drawn) && !window && !plain) { g = n; open = mix(open, 1.0, 0.6); c = mix(c, pow(vCol, vec3(2.2)), toy ? 0.4 : 1.0); rough = toy ? 0.36 : 0.9; }
+  bool clay = uAnim.z > 1.5; if (clay) { g = n; open = 1.0; c = pow(vCol, vec3(2.2)); paint = c; rough = 0.7; }   // painted figures
   if (drawn && !window) {                                          // no photograph of a surface but what a brush, or a single dot, makes of it
     float y = dot(paint, vec3(0.3, 0.59, 0.11)); paint = max(mix(vec3(y), paint, m == 11 ? 0.9 : pixel ? 1.22 : m >= 20 ? 1.02 : 0.84), 0.0); c = paint;
     if (pixel) { float w = max(length(dFdx(metre)), length(dFdy(metre))) * 16.0; bool flat1 = m == 5 || m == 6; float far = flat1 || m == 12 ? 1.0 : exp2(clamp(floor(log2(max(w, 1.0)) + 0.35), 0.0, 3.0)); float l = dots(m, floor(metre * 16.0 / far)) * (m == 12 ? 1.0 : flat1 ? smoothstep(3.4, 1.2, w) : 1.0 - 0.25 * log2(far)); c = shade(c, l * (m == 17 ? 0.4 : 0.72)); }
@@ -306,7 +312,7 @@ void main() {
     else if (m == 9 || m == 16) { float k = noise(metre * 5.0) * 0.6 + noise(metre * 11.0) * 0.4; c *= mix(vec3(0.66, 0.84, 0.86), vec3(1.0), smoothstep(0.38, 0.44, k)); c = mix(c, c * vec3(1.30, 1.20, 0.95), smoothstep(0.58, 0.63, k)); }
     else if (m == 1 || m == 3 || m == 4) { float gap = smoothstep(0.34, 0.2, A.a), some = 0.25 + 0.75 * smoothstep(0.4, 0.6, noise(metre * 1.3 + 4.0)); c *= mix(vec3(1.0), vec3(0.62, 0.55, 0.66), gap * some * smoothstep(40.0, 10.0, dist)); c *= 0.94 + 0.12 * smoothstep(0.45, 0.55, noise(metre * vec2(1.1, 2.3))); }
     else if (m == 2) c *= mix(vec3(0.93, 0.92, 0.98), vec3(1.0), smoothstep(0.38, 0.5, noise(metre * 1.4) * 0.7 + noise(metre * 6.0) * 0.3)); else if (m == 13 || m == 17) c *= 0.86 + 0.28 * smoothstep(0.4, 0.55, A.a); else if (m == 12) c *= mix(vec3(0.78, 0.84, 0.98), vec3(1.0), smoothstep(0.42, 0.5, noise(metre * vec2(0.8, 1.6))));
-    if (m == 21 && !pixel) { float a = atan(vLoc.x, vLoc.z), strand = noise(vec2(a * 14.0, 2.0)); c *= 0.86 + 0.2 * strand; float y1 = 1.735 + 0.012 * noise(vec2(a * 22.0, 5.0)); float tip = noise(vec2(a * 40.0, 8.0)); float band = smoothstep(0.022, 0.018, abs(vLoc.y - y1 - 0.02 * tip) / (0.2 + 1.1 * strand * tip)); c = mix(c, c * 1.35 + 0.012, band * 0.7) * mix(1.0, 0.72, smoothstep(0.72, 0.8, tip)); }   // light on some strands, dark between others
+    if (m == 21 && !pixel && !clay) { float a = atan(vLoc.x, vLoc.z), strand = noise(vec2(a * 14.0, 2.0)); c *= 0.86 + 0.2 * strand; float y1 = 1.735 + 0.012 * noise(vec2(a * 22.0, 5.0)); float tip = noise(vec2(a * 40.0, 8.0)); float band = smoothstep(0.022, 0.018, abs(vLoc.y - y1 - 0.02 * tip) / (0.2 + 1.1 * strand * tip)); c = mix(c, c * 1.35 + 0.012, band * 0.7) * mix(1.0, 0.72, smoothstep(0.72, 0.8, tip)); }   // light on some strands, dark between others
     if (m == 22 && vUv.x > 15.5 && vUv.x < 16.5 && vLon.z > 0.0) { float who = floor(vUv.y / 10.0), size1 = vUv.y - who * 10.0; c = face(c, vec2(vLoc.x / size1, 1.47 + (vLoc.y - 1.47) / size1), who, pixel); }
   }
   if (drawn && m != 12 && m != 14 && m != 15) { if (m == 5) through = 0.12; }
@@ -315,7 +321,7 @@ void main() {
   else if (m == 12) { c *= 0.85 + 0.4 * big.b; c = mix(c, vec3(0.78, 0.83, 0.9), smoothstep(24.0, 36.0, vPos.y + 14.0 * (big.b - 0.5)) * step(0.3, n.y)); }
   else if (m == 14) { metal = 1.0; rough = 0.2 + 0.3 * B.z; } else if (m == 15) { metal = 0.85; c = c * 1.7 + 0.035; }
   else if (m == 20) through = 0.05; else if (m == 21) { rough = 0.56; } else if (m == 22) { rough = 0.52; f0 = vec3(0.03); }
-  else if (m == 0) rough = mix(0.45, 0.8, B.z);
+  else if (m == 0) rough = clay ? 0.6 : mix(0.45, 0.8, B.z);
   if (uAnim.z > 0.5 && uLimb.y > 0.1) {                            // woven, not poured: stripes, checks, an embroidered hem, patches; and darker towards the feet, so that the face carries
     if (m == 20 && uMore.x > 0.5) { float a = atan(vLoc.x, vLoc.z), y = vLoc.y, near = smoothstep(16.0, 7.0, dist); vec3 other = mix(uHair, uCloth.zxy, 0.35); other = pow(mix(other, vec3(0.92, 0.80, 0.55), 0.45), vec3(2.2)); float body = step(vUv.x, 0.5);
       if (uMore.x < 1.5) c *= mix(1.0, 0.66, body * near * smoothstep(0.36, 0.40, abs(fract(a * 3.82) - 0.5)));

@@ -79,7 +79,7 @@ internal fun StreetScreen(
             else { val home = s.town.stand("me") ?: s.town.stand("gate"); val at = walker.at?.let(Street::toStreet) ?: home?.front ?: Offset.Zero; s.enter(at, walker.yaw ?: if (home != null && !home.open) home.yaw + Math.PI.toFloat() else 0f) }
         }
     }
-    ThirdPerson(street, sites, figures, walker, modifier, skin, null, sound, place, onSite, onFigure)
+    ThirdPerson(street, sites, figures, walker, modifier, skin, null, sound, place, onSite, onFigure, world = world)
 }
 
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
@@ -92,11 +92,11 @@ internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figu
             val o = at ?: (r as? RoomTown)?.start ?: (r as PlaceTown).start; s.begin = o; if (call != null) s.callAt(o, spin != null) else if (was == null) s.enter(o, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     LaunchedEffect(street, sky?.rain, sky?.flakes) { if (sky != null) street?.climate = sky }
-    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, playing = playing, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure, call = call, spin = spin)
+    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, playing = playing, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure, call = call, spin = spin, world = world)
 }
 
 @Composable
-private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, place: String, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit, hour: Float? = null, playing: Boolean = false, call: (() -> Unit)? = null, spin: (() -> Float)? = null) {
+private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, place: String, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit, hour: Float? = null, playing: Boolean = false, call: (() -> Unit)? = null, spin: (() -> Float)? = null, world: String = "velthar", title: String = place) {
     var photo by remember { mutableStateOf(photoAtOnce) }
     val look by rememberUpdatedState(skin)
     val cs = MaterialTheme.colorScheme
@@ -108,8 +108,9 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
     val able = remember { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion >= 0x30000 }
     var broken by remember { mutableStateOf(!able && streetStandIn == null) }
     var drawn by remember { mutableIntStateOf(0) }           // only for the stand-in
-    val renderer = remember { StreetRenderer { broken = true } }
-    if (!paintInline) LaunchedEffect(Unit) { withContext(Dispatchers.Default) { repeat(PersonMesh.COUNT) { PersonMesh.of(it) } } }      // so that nobody new makes a picture late
+    var ready by remember { mutableStateOf(streetStandIn != null) }
+    val renderer = remember { StreetRenderer({ ready = it }) { broken = true } }
+    if (!paintInline) LaunchedEffect(Unit) { withContext(Dispatchers.Default) { repeat(Cast.COUNT) { Cast.mesh(it) } } }      // so that nobody new makes a picture late
     // While a picture is taken, the scene lies above everything the screen puts over it.
     BoxWithConstraints(modifier.zIndex(if (photo) 9f else 0f).background(Color(0xFF101626))) {
         val density = LocalDensity.current; val wide = constraints.maxWidth.toFloat(); val high = constraints.maxHeight.toFloat()
@@ -124,7 +125,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         if (standIn != null) { if (s != null) { drawn; standIn(s.town, renderer.frame) } } else if (able) StreetSurface(renderer, Modifier.fillMaxSize()) { view = it }
         if (sound && s != null) app.velthar.ui.Hear(scapeOf(room, s.town.world, s.climate, night.value, figures.size))
         if (s != null) LaunchedEffect(s, view, sound) {
-            renderer.town = s.town; var last = 0L; var n = 0; var feet = (s.phase / Math.PI).toInt()
+            if (!paintInline) withContext(Dispatchers.Default) { Figures.COUNT }; renderer.town = s.town; var last = 0L; var n = 0; var feet = (s.phase / Math.PI).toInt()
             while (true) withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceIn(0f, 0.05f); last = now
                 s.skin = look; if (spin != null) s.spin = spin(); s.step(dt, walker.stick); walker.at = s.onMap(); walker.yaw = s.yaw; walker.moving = false
@@ -134,7 +135,9 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                 if (n % 8 == 0) { talk = if (playing) null else s.nearPerson(); door = if (playing) null else s.nearSite() }
             }
         }
-        if (call != null) { if (s == null) CircularProgressIndicator(Modifier.align(Alignment.Center)); return@BoxWithConstraints }
+        if (s == null) LaunchedEffect(view) { while (true) withFrameNanos { view?.requestRender() } }     // the renderer gets ready while the town is still being built
+        if (able || standIn != null) Loading(!broken && (s == null || !ready), room, Math.floorMod(place.hashCode(), 97), s?.town?.world ?: world, night.value, title, call != null, Modifier.fillMaxSize().zIndex(8f)) { if (s == null) minOf(renderer.progress, 0.9f) else renderer.progress }
+        if (call != null) return@BoxWithConstraints
         // Looking around.
         Box(Modifier.fillMaxSize().pointerInput(s) {
             awaitEachGesture {
@@ -165,10 +168,8 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                 } else if (site != null) Text(site.name + (site.badge?.let { " · $it" } ?: ""), Modifier.clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelLarge, color = OnImage, maxLines = 1)
             }
         } }
-        if (s == null || broken) Column(Modifier.align(Alignment.Center).padding(Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!broken) CircularProgressIndicator()
-            Text(if (broken) tr("Dieses Handy kann die Straßenansicht leider nicht zeichnen. Der Kartenknopf oben rechts bringt dich zurück.", "This phone can't draw the street view. The map button at the top right takes you back.")
-                else tr("Die Stadt wird aufgebaut …", "Building the town …"), Modifier.padding(top = Gap.m), color = OnImage, style = MaterialTheme.typography.bodyMedium)
+        if (broken) Column(Modifier.align(Alignment.Center).padding(Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(tr("Dieses Handy kann die Straßenansicht leider nicht zeichnen. Der Kartenknopf oben rechts bringt dich zurück.", "This phone can't draw the street view. The map button at the top right takes you back."), color = OnImage, style = MaterialTheme.typography.bodyMedium)
         }
         if (photo && s != null && !broken) { LaunchedEffect(Unit) { walker.stick = Offset.Zero }
             PhotoControls(s, place, { got -> val done = { b: android.graphics.Bitmap -> android.os.Handler(android.os.Looper.getMainLooper()).post { got(b) }; Unit }; renderer.shot = done; view?.requestRender() }) { photo = false }
@@ -211,17 +212,21 @@ private class Smooth : GLSurfaceView.EGLConfigChooser {
  * nothing is, light and smoke; then the mist, the glow, and at last the picture. Phones that cannot keep light in a picture get
  * the world directly, slow ones fewer pixels and in the end no mirror and no mist ([ease]).
  */
-internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Renderer {
+internal class StreetRenderer(private val seen: (Boolean) -> Unit = {}, private val failed: () -> Unit) : GLSurfaceView.Renderer {
     @Volatile var town: Ground? = null
+    /** How much of the work before the first picture is done, 0 to 1. */
+    @Volatile var progress = 0f; private set
+    private val todo = ArrayDeque<() -> Unit>(); private var whole0 = 1; private var ready = false
+    private fun tell(there: Boolean) { ready = there; android.os.Handler(android.os.Looper.getMainLooper()).post { seen(there) } }
     /** Gets the next finished picture, once. */
     @Volatile var shot: ((android.graphics.Bitmap) -> Unit)? = null
     @Volatile var frame: Frame? = null
-    private class Shape(val vao: Int, val buffer: Int, val count: Int)
+    private class Shape(val vao: Int, val buffer: Int, val count: Int, val indexed: Boolean = false)
     private class Program(val id: Int) { val at = HashMap<String, Int>() }
     /** A picture to draw into, or the window (0). */
     private class Target(val buffer: Int, val w: Int, val h: Int, val color: Int = 0, val depth: Int = 0, val stores: List<Int> = emptyList())
     private var shown: Ground? = null
-    private val shapes = arrayOfNulls<Shape>(Street.PEOPLE + PersonMesh.COUNT)      // 0 the town, 1 toy figures, 2 pets, 3 sails, 4 sprites, 10.. people
+    private val shapes = arrayOfNulls<Shape>(Street.FIGURE + Cast.COUNT)      // 0 the town, 1 toy figures, 2 pets, 3 sails, 4 sprites, 100.. people
     private val programs = HashMap<String, Program>()
     private var shadowMap = 0; private var shadowBuffer = 0; private var w = 1; private var h = 1; private var dead = false
     private var skinA = 0; private var skinB = 0; private var bakeBuffer = 0; private var baked = 0; private var empty = 0; private var hdr = false; private var samples = 0
@@ -230,10 +235,11 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         shown = null; shapes.fill(null); programs.clear(); dead = false; baked = 0; many = null; whole = null; mirror = null; air = null; glow = emptyList(); last = 0L
+        todo.clear(); progress = 0f; tell(false)
         try {
             val can = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty(); hdr = "GL_EXT_color_buffer_half_float" in can || "GL_EXT_color_buffer_float" in can
-            Shaders.ALL.forEach { (name, src) -> if (hdr || name in DIRECT) programs[name] = program(src.first, src.second) }
-            shapes[Street.TOY] = upload(Builder.toy()); shapes[Street.PET] = upload(Builder.pet()); shapes[Street.SAILS] = upload(Builder.sails())
+            Shaders.ALL.forEach { (name, src) -> if (hdr || name in DIRECT) todo += { programs[name] = program(src.first, src.second) } }
+            todo += { shapes[Street.TOY] = upload(Builder.toy()); shapes[Street.PET] = upload(Builder.pet()); shapes[Street.SAILS] = upload(Builder.sails()) }; repeat(Shaders.LAYERS) { todo += ::bake }; whole0 = todo.size + 6
             shadowMap = texture(GLES30.GL_TEXTURE_2D, GLES30.GL_LINEAR); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_DEPTH_COMPONENT24, SIZE, SIZE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_COMPARE_MODE, GLES30.GL_COMPARE_REF_TO_TEXTURE); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_COMPARE_FUNC, GLES30.GL_LEQUAL)
             val id = IntArray(1); GLES30.glGenFramebuffers(1, id, 0); shadowBuffer = id[0]; GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowBuffer); GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, shadowMap, 0); GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
@@ -242,8 +248,9 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
             skinA = skin(); skinB = skin(); GLES30.glGenFramebuffers(1, id, 0); bakeBuffer = id[0]
             empty = texture(GLES30.GL_TEXTURE_2D, GLES30.GL_LINEAR); GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, 1, 1); GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(4))
             if (hdr) { GLES30.glGetInternalformativ(GLES30.GL_RENDERBUFFER, GLES30.GL_RGBA16F, GLES30.GL_SAMPLES, 1, id, 0); samples = id[0].coerceIn(0, 4) }
-        } catch (e: Exception) { android.util.Log.e("Street", "cannot draw", e); dead = true; android.os.Handler(android.os.Looper.getMainLooper()).post(failed) }
+        } catch (e: Exception) { gone(e) }
     }
+    private fun gone(e: Exception) { android.util.Log.e("Street", "cannot draw", e); dead = true; android.os.Handler(android.os.Looper.getMainLooper()).post(failed) }
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height; if (!dead) size() }
 
     private fun texture(kind: Int, filter: Int): Int { val id = IntArray(1); GLES30.glGenTextures(1, id, 0); GLES30.glActiveTexture(GLES30.GL_TEXTURE0); GLES30.glBindTexture(kind, id[0]); for ((k, v) in listOf(GLES30.GL_TEXTURE_MIN_FILTER to filter, GLES30.GL_TEXTURE_MAG_FILTER to filter, GLES30.GL_TEXTURE_WRAP_S to GLES30.GL_CLAMP_TO_EDGE, GLES30.GL_TEXTURE_WRAP_T to GLES30.GL_CLAMP_TO_EDGE)) GLES30.glTexParameteri(kind, k, v); return id[0] }
@@ -286,9 +293,12 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
     override fun onDrawFrame(gl: GL10?) {
         into(null); GLES30.glClearColor(0.06f, 0.09f, 0.15f, 1f); GLES30.glDepthMask(true); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         val t = town; val f = frame; if (dead) return
-        if (baked < Shaders.LAYERS) { bake(); return }                                   // the surfaces first, one with every picture
+        if (todo.isNotEmpty()) {                                                         // the work before the first picture, a little with every frame
+            try { val from = System.nanoTime(); do todo.removeFirst()() while (todo.isNotEmpty() && System.nanoTime() - from < 10_000_000L) } catch (e: Exception) { gone(e) }
+            progress = 1f - (todo.size + 6f) / whole0; return }
         if (t == null || f == null) return
-        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = upload(t.mesh); shapes[4] = upload(if (t.indoors) t.sprites else t.sprites + Climate.drops); shown = t; last = 0L }
+        if (shown !== t) { for (i in listOf(0, 4)) shapes[i]?.let { GLES30.glDeleteVertexArrays(1, intArrayOf(it.vao), 0); GLES30.glDeleteBuffers(1, intArrayOf(it.buffer), 0) }; shapes[0] = upload(t.mesh); shapes[4] = upload(if (t.indoors) t.sprites else t.sprites + Climate.drops); shown = t; last = 0L; if (!ready) { progress = 1f - 4f / whole0; return } }
+        if (!ready) { val from = System.nanoTime(); f.pieces.filter { shapes[it.mesh] == null }.forEach { if (System.nanoTime() - from < 12_000_000L) shape(it.mesh) else return } }
         f.uniforms["uStyle"]!![0].let { if (it != style) { val was = style; style = it; if (hdr && (it > 2.5f) != (was > 2.5f)) size() } }
         watch(); val rich = hdr && whole != null; val solid = programs["town"]!!
         GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LEQUAL); GLES30.glDisable(GLES30.GL_BLEND); GLES30.glDisable(GLES30.GL_CULL_FACE)
@@ -302,7 +312,7 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         GLES30.glBindVertexArray(shapes[4]!!.vao); over("sky", f, null, "uHdr" to light)
         GLES30.glEnable(GLES30.GL_BLEND); GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA); GLES30.glDepthMask(false); val sprite = programs["sprite"]!!; use(sprite, f); set(sprite, "uHdr", light); GLES30.glColorMask(true, true, true, false); draw(4); GLES30.glColorMask(true, true, true, true); GLES30.glDepthMask(true); GLES30.glDisable(GLES30.GL_BLEND)
         if (rich) finish(f)
-        GLES30.glBindVertexArray(0)
+        GLES30.glBindVertexArray(0); if (!ready) { progress = 1f; tell(true) }
         shot?.let { give -> shot = null; into(null); GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 4); val px = java.nio.IntBuffer.allocate(w * h); GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, px)
             give(picture(px.array(), w, h)) }
     }
@@ -329,19 +339,22 @@ internal class StreetRenderer(private val failed: () -> Unit) : GLSurfaceView.Re
         // Houses show only their outsides; in the mirror left and right are changed round.
         if (seen == "uVP") { GLES30.glEnable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(if ("uVP" in more) GLES30.GL_CW else GLES30.GL_CCW) }
         ground(more[seen] ?: f.uniforms[seen]!!); GLES30.glDisable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(GLES30.GL_CCW)
-        for (q in f.pieces) { set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uPose", q.pose); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); set(p, "uBody", q.build?.body ?: STILL); set(p, "uLimb", q.build?.limb ?: STILL); set(p, "uFace", q.build?.face ?: STILL); set(p, "uMore", q.build?.more ?: STILL); draw(q.mesh) }
+        var stood: FloatArray? = null
+        for (q in f.pieces) { if (q.bones != null && q.bones !== stood) { stood = q.bones; set(p, "uBone", q.bones) }; set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uPose", q.pose); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); set(p, "uBody", q.build?.body ?: STILL); set(p, "uLimb", q.build?.limb ?: STILL); set(p, "uFace", q.build?.face ?: STILL); set(p, "uMore", q.build?.more ?: STILL); draw(q.mesh) }
     }
-    private fun draw(i: Int) { val s = shapes[i] ?: (if (i >= Street.PEOPLE) upload(PersonMesh.of(i - Street.PEOPLE)).also { shapes[i] = it } else return); if (s.count == 0) return; GLES30.glBindVertexArray(s.vao); GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.count) }
+    private fun shape(i: Int) = shapes[i] ?: if (i >= Street.FIGURE) upload(Cast.mesh(i - Street.FIGURE), Cast.index(i - Street.FIGURE)).also { shapes[i] = it } else null
+    private fun draw(i: Int) { val s = shape(i) ?: return; if (s.count == 0) return; GLES30.glBindVertexArray(s.vao); if (s.indexed) GLES30.glDrawElements(GLES30.GL_TRIANGLES, s.count, GLES30.GL_UNSIGNED_SHORT, 0) else GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.count) }
     private fun use(p: Program, f: Frame) { GLES30.glUseProgram(p.id); f.uniforms.forEach { (k, v) -> set(p, k, v) } }
     private fun set(p: Program, name: String, v: FloatArray) {
         val at = p.at.getOrPut(name) { GLES30.glGetUniformLocation(p.id, name) }; if (at < 0) return
-        when { name == "uLampPos" -> GLES30.glUniform4fv(at, Shaders.LAMPS, v, 0); name == "uLampCol" -> GLES30.glUniform3fv(at, Shaders.LAMPS, v, 0); v.size == 16 -> GLES30.glUniformMatrix4fv(at, 1, false, v, 0); v.size == 4 -> GLES30.glUniform4fv(at, 1, v, 0); v.size == 3 -> GLES30.glUniform3fv(at, 1, v, 0); else -> GLES30.glUniform1f(at, v[0]) }
+        when { name == "uBone" -> GLES30.glUniform4fv(at, Figures.BONES * 3, v, 0); name == "uLampPos" -> GLES30.glUniform4fv(at, Shaders.LAMPS, v, 0); name == "uLampCol" -> GLES30.glUniform3fv(at, Shaders.LAMPS, v, 0); v.size == 16 -> GLES30.glUniformMatrix4fv(at, 1, false, v, 0); v.size == 4 -> GLES30.glUniform4fv(at, 1, v, 0); v.size == 3 -> GLES30.glUniform3fv(at, 1, v, 0); else -> GLES30.glUniform1f(at, v[0]) }
     }
-    private fun upload(a: FloatArray): Shape {
+    private fun upload(a: FloatArray, order: ShortArray? = null): Shape {
         val v = IntArray(1); val b = IntArray(1); GLES30.glGenVertexArrays(1, v, 0); GLES30.glGenBuffers(1, b, 0); GLES30.glBindVertexArray(v[0]); GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0])
         val data = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(a); data.position(0); GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, a.size * 4, data, GLES30.GL_STATIC_DRAW)
         var o = 0; intArrayOf(3, 3, 3, 2, 1).forEachIndexed { i, n -> GLES30.glEnableVertexAttribArray(i); GLES30.glVertexAttribPointer(i, n, GLES30.GL_FLOAT, false, Mesh.STRIDE * 4, o); o += n * 4 }
-        GLES30.glBindVertexArray(0); return Shape(v[0], b[0], a.size / Mesh.STRIDE)
+        if (order != null) { val e = IntArray(1); GLES30.glGenBuffers(1, e, 0); GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, e[0]); val list = ByteBuffer.allocateDirect(order.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer().put(order); list.position(0); GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, order.size * 2, list, GLES30.GL_STATIC_DRAW) }
+        GLES30.glBindVertexArray(0); return Shape(v[0], b[0], order?.size ?: (a.size / Mesh.STRIDE), order != null)
     }
     private fun program(vertex: String, fragment: String): Program {
         fun one(kind: Int, src: String): Int { val s = GLES30.glCreateShader(kind); GLES30.glShaderSource(s, src); GLES30.glCompileShader(s); val ok = IntArray(1); GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0); check(ok[0] != 0) { GLES30.glGetShaderInfoLog(s) }; return s }

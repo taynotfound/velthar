@@ -265,6 +265,8 @@ open class ScreenshotTest {
         story.state.npcs[s.who.name]!!.let { assertTrue(it, "Abenteuer" in it && "Gefallen" in it) } }
     @Test fun errandStreet() { var site = "square"
         street("90_errand_street", 0f, { vm -> village(vm); val (d, s) = errandIn(vm); val e = vm.errandOffer(d, s.who)!!; vm.takeErrand(e); site = d.staysAt(System.currentTimeMillis()).first { it.who.id == e.target }.site }) { vm -> VisitInsideScreen(vm, hamlet.id, site, {}, {}) } }
+    @Test fun theWorldLoads() = lit(0.4f) { screen("99r_loading", { _ -> app.velthar.ui.street.Loading(true, null, 3, "velthar", 0.4f, "Eichenfurt", false) { 0.62f } }) }
+    @Test fun aRoomLoads() = lit(1f) { screen("99s_loading_room", { _ -> app.velthar.ui.street.Loading(true, app.velthar.ui.Room.TAVERN, 4, "velthar", 1f, "Zum Goldenen Krug", false) { 0.3f } }) }
     @Test fun homeStreet() = street("80_home_street", 0f, { settle(it, "velthar") }) { vm -> HomeScreen(vm, {}) {} }
     @Test fun villageStreet() = street("81_village_street", 0.45f, { village(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
     @Test fun cityStreet() = street("82_neonia_street", 1f) { vm -> VisitScreen(vm, "neonia", {}, {}) }

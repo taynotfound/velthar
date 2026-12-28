@@ -18,7 +18,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 private fun arr(a: FloatArray) = a.joinToString(",", "[", "]")
-private fun frameJson(name: String, town: String, sprites: String, aspect: Float, f: Frame) = "{\"name\":\"$name\",\"town\":\"$town\",\"sprites\":\"$sprites\",\"aspect\":$aspect,\"u\":{" + f.uniforms.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "},\"p\":[" + f.pieces.withIndex().joinToString(",") { (n, it) -> "{\"m\":${it.mesh},\"model\":${arr(it.model)},\"anim\":${arr(it.anim)},\"cloth\":${arr(it.cloth)},\"hair\":${arr(it.hair)},\"skin\":${arr(it.skin)},\"pose\":${arr(it.pose)},\"body\":${arr(it.build?.body ?: FloatArray(4))},\"limb\":${arr(it.build?.limb ?: FloatArray(4))},\"face\":${arr(it.build?.face ?: FloatArray(4))},\"more\":${arr(it.build?.more ?: FloatArray(4))}${it.bones?.takeIf { b -> n == 0 || f.pieces[n - 1].bones !== b }?.let { b -> ",\"bones\":" + arr(b) }.orEmpty()}}" } + "]" + (f.mirror?.let { m -> ",\"mirror\":{" + m.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "}" } ?: "") + "}"
+private fun frameJson(name: String, town: String, sprites: String, aspect: Float, f: Frame) = "{\"name\":\"$name\",\"town\":\"$town\",\"sprites\":\"$sprites\",\"aspect\":$aspect,\"u\":{" + f.uniforms.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "},\"p\":[" + f.pieces.withIndex().joinToString(",") { (n, it) -> "{\"m\":${it.mesh},\"model\":${arr(it.model)},\"anim\":${arr(it.anim)},\"cloth\":${arr(it.cloth)},\"hair\":${arr(it.hair)},\"skin\":${arr(it.skin)},\"pose\":${arr(it.pose)}${it.bones?.takeIf { b -> n == 0 || f.pieces[n - 1].bones !== b }?.let { b -> ",\"bones\":" + arr(b) }.orEmpty()}}" } + "]" + (f.mirror?.let { m -> ",\"mirror\":{" + m.entries.joinToString(",") { "\"${it.key}\":${arr(it.value)}" } + "}" } ?: "") + "}"
 private fun bin(dir: File, name: String, a: FloatArray) = File(dir, name).writeBytes(ByteBuffer.allocate(a.size * 4).order(ByteOrder.LITTLE_ENDIAN).also { b -> a.forEach { b.putFloat(it) } }.array())
 /** One picture with its own town, for a browser to draw. */
 internal fun writeFrame(dir: File, name: String, town: Ground, f: Frame, aspect: Float) { dir.mkdirs(); bin(dir, "$name.town.bin", town.mesh); bin(dir, "$name.sprites.bin", if (town.indoors) town.sprites else town.sprites + Climate.drops); File(dir, "$name.frame.json").writeText(frameJson(name, "$name.town", "$name.sprites", aspect, f)) }
@@ -130,15 +130,19 @@ class StreetTest {
     @Test fun beastsAreBeasts() { fun marks(id: String) = dressOf(app.velthar.data.Templates.companion(id)!!.toCharacter()).marks
         assertTrue(Extra.WOLF in marks("ulf")); assertTrue(Extra.LIZARD in marks("ssarik")); assertTrue(marks("gorum").containsAll(setOf(Extra.TUSKS, Extra.EARS))); assertTrue(Extra.HORNS in marks("nathrel")); assertTrue(Extra.FOX in marks("saoirse"))
         for (id in listOf("brann", "dagny", "ysolde", "corvin", "wanja")) assertTrue(id, marks(id).none { it == Extra.WOLF || it == Extra.LIZARD || it == Extra.TUSKS }) }
-    /** Everybody can be told by the outline alone, and nobody is out of all proportion. */
-    @Test fun nobodyIsBuiltLikeTheNext() {
-        val all = Folk.entries.map { it to Physique.of(it, null, 7) }
-        for ((who, b) in all) { assertTrue("$who", (b.body + b.limb + b.face).all { it.isFinite() && it in -0.2f..2f }); assertTrue("$who ${b.legs}", b.legs in 0.55f..1.15f) }
-        assertTrue(all.map { (_, b) -> b.body.toList() + b.legs }.distinct().size >= all.size * 2 / 3)
-        val same = Physique.of(Folk.MAN, null, 7); assertTrue(same == Physique.of(Folk.MAN, null, 7) && same != Physique.of(Folk.MAN, null, 8))
+    /** Everybody has a body, a head and eyes that exist, stands on the ground and keeps their bones together in whatever they do. */
+    @Test fun everybodyIsWhole() {
+        for (i in 0 until Cast.COUNT) { val a = Cast.mesh(i); val n = a.size / Mesh.STRIDE; assertTrue("$i: $n corners", n in 50..12000); assertTrue("$i", a.all { it.isFinite() }); Cast.index(i)?.let { x -> assertTrue("$i", x.size % 3 == 0 && x.all { (it.toInt() and 0xFFFF) < n }) } }
+        for (f in Folk.entries) for (h in 0..59) for (her in listOf(true, false)) { val all = Cast.of(f, emptyList(), her, h).toList(); assertEquals("$f $h", all.size, all.distinct().size); val names = all.filter { it < Figures.COUNT }.map { Figures.names[it].substringAfter(':') }; for (part in listOf("body", "head", "eyes")) assertEquals("$f $h $names", 1, names.count { it == part }) }
+        for (e in Extra.entries) { val names = Cast.of(Folk.ROVER, listOf(e), true, 7).filter { it < Figures.COUNT }.map { Figures.names[it] }
+            assertTrue("$e: $names", names.any { it.endsWith(":body") } && names.any { it.endsWith(":head") || it.startsWith("beast:") }) }
+        for (act in Act.entries) for (m in Mien.entries) { val b = Figures.bones(Figures.Move(2.3f, 1.1f, 0f, act, 1f, m, 1f, true, 0.4f)); assertTrue("$act $m", b.all { it.isFinite() && it in -4f..4f }); val head = Figures.head(b); val y = head[5] * 1.65f + head[9] * 0f + head[13]; assertTrue("$act: the head is at $y", y in 0.9f..2f) }
+        assertTrue(Cast.width(Folk.SMITH, null, 7) > Cast.width(Folk.MAGE, null, 7)); assertEquals(Cast.width(Folk.MAN, null, 7), Cast.width(Folk.MAN, null, 7), 0f)
     }
-    @Test fun everyBodyIsWholeAndLight() { for (i in 0 until PersonMesh.COUNT) { val a = PersonMesh.of(i); val n = a.size / Mesh.STRIDE; assertTrue("$i: $n corners", n in 300..50000 && n % 3 == 0); assertTrue("$i", a.all { it.isFinite() })
-        if (i < 2 * PersonMesh.FOLK) { val y = (0 until n).map { a[it * Mesh.STRIDE + 1] }; assertTrue("$i stands on the ground", y.min() in -0.06f..0.08f); assertTrue("$i is ${y.max()} tall", y.max() in 1.75f..2.0f); assertTrue(PersonMesh.of(i % PersonMesh.FOLK).size > PersonMesh.of(i % PersonMesh.FOLK + PersonMesh.FOLK).size * 2) } } }
+    /** No phone here compiles the shaders, so at least no bracket may be lost, not even behind a comment. */
+    @Test fun shadersCloseWhatTheyOpen() { for ((name, pair) in Shaders.ALL) for (src in pair.toList()) { val open = ArrayDeque<Char>()
+        for (c in src.replace(Regex("/\\*[\\s\\S]*?\\*/"), "").replace(Regex("//.*"), "")) when (c) { '(', '{', '[' -> open.addLast(c); ')', '}', ']' -> assertEquals(name, c, when (open.removeLastOrNull()) { '(' -> ')'; '{' -> '}'; '[' -> ']'; else -> ' ' }) }
+        assertTrue("$name leaves $open open", open.isEmpty()) } }
     @Test fun aCallShowsAFace() { for (r in Room.entries.filter { it.indoors }) { val s = inside(r); s.callAt(Offset(0f, 0.5f)); s.populate(listOf(Figure("a", "A", app.velthar.ui.NEAR, Figure.Kind.COMPANION))); repeat(9) { s.step(0.05f, Offset.Zero) }; val p = s.people.single()
         assertEquals("$r", Street.CALL, kotlin.math.hypot(p.x - s.x, p.z - s.z), 0.05f); assertTrue("only they are in the picture", s.frame(0.46f, 0f).pieces.any { it.mesh >= Street.FIGURE } && s.frame(0.46f, 0f).pieces.mapNotNull { it.bones }.distinct().size == 1) } }
     @Test fun onlyTheNearestTurnsToYou() { val s = inside(Room.PLAZA); val p = s.people[0]; s.enter(Offset(p.x, p.z + 1f), 0f); repeat(60) { s.step(0.05f, Offset.Zero) }; assertTrue(s.people.count { kotlin.math.abs(it.yaw - it.home) > 0.05f } <= 1) }
@@ -150,7 +154,7 @@ class StreetTest {
     @Test fun export() {
         val dir = System.getenv("VELTHAR_STREET")?.let(::File) ?: return; dir.mkdirs()
         fun bin(name: String, a: FloatArray) = bin(dir, name, a)
-        val t0 = System.nanoTime(); (0 until PersonMesh.COUNT).forEach { bin("person$it.bin", PersonMesh.of(it)) }; File(dir, "figures.txt").writeText("${Cast.COUNT}"); repeat(Cast.COUNT) { bin("figure$it.bin", Cast.mesh(it)); val x = Cast.index(it) ?: ShortArray(0); File(dir, "figure$it.idx").writeBytes(ByteBuffer.allocate(x.size * 2).order(ByteOrder.LITTLE_ENDIAN).also { b -> x.forEach { v -> b.putShort(v) } }.array()) }; println("people: ${(System.nanoTime() - t0) / 1000000} ms");  bin("pet.bin", Builder.pet()); bin("sails.bin", Builder.sails())
+        val t0 = System.nanoTime(); File(dir, "figures.txt").writeText("${Cast.COUNT}"); repeat(Cast.COUNT) { bin("figure$it.bin", Cast.mesh(it)); val x = Cast.index(it) ?: ShortArray(0); File(dir, "figure$it.idx").writeBytes(ByteBuffer.allocate(x.size * 2).order(ByteOrder.LITTLE_ENDIAN).also { b -> x.forEach { v -> b.putShort(v) } }.array()) }; println("people: ${(System.nanoTime() - t0) / 1000000} ms");  bin("pet.bin", Builder.pet()); bin("sails.bin", Builder.sails())
         Shaders.ALL.forEach { (n, s) -> File(dir, "$n.v").writeText(s.first); File(dir, "$n.f").writeText(s.second) }; bin("toy.bin", Builder.toy())
         val shots = StringBuilder("["); var first = true
         fun shot(name: String, town: Int, s: Street, t: Float, aspect: Float = 0.5625f) { s.step(0.02f, Offset.Zero); val f = s.frame(aspect, t); if (!first) shots.append(","); first = false

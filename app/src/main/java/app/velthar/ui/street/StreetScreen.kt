@@ -226,7 +226,7 @@ internal class StreetRenderer(private val seen: (Boolean) -> Unit = {}, private 
     /** A picture to draw into, or the window (0). */
     private class Target(val buffer: Int, val w: Int, val h: Int, val color: Int = 0, val depth: Int = 0, val stores: List<Int> = emptyList())
     private var shown: Ground? = null
-    private val shapes = arrayOfNulls<Shape>(Street.FIGURE + Cast.COUNT)      // 0 the town, 1 toy figures, 2 pets, 3 sails, 4 sprites, 100.. people
+    private val shapes = arrayOfNulls<Shape>(Street.FIGURE + Cast.COUNT)      // 0 the town, 1 toy figures, 2 pets, 3 sails, 4 sprites, 5.. people
     private val programs = HashMap<String, Program>()
     private var shadowMap = 0; private var shadowBuffer = 0; private var w = 1; private var h = 1; private var dead = false
     private var skinA = 0; private var skinB = 0; private var bakeBuffer = 0; private var baked = 0; private var empty = 0; private var hdr = false; private var samples = 0
@@ -335,12 +335,12 @@ internal class StreetRenderer(private val seen: (Boolean) -> Unit = {}, private 
         if (from >= 0) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, from, to - from)
     }
     private fun world(p: Program, f: Frame, more: Map<String, FloatArray> = emptyMap(), seen: String = "uVP") {
-        use(p, f); more.forEach { (k, v) -> set(p, k, v) }; set(p, "uModel", ONE); set(p, "uAnim", STILL); set(p, "uPose", STILL); set(p, "uBody", STILL); set(p, "uLimb", STILL); set(p, "uFace", STILL); set(p, "uMore", STILL); set(p, "uCloth", WHITE); set(p, "uHair", WHITE); set(p, "uSkin", WHITE)
+        use(p, f); more.forEach { (k, v) -> set(p, k, v) }; set(p, "uModel", ONE); set(p, "uAnim", STILL); set(p, "uPose", STILL); set(p, "uCloth", WHITE); set(p, "uHair", WHITE); set(p, "uSkin", WHITE)
         // Houses show only their outsides; in the mirror left and right are changed round.
         if (seen == "uVP") { GLES30.glEnable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(if ("uVP" in more) GLES30.GL_CW else GLES30.GL_CCW) }
         ground(more[seen] ?: f.uniforms[seen]!!); GLES30.glDisable(GLES30.GL_CULL_FACE); GLES30.glFrontFace(GLES30.GL_CCW)
         var stood: FloatArray? = null
-        for (q in f.pieces) { if (q.bones != null && q.bones !== stood) { stood = q.bones; set(p, "uBone", q.bones) }; set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uPose", q.pose); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); set(p, "uBody", q.build?.body ?: STILL); set(p, "uLimb", q.build?.limb ?: STILL); set(p, "uFace", q.build?.face ?: STILL); set(p, "uMore", q.build?.more ?: STILL); draw(q.mesh) }
+        for (q in f.pieces) { if (q.bones != null && q.bones !== stood) { stood = q.bones; set(p, "uBone", q.bones) }; set(p, "uModel", q.model); set(p, "uAnim", q.anim); set(p, "uPose", q.pose); set(p, "uCloth", q.cloth); set(p, "uHair", q.hair); set(p, "uSkin", q.skin); draw(q.mesh) }
     }
     private fun shape(i: Int) = shapes[i] ?: if (i >= Street.FIGURE) upload(Cast.mesh(i - Street.FIGURE), Cast.index(i - Street.FIGURE)).also { shapes[i] = it } else null
     private fun draw(i: Int) { val s = shape(i) ?: return; if (s.count == 0) return; GLES30.glBindVertexArray(s.vao); if (s.indexed) GLES30.glDrawElements(GLES30.GL_TRIANGLES, s.count, GLES30.GL_UNSIGNED_SHORT, 0) else GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.count) }

@@ -58,9 +58,18 @@ internal object Cast {
             more.forEach { add(Figures.part(it)) }; (if (Extra.WOLF in extras) extras + Extra.FOX else extras).filter { it in WORN }.distinct().forEach { add(EARS + it.ordinal) }
         }
     }
+    /** How broad somebody is: their trade, what is said of them, and a little that is only theirs ([h]). */
+    fun width(f: Folk, c: app.velthar.data.Character?, h: Int): Float { val s = c?.let { (dressWords(it) + " " + it.categories["Aussehen"].orEmpty()).lowercase() }.orEmpty()
+        var w = when (f) { Folk.SMITH -> 1.10f; Folk.KEEPER, Folk.COOK -> 1.08f; Folk.GUARD, Folk.FARMER -> 1.04f; Folk.ELDER, Folk.MAGE, Folk.NOBLE -> 0.96f; else -> 1f }
+        if (BROAD.containsMatchIn(s)) w += 0.07f; if (SLIM.containsMatchIn(s)) w -= 0.06f; if (ROUND.containsMatchIn(s)) w += 0.12f; if (DWARF.containsMatchIn(s)) w += 0.10f
+        return (w + (Mesh.hash(h * 0.37f + 5.3f) * 2f - 1f) * 0.03f).coerceIn(0.88f, 1.26f) }
+    private val BROAD = Regex("muskul|muscul|breitschult|broad|stämmig|stocky|hüne|bärenhaft|kräftig|burly|\\bstark|\\bstrong|\\bork|\\borc\\b|\\btroll|massig")
+    private val SLIM = Regex("schlank|zierlich|hager|dünn|schmal|\\bslim|slender|\\bthin|\\blean\\b|gaunt|willowy|drahtig|\\bwiry")
+    private val ROUND = Regex("rundlich|beleibt|\\bdick|mollig|füllig|bauch|plump|chubby|\\bstout|portly|\\bround(ed)? (body|figure)|big belly")
+    private val DWARF = Regex("zwerg|\\bdwar(f|ven)")
     /** What the models have no part for is made here and worn on the head's bone. */
     private val WORN = setOf(Extra.HAT, Extra.HORNS, Extra.EARS, Extra.FOX, Extra.TUSKS, Extra.SMALL_HORNS, Extra.SMALL_EARS, Extra.SMALL_FOX)
-    private fun worn(e: Extra): FloatArray { val big = when (e) { Extra.SMALL_HORNS -> Extra.HORNS; Extra.SMALL_EARS -> Extra.EARS; Extra.SMALL_FOX -> Extra.FOX; else -> e }; val m = PersonMesh.of(2 * PersonMesh.FOLK + big.ordinal).copyOf(); val s = Mesh.STRIDE
+    private fun worn(e: Extra): FloatArray { val big = when (e) { Extra.SMALL_HORNS -> Extra.HORNS; Extra.SMALL_EARS -> Extra.EARS; Extra.SMALL_FOX -> Extra.FOX; else -> e }; val m = Worn.of(big); val s = Mesh.STRIDE
         // How wide, how high, how deep; where its lowest corner sits on the large head; how far apart the two of a pair are.
         val (w, u, d, low, apart) = when (big) { Extra.HAT -> listOf(4.5f, 3.7f, 4.9f, 1.93f, 0f); Extra.HORNS -> listOf(3.6f, 2.5f, 3.4f, 2.02f, 0.12f); Extra.EARS -> listOf(3.7f, 4.0f, 4f, 1.48f, 0.21f); Extra.FOX -> listOf(4.3f, 3.0f, 4f, 1.93f, 0f); else -> listOf(4.0f, 3.2f, 4.0f, 1.33f, 0f) }
         var foot = 9f; for (o in m.indices step s) foot = minOf(foot, m[o + 1])

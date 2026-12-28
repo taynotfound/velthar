@@ -17,5 +17,5 @@ class LawsTest {
         assertTrue(Laws.note(sunday("Sonntag, 08:10"), "Ich gehe los.").contains("Korb Äpfel")); assertTrue(Laws.note(sunday("Sonntag, 23:58"), "x").contains("07:00")); assertTrue(Laws.note(sunday(""), "x").contains("Glocken"))
         val w = Story(id = "w", title = "W", worldId = "wahrstadt"); assertTrue(Laws.note(w, "Ich sage: „Ich war es nicht.“").contains("rutscht")); assertFalse(Laws.note(w, "Ich gehe zum Markt.").contains("rutscht"))
         val l = Story(id = "l", title = "L", worldId = "liedmark"); assertTrue(Laws.note(l, "x").contains("♪")); assertTrue(Laws.note(l.copy(messages = listOf(ChatMessage("assistant", "♪ Ach, mein Herz"))), "y").contains("Eben wurde gesungen"))
-        assertEquals("", Laws.note(Story(id = "v", title = "V"), "Ich sage nichts.")); assertEquals("no riddles in a lesson", "", Laws.note(l.copy(learn = "Spanisch"), "x")) }
+        assertEquals("", Laws.note(Story(id = "v", title = "V"), "Ich sage nichts.")); assertTrue(Laws.whisper(w).contains("nicht lügen")); assertTrue(Laws.whisper(l).contains("♪")); assertEquals("", Laws.whisper(Story(id = "v", title = "V"))); assertEquals("no riddles in a lesson", "", Laws.note(l.copy(learn = "Spanisch"), "x")) }
 }

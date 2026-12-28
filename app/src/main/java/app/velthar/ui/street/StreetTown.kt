@@ -62,6 +62,8 @@ internal interface Ground {
     /** Some places have a weather of their own: how much thicker the air is there, and how much less the sun gets through (0..1). */
     val haze: Float get() = 1f
     val gloom: Float get() = 0f
+    /** Large as the open air, yet under a roof: no rain, no season. */
+    val sheltered: Boolean get() = false
     /** How wet the stones are, 0..1. */
     val wet: Float get() = when (world) { "neonia" -> 0.95f; "aschezeit" -> 0f; else -> 0.5f }
     /** Where the house cat sits and which way it looks, if there is one. */

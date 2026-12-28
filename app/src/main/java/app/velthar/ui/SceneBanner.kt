@@ -92,6 +92,7 @@ fun roomFor(location: String): Room? { val (hit, room) = PLACES.mapNotNull { (r,
 /** The same words mean something else elsewhere: aboard the Morning Glow nobody steers from a stone bridge, and every street of Neonia glows. */
 fun roomFor(location: String, world: String): Room? { val room = roomFor(location); return when (world) {
     "sternfahrt" -> when { location.isBlank() -> null; Regex("brücke|bridge|steuer|\\bhelm\\b|großes fenster|great window", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.STARSHIP; Regex("gartenring|garden ring", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.GARDEN; Regex("werkring|work ring", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.WORKSHOP; room in EARTHLY -> Room.CORRIDOR; else -> room }
+    "winzig" -> when { location.isBlank() -> null; Regex("fußleiste|mauseloch|\\bmäuse|mausefamilie|skirting|mouse ?hole|\\bmice\\b|mouse family", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.SHOP; Regex("garten|garden|beet\\b|rasen|lawn|flowerbed", RegexOption.IGNORE_CASE).containsMatchIn(location) -> Room.GARDEN; else -> room ?: Room.BAKERY }
     "neonia" -> if (room == Room.PLAZA || room == Room.ALLEY || room == null && Regex("viertel|passage|taxi", RegexOption.IGNORE_CASE).containsMatchIn(location)) Room.NEON else room
     else -> room } }
 private val EARTHLY = setOf(null, Room.PLAZA, Room.SHIP, Room.ALLEY, Room.HARBOUR, Room.GATEWAY, Room.DUNGEON, Room.CAVE, Room.LOOKOUT, Room.BRIDGE, Room.WATERSIDE, Room.HALL, Room.BUNKER)

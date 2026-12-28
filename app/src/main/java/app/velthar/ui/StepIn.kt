@@ -41,7 +41,10 @@ internal var withinAtOnce = false
 private val OPEN_AIR = setOf(Room.MARKET, Room.WOODS, Room.WATERSIDE, Room.GARDEN, Room.GATEWAY, Room.PLAZA, Room.CAMP, Room.RUINS, Room.STAGE, Room.LOOKOUT, Room.ALLEY, Room.GRAVEYARD, Room.BRIDGE, Room.SHIP, Room.DESERT, Room.PLATFORM, Room.HARBOUR, Room.PASS)
 /** The place to walk in for this view, and in which world it is built; null where nobody has built one yet. */
 internal fun walkAs(room: Room?, world: String): Pair<Room, String>? = when {
-    room == null -> null; room.indoors || room in OPEN_AIR -> room to world; room == Room.NEON -> Room.PLAZA to "neonia"; else -> null
+    room == null -> null
+    // As tall as a thumb you stand on a kitchen floor or between stalks of grass; only the mice have rooms of your size.
+    world == "winzig" && room != Room.SHOP -> (if (room in OPEN_AIR && room != Room.PLAZA && room != Room.MARKET) Room.GARDEN else Room.PLAZA) to world
+    room.indoors || room in OPEN_AIR -> room to world; room == Room.NEON -> Room.PLAZA to "neonia"; else -> null
 }
 /** The narrator's weather, as it falls there. */
 internal fun skyOf(w: Weather) = when (w) { Weather.RAIN -> Climate(rain = 0.8f); Weather.STORM -> Climate(rain = 1f); Weather.SNOW -> Climate(cover = 0.9f, flakes = 0.8f); Weather.FOG -> Climate(rain = 0.05f); Weather.CLEAR -> Climate.CLEAR }

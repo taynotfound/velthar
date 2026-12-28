@@ -7,6 +7,7 @@ import app.velthar.ui.Room
 /** What one hears in a town ([room] = null), a house or a place under the open sky. [people]: how many are about. */
 internal fun scapeOf(room: Room?, world: String, climate: Climate, night: Float, people: Int): Scape {
     val white = climate.cover > 0.5f; val crowd = (people / 9f).coerceIn(0f, 1f)
+    if (world == "winzig" && room == Room.PLAZA) return Scape(inside = true, hum = 0.35f, drip = 0.25f, floor = Floor.STONE)   // the fridge, and the tap nobody ever mends
     if (room == Room.CAVE) return Scape(inside = true, drip = 0.9f, water = 0.12f, floor = Floor.STONE)
     if (room == Room.DUNGEON) return Scape(inside = true, drip = 0.4f, fire = 0.4f, floor = Floor.STONE)
     when (room) { Room.STARSHIP, Room.CORRIDOR -> return Scape(inside = true, hum = 0.8f, floor = Floor.STONE); Room.WARD -> return Scape(inside = true, hum = 0.25f, rain = climate.rain * 0.6f, floor = Floor.STONE)

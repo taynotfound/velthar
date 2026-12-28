@@ -328,7 +328,7 @@ internal class Street(val town: Ground) {
         lit.take(Shaders.LAMPS).forEachIndexed { i, (l, d) -> pos[i * 4] = l.x; pos[i * 4 + 1] = l.y; pos[i * 4 + 2] = l.z; pos[i * 4 + 3] = l.reach; val k = on * 2.3f * ((last - d) / 5f).coerceIn(0f, 1f); if (town.indoors) { pos[i * 4 + 3] = l.reach * 1.15f }; val c = if (town.indoors) lerp(l.color, Color.White, 0.3f) else l.color; col[i * 3] = c.red * c.red * k; col[i * 3 + 1] = c.green * c.green * k; col[i * 3 + 2] = c.blue * c.blue * k }   // softer light in a room
         // A film has a lamp beside the camera, so that a face can be read at night.
         shot?.let { val i = Shaders.LAMPS - 1; pos[i * 4] = e[0] + cos(yaw) * 0.9f; pos[i * 4 + 1] = e[1] + 0.8f; pos[i * 4 + 2] = e[2] - sin(yaw) * 0.9f; pos[i * 4 + 3] = 9f; val k = on * (if (town.indoors) 0.5f else 1.5f); col[i * 3] = k; col[i * 3 + 1] = 0.86f * k; col[i * 3 + 2] = 0.7f * k }
-        val glass = glass(); val sky = if (town.indoors) Climate.CLEAR else climate; val grey = if (town.indoors) 0f else maxOf(sky.grey, town.gloom)
+        val glass = glass(); val sky = if (town.indoors || town.sheltered) Climate.CLEAR else climate; val grey = if (town.indoors) 0f else maxOf(sky.grey, town.gloom)
         // Clouds take the sun and the blue and leave a soft light from everywhere; snow throws it back.
         fun dull(c: FloatArray, k: Float, bright: Float): FloatArray { val l = (c[0] * 0.3f + c[1] * 0.59f + c[2] * 0.11f) * bright; return floatArrayOf(c[0] + (l * (if (sky.ash) 1.1f else 0.92f) - c[0]) * k, c[1] + (l - c[1]) * k, c[2] + (l * (if (sky.ash) 0.86f else 1.12f) - c[2]) * k) }
         // Colours of the hour, a little different in every world: the first for the shadows, the second for the lights. Grey changes nothing.

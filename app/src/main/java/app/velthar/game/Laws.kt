@@ -26,6 +26,14 @@ object Laws {
         "winzig" -> " | GESETZ DIESER WELT: Alle sind daumengroß. Miss jeden Weg und jedes Ding daran (eine Stufe ist eine Klippe, ein Krümel eine Mahlzeit)."
         else -> ""
     }
+    /** The same for a word whispered aside: whoever walks with you is under the law, too. */
+    fun whisper(s: Story): String = if (s.learn.isNotBlank()) "" else when (s.worldId) {
+        "wahrstadt" -> "\nGESETZ DIESER WELT: Du kannst hier nicht lügen, auch nicht aus Höflichkeit. Fragt der Spieler etwas, das du lieber für dich behieltest, weichst du aus, schweigst, oder die Wahrheit rutscht dir heraus."
+        "liedmark" -> "\nGESETZ DIESER WELT: Wird ein Gefühl zu stark, musst du singen, sogar beim Flüstern (höchstens 2 gereimte Zeilen, jede mit »♪ « am Anfang; es ist dir peinlich). Nur, wenn es dich wirklich packt."
+        "schleife" -> "\nGESETZ DIESER WELT: Es ist immer derselbe Sonntag, und nur der Spieler erinnert sich." + if (sunday(s) > 3) " Du hast starke Déjà-vus und ahnst, dass er recht hat." else " Für dich ist es der erste; höchstens kommt dir etwas bekannt vor."
+        "winzig" -> "\nGESETZ DIESER WELT: Ihr seid beide daumengroß."
+        else -> ""
+    }
     private fun claims(action: String) = action.any { it in "„“\"»«" } || Regex("\\b(sag|erzähl|behaupt|antwort|versprech|versprich|lüg|erklär|say|tell|claim|answer|promise|lie|explain)", RegexOption.IGNORE_CASE).containsMatchIn(action)
     private fun sang(s: Story) = s.messages.lastOrNull { it.role == "assistant" }?.text?.contains('♪') == true
 

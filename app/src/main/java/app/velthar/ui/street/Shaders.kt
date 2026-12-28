@@ -75,7 +75,7 @@ vec3 pose(vec3 p, inout vec3 n) {
 
     const val SHADOW_V = VERTEX_IN + """
 uniform mat4 uLightVP; uniform vec3 uEye; uniform float uClose;
-void main() { if (uAnim.z > 0.5 && length(uModel[3].xz - uEye.xz) < uClose + 0.12) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // who is not seen throws no shadow either
+void main() { if (aMat > 25.5 || uAnim.z > 0.5 && length(uModel[3].xz - uEye.xz) < uClose + 0.12) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // who is not seen throws no shadow either
   vec3 n = aNor; gl_Position = uLightVP * uModel * vec4(pose(aPos, n), 1.0); }
 """
     const val SHADOW_F = """#version 300 es
@@ -88,7 +88,7 @@ uniform mat4 uVP, uLightVP; uniform vec3 uCloth, uHair, uSkin;
 out vec3 vPos, vNor, vCol, vLoc, vLon; out vec2 vUv; out vec4 vLight; flat out float vMat;
 void main() {
   vec3 n = aNor; vec4 w = uModel * vec4(pose(aPos, n), 1.0);
-  vPos = w.xyz; vNor = normalize(mat3(uModel) * n); vCol = aCol; vUv = uAnim.z > 1.5 ? vec2(9.4, 0.0) : aUv; vMat = aMat; vLoc = aPos; vLon = aNor;
+  vPos = w.xyz; vNor = normalize(mat3(uModel) * n); vCol = aCol; vUv = uAnim.z > 1.5 ? vec2(9.4, 0.0) : aUv; vMat = aMat > 25.5 ? 24.0 : aMat; vLoc = aPos; vLon = aNor;
   if (aMat > 19.5 && aMat < 23.5) { vCol = aMat < 20.5 ? uCloth : aMat < 21.5 ? uHair : aMat < 22.5 ? uSkin : mix(uCloth, uCloth.zxy, 0.8) * 0.62; vCol *= aCol / vec3(0.922, 0.867, 0.753); vMat = aMat > 22.5 ? 20.0 : aMat; }   // hair and skin may be shaded; a cloak in another colour than the coat
   vLight = uLightVP * vec4(vPos + vNor * 0.06, 1.0);
   gl_Position = uVP * w;

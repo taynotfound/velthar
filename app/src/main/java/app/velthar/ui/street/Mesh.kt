@@ -27,6 +27,8 @@ object Mat {
     const val PAINTED = 24f
     /** Dunes and shores: plaster in the ripples the wind leaves. */
     const val SAND = 25f
+    /** [PAINTED], but it throws no shadow: walls and ceilings far away, with their own light behind them. */
+    const val FAR = 26f
 }
 
 internal fun dark(c: Color, k: Float = 0.15f) = lerp(c, Color.Black, k)

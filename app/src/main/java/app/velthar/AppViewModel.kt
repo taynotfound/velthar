@@ -2627,7 +2627,7 @@ ${Prompts.contentRules(profile.filters)}
         sfx(Sfx.SEND)
         aiLaunch(tr("${shortName(c)} beugt sich zu dir …", "${shortName(c)} leans in …"), key = key, paid = if (safe) 0 else 1) { var there = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val talk = Prompts.plainStops(a.talk(s, c, text), profile.filters.safeword)
-            val sys = Prompts.asideSystem(c, s, world, profile, playerCharacter); val dyn = a.scene(s) + Prompts.safetyNote(text, profile.filters.safeword); var told = ""
+            val sys = Prompts.asideSystem(c, s, world, profile, playerCharacter); val dyn = a.scene(s) + app.velthar.game.Laws.whisper(s) + Prompts.safetyNote(text, profile.filters.safeword); var told = ""
             for (again in 0..1) { told = a.clean(stripReasoning(router(Role.MAIN, story = true).complete(sys, talk, "low", 900, dyn)), c); if (!outOfCharacter(told)) break; told = "" }
             noteProvider(); val cur = story(storyId) ?: return@aiLaunch
             if (told.isBlank()) { error = tr("${shortName(c)} hat dich nicht gehört. Versuch es noch einmal.", "${shortName(c)} didn't hear you. Try again."); return@aiLaunch }

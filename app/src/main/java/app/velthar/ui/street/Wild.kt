@@ -43,7 +43,7 @@ internal class Critter(val body: Person, private var home: Offset, private val r
         private val FARM = listOf(listOf(Animals.Kind.SHEEP, Animals.Kind.GOAT), listOf(Animals.Kind.COW, Animals.Kind.PIG), listOf(Animals.Kind.DONKEY, Animals.Kind.SHEEP), listOf(Animals.Kind.PIG, Animals.Kind.GOAT), listOf(Animals.Kind.DONKEY, Animals.Kind.COW))
         private val LARGE = setOf(Animals.Kind.HORSE, Animals.Kind.SHEEP, Animals.Kind.COW, Animals.Kind.DONKEY)
         /** Beside the streets of [town]; the same ones in the same places every time. */
-        fun all(town: Ground): List<Critter> { if (town is PlaceTown) return about(town); if (town.ways.isEmpty()) return emptyList(); val rnd = Random(town.world.hashCode() * 7 + town.ways.size); var flock = Offset.Zero; var last: Animals.Kind? = null
+        fun all(town: Ground): List<Critter> { if (town is TinyTown) return town.beasts; if (town is PlaceTown) return about(town); if (town.ways.isEmpty()) return emptyList(); val rnd = Random(town.world.hashCode() * 7 + town.ways.size); var flock = Offset.Zero; var last: Animals.Kind? = null
             return of(town.world, town.ways.size).mapIndexed { i, (kind, range) ->
                 val own = if (kind == last) Offset(flock.x + rnd.nextFloat() * 3f - 1.5f, flock.y + rnd.nextFloat() * 3f - 1.5f) else { val (a, b) = town.ways[(i * 7 + 2) % town.ways.size]; val l = StreetTown.dist(a, b).coerceAtLeast(1f); val u = (b - a) / l; val side = if (rnd.nextBoolean()) 1f else -1f; a + (b - a) * (0.25f + 0.5f * rnd.nextFloat()) + Offset(-u.y, u.x) * (side * (if (kind in LARGE) 5f else 3.4f)) }
                 val at = town.push(own, 0.5f); flock = at; last = kind; val coat = COATS[kind]?.random(rnd)?.let { Color(it) } ?: kind.fur

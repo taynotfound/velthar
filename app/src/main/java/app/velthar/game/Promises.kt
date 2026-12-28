@@ -41,7 +41,15 @@ object Promises {
     fun ago(p: Promise, now: Long = System.currentTimeMillis()): String = when (val d = localDay(now) - localDay(p.at)) { in Long.MIN_VALUE..0L -> tr("heute", "today"); 1L -> tr("gestern", "yesterday"); else -> tr("vor $d Tagen", "$d days ago") }
 
     /** Which lines of a chat carry a word that is still known: by position, so the bubble can show it. */
-    fun lines(messages: List<ChatMessage>, have: List<Promise>): Map<Int, Promise> = have.mapNotNull { w -> messages.indexOfLast { it.role == "user" && read(it.text) == w.what }.takeIf { it >= 0 }?.let { it to w } }.toMap()
+    fun lines(messages: List<ChatMessage>, have: List<Promise>, role: String = "user"): Map<Int, Promise> = have.mapNotNull { w -> messages.indexOfLast { it.role == role && read(it.text) == w.what }.takeIf { it >= 0 }?.let { it to w } }.toMap()
+
+    /** The other way round: what [name] promised the player. They stand by it, and after a day they tell once what became of it. */
+    fun vowNote(have: List<Promise>, name: String, now: Long = System.currentTimeMillis()): String { val open = have.filter { it.kept == 0L }.takeLast(2); if (open.isEmpty()) return ""
+        return " | $name HAT DEM SPIELER SEIN WORT GEGEBEN (Sätze von $name): " + open.joinToString(" ") { "»${it.what}« (${dayAgo(it, now)})." } + " $name weiß das, widerspricht dem nicht und verspricht es nicht noch einmal." +
+            (open.firstOrNull { now - it.at > DAY }?.let { " Wenn das Gespräch gerade nichts Ernstes hat, erzählt $name in dieser Antwort in einem Satz, was aus »${it.what.take(80)}« geworden ist, auch wenn es schiefging." } ?: "") }
+    fun vowTold(have: List<Promise>, now: Long = System.currentTimeMillis()): List<Promise> { val ripe = have.filter { it.kept == 0L }.takeLast(2).firstOrNull { now - it.at > DAY } ?: return have; return have.map { if (it === ripe) it.copy(kept = now, told = true) else it } }
+    fun vowed(have: List<Promise>, reply: String, now: Long = System.currentTimeMillis()): List<Promise> { val new = read(reply) ?: return have; val open = have.filter { it.kept == 0L }; if (have.any { same(it.what, new) }) return have
+        return have.filter { it.kept > 0 }.takeLast(6) + (open + Promise(new, now)).takeLast(3) }
 
     /** Around the fire a word goes to the one who is named in it, else to the one who spoke last. Animals keep no words. */
     fun whom(said: String, sitting: List<Character>, before: List<ChatMessage>): Character? { val can = sitting.filter { it.kindOf != Kind.PET && it.canDm }; if (read(said) == null) return null

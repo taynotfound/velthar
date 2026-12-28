@@ -110,6 +110,7 @@ data class Character(
     val scene: String = "",                            // where they are with you right now ("auf dem Schiff", "in »Jahrmarkt« · am Riesenrad")
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
     val promises: List<Promise> = emptyList(),         // what the player gave them their word on (game/Promises.kt)
+    val vows: List<Promise> = emptyList(),             // … and what they gave the player theirs on
     val bonds: List<Bond> = emptyList(),               // friendships and rivalries with other companions (game/Bonds.kt)
 )
 

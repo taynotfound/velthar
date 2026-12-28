@@ -1089,15 +1089,15 @@ open class ScreenshotTest {
 
     @Test fun aWordInTheChat() = screen("25b_word_chat", { vm -> ChatScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!); val n = System.currentTimeMillis(); val a = "Ehrenwort, ich bring dir den Kiesel zurück."; val b = "Ich verspreche dir, dass ich heute früher schlafe."
-        vm.updateProfile { p -> p.copy(characters = p.characters.map { it.copy(affection = 45, promises = listOf(app.velthar.data.Promise(a, n - 7_200_000L, kept = n, told = true), app.velthar.data.Promise(b, n - 60_000L))) },
-            chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", a, time = n - 7_200_000L), app.velthar.data.ChatMessage("assistant", "*zählt seine Kiesel* Einer fehlt. Ich warte.", time = n - 7_100_000L), app.velthar.data.ChatMessage("user", b, time = n - 60_000L), app.velthar.data.ChatMessage("assistant", "Gut. Ich puste die Kerze aus, dann musst du.", time = n))))) }
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { it.copy(affection = 45, promises = listOf(app.velthar.data.Promise(a, n - 7_200_000L, kept = n, told = true), app.velthar.data.Promise(b, n - 60_000L)), vows = listOf(app.velthar.data.Promise("Ich verspreche dir, dass ich die Kerze auspuste.", n))) },
+            chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", a, time = n - 7_200_000L), app.velthar.data.ChatMessage("assistant", "*zählt seine Kiesel* Einer fehlt. Ich warte.", time = n - 7_100_000L), app.velthar.data.ChatMessage("user", b, time = n - 60_000L), app.velthar.data.ChatMessage("assistant", "Gut. Ich verspreche dir, dass ich die Kerze auspuste.", time = n))))) }
     }
     @Test fun chronicle() = screen("25_chronicle", { vm -> ChronicleScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         vm.updateProfile { p -> p.copy(
             itemNotes = mapOf("Glänzender Kiesel" to "Geschenk von Pim · 5.11."), inventory = p.bag + "Glänzender Kiesel",
             characters = p.characters.map { it.copy(affection = 45, milestones = listOf("Erstes Geschenk", "Erster Insiderwitz", "Geheimnis enthüllt: der Ring"),
-                memories = listOf("Bug hat Pim einen Knopf geschenkt und Pim hat nicht getauscht."), playerFacts = listOf("Hat eine Katze namens Bohne"), promises = System.currentTimeMillis().let { n -> listOf(app.velthar.data.Promise("Ich bring dir den Kiesel zurück, Ehrenwort.", n - 9 * 86_400_000L, kept = n, told = true), app.velthar.data.Promise("Ich verspreche dir, dass ich heute früher schlafe.", n - 86_400_000L)) }) },
+                memories = listOf("Bug hat Pim einen Knopf geschenkt und Pim hat nicht getauscht."), playerFacts = listOf("Hat eine Katze namens Bohne"), vows = listOf(app.velthar.data.Promise("Ich verspreche dir, dass ich die Kerze auspuste.", System.currentTimeMillis())), promises = System.currentTimeMillis().let { n -> listOf(app.velthar.data.Promise("Ich bring dir den Kiesel zurück, Ehrenwort.", n - 9 * 86_400_000L, kept = n, told = true), app.velthar.data.Promise("Ich verspreche dir, dass ich heute früher schlafe.", n - 86_400_000L)) }) },
             chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", "Hallo Pim!", time = 1_793_000_000_000L)))),
         ) }
     }

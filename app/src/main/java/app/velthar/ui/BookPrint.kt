@@ -67,6 +67,7 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
             is StoryBook.Plate -> images[it.image]?.let(::plate)
             is StoryBook.Whisper -> whisper(it)
             is StoryBook.Chapter -> chapter(it)
+            is StoryBook.Act -> act(it.opens)
         } }
         last(); to.done(); return n }
 
@@ -107,6 +108,8 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
     private fun whisper(w: StoryBook.Whisper) { val inset = 26f; val wide = W - 2 * SIDE - 2 * inset; val asked = lay("— " + w.asked, ink(slanted, 9.5f, WINE), wide); if (y + asked.height + 70f > END) turn() else y += 6f
         flow(lay(if (w.name.isBlank()) tr("Beiseite", "Aside") else tr("Beiseite mit ${w.name}", "Aside with ${w.name}"), ink(strong, 7.5f, GOLD), wide), SIDE + inset, 4f); flow(asked, SIDE + inset, 3f)
         StoryBook.paragraphs(w.told).forEach { par -> val (plain, italic) = StoryBook.italics(par); val sp = SpannableString(plain); italic.forEach { sp.setSpan(Face(slanted), it.first, it.last + 1, 0) }; flow(lay(sp, ink(roman, 9.5f), wide), SIDE + inset, 3f) }; y += 9f }
+    /** A new act begins on a page of its own: its number and name in the upper third, and the tale goes on below. */
+    private fun act(o: ActOpening) { if (y > TOP + 1f) turn(); y += 70f; ornament(y, 150f); y += 24f; centred(tr("Akt ", "Act ") + numeral(o.act), ink(strong, 9.5f, GOLD), 8f); centred(actName(o), ink(display, 25f), 18f, W - 100f); ornament(y, 60f); y += 40f }
     /** A new place: its picture as a small frieze, its name, the hour. Never at the foot of a page. */
     private fun chapter(ch: StoryBook.Chapter) { val view = if (ch.n > 40) null else viewOf(ch.where, s.worldId); val w = W - 2 * SIDE; val high = if (view == null) 0f else 92f; if (y + high + 120f > END) turn() else if (y > TOP + 1f) y += 16f
         if (view != null) { picture(PageCard.paint(view, 960, (960 * high / w).toInt()), RectF(SIDE, y, W - SIDE, y + high)); y += high + 14f }

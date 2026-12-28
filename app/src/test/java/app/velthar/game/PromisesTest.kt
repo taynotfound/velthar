@@ -23,6 +23,9 @@ class PromisesTest {
         assertEquals(mapOf(1 to w), Promises.lines(listOf(ChatMessage("user", "Hallo."), ChatMessage("user", said), ChatMessage("assistant", said)), listOf(w)))
         val a = Character(id = "a", name = "Ysolde"); val b = Character(id = "b", name = "Kasimir"); val talk = listOf(ChatMessage("assistant", "Na?", speaker = "Ysolde"))
         assertEquals("a", Promises.whom(said, listOf(a, b), talk)?.id); assertEquals("b", Promises.whom("Kasimir, $said", listOf(a, b), talk)?.id); assertNull(Promises.whom(said, listOf(a, b), emptyList())); assertNull(Promises.whom("Gute Nacht.", listOf(a, b), talk)) }
+    @Test fun theyGiveTheirsToo() { val v = Promises.vowed(emptyList(), "*hebt zwei Finger* Ich verspreche dir, dass ich den Kater füttere. Und du?", now); assertEquals("Ich verspreche dir, dass ich den Kater füttere.", v.single().what)
+        assertEquals(v, Promises.vowed(v, "Ja, ich verspreche es: Ich werde den Kater füttern.", now)); assertTrue("geworden ist" !in Promises.vowNote(v, "Pim", now) && "Kater" in Promises.vowNote(v, "Pim", now)); assertTrue("geworden ist" in Promises.vowNote(v, "Pim", now + 2 * day))
+        assertEquals(v, Promises.vowTold(v, now)); assertEquals("", Promises.vowNote(Promises.vowTold(v, now + 2 * day), "Pim", now + 2 * day)); assertEquals(emptyList<Promise>(), Promises.vowed(emptyList(), "Versprichst du mir das?", now)) }
     @Test fun theTaleKnowsWhatWasSaidLately() {
         val c = Character(id = "y", name = "Ysolde", promises = listOf(Promise("Ich bring dir den Knopf zurück.", now)))
         val p = Profile(characters = listOf(c), chats = listOf(PrivateChat("y", listOf(ChatMessage("user", "Ich habe Angst vor dem Meer.", time = now - day), ChatMessage("user", "Das ist schon viel zu lange her hier.", time = now - 40 * day)))))

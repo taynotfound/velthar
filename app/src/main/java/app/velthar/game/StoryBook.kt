@@ -12,6 +12,8 @@ object StoryBook {
 
     /** From here on the tale plays somewhere else. */
     data class Chapter(val n: Int, val where: Where) : Part
+    /** The leaf between two acts. */
+    data class Act(val opens: ActOpening) : Part
     data class Whisper(val name: String, val asked: String, val told: String) : Part
 
     /** An adventure played with friends, in the shape of a story: whose move it was stands in front of it. */
@@ -28,7 +30,7 @@ object StoryBook {
         val quiet = s.asides.groupBy { it.at - 1 }; val new = Journey.arrivals(s); var chapter = 0
         // A tale that never leaves its place needs no chapters; otherwise the first one stands at the beginning too.
         val start = if (new.isEmpty()) null else s.messages.firstOrNull { !it.place?.place.isNullOrBlank() }
-        return s.messages.flatMapIndexed { i, m -> listOfNotNull((new[m] ?: m.place.takeIf { m === start })?.let { Chapter(++chapter, it) }, when {
+        return s.messages.flatMapIndexed { i, m -> listOfNotNull(m.opens?.let { Act(it) }, (new[m] ?: m.place.takeIf { m === start })?.let { Chapter(++chapter, it) }, when {
             m.image != null -> if (plates++ < PLATES) Plate(m.image, "") else null
             m.role == "image" || m.text.isBlank() -> null
             m.role == "user" -> move(m)?.let { Move(it, m.roll) }

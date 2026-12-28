@@ -394,7 +394,7 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onWrite: (String) -
             Face(who, 60.dp)
             Spacer(Modifier.width(Gap.m))
             Column {
-                Text(who.name, style = MaterialTheme.typography.headlineSmall)
+                Text(tr(who.name, who.name.replace('„', '“').replace(Regex("“$"), "”")), style = MaterialTheme.typography.headlineSmall)
                 Text(listOf(who.job, s.doing).distinct().joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
             }
         }

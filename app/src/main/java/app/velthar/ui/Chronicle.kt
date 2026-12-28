@@ -102,6 +102,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                     }
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth().padding(top = 12.dp), details = false)
                     YourWord(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
+                    TheirVows(c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { reread(vm, it, go) }
                 }
             }
@@ -142,7 +143,7 @@ private fun YourWord(vm: AppViewModel, c: Character, modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("🤝", fontSize = 20.sp); Spacer(Modifier.width(Gap.s)); Text(tr("Dein Wort", "Your word"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (kept > 0) Text(tr("$kept gehalten", "$kept kept"), style = MaterialTheme.typography.labelLarge, color = cs.primary) }
             open.forEach { w -> Column {
-                Text("„${w.what}“", style = StoryText.copy(fontSize = 16.sp, lineHeight = 23.sp))
+                Text(app.velthar.game.Known.inQuotes(w.what), style = StoryText.copy(fontSize = 16.sp, lineHeight = 23.sp))
                 Text(app.velthar.game.Promises.ago(w).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                     FilledTonalButton({ vm.keepWord(c.id, w) }, shapes = ButtonDefaults.shapes()) { Text(tr("Gehalten", "Kept")) }
@@ -164,3 +165,17 @@ internal fun GivenWord(w: app.velthar.data.Promise, keep: () -> Unit, drop: () -
             DropdownMenuItem({ Text(tr("Gehalten", "Kept")) }, { ask = false; keep() }); DropdownMenuItem({ Text(tr("Hat sich erledigt", "Let it go")) }, { ask = false; drop() }) }
     }
 }
+
+/** Under a line of theirs in which they gave you their word. */
+@Composable
+internal fun TheirWord(c: Character) = Surface(Modifier.padding(start = 42.dp, bottom = 6.dp), shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Text("🤝 " + tr("Versprochen von ${c.name.callName()}", "Promised by ${c.name.callName()}"), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium) }
+
+/** What they promised you: open, or already told what became of it. */
+@Composable
+private fun TheirVows(c: Character, modifier: Modifier) { if (c.vows.isEmpty()) return; val cs = MaterialTheme.colorScheme
+    Surface(modifier, shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
+        Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+            Text(tr("Versprochen von ${c.name.callName()}", "Promised by ${c.name.callName()}"), style = MaterialTheme.typography.titleMedium)
+            c.vows.takeLast(4).asReversed().forEach { w -> Column { Text(app.velthar.game.Known.inQuotes(w.what), style = StoryText.copy(fontSize = 16.sp, lineHeight = 23.sp))
+                Text(app.velthar.game.Promises.ago(w).replaceFirstChar { it.uppercase() } + (if (w.kept > 0) tr(" · hat davon erzählt", " · told you about it") else tr(" · steht noch aus", " · still open")), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) } } } } }

@@ -84,6 +84,18 @@ internal fun mountains(m: Mesh, far: Color) {
             m.tri(r, l, peak, stone, Mat.ROCK); m.tri(l, s0, peak, dark(stone, 0.12f), Mat.ROCK); m.tri(s1, r, peak, pale(stone, 0.05f), Mat.ROCK); m.tri(q(b, base - 20f, -2f), q(a, base - 20f, -2f), l, stone, Mat.ROCK); m.tri(q(b, base - 20f, -2f), l, r, stone, Mat.ROCK) } }
 }
 
+/** The rest of a city that never sleeps: towers all round, far enough away to be only outline and lights. */
+internal fun skyline(m: Mesh, glow: List<Color>, near: Float, seed: Int) {
+    for (row in 0..2) { val n = 26 + row * 6; for (i in 0 until n) { val k = seed + row * 100 + i; val h = Mesh.hash(k * 1.31f); if (row == 0 && h < 0.25f) continue
+        val a = Mesh.TAU * (i + Mesh.hash(k * 0.77f) * 0.6f) / n; val r = near * (1f + row * 0.38f + Mesh.hash(k * 2.1f) * 0.16f); val u = near / 60f
+        val w = (7f + h * 6f) * u; val tall = (15f + row * 9f + Mesh.hash(k * 3.7f) * (16f + row * 12f)) * u; val c = listOf(Color(0xFF4B5268), Color(0xFF565068), Color(0xFF414E60))[k % 3]
+        m.at(sin(a) * r, cos(a) * r, a + 3.1416f, -4f) {
+            block(0f, 0f, w, w, 0f, tall, c, Mat.PLASTER); if (k % 3 == 0) block(0f, 0f, w * 0.62f, w * 0.62f, tall, tall * 1.22f, dark(c, 0.1f), Mat.PLASTER); if (k % 4 == 0) block(0f, 0f, 0.25f * u, 0.25f * u, tall, tall * 1.5f, dark(c, 0.4f))
+            val floors = (tall / (3.4f * u)).toInt(); for (f in 1 until floors) { val g = glow[(k + f * 3) % glow.size]; for (x in 0..3) if (Mesh.hash(k * 0.9f + f * 7.3f + x * 3.1f) > 0.52f) block((x - 1.5f) * w * 0.22f, w / 2 + 0.03f, w * 0.14f, 0.05f, f * 3.4f * u, (f * 3.4f + 1.3f) * u, g, Mat.LIT) }
+            if (k % 5 == 1) block(w * 0.42f, w / 2 + 0.12f * u, w * 0.07f, 0.2f * u, tall * 0.35f, tall * 0.92f, glow[k % glow.size], Mat.GLOW)
+        } } }
+}
+
 /** A square made of one point six times; the shader pulls it apart towards the camera. The normal carries seed and size. */
 internal fun Mesh.halo(kind: Float, x: Float, y: Float, z: Float, size: Float, c: Color, seed: Float) { for ((u, v) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to -1f, 1f to 1f, -1f to 1f)) raw(x, y, z, seed, size, 0f, c, u, v, kind) }
 
@@ -218,7 +230,7 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
         val rings = floatArrayOf(0f, 40f, 70f, 85f, 95f, 105f, 116f, 130f, 146f, 165f, 190f, 220f, 260f, 310f, 380f); val n = 72
         fun p(r: Float, i: Int): FloatArray { val a = Mesh.TAU * i / n; val x = sin(a) * r; val z = cos(a) * r; return Mesh.p3(x, height(x, z), z) }
         for (k in 0 until rings.size - 1) for (i in 0 until n) { val c = lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val a = p(rings[k], i); val b = p(rings[k + 1], i); val d = p(rings[k + 1], i + 1); val e = p(rings[k], i + 1); m.tri(a, b, d, c, Mat.GRASS); if (k > 0) m.tri(a, d, e, c, Mat.GRASS) }
-        mountains(m, land.far)
+        if (world == "neonia") skyline(m, land.glow, 190f, 7) else mountains(m, land.far)
     }
 
     private fun green(m: Mesh, b: Builder, rnd: Random, rect: Rect?) {

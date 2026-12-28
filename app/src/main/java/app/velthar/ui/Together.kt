@@ -679,7 +679,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     var room by remember { mutableStateOf<Multiplayer.Room?>(null) }
     val msgs = remember(id) { mutableStateListOf<Multiplayer.Msg>() }
     val key = if (onMessage != null) "town" else "room:$id"   // in town the line you are writing walks along
-    var input by remember(key) { mutableStateOf(vm.drafts[key].orEmpty()) }; LaunchedEffect(key, input) { vm.draft(key, input) }
+    var bag by remember { mutableStateOf(false) }; var input by remember(key) { mutableStateOf(vm.drafts[key].orEmpty()) }; LaunchedEffect(key, input) { vm.draft(key, input) }
     // Dice for a risky move: chosen by the player, thrown when the line is sent. A line that didn't get through keeps its roll.
     var check by remember { mutableStateOf<Checks.Check?>(null) }; var thrown by remember { mutableStateOf<app.velthar.data.Roll?>(null) }; var choosing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<String?>(null) }
@@ -797,7 +797,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
               Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r?.adventure == true) IconButton({ choosing = true }, enabled = thrown == null) { Icon(Icons.Default.Casino, tr("Würfeln", "Roll the dice")) }
                 if (r?.adventure == true && vm.profile.spells.isNotEmpty()) IconButton({ casting = true }, enabled = thrown == null) { Icon(Icons.Default.AutoFixHigh, tr("Zaubern", "Cast a spell")) }
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge,
+                OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge, leadingIcon = if (r?.adventure == true && vm.profile.bag.isNotEmpty()) ({ BagButton { bag = true } }) else null,
                     placeholder = { Text(when { r?.adventure == true -> tr("Was tust du?", "What do you do?"); r?.id == Multiplayer.LOBBY -> tr("Auf dem Marktplatz etwas sagen", "Say something on the square"); r?.kind == "lobby" -> tr("Hier etwas sagen", "Say something here"); else -> tr("Nachricht", "Message") }) })
                 IconButton({ send(input.trim()) }, enabled = input.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, tr("Senden", "Send")) }
               }
@@ -805,6 +805,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
         }
     }
     if (casting) CastSheet(vm, app.velthar.data.Story(messages = mine()), thrown == null, { casting = false }) { words, c -> casting = false; check = c; send(words) }
+    if (bag) InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes, use = ItemUse(tr("Benutzen", "Use")) { x -> bag = false; input = (input.trimEnd() + " " + tr("Ich nehme aus meiner Tasche: $x. ", "I take from my bag: $x. ")).trimStart() }))) { bag = false }
     if (choosing) RollDialog(vm.profile.skills, { choosing = false }) { check = it; choosing = false }
 
     var sheet by remember { mutableStateOf<app.velthar.data.Written?>(null) }; sheet?.let { PaperView(it, { b -> vm.sharing = b }) { sheet = null } }

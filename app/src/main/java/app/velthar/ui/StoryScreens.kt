@@ -164,7 +164,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             if (recap) Unit   // first read where you were, then the choices
             else { if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
             if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
-            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages) { it, check ->
+            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onBag = if (vm.profile.bag.isNotEmpty() || s.companionIds.isNotEmpty()) ({ showBag = true }) else null, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages) { it, check ->
                 // Not taken (no messages left today): what you wrote stays where it is.
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
             } }
@@ -304,7 +304,7 @@ private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = F
  * While writing, the cards fold away so the keyboard has room.
  */
 @Composable
-fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onAside: (() -> Unit)? = null, onCast: (() -> Unit)? = null, kept: String = "", onKeep: (String) -> Unit = {}, with: List<app.velthar.data.Character> = emptyList(), told: List<ChatMessage> = emptyList(), act: (String, Checks.Check?) -> Boolean) {
+fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, skills: List<app.velthar.data.SkillProgress>? = null, draft: String? = null, onDraft: () -> Unit = {}, onBag: (() -> Unit)? = null, onAside: (() -> Unit)? = null, onCast: (() -> Unit)? = null, kept: String = "", onKeep: (String) -> Unit = {}, with: List<app.velthar.data.Character> = emptyList(), told: List<ChatMessage> = emptyList(), act: (String, Checks.Check?) -> Boolean) {
     var helped by remember(options) { mutableStateOf(emptySet<Int>()) }
     var writing by remember { mutableStateOf(kept.isNotBlank()) }
     var input by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(kept, androidx.compose.ui.text.TextRange(kept.length))) }; LaunchedEffect(input.text) { onKeep(input.text) }; var drafted by remember { mutableStateOf<Checks.Check?>(null) }
@@ -356,7 +356,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ writing = false }) { Icon(Icons.Default.Close, tr("Zurück zu den Optionen", "Back to options")) }
                 OutlinedTextField(input, { input = it; if (it.text.isBlank()) drafted = null }, Modifier.weight(1f).focusRequester(field), placeholder = { Text(tr("Was tust du?", "What do you do?")) },
-                    maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
+                    maxLines = 7, shape = MaterialTheme.shapes.extraLarge, leadingIcon = onBag?.let { b -> { BagButton(b) } },
                     trailingIcon = { VoiceInputButton { said -> put((input.text.trimEnd() + " " + said).trim()) } })
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton({ if (act(input.text.trim(), drafted)) { put(""); drafted = null; writing = false } }, shapes = IconButtonDefaults.shapes(),

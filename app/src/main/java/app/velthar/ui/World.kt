@@ -52,12 +52,12 @@ val ImageScrim = Brush.verticalGradient(0.3f to Color.Transparent, 0.62f to Colo
 
 /** The portrait (or a painted fallback with their emoji) filling whatever box it's in, face kept in frame. */
 @Composable
-fun PortraitFill(c: Character, modifier: Modifier = Modifier, maxPx: Int = 640) {
+fun PortraitFill(c: Character, modifier: Modifier = Modifier, maxPx: Int = 640, letter: Boolean = true) {
     val key = c.fromTemplate ?: c.id
     val img = rememberStoredImage(c.portrait ?: app.velthar.ai.Portraits.forTemplate(c.fromTemplate), maxPx)
     Box(modifier.background(artBrush(visualSeed(key))), contentAlignment = Alignment.Center) {
         if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.5f))
-        else Text(c.emoji.ifBlank { c.name.take(1).uppercase() }, fontSize = 44.sp)
+        else if (letter) Text(c.emoji.ifBlank { c.name.take(1).uppercase() }, fontSize = 44.sp)
     }
 }
 

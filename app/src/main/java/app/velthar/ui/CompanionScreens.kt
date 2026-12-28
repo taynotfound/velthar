@@ -408,7 +408,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     HandsFreeBar(vm, hands, shortName(c), vm.isWaiting(id), chat.messages.lastOrNull { it.role == "assistant" && it.image == null }, { chat.messages.lastOrNull { it.role == "assistant" && it.image == null }?.let { vm.speak(c, app.velthar.game.Finds.aloud(it)) } }) { vm.sendToCompanion(id, it) }
     ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }
     var sheet by remember { mutableStateOf<app.velthar.data.Written?>(null) }; sheet?.let { PaperView(it, { b -> vm.sharing = b }) { sheet = null } }
-    menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null },
+    menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null }, onAgain = if (m.role == "user" && m.photo == null && !vm.isWaiting(id) && i == chat.messages.indexOfLast { it.role == "user" }) ({ input = listOf(m.text, input.trim()).filter { it.isNotBlank() }.joinToString("\n"); vm.deleteFrom(id, i) }) else null,
         onSpeak = { vm.speak(c, app.velthar.game.Finds.aloud(m)) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
         onQuote = if (c.canDm && m.role != "image") ({ quote = m }) else null, onMark = if (m.role == "assistant") ({ vm.markMessage(c.id, m, it) }) else null,
         onPaper = m.paper?.let { p -> { sheet = p } }, onShare = if (m.role == "assistant") ({ vm.shareCard { app.velthar.ui.PageCard.ofWords(it, c, m) } }) else null,
@@ -573,16 +573,18 @@ fun DayHeader(t: Long) {
 /** Long-press on a message: copy, read aloud, delete it and everything after. */
 @Composable
 fun MessageMenu(m: ChatMessage, onDismiss: () -> Unit, onSpeak: (() -> Unit)?, onDelete: (() -> Unit)?, onCopied: () -> Unit,
-                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onPaper: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null, onFork: (() -> Unit)? = null) {
+                pinned: Boolean = false, onPin: (() -> Unit)? = null, onQuote: (() -> Unit)? = null, onAgain: (() -> Unit)? = null, onMark: ((String) -> Unit)? = null, onShare: (() -> Unit)? = null, onPaper: (() -> Unit)? = null, onReport: (() -> Unit)? = null, onListen: (() -> Unit)? = null, onFork: (() -> Unit)? = null) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(m.text.replace("*", "").take(140), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
             if (onMark != null) MarkRow(m.mark) { onMark(it); onDismiss() }
             if (onQuote != null) ListItem({ Text(tr("Darauf antworten", "Reply to this")) }, Modifier.clickable { onQuote(); onDismiss() },
                 supportingContent = { Text(tr("Oder die Nachricht nach rechts wischen.", "Or swipe the message to the right.")) }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Reply, null) })
+            if (onAgain != null) ListItem({ Text(tr("Anders sagen", "Say it differently")) }, Modifier.clickable { onAgain(); onDismiss() },
+                supportingContent = { Text(tr("Nimmt die Nachricht und die Antwort darauf zurück; dein Text steht wieder in der Zeile. Neu senden zählt als neue Nachricht.", "Takes back the message and the reply to it; your words are back in the line. Sending again counts as a new message.")) }, leadingContent = { Icon(Icons.Default.Edit, null) })
             ListItem({ Text(tr("Kopieren", "Copy")) }, Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(m.text)); onCopied(); onDismiss() },
                 leadingContent = { Icon(Icons.Default.ContentCopy, null) })
             if (onPin != null && m.role != "image") ListItem({ Text(if (pinned) tr("Kein Lieblingsmoment mehr", "Unpin favourite moment") else tr("Als Lieblingsmoment merken", "Save as favourite moment")) },
@@ -616,7 +618,7 @@ fun ChatBackdrop(c: Character, sharp: Boolean = false, night: Boolean = false) {
     val bg = if (night) androidx.compose.ui.graphics.Color(0xFF101218) else MaterialTheme.colorScheme.background; val day = !night && !isDarkScheme()
     val blur by androidx.compose.animation.core.animateDpAsState(if (sharp) 40.dp else 6.dp, label = "blur")
     Box(Modifier.fillMaxSize()) {
-        PortraitFill(c, Modifier.fillMaxSize().blur(blur), maxPx = 480)
+        PortraitFill(c, Modifier.fillMaxSize().blur(blur), maxPx = 480, letter = false)
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
             // Name and buttons lie right on the picture: by day it needs more of the page over it than by night.
             0f to bg.copy(alpha = if (day) 0.86f else 0.6f), 0.16f to bg.copy(alpha = if (day) 0.6f else 0.34f), 0.45f to bg.copy(alpha = 0.62f), 1f to bg.copy(alpha = 0.88f))))

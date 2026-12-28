@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onAllNodesWithText
@@ -985,6 +986,11 @@ open class ScreenshotTest {
         vm.draft(a, "Ich komme spät"); vm.draft("letter:$a", "Liebe Ysolde"); vm.draft(b, "Hallo"); vm.draft(b, ""); vm.flush()
         val again = vm(); assertEquals(mapOf(a to "Ich komme spät", "letter:$a" to "Liebe Ysolde"), again.drafts.toMap())
         again.deleteCharacter(a); again.flush(); assertTrue(vm().drafts.isEmpty()) }
+    @Test fun sayItDifferently() { val vm = vm(); val c = app.velthar.data.Character(id = "again", name = "Ysolde Rabenhain", affection = 7); fun m(r: String, t: String, a: Int = 0) = app.velthar.data.ChatMessage(r, t, affection = a)
+        vm.updateProfile { it.copy(onboarded = true, characters = listOf(c), chats = listOf(app.velthar.data.PrivateChat("again", listOf(m("user", "Guten Morgen."), m("assistant", "Morgen."), m("user", "Du siehst müde aus."), m("assistant", "Wie bitte?", 3))))) }
+        compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { ChatScreen(vm, "again", {}) {} } } }; compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithText("Du siehst müde aus.").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); repeat(20) { compose.mainClock.advanceTimeBy(100); org.robolectric.shadows.ShadowLooper.idleMainLooper() }; com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/12z_say_again.png"); compose.onNodeWithText("Anders sagen").performClick(); repeat(20) { compose.mainClock.advanceTimeBy(100); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+        assertEquals(2, vm.chatFor("again").messages.size); assertEquals(4, vm.character("again")!!.affection); compose.onRoot().captureRoboImage("build/outputs/roborazzi/12z_said_again.png"); assertEquals("Du siehst müde aus.", vm.drafts["again"]) }
     @Test fun whatYouWroteIsNeverLost() { val vm = vm(); whispered(vm); vm.updateProfile { it.copy(freeMessagesLeft = 0) }; val s = vm.story("s4")!!; vm.createStory(s.copy(id = "s5")); vm.drafts["story:s5"] = "Ich pfeife den Gänsen"; val there = androidx.compose.runtime.mutableStateOf(true)
         compose.mainClock.autoAdvance = false; compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { if (there.value) PlayScreen(vm, "s5") {} } } }; compose.mainClock.advanceTimeBy(1500)
         compose.onNodeWithText("Ich pfeife den Gänsen").assertExists(); compose.onNode(androidx.compose.ui.test.hasContentDescription("Senden")).performClick(); compose.mainClock.advanceTimeBy(1500)

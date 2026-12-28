@@ -75,7 +75,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
             m.tri(a, b, d, c, mat); if (k > 0) m.tri(a, d, e, c, mat)
         }
         if (paved) { m.disc(0f, 0f, 0.02f, R + 1.6f, R + 1.6f, dark(land.edge, 0.06f), Mat.COBBLE, 64); m.disc(0f, 0f, 0.04f, R + 0.9f, R + 0.9f, if (city) land.pave else dark(land.path, 0.1f), Mat.COBBLE, 64); bare += Triple(0f, 0f, R + 1.6f) }
-        if (room !in setOf(Room.SHIP, Room.HARBOUR, Room.PASS)) mountains(m, if (room == Room.DESERT) Color(0xFFC39A6E) else land.far)
+        if (room !in setOf(Room.SHIP, Room.HARBOUR, Room.PASS)) { if (city) skyline(m, land.glow, 62f, seed) else mountains(m, if (room == Room.DESERT) Color(0xFFC39A6E) else land.far) }
     }
     /** A trodden path along [points]. */
     private fun path(w: Float, vararg points: Pair<Float, Float>) {
@@ -89,7 +89,9 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private fun put(x: Float, z: Float, yaw: Float = 0f, y: Float = 0f, scale: Float = 1f, block: Builder.() -> Unit) { ox = x; oz = z; oy = y; oyaw = yaw; m.at(x, z, yaw, y, scale) { b.block() }; ox = 0f; oz = 0f; oy = 0f; oyaw = 0f }
     private fun solid(x: Float, z: Float, hw: Float, hd: Float, h: Float, yaw: Float = 0f, round: Boolean = false) { solids += Solid(x, z, hw, hd, yaw, h, round); bare += Triple(x, z, if (round) hw + 0.2f else hypot(hw, hd) * 0.9f + 0.2f) }
     private fun shine(x: Float, y: Float, z: Float, reach: Float, c: Color = land.glow[0]) { lamps += Lamp(x, y, z, c, reach) }
-    private fun lamp(x: Float, z: Float, i: Int, yaw: Float = atan2(z, -x)) { put(x, z, yaw) { lamppost(0f, 0f, i, 0f) }; solid(x, z, 0.16f, 0.16f, 1.1f, round = true); shine(x, 2.95f, z, 12f, land.glow[Math.floorMod(i, land.glow.size)]) }
+    /** In the city a lamp is a bent mast with a tube of light. */
+    private fun mast(x: Float, z: Float, i: Int) { val g = land.glow[Math.floorMod(i, land.glow.size)]; put(x, z, atan2(-x, -z)) { m.round(0f, 0f, 0f, 0.2f, 0.5f, 0.14f, 8, Color(0xFF2A2E3A)); m.round(0f, 0f, 0.5f, 0.07f, 3.7f, 0.055f, 8, Color(0xFF3A4050)); m.block(0f, 0.55f, 0.13f, 1.35f, 3.66f, 3.76f, Color(0xFF2A2E3A)); m.block(0f, 0.62f, 0.08f, 1.05f, 3.6f, 3.66f, g, Mat.GLOW); m.block(0f, 0.085f, 0.05f, 0.03f, 0.7f, 3.3f, g, Mat.GLOW); sprite(0f, 0f, 3.5f, 0.7f, 1.7f, g) } }
+    private fun lamp(x: Float, z: Float, i: Int, yaw: Float = atan2(z, -x)) { if (city) mast(x, z, i) else put(x, z, yaw) { lamppost(0f, 0f, i, 0f) }; solid(x, z, 0.16f, 0.16f, 1.1f, round = true); shine(x, 2.95f, z, 12f, land.glow[Math.floorMod(i, land.glow.size)]) }
     private fun tree(x: Float, z: Float, s: Float, i: Int, pine: Boolean = land.pines && i % 3 == 0) { b.tree(x, z, s, i, pine, land.blossom?.takeIf { i % 5 == 0 }, height(x, z) - 0.05f, fine = hypot(x, z) < 23f); if (abs(x) < R + 1 && abs(z) < R + 1) solid(x, z, 0.32f * s, 0.32f * s, 2.4f, round = true) }
     private fun bush(x: Float, z: Float, r: Float, i: Int) { b.bush(x, z, r, i); if (abs(x) < R && abs(z) < R) solid(x, z, r, r, 0.9f, round = true) }
     private fun house(x: Float, z: Float, look: Look, i: Int) { val yaw = atan2(-x, -z); put(x, z, yaw, height(x, z)) { build(if (city) Look.BLOCK else look, Math.floorMod(seed + i * 7, 97), true) }; val d = sizeOf(if (city) Look.BLOCK else look); solid(x, z, d[0] / 2, d[1] / 2, d[2], yaw); shine(x + sin(yaw) * (d[1] / 2 + 1f), 2.3f, z + cos(yaw) * (d[1] / 2 + 1f), 9f, land.glow[Math.floorMod(i, land.glow.size)]) }
@@ -191,7 +193,32 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for (i in 0..7) { val a = i * 0.785f + 0.2f; val x = sin(a) * 7.9f; val z = cos(a) * 7.9f - 3f; if (abs(x) < 2f && z > 0) continue; put(x, z) { m.round(0f, 0f, 0f, 0.5f, 0.55f, 0.62f, 12, ASHLAR, Mat.STONE); m.lump(0f, 0.75f, 0f, 0.55f, leaf, Mat.LEAF, i, 0.8f); for (k in 0..6) m.ball(sin(k * 0.9f) * 0.4f, 0.95f + k % 2 * 0.12f, cos(k * 0.9f) * 0.4f, 0.11f, 0.1f, 0.11f, listOf(Color(0xFFE77C95), Color(0xFFF2C64B), Color(0xFFF6F0E4))[(k + i) % 3], n = 6) }; solid(x, z, 0.6f, 0.6f, 1.1f, round = true) }
         for ((x, z) in listOf(-12.6f to -6f, 12.6f to -6f, -12.4f to 5.4f, 12.4f to 5.4f)) { m.round(x, z, 0f, 1.2f, 0.3f, 1.2f, 16, ASHLAR, Mat.STONE); tree(x, z, 1.25f, (x + z).toInt() + 40, false) }
         row(23.5f, Look.STONE, Look.INN, Look.COTTAGE, Look.SPIRE, Look.MANOR, Look.SHOP, Look.COTTAGE)
-        spots(-4.6f to -1f, 4.4f to -5f, -2.4f to 2.4f, 5f to 0.4f, 2.4f to 3f, -5.4f to -6f, 7f to 4f, -7f to 5.4f, towards = Offset(0f, -2f))
+        spots(-4.6f to -1f, 4.4f to -5f, -2.4f to 2.4f, 5f to 0.4f, 2.4f to 3f, -5.4f to -6f, 7f to 4f, -7f to 5.4f, towards = Offset(0f, -2f)); if (city) neon()
+    }
+    /** What makes a square belong to the neon city: rings of light in the ground, a carp of light over the fountain, a noodle bar, machines that sell anything. */
+    private fun neon() {
+        val g = land.glow; val iron = Color(0xFF2A2E3A)
+        for ((k, r) in listOf(3.45f, 11.2f).withIndex()) for (i in 0 until 64) { if (i % 8 == 7) continue; val a = Mesh.TAU * i / 64; val e = Mesh.TAU * (i + 1) / 64
+            fun q(t: Float, o: Float) = p3(sin(t) * o, 0.05f, cos(t) * o - 3f * (1 - k))
+            val h = if (k == 0) 0.05f else 0.028f; m.quad(q(a, r + h), q(e, r + h), q(e, r - h), q(a, r - h), if (k == 0) g[1] else dark(g[0], 0.35f), Mat.GLOW) }
+        run { val body = dark(g[1], 0.62f); val fin = dark(g[0], 0.5f); val rad = 1.7f; fun at(t: Float, y: Float, o: Float = 0f): FloatArray { val a = -1.3f + t * 2.3f; return p3(sin(a) * (rad + o), 4.75f + sin(t * 5.6f) * 0.3f + y, cos(a) * (rad + o) - 3f) }
+            for (i in 0..18) { val t = i / 18f; val r = 0.46f * sin((t * 0.8f + 0.12f) * PI.toFloat()).let { it * (0.55f + 0.45f * t) } + 0.05f; val c = at(t, 0f); m.ball(c[0], c[1], c[2], r * 0.7f, r, r * 0.7f, if (i in 5..6 || i in 11..13) fin else body, Mat.GLOW, 9) }
+            fun both(a: FloatArray, b: FloatArray, c: FloatArray, col: Color) { m.tri(a, b, c, col, Mat.GLOW); m.tri(a, c, b, col, Mat.GLOW) }
+            both(at(0.02f, 0f), at(-0.34f, 0.62f), at(-0.16f, 0.04f), fin); both(at(0.02f, 0f), at(-0.16f, 0.04f), at(-0.34f, -0.5f), fin); both(at(0.72f, 0.34f), at(0.34f, 0.72f), at(0.38f, 0.3f), fin)
+            for (o in listOf(-1f, 1f)) { both(at(0.74f, -0.12f, o * 0.26f), at(0.5f, -0.5f, o * 0.75f), at(0.6f, -0.14f, o * 0.26f), fin); val e = at(0.93f, 0.1f, o * 0.27f); m.ball(e[0], e[1], e[2], 0.07f, 0.07f, 0.07f, Color(0xFF10141C), Mat.PAINTED, 7); both(at(0.99f, -0.06f, o * 0.1f), at(1.12f, -0.3f, o * 0.42f), at(1.0f, -0.12f, o * 0.1f), fin) } }
+        light.halo(0f, 0.3f, 4.8f, -2.4f, 1.8f, dark(g[1], 0.5f), 0.3f); shine(0f, 4.4f, -3f, 10f, g[1])
+        // the noodle bar
+        val x = 11.6f; val z = -0.4f; put(x, z, -1.5708f) {
+            m.block(0f, 0f, 3.6f, 2f, 0f, 1.05f, Color(0xFF7A2F3C), Mat.PLANKS); m.block(0f, 0.75f, 3.9f, 0.7f, 1.05f, 1.15f, Color(0xFFC79A5E), Mat.PLANKS); m.block(0f, -0.95f, 3.6f, 0.12f, 1.05f, 2.7f, iron); for (k in listOf(-1f, 1f)) m.block(k * 1.74f, 0f, 0.12f, 2f, 1.05f, 2.7f, iron)
+            m.block(0f, 0.25f, 4.2f, 2.9f, 2.7f, 2.84f, iron, floor = true); for (i in 0..5) m.block((i - 2.5f) * 0.62f, 1.62f, 0.56f, 0.03f, 2.22f, 2.7f, if (i % 2 == 0) Color(0xFFB4374A) else Color(0xFFEDE2D0), Mat.CLOTH)
+            m.block(0f, 1.7f, 4.2f, 0.06f, 2.72f, 2.8f, dark(g[2], 0.45f), Mat.GLOW); for (k in listOf(-1.7f, 1.7f)) { m.ball(k, 2.36f, 1.5f, 0.2f, 0.25f, 0.2f, Color(0xFFFF8A5C), Mat.GLOW, 8); sprite(0f, k, 2.36f, 1.5f, 1.1f, Color(0xFFFF8A5C)) }
+            // the bowl on the roof, steaming, with two sticks
+            m.round(0f, 0.3f, 2.84f, 0.5f, 3.7f, 1.1f, 18, Color(0xFF8E2F4A), Mat.PAINTED); m.round(0f, 0.3f, 3.66f, 1.14f, 3.76f, 1.14f, 18, dark(g[2], 0.5f), Mat.GLOW, cap = false); m.disc(0f, 0.3f, 3.68f, 1.05f, 1.05f, Color(0xFFE9C46A), Mat.PAINTED, 18); for (k in 0..4) m.ball(sin(k * 1.3f) * 0.6f, 3.72f, 0.3f + cos(k * 1.3f) * 0.6f, 0.2f, 0.1f, 0.2f, listOf(Color(0xFFF6F0E4), Color(0xFF6FA35A), Color(0xFFD9694A))[k % 3], Mat.PAINTED, 7)
+            for (i in 0..2) { m.round((i - 1) * 1.15f, 1.75f, 0f, 0.05f, 0.62f, 0.05f, 6, iron); m.round((i - 1) * 1.15f, 1.75f, 0.62f, 0.24f, 0.72f, 0.24f, 12, g[1], Mat.PAINTED) }; for (i in 0..2) m.round((i - 1) * 0.9f, 0.7f, 1.15f, 0.1f, 1.29f, 0.19f, 10, listOf(g[1], g[0], g[3])[i], Mat.PAINTED) }
+        solid(x, z, 2f, 1.2f, 2.8f, -1.5708f); shine(x - 1.8f, 2.2f, z, 8f, Color(0xFFFFB07A)); for (i in listOf(-1f, 1f)) spots += Spot(Offset(x - 2.35f, z + i * 1.15f), 1.5708f)
+        // the machines
+        for (i in 0..2) { val vz = -1.7f + i * 1.25f; val c = g[(i * 3 + 1) % 4]; put(-12f, vz, 1.5708f) { m.block(0f, 0f, 1.1f, 0.85f, 0f, 2.1f, dark(c, 0.5f), Mat.PAINTED); m.block(-0.14f, 0.43f, 0.7f, 0.03f, 0.75f, 1.95f, Color(0xFF3C4C66), Mat.GLOW); for (r in 0..2) for (k in 0..3) m.round(-0.4f + k * 0.175f, 0.47f, 0.8f + r * 0.38f, 0.055f, 1.04f + r * 0.38f, 0.055f, 6, listOf(Color(0xFFD9534F), Color(0xFF3E8E7E), Color(0xFFE0A63A), Color(0xFF5B62B8))[(k + r + i) % 4], Mat.PAINTED); m.block(0.4f, 0.44f, 0.16f, 0.03f, 1.1f, 1.5f, dark(c, 0.45f), Mat.GLOW); m.block(-0.05f, 0.44f, 0.7f, 0.03f, 0.25f, 0.5f, Color(0xFF14161C)); m.block(0f, 0f, 1.12f, 0.87f, 2.1f, 2.18f, dark(c, 0.45f), Mat.GLOW) }; solid(-12f, vz, 0.55f, 0.43f, 2.1f, 1.5708f) }
+        shine(-10.8f, 1.6f, -0.4f, 7f, Color(0xFFBFD8FF))
     }
     /** Dressed up: masts with garlands and lanterns all round, stalls in the gaps, room for a crowd, and fireworks after dark. */
     private fun feast() {

@@ -277,6 +277,10 @@ fun InventoryGrid(c: Character, modifier: Modifier = Modifier) =
 /** One bag in a sheet: who it belongs to and what is in it. */
 data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null, val notes: Map<String, String> = emptyMap(), val use: ItemUse? = null)
 
+/** Into the bag while you write; what you take out lands in the line. */
+@Composable
+internal fun BagButton(open: () -> Unit) = IconButton(open) { Icon(Icons.Default.Backpack, tr("Etwas aus der Tasche nehmen", "Take something from the bag"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
+
 /** Bottom sheet with one or more bags; a segmented switch flips between them (e.g. Pim ⇄ you). */
 @Composable
 fun InventorySheet(pages: List<BagPage>, onDismiss: () -> Unit) {

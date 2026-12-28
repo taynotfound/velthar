@@ -39,10 +39,10 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
         val l = kotlin.math.hypot(u1 - u0, y1 - y0); val nx = -(y1 - y0) / l * t / 2; val ny = (u1 - u0) / l * t / 2
         m.quad(on(side, w, d, u0 - nx, y0 - ny, 0.05f), on(side, w, d, u1 - nx, y1 - ny, 0.05f), on(side, w, d, u1 + nx, y1 + ny, 0.05f), on(side, w, d, u0 + nx, y0 + ny, 0.05f), OAK)
     }
-    fun window(side: Int, w: Float, d: Float, u: Float, y: Float, lit: Boolean, seed: Int, shutters: Color? = null, ww: Float = 1.0f, wh: Float = 1.25f, flowers: Boolean = false) {
-        slab(side, w, d, u - ww / 2 - 0.1f, y - 0.1f, u + ww / 2 + 0.1f, y + wh + 0.1f, 0.06f, pale(OAK, 0.12f)); pane(side, w, d, u, y, ww, wh, 0.075f, glow(seed), if (lit) Mat.LIT else Mat.GLASS, 1f, 1f)
-        slab(side, w, d, u - ww / 2 - 0.18f, y - 0.2f, u + ww / 2 + 0.18f, y - 0.08f, 0.2f, pale(OAK, 0.2f))
-        slab(side, w, d, u - ww / 2 - 0.2f, y + wh + 0.1f, u + ww / 2 + 0.2f, y + wh + 0.2f, 0.13f, pale(OAK, 0.06f))
+    fun window(side: Int, w: Float, d: Float, u: Float, y: Float, lit: Boolean, seed: Int, shutters: Color? = null, ww: Float = 1.0f, wh: Float = 1.25f, flowers: Boolean = false, frame: Color = OAK) {
+        slab(side, w, d, u - ww / 2 - 0.1f, y - 0.1f, u + ww / 2 + 0.1f, y + wh + 0.1f, 0.06f, pale(frame, 0.12f)); pane(side, w, d, u, y, ww, wh, 0.075f, glow(seed), if (lit) Mat.LIT else Mat.GLASS, 1f, 1f)
+        slab(side, w, d, u - ww / 2 - 0.18f, y - 0.2f, u + ww / 2 + 0.18f, y - 0.08f, 0.2f, pale(frame, 0.2f))
+        slab(side, w, d, u - ww / 2 - 0.2f, y + wh + 0.1f, u + ww / 2 + 0.2f, y + wh + 0.2f, 0.13f, pale(frame, 0.06f))
         shutters?.let { for (s in listOf(-1f, 1f)) slab(side, w, d, u + s * (ww / 2 + 0.36f) - 0.24f, y - 0.05f, u + s * (ww / 2 + 0.36f) + 0.24f, y + wh + 0.05f, 0.09f, it, Mat.PLANKS) }
         if (flowers) { slab(side, w, d, u - ww / 2, y - 0.34f, u + ww / 2, y - 0.08f, 0.32f, OAK); for (i in 0..3) { val p = on(side, w, d, u - ww / 2 + 0.14f + i * (ww - 0.28f) / 3, y + 0.02f, 0.2f); m.lump(p[0], p[1], p[2], 0.17f, if (i % 2 == 0) DYE[(seed + i) and 3] else leafLight, Mat.LEAF, seed + i) } }
     }
@@ -168,7 +168,7 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
             Look.BLOCK -> {
                 val n = 4 + seed % 3; val h = n * 2.9f + 1f; val c = listOf(Color(0xFF6D7382), Color(0xFF7E7484), Color(0xFF5F6F7C))[seed % 3]
                 m.block(0f, 0f, w, d, 0f, h, c, Mat.PLASTER); m.block(0f, 0f, w + 0.4f, d + 0.4f, h, h + 0.35f, dark(c, 0.3f), floor = true); for (f in 1..n) m.block(0f, 0f, w + 0.14f, d + 0.14f, f * 2.9f + 0.2f, f * 2.9f + 0.36f, dark(c, 0.25f), floor = true)
-                for (f in 0 until n) for (side in 0..3) for (i in 0..2) if (!(f == 0 && side == 0 && i == 1)) window(side, w, d, (i - 1) * 2.5f, f * 2.9f + 1.15f, (seed + f * 5 + side * 3 + i * 7) % 5 < 3, seed + f + i, ww = 1.5f, wh = 1.4f)
+                for (f in 0 until n) for (side in 0..3) for (i in 0..2) if (!(f == 0 && side == 0 && i == 1)) window(side, w, d, (i - 1) * 2.5f, f * 2.9f + 1.15f, (seed + f * 5 + side * 3 + i * 7) % 5 < 3, seed + f + i, ww = 1.5f, wh = 1.4f, frame = Color(0xFF3B4152))
                 door(0, w, d, 0f, 1.5f, 2.3f, dark(c, 0.55f), false)
                 for (i in 0 until n - 1) { val g = glow(seed + 1); slab(0, w, d, w / 2 - 0.5f, 3.6f + i * 2.4f, w / 2 - 0.05f, 5.5f + i * 2.4f, 0.55f, g, Mat.GLOW) }; slab(0, w, d, -2.2f, 2.75f, 2.2f, 3.35f, 0.5f, glow(seed), Mat.GLOW); slab(0, w, d, -1.8f, 2.92f, 1.8f, 3.18f, 0.56f, dark(c, 0.7f))
                 sprite(0f, w / 2 - 0.2f, 6f, d / 2 + 0.8f, 4.2f, glow(seed + 1)); sprite(0f, 0f, 3f, d / 2 + 0.9f, 3.2f, glow(seed)); m.block(1.6f, -1.2f, 2f, 1.8f, h + 0.35f, h + 1.8f, dark(c, 0.2f)); m.block(-2.2f, 0.6f, 0.1f, 0.1f, h, h + 3.6f, IRON); m.ball(-2.2f, h + 3.7f, 0.6f, 0.13f, 0.13f, 0.13f, DYE[0], Mat.GLOW, 6)

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 import app.velthar.ui.street.RoomTown
 import app.velthar.Screen
@@ -209,12 +210,13 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
                     else -> tr("Noch wach", "Still awake")
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("$greet, ${p.name}", style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
+                    Text("$greet, ${p.name}", style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(13.sp, MaterialTheme.typography.headlineSmallEmphasized.fontSize, 0.5.sp))
                     val out = town.spots.count { it.place != null && it.place.id != town.map.home.id }
                     Text(Life.clock(now) + " · " + when {
-                        people.isEmpty() -> tr("deine Stadt wartet auf Bewohner", "your town is waiting for residents")
-                        out == 0 -> tr("alle sind zu Hause", "everyone is at home")
-                        else -> tr("$out unterwegs in der Stadt", "$out out in town")
+                        people.isEmpty() -> if (big) tr("noch leer", "still empty") else tr("deine Stadt wartet auf Bewohner", "your town is waiting for residents")
+                        out == 0 -> if (big) tr("alle daheim", "all at home") else tr("alle sind zu Hause", "everyone is at home")
+                        else -> if (big) tr("$out unterwegs", "$out out") else tr("$out unterwegs in der Stadt", "$out out in town")
                     }, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 ViewSwitch(vm); Spacer(Modifier.width(Gap.s))

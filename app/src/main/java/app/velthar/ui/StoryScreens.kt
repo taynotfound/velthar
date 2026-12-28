@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -46,57 +47,59 @@ import app.velthar.data.Story
 import app.velthar.data.Character
 import app.velthar.data.items
 import app.velthar.data.petOf
+import app.velthar.data.kindOf
 
 private val GENRES = listOf("Dark Fantasy", "Romantasy", "Horror", "Intrige & Hof", "Abenteuer", "Piraten", "Mystery", "Slice of Life")
 
+/** An adventure of one's own: the picture shows what you write, the dice know a beginning, and the start stays in reach. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewStoryScreen(vm: AppViewModel, back: () -> Unit, onCreated: (String) -> Unit) {
-    var title by remember { mutableStateOf(tr("Die Schönheit hat Zähne", "Beauty Has Teeth")) }
-    var worldId by remember { mutableStateOf("velthar") }
-    var genre by remember { mutableStateOf(GENRES.first()) }
-    var hook by remember {
-        mutableStateOf(tr("Ein altes Gasthaus am Rand des Flüsterwaldes. Leuchtende Tierchen auf der Fensterbank, eines trägt einen menschlichen Ring im Maul. Eine Lieferung ist verschwunden, niemand ist sich einig, was eigentlich fehlt. Eine Runenmeisterin flirtet offen, ein verletzter Jäger schweigt, eine Händlerin hat seltsame Ausrüstung, ein höflicher Fremder fragt zu viel.", "An old inn on the edge of the Whisperwood. Glowing little creatures on the windowsill, one with a human ring in its mouth. A delivery has vanished and nobody agrees on what's actually missing. A rune mistress flirts openly, a wounded hunter stays silent, a merchant carries strange gear, a polite stranger asks too much."))
-    }
+    val first = androidx.compose.runtime.saveable.rememberSaveable { app.velthar.game.Ideas.roll("velthar").let { listOf(it.title, it.hook) } }
+    var title by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(first[0]) }
+    var hook by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(first[1]) }
+    var worldId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("velthar") }
+    var genre by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(GENRES.first()) }
     var companions by remember { mutableStateOf(setOf<String>()) }
     var villageId by remember { mutableStateOf<String?>(null) }
-    val p = vm.profile
-    Scaffolded(tr("Neues Szenario", "New scenario"), back) { pad ->
-        Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(tr("Titel", "Title")) })
-            SectionTitle(tr("Welt", "World"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                vm.worlds.forEach { w -> FilterChip(shape = MaterialTheme.shapes.medium, selected = worldId == w.id, onClick = { worldId = w.id }, label = { Text(w.name) }) }
+    var over by remember { mutableStateOf(false) }
+    val p = vm.profile; val people = p.characters.filter { !it.isPlayer && !it.dead }
+    fun roll() { val i = app.velthar.game.Ideas.roll(worldId, not = title); title = i.title; hook = i.hook }
+    if (over) AlertDialog({ over = false }, title = { Text(tr("Deinen Text ersetzen?", "Replace your text?")) }, text = { Text(tr("Was du geschrieben hast, geht dabei verloren.", "What you wrote will be lost.")) },
+        confirmButton = { TextButton({ over = false; roll() }) { Text(tr("Ersetzen", "Replace")) } }, dismissButton = { TextButton({ over = false }) { Text(tr("Behalten", "Keep")) } })
+    Scaffolded(tr("Eigene Story", "Your own story"), back) { pad ->
+        Column(Modifier.padding(pad).imePadding()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                val v = remember(hook, worldId) { View(roomFor(hook, worldId) ?: Room.LOOKOUT, nightFor(hook) ?: 0.5f, weatherFor(hook), worldId, visualSeed(worldId)) }
+                RoomScene(v.room, listOf(Figure("me", vm.playerCharacter?.name ?: p.name, "", Figure.Kind.ME, character = vm.playerCharacter)) + people.filter { it.id in companions }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == app.velthar.data.Kind.PET) },
+                    Modifier.fillMaxWidth().padding(horizontal = Gap.page).height(170.dp), seed = v.seed, world = v.world, night = v.night, weather = v.weather)
+                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().padding(horizontal = Gap.page).padding(top = Gap.m), label = { Text(tr("Titel", "Title")) }, placeholder = { Text(app.velthar.game.Ideas.titleFor(hook)) }, singleLine = true, textStyle = MaterialTheme.typography.titleMedium, shape = MaterialTheme.shapes.large)
+                OutlinedTextField(hook, { hook = it }, Modifier.fillMaxWidth().padding(horizontal = Gap.page).padding(top = Gap.s), label = { Text(tr("So fängt es an", "How it begins")) }, minLines = 3, textStyle = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), shape = MaterialTheme.shapes.large)
+                FilledTonalButton({ if (app.velthar.game.Ideas.ours(hook)) roll() else over = true }, modifier = Modifier.padding(horizontal = Gap.page).padding(top = Gap.s).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) { Text(tr("🎲 Andere Idee", "🎲 Another idea")) }
+                Shelf(tr("Welt", "World")) { vm.worlds.forEach { w -> FilterChip(worldId == w.id, { val fresh = app.velthar.game.Ideas.ours(hook) && worldId != w.id; worldId = w.id; if (fresh) roll() }, label = { Text(worldName(vm, w.id)) }, shape = MaterialTheme.shapes.medium) } }
+                Shelf("Genre") { GENRES.forEach { g -> FilterChip(genre == g, { genre = g }, label = { Text(label(g)) }, shape = MaterialTheme.shapes.medium) } }
+                if (people.isNotEmpty()) Shelf(tr("Wer kommt mit?", "Who comes along?")) { people.forEach { c -> val on = c.id in companions
+                    FilterChip(on, { companions = if (on) companions - c.id else companions + c.id }, label = { Text(shortName(c), Modifier.padding(vertical = Gap.s)) }, leadingIcon = { CharacterAvatar(c, 32.dp) }, shape = MaterialTheme.shapes.medium) } }
+                if (p.villages.isNotEmpty()) Shelf(tr("In einem deiner Dörfer?", "In one of your villages?")) {
+                    FilterChip(villageId == null, { villageId = null }, label = { Text(tr("Nein", "No")) }, shape = MaterialTheme.shapes.medium)
+                    p.villages.forEach { v2 -> FilterChip(villageId == v2.id, { villageId = v2.id }, label = { Text(v2.name) }, shape = MaterialTheme.shapes.medium) } }
+                Text(tr("Was in Geschichten vorkommen darf, stellst du unter System → Filter ein.", "What may appear in stories is set under System → Filters."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Gap.page, vertical = Gap.l))
             }
-            SectionTitle("Genre")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GENRES.forEach { g -> FilterChip(shape = MaterialTheme.shapes.medium, selected = genre == g, onClick = { genre = g }, label = { Text(label(g)) }) }
-            }
-            OutlinedTextField(hook, { hook = it }, Modifier.fillMaxWidth(), label = { Text(tr("Einstiegsszene", "Opening scene")) }, minLines = 4)
-            SectionTitle(tr("Begleiter", "Companions"))
-            if (p.characters.none { !it.isPlayer }) Text(tr("Keine Begleiter angelegt.", "No companions created."), style = MaterialTheme.typography.bodySmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                p.characters.filter { !it.isPlayer }.forEach { c ->
-                    FilterChip(shape = MaterialTheme.shapes.medium, selected = c.id in companions, onClick = { companions = if (c.id in companions) companions - c.id else companions + c.id },
-                        label = { Text(c.name + if (c.dead) " ✝" else "") })
-                }
-            }
-            SectionTitle(tr("Vorgeneriertes Dorf (optional)", "Pre-generated village (optional)"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(shape = MaterialTheme.shapes.medium, selected = villageId == null, onClick = { villageId = null }, label = { Text(tr("Keins", "None")) })
-                p.villages.forEach { v -> FilterChip(shape = MaterialTheme.shapes.medium, selected = villageId == v.id, onClick = { villageId = v.id }, label = { Text(v.name) }) }
-            }
-            Text(tr("Filter (FSK, Gewalt, Romantik …) kommen aus System → Filter.", "Filters (age rating, violence, romance …) come from System → Filters."), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
-            Button(shapes = ButtonDefaults.shapes(), onClick = {
-                val s = Story(title = title, worldId = worldId, genre = genre, hook = hook, companionIds = companions.toList(), villageId = villageId)
-                vm.createStory(s)
-                vm.storyAction(s.id, tr("(Starte die erste Szene.)", "(Start the first scene.)"))
-                onCreated(s.id)
-            }, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).heightIn(min = 64.dp), enabled = title.isNotBlank()) {
-                Text(tr("Szene starten", "Start scene"), style = MaterialTheme.typography.titleLargeEmphasized)
+            Button({
+                val s = Story(title = title.trim().ifBlank { app.velthar.game.Ideas.titleFor(hook) }, worldId = worldId, genre = genre, hook = hook.trim(), companionIds = companions.toList(), villageId = villageId)
+                vm.createStory(s); vm.storyAction(s.id, tr("(Starte die erste Szene.)", "(Start the first scene.)")); onCreated(s.id)
+            }, modifier = Modifier.fillMaxWidth().padding(horizontal = Gap.page, vertical = Gap.m).heightIn(min = 56.dp), enabled = hook.isNotBlank(), shapes = ButtonDefaults.shapes()) {
+                Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Abenteuer starten", "Start the adventure"), style = MaterialTheme.typography.titleMediumEmphasized)
             }
         }
     }
+}
+
+/** A heading, and below it one row to swipe through. */
+@Composable
+private fun Shelf(title: String, content: @Composable RowScope.() -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(horizontal = Gap.page).padding(top = Gap.l, bottom = Gap.xs))
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
 @Composable

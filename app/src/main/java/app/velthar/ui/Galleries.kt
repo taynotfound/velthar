@@ -89,14 +89,13 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
             }
         }
         if (mine.count { !it.dead } >= 2) item {
-            // Campfires: the group chats, plus a button to light a new one.
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // One row to swipe, so your people stay in sight: light a fire, play, and the rounds you already have.
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton({ newFire = true }, shapes = ButtonDefaults.shapes()) { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) }
+                FilledTonalButton({ go(Screen.Games()) }, shapes = ButtonDefaults.shapes()) { Text(tr("🎲 Spielen", "🎲 Play")) }
                 vm.profile.groups.forEach { g ->
                     AssistChip({ go(Screen.Group(g.id)) }, label = { Text((if (g.auto) "💬 " else "🔥 ") + g.title, maxLines = 1) })
                 }
-                FilledTonalButton({ newFire = true }, shapes = ButtonDefaults.shapes()) { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) }
-                FilledTonalButton({ go(Screen.Games()) }, shapes = ButtonDefaults.shapes()) { Text(tr("🎲 Spielen", "🎲 Play")) }
             }
         }
         item { Spacer(Modifier.height(Gap.s)) }
@@ -160,7 +159,7 @@ private fun storyMoodMatches(t: StoryTemplate, mood: String): Boolean {
 private fun storyTitle(id: String?) = Templates.STORIES.firstOrNull { it.id == id }?.title ?: "?"
 
 /** World name without the "(eingebaut)" suffix the worlds list uses. */
-private fun worldName(vm: AppViewModel, id: String) = vm.worlds.firstOrNull { it.id == id }?.name?.substringBefore(" (")?.substringBefore(" –")?.trim() ?: id
+internal fun worldName(vm: AppViewModel, id: String) = vm.worlds.firstOrNull { it.id == id }?.name?.substringBefore(" (")?.substringBefore(" –")?.trim() ?: id
 
 @Composable
 private fun SectionHeader(title: String, subtitle: String) {

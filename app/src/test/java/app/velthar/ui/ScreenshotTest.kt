@@ -100,6 +100,7 @@ open class ScreenshotTest {
     @Test fun stories() = appShot("12_stories", tabIndex = 3)
     /** Every scenario's cover at once, and the sheet before it starts. */
     @Test fun covers() = screen("12b_covers", { _ -> androidx.compose.foundation.layout.Column { app.velthar.data.Templates.STORIES.chunked(5).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { t -> SmallBook(t.id, viewOf(t), t.emoji, 72.dp) } } } } })
+    @Test fun ownStory() = screen("12e_own_story", { vm -> NewStoryScreen(vm, {}) {} }) { vm -> listOf("ysolde", "pim").forEach { vm.adoptTemplate(app.velthar.data.Templates.companion(it)!!) } }
     @Test fun storySheet() = screen("12c_story_sheet", { vm -> StoryTemplateSheet(vm, app.velthar.data.Templates.STORIES.first(), {}) { _, _, _ -> } })
     @Test fun myStories() = appShot("12d_my_stories", { vm -> val y = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
         listOf("Die Schönheit hat Zähne" to app.velthar.data.GameState(location = "Hafen, Pier 3", time = "22:10", weather = "Regen"), "Die Glasheide singt" to app.velthar.data.GameState(location = "Marktplatz", time = "Mittag"), "Das leere Fass" to app.velthar.data.GameState(location = "Kapelle", time = "Abend"))

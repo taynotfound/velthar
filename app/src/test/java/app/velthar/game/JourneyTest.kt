@@ -31,4 +31,5 @@ class JourneyTest {
     @org.junit.Test fun anActOpensOnce() { val a = app.velthar.data.Story(id = "a", title = "A", state = app.velthar.data.GameState(act = 1, beat = "Der Zoll")); val o = Journey.opening(a, 2, "Die Maske fällt.")
         org.junit.Assert.assertEquals(app.velthar.data.ActOpening(2, "Die Maske fällt"), o); org.junit.Assert.assertNull(Journey.opening(a, 1, "x")); org.junit.Assert.assertEquals("", Journey.opening(a, 2, "Der Zoll")!!.beat)
         org.junit.Assert.assertNull("not again after a turn back", Journey.opening(a.copy(messages = listOf(app.velthar.data.ChatMessage("assistant", "…", opens = o))), 2, "Neu")) }
+    @org.junit.Test fun aTaleNeverGoesBackAnAct() { val a = app.velthar.data.Story(id = "a", title = "A", state = app.velthar.data.GameState(act = 3)); org.junit.Assert.assertEquals(3, Journey.act(a, 1)); org.junit.Assert.assertEquals(3, Journey.act(a, 2)); org.junit.Assert.assertEquals(2, Journey.act(a.copy(state = a.state.copy(act = 1)), 2)) }
 }

@@ -48,7 +48,7 @@ object Journey {
     private fun brief(s: Story): String { val last = s.messages.filter { it.role == "assistant" }.takeLast(2).map { it.text.split(Regex("\\s+")).size }; val n = if (last.size < 2) 0 else last.average().toInt()
         return if (n <= 145) "" else " | LÄNGE: Die letzten Szenen hatten rund $n Wörter, das ist zu lang. Diesmal höchstens 120: eine Wendung, höchstens zwei sprechende Figuren, keine Wiederholung von schon Gesagtem oder Beschriebenem." }
     /** The act after this turn. The narrator was asked for the turning point three times and forgot to write it down: then the book does. */
-    fun act(s: Story, said: Int): Int { if (s.learn.isNotBlank() || s.ending != null) return said; val n = Endings.turns(s); return when { said <= 1 && n >= 10 -> 2; said == 2 && n >= 19 -> 3; else -> said } }
+    fun act(s: Story, said: Int): Int { if (s.learn.isNotBlank() || s.ending != null) return said; val n = Endings.turns(s); return maxOf(s.state.act, when { said <= 1 && n >= 10 -> 2; said == 2 && n >= 19 -> 3; else -> said }) }   // a tale never goes back an act
 
     /** What stands over the page when the tale enters its second or third act; an act is never opened twice. */
     fun opening(s: Story, act: Int, beat: String): ActOpening? = if (act < 2 || act <= s.state.act || s.learn.isNotBlank() || s.messages.any { (it.opens?.act ?: 0) >= act }) null

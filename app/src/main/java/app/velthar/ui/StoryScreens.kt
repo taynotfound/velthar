@@ -211,7 +211,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().fadeBelow(listState).padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
+                    items(visible) { m -> Column { m.opens?.let { ActOpens(it) }; arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
@@ -444,3 +444,16 @@ private fun Modifier.fadeBelow(state: androidx.compose.foundation.lazy.LazyListS
     drawContent(); if (!state.canScrollForward) return@drawWithContent; val h = 44.dp.toPx().coerceAtMost(size.height / 3)
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.Transparent), size.height - h, size.height),
         androidx.compose.ui.geometry.Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) }
+
+/** The first page of a new act: like the leaf between two parts of a book. */
+@Composable
+internal fun ActOpens(o: app.velthar.data.ActOpening, modifier: Modifier = Modifier) { val cs = MaterialTheme.colorScheme
+    val name = o.beat.ifBlank { if (o.act == 2) tr("Es spitzt sich zu", "Things come to a head") else tr("Die Entscheidung", "The reckoning") }
+    Column(modifier.fillMaxWidth().padding(top = Gap.l, bottom = Gap.m).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.8f).height(14.dp)) { val y = size.height / 2; val m = size.width / 2; val gap = 30.dp.toPx(); val r = 4.dp.toPx(); val line = 1.dp.toPx()
+            for (q in listOf(-1f, 1f)) drawLine(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(cs.primary.copy(alpha = 0f), cs.primary).let { if (q < 0) it else it.reversed() }, minOf(m + q * gap, m + q * m), maxOf(m + q * gap, m + q * m)),
+                androidx.compose.ui.geometry.Offset(m + q * m, y), androidx.compose.ui.geometry.Offset(m + q * gap, y), line)
+            for (i in 1..3) { val at = androidx.compose.ui.geometry.Offset(m + (i - 2) * 16.dp.toPx(), y); if (i <= o.act) drawCircle(cs.primary, r, at) else drawCircle(cs.outline, r, at, style = androidx.compose.ui.graphics.drawscope.Stroke(line)) } }
+        Text(tr("Akt ", "Act ") + listOf("I", "II", "III")[o.act.coerceIn(1, 3) - 1], Modifier.padding(top = Gap.m), style = MaterialTheme.typography.titleMedium, color = cs.primary)
+        Text(name.replaceFirstChar { it.uppercase() }, Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.headlineMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+}

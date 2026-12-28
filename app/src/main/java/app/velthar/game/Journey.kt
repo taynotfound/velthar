@@ -50,6 +50,10 @@ object Journey {
     /** The act after this turn. The narrator was asked for the turning point three times and forgot to write it down: then the book does. */
     fun act(s: Story, said: Int): Int { if (s.learn.isNotBlank() || s.ending != null) return said; val n = Endings.turns(s); return when { said <= 1 && n >= 10 -> 2; said == 2 && n >= 19 -> 3; else -> said } }
 
+    /** What stands over the page when the tale enters its second or third act; an act is never opened twice. */
+    fun opening(s: Story, act: Int, beat: String): ActOpening? = if (act < 2 || act <= s.state.act || s.learn.isNotBlank() || s.messages.any { (it.opens?.act ?: 0) >= act }) null
+        else ActOpening(act, beat.trim().trim('.').takeIf { it.length in 2..60 && !it.equals(s.state.beat.trim().trim('.'), true) }.orEmpty())
+
     /** The road to draw: from place to place, or from room to room when the whole tale plays in one or two big ones. */
     fun drawn(s: Story): Road { val r = of(s); if (r.stops.size > 2) return r; val rooms = road(s) { a, b -> a.place.trim().equals(b.place.trim(), true) }; return if (rooms.stops.size > maxOf(2, r.stops.size)) rooms.copy(inside = true) else r }
     fun of(s: Story): Road = road(s, ::same)

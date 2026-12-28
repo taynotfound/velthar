@@ -28,4 +28,7 @@ class JourneyTest {
         org.junit.Assert.assertFalse("AUFBRUCH" in Journey.pace(s(steg.take(4)))); assertTrue("zwei der drei OPTIONEN" in Journey.pace(s(steg))); assertTrue("JETZT" in Journey.pace(s(steg + steg))); org.junit.Assert.assertFalse("AUFBRUCH" in Journey.pace(s(steg + "Turm")))
         org.junit.Assert.assertFalse("LÄNGE" in Journey.pace(s(listOf("A", "B")))); assertTrue("rund 180" in Journey.pace(s(listOf("A", "B"), 180)))
         org.junit.Assert.assertEquals(1, Journey.act(s(steg), 1)); org.junit.Assert.assertEquals(2, Journey.act(s(steg + steg), 1)); org.junit.Assert.assertEquals(2, Journey.act(s(steg + steg), 2)); org.junit.Assert.assertEquals(3, Journey.act(s(steg + steg + steg + steg), 2)); org.junit.Assert.assertEquals(3, Journey.act(s(steg), 3)) }
+    @org.junit.Test fun anActOpensOnce() { val a = app.velthar.data.Story(id = "a", title = "A", state = app.velthar.data.GameState(act = 1, beat = "Der Zoll")); val o = Journey.opening(a, 2, "Die Maske fällt.")
+        org.junit.Assert.assertEquals(app.velthar.data.ActOpening(2, "Die Maske fällt"), o); org.junit.Assert.assertNull(Journey.opening(a, 1, "x")); org.junit.Assert.assertEquals("", Journey.opening(a, 2, "Der Zoll")!!.beat)
+        org.junit.Assert.assertNull("not again after a turn back", Journey.opening(a.copy(messages = listOf(app.velthar.data.ChatMessage("assistant", "…", opens = o))), 2, "Neu")) }
 }

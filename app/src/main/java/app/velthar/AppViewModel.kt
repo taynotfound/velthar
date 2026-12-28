@@ -2475,8 +2475,9 @@ ${Prompts.contentRules(profile.filters)}
                 val bagGained = Items.added(myBag, newBag); val bagLost = Items.removed(myBag, newBag)
                 val cur = story(storyId) ?: return@aiLaunch; val was = profile
                 val here = (parsed.state ?: cur.state).let { st -> st.location.takeIf { it.isNotBlank() }?.let { Where(it, st.time, st.weather) } }
+                val opens = (parsed.state ?: cur.state).let { app.velthar.game.Journey.opening(s, app.velthar.game.Journey.act(s, it.act), it.beat) }
                 saveStory(cur.copy(
-                    messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost, place = here, paper = parsed.paper, echo = app.velthar.game.Echoes.of(s.copy(messages = history), parsed.echo), known = app.velthar.game.Returns.of(guest, parsed.text),
+                    messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, opens = opens, meGained = bagGained, meLost = bagLost, place = here, paper = parsed.paper, echo = app.velthar.game.Echoes.of(s.copy(messages = history), parsed.echo), known = app.velthar.game.Returns.of(guest, parsed.text),
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,
@@ -2498,7 +2499,7 @@ ${Prompts.contentRules(profile.filters)}
                 levelled.filter { it.level % 5 == 0 }.forEach { keepMemory("skill:${it.skill}:${it.level}", "✨", tr("${it.skill} ${it.level}!", "${it.skill} ${it.level}!"), app.velthar.stickers.Mood.COOL) }
                 when {
                     levelled.isNotEmpty() -> celebrate("✨", levelled.joinToString { tr("${it.skill} Stufe ${it.level}", "${it.skill} level ${it.level}") }, Sfx.LEVEL_UP, big = true)
-                    parsed.storyMilestones.isNotEmpty() -> sfx(Sfx.MILESTONE)
+                    parsed.storyMilestones.isNotEmpty() || opens != null -> sfx(Sfx.MILESTONE)
                     parsed.bond.values.any { it >= 2 } -> sfx(Sfx.WARMER)
                     parsed.bond.values.any { it <= -2 } -> sfx(Sfx.COOLER)
                     else -> sfx(Sfx.PAGE)

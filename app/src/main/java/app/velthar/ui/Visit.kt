@@ -400,8 +400,8 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onWrite: (String) -
         }
         var reply by remember(who.id) { mutableStateOf<String?>(null) }   // what they say to what you just did for them
         val story = vm.visitOf(d); val last = remember(story?.messages?.size, who.id) { story?.takeIf { who.id in Known.people(it, d.staysAt(System.currentTimeMillis()).map { l -> l.who }) }?.let { Known.last(it, who) } }
-        val line = reply ?: if (last != null && who.talk && !s.asleep) Known.hello(who, System.currentTimeMillis() / 86_400_000L) else who.line
-        Text(tr("„$line“", "“$line”"), style = StoryText.copy(fontSize = 19.sp, lineHeight = 28.sp), fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
+        val line = reply ?: if (last != null && who.talk && !s.asleep) Known.greeting(story, who, System.currentTimeMillis() / 86_400_000L) else who.line
+        Text(app.velthar.game.Known.inQuotes(line), style = StoryText.copy(fontSize = 19.sp, lineHeight = 28.sp), fontStyle = FontStyle.Italic, modifier = Modifier.padding(vertical = Gap.xs))
         // Talking comes first with everyone; their trouble can become a text adventure; the errand is the small thing beside it.
         if (who.talk) Button({ onTalk(false) }, Modifier.fillMaxWidth().padding(top = Gap.s).heightIn(min = 52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (s.asleep) tr("Wecken", "Wake them") else if (last != null) tr("Weiterreden", "Go on talking") else tr("Ansprechen", "Talk to them"))
@@ -430,7 +430,7 @@ internal fun Meet(vm: AppViewModel, d: Destination, s: Stay, onWrite: (String) -
                     Box(Modifier.size(40.dp).background(cs.surfaceContainerHigh, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) { Text(itemEmoji(ware), fontSize = 20.sp) }
                     Text(ware, Modifier.weight(1f).padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyLarge)
                     if (mine) Text(tr("In deiner Tasche", "In your bag"), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-                    else FilledTonalButton({ vm.buyWare(ware, who.name) }, enabled = !s.asleep && vm.profile.coins >= cost) { Icon(Icons.Default.Toll, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("$cost", Modifier.semantics { contentDescription = tr("Für $cost Münzen kaufen", "Buy for $cost coins") }) }
+                    else FilledTonalButton({ vm.buyWare(ware, who.name) }, enabled = !s.asleep && vm.profile.coins >= cost, colors = ButtonDefaults.filledTonalButtonColors(disabledContentColor = cs.onSurfaceVariant)) { Icon(Icons.Default.Toll, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("$cost", Modifier.semantics { contentDescription = tr("Für $cost Münzen kaufen", "Buy for $cost coins") }) }
                 }
             }
         }

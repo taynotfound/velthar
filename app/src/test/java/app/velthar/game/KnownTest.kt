@@ -19,4 +19,10 @@ class KnownTest {
         assertEquals("Lomo nickt. „Bis morgen.“", Known.last(story("Früher war Lomo hier.", "Es regnet. *Lomo* nickt. „Bis morgen.“ Die Glocke läutet."), who("a", "Lomo Schwarzhand")))
         assertTrue(Known.last(story("Lomo " + "geht weiter und ".repeat(40) + "Ende."), who("a", "Lomo Schwarzhand"))!!.length <= 220)
     }
+
+    private val now = 1_800_000_000_000L; private val lomo = who("a", "Lomo Schwarzhand"); private val siga = who("b", "Siga Nebelfuß")
+    private fun visit() = Story(messages = listOf(ChatMessage("user", "*Ich bin in Schwanenbühl, am Markt, und spreche Lomo Schwarzhand an.*", time = 0), ChatMessage("assistant", "Lomo sieht auf. „Was darf es sein?“", time = now - 3 * 86_400_000L), ChatMessage("user", "Ich lehne mich vor. „Dein Käse ist gestohlen, oder?“"), ChatMessage("assistant", "Er wird blass. „Komm am Abend wieder.“", time = now - 3 * 86_400_000L), ChatMessage("user", "*Ich bin in Schwanenbühl, am Brunnen, und sehe mich um.*"), ChatMessage("assistant", "Es plätschert.", time = now)))
+    @Test fun theyTakeUpWhatYouSaid() { val n = Known.again(visit(), lomo, now); assertTrue(n, "vor 3 Tagen" in n && "Dein Käse ist gestohlen" in n && "Komm am Abend wieder" in n && "plätschert" !in n) }
+    @Test fun othersHaveHeard() { val n = Known.again(visit(), siga, now); assertTrue(n, "MAN REDET: Lomo Schwarzhand" in n && "zum ersten Mal" in n); assertEquals("", Known.again(null, siga, now)); assertEquals("", Known.again(visit().let { it.copy(messages = it.messages.take(2)) }, siga, now)) }
+    @Test fun theyQuoteOnlyWhatWasSaidAloud() { assertTrue("Dein Käse ist gestohlen, oder?" in Known.greeting(visit(), lomo, 1)); assertEquals(Known.hello(siga, 1), Known.greeting(visit(), siga, 1)); assertNull(Known.quotable("Ich stehle ihm den Beutel.")); assertEquals("Wo ist der Bürgermeister?", Known.quotable("Wo ist der Bürgermeister?")); assertEquals("„Er sagte: ‚Nein.‘ Ja.“", Known.inQuotes("Er sagte: „Nein.“ Ja.")) }
 }

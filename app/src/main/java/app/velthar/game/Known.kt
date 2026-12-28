@@ -30,8 +30,40 @@ object Known {
         return if (said.length <= 220) said else said.take(219).substringBeforeLast(' ') + "…"
     }
 
+    /** One talk with somebody of the place: what the player [said], how it [ended], and when. */
+    class Talk(val with: String, val said: List<String>, val ended: String, val at: Long)
+    private val ARRIVES = Regex("^\\*(?:Ich bin in|I'm in) "); private val TO = Regex("und spreche (.+?) an\\.|und biete (.+?) meine Hilfe an\\.|and walk up to (.+?)\\.|and offer (.+?) my help\\.")
+    /** The talks of a visit, the oldest first. A talk lasts until the player steps up to somebody or something else. */
+    fun talks(s: Story?): List<Talk> { val out = mutableListOf<Talk>(); val m = s?.messages.orEmpty().filter { it.role != "image" }; var i = 0
+        while (i < m.size) { val with = m[i].takeIf { it.role == "user" && ARRIVES.containsMatchIn(it.text) }?.let { TO.find(it.text) }?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }; var j = i + 1
+            while (j < m.size && !(m[j].role == "user" && ARRIVES.containsMatchIn(m[j].text))) j++
+            if (with != null) { val part = m.subList(i + 1, j); val page = part.lastOrNull { it.role == "assistant" }
+                if (page != null) out += Talk(with, part.filter { it.role == "user" && !it.text.startsWith("(") }.map { it.text.replace("*", "").trim() }.filter { it.isNotEmpty() }, page.text.replace(Regex("[*_#]"), "").replace(Regex("\\s+"), " ").trim().let { t -> if (t.length <= 240) t else "… " + t.takeLast(240).substringAfter(' ') }, page.time) }
+            i = j }
+        return out }
+
+    private fun ago(at: Long, now: Long): String = when (val d = app.velthar.data.localDay(now) - app.velthar.data.localDay(at)) { 0L -> "heute, etwas früher"; 1L -> "gestern"; in 2L..13L -> "vor $d Tagen"; else -> "vor ${d / 7} Wochen" }
+    /** For the narrator, when the player steps up to [who]: what the two of them already had, or what others passed on about it. */
+    fun again(s: Story?, who: Local, now: Long): String { val all = talks(s); val mine = all.filter { it.with == who.name }
+        mine.lastOrNull()?.let { t -> val before = mine.dropLast(1).flatMap { it.said }.takeLast(2)
+            return " | WIEDERSEHEN: ${who.name} kennt den Spieler schon (${ago(t.at, now)}). " + (if (t.said.isEmpty()) "" else "Damals sagte oder tat er: ${t.said.takeLast(3).joinToString(" ") { "»${it.take(160)}«" }}. ") + "So endete es: »${t.ended}«. " + (if (before.isEmpty()) "" else "Noch früher: ${before.joinToString(" ") { "»${it.take(120)}«" }}. ") +
+                "Keine Vorstellung, kein Kennenlernen: ${first(who.name)} fängt selbst damit an, greift etwas Bestimmtes davon auf und hat seither darüber nachgedacht, etwas getan oder etwas gehört. Stell es nicht nach, führ es weiter." }
+        val heard = all.lastOrNull { it.with != who.name && it.said.isNotEmpty() } ?: return ""
+        return " | MAN REDET: ${heard.with} hat herumerzählt, was der Spieler ${ago(heard.at, now)} dort sagte oder tat: »${heard.said.last().take(160)}«. ${who.name} trifft ihn zum ersten Mal, hat davon aber gehört, nicht ganz richtig, und darf es beiläufig erwähnen." }
+
+    /** The first thing they say when you stop at them again: your own last words, if they are short enough to be repeated. */
+    fun greeting(s: Story?, who: Local, day: Long): String { val said = talks(s).lastOrNull { it.with == who.name }?.said?.lastOrNull()?.let(::quotable) ?: return hello(who, day)
+        return listOf(tr("Da bist du ja wieder. „$said“, hast du gesagt. Das ging mir nicht aus dem Kopf.", "There you are again. “$said”, you said. I couldn't get it out of my head."),
+            tr("Weißt du noch? „$said“ Ich schon. Und, stehst du dazu?", "Remember? “$said” I do. Well, do you stand by it?"),
+            tr("Ich habe weitererzählt, was du gesagt hast: „$said“ Nicht jedem gefiel es.", "I passed on what you said: “$said” Not everybody liked it.")).let { it[Math.floorMod(who.id.hashCode() + day.toInt(), it.size)] } }
+    /** Only what was said aloud can be quoted: the words in quotation marks, or a line that is no "I do this". */
+    internal fun quotable(t: String): String? { val aloud = Regex("[„“\"»]([^„“”\"«»]{6,90})[“”\"«]").find(t)?.groupValues?.get(1)?.trim(); return aloud ?: t.takeIf { it.length in 6..90 && !Regex("^(ich|i|i'm|i’m|wir|we)(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(it) && it.none { c -> c in "„“”\"»«" } } }
+
     /** What is still to be done there, the newest first. */
     fun open(s: Story?): List<String> = s?.state?.quests.orEmpty().filter { it.isNotBlank() }.asReversed().take(3)
+
+    /** A spoken line in quotation marks; what is quoted inside it gets the single ones. */
+    fun inQuotes(line: String): String = tr("„${line.replace('„', '‚').replace('“', '‘')}“", "“${line.replace('“', '‘').replace('”', '’')}”")
 
     /** How someone who knows you says hello; the same all day. */
     fun hello(who: Local, day: Long): String = listOf(

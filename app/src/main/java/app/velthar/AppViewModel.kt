@@ -2753,7 +2753,7 @@ ${Prompts.contentRules(profile.filters)}
             if (old.messages.none { it.role == "assistant" }) { retryStory(old.id); return old.id }
             if (!canSpend()) { spendMessage(); return old.id }
             saveStory(old.copy(state = arrive(old.state)).together())
-            storyAction(old.id, action)
+            storyAction(old.id, action, another = who?.let { app.velthar.game.Known.again(old, it, System.currentTimeMillis()) }.orEmpty())
             return old.id
         }
         val s = Story(title = d.name, worldId = d.worldId, genre = tr("Erkundung", "Exploration"), villageId = d.villageId, tags = listOf("Erkundung", Travel.tag(d.id)), state = arrive(GameState()),

@@ -154,6 +154,19 @@ class LiveAiTest {
         val hint = ec.together(room, msgs); check("due with friends", hint.isNotEmpty()); val told = ask(Multiplayer.narratorSystem(room, false, Multiplayer.earlier(msgs)) + hint, Multiplayer.narratorHistory(room, msgs), "", 700); report.appendLine("## Mit Freunden\n\n$hint\n\n$told\n"); check("not explained", !Regex("(?i)weil (ihr|du) damals|old deed").containsMatchIn(told))
         check("it came back", kept >= 3, "$kept"); finish("echo")
     }
+    /** Stepping up to somebody of a village a second time: they know what was said, and the others have heard of it. */
+    @Test fun theyKnowYou() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val profile = Profile(name = "Tay", onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }; val now = System.currentTimeMillis(); val kn = app.velthar.game.Known
+        val kathe = app.velthar.game.Local("k", "Kathe Haselhand", "", "", ""); val brann = app.velthar.game.Local("b", "Brann Eisenfaust", "", "", ""); val old = now - 4 * 86_400_000L
+        var s = Story(title = "Schwanenbühl", worldId = "velthar", hook = "BESUCH IN Schwanenbühl: Der Spieler läuft auf eigene Faust durch den Ort und spricht an, wen er will. Zwing ihm keinen großen Plot auf.", state = GameState(location = "Schwanenbühl · Markt", npcs = mapOf("Kathe Haselhand" to "Händlerin, 44, trocken, sucht ihren Bruder in der Aschemark", "Brann Eisenfaust" to "Schmied, 51, brummig, hört alles")), messages = listOf(
+            ChatMessage("user", "*Ich bin in Schwanenbühl, am Markt, und spreche Kathe Haselhand an.*", time = old), ChatMessage("assistant", "Kathe wickelt Trockenfleisch in Papier. „Mein Bruder ging in die Aschemark. Seit dem Herbst kein Brief.“", time = old),
+            ChatMessage("user", "„Ich komme selbst aus der Aschemark. Wie hieß er?“", time = old), ChatMessage("assistant", "Das Papier reißt ihr ein. „Jorin. Jorin Haselhand.“ Sie sieht dich nicht an. „Frag nicht weiter, wenn Kundschaft da ist.“", time = old)))
+        for ((who, act) in listOf(kathe to "*Ich bin in Schwanenbühl, am Markt, und spreche Kathe Haselhand an.*", brann to "*Ich bin in Schwanenbühl, in der Schmiede, und spreche Brann Eisenfaust an.*")) { val h = s.messages + ChatMessage("user", act); val hint = kn.again(s, who, now)
+            val dyn = ContextWindow.dynamic("", "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + Prompts.STORY_REMINDER + hint); val p = OutputParser.parse(ask(Prompts.narratorSystem(s, world, profile, emptyList(), null, null), h, dyn, 1200), s.state)
+            report.appendLine("## ${who.name}\n\n`$hint`\n\n${p.text}\n\n${p.options.joinToString("\n") { "- $it" }}\n"); check("takes it up", Regex("Aschemark|Jorin|Bruder").containsMatchIn(p.text), p.text.take(200)); check("no label in the text", !Regex("WIEDERSEHEN|MAN REDET").containsMatchIn(p.text)); check("offers moves", p.options.size >= 2)
+            check("does not start from scratch", who !== kathe || !Regex("(?i)wer bist du|dich kenn ich nicht|nie gesehen").containsMatchIn(p.text)); s = s.copy(messages = h + ChatMessage("assistant", p.text, time = now)) }
+        finish("known")
+    }
     @Test fun anotherPath() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
         val c = Templates.companion("ysolde")!!.toCharacter(); val profile = Profile(name = "Test", characters = listOf(c), onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }

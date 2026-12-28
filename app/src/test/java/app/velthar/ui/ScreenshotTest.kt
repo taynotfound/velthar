@@ -45,7 +45,7 @@ open class ScreenshotTest {
         if (System.getenv("VELTHAR_SMALL") != null) { org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-night-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.5f) }; base.evaluate() } } }
     @get:Rule(order = 1) val compose = createComposeRule()
 
-    private fun vm() = AppViewModel(ApplicationProvider.getApplicationContext<Application>())
+    private fun vm() = AppViewModel(ApplicationProvider.getApplicationContext<Application>()).also { if (System.getenv("VELTHAR_EN") != null) { it.updateSettings { s -> s.copy(language = "en") }; app.velthar.data.Lang.en = true } }   // VELTHAR_EN=1: in English
 
     private fun shot(name: String, page: Int, advance: Long = 4_000) {
         val vm = vm()
@@ -175,7 +175,7 @@ open class ScreenshotTest {
     private fun told(vm: AppViewModel) { village(vm); val d = app.velthar.game.VillageTown.of(hamlet); val who = errandIn(vm).second; val id = vm.playVisit(d, who.site, who.who); vm.cancelAi()
         val n = who.who.name.substringBefore(' ')
         vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id != id) it else it.copy(state = it.state.copy(quests = listOf("Den Taschendieb von Schwanenbühl finden")),
-            messages = it.messages + app.velthar.data.ChatMessage("assistant", "Der Regen lässt nach. $n steckt dir einen Knopf aus Messing zu. „Der lag am Tatort.“ Dann geht die Glocke.")) }) } }
+            messages = it.messages + app.velthar.data.ChatMessage("assistant", "$n zählt Knöpfe.") + app.velthar.data.ChatMessage("user", "„Ich finde den Kerl, versprochen.“") + app.velthar.data.ChatMessage("assistant", "Der Regen lässt nach. $n steckt dir einen Knopf aus Messing zu. „Der lag am Tatort.“ Dann geht die Glocke.")) }) } }
     @Test fun theyKnowYouByNow() = lit(0f) { screen("70_known_meet", { vm -> val (d, s) = androidx.compose.runtime.remember { errandIn(vm) }; Meet(vm, d, s) {} }) { told(it) } }
     @Test fun theTownRemembers() = lit(0f) { screen("71_known_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { told(it) } }
     @Test fun theStreetRemembers() = street("92_known_street", 0f, { told(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }

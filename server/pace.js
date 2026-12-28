@@ -56,14 +56,16 @@ function createPace(dir, cfg, clock = Date.now) {
   }
   const daysLeft = () => spend.resetDay ? Math.ceil((cycle(spend.resetDay, clock()).to - Date.parse(iso(clock()))) / DAY) : HORIZON;
   const budgetToday = () => { today(); return dayBudget(cfg.budget - spend.total + spend.today, cfg.daily, daysLeft()); };
-  const allowed = () => { today(); return spend.total < cfg.budget && spend.today < budgetToday(); };
+  /** [test]: a test run may take a third of the day and no more; the rest belongs to the players. */
+  const allowed = (test = false) => { const d = today(); return spend.total < cfg.budget && spend.today < budgetToday() && (!test || (d.testUsd || 0) < budgetToday() / 3); };
   /** [extra]: for something nicer than the plain reply; paid from what the free messages leave over. */
-  function spent(u, model, extra = false) {
+  function spent(u, model, extra = false, test = false) {
     const price = cfg.price[model] || Object.values(cfg.price)[0];
     const d = today(), write = u.cache_creation_input_tokens || 0, cached = u.cache_read_input_tokens || 0;
     const usd = (((u.input_tokens || 0) + write * 1.25 + cached * price.read) * price.in + (u.output_tokens || 0) * price.out) / 1e6;
     if (Math.floor(spend.total + usd) > Math.floor(spend.total)) console.log(`[ai] Claude spend passed $${Math.floor(spend.total + usd)} of $${cfg.budget}`);
     spend.total += usd; spend.today += usd; spend.ever += usd; d.usd += usd; if (extra) d.extra = (d.extra || 0) + usd;
+    if (test) { d.testUsd = (d.testUsd || 0) + usd; if (extra) d.testExtra = (d.testExtra || 0) + usd; }
     d.tokensIn += u.input_tokens || 0; d.cacheWrite += write; d.cacheRead += cached; d.tokensOut += u.output_tokens || 0; save();
   }
   /** A request came in: a player's message, or a helper job (summary, tags) that belongs to one. */
@@ -81,7 +83,10 @@ function createPace(dir, cfg, clock = Date.now) {
     return !cfg.paid || spend.total >= cfg.budget ? { ...f, free: cfg.min } : f;
   }
   /** What today's share still has for extras once every player's free messages are set aside. */
-  function spare() { const f = free(), aside = f.players * f.free * f.perReply * REPLIES, d = today(); return Math.max(0, budgetToday() - aside - (d.extra || 0)); }
+  function extrasToday() { const f = free(), d = today(), whole = Math.max(0, budgetToday() - f.players * f.free * f.perReply * REPLIES); return { whole, left: Math.max(0, whole - (d.extra || 0) - ((d.testUsd || 0) - (d.testExtra || 0))) }; }
+  const spare = () => extrasToday().left;
+  /** How full the purse for extras still is, 1 to 0. Whoever pays from it can go easy before it is empty. */
+  function purse(test = false) { if (!cfg.paid || !allowed(test)) return 0; const e = extrasToday(); return e.whole > 0 ? e.left / e.whole : 0; }
   const photo = () => { today().photos = (today().photos || 0) + 1; save(); };
   /** A reply had a passage from the library to draw on; [used]: something of it turned up in the reply. */
   function books(used) { const d = today(); d.booksGiven = (d.booksGiven || 0) + 1; if (used) d.booksUsed = (d.booksUsed || 0) + 1; save(); }
@@ -95,7 +100,7 @@ function createPace(dir, cfg, clock = Date.now) {
   }
   /** The credit renews on this day of the month (0 = unknown). What has been spent so far stays with the current credit. */
   function setResetDay(n) { if (!Number.isInteger(n) || n < 0 || n > 31) return false; spend.resetDay = n; spend.since = ''; today(); save(); return true; }
-  return { allowed, spent, asked, tested, answered, free, extras: () => cfg.paid && allowed() && spare() > 0,
+  return { allowed, spent, asked, tested, answered, free, purse, extras: (test = false) => cfg.paid && allowed(test) && spare() > 0,
     // Looking at a photo is paid for with free messages in the app, so it comes out of the same share.
     looks: () => cfg.paid && allowed(), photo, books, stats, setResetDay, flush };
 }

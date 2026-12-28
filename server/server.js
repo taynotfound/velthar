@@ -343,13 +343,16 @@ const isBillingNotice = t => /enter\.pollinations\.ai/i.test(t) || (t.length < 1
 const CLAUDE_PRICE = { 'claude-haiku-5-5': { in: 0.10, out: 0.50, read: 0.1 }, 'claude-sonnet-5-6': { in: 2, out: 10, read: 0.05 } };   // the first one counts for models not listed
 const pace = require('./pace').createPace(DATA, { paid: !!CFG.anthropicKey, resetDay: CFG.claudeResetDay, budget: CFG.claudeBudgetUsd, daily: CFG.claudeDailyUsd, min: CFG.freeMin, max: CFG.freeMax, price: CLAUDE_PRICE });
 
+/** Marks the body of a test run. A symbol: it goes along inside the server and never into a request. */
+const TEST = Symbol('test');
+
 /** One reply from Claude over the Messages API, handed back in the OpenAI shape the rest of the chain speaks. */
-async function claude(body, { model = CFG.claudeModel, extra = false, timeout = CFG.upstreamTimeoutMs } = {}) {
-  if (!pace.allowed()) return { status: 402, text: JSON.stringify({ error: { message: 'Claude budget is used up', code: 'no_credit' } }) };
+async function claude(body, { model = CFG.claudeModel, extra = false, think = false, timeout = CFG.upstreamTimeoutMs } = {}) {
+  if (!pace.allowed(body[TEST])) return { status: 402, text: JSON.stringify({ error: { message: 'Claude budget is used up', code: 'no_credit' } }) };
   const text = m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');
   const system = body.messages.filter(m => m.role === 'system').map(text).join('\n\n');
   const messages = body.messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: body.photo ? m.content : text(m) })).filter(m => body.photo || m.content.trim());
-  const thinks = !/haiku/.test(model);   // Sonnet can't switch thinking off: it gets room for a little on top of the reply
+  const thinks = think || !/haiku/.test(model);   // Sonnet can't switch thinking off: it gets room for a little on top of the reply
   // The Messages API wants a user turn first and last (no prefill).
   if (messages[0]?.role !== 'user') messages.unshift({ role: 'user', content: '(Beginne.)' });
   if (messages.at(-1).role !== 'user') messages.push({ role: 'user', content: '(Fahre fort.)' });
@@ -360,7 +363,7 @@ async function claude(body, { model = CFG.claudeModel, extra = false, timeout = 
       model, max_tokens: (body.max_tokens || 800) + (thinks ? 2000 : 0),
       // The character sheet is the same for every turn of a chat: cached, it costs a tenth on the next turns.
       ...(system ? { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] } : {}),
-      ...(thinks ? {} : { thinking: { type: 'disabled' } }), output_config: { effort: 'low' },   // as few thinking tokens to pay for as possible
+      ...(thinks ? {} : { thinking: { type: 'disabled' } }), output_config: { effort: think ? 'medium' : 'low' },   // as few thinking tokens to pay for as possible
       messages,
     }),
     signal: AbortSignal.timeout(timeout),
@@ -368,7 +371,7 @@ async function claude(body, { model = CFG.claudeModel, extra = false, timeout = 
   const raw = await r.text();
   if (r.status !== 200) return { status: r.status, text: raw };
   const j = JSON.parse(raw);
-  pace.spent(j.usage || {}, model, extra);
+  pace.spent(j.usage || {}, model, extra, !!body[TEST]);
   const content = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
   return { status: 200, text: JSON.stringify({ model: j.model, choices: [{ message: { role: 'assistant', content }, finish_reason: j.stop_reason }] }) };
 }
@@ -382,7 +385,7 @@ async function backup(body, noClaude = false) {
     // Gemini's free tier sometimes thinks for a minute over one chat line: with Claude at hand it only gets
     // backupHedgeMs alone, then both run and the first good reply wins. Without Claude it is waited for.
     let timer;
-    g = await (useClaude && pace.allowed() ? Promise.race([gp, new Promise(r => { timer = setTimeout(r, CFG.backupHedgeMs, null); })]) : gp);
+    g = await (useClaude && pace.allowed(body[TEST]) ? Promise.race([gp, new Promise(r => { timer = setTimeout(r, CFG.backupHedgeMs, null); })]) : gp);
     clearTimeout(timer);
     if (g && goodReply(g)) return g;
   }
@@ -439,13 +442,26 @@ function firstGood(promises) {
  * Free models answer "high demand" (503) or 429 within a second when Google's pool is full; a moment later
  * they usually work. Quick failures get retried a few times, a slow failure is returned as it is.
  */
+let pages = 0;
+/**
+ * Who writes the next page of an adventure. A tale that is told well for five pages and badly for fifteen is worse than one
+ * that keeps its voice: below half of the day's purse the best writer takes every third page, which holds the thread, and the
+ * small one, thinking first, the pages between. The last fifth is the small one's alone.
+ */
+function storyWriter(purse) {
+  if (purse <= 0) return null;
+  if (purse > 0.5 || purse > 0.2 && pages++ % 3 === 0) return { model: CFG.claudeStoryModel };
+  return { model: CFG.claudeModel, think: true };
+}
+
 async function complete(body, main = false, story = false) {
   const t0 = Date.now();
   let r;
   // Extras: the better model for stories, Claude for the memory. A refusal, an error or an empty purse: on as usual.
-  const better = main ? story && CFG.claudeStoryModel !== 'off' && CFG.claudeStoryModel : CFG.claudeHelpers && CFG.claudeModel;
-  if (better && CFG.anthropicKey && pace.extras()) {
-    const c = await claude(body, { model: better, extra: true, timeout: 45_000 }).catch(upstreamError);
+  const nice = main ? story && CFG.claudeStoryModel !== 'off' && storyWriter(pace.purse(body[TEST])) : CFG.claudeHelpers && pace.extras(body[TEST]) && { model: CFG.claudeModel };
+  const better = nice && nice.model;
+  if (better && CFG.anthropicKey) {
+    const c = await claude(body, { ...nice, extra: true, timeout: 45_000 }).catch(upstreamError);
     c.trace = [`extra=${c.status}/${modelOf(c)}/${Date.now() - t0}ms`];
     if (goodReply(c)) return { ...c, extra: true };
     console.warn(`[ai] ${better} failed: ${c.status} ${c.text.slice(0, 200)}`);
@@ -453,7 +469,7 @@ async function complete(body, main = false, story = false) {
   }
   // CLAUDE_MAIN: Claude writes the main replies (chat, stories); the free chain is the fallback when Claude is
   // down or its budget is spent.
-  const claudeFirst = main && CFG.claudeMain && !!CFG.anthropicKey && pace.allowed();
+  const claudeFirst = main && CFG.claudeMain && !!CFG.anthropicKey && pace.allowed(body[TEST]);
   if (claudeFirst) {
     const c = await claude(body).catch(upstreamError);
     c.trace = [...(r?.trace || []), `claude=${c.status}/${modelOf(c)}/${Date.now() - t0}ms`];
@@ -548,6 +564,7 @@ async function chat(req, res) {
     const chain = modelChain(model);
     if (chain.length > 1) out.models = chain;
   }
+  if (test) out[TEST] = true;
   const helper = body.model === 'velthar-helper', t0 = Date.now(); if (!wantsImage && !test) pace.asked(device, helper);
   const r = wantsImage ? await openrouter(out) : await complete(out, !helper, body.model === 'velthar-story');
   if (test) { if (!wantsImage) pace.tested(!helper && goodReply(r) && !r.extra); } else if (!wantsImage) pace.answered(helper, goodReply(r), modelOf(r), Date.now() - t0, !!r.extra);
@@ -1047,4 +1064,4 @@ server.listen(CFG.port, '0.0.0.0', () => {
 // A stray rejection (a bot import, a slow upstream) is logged; it must never take the whole API down.
 process.on('unhandledRejection', e => console.error('[unhandled]', e?.stack || e));
 process.on('SIGTERM', () => { clearTimeout(saveTimer); fs.writeFileSync(DB_FILE, JSON.stringify(db)); pace.flush(); mp.flush(); process.exit(0); });
-module.exports = { server, drewOnBooks, hardBlock, pickModel, looksBroken, CFG, library, mp };
+module.exports = { server, storyWriter, drewOnBooks, hardBlock, pickModel, looksBroken, CFG, library, mp };

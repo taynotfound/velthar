@@ -313,6 +313,12 @@ test('extras: Sonnet for stories, Claude for the memory, photos described and ne
   assert.ok(!fs.readdirSync(process.env.DATA_DIR).some(f => /jpe?g|photo|look/.test(f)));
 });
 
+test('a purse that runs low: the best writer takes every third page, the small one thinks first, an empty one pays nobody', () => {
+  const { storyWriter } = require('../server'), w = p => Array.from({ length: 6 }, () => storyWriter(p));
+  assert.ok(w(0.9).every(x => x.model === 'claude-sonnet-5-6')); assert.equal(w(0.4).filter(x => x.model === 'claude-sonnet-5-6').length, 2);
+  assert.ok(w(0.1).every(x => x.model === 'claude-haiku-5-5' && x.think)); assert.deepEqual(w(0), Array(6).fill(null));
+});
+
 test('free tiers out of quota: Claude Haiku answers cheaply, and stops once its budget is spent', async () => {
   const ask = () => call('POST', '/v1/chat/completions', { model: 'limited/model:free', max_tokens: 300, messages: [{ role: 'system', content: 'Du bist Dagny.' }, { role: 'user', content: 'claude please' }] });
   const r = await ask();
@@ -888,6 +894,10 @@ test('free messages follow the credit, the real cost and the number of players',
   const before = p.free().free; assert.ok(p.extras()); p.spent({ output_tokens: 1e5, cache_read_input_tokens: 1e6 }, 'big', true); assert.ok(Math.abs(p.stats().days.at(-1).extra - 1.1) < 1e-9); assert.equal(p.free().free, before);
   p.answered(false, true, 'big', 9, true); assert.equal(p.free().free, before); p.spent({ output_tokens: 3e5 }, 'big', true); assert.equal(p.extras(), false); assert.ok(p.allowed() && p.free().free === before);
   assert.equal(p.looks(), true);
+  // test runs get a third of the day at most, and players keep the rest
+  { const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-')), q = createPace(d2, { paid: true, budget: 90, daily: 3, min: 1, max: 1, price: { m: { in: 0.1, out: 1, read: 0.1 } } }, () => now);
+    assert.ok(q.purse() === 1 && q.purse(true) === 1); q.spent({ output_tokens: 1.05e6 }, 'm', true, true); assert.equal(q.allowed(true), false); assert.equal(q.purse(true), 0); assert.ok(q.allowed() && q.purse() > 0.6 && q.purse() < 0.7);
+    q.spent({ output_tokens: 1.2e6 }, 'm', true); assert.ok(q.purse() > 0.2 && q.purse() < 0.3); assert.ok(Math.abs(q.stats().days.at(-1).testUsd - 1.05) < 1e-9); }
   p.flush(); now = Date.parse('2027-01-14T01:00Z'); s = p.stats(); assert.equal(s.spent, 0); assert.ok(s.spentEver > 60); assert.equal(s.resetsOn, '2027-02-14'); assert.equal(s.days.length, 2);
   const r = await call('GET', '/v1/limits'); assert.equal(r.status, 200); assert.equal(r.json.free, 40);   // the test budget is spent
 });

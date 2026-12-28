@@ -89,5 +89,5 @@ object RadioPlay {
         return out
     }
     private fun add(out: MutableList<Line>, t: String, r: Role?) { val s = t.trim().trimStart(',', '.', ';', ' '); if (s.none(Char::isLetterOrDigit)) return
-        val o = out.lastOrNull(); if (o != null && o.role == r) out[out.size - 1] = o.copy(text = o.text + " " + s) else out += Line(s, r) }
+        val o = out.lastOrNull(); if (o != null && o.role == r) out[out.size - 1] = o.copy(text = o.text + (if (r != null && o.text.last().isLetterOrDigit() && s[0].isUpperCase()) ". " else " ") + s) else out += Line(s, r) }
 }

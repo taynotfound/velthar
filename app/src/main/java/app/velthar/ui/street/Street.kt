@@ -117,7 +117,7 @@ internal class Street(val town: Ground) {
 
     /** Where this visit began; whoever came with you ([NEAR]) stands in a loose half circle ahead of it, one alone a step before you. */
     var begin: Offset? = null
-    private fun ahead(i: Int, all: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = if (all == 1) 0.95f to -1.9f else listOf(-1.5f to -2.1f, 1.7f to -2.4f, 0.65f to -4.1f, -1.2f to -4.6f, 2.5f to -4.7f, 2.7f to -0.9f, -2.6f to -0.7f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
+    private fun ahead(i: Int, all: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = if (mate != null && begin != null && all > 1) BY_TWO[i % BY_TWO.size] else if (all == 1) 0.95f to -1.9f else listOf(-1.5f to -2.1f, 1.7f to -2.4f, 0.65f to -4.1f, -1.2f to -4.6f, 2.5f to -4.7f, 2.7f to -0.9f, -2.6f to -0.7f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
 
     /** A seat in a round ("ring:2/7/2.9": the third of seven, so many metres from the middle), with room left for you; everybody looks inwards. */
     private fun seatIn(place: String): Pair<Offset, Float>? { if (!place.startsWith(RING)) return null; val (i, n, r) = place.removePrefix(RING).split('/').map { it.toFloat() }; val a = 0.72f + (Mesh.TAU - 1.44f) * (i + 0.5f) / n; return Offset(sin(a) * r, -3f + cos(a) * r) to a + PI.toFloat() }
@@ -200,7 +200,7 @@ internal class Street(val town: Ground) {
         val to = heel(whose, side); val dx = to.x - p.x; val dz = to.y - p.z; val d = hypot(dx, dz); if (d > 13f) { p.x = to.x; p.z = to.y; return }
         if (d > (if (whose === mate) 0.8f else 1.4f)) p.into = 1f else if (d < 0.2f) p.into = 0f; val go = if (p.into > 0f) minOf((d * 4f).coerceIn(0.9f, RUN * 1.25f) * dt, d) else 0f; if (go > 0f && d > 1e-3f) { val o = town.push(crowd(Offset(p.x + dx / d * go, p.z + dz / d * go)), 0.22f); p.x = o.x; p.z = o.y; p.phase += go * 2.5f }
         val fast = go / dt.coerceAtLeast(1e-3f)
-        if (p.beast?.flies == true) { p.y += ((if (fast > 1.4f && d > 0.35f) 1.25f else 0f) - p.y) * (dt * (if (fast > 1.4f) 3.5f else 2.6f)).coerceAtMost(1f); p.stride = if (p.y > 0.06f) (0.55f + p.y * 1.2f).coerceAtMost(1f) else if (go > 0f) 0.3f else 0f }      // birds hop, or take off
+        if (p.beast?.flies == true) { p.y += ((if (fast > 1.4f && d > 0.35f) 2.1f else 0f) - p.y) * (dt * (if (fast > 1.4f) 3.5f else 2.6f)).coerceAtMost(1f); p.stride = if (p.y > 0.06f) (0.55f + p.y * 1.2f).coerceAtMost(1f) else if (go > 0f) 0.3f else 0f }      // birds hop, or take off
         else p.stride += ((fast / RUN * 1.25f).coerceIn(0f, 1.1f) - p.stride) * (dt * 8f).coerceAtMost(1f); p.yaw = near(p.yaw, if (go > 0f && d > 0.25f) atan2(dx, dz) else whose.yaw + side * 0.25f, 6f * dt) }
     /** Where they like to walk: to the right of you, a little behind; on the other side when a wall is there. */
     private fun beside(): Offset { face?.let { return it }; val front = photo && turned; val c = cos(facing) * if (front) -1 else 1; val n = sin(facing) * if (front) -1 else 1
@@ -335,6 +335,8 @@ internal class Street(val town: Ground) {
             val anim = floatArrayOf(p.phase, p.stride, 2f, p.hat); val pose = FloatArray(4); val a = arr(p.cloth); val b = arr(p.hair); val c = arr(p.skin); return p.parts.map { Piece(FIGURE + it, m, anim, a, b, c, pose, bones) } }
         /** How far a face is from the camera in a call. */
         const val STROKED = "~stroked"; private const val LINE = 0.034f      // the height of a name, of the whole picture
+        /** Places before you that whoever walks beside you does not hide. */
+        private val BY_TWO = listOf(-1.5f to -2.1f, -0.9f to -4.3f, 2.9f to -4.4f, -2.8f to -4.4f, 0.4f to -5.6f, -2.6f to -0.7f)
         const val RING = "ring:"; const val CALL = 2.55f; const val FACE = 1.34f; const val FIT = 2.95f
         const val TOY = 1; const val SAILS = 3; const val FIGURE = 5 // and one more for each [Cast.mesh]
         const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f

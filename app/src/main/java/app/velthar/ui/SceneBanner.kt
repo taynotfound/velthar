@@ -117,11 +117,13 @@ fun weatherFor(text: String): Weather = when {
 }
 
 /** Of the people the story knows ([npcs]), those the last page [told] of: they stand in the picture, too. At most two. */
-internal fun presentIn(told: String, npcs: Collection<String>, others: List<String>): List<String> {
+internal fun presentIn(told: String, npcs: Collection<String>, others: List<String>, most: Int = 2): List<String> {
     val taken = others.map { it.callName().lowercase() }
     return npcs.mapNotNull { n -> val first = n.callName()
         if (first.length < 2 || first.lowercase() in taken) null else Regex("(?<![\\p{L}])" + Regex.escape(first) + "s?(?![\\p{L}])").find(told)?.let { it.range.first to n } }
-        .sortedBy { it.first }.map { it.second }.distinctBy { it.callName() }.take(2)
+        .sortedBy { it.first }.map { it.second }.distinctBy { it.callName() }.let { all -> if (all.size <= most) all else {
+            // Too many for the picture: whoever speaks on this page comes first.
+            val voices = app.velthar.ai.RadioPlay.cast(told, all.map { app.velthar.ai.RadioPlay.Role(it) }).mapNotNull { it.role?.name }.toSet(); val kept = (all.filter { it in voices } + all.filter { it !in voices }).take(most); all.filter { it in kept } } }
 }
 
 /** Where a talk has gone to, as a picture: null while nobody named a place one could paint, or when it was too long ago. */
@@ -143,9 +145,9 @@ internal fun MeetingBanner(c: Character, room: Room, me: Character?, myName: Str
 }
 
 /** Everyone the narrator has on this page: you, your companions, and the people named in it. */
-internal fun sceneFigures(state: GameState, me: Character?, myName: String, companions: List<Character>, told: String, faces: Map<String, String>): List<Figure> =
+internal fun sceneFigures(state: GameState, me: Character?, myName: String, companions: List<Character>, told: String, faces: Map<String, String>, most: Int = 2): List<Figure> =
     listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
-        presentIn(told, state.npcs.keys, companions.map { it.name } + myName).map { val animal = app.velthar.ui.street.Animals.inStory(it, state.npcs[it].orEmpty()); Figure("npc:$it", it.callName(), "", Figure.Kind.FOLK, pet = animal != null, beast = animal?.let { _ -> it + " " + state.npcs[it].orEmpty() }, face = faces[it] ?: animal?.sign.orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
+        presentIn(told, state.npcs.keys, companions.map { it.name } + myName, most).map { val animal = app.velthar.ui.street.Animals.inStory(it, state.npcs[it].orEmpty()); Figure("npc:$it", it.callName(), "", Figure.Kind.FOLK, pet = animal != null, beast = animal?.let { _ -> it + " " + state.npcs[it].orEmpty() }, face = faces[it] ?: animal?.sign.orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
 
 @Composable
 fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), onEnter: (() -> Unit)? = null, onFigure: ((Figure) -> Unit)? = null) {

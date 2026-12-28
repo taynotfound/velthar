@@ -63,6 +63,9 @@ import javax.microedition.khronos.opengles.GL10
 /** Tests have no graphics chip: they put their own picture here. */
 internal var streetStandIn: (@Composable (Ground, Frame?) -> Unit)? = null
 
+/** How far down the page reaches that lies over the scene, in pixels: names and words come out from under it. There is only ever one such page. */
+internal object Covered { var px by mutableIntStateOf(0) }
+
 /** Told with the id of the owner when you stroke somebody's animal. */
 internal val LocalStroked = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
 
@@ -166,7 +169,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
             val f = byId[t.id]; val site = places[t.id]; val thanks = if (t.id == Street.STROKED) s?.thanks else null
             Column(Modifier.zIndex(if (f?.place == WITH_ME) 1f else 0f).offset { IntOffset((t.x * wide).toInt(), (t.y * high).toInt()) }.graphicsLayer { val k = (1.15f - t.far * 0.022f).coerceIn(0.62f, 1.05f); val half = size.width * k / 2 + 6f; val at = t.x * wide
                 // Words stay on the screen as long as whoever says them does.
-                translationX = -size.width / 2 + if (at in 0f..wide && half * 2 < wide) at.coerceIn(half, wide - half) - at else 0f; translationY = -size.height; alpha = t.alpha; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
+                translationX = -size.width / 2 + if (at in 0f..wide && half * 2 < wide) at.coerceIn(half, wide - half) - at else 0f; translationY = if (t.y > 0f) (Covered.px - t.y * high - size.height * (1f - k)).coerceIn(-size.height, size.height * 0.6f) else -size.height; alpha = t.alpha; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
                 .clip(RoundedCornerShape(12.dp)).clickable { f?.let(onFigure); site?.let(onSite) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (f != null) {
                     if (!f.says.isNullOrBlank() && t.far < 9f) Surface(Modifier.widthIn(max = if (f.place == WITH_ME) 210.dp else 150.dp).padding(bottom = 3.dp), shape = RoundedCornerShape(10.dp), color = cs.surface.copy(alpha = 0.92f), contentColor = cs.onSurface) { Text(f.says, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = if (f.place == WITH_ME) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall, maxLines = if (f.place == WITH_ME) 4 else 3, overflow = TextOverflow.Ellipsis) }

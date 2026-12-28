@@ -41,10 +41,17 @@ object Returns {
     /** What the page keeps, if they really came. */
     fun of(g: Guest?, page: String): Acquaintance? = g?.takeIf { Met.named(page, it.name) }?.let { Acquaintance(it.from.id, it.name, it.from.title) }
 
+    /** One tale as those who were there remember it: where, what, whom they met again, and how it ended or where it stands. */
+    private fun recalled(s: Story): String { fun tail(t: String, n: Int) = t.replace(Regex("\\s+"), " ").trim().let { if (it.length <= n) it else "…" + it.takeLast(n) }
+        val end = s.ending
+        return s.title + (s.state.location.takeIf { it.isNotBlank() }?.let { " – zuletzt in $it" } ?: "") + (s.summary.takeIf { it.isNotBlank() }?.let { ": " + it.take(300) } ?: "") +
+            (s.messages.mapNotNull { it.known }.lastOrNull()?.let { " – Unterwegs traft ihr ${it.name} aus »${it.title}« wieder" } ?: "") +
+            (if (end != null) " – VORBEI, so ging es aus (${end.title}): ${tail(end.text, 260)}" else s.messages.lastOrNull { it.role == "assistant" }?.let { " – Zuletzt: ${tail(it.text, 220)}" } ?: "") }
+    /** The same for a talk of several: the two tales played last that anybody at the table was in, and who that was. */
+    fun atTheTable(members: List<Character>, p: Profile): String = Paths.lived(p.stories).filter { s -> s.messages.isNotEmpty() && members.any { it.id in s.companionIds } }.sortedBy { it.lastPlayed }.takeLast(2).takeIf { it.isNotEmpty() }
+        ?.joinToString("\n", "GEMEINSAME ABENTEUER MIT DEM SPIELER (das letzte ist das neueste; nur daraus erinnern, nichts dazuerfinden):\n") { s -> "- DABEI: ${members.filter { it.id in s.companionIds }.joinToString { it.name }}. ${recalled(s)}" }
+        ?.plus("\nWer dabei war, erzählt davon und neckt die anderen damit; wer nicht dabei war, fragt nach, spottet oder ist neidisch.").orEmpty()
     /** For the chat: what [c] went through with the player, the tales played last; how it ended, or where you are now, and who turned up again. */
-    fun shared(c: Character, p: Profile): String { fun tail(t: String, n: Int) = t.replace(Regex("\\s+"), " ").trim().let { if (it.length <= n) it else "…" + it.takeLast(n) }
-        return Paths.lived(p.stories).filter { c.id in it.companionIds && it.messages.isNotEmpty() }.sortedBy { it.lastPlayed }.takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" | ", "GEMEINSAME ABENTEUER (${c.name} war dabei und erinnert sich; darauf natürlich Bezug nehmen, nichts dazuerfinden; das letzte ist das neueste): ") { s -> val end = s.ending
-            s.title + (s.state.location.takeIf { it.isNotBlank() }?.let { " – zuletzt in $it" } ?: "") + (s.summary.takeIf { it.isNotBlank() }?.let { ": " + it.take(300) } ?: "") +
-                (s.messages.mapNotNull { it.known }.lastOrNull()?.let { " – Unterwegs traft ihr ${it.name} aus »${it.title}« wieder" } ?: "") +
-                (if (end != null) " – VORBEI, so ging es aus (${end.title}): ${tail(end.text, 260)}" else s.messages.lastOrNull { it.role == "assistant" }?.let { " – Zuletzt: ${tail(it.text, 220)}" } ?: "") }.orEmpty() }
+    fun shared(c: Character, p: Profile): String =
+        Paths.lived(p.stories).filter { c.id in it.companionIds && it.messages.isNotEmpty() }.sortedBy { it.lastPlayed }.takeLast(3).takeIf { it.isNotEmpty() }?.joinToString(" | ", "GEMEINSAME ABENTEUER (${c.name} war dabei und erinnert sich; darauf natürlich Bezug nehmen, nichts dazuerfinden; das letzte ist das neueste): ") { recalled(it) }.orEmpty()
 }

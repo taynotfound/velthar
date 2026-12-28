@@ -23,4 +23,7 @@ class ReturnsTest {
         val p = Profile(characters = listOf(c), stories = listOf(tale(1, 90), tale(2, 10), tale(3, 20), tale(4, 30), old.copy(companionIds = listOf("y"), lastPlayed = 80))); val t = Returns.shared(c, p)
         assertTrue(t, "Tale 1" in t && "Tale 4" in t && "Tale 2" !in t && "Tale 3" !in t && "VORBEI" in t && "gehört wieder dem Tal" in t && t.indexOf("Tale 1") > t.indexOf("Rabenfurt")); assertEquals("", Returns.shared(Character(id = "x", name = "X"), p))
         val s = now(5).copy(companionIds = listOf("y")); assertTrue("Ysolde war damals dabei" in Returns.note(Returns.due(s, Profile(characters = listOf(c), stories = listOf(s, old.copy(companionIds = listOf("y"))))))) }
+    @Test fun atTheTableTheyKnowWhoWasThere() { val y = Character(id = "y", name = "Ysolde"); val u = Character(id = "u", name = "Ulf"); val p = Profile(characters = listOf(y, u), stories = listOf(old.copy(companionIds = listOf("y"), lastPlayed = 80)))
+        val t = Returns.atTheTable(listOf(y, u), p); assertTrue(t, "DABEI: Ysolde." in t && "VORBEI" in t); assertEquals("", Returns.atTheTable(listOf(u), p))
+        assertTrue("DABEI: Ysolde." in app.velthar.ai.Prompts.groupSystem(listOf(y, u), p, null)) }
 }

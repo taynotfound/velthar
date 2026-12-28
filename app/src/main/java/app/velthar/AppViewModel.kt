@@ -1356,7 +1356,7 @@ ${Prompts.contentRules(profile.filters)}
         viewModelScope.launch {
             try {
                 val page = Multiplayer.room(room.id, 0)   // the whole story so far, fresh from the server
-                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)) + app.velthar.game.Echoes.together(page.room, page.msgs),
+                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)) + Multiplayer.course(page.msgs) + app.velthar.game.Echoes.together(page.room, page.msgs),
                     Multiplayer.narratorHistory(page.room, page.msgs), "low", 700)).trim()
                 // Two players may narrate at once: the server keeps only the first narrator line after the last seq we saw.
                 if (text.isNotBlank()) Multiplayer.say(room.id, app.velthar.game.Finds.share(text), narrator = true, after = page.msgs.lastOrNull()?.seq ?: 0)

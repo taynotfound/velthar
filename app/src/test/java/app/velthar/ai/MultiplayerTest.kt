@@ -15,6 +15,14 @@ class MultiplayerTest {
         assertEquals(mapOf("Hedda Kranz" to "Zöllnerin mit einer Gans", "Der alte Fährmann" to "nimmt nur Knöpfe"), got); assertTrue(Multiplayer.folk("NONE", r, msgs).isEmpty())
         assertTrue("Tay, tay, Tarek, Ysolde Rabenhain, David, david" in Multiplayer.folkSystem(r, false)); val s = app.velthar.game.StoryBook.ofRoom(r, msgs).copy(state = app.velthar.data.GameState(npcs = got))
         val ask = app.velthar.game.Met.asked(s, "Hedda Kranz", "Tay"); assertTrue("schreibt nur an Tay" in ask && "Hedda Kranz winkt" in ask && "Zöllnerin" in ask); assertTrue("MEHRERE" !in app.velthar.game.Met.asked(s, "Hedda Kranz")) }
+    @Test fun aSharedAdventureIsToldInChapters() {
+        fun tale(pages: Int, from: Int = 1) = (0 until pages * 2).map { Multiplayer.Msg(from + it, "ana", if (it % 2 == 0) "narrator" else "player", "Zeile $it") }
+        assertEquals("", Multiplayer.course(emptyList())); assertEquals("", Multiplayer.course(tale(1)))
+        assertTrue("Turning point" in Multiplayer.course(tale(4))); assertTrue("comes to a head" in Multiplayer.course(tale(6))); assertTrue("closes the chapter" in Multiplayer.course(tale(7))); assertTrue("Something new" in Multiplayer.course(tale(8)))
+        assertTrue("the lines the server no longer sends still count", "closes the chapter" in Multiplayer.course(tale(75, from = 169)))
+        val bad = Multiplayer.Msg(9, "ben", "player", app.velthar.game.Checks.line("Ich springe.", app.velthar.data.Roll("Kraft", 2, 0, 12))); val one = Multiplayer.course(tale(1) + bad); val two = Multiplayer.course(tale(1) + bad + tale(1) + bad)
+        assertTrue("THE FAILURE" in one && "THE FAILURE" in two && one != two); assertTrue("only while it is fresh", "THE FAILURE" !in Multiplayer.course(tale(1) + bad + tale(1)))
+    }
     @Test fun handlesAreSplitAndCleaned() {
         assertEquals(listOf("ana", "ben", "cy_x"), Multiplayer.handles("@Ana, ben  @cy_x;ana"))
     }

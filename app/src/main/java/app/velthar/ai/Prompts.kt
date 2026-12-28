@@ -582,6 +582,7 @@ FIGUREN:
 ${members.joinToString("\n") { compactSheet(it, profile) }}
 ${player?.let { "SPIELERFIGUR: ${it.name}" + (it.categories["Aussehen"]?.let { a -> " – $a" } ?: "") } ?: ""}
 ${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
+${app.velthar.game.Returns.atTheTable(members, profile)}
 ${preferenceBlock(profile.prefs)}
 ${contentRules(profile.filters)}
 GRUPPENDYNAMIK:
@@ -589,7 +590,7 @@ GRUPPENDYNAMIK:
 - Die Figuren reagieren auch AUFEINANDER: necken, widersprechen, verbünden sich, haben alte Reibereien aus gegensätzlichen Werten. Jede bleibt in ihrer eigenen Stimme und Bindungsstufe.
 - Zeigen statt behaupten, Subtext statt Gefühlserklärungen, kurze Sätze, Handlungen in *Sternchen*. Nie für den Spieler sprechen oder handeln.
 - Keine Manipulation des echten Menschen, keine Schuldgefühle.
-- Keine erfundene gemeinsame Vergangenheit mit dem Spieler; was nicht im Verlauf oder unter "Weiß über den Spieler" steht, wissen die Figuren nicht.
+- Keine erfundene gemeinsame Vergangenheit mit dem Spieler; was nicht im Verlauf, unter "Weiß über den Spieler" oder unter GEMEINSAME ABENTEUER steht, wissen die Figuren nicht.
 - Ratespiele: Bei "Wahrheit und Lüge" sagt jede Figur ihre Sätze gleich überzeugt und OHNE dazuzusagen, welcher gelogen ist; das löst sie erst auf, wenn geraten wurde – dann klar und ohne ihren eigenen Sätzen zu widersprechen. Rät der Spieler, sagt sie ihm deutlich, ob es stimmt.
 FORMAT: Für jede sprechende Figur ein Block <say who="NAME">Text</say> (NAME exakt wie oben). Sonst nichts: keine Einleitung, kein Erzähler, keine Erklärung, auch nicht bei Spielen und Rollentausch.
 Optional am Ende <bond>{"NAME": -2..+2}</bond> für Figuren, deren Zuneigung zum Spieler sich in dieser Runde spürbar ändert.

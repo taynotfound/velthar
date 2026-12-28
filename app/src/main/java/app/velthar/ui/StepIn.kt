@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -115,8 +116,8 @@ internal fun SpeakBar(words: String, set: (String?) -> Unit, folk: List<Pair<Str
 /** The place, the hour and what was last written there, over the picture; [below] comes under the page. */
 @Composable
 private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.graphics.vector.ImageVector, back: String, page: String, text: androidx.compose.ui.text.AnnotatedString, open: Boolean, fold: () -> Unit, close: () -> Unit, read: () -> Unit = {}, also: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>? = null, paper: app.velthar.data.Written? = null, below: @Composable ColumnScope.() -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.4f), Color.Transparent))).statusBarsPadding().padding(bottom = Gap.xl)) {
+    val cs = MaterialTheme.colorScheme; val edge = with(androidx.compose.ui.platform.LocalDensity.current) { Gap.xl.roundToPx() }; val covered = app.velthar.ui.street.Covered; DisposableEffect(Unit) { onDispose { covered.px = 0 } }
+    Column(Modifier.fillMaxWidth().onSizeChanged { covered.px = it.height - edge }.background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.4f), Color.Transparent))).statusBarsPadding().padding(bottom = Gap.xl)) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
             IconButton(close) { Icon(icon, back, tint = OnImage) }
             Column(Modifier.weight(1f)) {

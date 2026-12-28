@@ -25,6 +25,8 @@ object Mat {
     const val CLOTH = 20f; const val HAIR = 21f; const val SKIN = 22f; const val CLOTH_DARK = 23f
     /** Coloured by hand at every corner, no texture over it: what a modeller made. */
     const val PAINTED = 24f
+    /** Dunes and shores: plaster in the ripples the wind leaves. */
+    const val SAND = 25f
 }
 
 internal fun dark(c: Color, k: Float = 0.15f) = lerp(c, Color.Black, k)

@@ -45,5 +45,20 @@ object Fireside {
     /** A few of them, others every evening, and none that was played round this fire lately. */
     fun offered(g: GroupChat, day: Long, n: Int = 5): List<Round> { val said = g.messages.filter { it.role == "user" }.takeLast(12).map { it.text }.toSet(); val left = ROUNDS.filter { it.say !in said }; if (left.isEmpty()) return emptyList()
         val from = ((day * 3 + g.id.hashCode()) % left.size + left.size).toInt() % left.size; return (0 until minOf(n, left.size)).map { left[(from + it) % left.size] } }
+    /**
+     * For a talk of two: the evening round the fire that [c] was at last, so nobody has forgotten it by the next morning. Who sat there, what the
+     * player said, what [c] said and what somebody else threw in. Older ones and those without a word from the player are left out.
+     */
+    fun remembered(c: Character, p: Profile, now: Long = System.currentTimeMillis()): String {
+        fun said(m: ChatMessage) = m.role == "user" && !m.text.startsWith("(") && (p.filters.safeword.isBlank() || !m.text.contains(p.filters.safeword, true))
+        fun short(t: String, n: Int) = t.replace(Regex("\\s+"), " ").trim().let { if (it.length <= n) it else it.take(n).substringBeforeLast(' ') + " …" }
+        val g = p.groups.filter { c.id in it.memberIds && it.messages.any(::said) && now - it.messages.last().time < 14 * 86_400_000L }.maxByOrNull { it.messages.last().time } ?: return ""
+        val evening = g.messages.filter { it.role != "image" && it.time > g.messages.last().time - 6 * 3_600_000L }.takeLast(24); val mine = evening.filter(::said); if (mine.isEmpty()) return ""
+        val others = p.characters.filter { it.id in g.memberIds && it.id != c.id }.map { it.name }; val lines = evening.filter { it.role == "assistant" }
+        val days = localDay(now) - localDay(evening.last().time)
+        return " | AM LAGERFEUER (${if (days <= 0L) "heute, vorhin" else if (days == 1L) "gestern" else "vor $days Tagen"}): ${c.name} saß dort mit dem Spieler" + (if (others.isEmpty()) "" else " und ${others.joinToString()}") + ". Der Spieler sagte: ${mine.takeLast(3).joinToString(" ") { "»${short(it.text, 160)}«" }}." +
+            (lines.lastOrNull { it.speaker.equals(c.name, true) }?.let { " ${c.name} sagte zuletzt: »${short(it.text, 160)}«." } ?: "") + (lines.lastOrNull { it.speaker != null && !it.speaker.equals(c.name, true) }?.let { " ${it.speaker}: »${short(it.text, 120)}«." } ?: "") +
+            " ${c.name} weiß das noch. Unter vier Augen darf es ehrlicher klingen als in der Runde; greif es auf, wenn es passt, aber nicht in jeder Antwort."
+    }
     const val GO_ON = "(Der Spieler hört nur zu und schaut ins Feuer. Redet untereinander weiter: greift das Letzte auf, widersprecht euch, erzählt etwas oder bringt ein neues Thema auf. Sprecht den Spieler nicht an und wartet nicht auf ihn.)"
 }

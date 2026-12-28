@@ -2300,7 +2300,7 @@ ${Prompts.contentRules(profile.filters)}
                     post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() } + ChatMessage("user", cue)
-                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + (if (c.kindOf == Kind.PET) "" else app.velthar.game.Plans.note(c.plans, today())) + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt, who = c.name))
+                val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + (if (c.kindOf == Kind.PET) "" else app.velthar.game.Plans.note(c.plans, today())) + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt, who = c.name) + app.velthar.game.Fireside.remembered(c, profile))
                 val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", if (post.isEmpty()) 500 else 750, dyn)))
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)

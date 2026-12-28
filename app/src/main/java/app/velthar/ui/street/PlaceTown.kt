@@ -26,6 +26,8 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     override val ways = emptyList<Pair<Offset, Offset>>(); override val bounds = Rect(-R, -R, R, R)
     override val spots = mutableListOf<Spot>(); private val sit = mutableListOf<Spot>(); override val waters = mutableListOf<FloatArray>()
     override val mesh: FloatArray; override val tiles: List<Tile>; override val sprites: FloatArray
+    override val haze get() = if (room == Room.GRAVEYARD) 6.5f else 1f
+    override val gloom get() = if (room == Room.GRAVEYARD) 0.72f else 0f
     /** Where you stand when you come. */
     val start = Offset(if (room == Room.PLATFORM) -2.2f else 0f, if (room == Room.LOOKOUT) -8.2f else R - 5.5f)
 
@@ -69,7 +71,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for (k in 0 until rings.size - 1) for (i in 0 until n) {
             val a = p(rings[k], i); val b = p(rings[k + 1], i); val d = p(rings[k + 1], i + 1); val e = p(rings[k], i + 1)
             val sand = room == Room.WATERSIDE && shore((a[0] + d[0]) / 2, (a[2] + d[2]) / 2) < 1.09f
-            val c = if (room == Room.PASS) Color(0xFFEDF2F8) else if (room == Room.DESERT) lerp(SAND, Color(0xFFD9AE78), (rings[k] / 160f).coerceAtMost(1f)) else if (sand) Color(0xFFD8C698) else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Color(0xFF8A8178) else lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val mat = if (sand || room == Room.DESERT || room == Room.PASS) Mat.PLASTER else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Mat.COBBLE else Mat.GRASS
+            val c = if (room == Room.PASS) Color(0xFFEDF2F8) else if (room == Room.DESERT) lerp(SAND, Color(0xFFD9AE78), (rings[k] / 160f).coerceAtMost(1f)) else if (sand) Color(0xFFD8C698) else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Color(0xFF8A8178) else lerp(land.near, land.far, (rings[k] / 200f).coerceAtMost(1f)); val mat = if (sand || room == Room.DESERT) Mat.SAND else if ( room == Room.PASS) Mat.PLASTER else if (room == Room.PLATFORM && abs((a[0] + d[0]) / 2) < 13f) Mat.COBBLE else Mat.GRASS
             m.tri(a, b, d, c, mat); if (k > 0) m.tri(a, d, e, c, mat)
         }
         if (paved) { m.disc(0f, 0f, 0.02f, R + 1.6f, R + 1.6f, dark(land.edge, 0.06f), Mat.COBBLE, 64); m.disc(0f, 0f, 0.04f, R + 0.9f, R + 0.9f, if (city) land.pave else dark(land.path, 0.1f), Mat.COBBLE, 64); bare += Triple(0f, 0f, R + 1.6f) }

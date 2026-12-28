@@ -296,6 +296,10 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
     val numerals = listOf("I", "II", "III", "IV")
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         if (!writing) {
+            // The tale comes first: with very large type the cards scroll in their part of the screen instead of pushing the page away.
+            val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.44f).dp
+            val more = remember(options) { androidx.compose.foundation.ScrollState(0) }; val scope = rememberCoroutineScope()
+            Box { Column(Modifier.fillMaxWidth().heightIn(max = room).verticalScroll(more)) {
             options.take(4).forEachIndexed { i, raw -> val (found, o) = Checks.split(raw); val help = remember(raw, told.size, with) { found?.takeIf { skills == null || Checks.chance(it, skills) < 95 }?.let { Helpers.of(it, with, told) } }; val check = found.takeIf { skills != null }?.with(help.takeIf { i in helped })
                 // A choice is a gilded card with a roman numeral, like an entry in an old gamebook.
                 Surface(
@@ -313,6 +317,8 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
                     }
                 }
             }
+            }
+                if (more.canScrollForward) SmallFloatingActionButton({ scope.launch { more.animateScrollTo(more.maxValue) } }, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp), containerColor = cs.primary, contentColor = cs.onPrimary) { Icon(Icons.Default.ExpandMore, tr("Weitere Möglichkeiten", "More choices")) } }
             Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (options.isEmpty()) FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
                     Text(tr("Weiter", "Continue"))

@@ -1164,7 +1164,7 @@ fun RoomScene(
                         Text(f.says, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Figurine(f, head, onClick = onFigure?.let { on -> { if (me == null) on(f) else go(Offset(((spots[f.id] ?: 0f) - (spots["#"] ?: 0f) - with(density) { head.toPx() } * 0.95f) / wide, 0.97f)) { on(f) } } })
-                    if (names) Text(f.name, Modifier.widthIn(max = head * 1.5f).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 4.dp),
+                    if (names) Text(f.name, Modifier.widthIn(max = head * if (shown.size > 3) 1.5f else 1.5f * density.fontScale.coerceIn(1f, 1.5f)).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.labelSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

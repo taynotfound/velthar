@@ -12,4 +12,11 @@ class FiresideTest {
         val won = m + ChatMessage("user", "Na klar, " + Fireside.riddle(m)!!.answer.uppercase() + "!"); assertTrue("GELÖST" in Fireside.note(won)); assertEquals("", Fireside.note(won + ChatMessage("user", "Danke!"))); assertFalse("GELÖST" in Fireside.note(m))
         assertEquals("", Fireside.note(m + List(7) { ChatMessage("user", "Hm") })); assertEquals("", Fireside.note(m.drop(1))) }
     @Test fun oneSpeakerInPiecesIsOneBubble() { val r = app.velthar.ai.GroupParser.parse("<say who=\"Brann\">*schnitzt*</say><say who=\"Brann\">Nein.</say>\n<say who=\"Pim\">Doch!</say><say who=\"Brann\">Hm.</say>", listOf("Brann Asche", "Pim"), "Pim"); assertEquals(listOf("*schnitzt* Nein.", "Doch!", "Hm."), r.lines.map { it.text }) }
+    @Test fun whatWasSaidAtTheFireIsKnownTheNextMorning() { val now = 1_800_000_000_000L; val h = 3_600_000L; val y = Character(id = "y", name = "Ysolde"); val u = Character(id = "u", name = "Ulf"); val x = Character(id = "x", name = "Pim")
+        fun g(at: Long, vararg m: ChatMessage) = GroupChat(id = "g$at", memberIds = listOf("y", "u"), messages = m.map { it.copy(time = at) })
+        fun p(vararg g: GroupChat) = Profile(characters = listOf(y, u, x), groups = g.toList())
+        val evening = g(now - 24 * h, ChatMessage("user", "Ich habe Angst vor dem Meer."), ChatMessage("assistant", "Vor dem Meer!", speaker = "Ulf"), ChatMessage("assistant", "Lass sie.", speaker = "Ysolde"), ChatMessage("user", Fireside.GO_ON))
+        val t = Fireside.remembered(y, p(evening), now); assertTrue(t, "gestern" in t && "und Ulf" in t && "Angst vor dem Meer" in t && "Ysolde sagte zuletzt: »Lass sie.«" in t && "Ulf: »Vor dem Meer!«" in t && "hört nur zu" !in t)
+        assertEquals("not for somebody who wasn't there", "", Fireside.remembered(x, p(evening), now)); assertEquals("long ago", "", Fireside.remembered(y, p(evening), now + 20 * 24 * h)); assertEquals("", Fireside.remembered(y, p(g(now, ChatMessage("user", Fireside.GO_ON))), now))
+        assertTrue("the latest evening", "Honig" in Fireside.remembered(y, p(evening, g(now - h, ChatMessage("user", "Ich mag Honig."))), now)) }
 }

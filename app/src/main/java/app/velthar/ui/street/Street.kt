@@ -256,7 +256,7 @@ internal class Street(val town: Ground) {
         val spot = Offset(x - sin(yaw) * 6f, z - cos(yaw) * 6f); val lit = town.lamps.map { it to hypot(it.x - spot.x, it.z - spot.y) }.sortedBy { it.second }.take(Shaders.LAMPS + 1); val last = lit.getOrNull(Shaders.LAMPS)?.second ?: 60f
         val pos = FloatArray(Shaders.LAMPS * 4); val col = FloatArray(Shaders.LAMPS * 3); val on = ((t - 0.12f) / 0.5f).coerceIn(if (town.indoors) 0.5f else 0f, 1f); val inside = if (town.indoors) 1.75f - 0.65f * t else 1f
         lit.take(Shaders.LAMPS).forEachIndexed { i, (l, d) -> pos[i * 4] = l.x; pos[i * 4 + 1] = l.y; pos[i * 4 + 2] = l.z; pos[i * 4 + 3] = l.reach; val k = on * 2.3f * ((last - d) / 5f).coerceIn(0f, 1f); if (town.indoors) { pos[i * 4 + 3] = l.reach * 1.15f }; val c = if (town.indoors) lerp(l.color, Color.White, 0.3f) else l.color; col[i * 3] = c.red * c.red * k; col[i * 3 + 1] = c.green * c.green * k; col[i * 3 + 2] = c.blue * c.blue * k }   // softer light in a room
-        val glass = glass(); val sky = if (town.indoors) Climate.CLEAR else climate; val grey = sky.grey
+        val glass = glass(); val sky = if (town.indoors) Climate.CLEAR else climate; val grey = maxOf(sky.grey, town.gloom)
         // Clouds take the sun and the blue and leave a soft light from everywhere; snow throws it back.
         fun dull(c: FloatArray, k: Float, bright: Float): FloatArray { val l = (c[0] * 0.3f + c[1] * 0.59f + c[2] * 0.11f) * bright; return floatArrayOf(c[0] + (l * (if (sky.ash) 1.1f else 0.92f) - c[0]) * k, c[1] + (l - c[1]) * k, c[2] + (l * (if (sky.ash) 0.86f else 1.12f) - c[2]) * k) }
         // Colours of the hour, a little different in every world: the first for the shadows, the second for the lights. Grey changes nothing.
@@ -266,11 +266,11 @@ internal class Street(val town: Ground) {
         val u = mapOf(
             "uVP" to vp, "uLightVP" to M4.mul(M4.ortho(half, if (town.indoors) 100f else 10f, if (town.indoors) 145f else 260f), lv), "uEye" to e, "uTime" to floatArrayOf(time), "uNight" to floatArrayOf(t), "uFog" to floatArrayOf(if (town.world == "aschezeit") 0.0085f else 0.0031f + 0.0012f * low + 0.0035f * grey),
             "uSunDir" to sun, "uSunCol" to times(sunCol, 1f - 0.8f * grey), "uZenith" to dull(rgb(0xFF2F78CC, 0xFF5B6FA8, 0xFF131C3A), grey * 0.9f, 1.75f), "uHorizon" to dull(rgb(0xFFB9DAF0, 0xFFF3B48A, 0xFF2C3A62), grey * 0.9f, 0.82f),
-            "uSky" to floatArrayOf(sky.cover, sky.rain, sky.flakes, sky.autumn), "uFall" to floatArrayOf(if (sky.ash) 1f else 0f),
+            "uSky" to floatArrayOf(sky.cover, sky.rain, sky.flakes, maxOf(sky.autumn, town.gloom)), "uGloom" to floatArrayOf(town.gloom), "uFall" to floatArrayOf(if (sky.ash) 1f else 0f),
             "uAmbient" to times(rgb(0xFFB9D2EE, 0xFFB9A8C4, 0xFF5B72B0), 0.56f * inside * (1f + 0.35f * grey) * (if (!call) 1f else if (town.indoors) 1.1f else 1.4f)), "uBounce" to times(dull(rgb(0xFFA89C80, 0xFF9A7F70, 0xFF3A4468), sky.cover * 0.8f, 1.35f), 0.42f * inside),
             "uStyle" to floatArrayOf(skin.ordinal.toFloat()), "uInside" to floatArrayOf(if (town.indoors) 1f else 0f), "uWet" to floatArrayOf(if (sky.rain > 0f) maxOf(town.wet, 0.6f + 0.4f * sky.rain) else town.wet * (0.62f + 0.38f * t) * (1f - 0.8f * sky.cover)), "uPass" to floatArrayOf(0f), "uMirrorY" to floatArrayOf(glass),
             // How thick the air is, how fast it thins out upwards, how far it is looked at, how strongly the sun shows in it.
-            "uMist" to if (town.indoors) floatArrayOf(0.007f, 0f, 16f, 14f) else floatArrayOf((0.0035f + 0.0095f * low + (if (t > 0.6f) 0.004f else 0f)) * (if (town.world == "aschezeit") 1.7f else 1f), 0.11f, 62f, 1.5f),
+            "uMist" to if (town.indoors) floatArrayOf(0.007f, 0f, 16f, 14f) else floatArrayOf((0.0035f + 0.0095f * low + (if (t > 0.6f) 0.004f else 0f)) * (if (town.world == "aschezeit") 1.7f else 1f) * town.haze, 0.11f, 62f, 1.5f),
             "uShade" to grade(0), "uShine" to grade(1), "uMood" to floatArrayOf(if (town.world == "aschezeit") 0.96f else 1.1f, 0.16f, 0.3f, 0.45f + 0.2f * t),
             "uRight" to floatArrayOf(view[0], view[4], view[8], far * aspect), "uUp" to floatArrayOf(view[1], view[5], view[9], far), "uFront" to floatArrayOf(f[0], f[1], f[2], 0f), "uLampPos" to pos, "uLampCol" to col)
         val pieces = buildList {

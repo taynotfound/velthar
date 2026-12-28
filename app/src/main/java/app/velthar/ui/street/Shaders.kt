@@ -214,13 +214,13 @@ vec3 shade(vec3 c, float l) { return c * pow(1.34, l) * (l < 0.0 ? mix(vec3(1.0)
 vec3 around(vec3 r, float rough) { vec3 soft = mix(uBounce, uAmbient, r.y * 0.5 + 0.5) * 1.3; if (uInside > 0.5) return soft; vec3 sharp = r.y > 0.0 ? heaven(r) : mix(uHorizon * 0.5, uBounce, min(1.0, -r.y * 3.0)); return mix(sharp, soft, clamp(rough * 1.25, 0.0, 1.0)); }
 void main() {
   if (uPass > 0.5 && vPos.y < uMirrorY + 0.03) discard;
-  vec3 n = normalize(vNor); vec3 toEye = uEye - vPos; float dist = length(toEye); vec3 v = toEye / dist; int m = int(vMat + 0.5);
+  vec3 n = normalize(vNor); vec3 toEye = uEye - vPos; float dist = length(toEye); vec3 v = toEye / dist; int m = int(vMat + 0.5); bool sand = m == 25; if (sand) m = 2;
   if (dot(n, v) < 0.0 && (m == 9 || m == 16)) n = -n;
   vec3 c = pow(vCol, vec3(2.2)), glow = vec3(0.0), f0 = vec3(0.04); float rough = 0.8, open = 1.0, wall = 0.0, metal = 0.0, mirror = 0.0, through = 0.0; vec3 g = n;
   bool pixel = uStyle > 2.5, anime = uStyle > 1.5 && !pixel;
   if (m == 16) { float a = atan(vUv.x, vUv.y), l = length(vUv); if (l > 0.62 + 0.38 * abs(sin(a * 2.5 + vCol.g * 40.0))) discard; }
   // ---- the surface: which texture, how large, how deep
-  int layer = 0; float size = 2.0, deep = 0.5; vec2 uv = vUv;
+  int layer = 0; float size = 2.0, deep = 0.5; vec2 uv = sand ? vPos.xz : vUv;
   if (m == 1) { layer = 1; uv /= vec2(2.4, 2.72); deep = 1.0; } else if (m == 2) { layer = 2; uv /= 3.0; deep = 0.5; wall = 1.0; } else if (m == 3) { layer = 3; uv /= vec2(3.12, 3.36); deep = 0.95; wall = 1.0; }
   else if (m == 4) { layer = 4; uv /= vec2(1.92, 3.84); deep = 0.6; wall = 1.0; } else if (m == 5) { layer = 5; uv = vPos.xz / 1.7; deep = 0.4; } else if (m == 6) { layer = 6; uv = vPos.xz / 2.75; deep = 1.1; }
   else if (m == 9 || m == 16) { layer = 8; uv = vec2(vLoc.x + vLoc.z * 0.6, vLoc.y + vLoc.z * 0.35) / 2.3; deep = 0.07; } else if (m == 12) { layer = 9; uv = flat2(vLoc, vLon) / (dist > 60.0 ? 40.0 : 2.2); deep = 1.0; } else if (m == 13) { layer = 10; uv /= 2.0; deep = 0.9; }
@@ -247,6 +247,13 @@ void main() {
     else if (m == 9 || m == 16) { float k = noise(metre * 5.0) * 0.6 + noise(metre * 11.0) * 0.4; c *= mix(vec3(0.66, 0.84, 0.86), vec3(1.0), smoothstep(0.38, 0.44, k)); c = mix(c, c * vec3(1.30, 1.20, 0.95), smoothstep(0.58, 0.63, k)); }
     else if (m == 1 || m == 3 || m == 4) { float gap = smoothstep(0.34, 0.2, A.a), some = 0.25 + 0.75 * smoothstep(0.4, 0.6, noise(metre * 1.3 + 4.0)); c *= mix(vec3(1.0), vec3(0.62, 0.55, 0.66), gap * some * smoothstep(40.0, 10.0, dist)); c *= 0.94 + 0.12 * smoothstep(0.45, 0.55, noise(metre * vec2(1.1, 2.3))); }
     else if (m == 2) c *= mix(vec3(0.93, 0.92, 0.98), vec3(1.0), smoothstep(0.38, 0.5, noise(metre * 1.4) * 0.7 + noise(metre * 6.0) * 0.3)); else if (m == 13 || m == 17) c *= 0.86 + 0.28 * smoothstep(0.4, 0.55, A.a); else if (m == 12) c *= mix(vec3(0.78, 0.84, 0.98), vec3(1.0), smoothstep(0.42, 0.5, noise(metre * vec2(0.8, 1.6))));
+  }
+  if (sand && !drawn) { g = n; open = 1.0; rough = 0.92; c = paint * (0.93 + 0.14 * noise(vPos.xz * 38.0)); }   // grains, no cracks
+  if (sand && pixel) { vec2 q = floor(vPos.xz * 16.0) / 16.0; float wave = sin(q.y * 9.0 + q.x * 2.6 + floor(noise(q * 0.3) * 24.0) / 2.4 + noise(q * 1.3) * 1.6), some = step(0.36, noise(q * 0.21 + 5.0)) * smoothstep(30.0, 12.0, dist); c = shade(c, some * (wave > 0.80 ? -0.75 : wave > 0.55 ? 0.35 : 0.0)); }
+  if (sand && !pixel) {                                            // ripples across the wind, closer together where the sand lies flat
+    float bend = noise(vPos.xz * 0.28) * 7.0 + noise(vPos.xz * 1.1) * 1.4, wave = vPos.z * 15.0 + vPos.x * 4.4 + bend * 1.5, near = smoothstep(26.0, 6.0, dist) * smoothstep(0.25, 0.55, noise(vPos.xz * 0.17 + 5.0)); float r = sin(wave);
+    if (drawn) c *= 1.0 - 0.13 * near * smoothstep(0.62, 0.86, r); else { c *= 1.0 + 0.09 * near * r; g = normalize(g + vec3(0.28, 0.0, 0.96) * cos(wave) * -0.42 * near); }
+    c *= mix(vec3(0.84, 0.80, 0.78), vec3(1.06, 1.04, 0.98), smoothstep(0.32, 0.62, noise(vPos.xz * 0.11 + 9.0)));
   }
   if (drawn && m != 12 && m != 14 && m != 15) { if (m == 5) through = 0.12; }
   else if (m == 5) { c *= vec3(0.5, 0.52, 0.5) + 0.5 * big.r; c = mix(c, c * vec3(1.3, 1.08, 0.66), smoothstep(0.5, 0.72, big.g) * 0.45); through = 0.12; }
@@ -320,7 +327,7 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 """
     const val SKY_F = """#version 300 es
 precision highp float;
-in vec3 vDir; uniform float uTime, uStyle; uniform vec4 uSky; out vec4 frag;
+in vec3 vDir; uniform float uTime, uStyle, uGloom; uniform vec4 uSky; out vec4 frag;
 """ + NOISE + SKY_FN + """
 float ring(vec2 p, float per) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 a = vec2(mod(i.x, per), i.y), b = vec2(mod(i.x + 1.0, per), i.y); return mix(mix(hash(a), hash(b), f.x), mix(hash(a + vec2(0, 1)), hash(b + vec2(0, 1)), f.x), f.y); }
 /** Round lumps, 1 in the middle of one; the direction to its middle in yz. */
@@ -336,7 +343,7 @@ vec2 heap(vec3 d) {
 }
 void main() {
   vec3 d = normalize(vDir); vec3 c = heaven(d); float s = dot(d, uSunDir);
-  float open = 1.0 - clamp(max(uSky.y, uSky.z) * 1.6, 0.0, 1.0);
+  float open = 1.0 - clamp(max(max(uSky.y, uSky.z) * 1.6, uGloom * 1.25), 0.0, 1.0);
   if (uNight > 0.3 && d.y > 0.0 && open > 0.0) { vec2 g = d.xz / (d.y + 0.35) * 46.0; vec2 i = floor(g); float h = hash(i); vec2 o = fract(g) - 0.5 - (vec2(hash(i + 3.0), hash(i + 9.0)) - 0.5) * 0.7; c += step(0.93, h) * smoothstep(0.09, 0.0, length(o)) * (0.5 + 0.5 * sin(uTime * 2.0 + h * 90.0)) * smoothstep(0.3, 0.9, uNight) * smoothstep(0.0, 0.25, d.y) * open; }
   if (open <= 0.0) ; else if (uNight < 0.6) c += uSunCol * smoothstep(0.9990, 0.9996, s) * 7.0;
   else { float r = smoothstep(0.9985, 0.9988, s); c = mix(c, vec3(0.9, 0.93, 0.98) * (0.72 + 0.3 * noise(d.xy * 90.0)), r); }

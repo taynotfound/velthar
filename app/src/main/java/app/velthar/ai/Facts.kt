@@ -29,7 +29,14 @@ object Facts {
         "called|mother|father|mom|mum|dad|parents|sister|brother|siblings|grand(?:mother|father|ma|pa)|daughter|son|child(?:ren)?|wife|husband|girlfriend|boyfriend|married|engaged|dog|cat|birthday|born|years old|ill(?:ness)?|sick|afraid|fear|died|dead|lives in|works|job|studies)(?!\\p{L})")
     fun lasting(fact: String) = CORE.containsMatchIn(fact)
     /** For the character's sheet: the latest, and of the older ones those that last. In the order they were told. */
-    fun shown(all: List<String>): List<String> { if (all.size <= SHOWN) return all; val old = all.dropLast(SHOWN - LASTING); val keep = old.filter(::lasting).takeLast(LASTING); return keep + all.takeLast(SHOWN - keep.size).filter { it !in keep } }
+    fun shown(all: List<String>, most: Int = SHOWN, last: Int = LASTING): List<String> { if (all.size <= most) return all; val old = all.dropLast(most - last); val keep = old.filter(::lasting).takeLast(last); return keep + all.takeLast(most - keep.size).filter { it !in keep } }
+
+    // ---- what stays between the two of you
+    private val PRIVATE = Regex("(?i)(?<!\\p{L})(\\p{L}*(?:angst|ängste|panik|streit|schulden|krankheit|kummer)|ängstlich\\p{L}*|fürchtet|krank\\p{L}*|allerg\\p{L}*|diabet\\p{L}*|asthma|depress\\p{L}*|diagnos\\p{L}*|therap\\p{L}*|psych\\p{L}*|medikament\\p{L}*|schwanger\\p{L}*|operation|geheim\\p{L}*|heimlich|niemand\\p{L}*|verliebt|getrennt|trennung|geschieden|scheidung|ex-?(?:freund|frau|mann|partner)\\p{L}*|einsam\\p{L}*|allein|weint\\p{L}*|geweint|traurig|sorgen?|sorgt sich|belastet|überfordert|geld|gehalt|pleite|gekündigt|arbeitslos|gestorben|verstorben|tot|tod|beerdigung|trauert|alkohol|süchtig|trinkt zu viel|schämt|gemobbt|mobbing|" +
+        "afraid|scared|fears?|anxi\\p{L}*|panic|ill(?:ness)?|sick\\p{L}*|diseases?|doctor|therap(?:y|ist)|medication|pregnant|surgery|secret\\p{L}*|nobody|in love|broke up|break-?up|divorc\\p{L}*|ex-?(?:boyfriend|girlfriend|wife|husband|partner)|lonely|alone|cr(?:ies|ied|ying)|sad|worr\\p{L}*|money|debts?|salary|fired|unemployed|died|dead|death|funeral|griev\\p{L}*|alcohol|addict\\p{L}*|ashamed|bullied|argument|fights?)(?!\\p{L})")
+    /** Fears, health, love, quarrels, money, grief: told to one friend, not to the town. Those are never passed on. */
+    fun private(fact: String) = PRIVATE.containsMatchIn(fact)
+    fun tellable(facts: List<String>) = facts.filterNot(::private)
     /** One or more new ones; what has to go when there are too many is small talk first. */
     fun add(all: List<String>, new: List<String>): List<String> { val out = (all + new).toMutableList(); while (out.size > MOST) { val i = out.subList(0, MOST / 2).indexOfFirst { !lasting(it) }; out.removeAt(i.coerceAtLeast(0)) }; return out }
 

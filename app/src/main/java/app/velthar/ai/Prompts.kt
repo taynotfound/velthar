@@ -411,7 +411,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             val cast = Templates.storyOf(s)?.companions?.contains(c.fromTemplate) == true
             appendLine("- STIMMUNG ZU DIESER QUEST: " + Willingness.forNarrator(Willingness.of(c, tags, cast)))
         }
-        if (c.playerFacts.isNotEmpty()) appendLine("- Weiß über den Spieler: " + c.playerFacts.takeLast(8).joinToString(" | "))
+        if (c.playerFacts.isNotEmpty()) appendLine("- Weiß über den Spieler: " + Facts.shown(c.playerFacts, 10, 4).joinToString(" | "))
         profile.chats.firstOrNull { it.characterId == c.id }?.summary?.takeIf { it.isNotBlank() }?.let { appendLine("- Früher privat besprochen: " + it.take(300)) }
         append(app.velthar.game.Promises.forTale(c, profile))
     }
@@ -449,14 +449,14 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
 
     /**
      * What the *other* companions know about the player – of course they talk about you. Facts a companion did not
-     * learn itself reach it as gossip, so the world feels connected instead of every chat being its own silo.
+     * learn itself reach it as gossip (never what was told in confidence, see [Facts.private]), so the world feels connected instead of every chat being its own silo.
      */
     fun gossipBlock(c: Character, profile: Profile): String {
         val mine = c.playerFacts.map { it.lowercase() }.toSet()
         val heard = profile.characters
             .filter { it.id != c.id && !it.isPlayer && !it.dead && it.playerFacts.isNotEmpty() }
             .sortedByDescending { it.affection }
-            .flatMap { other -> other.playerFacts.takeLast(4).map { other.name.callName() to it.trim() } }
+            .flatMap { other -> Facts.tellable(other.playerFacts).takeLast(4).map { other.name.callName() to it.trim() } }
             .filter { (_, f) -> f.isNotEmpty() && f.lowercase() !in mine }
             .distinctBy { (_, f) -> f.lowercase() }
             .take(4)
@@ -573,7 +573,7 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
             cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }
             temperament(c.traits).forEach { appendLine("  $it") }
             appendLine("  Bindung zum Spieler: ${relationshipStage(c.affection, profile.filters.romance)}")
-            if (c.playerFacts.isNotEmpty()) appendLine("  Weiß über den Spieler (unter vier Augen erfahren): " + c.playerFacts.takeLast(5).joinToString(" | "))
+            if (c.playerFacts.isNotEmpty()) appendLine("  Weiß über den Spieler (unter vier Augen erfahren): " + Facts.shown(c.playerFacts, 8, 4).joinToString(" | "))
         }
     }
 

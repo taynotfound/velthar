@@ -41,7 +41,7 @@ object Gazette {
                 out += Item("🗺️", c.name.callName() + (e.place.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), e.text)
             }
         // What friends passed on about the player – the town talks about you too.
-        pairs.flatMap { (a, b) -> listOfNotNull(b.heard.lastOrNull()?.let { n(b.id) to (n(a.id) to it) }) }.firstOrNull()?.let { (teller, p) ->
+        pairs.flatMap { (a, b) -> listOfNotNull(app.velthar.ai.Facts.tellable(b.heard).lastOrNull()?.let { n(b.id) to (n(a.id) to it) }) }.firstOrNull()?.let { (teller, p) ->
             out += Item("🗞️", tr("Man spricht über dich", "People are talking about you"),
                 tr("$teller hat ${p.first} erzählt: ${p.second}", "$teller told ${p.first}: ${p.second}"))
         }

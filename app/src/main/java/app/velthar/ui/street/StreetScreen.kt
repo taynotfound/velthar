@@ -92,16 +92,18 @@ internal fun StreetScreen(
 /** Can this phone draw the world from within? */
 internal fun near3d(ctx: Context) = streetStandIn != null || (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion >= 0x30000
 
+private fun airOf(town: Ground, sky: Climate?, world: String) = if (town is RingTown) RingTown.weather(sky, java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.TUESDAY) else sky ?: Climate.of(world, System.currentTimeMillis())
+
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
 internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, playing: Boolean = false, place: String = "Velthar", hour: Float? = null, sky: Climate? = null, at: Offset? = null, call: (() -> Unit)? = null, spin: (() -> Float)? = null, film: app.velthar.ui.Reel? = null) {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things, feast) {
         val was = value
-        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else if (world == "winzig") TinyTown(room == Room.GARDEN, seed, tr("Weiter", "Onwards")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards"), feast); Street(r).also { s -> s.climate = sky ?: Climate.of(world, System.currentTimeMillis())
-            val o = at ?: (r as? RoomTown)?.start ?: (r as? TinyTown)?.start ?: (r as PlaceTown).start; s.begin = o; if (call != null) s.callAt(o, spin != null) else if (was == null) s.enter(o, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
+        value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else if (world == "winzig") TinyTown(room == Room.GARDEN, seed, tr("Weiter", "Onwards")) else if (world == "sternfahrt" && room == Room.GARDEN) RingTown(seed, tr("Weiter", "Onwards")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards"), feast); Street(r).also { s -> s.climate = airOf(r, sky, world)
+            val o = at ?: (r as? RoomTown)?.start ?: (r as? TinyTown)?.start ?: (r as? RingTown)?.start ?: (r as PlaceTown).start; s.begin = o; if (call != null) s.callAt(o, spin != null) else if (was == null) s.enter(o, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
-    LaunchedEffect(street, sky?.rain, sky?.flakes) { if (sky != null) street?.climate = sky }
+    LaunchedEffect(street, sky?.rain, sky?.flakes) { val s = street; if (sky != null && s != null) s.climate = airOf(s.town, sky, world) }
     ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, playing = playing, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure, call = call, spin = spin, world = world, film = film)
 }
 

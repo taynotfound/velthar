@@ -28,7 +28,7 @@ object Overheard {
         append("■ ${c.name}")
         c.tagline.takeIf { it.isNotBlank() }?.let { append(" – $it") }
         Prompts.temperament(c.traits).take(2).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { append(" (${it.joinToString(", ")})") }
-        val knows = (c.playerFacts.takeLast(3) + bond.heard.takeLast(1)).distinct()
+        val knows = (Facts.tellable(c.playerFacts).takeLast(3) + Facts.tellable(bond.heard).takeLast(1)).distinct()
         if (knows.isNotEmpty()) append("\n  weiß über den Spieler: " + knows.joinToString(" | "))
         c.lifeLog.lastOrNull()?.let { append("\n  zuletzt erlebt: ${it.text}") }
     }

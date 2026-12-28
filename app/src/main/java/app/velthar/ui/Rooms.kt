@@ -113,7 +113,7 @@ private val TIMBER = Color(0xFF5E4130)
 private val OAK = Color(0xFF9A6E48)
 private val PLANKS = Color(0xFFB08458)
 private val FLAGSTONE = Color(0xFF9C968A)
-private val LINEN = Color(0xFFF1E9D8)
+internal val LINEN = Color(0xFFF1E9D8)
 private val IRON = Color(0xFF4A4A50)
 private val GOLD = Color(0xFFD9B45A)
 private val FIRE = Color(0xFFF08A2E)
@@ -1120,7 +1120,7 @@ private fun grounded(land: Land, weather: Weather) = if (weather != Weather.SNOW
 /** The same picture without people and standing still: for covers. */
 @Composable
 fun ScenePainting(v: View, modifier: Modifier = Modifier) = Canvas(modifier.clipToBounds()) { paintView(v) }
-internal fun DrawScope.paintView(v: View) = Scene(this, v.night, 1.3f, v.seed, grounded(landOf(v.world), v.weather), v.weather == Weather.SNOW).run { paint(v.room); fall(v.weather); finish() }
+internal fun DrawScope.paintView(v: View) = Scene(this, v.night, 1.3f, v.seed, grounded(landOf(v.world), v.weather), v.weather == Weather.SNOW).run { if (!elsewhere(v.room, v.world)) paint(v.room); fall(v.weather); finish() }
 
 /**
  * The inside of a place with whoever is there. [seed] makes two rooms of the same kind differ
@@ -1155,7 +1155,7 @@ fun RoomScene(
         fun go(to: Offset, then: () -> Unit = {}) { scope.launch { val far = (to - at.value).getDistance(); at.animateTo(to, tween((far * 1500).toInt().coerceIn(150, 1300), easing = LinearEasing)); then() } }
         if (me != null) LaunchedEffect(Unit) { at.animateTo(Offset(0.12f, 0.965f), tween(600)) }
         Canvas(Modifier.fillMaxSize().then(if (me == null) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { p -> go(Offset((p.x / size.width).coerceIn(0.06f, 0.94f), (p.y / size.height).coerceIn(0.8f, 0.98f))) } })) {
-            Scene(this, t, clock.floatValue, seed, ground, weather == Weather.SNOW).run { paint(room); fall(weather); finish() }
+            Scene(this, t, clock.floatValue, seed, ground, weather == Weather.SNOW).run { if (!elsewhere(room, world)) paint(room); fall(weather); finish() }
         }
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp, start = if (me == null) 0.dp else 50.dp).zIndex(1f), horizontalArrangement = Arrangement.spacedBy(head * 0.22f), verticalAlignment = Alignment.Bottom) {
             shown.forEach { f ->

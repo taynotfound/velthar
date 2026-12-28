@@ -365,7 +365,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                                     Column(Modifier.weight(1f)) {
                                         Text(shortName(o), style = MaterialTheme.typography.titleSmall)
                                         Text(app.velthar.game.Bonds.line(b), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        if (b.heard.isNotEmpty()) Text(tr("weiß von ${shortName(o)}: ", "heard from ${shortName(o)}: ") + b.heard.last(),
+                                        val told = app.velthar.ai.Facts.tellable(b.heard); if (told.isNotEmpty()) Text(tr("weiß von ${shortName(o)}: ", "heard from ${shortName(o)}: ") + told.last(),
                                             style = MaterialTheme.typography.labelSmall, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                                     }
                                 }

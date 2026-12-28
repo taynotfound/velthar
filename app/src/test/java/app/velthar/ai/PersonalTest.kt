@@ -27,13 +27,13 @@ class PersonalTest {
     }
 
     @Test fun companionsHearAboutYouFromEachOther() {
-        val juna = c("1", "Juna", listOf("hat eine Katze namens Bohne"))
+        val juna = c("1", "Juna", listOf("hat eine Katze namens Bohne", "hat Prüfungsangst"))
         val kael = c("2", "Kael")
         val gone = c("3", "Ivar", listOf("sollte niemand wissen"), dead = true)
         val profile = Profile(name = "Tay", characters = listOf(juna, kael, gone))
         val heard = Prompts.gossipBlock(kael, profile)
         assertTrue(heard.contains("Bohne"))
-        assertTrue(heard.contains("Juna"))
+        assertTrue(heard.contains("Juna")); assertFalse("told in confidence", heard.contains("angst"))
         assertFalse(heard.contains("sollte niemand wissen"))
         assertEquals("", Prompts.gossipBlock(juna, profile))   // what you know yourself is not gossip
     }

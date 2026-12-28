@@ -2019,6 +2019,15 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** The player told something about themselves and the reply forgot to note it: a helper does, in the background. */
+    /** What you tell at the fire, everybody who sits there has heard. One helper call for the whole round. */
+    private fun noteFactAtFire(groupId: String, ids: List<String>, said: String) { if (ids.isEmpty() || !Prompts.tellsOfThemselves(said) || said.startsWith("(")) return
+        val who = playerName?.callName() ?: tr("Der Spieler", "The player"); val known = ids.mapNotNull { character(it)?.playerFacts }; val all = known.reduceOrNull { a, b -> a.filter { it in b } }.orEmpty()
+        viewModelScope.launch {
+            val fact = attempt { val (sys, ask) = app.velthar.ai.Facts.ask(said, who, all); app.velthar.ai.Facts.read(stripReasoning(router(Role.UTILITY).complete(sys, ask, "low", 90)), said, who, all) } ?: return@launch
+            if (group(groupId)?.messages.orEmpty().none { it.role == "user" && it.text == said }) return@launch
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id in ids && app.velthar.ai.Facts.isNew(fact, it.playerFacts)) it.copy(playerFacts = app.velthar.ai.Facts.add(it.playerFacts, listOf(thinks(it, fact)!!))) else it }) }
+        } }
+
     private fun noteFact(charId: String, said: String) { if (!Prompts.tellsOfThemselves(said) || said.startsWith("(")) return
         val who = playerName?.callName() ?: tr("Der Spieler", "The player"); val known = character(charId)?.playerFacts ?: return
         viewModelScope.launch {
@@ -2190,6 +2199,7 @@ ${Prompts.contentRules(profile.filters)}
                 saveGroup(cur.copy(messages = all))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.callName()}: ${it.text}") }
                 if (data.settings.autoRead && !handsFree) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
+                if (!listening && !isSafety(text)) noteFactAtFire(groupId, members.filter { it.kindOf != Kind.PET }.map { it.id }, text)
                 sfx(Sfx.RECEIVE)
                 summarizeIfNeeded(all, cur.summary, cur.summarizedCount, { group(groupId)?.messages.orEmpty() }) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
                 updateProfile { p ->

@@ -14,4 +14,6 @@ class FactsTest {
         assertEquals("few of them: all", small.take(20), Facts.shown(small.take(20)))
         var k = all; for (i in 1..200) k = Facts.add(k, listOf("Tay hat Buch $i gelesen.")); assertEquals(Facts.MOST, k.size); assertTrue("Tays Schwester heißt Mira." in k); assertEquals("Tay hat Buch 200 gelesen.", k.last()) }
     @Test fun secretsInBothLanguages() { assertTrue(app.velthar.game.Bonds.secret("Geheimnis enthüllt: Der Turm")); assertTrue(app.velthar.game.Bonds.secret("Secret revealed")); assertFalse(app.velthar.game.Bonds.secret("Erster Streit")) }
+    @Test fun whatIsToldInConfidence() { for (f in listOf("Tay hat Angst vor Schiffen.", "Tay ist krank.", "Tay ist in Mira verliebt.", "Tays Oma ist gestorben.", "Tay hat Schulden.", "Tay hat Flugangst.", "Tay is afraid of the dark.")) assertTrue(f, Facts.private(f))
+        for (f in listOf("Tays Katze heißt Mochi.", "Tay mag Regen.", "Tay versorgt drei Hühner.", "Tay studiert Physik.", "Tay liebt Pizza.", "Tay sucht ein altes Buch.", "Tay loves sadirac pots.")) assertFalse(f, Facts.private(f)) }
 }

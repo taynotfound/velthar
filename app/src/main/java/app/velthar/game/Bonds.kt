@@ -52,7 +52,7 @@ object Bonds {
         fun gossip(from: Character, to: Character, bond: Bond): List<String> {
             if (score < 25) return bond.heard
             val known = to.playerFacts + to.bonds.flatMap { it.heard }
-            val news = from.playerFacts.lastOrNull { f -> known.none { it.equals(f, true) } } ?: return bond.heard
+            val news = app.velthar.ai.Facts.tellable(from.playerFacts).lastOrNull { f -> known.none { it.equals(f, true) } } ?: return bond.heard
             return (bond.heard + news).takeLast(MAX_HEARD)
         }
         fun since(old: Long, was: Boolean, now: Boolean) = if (!now) 0L else if (was) old else time
@@ -69,7 +69,7 @@ object Bonds {
         return buildString {
             append("- Beziehungen zu anderen Begleitern (ihr lebt in derselben Welt und trefft euch auch ohne den Spieler; darauf darfst du dich beziehen): ")
             append(bs.joinToString("; ") { "${it.name.callName()}: ${label(it.score)} (${it.met}× getroffen${if (it.place.isNotBlank()) ", zuletzt ${it.place}" else ""})" })
-            val heard = bs.flatMap { b -> b.heard.map { "von ${b.name.callName()}: $it" } }
+            val heard = bs.flatMap { b -> app.velthar.ai.Facts.tellable(b.heard).map { "von ${b.name.callName()}: $it" } }
             if (heard.isNotEmpty()) append("\n- Über den Spieler gehört (nicht von ihm selbst – darfst du verraten, woher du es weißt): " + heard.joinToString(" | "))
         }
     }

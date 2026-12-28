@@ -9,13 +9,13 @@ class BondsTest {
         Character(id = id, name = "$id Nachname", traits = mapOf("liebevoll" to warm, "fuersorge" to warm), playerFacts = facts)
 
     @Test fun warmAlikesBecomeFriendsAndGossip() {
-        var a = c("juna", 8, listOf("hat Angst vor Schiffen")); var b = c("brann", 7)
+        var a = c("juna", 8, listOf("hat Angst vor Schiffen", "mag Schiffe aus Papier", "ist verliebt")); var b = c("brann", 7)
         repeat(12) { i -> val (x, y) = Bonds.meet(a, b, "🍺 Taverne", i * 1000L); a = x; b = y }
         val ba = b.bonds.single()
         assertTrue("${ba.score}", ba.score >= 25)
         assertEquals(ba.score, a.bonds.single().score)                     // both sides agree
-        assertEquals(listOf("hat Angst vor Schiffen"), ba.heard)          // told once, not twelve times
-        assertTrue(Bonds.note(b), Bonds.note(b).contains("von juna: hat Angst vor Schiffen"))
+        assertEquals(listOf("mag Schiffe aus Papier"), ba.heard)          // told once, not twelve times – and nothing told in confidence
+        assertTrue(Bonds.note(b), Bonds.note(b).contains("von juna: mag Schiffe aus Papier"))
     }
 
     @Test fun coldOppositesDriftApartAndKeepSecrets() {

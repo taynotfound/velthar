@@ -296,6 +296,35 @@ class LiveAiTest {
 
     private suspend fun lastPage(s: Story, world: World, comps: List<Character>, times: Int) { val e = app.velthar.game.Endings
         repeat(times) { val raw = ask(e.prompt(s, world, comps), listOf(ChatMessage("user", e.asked(s))), null, 1400); val told = e.read(raw); check("an ending", told != null, if (told == null) raw else ""); report.appendLine("## Ende\n\n$told\n") } }
+    /** The big job: do they argue over the plan, and does the narrator keep to stage, alarm and looks back? */
+    @Test fun bigJob() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val e = app.velthar.game.Coups; val ch = app.velthar.game.Checks
+        val crew = listOf("ysolde", "brann", "mirelle").map { Templates.companion(it)!!.toCharacter() }; val profile = Profile(name = "Tay", characters = crew, onboarded = true); var c = Coup(System.getenv("VELTHAR_COUP") ?: "zoll", crew.map { it.id }, e.cast(crew)); val dice = kotlin.random.Random(5); report.appendLine("# Coup ${e.target(c)!!.title}\n${c.roles}\n")
+        for (say in listOf(e.opening(c), "Und der Hund? Mit dem legt sich keiner an, oder?", "Gut. Und wenn wir auffliegen: Was ist unser Zeichen?")) { c = c.copy(talk = c.talk + TalkLine(e.ME, say)); val raw = ask(e.system(c, crew, "Tay", { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), e.talk(c, crew), null, 1000)
+            val l = GroupParser.parse(raw.substringBefore("<plan>"), crew.map { it.name }, crew.first().name).lines.mapNotNull { x -> crew.firstOrNull { it.name == x.speaker }?.let { TalkLine(it.id, x.text) } }; val n = e.note(raw, c.notes); report.appendLine("### 🧑 $say\n\n" + l.joinToString("\n\n") { x -> "**${crew.first { it.id == x.who }.name}:** ${x.text}" } + "\n\nZETTEL: $n\n")
+            check("somebody answers", l.size in 1..4, raw.take(300)); check("short", l.all { it.text.split(' ').size <= 50 }); c = c.copy(talk = c.talk + l, notes = c.notes + listOfNotNull(n)) }
+        check("something was agreed", c.notes.isNotEmpty())
+        var s = e.story(c, crew, "Tay", emptyList()); val t = e.target(c)!!; val world = Prompts.BUILTIN_WORLDS.first { it.id == t.world }; var i = 0; var checks = 0
+        while (i < 13 && !e.may(s)) { val back = if (i == 3) e.left(s).firstOrNull() else null; val (k, text) = if (i == 0) null to "(Starte die erste Szene.)" else if (back != null) null to e.BACK + back else ch.split(s.options.getOrNull(dice.nextInt(s.options.size.coerceAtLeast(1))) ?: "Ich sehe mich um.")
+            val roll = k?.let { x -> checks++; val d = e.duty(s, crew)?.takeIf { it.first.equals(x.skill, true) }?.second; ch.roll(with(app.velthar.game.Helpers) { x.with(d) }, profile.skills, dice) }; val h = s.messages + ChatMessage("user", text, roll = roll)
+            val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + roll?.let { ch.told(it) + ch.turn(h, it) }.orEmpty() + e.told(s, h, crew, "Tay") + Prompts.STORY_REMINDER + app.velthar.game.Journey.pace(s) + ch.REMIND)
+            val p = OutputParser.parse(ask(Prompts.narratorSystem(s, world, profile, crew, null, null, dice = true), h.map { it.told() }, dyn, 1500), s.state); s = s.copy(messages = h + ChatMessage("assistant", p.text), state = (p.state ?: s.state).let { it.copy(act = app.velthar.game.Journey.act(s, it.act)) }, options = p.options); val at = e.stand(s)
+            report.appendLine("### $i ▶ $text ${roll?.let { "🎲 ${it.skill} ${ch.end(it)} ${it.helper}" }.orEmpty()}\n\n${p.text}\n\n" + p.options.joinToString("\n") { "- $it" } + "\n\n`${at.stage + 1}/5 Alarm ${at.alarm} got=${at.got} done=${at.done} · ${s.state.location} · Akt ${s.state.act}`\n")
+            check("tells something", p.text.length > 100); check("three moves", p.options.size == 3, "${p.options.size}"); check("where the plan says", s.state.location == t.stages[at.stage].place, "${s.state.location} / ${t.stages[at.stage].place}"); if (!at.done) check("dice are asked for", p.options.count { ch.split(it).first != null } >= 2, p.options.joinToString()); check("no dice talk", !Regex("würfel|Etappe|Alarmstufe", RegexOption.IGNORE_CASE).containsMatchIn(p.text), p.text.take(200)); i++ }
+        check("they get to the end", e.may(s), "$i"); lastPage(s, world, crew, 1); report.appendLine("${e.haul(s)} ${e.headline(s.copy(ending = Ending("x")))}"); finish("coup")
+    }
+
+    /** One question for everybody, and an adventure told by the player. */
+    @Test fun othersTurn() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val folk = listOf("ysolde", "brann", "mirelle", "kaelen", "dagny").map { Templates.companion(it)!!.toCharacter() }; val profile = Profile(name = "Tay", characters = folk); val rules = Prompts.contentRules(profile.filters); val sheet = { c: Character -> Prompts.compactSheet(c, profile) }
+        for (q in listOf("Wann ist Lügen in Ordnung?", "Was denkst du wirklich über mich?")) { val raw = ask(app.velthar.game.AskAll.system(folk, "Tay", sheet, rules, Prompts.LANG, Prompts.LANG_STYLE), listOf(ChatMessage("user", q)), null, 1200); val l = GroupParser.parse(raw, folk.map { it.name }, folk.first().name).lines
+            report.appendLine("# $q\n\n" + l.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" } + "\n"); check("everybody answers once", l.map { it.speaker }.distinct().size == folk.size && l.size == folk.size, "${l.size}") }
+        val e = app.velthar.game.Telling; val c = folk[1]; var t = ToldTale(who = c.id, name = "Brann", title = "Die Tür im Keller")
+        for (say in listOf(e.BEGINNINGS[0].first.second, "Das Summen hört auf. Eine Kinderstimme sagt: „Du hast vergessen zu klopfen.“", "Die Tür geht auf. Dahinter ist dein eigenes Zimmer, nur ist alles spiegelverkehrt.", "Im Bett liegt jemand, der genauso aussieht wie du, und schnarcht.")) { t = t.copy(lines = t.lines + ChatMessage("user", say)); val raw = ask(e.system(c, sheet(c), "Tay", rules), e.talk(t), null, 900); val m = e.read(raw, c, kotlin.random.Random(3))
+            report.appendLine("### 🖋️ $say\n\n${m?.text}\n\n🎲 ${m?.roll}\n\n${m?.ideas?.joinToString("\n") { "- $it" }}\n"); check("a move", m != null, raw); check("ideas", m?.ideas?.size == 3, raw.takeLast(200)); t = t.copy(lines = t.lines + ChatMessage("assistant", m?.text ?: "…", roll = m?.roll)) }
+        val raw = ask(e.endSystem(c, sheet(c), "Tay", rules), e.talk(t.copy(lines = t.lines + ChatMessage("user", "Und hier endet die Geschichte."))), null, 900); report.appendLine("## Ende\n\n${e.read(raw.substringBefore("<memory>"), c)?.text}\n\n${e.memory(raw, t)}"); check("a memory", "<memory>" in raw); finish("others")
+    }
+
     /** The last page of the long tale again and again: can it always be read? */
     @Test fun lastPages() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val f = File(out, "long.json"); assumeTrue(f.exists())

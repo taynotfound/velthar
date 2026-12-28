@@ -22,6 +22,17 @@ object Facts {
     /** False when the same thing is already noted in nearly the same words. */
     fun isNew(fact: String, known: List<String>): Boolean { val a = words(fact); return known.none { k -> val b = words(k); k.equals(fact, true) || (a.size >= 3 && b.containsAll(a) && clue(k) == clue(fact)) } }
 
+    // ---- what stays when there is much of it
+    const val MOST = 120; private const val SHOWN = 25; private const val LASTING = 10
+    /** People, animals, birthdays, health, home and work: what a friend never forgets, however long ago it was said. */
+    private val CORE = Regex("(?i)(?<!\\p{L})(heißt|genannt|name|(?:groß|stief)?(?:mutter|vater|eltern|schwester|bruder)|geschwister|mama|papa|oma|opa|tochter|sohn|kind(?:er)?|baby|frau|mann|freundin|freund|partner(?:in)?|verheiratet|verlobt|hund|hündin|kater|katze|geburtstag|geboren|jahre alt|allerg\\p{L}*|krank\\p{L}*|diabet\\p{L}*|asthma|depress\\p{L}*|angst|verstorben|gestorben|tot|vegan\\p{L}*|vegetari\\p{L}*|wohnt|lebt in|arbeitet|beruf|studiert|" +
+        "called|mother|father|mom|mum|dad|parents|sister|brother|siblings|grand(?:mother|father|ma|pa)|daughter|son|child(?:ren)?|wife|husband|girlfriend|boyfriend|married|engaged|dog|cat|birthday|born|years old|ill(?:ness)?|sick|afraid|fear|died|dead|lives in|works|job|studies)(?!\\p{L})")
+    fun lasting(fact: String) = CORE.containsMatchIn(fact)
+    /** For the character's sheet: the latest, and of the older ones those that last. In the order they were told. */
+    fun shown(all: List<String>): List<String> { if (all.size <= SHOWN) return all; val old = all.dropLast(SHOWN - LASTING); val keep = old.filter(::lasting).takeLast(LASTING); return keep + all.takeLast(SHOWN - keep.size).filter { it !in keep } }
+    /** One or more new ones; what has to go when there are too many is small talk first. */
+    fun add(all: List<String>, new: List<String>): List<String> { val out = (all + new).toMutableList(); while (out.size > MOST) { val i = out.subList(0, MOST / 2).indexOfFirst { !lasting(it) }; out.removeAt(i.coerceAtLeast(0)) }; return out }
+
     // "mag" and "mag nicht" are not the same; numbers count too.
     private fun clue(s: String) = Regex("(?i)(?<!\\p{L})(nicht|nie|kein\\p{L}*|mehr|not|never|no|\\p{L}+n't)(?!\\p{L})|\\d+").findAll(s).map { it.value.lowercase() }.toSet()
     private fun words(s: String) = Regex("\\p{L}{3,}").findAll(s.lowercase()).map { it.value }.filterNot { it in SMALL }.toSet()

@@ -99,7 +99,7 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     c.milestones.forEach { m ->
-                        val secret = m.startsWith("Geheimnis", true) || m.startsWith("Secret", true)
+                        val secret = app.velthar.game.Bonds.secret(m)
                         Surface(shape = RoundedCornerShape(50), color = if (secret) cs.tertiaryContainer else cs.secondaryContainer) {
                             Text((if (secret) "🔓 " else "✦ ") + m, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
                         }
@@ -140,7 +140,7 @@ fun MilestoneBanner(text: String) {
     LaunchedEffect(Unit) { pop.animateTo(1f, spring) }
     val t = rememberInfiniteTransition(label = "ms")
     val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(9_000, easing = LinearEasing)), label = "spin")
-    val secret = text.startsWith("Geheimnis", true) || text.startsWith("Secret", true)
+    val secret = app.velthar.game.Bonds.secret(text)
     Surface(
         Modifier.padding(top = 8.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
         shape = RoundedCornerShape(22.dp),

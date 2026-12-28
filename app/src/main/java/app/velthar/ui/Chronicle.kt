@@ -39,7 +39,7 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
         chat.messages.count { it.role == "user" }.let { n -> Entry("💬", if (n == 1) tr("1 Nachricht von dir", "1 message from you") else tr("$n Nachrichten von dir", "$n messages from you")) },
     )
     if (c.milestones.isNotEmpty()) sections += tr("Meilensteine", "Milestones") to c.milestones.map { m ->
-        val secret = m.startsWith("Geheimnis", true) || m.startsWith("Secret", true)
+        val secret = app.velthar.game.Bonds.secret(m)
         Entry(if (secret) "🔓" else "✦", m, accent = secret)
     }
     val fromThem = p.itemNotes.filter { (_, note) -> note.contains(first, true) }.filterKeys { it in p.bag }

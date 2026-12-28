@@ -1880,6 +1880,7 @@ ${Prompts.contentRules(profile.filters)}
     private fun companionMemories(c: Character): List<app.velthar.ai.Recall.Doc> {
         val first = c.name.callName()
         return c.memories.dropLast(8).map { app.velthar.ai.Recall.Doc("$first erinnert sich: $it", 0L) } +   // the last 8 are in the sheet already
+            (c.playerFacts - app.velthar.ai.Facts.shown(c.playerFacts).toSet()).map { app.velthar.ai.Recall.Doc("$first weiß über den Spieler: $it", 0L) } +   // no longer in the sheet, but not forgotten
             c.lifeLog.map { app.velthar.ai.Recall.Doc("$first (${it.place}): ${it.text}", it.time) }
     }
 
@@ -1961,7 +1962,7 @@ ${Prompts.contentRules(profile.filters)}
                 val first = c.name.callName()
                 val myNotes = meGained.associateWith { tr("von $first · $day", "from $first · $day") }
                 val theirNotes = gained.associateWith { g -> if (meLost.any { Items.same(it, g) }) tr("von dir · $day", "from you · $day") else tr("gefunden · $day", "found · $day") }
-                val secret = milestone != null && milestone.startsWith("Geheimnis", true)
+                val secret = milestone != null && app.velthar.game.Bonds.secret(milestone)
                 if (secret && data.settings.notifyCompanions)
                     Notify.show(getApplication(), Notify.CH_REPLY, 4500 + (charId.hashCode() and 0xfff), "🔓 ${c.name}", milestone!!, charId, null)
                 saveChat(chatFor(charId).copy(messages = all, ideas = parsed.ideas))
@@ -1991,7 +1992,7 @@ ${Prompts.contentRules(profile.filters)}
                                 shared = if (nudge != null || !ahead || taught != null) it.shared else app.velthar.game.Both.kept(it.shared, history.lastOrNull { m -> m.role != "image" }, parsed.text),
                                 outfit = parsed.outfit ?: it.outfit,
                                 scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
-                                playerFacts = (it.playerFacts + parsed.facts.map { app.velthar.ai.Unguessed.fact(thinks(c, it)!!, playerName?.callName(), profile.prefs.gender) }.filter { f -> app.velthar.ai.Facts.isNew(f, it.playerFacts) }).takeLast(40),
+                                playerFacts = app.velthar.ai.Facts.add(it.playerFacts, parsed.facts.map { app.velthar.ai.Unguessed.fact(thinks(c, it)!!, playerName?.callName(), profile.prefs.gender) }.filter { f -> app.velthar.ai.Facts.isNew(f, it.playerFacts) }),
                             ) else it
                         },
                     )
@@ -2024,7 +2025,7 @@ ${Prompts.contentRules(profile.filters)}
             val fact = attempt { val (sys, ask) = app.velthar.ai.Facts.ask(said, who, known); app.velthar.ai.Facts.read(stripReasoning(router(Role.UTILITY).complete(sys, ask, "low", 90)), said, who, known) } ?: return@launch
             // Forgotten or started over in the meantime? Then there is nobody left who heard it.
             if (chatFor(charId).messages.none { it.role == "user" && it.text == said }) return@launch
-            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId && app.velthar.ai.Facts.isNew(fact, it.playerFacts)) it.copy(playerFacts = (it.playerFacts + thinks(it, fact)!!).takeLast(40)) else it }) }
+            updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId && app.velthar.ai.Facts.isNew(fact, it.playerFacts)) it.copy(playerFacts = app.velthar.ai.Facts.add(it.playerFacts, listOf(thinks(it, fact)!!))) else it }) }
         } }
 
     fun forgetPlan(charId: String, plan: Plan) { sfx(Sfx.PAGE); updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(plans = c.plans - plan) else c }) } }

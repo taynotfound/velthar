@@ -542,6 +542,8 @@ fun renderEmphasis(s: String, action: androidx.compose.ui.graphics.Color = andro
         append(part)
         if (i % 2 == 1) pop()
     }
+    // Sung lines stand apart: in Liedmark even a whisper can turn into one.
+    if ('♪' in s) Regex("(?m)^.*♪.*$").findAll(toAnnotatedString().text).forEach { addStyle(androidx.compose.ui.text.SpanStyle(fontStyle = FontStyle.Italic, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), it.range.first, it.range.last + 1) }
 }
 
 /** An empty chat is a blank page: the character's card and a first line to break the ice. */

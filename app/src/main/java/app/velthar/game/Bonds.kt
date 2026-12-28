@@ -19,6 +19,8 @@ import kotlin.math.roundToInt
  */
 object Bonds {
     const val MAX_HEARD = 4
+    /** Is this milestone a secret they gave away? In both languages. */
+    fun secret(milestone: String) = milestone.trimStart().let { it.startsWith("Geheimnis", true) || it.startsWith("Secret", true) }
 
     private fun warmth(c: Character) = ((c.traits["liebevoll"] ?: 0) + (c.traits["fuersorge"] ?: 0)) / 2.0
 

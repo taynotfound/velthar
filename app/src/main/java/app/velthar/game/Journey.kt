@@ -28,6 +28,12 @@ object Journey {
         val still = s.messages.filter { it.role == "assistant" && it.place != null }.takeLastWhile { it.place?.time?.trim() == now }.size
         return if (still < 2) "" else " | UHR: steht seit $still Runden auf »$now«. Seitdem ist Zeit vergangen (ein Gespräch dauert Minuten, eine Suche oder ein Weg länger): setze in <state> eine passende spätere \"time\" im selben Format." }
 
+    /** For the narrator: a tale that lingers in its beginning gets its turning point, and too many open questions get an answer. */
+    fun pace(s: Story): String { if (s.learn.isNotBlank() || s.ending != null) return ""; val n = Endings.turns(s); val open = s.state.threads
+        val turn = when { s.state.act <= 1 && n >= 7 -> " | WENDEPUNKT: Die Ausgangslage dauert schon $n Züge. Jetzt geschieht etwas, hinter das niemand mehr zurück kann (Verrat, Fund, Verlust, Angriff), und es trifft den zentralen Konflikt. Setze in <state> \"act\": 2."
+            s.state.act == 2 && n >= 16 -> " | WENDEPUNKT: Die Geschichte läuft seit $n Zügen. Führe sie auf ihren Tiefpunkt und in die Entscheidung über den zentralen Konflikt. Setze in <state> \"act\": 3."; else -> "" }
+        return turn + if (open.size < 4) "" else " | OFFENE FÄDEN: Es sind genug (${open.size}). Öffne keinen neuen. Beantworte jetzt im Geschehen, klar und mit Folgen: »${open.first()}«, und lass ihn in <state> aus \"threads\" weg." }
+
     fun of(s: Story): Road { val stops = mutableListOf<Stop>(); val steps = mutableListOf<Pair<Int, Int>>(); var at = -1
         s.messages.forEachIndexed { i, m -> val w = m.place?.takeIf { it.place.isNotBlank() } ?: return@forEachIndexed
             var k = stops.indexOfFirst { same(it.where, w) }; if (k < 0) { stops += Stop(w, i); k = stops.lastIndex }

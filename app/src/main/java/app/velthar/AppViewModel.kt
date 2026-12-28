@@ -2392,7 +2392,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + app.velthar.game.Journey.pace(s.copy(state = stateNow)) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
@@ -2428,6 +2428,7 @@ ${Prompts.contentRules(profile.filters)}
                     compFix[ch.id] = after.filterNot { a -> bought.any { Items.same(it, a) } }
                     newBag = newBag + bought.filter { b -> newBag.none { Items.same(it, b) } }
                 }
+                newBag = app.velthar.ai.Told.ownThings(newBag, myBag, comps.flatMap { it.items }, action, parsed.text)
                 newBag = app.velthar.ai.Told.ownMagic(newBag, myBag, comps.flatMap { it.items })
                 val bagGained = Items.added(myBag, newBag); val bagLost = Items.removed(myBag, newBag)
                 val cur = story(storyId) ?: return@aiLaunch; val was = profile
@@ -2504,7 +2505,7 @@ ${Prompts.contentRules(profile.filters)}
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val comps = s.companionIds.mapNotNull { character(it) }; val lost = app.velthar.game.Beyond.soughtIn(s)?.let { character(it) }?.takeIf { it.dead }
             val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost) + "\n" + Prompts.contentRules(profile.filters); var told: app.velthar.game.Endings.Told? = null
             for (again in 0..1) { told = app.velthar.game.Endings.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s))), "low", 1400))); if (told != null) break }
-            val e = told ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
+            val e = told?.let { it.copy(epithet = app.velthar.game.Endings.unguessed(it.epithet, profile.prefs.gender)) } ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
             val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended
             saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, e.epithet, e.next), ended = true, lastPlayed = System.currentTimeMillis())); written = true
             updateProfile { p -> p.copy(coins = p.coins + if (first) app.velthar.game.Endings.COINS else 0, characters = p.characters.map { ch -> if (ch.id !in cur.companionIds || ch.dead) ch else {

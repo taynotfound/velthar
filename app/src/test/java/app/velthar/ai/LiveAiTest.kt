@@ -179,6 +179,61 @@ class LiveAiTest {
         finish("story")
     }
 
+    /** Three friends round the fire: who speaks, do they answer each other, does anybody speak for the player? */
+    @Test fun roundTheFire() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val who = listOf("ysolde", "brann", "juna").mapNotNull { Templates.companion(it)?.toCharacter() }; val names = who.map { it.name }; val profile = Profile(name = "Tay", characters = who, onboarded = true)
+        report.appendLine("# Round the fire: $names\n"); val h = mutableListOf<ChatMessage>()
+        for (said in listOf("Guten Abend zusammen. Worüber habt ihr gerade geredet?", "Brann, stimmt es, dass du Angst vor Hühnern hast?", "Ich hatte heute einen miesen Tag.", "Spielen wir was? Jeder erzählt eine Lüge und eine Wahrheit.", "Ysolde, deine Lüge ist die erste, oder?")) {
+            h += ChatMessage("user", said); val shown = h.map { if (it.role == "assistant") it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
+            val raw = ask(Prompts.groupSystem(who, profile, null), shown, null, 1200); val r = GroupParser.parse(raw, names, names.first()); r.lines.forEach { h += ChatMessage("assistant", it.text, speaker = it.speaker) }
+            report.appendLine("### 🧑 $said\n\n" + r.lines.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" } + "\n\nbond=${r.bond}\n")
+            check("one to three speak", r.lines.size in 1..4, "${r.lines.size}"); check("nobody unknown", r.lines.all { it.speaker in names }); check("no raw tags", r.lines.none { rawTag.containsMatchIn(it.text) }); check("short", r.lines.all { it.text.split(' ').size < 90 }, r.lines.maxOf { it.text.split(' ').size }.toString()) }
+        finish("fire")
+    }
+
+    /** A whole game of Werewolf with their words written by the model. */
+    @Test fun werewolfNight() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val w = app.velthar.game.Werewolf; val folk = Templates.COMPANIONS.map { it.toCharacter() }.filter { it.kindOf != Kind.PET }.take(6); val profile = Profile(name = "Tay", characters = folk, onboarded = true)
+        var g = w.deal("CAMP", listOf(WolfSeat(w.ME, "Tay")) + folk.map { WolfSeat(it.id, it.name.substringBefore(' ')) }, 4242); report.appendLine("# Werewolf\n\n${g.seats.joinToString { it.name + "=" + it.role }}\n")
+        suspend fun round(said: String) { val turns = w.turns(g, said, if (said.isBlank()) 3 else 2); if (turns.isEmpty()) return; val who = turns.mapNotNull { x -> folk.firstOrNull { it.id == x.id } }; val names = who.map { it.name }
+            val raw = ask(w.system(g, who.joinToString("\n") { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters), Prompts.LANG), listOf(ChatMessage("user", w.scene(g, turns, said))), null, 700)
+            val lines = GroupParser.parse(w.withoutSway(raw), names, names.first()).lines; report.appendLine((if (said.isBlank()) "" else "### 🧑 $said\n\n") + turns.joinToString("\n") { "> ${g.seats.first { s -> s.id == it.id }.name}: ${it.told}" } + "\n\n" + lines.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" } + "\n\nsus=${w.swaying(raw)}\n")
+            check("everybody asked speaks once", lines.map { it.speaker } == names, "${lines.map { it.speaker }} / $names"); check("no raw tags", lines.none { rawTag.containsMatchIn(it.text) || "<sus" in it.text }); check("nobody shows a card unasked", turns.any { it.id == g.claimed } || lines.none { Regex("ich bin (der|die|ein|eine) (werwolf|seherin|hexe|jäger)", RegexOption.IGNORE_CASE).containsMatchIn(it.text) })
+            g = w.answered(if (said.isBlank()) g else w.swayed(g, w.swaying(raw)), lines.mapNotNull { l -> who.firstOrNull { it.name == l.speaker }?.let { it.id to l.text } }) }
+        var days = 0
+        while (g.phase != WolfPhase.OVER && days++ < 4) { g = w.dawn(w.nightfall(g)); report.appendLine("## Tag ${g.day - 1}\n\n" + g.log.takeLast(3).joinToString("\n") { it.text } + "\n"); if (g.phase != WolfPhase.DAY || g.hunt) break; round("")
+            val living = g.seats.filter { it.alive && it.id != w.ME }; if (g.seats.first().alive) round(if (days == 1) "${living[0].name}, du bist mir zu still. Wen verdächtigst du?" else "Ich glaube, ${living.last().name} ist der Werwolf. Der Blick eben!")
+            g = w.vote(g, living.last().id); report.appendLine(g.log.takeLast(3).joinToString("\n") { it.text } + "\n") }
+        finish("werewolf")
+    }
+
+    /** A long tale with dice, to its last page. */
+    @Test fun longTale() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val t = Templates.STORIES[1]; val comps = t.companions.mapNotNull { Templates.companion(it)?.toCharacter() }.take(2); val profile = Profile(name = "Tay", characters = comps, onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == t.worldId }
+        var s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = comps.map { it.id }); val ch = app.velthar.game.Checks; val dice = kotlin.random.Random(7); report.appendLine("# Long tale: ${s.title}\n"); var checks = 0; val lengths = mutableListOf<Int>()
+        for (i in 0..19) { val (c, text) = if (i == 0) null to "(Starte die erste Szene.)" else ch.split(s.options.getOrNull(dice.nextInt(s.options.size.coerceAtLeast(1))) ?: "Ich sehe mich um."); val roll = c?.let { checks++; ch.roll(it, profile.skills, dice) }
+            val h = s.messages + ChatMessage("user", text, roll = roll)
+            val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + " | BÖRSE: ${s.state.gold} Gold" + roll?.let { ch.told(it) }.orEmpty() + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + Prompts.missing(s.state) + app.velthar.game.Journey.pace(s) + ch.REMIND)
+            val raw = ask(Prompts.narratorSystem(s, world, profile, comps, null, null, dice = true), h, dyn, 1500); val p = OutputParser.parse(raw, s.state); val n = p.text.split(Regex("\\s+")).size; lengths += n
+            val st = (p.state ?: s.state).let { it.copy(gold = Told.gold(s.state.gold, it.gold, text, p.text)) }
+            report.appendLine("### $i ▶ $text ${roll?.let { "🎲 ${it.skill} ${ch.end(it)}" }.orEmpty()}\n\n${p.text}\n\n" + p.options.joinToString("\n") { "- $it" } + "\n\n`Akt ${st.act} · ${st.beat} · ${st.location} · ${st.time} · Gold ${st.gold} · ${st.inventory} · ${st.threads} · NPC ${st.npcs.keys}` $n Wörter\n")
+            check("tells something", p.text.length > 100); check("three moves", p.options.size == 3, if (p.options.isEmpty()) raw.takeLast(700).replace("\n", " ⏎ ") else "${p.options.size}"); check("not overlong", n <= 200, "$n"); check("no dice talk", !Regex("Würfel|Probe|Schwierigkeit", RegexOption.IGNORE_CASE).containsMatchIn(p.text))
+            s = s.copy(messages = h + ChatMessage("assistant", p.text, place = Where(st.location, st.time, st.weather)), state = st, options = p.options) }
+        check("dice were asked for", checks >= 3, "$checks"); check("the tale moves on", s.state.act >= 3, "Akt ${s.state.act}"); report.appendLine("\nLengths: $lengths\n")
+        File(out, "long.json").writeText(kotlinx.serialization.json.Json.encodeToString(Story.serializer(), s)); lastPage(s, world, comps, 1); finish("long")
+    }
+
+    private suspend fun lastPage(s: Story, world: World, comps: List<Character>, times: Int) { val e = app.velthar.game.Endings
+        repeat(times) { val raw = ask(e.prompt(s, world, comps), listOf(ChatMessage("user", e.asked(s))), null, 1400); val told = e.read(raw); check("an ending", told != null, if (told == null) raw else ""); report.appendLine("## Ende\n\n$told\n") } }
+    /** The last page of the long tale again and again: can it always be read? */
+    @Test fun lastPages() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val f = File(out, "long.json"); assumeTrue(f.exists())
+        val s = kotlinx.serialization.json.Json.decodeFromString(Story.serializer(), f.readText()); lastPage(s, Prompts.BUILTIN_WORLDS.first { it.id == s.worldId }, s.companionIds.mapNotNull { id -> Templates.COMPANIONS.map { it.toCharacter() }.firstOrNull { it.id == id } }, 5); finish("last")
+    }
+
     private fun finish(name: String) {
         report.insert(0, "Model: ${own ?: "Pollinations `openai` (free, keyless)"} · $passed passed · $failed failed\n\n")
         File(out, "$name.md").writeText(report.toString())

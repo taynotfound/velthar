@@ -25,5 +25,15 @@ class ToldTest {
         val chalk = "Runenkreide (✦ Wahrschrift: kann nicht lügen – drei Striche übrig)"; val ball = "Harzkugel (✦ Wahrschrift: kann nicht lügen – drei Striche übrig)"; val lamp = "Lampe (✦ Glimmen: leuchtet nie ganz aus)"
         assertEquals(listOf("Harzkugel", lamp), Told.ownMagic(listOf(ball, lamp), emptyList(), listOf(chalk))); assertEquals(listOf(chalk), Told.ownMagic(listOf(chalk), emptyList(), listOf(chalk))); assertEquals(listOf(ball), Told.ownMagic(listOf(ball), listOf(ball), listOf(chalk)))
     }
+    @Test fun aFieldThatSlippedIntoTheTaleGoesHome() {
+        val p = OutputParser.parse("Der Kahn schrammt über Kies.\n\nConflict: Mirelle will vor den Verfolgern da sein.\n\nOPTION: Ich rudere.\n<state>{\"location\":\"Sumpf\"}</state>", GameState())
+        assertEquals("Der Kahn schrammt über Kies.", p.text); assertEquals("Mirelle will vor den Verfolgern da sein.", p.state!!.conflict); assertEquals("Sumpf", p.state!!.location)
+        assertEquals("Alt.", OutputParser.parse("Kies.\n**Konflikt:** Etwas ganz anderes.", GameState(conflict = "Alt.")).let { it.state?.conflict ?: "Alt." })
+    }
+    @Test fun theirPackStaysTheirs() {
+        val hers = listOf("Karte zur Schatzkammer", "Dietriche", "Fläschchen Rum")
+        assertEquals(listOf("Münze"), Told.ownThings(hers + "Münze", emptyList(), hers, "Ich schnappe mir die Münze.", "Mirelle hält die Karte fest. Der Rum schwappt."))
+        assertEquals(listOf("Dietriche"), Told.ownThings(listOf("Dietriche"), emptyList(), hers, "Ich warte.", "Mirelle drückt dir ihre Dietriche in die Hand.")); assertEquals(listOf("Dietriche"), Told.ownThings(listOf("Dietriche"), listOf("Dietriche"), hers, "Ich warte.", "Stille."))
+    }
     @Test fun whatIsMissingIsAskedFor() { assertTrue("location" in Prompts.missing(GameState())); assertFalse("location" in Prompts.missing(GameState(location = "Hof"))); assertEquals("", Prompts.missing(GameState(location = "Hof", conflict = "x"))) }
 }

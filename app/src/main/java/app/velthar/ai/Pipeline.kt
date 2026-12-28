@@ -272,7 +272,9 @@ object OutputParser {
         s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
         s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
-        if (previous != null) s = Told.story(s)
+        if (previous != null) { s = Told.story(s)
+            // A field of the state that slipped into the tale ("Conflict: …"): out of the text, and into the state if it is still blank there.
+            s = Told.FIELD.replace(s) { m -> val v = m.groupValues[2].trim().trim('*'); val st = state ?: previous; if (m.groupValues[1].lowercase().let { it == "conflict" || it == "konflikt" } && st.conflict.isBlank() && v.length > 8) state = st.copy(conflict = v); "" } }
 
         val options = mutableListOf<String>()
         // "OPTION: …" lines – also "Option 1: …", "OPTIONEN:" headers and "**Option:**".
@@ -336,6 +338,7 @@ object Told {
         }
         return if (end > 0) s.substring(0, end) + "}" else null
     }
+    val FIELD = Regex("^[ \\t]*\\**(conflict|konflikt|location|beat|threads|state|weather|act)\\**[ \\t]*:\\**[ \\t]*(.*)$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
     private val PAID = Regex("(?<!\\p{L})(du |ihr |dir |dein\\p{L}* |you |your )[^.!?]{0,60}(zahl|bezahl|münz|gold|geld|börse|beutel|taler|spend|setzt|verlier|gestohlen|pay|paid|coin|purse|money|wallet|lose|lost|stolen|bet)|(?<!\\p{L})(nimmt|nehmen|steckt|streicht|zählt|klaut|stiehlt|takes|took|counts|pockets|steals)[^.!?]{0,40}(münz|gold|geld|börse|beutel|coin|money|purse)", RegexOption.IGNORE_CASE)
     private val PAYS = Regex("(?<!\\p{L})(zahl|bezahl|spende|setze|wette|gebe .{0,30}(gold|münz|geld)|werfe .{0,30}(gold|münz)|pay|donate|bet|give .{0,30}(gold|coin|money)|toss .{0,30}(gold|coin))", RegexOption.IGNORE_CASE)
     /** Nobody's purse empties in silence: gold only goes when the tale shows it going, or the player said they pay. */
@@ -346,6 +349,10 @@ object Told {
         val taken = theirs.mapNotNull { t -> CHARM.find(t)?.groupValues?.get(1)?.trim()?.lowercase()?.let { it to t.replace(CHARM, "").trim() } }.toMap(); if (taken.isEmpty()) return bag
         return bag.map { b -> val c = CHARM.find(b)?.groupValues?.get(1)?.trim()?.lowercase(); val of = c?.let { taken[it] }; if (of == null || b in before || b.replace(CHARM, "").trim().let { it.equals(of, true) || Items.same(it, of) }) b else b.replace(CHARM, "").trim() }
     }
+    private val HANDED = Regex("(?<!\\p{L})(gib|gebe|gibt|geben|reich|drück|schieb|leih|überl|schenk|wirf|leg|nimm|nehme|steck|schnapp|greif|klau|stiehl|stehl|tausch|kauf|bekomm|erhält|erhalt|give|gave|hand|lend|take|took|grab|steal|stole|toss|trade|buy|bought|get|got)", RegexOption.IGNORE_CASE)
+    /** The narrator read out a companion's pack as if it were yours. What nobody named and handed over is still theirs. */
+    fun ownThings(bag: List<String>, before: List<String>, theirs: List<String>, action: String, tale: String): List<String> { if (theirs.isEmpty()) return bag; val all = "$action. $tale"
+        return bag.filterNot { b -> before.none { Items.same(it, b) } && theirs.any { Items.same(it, b) } && all.split(Regex("(?<=[.!?…\\n])")).none { Items.mentioned(it, b) && HANDED.containsMatchIn(it) } } }
     private val I = Regex("(?<!\\p{L})(ich|i|mir|mich|me|my)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val WORKS = Regex("(?<!\\p{L})(zustand|state|json|inventar|inventory|quests?|prompt|spielregeln|game rules|format|tokens?|optionen|spieler|player)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** "Ich habe keinen Zustand mit Gold vor mir …": a paragraph about the works behind the tale, with nobody speaking it. Gone, if a tale remains. */

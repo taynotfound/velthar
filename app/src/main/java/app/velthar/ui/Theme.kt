@@ -57,6 +57,9 @@ val DisplayFont = FontFamily(
     Font(R.font.fraunces_bold, FontWeight.Bold),
 )
 
+/** What somebody wrote by hand: Caveat. */
+val HandFont = FontFamily(Font(R.font.caveat_medium, FontWeight.Medium))
+
 /** The story itself: Literata, made for long reading on screens. */
 val BookFont = FontFamily(
     Font(R.font.literata_regular, FontWeight.Normal),

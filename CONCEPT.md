@@ -128,7 +128,7 @@ Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später s
 
 ### Design „Dunkles Buch“ ✅
 - Eigene Farben statt Material-You-Pastell: Tinte und warmes Pflaumenschwarz, Antikgold für Wichtiges, Blutrot für den Spieler, Grünspan für Magie; heller Modus als Pergament. Wallpaper-Farben bleiben als Option.
-- Schrift: Fraunces für Titel, Literata für die Erzählung, Systemschrift für Bedienelemente (beide SIL Open Font License, Lizenzen in `assets/licenses`).
+- Schrift: Fraunces für Titel, Literata für die Erzählung, Caveat für Handgeschriebenes, Systemschrift für Bedienelemente (alle drei SIL Open Font License, Lizenzen in `assets/licenses`).
 - Goldene Haarlinien, Ornament-Trenner, Kapitelüberschriften, schärfere Formen, sanfte Vignette im Hintergrund.
 - Story-Modus als Buchseite: Erzähltext ganzseitig mit goldener Initiale, eigene Züge als kursive Randnotiz, Entscheidungen als Karten mit römischen Ziffern.
 

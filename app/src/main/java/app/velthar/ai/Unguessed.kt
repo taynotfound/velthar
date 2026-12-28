@@ -10,12 +10,15 @@ object Unguessed {
     private val OTHER_EN = Regex("(?<!\\p{L})(the|this|that|my|an?) (?:\\p{Ll}+ )?(man|boy|guard|king|lord|smith|father|brother|son|cat|dog|raven|horse)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val HE_DE = Regex("(?<!\\p{L})([Ee]r|[Ii]hn|[Ii]hm)(?!\\p{L})"); private val HE_EN = Regex("(?<!\\p{L})(he|him|He|Him)(?!\\p{L})")
 
+    /** "Der Mann – Tay – lügt": the guess stands right beside the name it is about. */
+    private fun beside(name: String) = Regex("(?<!\\p{L})(?:[Dd](?:er|en|em)|[Dd]iese[rmn]|[Tt]h(?:e|is)) (?:\\p{Ll}+ )?(?:Mann|Kerl|Junge|Jungen|Bursche|Burschen|Typ|Herr|Herrn|man|guy|boy|fellow|lad)(\\s*[–—,-]) ?" + Regex.escape(name) + "(?:\\s*[–—,-](?!\\p{L})|(?=[.!?…]))")
+
     /** [others]: everybody else who could be a "he" here (pets, companions, people of the town). */
     fun thoughts(t: String?, name: String?, gender: String, others: Collection<String> = emptyList()): String? {
         if (t == null || name.isNullOrBlank() || gender == "m" || gender == "w") return t
         val out = StringBuilder(); var nobody = true
         // Sentence by sentence: once somebody else has come up, "er" may well be them.
-        for (s in t.split(Regex("(?<=[.!?…])(?=\\s)"))) { val somebody = OTHER_DE.find(s)?.range?.first ?: OTHER_EN.find(s)?.range?.first; val named = others.filter { it.length > 2 && !it.equals(name, true) }.mapNotNull { n -> Regex("(?<!\\p{L})" + Regex.escape(n) + "(?!\\p{L})").find(s)?.range?.first }.minOrNull()
+        for (s in beside(name).replace(t, Regex.escapeReplacement(name)).split(Regex("(?<=[.!?…])(?=\\s)"))) { val somebody = OTHER_DE.find(s)?.range?.first ?: OTHER_EN.find(s)?.range?.first; val named = others.filter { it.length > 2 && !it.equals(name, true) }.mapNotNull { n -> Regex("(?<!\\p{L})" + Regex.escape(n) + "(?!\\p{L})").find(s)?.range?.first }.minOrNull()
             val until = if (!nobody) 0 else listOfNotNull(somebody, named).minOrNull() ?: s.length
             fun put(r: Regex, x: String) = r.replace(x) { m -> if (m.range.first < until) name else m.value }
             out.append(put(HE_EN, put(HE_DE, s))); if (somebody != null || named != null) nobody = false }

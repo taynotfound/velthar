@@ -76,6 +76,7 @@ data class Parsed(
     val words: List<Pair<String, String>> = emptyList(),              // live lesson: new words the reply taught (word to meaning)
     val react: String? = null,                                        // companion chat: the emoji they pin to your message
     val fix: String? = null,                                          // live lesson: raw "wrong → right = why", checked by Lessons.parseFix
+    val paper: app.velthar.data.Written? = null,                       // story: something written that was found
 )
 
 object OutputParser {
@@ -176,7 +177,8 @@ object OutputParser {
         return s }
 
     fun parse(raw: String, previous: GameState? = null): Parsed {
-        var s = closeTags(raw)
+        val (bare, paper) = app.velthar.game.Finds.take(raw)
+        var s = closeTags(bare)
         val thoughts = Regex("<thoughts>(.*?)</thoughts>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()
         s = s.replace(Regex("<thoughts>.*?</thoughts>", RegexOption.DOT_MATCHES_ALL), "")
         // Opened but never closed: treat the first paragraph as the thought, the rest as the reply.
@@ -311,7 +313,7 @@ object OutputParser {
                 lines = tail.dropLast(block.size) + lines.drop(tail.size)
             }
         }
-        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song, outfit, where, words, react, fix)
+        return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song, outfit, where, words, react, fix).copy(paper = paper)
     }
 }
 

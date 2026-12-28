@@ -7,6 +7,7 @@ object StoryBook {
     sealed interface Part
     data class Told(val text: String) : Part
     data class Move(val text: String, val roll: Roll?) : Part
+    data class Found(val paper: Written) : Part
     data class Plate(val image: String, val caption: String) : Part
 
     /** From here on the tale plays somewhere else. */
@@ -32,7 +33,7 @@ object StoryBook {
             m.role == "image" || m.text.isBlank() -> null
             m.role == "user" -> move(m)?.let { Move(it, m.roll) }
             else -> Told(m.text.trim())
-        }) + quiet[i].orEmpty().map { Whisper(it.name, it.asked.replace("*", "").trim(), it.told.trim()) } } }
+        }, m.paper?.let { Found(it) }) + quiet[i].orEmpty().map { Whisper(it.name, it.asked.replace("*", "").trim(), it.told.trim()) } } }
     fun paragraphs(text: String) = text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() }
     /** The text without its stars, and which stretches of it stood between them. */
     fun italics(text: String): Pair<String, List<IntRange>> { val sb = StringBuilder(); val r = mutableListOf<IntRange>(); val p = text.split("*")

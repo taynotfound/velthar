@@ -207,7 +207,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
-                    items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, m.text, narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
+                    items(visible) { m -> Column { arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     if (s.ending != null) item(key = "end") { EndPage(s, s.companionIds.mapNotNull { vm.character(it) }) { Crossroads(s, roads) { fork = it }; TakeBook(vm.binding) { vm.makeBook(id, book) }; MetPeople(vm, s, 4, talk, Modifier.padding(top = Gap.l)) } }
@@ -402,6 +402,7 @@ fun StoryTurn(m: ChatMessage, song: app.velthar.data.Song? = null, onHold: (() -
         else -> Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
             Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp)
             Text(storyPage(m.text), style = StoryText, color = cs.onSurface, modifier = Modifier.combinedClickable(onLongClick = onHold, onLongClickLabel = tr("Mehr mit dieser Seite", "More with this page"), onClick = onSpeak))
+            m.paper?.let { PaperCard(it, Modifier.padding(top = Gap.l, bottom = Gap.s), onClick = onSpeak) }
             song?.let { SongCard(it, Modifier.padding(top = 10.dp)) }
             drill()
             ItemChanges(m, null)

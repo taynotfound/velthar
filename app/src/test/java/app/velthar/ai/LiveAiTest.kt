@@ -257,6 +257,20 @@ class LiveAiTest {
         finish("theyguess") }
 
     /** An animal is sent: it does what it can and no more, comes back, and does not talk. */
+    @Test fun somethingToRead() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val t = Templates.STORIES.first(); val profile = Profile(name = "Tay", onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == t.worldId }
+        var s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, messages = listOf(ChatMessage("assistant", "Die Kammer der Wirtin ist leer. Das Bett ist unberührt, unter dem Kissen lugt eine Ecke Papier hervor. An der Tür hängt ein frischer Steckbrief.")))
+        for ((i, act) in listOf("Ich ziehe das Papier unter dem Kissen hervor und lese es.", "Ich sehe mir den Steckbrief an der Tür an.", "Ich blase die Kerze aus und lausche.", "Ich vergleiche den Brief von vorhin Wort für Wort mit dem, was ich weiß.").withIndex()) {
+            val h = s.messages + ChatMessage("user", act); val dyn = ContextWindow.dynamic("", "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + Prompts.STORY_REMINDER + app.velthar.game.Checks.REMIND)
+            val p = OutputParser.parse(ask(Prompts.narratorSystem(s, world, profile, emptyList(), null, null, dice = true), h.map { it.told() }, dyn, 1500), s.state)
+            report.appendLine("### ▶ $act\n\n${p.text}\n\n${p.paper?.let { "> **${it.kind}: ${it.title}** (${it.by})\n> " + it.text.replace("\n", "\n> ") } ?: "(nichts Geschriebenes)"}\n\n" + p.options.joinToString("\n") { "- $it" } + "\n")
+            check("options", p.options.size in 3..4); check("no tag left", "<doc" !in p.text)
+            if (i < 2) { check("the thing itself", p.paper != null); p.paper?.let { check("short enough", it.text.split(Regex("\\s+")).size <= 80, it.text); check("not told twice", it.text.take(40) !in p.text) } }
+            if (i == 1) check("a wanted poster", p.paper?.kind == app.velthar.game.Finds.Kind.WANTED.key, p.paper?.kind.orEmpty()); if (i == 2) check("nothing to read in the dark", p.paper == null, p.paper?.text.orEmpty())
+            s = s.copy(messages = h + ChatMessage("assistant", p.text, paper = p.paper), state = p.state ?: s.state) }
+        finish("read")
+    }
     @Test fun helpingPaws() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
         val paws = app.velthar.game.Paws; val comps = listOf("pim", "aurel").map { Templates.companion(it)!!.toCharacter().copy(affection = 30) }; val t = Templates.STORIES.first()

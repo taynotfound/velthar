@@ -2408,13 +2408,13 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) + app.velthar.game.Paws.known(comps) + app.velthar.game.Paws.told(action, comps, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + app.velthar.game.Journey.pace(s.copy(state = stateNow)) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) + app.velthar.game.Paws.known(comps) + app.velthar.game.Paws.told(action, comps, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + app.velthar.game.Journey.pace(s.copy(state = stateNow)) + app.velthar.game.Finds.nudge(s) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + recall + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else ""))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, profile, comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
                 fun said(t: String) = if (s.learn.isNotBlank()) app.velthar.game.Course.unstar(t, spoken?.code, spoken?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
-                    .map { if (it.role == "assistant") it.copy(text = said(it.text)) else it }
+                    .map { if (it.role == "assistant") it.copy(text = said(it.text)).told() else it }
                 var parsed = OutputParser.parse(pipeline(story = true).run(sys, dyn, window, maxTokens + 300), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {
@@ -2431,7 +2431,7 @@ ${Prompts.contentRules(profile.filters)}
                 val (granted, stale) = Skills.damp(roll?.takeIf { r -> parsed.xp.none { it.key.equals(r.skill, true) && it.value > 0 } }?.let { parsed.xp + (it.skill to 1) } ?: parsed.xp, recent)
                 val sources = Lore.validSources(parsed.sources, given)
                 val song = storySong(comps, parsed, action)
-                if (data.settings.autoRead && !handsFree) speak(null, parsed.text, narrator = true, learn = s.learn, auto = true, roles = rolesOf(s))
+                if (data.settings.autoRead && !handsFree) speak(null, app.velthar.game.Finds.aloud(ChatMessage("assistant", parsed.text, paper = parsed.paper)), narrator = true, learn = s.learn, auto = true, roles = rolesOf(s))
                 // The player's bag after this turn. Nothing leaves it unless someone talks about it, and what the
                 // player buys or picks up goes to the player, not to the companion the narrator happened to book it on.
                 var newBag = parsed.state?.inventory ?: myBag
@@ -2450,7 +2450,7 @@ ${Prompts.contentRules(profile.filters)}
                 val cur = story(storyId) ?: return@aiLaunch; val was = profile
                 val here = (parsed.state ?: cur.state).let { st -> st.location.takeIf { it.isNotBlank() }?.let { Where(it, st.time, st.weather) } }
                 saveStory(cur.copy(
-                    messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost, place = here,
+                    messages = history.answered(cur.messages) + ChatMessage("assistant", parsed.text, parsed.thoughts, meGained = bagGained, meLost = bagLost, place = here, paper = parsed.paper,
                         bond = parsed.bond.filterValues { it != 0 },
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,

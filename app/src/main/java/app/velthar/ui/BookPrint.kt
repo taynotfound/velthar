@@ -62,6 +62,7 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
         map(); turn(); var first = true; if (parts.firstOrNull() !is StoryBook.Chapter) y += 26f
         parts.forEach { when (it) {
             is StoryBook.Told -> { told(it.text, first); first = false }
+            is StoryBook.Found -> found(it.paper)
             is StoryBook.Move -> move(it)
             is StoryBook.Plate -> images[it.image]?.let(::plate)
             is StoryBook.Whisper -> whisper(it)
@@ -93,6 +94,12 @@ internal class BookPrint(private val ctx: Context, private val s: Story, private
         val sp = SpannableString(rest); sp.setSpan(object : LeadingMarginSpan.LeadingMarginSpan2 { override fun getLeadingMargin(first: Boolean) = if (first) wide.toInt() else 0; override fun getLeadingMarginLineCount() = 2
             override fun drawLeadingMargin(c: Canvas, p: Paint, x: Int, dir: Int, top: Int, base: Int, bottom: Int, t: CharSequence, start: Int, end: Int, first: Boolean, l: Layout) {} }, 0, sp.length, 0)
         val l = lay(sp, ink(roman, 10.5f)); c.drawText(letter, SIDE - 1f, y + l.getLineBaseline(minOf(1, l.lineCount - 1)), p); flow(l, after = GAP) }
+    /** Something written that was found: on a sheet of its own in the middle of the page. */
+    private fun found(p: Written) { val inset = 34f; val wide = W - 2 * SIDE - 2 * inset; val hand = p.kind in listOf("Brief", "Notiz", "Buchseite"); val face = if (hand) ResourcesCompat.getFont(ctx, R.font.caveat_medium)!! else roman
+        val head = lay(p.title.ifBlank { app.velthar.game.Finds.kindOf(p.kind).label }, ink(display, 12f), wide, Layout.Alignment.ALIGN_CENTER); val body = lay(p.text, ink(face, if (hand) 14f else 10.5f), wide); val by = p.by.takeIf { it.isNotBlank() }?.let { lay("— $it", ink(slanted, 9f, SOFT), wide, Layout.Alignment.ALIGN_OPPOSITE) }
+        val high = head.height + body.height + (by?.height ?: 0) + 44f; if (y + high > END) turn() else y += 6f
+        val box = RectF(SIDE + 14f, y, W - SIDE - 14f, y + high); c.drawRect(box, Paint().apply { color = 0xFFF3E6C8.toInt() }); c.drawRect(box, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.8f; color = 0xFFB99A63.toInt() })
+        val end = y + high; y += 14f; flow(head, SIDE + inset, 7f); flow(body, SIDE + inset, 6f); by?.let { flow(it, SIDE + inset, 0f) }; y = end + 14f }
     private fun move(m: StoryBook.Move) { val l = lay("— " + m.text, ink(slanted, 10.5f, WINE), W - 2 * SIDE - 44f); if (y + l.height + 62f > END) turn() else y += 3f
         c.drawLine(SIDE + 14f, y, SIDE + 14f, y + l.height, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = WINE; alpha = 90; strokeWidth = 1f }); flow(l, SIDE + 24f, 3f)
         m.roll?.let { r -> flow(lay(StoryBook.rollLine(r), ink(strong, 8f, if (Checks.end(r).good) GOLD else SOFT), W - 2 * SIDE - 44f), SIDE + 24f, 3f) }; y += 7f }

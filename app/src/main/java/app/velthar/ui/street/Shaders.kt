@@ -272,7 +272,7 @@ void main() {
     if (n.y > 0.5) { g = normalize(vec3(w.x * 0.13, 1.0, w.y * 0.13)); mirror = 1.0; } rough = 0.06; c *= 0.55; f0 = vec3(0.05); }
   else if (m == 11) glow = c * (0.5 + 5.0 * uNight);
   if (toy || drawn) { if (m == 21 || m == 22 || m == 20) rough = toy ? 0.3 : 0.9; if (m == 6) mirror *= 0.5; }
-  if (uInside < 0.5 && uAnim.z < 0.5 && m < 20 && !window && m != 10 && m != 11) {   // the season lies on everything
+  if (uInside < 0.5 && uAnim.z < 0.5 && (m < 20 || m == 24) && !window && m != 10 && m != 11) {   // the season lies on everything
     if (uSky.w > 0.0 && (m == 9 || m == 5)) { float l = dot(c, vec3(0.3, 0.59, 0.11)), k = noise(vPos.xz * 0.16 + 3.0), warm = smoothstep(0.9, 1.7, vCol.g / max(vCol.b, 0.02)); vec3 leaf = mix(vec3(2.3, 0.62, 0.16), vec3(1.95, 1.12, 0.20), smoothstep(0.35, 0.65, k)); c = mix(c, l * (m == 9 ? leaf : vec3(1.35, 1.08, 0.42)), uSky.w * (m == 9 ? 0.92 * warm : 0.45)); }
     if (uSky.y > 0.0) c *= 1.0 - 0.22 * uSky.y * smoothstep(-0.2, 0.6, n.y);
     float some = noise(vPos.xz * 1.1) * 0.6 + noise(vPos.xz * 3.7) * 0.4, lie = uSky.x * smoothstep(0.50, 0.66, n.y + (some - 0.5) * 0.5 * smoothstep(0.5, 0.75, n.y)); if (m == 6) lie *= 0.10 + 0.90 * smoothstep(0.44, 0.78, noise(vPos.xz * 0.45 + 9.0) * 0.72 + noise(vPos.xz * 1.9 + 2.0) * 0.30 + (0.42 - A.a) * 0.45);   // trodden away where people walk

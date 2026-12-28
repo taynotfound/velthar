@@ -75,6 +75,7 @@ internal fun StoryJournal(vm: AppViewModel, s: Story, talk: (String) -> Unit, on
                 if (onFollow == null) Line("✦", t)
                 else Surface({ onFollow(t) }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Row(Modifier.heightIn(min = 52.dp).padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { Line("✦", t) }; Icon(Icons.AutoMirrored.Filled.ArrowForward, tr("Dem nachgehen", "Look into it"), Modifier.size(18.dp), tint = cs.primary) } } } }
+            if (app.velthar.game.Hunches.may(s)) Part(tr("Dein Verdacht", "Your hunch")) { HunchNotes(s, { vm.addHunch(s.id, it) }) { vm.dropHunch(s.id, it) } }
             if (st.obligations.isNotEmpty()) Part(tr("Was du versprochen hast", "What you promised")) { st.obligations.forEach { Line("✦", it) } }
             if (with.isNotEmpty()) Part(tr("Mit dir unterwegs", "Travelling with you")) { with.forEach { c -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CharacterAvatar(c, 44.dp); Column(Modifier.weight(1f).padding(start = Gap.m)) { Text(c.name, style = type.titleSmall)

@@ -36,7 +36,7 @@ object Paths {
         val name = all.firstOrNull { it.id == root(s) }?.title ?: s.title.replace(Regex(" · (Weg|path) \\d+$"), "")
         val n = of(s, all).maxOfOrNull { it.from?.n ?: 1 } ?: 1
         return Story(title = "$name · " + tr("Weg", "path") + " ${n + 1}", worldId = s.worldId, genre = s.genre, companionIds = s.companionIds, villageId = s.villageId, hook = s.hook, messages = pages, options = if (left.size >= 2) left else exact?.options.orEmpty(), state = state,
-            summary = past?.summary.orEmpty(), summarizedCount = past?.summarized ?: 0, lastPlayed = now, userCreated = s.userCreated, templateId = s.templateId ?: Templates.storyOf(s)?.id, tags = s.tags - GROUP_TAG, sharedBag = s.sharedBag, asides = s.asides.filter { it.at <= at }, marks = s.marks.filter { it.at < at },
+            summary = past?.summary.orEmpty(), summarizedCount = past?.summarized ?: 0, lastPlayed = now, userCreated = s.userCreated, templateId = s.templateId ?: Templates.storyOf(s)?.id, tags = s.tags - GROUP_TAG, sharedBag = s.sharedBag, asides = s.asides.filter { it.at <= at }, hunches = s.hunches.filter { it.at <= at }, marks = s.marks.filter { it.at < at },
             ended = true,      // the coins and the keepsake of an ending belong to the first path
             laid = listOfNotNull(then.roll?.let { Laid(then.text, it) }), from = Branch(root(s), s.id, at, n + 1, then.text.take(300), now)) }
 

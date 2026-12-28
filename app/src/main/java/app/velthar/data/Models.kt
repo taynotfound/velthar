@@ -349,6 +349,7 @@ data class Story(
     val asides: List<Aside> = emptyList(),             // quiet words with a companion between two turns (game/Asides.kt)
     val laid: List<Laid> = emptyList(),                // throws of moves that were taken back: the same move gets the same throw
     val marks: List<Mark> = emptyList(),               // how things stood on earlier pages, so that another path can branch off there (game/Paths.kt)
+    val hunches: List<Hunch> = emptyList(),            // what the player thinks is behind it (game/Hunches.kt)
     val from: Branch? = null,                          // this is another path of an adventure
 )
 
@@ -376,7 +377,13 @@ data class Laid(val action: String, val roll: Roll)
 
 /** How an adventure ended: [epithet] = what people call the player since, [next] = the spark for a sequel. */
 @Serializable
-data class Ending(val title: String = "", val text: String = "", val epithet: String = "", val next: String = "", val time: Long = System.currentTimeMillis())
+data class Ending(val title: String = "", val text: String = "", val epithet: String = "", val next: String = "", val time: Long = System.currentTimeMillis(), val verdicts: List<Verdict> = emptyList())
+/** Written down when the story was [at] messages long. */
+@Serializable
+data class Hunch(val text: String = "", val at: Int = 0)
+/** How a hunch turned out: 2 right, 1 half right, 0 wrong. */
+@Serializable
+data class Verdict(val text: String = "", val hit: Int = 0, val why: String = "")
 
 @Serializable
 data class World(

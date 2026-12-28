@@ -628,6 +628,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Folds old messages into a short summary in the background (cheapest provider, ideally the phone). */
     private fun summarizeIfNeeded(
         messages: List<ChatMessage>, summary: String, summarized: Int,
+        still: () -> List<ChatMessage>,
         save: (String, Int) -> Unit,
     ) {
         if (!ContextWindow.needsSummary(messages.size, summarized, historyWindow)) return
@@ -639,7 +640,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     ContextWindow.SUMMARY_SYSTEM,
                     listOf(ChatMessage("user", ContextWindow.summaryPrompt(summary, chunk))), "low", 500,
                 )
-                save(s.trim(), newCount)
+                // Cleared or taken back in the meantime: what is gone must not come back as a memory.
+                if (ContextWindow.unchanged(messages, still(), newCount)) save(s.trim(), newCount)
             } catch (_: Exception) { /* not critical: retried after the next message */ }
         }
     }
@@ -1942,7 +1944,7 @@ ${Prompts.contentRules(profile.filters)}
                 saveChat(chatFor(charId).copy(messages = all, ideas = parsed.ideas))
                 chatMoment(charId)
                 val cur = chatFor(charId)
-                summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n ->
+                summarizeIfNeeded(all, cur.summary, cur.summarizedCount, { chatFor(charId).messages }) { sum, n ->
                     saveChat(chatFor(charId).copy(summary = sum, summarizedCount = n))
                 }
                 val oldAffection = character(charId)?.affection ?: c.affection
@@ -2134,7 +2136,7 @@ ${Prompts.contentRules(profile.filters)}
     fun letThemTalk(groupId: String) { if (group(groupId)?.messages?.lastOrNull()?.role == "assistant") sendToGroup(groupId, app.velthar.game.Fireside.GO_ON, listening = true) }
     /** The last words got no answer (error, app closed): ask again, free. */
     fun missingRound(groupId: String) = group(groupId)?.messages?.lastOrNull()?.role == "user" && !isWaiting("group:$groupId")
-    fun fetchRound(groupId: String) { val g = group(groupId) ?: return; if (!missingRound(groupId)) return; val last = g.messages.last(); saveGroup(g.copy(messages = g.messages.dropLast(1))); sendToGroup(groupId, last.text, charge = false, quote = last.quote) }
+    fun fetchRound(groupId: String) { val g = group(groupId) ?: return; if (!missingRound(groupId) || g.memberIds.none { character(it)?.dead == false }) return; val last = g.messages.last(); saveGroup(g.copy(messages = g.messages.dropLast(1))); sendToGroup(groupId, last.text, charge = false, quote = last.quote) }
     fun sendToGroup(groupId: String, text: String, listening: Boolean = false, charge: Boolean = true, quote: String? = null) {
         val g = group(groupId) ?: return
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
@@ -2157,12 +2159,14 @@ ${Prompts.contentRules(profile.filters)}
                 val now = System.currentTimeMillis()
                 val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", l.text, speaker = l.speaker, time = now + i) }
                 val cur = group(groupId) ?: return@aiLaunch
+                // The fire was cleared while they were still thinking: nobody answers a question that is gone.
+                if (cur.messages.lastOrNull()?.time != (if (listening) g.messages else history).lastOrNull()?.time) return@aiLaunch
                 val all = cur.messages + replies
                 saveGroup(cur.copy(messages = all))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.callName()}: ${it.text}") }
                 if (data.settings.autoRead && !handsFree) replies.firstOrNull()?.let { m -> speak(members.firstOrNull { it.name == m.speaker }, m.text, auto = true) }
                 sfx(Sfx.RECEIVE)
-                summarizeIfNeeded(all, cur.summary, cur.summarizedCount) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
+                summarizeIfNeeded(all, cur.summary, cur.summarizedCount, { group(groupId)?.messages.orEmpty() }) { sum, n -> group(groupId)?.let { saveGroup(it.copy(summary = sum, summarizedCount = n)) } }
                 updateProfile { p ->
                     gainXp(p, 2).copy(characters = p.characters.map { ch ->
                         val d = r.bond.entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
@@ -2493,7 +2497,7 @@ ${Prompts.contentRules(profile.filters)}
                 // The model forgot the choices (or ran out of tokens): ask a helper for three, in the background.
                 if (parsed.options.isEmpty()) suggestOptions(storyId)
                 story(storyId)?.let { st ->
-                    summarizeIfNeeded(st.messages, st.summary, st.summarizedCount) { sum, n ->
+                    summarizeIfNeeded(st.messages, st.summary, st.summarizedCount, { story(storyId)?.messages.orEmpty() }) { sum, n ->
                         story(storyId)?.let { saveStory(it.copy(summary = sum, summarizedCount = n)) }
                     }
                 }
@@ -2544,6 +2548,9 @@ ${Prompts.contentRules(profile.filters)}
         }
     }
 
+    /** What the player suspects; nobody in the tale hears of it (game/Hunches.kt). */
+    fun addHunch(storyId: String, text: String) { story(storyId)?.let { saveStory(app.velthar.game.Hunches.add(it, text)) } }
+    fun dropHunch(storyId: String, h: app.velthar.data.Hunch) { story(storyId)?.let { saveStory(app.velthar.game.Hunches.drop(it, h)) } }
     /** The last page (game/Endings.kt). What the companions keep from it goes into their memory, so they can talk about it. */
     fun endStory(storyId: String) {
         val s = story(storyId) ?: return
@@ -2551,10 +2558,10 @@ ${Prompts.contentRules(profile.filters)}
         aiLaunch(tr("Der Erzähler schreibt die letzte Seite …", "The narrator is writing the last page …"), key = "story:$storyId") { var written = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val comps = s.companionIds.mapNotNull { character(it) }; val lost = app.velthar.game.Beyond.soughtIn(s)?.let { character(it) }?.takeIf { it.dead }
             val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost) + "\n" + Prompts.contentRules(profile.filters); var told: app.velthar.game.Endings.Told? = null
-            for (again in 0..1) { told = app.velthar.game.Endings.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", 1400))); if (told != null) break }
+            for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", if (s.hunches.isEmpty()) 1400 else 1650)); told = app.velthar.game.Endings.read(raw)?.copy(verdicts = app.velthar.game.Hunches.read(raw, s)); if (told != null) break }
             val e = told?.let { it.copy(epithet = app.velthar.game.Endings.unguessed(it.epithet, profile.prefs.gender)) } ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
             val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended
-            saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, e.epithet, e.next), ended = true, lastPlayed = System.currentTimeMillis())); written = true
+            saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, e.epithet, e.next, verdicts = e.verdicts), ended = true, lastPlayed = System.currentTimeMillis())); written = true
             updateProfile { p -> p.copy(coins = p.coins + if (first) app.velthar.game.Endings.COINS else 0, characters = p.characters.map { ch -> if (ch.id !in cur.companionIds || ch.dead) ch else {
                 val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"; val paths = app.velthar.game.Paths.of(cur, p.stories).map { it.title }
                 ch.copy(memories = ch.memories.filterNot { m -> m.startsWith("$about mit dem Spieler zu Ende") || paths.any { m.startsWith("»$it« mit dem Spieler zu Ende") || m.startsWith("Saw \"$it\" through") } } + kept.trim()) } }) }

@@ -908,6 +908,10 @@ open class ScreenshotTest {
             ending = if (!end) null else app.velthar.data.Ending("Die Gänse schweigen", "Als der Nebel sich hob, stand die Schranke offen, und niemand wollte sie je wieder schließen. Hedda kam selbst über die Brücke, mit einem Korb Eier unterm Arm, und ihr Sohn nahm vor aller Augen die Messingmaske ab.\n\nDie sechs Gänse blieben. Sie haben jetzt Namen, einen Stall und mehr Autorität, als der Wache je zustand. Wer Zoll verlangt, muss erst an ihnen vorbei.\n\nDein Mantel hängt noch immer am Haken. Manche Dinge lässt man zurück, damit man wiederkommen muss.", "Schrecken der Schranken", "Eines Morgens fehlt die siebte Gans, von der niemand wusste, dass es sie gab."), ended = end)) }
     @Test fun aNewActOpens() = screen("21g_new_act", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm, end = false); val s = vm.story("s2")!!; vm.deleteStory("s2"); vm.createStory(s.copy(messages = s.messages.dropLast(1) + s.messages.last().copy(opens = app.velthar.data.ActOpening(3, "Die letzte Glocke")))) }
     @Test fun storyEnd() = screen("21d_story_end", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm) }
+    private fun suspicious(vm: AppViewModel, end: Boolean) { closed(vm, end = end); val s = vm.story("s2")!!; vm.deleteStory("s2"); val a = "Hedda trägt die Messingmaske selbst."; val b = "Die siebte Gans hat es nie gegeben."
+        vm.createStory(s.copy(hunches = listOf(app.velthar.data.Hunch(a, 4), app.velthar.data.Hunch(b, 6)), ending = s.ending?.copy(verdicts = listOf(app.velthar.data.Verdict(a, 1, "Es war ihr Sohn, aber sie wusste davon."), app.velthar.data.Verdict(b, 2, "Niemand hat je eine siebte gezählt."))))) }
+    @Test fun aHunchNoted() = screen("21h_hunch", { vm -> androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { HunchNotes(vm.story("s2")!!, {}) {} } }) { vm -> suspicious(vm, false) }
+    @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h891dp-night-xhdpi") fun aHunchJudged() = screen("21i_hunch_end", { vm -> androidx.compose.foundation.layout.Box(Modifier.padding(16.dp)) { HunchVerdicts(vm.story("s2")!!.ending!!.verdicts) } }) { vm -> suspicious(vm, true) }
     @Test fun storyTurnBack() = screen("21m_turn_back", { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm, end = false); val s = vm.story("s2")!!; vm.deleteStory("s2"); val at = s.messages.indexOfLast { it.role == "user" }
         vm.createStory(s.copy(state = s.state.copy(act = 1), turn = app.velthar.data.Turn(at = at, action = s.messages[at].text, options = listOf("Links", "Rechts")))) }
     @Test fun aTurnIsTakenBack() { val vm = vm(); closed(vm, end = false); val s = vm.story("s2")!!; val at = s.messages.indexOfLast { it.role == "user" }; vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == "s2") it.copy(turn = app.velthar.data.Turn(at = at, action = s.messages[at].text, options = listOf("Links", "Rechts"))) else it }) }
@@ -1034,6 +1038,9 @@ open class ScreenshotTest {
         )) }) }
     }
     @Test fun campfireInside() { withinAtOnce = true; try { street("98e_fire_inside", 1f, { aroundTheFire(it) }) { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) } } finally { withinAtOnce = false } }
+    @Test fun aRoundNobodyCanAnswerKeepsYourWords() { val vm = vm(); aroundTheFire(vm); val g = vm.profile.groups.first(); val said = app.velthar.data.ChatMessage("user", "Hört mich jemand?")
+        vm.updateProfile { p -> p.copy(groups = p.groups.map { if (it.id == g.id) it.copy(messages = it.messages + said) else it }, characters = p.characters.map { if (it.id in g.memberIds) it.copy(dead = true) else it }) }
+        vm.fetchRound(g.id); assertEquals(said, vm.group(g.id)!!.messages.last()) }
     @Test fun campfire() = screen("24_campfire", { vm -> GroupChatScreen(vm, vm.profile.groups.first().id, {}, {}) }) { aroundTheFire(it) }
 
     private fun lived(vm: AppViewModel, drafts: Boolean, listening: Boolean = false) { settle(vm, "velthar"); val who = vm.profile.characters.first { !it.isPlayer && it.canDm }; val d = java.time.LocalDate.of(2026, 11, 28).toEpochDay()

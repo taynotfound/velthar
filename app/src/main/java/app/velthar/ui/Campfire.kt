@@ -4,6 +4,7 @@ import app.velthar.data.callName
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -141,7 +142,7 @@ fun NewCampfireDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated: (Strin
         onDismissRequest = onDismiss,
         title = { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Text(tr("Wer setzt sich mit ans Feuer? (2–4)", "Who joins you at the fire? (2–4)"), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 all.forEach { c ->

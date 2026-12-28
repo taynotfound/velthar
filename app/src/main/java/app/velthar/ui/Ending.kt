@@ -28,6 +28,7 @@ internal fun EndPage(s: Story, companions: List<Character>, people: @Composable 
         Text(e.title, Modifier.padding(vertical = Gap.s), style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
         Text(e.text, Modifier.fillMaxWidth().padding(vertical = Gap.s), style = StoryText, color = cs.onSurface)
         if (e.epithet.isNotBlank()) { Text(tr("Man nennt dich jetzt", "They now call you"), Modifier.padding(top = Gap.m), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant); Text(e.epithet, style = MaterialTheme.typography.titleLargeEmphasized, fontStyle = FontStyle.Italic, color = cs.primary, textAlign = TextAlign.Center) }
+        HunchVerdicts(e.verdicts)
         FlowRow(Modifier.padding(top = Gap.l), horizontalArrangement = Arrangement.spacedBy(Gap.xl)) { Endings.numbers(s).forEach { (n, what) -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(n, style = MaterialTheme.typography.headlineSmallEmphasized); Text(what, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant) } } }
         if (companions.isNotEmpty()) Row(Modifier.padding(top = Gap.l), verticalAlignment = Alignment.CenterVertically) { AvatarStack(companions, 34.dp, ring = cs.surfaceContainerLow); Spacer(Modifier.width(Gap.s)); Text(tr("war dabei und erinnert sich", "was there and remembers").takeIf { companions.size == 1 } ?: tr("waren dabei und erinnern sich", "were there and remember"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
         people()

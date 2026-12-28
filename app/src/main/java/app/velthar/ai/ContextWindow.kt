@@ -32,6 +32,9 @@ object ContextWindow {
     /** Index of the first message [window] sends; everything before it is only in the summary (and in [Recall]). */
     fun windowStart(size: Int, summarized: Int, max: Int) = maxOf(summarized.coerceAtMost(size), size - max).coerceAtLeast(0)
 
+    /** Whether the first [n] messages are still the ones that were summed up. */
+    fun unchanged(then: List<ChatMessage>, now: List<ChatMessage>, n: Int) = n in 1..now.size && n <= then.size && now[n - 1].time == then[n - 1].time && now[0].time == then[0].time
+
     /** What actually gets sent. */
     fun window(messages: List<ChatMessage>, summarized: Int, max: Int): List<ChatMessage> =
         messages.drop(summarized.coerceAtMost(messages.size)).takeLast(max)

@@ -109,12 +109,17 @@ data class Character(
     val lifeLog: List<LifeEntry> = emptyList(),        // what they lived through while you were away (newest last)
     val scene: String = "",                            // where they are with you right now ("auf dem Schiff", "in »Jahrmarkt« · am Riesenrad")
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
+    val promises: List<Promise> = emptyList(),         // what the player gave them their word on (game/Promises.kt)
     val bonds: List<Bond> = emptyList(),               // friendships and rivalries with other companions (game/Bonds.kt)
 )
 
 /** Something in the player's real life with a [day] (epoch day) to it, in their own words. */
 @Serializable
 data class Plan(val day: Long, val what: String = "", val at: Long = 0, val wished: Boolean = false, val asked: Boolean = false, val tries: Int = 0)   // tries: how often it was to come up and did not
+
+/** A word the player gave, in their words. [kept]: when it was kept, 0 = open. [asked]: when they last asked. [told]: they know it was kept. */
+@Serializable
+data class Promise(val what: String, val at: Long, val kept: Long = 0, val asked: Long = 0, val told: Boolean = false)
 
 /** How one companion stands with another – grows when their days cross on the map, both sides keep the same score. */
 @Serializable

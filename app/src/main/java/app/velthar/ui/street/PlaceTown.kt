@@ -338,7 +338,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     /** A quay with a crane and warehouses; a ship lies alongside, others wait further out. */
     private fun harbour() {
         val sea = -1.7f; val edge = -7f; m.quad(p3(-420f, sea, edge + 1f), p3(420f, sea, edge + 1f), p3(420f, sea, -420f), p3(-420f, sea, -420f), Color(0xFF24617F), Mat.WATER); waters += floatArrayOf(0f, -24f, sea, 24f)
-        m.box(-46f, -4f, edge, 46f, 0.05f, 30f, land.pave.let { if (city) it else pale(ASHLAR, 0.02f) }, Mat.COBBLE, floor = true); m.box(-46f, -4f, edge - 0.5f, 46f, 0.14f, edge + 0.1f, pale(ASHLAR, 0.08f), Mat.STONE, floor = true)
+        m.box(-46f, -4f, edge, 46f, 0.05f, 30f, land.pave.let { if (city) it else Color(0xFFA2927B) }, Mat.COBBLE, floor = true); m.box(-46f, -4f, edge - 0.5f, 46f, 0.14f, edge + 0.1f, pale(ASHLAR, 0.08f), Mat.STONE, floor = true)
         // A pier runs out beside the ship.
         for (i in 0..24) { val z = edge - 0.6f - i * 0.29f; m.box(-1.9f, -0.12f, z - 0.13f, 1.3f, 0.055f, z + 0.13f, if (i % 3 == 0) dark(BOARD, 0.08f) else BOARD, Mat.PLANKS) }; for (z in listOf(-9f, -11.4f, -13.8f)) for (q in listOf(-1.8f, 1.2f)) m.round(q, z, -4f, 0.14f, 0.7f, 0.12f, 8, OAK, Mat.PLANKS)
         wall(-9f, -14f, 7.1f, 6.9f); wall(9f, -14f, 7.7f, 6.9f); wall(0f, -15.6f, 3f, 1.1f)

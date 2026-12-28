@@ -412,7 +412,8 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             appendLine("- STIMMUNG ZU DIESER QUEST: " + Willingness.forNarrator(Willingness.of(c, tags, cast)))
         }
         if (c.playerFacts.isNotEmpty()) appendLine("- Weiß über den Spieler: " + c.playerFacts.takeLast(8).joinToString(" | "))
-        profile.chats.firstOrNull { it.characterId == c.id }?.summary?.takeIf { it.isNotBlank() }?.let { appendLine("- Zuletzt privat besprochen: " + it.take(300)) }
+        profile.chats.firstOrNull { it.characterId == c.id }?.summary?.takeIf { it.isNotBlank() }?.let { appendLine("- Früher privat besprochen: " + it.take(300)) }
+        append(app.velthar.game.Promises.forTale(c, profile))
     }
 
     /** What the app calls the player: the player character's name, else the save name (never the placeholder). */
@@ -469,6 +470,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     private val BOND_RULES = """
 BINDUNG WIRKT IN DER STORY:
 - Wie ein Begleiter handelt, hängt von seiner Bindung zum Spieler ab. Misstrauisch: folgt widerwillig, stellt Bedingungen, geht eigene Wege – oder verrät, wenn es zu ihm passt. Fremd: hilft, wenn es sich lohnt. Vertraut: hilft gern, kleine Gefälligkeiten. Eng: riskiert etwas, deckt den Spieler, tröstet. Tief verbunden: opfert, folgt überallhin, kann sein Geheimnis enthüllen.
+- VERSCHWIEGEN: Was ein Begleiter privat vom Spieler weiß, wissen die anderen Figuren nicht. Ängste, Sorgen, Gesundheit, Liebe, Streit, Geld und Geheimnisse erwähnt er nie vor anderen und deutet sie nicht an; er nimmt still Rücksicht oder spricht den Spieler unter vier Augen darauf an. Aus dem echten Leben wird in der Szene nichts Wirkliches: höchstens ein Blick, eine Anspielung, ein eingelöstes Wort.
 - Private Chats leben in der Story weiter: Insiderwitze, Meilensteine, Geschenke aus dem Inventar und Fakten über den Spieler tauchen natürlich auf.
 - Taten in der Story verändern die Bindung: Setze im state "bond" ({"Name": -3..+3}) für Begleiter, deren Bindung sich durch diese Szene spürbar ändert (Schutz, Verrat, Lob, Ignorieren ihrer Werte), und "milestones" ({"Name":"kurzer Titel"}) für echte Meilensteine. Selten und begründet.
 """.trim()

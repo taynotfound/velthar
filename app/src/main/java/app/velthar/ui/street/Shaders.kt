@@ -74,8 +74,9 @@ vec3 pose(vec3 p, inout vec3 n) {
 """
 
     const val SHADOW_V = VERTEX_IN + """
-uniform mat4 uLightVP;
-void main() { vec3 n = aNor; gl_Position = uLightVP * uModel * vec4(pose(aPos, n), 1.0); }
+uniform mat4 uLightVP; uniform vec3 uEye; uniform float uClose;
+void main() { if (uAnim.z > 0.5 && length(uModel[3].xz - uEye.xz) < uClose + 0.12) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // who is not seen throws no shadow either
+  vec3 n = aNor; gl_Position = uLightVP * uModel * vec4(pose(aPos, n), 1.0); }
 """
     const val SHADOW_F = """#version 300 es
 precision mediump float;
@@ -280,7 +281,8 @@ void main() {
     vec2 q = vPos.xz; float t = uTime; vec2 w = vec2(noise(q * 1.3 + vec2(t * 0.35, t * 0.2)) - noise(q * 1.3 + vec2(-t * 0.25, t * 0.3) + 5.0), noise(q * 2.1 + vec2(t * 0.3, -t * 0.4)) - noise(q * 2.1 - vec2(t * 0.2, t * 0.1) + 9.0)); w += 0.4 * vec2(noise(q * 6.0 + t) - 0.5, noise(q * 6.3 - t * 0.9) - 0.5);
     if (n.y > 0.5) { g = normalize(vec3(w.x * 0.13, 1.0, w.y * 0.13)); mirror = 1.0; } rough = 0.06; c *= 0.55; f0 = vec3(0.05); }
   else if (m == 11) glow = c * (0.5 + 5.0 * uNight);
-  else if (m == 18) { vec2 q = vPos.xy * 7.0; vec2 i = floor(q); float h = hash(i); float star = step(0.86, h) * smoothstep(0.16, 0.02, length(fract(q) - 0.5 - (vec2(hash(i + 3.0), hash(i + 9.0)) - 0.5) * 0.6)); glow = mix(c * 1.1, mix(vec3(0.035, 0.06, 0.13), vec3(0.008, 0.016, 0.05), clamp(vPos.y / 2.6, 0.0, 1.0)) + star * vec3(0.8, 0.9, 1.0), smoothstep(0.1, 0.8, uNight)); c = vec3(0.0); f0 = vec3(0.0); rough = 1.0; }   // the way outside: daylight by day, the night sky by night
+  else if (m == 18) { vec2 q = vPos.xy * 7.0; vec2 i = floor(q); float h = hash(i); float star = step(0.86, h) * smoothstep(0.16, 0.02, length(fract(q) - 0.5 - (vec2(hash(i + 3.0), hash(i + 9.0)) - 0.5) * 0.6)); float hill = 1.02 + 0.16 * sin(vPos.x * 1.7 + 1.0) + 0.07 * sin(vPos.x * 4.1), wood = 0.74 + 0.10 * abs(sin(vPos.x * 7.0)) + 0.05 * sin(vPos.x * 17.0); vec3 day = mix(vec3(0.80, 0.92, 1.0), vec3(0.34, 0.60, 0.92), smoothstep(1.0, 2.6, vPos.y)); day = mix(day, vec3(0.50, 0.70, 0.62), smoothstep(hill + 0.01, hill - 0.01, vPos.y)); day = mix(day, vec3(0.16, 0.34, 0.20), smoothstep(wood + 0.01, wood - 0.01, vPos.y)); day = mix(day, vec3(0.42, 0.62, 0.24), smoothstep(0.56, 0.50, vPos.y));   // sky, hills, a wood, the meadow in front
+    glow = mix(day * 1.15, mix(vec3(0.035, 0.06, 0.13), vec3(0.008, 0.016, 0.05), clamp(vPos.y / 2.6, 0.0, 1.0)) + star * vec3(0.8, 0.9, 1.0), smoothstep(0.1, 0.8, uNight)); c = vec3(0.0); f0 = vec3(0.0); rough = 1.0; }   // the way outside: daylight by day, the night sky by night
   if (toy || drawn) { if (m == 21 || m == 22 || m == 20) rough = toy ? 0.3 : 0.9; if (m == 6) mirror *= 0.5; }
   if (uInside < 0.5 && uAnim.z < 0.5 && (m < 20 || m == 24) && !window && m != 10 && m != 11 && m != 18) {   // the season lies on everything
     if (uSky.w > 0.0 && (m == 9 || m == 5)) { float l = dot(c, vec3(0.3, 0.59, 0.11)), k = noise(vPos.xz * 0.16 + 3.0), warm = smoothstep(0.9, 1.7, vCol.g / max(vCol.b, 0.02)); vec3 leaf = mix(vec3(2.3, 0.62, 0.16), vec3(1.95, 1.12, 0.20), smoothstep(0.35, 0.65, k)); c = mix(c, l * (m == 9 ? leaf : vec3(1.35, 1.08, 0.42)), uSky.w * (m == 9 ? 0.92 * warm : 0.45)); }

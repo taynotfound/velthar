@@ -1658,6 +1658,16 @@ ${Prompts.contentRules(profile.filters)}
     var lifeBookBusy by mutableStateOf(false); private set
     /** One line on what came of the last note. */
     var lifeBookSays by mutableStateOf<String?>(null); private set
+    /** The player gives [charId] their word, or says that they kept it (game/Promises.kt). */
+    private fun noteWord(charId: String, said: String) { val c = character(charId) ?: return; val was = c.promises; val now = app.velthar.game.Promises.heard(was, said); if (now == was) return
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(promises = now) else it }) }
+        if (now.count { it.kept > 0 } > was.count { it.kept > 0 }) wordKept(charId, now.last { it.kept > 0 }) else celebrate("🤝", tr("${c.name.callName()} merkt sich dein Wort", "${c.name.callName()} remembers your word")) }
+    fun keepWord(charId: String, w: app.velthar.data.Promise) { val now = System.currentTimeMillis(); updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(promises = it.promises.map { x -> if (x == w) x.copy(kept = now) else x }) else it }) }; wordKept(charId, w) }
+    /** Nothing came of it: it is gone, and nobody says a word about it. */
+    fun dropWord(charId: String, w: app.velthar.data.Promise) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(promises = it.promises - w) else it }) }
+    private fun wordKept(charId: String, w: app.velthar.data.Promise) { val c = character(charId) ?: return
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection + 3).coerceAtMost(100), memories = it.memories + tr("Versprechen gehalten: »${w.what}«", "A promise kept: “${w.what}”")) else it }) }
+        celebrate("🤝", tr("Wort gehalten. ${c.name.callName()} freut sich.", "You kept your word. ${c.name.callName()} is glad."), Sfx.CHOICE) }
     private fun keepsBook(charId: String) = profile.lifeBook?.let { it.listening && it.keeper == charId } == true
     private fun book(f: (app.velthar.data.LifeBook) -> app.velthar.data.LifeBook) = updateProfile { p -> p.lifeBook?.let { p.copy(lifeBook = f(it)) } ?: p }
     fun startLifeBook(charId: String) = updateProfile { p -> p.copy(lifeBook = (p.lifeBook ?: app.velthar.data.LifeBook()).copy(keeper = charId)) }
@@ -1869,13 +1879,15 @@ ${Prompts.contentRules(profile.filters)}
                 val names = lifeMates.map { it.name }
                 // Their real calendar: never in an emergency, and not while a lesson has its own thread.
                 val ahead = c.kindOf != Kind.PET && Prompts.safetyNote(userText, profile.filters.safeword).isEmpty(); val due = if (nudge == null && ahead && taught == null) app.velthar.game.Plans.note(character(charId)?.plans.orEmpty(), today(), userText) else ""
+                // A word given: noted before the reply, so they can take it up at once.
+                if (nudge == null && ahead && taught == null) noteWord(charId, userText); val word = app.velthar.game.Promises.note(character(charId)?.promises.orEmpty(), c.name.callName())
                 val spell = profile.practice?.takeIf { it.charId == charId }?.let { app.velthar.game.Spells.of(it.spell) }; val got = spell?.takeIf { nudge == null && app.velthar.game.Spells.says(userText, it) }
                 // Every turn: what is really in both bags right now (weak models forget the system prompt's lists),
                 // plus a note when the message claims things that aren't there.
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + (if (nudge == null) Prompts.factHint(userText) + (if (taught == null) app.velthar.game.Finds.chatNote(character(charId) ?: c, userText, before) + app.velthar.game.Finds.letterNote(before.lastOrNull { it.role != "image" }) else "") else "") + Prompts.selfReminder(character(charId) ?: c) + (if (nudge == null) lentNote(charId, userText, before) else "") + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + due + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + (if (ahead && taught == null) app.velthar.game.Fireside.remembered(c, profile) else "") + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + (if (nudge == null) Prompts.factHint(userText) + (if (taught == null) app.velthar.game.Finds.chatNote(character(charId) ?: c, userText, before) + app.velthar.game.Finds.letterNote(before.lastOrNull { it.role != "image" }) else "") else "") + Prompts.selfReminder(character(charId) ?: c) + (if (nudge == null) lentNote(charId, userText, before) else "") + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + due + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + (if (ahead && taught == null) app.velthar.game.Fireside.remembered(c, profile) + (if (nudge == null) word else "") else "") + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     // Lessons, letters, calls and everything serious have their own measure.
                     (if (nudge == null && egg == null && taught == null && spell == null && onCall != charId && c.kindOf != Kind.PET && c.kindOf != Kind.CREATURE && !app.velthar.game.Finds.wants(userText) && before.lastOrNull { it.role != "image" }?.paper == null && Prompts.safetyNote(userText, profile.filters.safeword).isEmpty()) app.velthar.game.Rhythm.note(history, userText) else ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
@@ -1947,6 +1959,7 @@ ${Prompts.contentRules(profile.filters)}
                                 milestones = it.milestones + listOfNotNull(milestone),
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 plans = if (nudge != null || !ahead) it.plans else app.velthar.game.Plans.heard(if (due.isEmpty()) it.plans else app.velthar.game.Plans.told(it.plans, today(), parsed.text), userText, today()),
+                                promises = if (nudge != null || !ahead || taught != null || word.isEmpty()) it.promises else app.velthar.game.Promises.told(it.promises),
                                 outfit = parsed.outfit ?: it.outfit,
                                 scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
                                 playerFacts = (it.playerFacts + parsed.facts.map { app.velthar.ai.Unguessed.fact(thinks(c, it)!!, playerName?.callName(), profile.prefs.gender) }.filter { f -> app.velthar.ai.Facts.isNew(f, it.playerFacts) }).takeLast(40),
@@ -2011,7 +2024,7 @@ ${Prompts.contentRules(profile.filters)}
             itemNotes = p.itemNotes - gifts,
             characters = p.characters.map { ch ->
                 if (ch.id == charId) ch.copy(
-                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), lifeLog = emptyList(), nextNudge = "",
+                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), promises = emptyList(), lifeLog = emptyList(), nextNudge = "",
                     milestones = ch.milestones.filter { c.metIn != null && it.startsWith(tr("Kennengelernt", "Met in")) },
                     inventory = if (resetBag) null else ch.inventory, itemNotes = if (resetBag) emptyMap() else ch.itemNotes,
                 ) else ch.copy(lifeLog = ch.lifeLog.filterNot { it.by.equals(first, true) })

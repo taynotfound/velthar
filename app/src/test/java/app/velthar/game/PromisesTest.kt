@@ -1,0 +1,25 @@
+package app.velthar.game
+
+import app.velthar.data.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class PromisesTest {
+    private val now = 1_800_000_000_000L; private val day = 86_400_000L
+    @Test fun aWordIsHeard() {
+        for (s in listOf("Ich verspreche dir, dass ich heute früher schlafe.", "Ich ruf meine Schwester an, versprochen!", "I promise I will call my sister.", "Ehrenwort, ich bring dir den Knopf zurück.")) assertEquals(s, Promises.read(s))
+        assertEquals("Ich räume morgen die Küche auf.", Promises.read("Ich räume morgen die Küche auf. Versprochen!"))
+        for (s in listOf("Das kann ich dir nicht versprechen.", "Du hast mir versprochen, dass du kommst.", "Versprichst du mir das?", "Ich verspreche nichts, aber ich versuche es.", "Versprochen!", "Wie versprochen bin ich wieder da.", "Soll ich dir versprechen, dass ich komme?", "Ich habe mein Versprechen gehalten.", "I can't promise that I will come.", "Er hat mir versprochen, dass ich mitdarf.", "Ich gehe jetzt schlafen."))
+            assertNull(s, Promises.read(s)) }
+    @Test fun itIsKeptAndToldOnce() {
+        val one = Promises.heard(emptyList(), "Ich verspreche dir, dass ich heute früher schlafe.", now); assertEquals(1, one.size)
+        assertEquals("the same again is not a second one", one, Promises.heard(one, "Ja, ich verspreche es, ich werde früher schlafen heute.", now + 5))
+        assertTrue("Nicht von selbst" in Promises.note(one, "Pim", now + 1000)); val ripe = Promises.note(one, "Pim", now + 2 * day); assertTrue(ripe, "beiläufig" in ripe && "vor 2 Tagen" in ripe)
+        assertFalse("asked once, then there is rest", "beiläufig" in Promises.note(Promises.told(one, now + 2 * day), "Pim", now + 3 * day))
+        assertEquals(one, Promises.heard(one, "Ich habe mein Versprechen nicht gehalten.", now)); val kept = Promises.heard(one, "Ich hab mein Versprechen gehalten!", now + day); assertTrue(kept.single().kept > 0)
+        assertTrue("WORT GEHALTEN" in Promises.note(kept, "Pim", now + day)); assertEquals("", Promises.note(Promises.told(kept, now + day), "Pim", now + day)) }
+    @Test fun theTaleKnowsWhatWasSaidLately() {
+        val c = Character(id = "y", name = "Ysolde", promises = listOf(Promise("Ich bring dir den Knopf zurück.", now)))
+        val p = Profile(characters = listOf(c), chats = listOf(PrivateChat("y", listOf(ChatMessage("user", "Ich habe Angst vor dem Meer.", time = now - day), ChatMessage("user", "Das ist schon viel zu lange her hier.", time = now - 40 * day)))))
+        val t = Promises.forTale(c, p, now); assertTrue(t, "Angst vor dem Meer" in t && "Knopf" in t && "lange her" !in t); assertEquals("", Promises.forTale(Character(id = "z", name = "Z"), p, now)) }
+}

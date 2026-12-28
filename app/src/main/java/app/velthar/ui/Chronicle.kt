@@ -101,6 +101,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                         Text(tr("Du & ${c.name}", "You & ${c.name}"), style = MaterialTheme.typography.headlineMedium, color = OnImage)
                     }
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth().padding(top = 12.dp), details = false)
+                    YourWord(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { reread(vm, it, go) }
                 }
             }
@@ -127,6 +128,26 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                     }
                 }
             }
+        }
+    }
+}
+
+/** What you gave them your word on: a tap says you kept it, the cross lets it go without a word. */
+@Composable
+private fun YourWord(vm: AppViewModel, c: Character, modifier: Modifier) {
+    val open = c.promises.filter { it.kept == 0L }.asReversed(); val kept = c.promises.count { it.kept > 0 }; if (open.isEmpty() && kept == 0) return
+    val cs = MaterialTheme.colorScheme
+    Surface(modifier, shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) {
+        Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("🤝", fontSize = 20.sp); Spacer(Modifier.width(Gap.s)); Text(tr("Dein Wort", "Your word"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (kept > 0) Text(tr("$kept gehalten", "$kept kept"), style = MaterialTheme.typography.labelLarge, color = cs.primary) }
+            open.forEach { w -> Column {
+                Text("„${w.what}“", style = StoryText.copy(fontSize = 16.sp, lineHeight = 23.sp))
+                Text(app.velthar.game.Promises.ago(w).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+                    FilledTonalButton({ vm.keepWord(c.id, w) }, shapes = ButtonDefaults.shapes()) { Text(tr("Gehalten", "Kept")) }
+                    TextButton({ vm.dropWord(c.id, w) }, shapes = ButtonDefaults.shapes()) { Text(tr("Hat sich erledigt", "Let it go")) } } } }
+            if (open.isEmpty()) Text(tr("Gerade ist nichts offen.", "Nothing is open right now."), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         }
     }
 }

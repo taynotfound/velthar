@@ -1091,7 +1091,7 @@ open class ScreenshotTest {
         vm.updateProfile { p -> p.copy(
             itemNotes = mapOf("Glänzender Kiesel" to "Geschenk von Pim · 5.11."), inventory = p.bag + "Glänzender Kiesel",
             characters = p.characters.map { it.copy(affection = 45, milestones = listOf("Erstes Geschenk", "Erster Insiderwitz", "Geheimnis enthüllt: der Ring"),
-                memories = listOf("Bug hat Pim einen Knopf geschenkt und Pim hat nicht getauscht."), playerFacts = listOf("Hat eine Katze namens Bohne")) },
+                memories = listOf("Bug hat Pim einen Knopf geschenkt und Pim hat nicht getauscht."), playerFacts = listOf("Hat eine Katze namens Bohne"), promises = System.currentTimeMillis().let { n -> listOf(app.velthar.data.Promise("Ich bring dir den Kiesel zurück, Ehrenwort.", n - 9 * 86_400_000L, kept = n, told = true), app.velthar.data.Promise("Ich verspreche dir, dass ich heute früher schlafe.", n - 86_400_000L)) }) },
             chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", "Hallo Pim!", time = 1_793_000_000_000L)))),
         ) }
     }

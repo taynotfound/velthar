@@ -2754,6 +2754,42 @@ ${Prompts.contentRules(profile.filters)}
     /** The talking is over. One message for the first scene. */
     fun startCoup(): String? { val e = app.velthar.game.Coups; val c = profile.coup ?: return null; val crew = c.crew.mapNotNull(::character).filter { !it.dead }; if (crew.isEmpty() || isWaiting(e.TABLE) || !spendMessage()) return null
         val s = e.story(c, crew, myName.callName(), profile.stories.map { it.title }); updateProfile { it.copy(coup = null) }; draft(e.TABLE, ""); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
+    // ---------------------------------------------------------------- A case (game/Cases.kt)
+    /** Your people take the parts; if there are fewer than five, somebody passing by plays along. Costs nothing. */
+    fun openCase(id: String, ids: List<String>, seed: Long = System.currentTimeMillis()): Boolean { val e = app.velthar.game.Cases; if (app.velthar.game.CaseFiles.of(id) == null) return false; val r = kotlin.random.Random(seed)
+        val mine = wolfFolk().filter { it.id in ids }.take(e.SUSPECTS); val names = mine.map { shortName(it) }.toMutableSet()
+        val more = app.velthar.data.Guests.ALL.filter { g -> profile.characters.none { it.fromTemplate == g.t.id } }.shuffled(r).filter { names.add(it.t.name.callName()) }.take(e.SUSPECTS - mine.size)
+        val cast = (mine.map { app.velthar.data.CaseWho(it.id, shortName(it)) } + more.map { app.velthar.data.CaseWho("guest:${it.t.id}", it.t.name.callName()) }).shuffled(r); if (cast.size < e.SUSPECTS) return false
+        cancelFor(e.KEY); updateProfile { it.copy(case = e.open(id, cast, seed)) }; sfx(Sfx.SECRET); return true }
+    private fun case(change: (app.velthar.data.CaseGame) -> app.velthar.data.CaseGame) = updateProfile { p -> p.copy(case = p.case?.let(change)) }
+    /** Searches one spot. What lies there, or null for nothing. */
+    fun lookFor(spot: Int): String? { val e = app.velthar.game.Cases; val g = profile.case ?: return null; if (!e.may(g, spot)) return null; val hit = e.hidden(g)[spot]; case { e.look(it, spot) }; sfx(if (hit != null) Sfx.SECRET else Sfx.PAGE); return hit }
+    fun tieThread(clue: String, who: Int?) { sfx(Sfx.CHOICE); case { app.velthar.game.Cases.tie(it, clue, who) } }
+    fun closeCase() { cancelFor(app.velthar.game.Cases.KEY); updateProfile { it.copy(case = null) } }
+    /** One question, perhaps with a find on the table. One message; it comes back, and the words with it, when nobody answered. */
+    fun askSuspect(i: Int, text: String, clue: String? = null): Boolean { val e = app.velthar.game.Cases; val g = profile.case ?: return false; val c = g.cast.getOrNull(i)?.let { wolfFace(it.id) } ?: return false; val said = text.trim().take(e.LONGEST); val safe = isSafety(said)
+        if (said.isEmpty() && clue == null || clue != null && clue !in e.found(g) || g.accused >= 0 || isWaiting(e.KEY) || !(safe || spendMessage())) return false
+        val mine = app.velthar.data.CaseSaid(true, said, clue); case { it.copy(talk = it.talk + (i to (it.talk[i].orEmpty() + mine))) }; sfx(Sfx.SEND)
+        aiLaunch(tr("${g.cast[i].name} überlegt …", "${g.cast[i].name} is thinking …"), key = e.KEY, paid = if (safe) 0 else 1) { var there = false; try { var raw = ""; var words = ""
+            val sys = e.system(g, i, c, myName.callName(), Prompts.compactSheet(c, profile), Prompts.contentRules(profile.filters), clue) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, i, mine), profile.filters.safeword)
+            for (again in 0..1) { raw = stripReasoning(router(Role.MAIN).complete(sys, talk, "low", 700)); words = e.clean(raw); if (words.isNotBlank() && !outOfCharacter(words)) break; words = "" }
+            noteProvider(); if (words.isBlank()) { error = tr("${g.cast[i].name} schweigt beharrlich. Versuch es noch einmal.", "${g.cast[i].name} says nothing at all. Try again."); return@aiLaunch }
+            there = true; case { k -> if (k.seed != g.seed) k else e.answered(k.copy(talk = k.talk + (i to k.talk[i].orEmpty().dropLastWhile { it.me })), i, mine, if (safe) "" else raw, words) }; sfx(Sfx.RECEIVE)
+            if (data.settings.autoRead && !handsFree) speak(c, words, auto = true)
+        } finally { if (!there) { if (!safe) giveBack(1); case { k -> if (k.seed != g.seed) k else k.copy(talk = k.talk + (i to k.talk[i].orEmpty().dropLastWhile { it.me })) }; if (said.isNotEmpty()) draft(e.KEY + i, said) } } }
+        return true }
+    /** Everybody is called together. What comes of it is settled at once; one message for the scene, and without one it is a short scene. */
+    fun accuse(i: Int) { val e = app.velthar.game.Cases; val was = profile.case ?: return; if (was.accused >= 0 || i !in was.cast.indices || isWaiting(e.KEY)) return
+        val g = was.copy(accused = i); val grade = e.grade(g); val coins = if (profile.caseDay == today()) 0 else grade.coins; val there = g.cast.map { it.id }.toSet(); val f = e.file(g)!!; val won = grade != app.velthar.game.Cases.Grade.WRONG
+        val told = tr("Wir haben einen Krimiabend gespielt: „${f.title}“. Es war ${e.name(g, g.culprit)}, und ${myName.callName()} hat ${if (won) "es herausgefunden" else "die falsche Person angeklagt"}.", "We played an evening of crime: \"${f.title}\". It was ${e.name(g, g.culprit)}, and ${myName.callName()} ${if (won) "worked it out" else "accused the wrong person"}.")
+        fun end(scene: List<app.velthar.data.TalkLine>) { case { k -> if (k.seed != g.seed) k else k.copy(scene = scene) }; celebrate(grade.emoji, grade.title + if (coins > 0) tr(" · +$coins Münzen", " · +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = true) }
+        updateProfile { p -> gainXp(p, if (won) 15 else 8).let { q -> q.copy(case = g, coins = q.coins + coins, caseDay = today(), casesDone = (q.casesDone + e.done(g)).takeLast(60), characters = q.characters.map { c -> if (c.id !in there) c else c.copy(affection = (c.affection + 2).coerceAtMost(100), memories = c.memories + told) }) } }; sfx(Sfx.SECRET)
+        if (won) keepMemory("case:${g.seed}", "🕵️", tr("Fall gelöst: ${f.title}", "Case solved: ${f.title}"), app.velthar.stickers.Mood.PARTY)
+        val cast = g.cast.mapNotNull { wolfFace(it.id) }; if (!canSpend() || cast.size < g.cast.size) { end(e.plain(g)); return }
+        aiLaunch(tr("Alle versammeln sich …", "Everybody gathers …"), key = e.KEY) { var scene = e.plain(g); try { val names = cast.map { it.name }
+            val raw = try { stripReasoning(router(Role.MAIN).complete(e.finale(g, cast, myName.callName(), { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), listOf(ChatMessage("user", e.last(g, myName))), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
+            val lines = if ("<say" !in raw) emptyList() else GroupParser.parse(raw, names, names.first()).lines.mapNotNull { l -> cast.indexOfFirst { it.name == l.speaker }.takeIf { it >= 0 }?.let { app.velthar.data.TalkLine(g.cast[it].id, l.text) } }.filter { !outOfCharacter(it.text) }.take(7)
+            if (lines.size >= 2) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.last(g, myName))) + lines } } finally { end(scene) } } }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
     /** Another path from page [page] on; the old adventure stays as it is. */
     fun forkStory(storyId: String, page: Int): String? { val n = story(storyId)?.let { app.velthar.game.Paths.fork(it, page, profile.stories) } ?: return null

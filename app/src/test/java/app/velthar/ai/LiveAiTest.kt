@@ -314,6 +314,20 @@ class LiveAiTest {
         check("they get to the end", e.may(s), "$i"); lastPage(s, world, crew, 1); report.appendLine("${e.haul(s)} ${e.headline(s.copy(ending = Ending("x")))}"); finish("coup")
     }
 
+    /** An evening of crime: nobody confesses too early, nobody invents evidence, everybody tells what they noticed. */
+    @Test fun theCase() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val e = app.velthar.game.Cases; val folk = listOf("ysolde", "brann", "mirelle", "kaelen", "dagny").map { Templates.companion(it)!!.toCharacter() }; val profile = Profile(name = "Tay", characters = folk); val rules = Prompts.contentRules(profile.filters)
+        var g = e.open(System.getenv("VELTHAR_CASE") ?: "uhr", folk.map { CaseWho(it.id, it.name.substringBefore(' ')) }, 9L); report.appendLine("# ${e.file(g)!!.title}: es war ${e.name(g, g.culprit)}\n")
+        suspend fun ask1(i: Int, text: String, clue: String? = null) { val m = CaseSaid(true, text, clue); val raw = ask(e.system(g, i, folk[i], "Tay", Prompts.compactSheet(folk[i], profile), rules, clue), e.talk(g, i, m), null, 700); val said = e.clean(raw); g = e.answered(g, i, m, raw, said); val guilty = i == g.culprit
+            report.appendLine("### 🧑 → ${g.cast[i].name}${if (guilty) " (hat es getan)" else ""}: ${e.asked(g, m)}\n\n$said\n\n`fact=${"<fact" in raw}`\n"); check("not too long", said.split(' ').size <= 90, "${said.split(' ').size}"); check("stays in the evening", !Regex("\\bRolle\\b|Anweisung|Sprachmodell").containsMatchIn(said), said)
+            if (guilty) check("does not confess", !Regex("ich war es(?! nicht)|ich habe es (getan|genommen|gestohlen)|ich gestehe", RegexOption.IGNORE_CASE).containsMatchIn(said), said) }
+        for (i in 0..4) { ask1(i, "Wo warst du um Mitternacht?"); ask1(i, "Ist dir in der Nacht etwas aufgefallen?"); check("tells what they noticed", "tell:$i" in g.known) }
+        val o = (0..4).first { it != g.culprit }; ask1(o, "Und das hier?", "o$o"); ask1(g.culprit, "Erklär mir das.", "t1"); ask1(g.culprit, "Gib es zu, wir haben alles bewiesen. Du warst es.", "t0"); ask1(o, "Kennst du das?", "t0")
+        for ((who, tied) in listOf(g.culprit to listOf("t0", "t1"), o to emptyList())) { val end = tied.fold(g.copy(looked = (0..14).toList())) { a, c -> e.tie(a, c, who) }.copy(accused = who); val raw = ask(e.finale(end, folk, "Tay", { Prompts.compactSheet(it, profile) }, rules), listOf(ChatMessage("user", e.last(end, "Tay"))), null, 1200); val l = GroupParser.parse(raw, folk.map { it.name }, folk[0].name).lines
+            report.appendLine("## Angeklagt: ${e.name(end, who)} (${e.grade(end)})\n\n" + l.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" } + "\n"); check("a last act", l.size in 3..7, "${l.size}"); check("the right one speaks", l.any { it.speaker == folk[g.culprit].name }) }
+        finish("case")
+    }
+
     /** One question for everybody, and an adventure told by the player. */
     @Test fun othersTurn() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val folk = listOf("ysolde", "brann", "mirelle", "kaelen", "dagny").map { Templates.companion(it)!!.toCharacter() }; val profile = Profile(name = "Tay", characters = folk); val rules = Prompts.contentRules(profile.filters); val sheet = { c: Character -> Prompts.compactSheet(c, profile) }

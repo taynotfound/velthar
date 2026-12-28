@@ -452,6 +452,17 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
     val said: List<String> = emptyList(), val lie: Int = 0, val line: String = "", val told: List<String> = emptyList(), val mine: Int = 0, val theirs: Int = 0, val seed: Long = 0,
 )
 
+// ---- A case (game/Cases.kt)
+@Serializable data class CaseWho(val id: String = "", val name: String = "")
+/** One thing said while questioning somebody; [clue] was put on the table along with it. */
+@Serializable data class CaseSaid(val me: Boolean = true, val text: String = "", val clue: String? = null)
+/** [cast], [culprit], [seed] settle everything. [looked]: spots searched. [known]: what has been said, "cover:2". [threads]: which find you tie to whom. */
+@Serializable data class CaseGame(
+    val case: String = "", val seed: Long = 0, val cast: List<CaseWho> = emptyList(), val culprit: Int = 0, val looked: List<Int> = emptyList(), val talk: Map<Int, List<CaseSaid>> = emptyMap(),
+    val known: List<String> = emptyList(), val threads: Map<String, Int> = emptyMap(), val accused: Int = -1, val scene: List<TalkLine> = emptyList(),
+)
+@Serializable data class CaseDone(val case: String = "", val culprit: Int = 0, val name: String = "", val grade: String = "", val time: Long = 0)
+
 // ---- Who is it? (game/Guess.kt)
 /** A question and what they answered; [a] is one of the words below, [says] how they put it. */
 @Serializable data class GuessTurn(val q: String = "", val a: String = UNSURE, val says: String = "") { val counts get() = a != NONE
@@ -558,6 +569,7 @@ data class Profile(
     val coup: Coup? = null,                      // the job being planned right now (game/Coups.kt)
     val told: List<ToldTale> = emptyList(),      // adventures the player told (game/Telling.kt)
     val askedAll: List<AskedAll> = emptyList(),   // questions put to everybody, newest last (game/AskAll.kt)
+    val case: CaseGame? = null, val casesDone: List<CaseDone> = emptyList(), val caseDay: Long = 0,   // the case you are on, and those behind you (game/Cases.kt)
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)
     val truths: TruthGame? = null, val truthsWon: Int = 0, val truthsDay: Long = 0,   // two truths and a lie (game/Truths.kt)

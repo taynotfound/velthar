@@ -135,6 +135,19 @@ internal fun EyesFilm(vm: AppViewModel, s: Story, a: Aside, room: Pair<Room, Str
         Reel(Film.of(lines, ids.keys.toList(), 3f) { if (app.velthar.game.Eyes.ofYou(it.text)) mine else null }, ids).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
     Stage(vm, reel, lines, a.told, figures, room, Math.floorMod(at.place.hashCode(), 10_000), at.place, nightFor(at.time), weatherFor(at.weather), app.velthar.game.Eyes.title(a.name) to at.place, listOf(at.time, at.weather).filter { it.isNotBlank() }.joinToString(" · "), null, close, close, dream = app.velthar.game.Dreams.isDream(s))
 }
+/** The last act of a case (game/Cases.kt): you accuse, they answer, and then it comes out how it was. */
+@Composable
+internal fun CaseFilm(vm: AppViewModel, g: CaseGame, room: Pair<Room, String>, close: () -> Unit) {
+    val e = app.velthar.game.Cases; BackHandler(onBack = close); val f = e.file(g) ?: return close(); val mine = vm.myName; val where = f.rooms[0].name
+    val cast = remember(g.cast) { g.cast.mapNotNull { w -> vm.wolfFace(w.id)?.let { w.id to it } }.toMap() }
+    val (lines, does) = remember(g.scene) { val said = g.scene.filter { it.who == e.ME || it.who in cast }; fun of(m: ChatMessage) = cast[said[m.time.toInt()].who]
+        val l = Film.talk(said.mapIndexed { i, x -> ChatMessage(if (x.who == e.ME) "user" else "assistant", x.text, time = i.toLong()) }, { m -> of(m)?.let { RadioPlay.Role(it.name, app.velthar.ai.NaturalVoice.voiceFor(it), who = it) } ?: RadioPlay.Role(mine, vm.playerCharacter?.let(app.velthar.ai.NaturalVoice::voiceFor), who = vm.playerCharacter) }) { m -> of(m)?.let(::shortName) ?: mine }
+        (l.map { it.first } + app.velthar.game.Eyes.sentences(e.deed(g)).map { RadioPlay.Line(it, null, "") }) to java.util.IdentityHashMap(l.associate { it.first to it.second }) }
+    val there = remember(g.scene) { (listOf(g.cast[g.accused].id, g.cast[g.culprit].id) + g.scene.map { it.who }).distinct().filter { it in cast }.take(4) }
+    val figures = remember(g.scene) { listOf(Figure("me", mine, "", Figure.Kind.ME, character = vm.playerCharacter)) + there.map { Figure(it, shortName(cast.getValue(it)), NEAR, Figure.Kind.COMPANION, character = cast.getValue(it)) } }
+    val reel = remember(g.scene) { Reel(Film.of(lines, there.map { cast.getValue(it).name } + mine, 3.4f, { does[it] }), there.associateBy { cast.getValue(it).name } + (mine to "me")).also { r -> filmAt?.let { n -> repeat(n) { r.next() } } } }
+    Stage(vm, reel, lines, e.deed(g), figures, room, Math.floorMod(where.hashCode(), 10_000), where, 1f, if (f.id == "uhr") Weather.SNOW else Weather.CLEAR, tr("Der letzte Akt", "The last act") to f.title, tr("Angeklagt: ${e.name(g, g.accused)}", "Accused: ${e.name(g, g.accused)}"), null, close, close)
+}
 /** Where a meeting played: null when the two of you only wrote to each other. */
 internal fun talkPlace(c: Character, m: ChatMessage): Pair<Room, String>? = (m.place?.place?.ifBlank { null }?.let(::roomFor) ?: m.place?.let { meetingPlace(c) })?.let { walkAs(it, app.velthar.game.Life.mapOf(c).id) }
 

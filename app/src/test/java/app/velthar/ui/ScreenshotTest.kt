@@ -1025,6 +1025,20 @@ open class ScreenshotTest {
     @Test fun coupPlay() = screen("44c_coup_play", { vm -> PlayScreen(vm, "sc") {} }) { vm -> onTheJob(vm) }
     @Test fun coupPlan() = screen("44d_coup_plan", { vm -> vm.story("sc")?.let { s -> androidx.compose.material3.Surface { CoupPlan(vm, s, app.velthar.game.Coups.target(s.coup)!!, app.velthar.game.Coups.stand(s), true) {} } } }) { vm -> onTheJob(vm) }
     @Test fun coupPlans() = screen("44e_coup_plans", { vm -> androidx.compose.foundation.layout.Column { app.velthar.game.CoupTargets.ALL.drop(1).take(3).forEach { Blueprint(it, stand = app.velthar.game.Coups.Stand(stage = it.hard, alarm = it.hard)) } } }) { }
+    private fun onTheCase(vm: AppViewModel, tab: Int = 0, talk: Int? = null, end: Boolean = false) { settle(vm, "velthar"); caseTab = tab; caseTalk = talk; val e = app.velthar.game.Cases; vm.openCase("uhr", vm.wolfFolk().take(5).map { it.id }, 9L); var g = vm.profile.case!!; val h = e.hidden(g); val t = h.entries.associate { it.value to it.key }; val o = (0..4).filter { it != g.culprit }
+        for (s in listOf(t.getValue("t0"), (0..14).first { it !in h }, t.getValue("t2"), t.getValue("o${o[0]}"), t.getValue("t1"))) g = e.look(g, s); g = e.tie(e.tie(e.tie(g, "t0", g.culprit), "t2", g.culprit), "o${o[0]}", o[0])
+        g = e.answered(g, 0, app.velthar.data.CaseSaid(text = "Wo warst du um Mitternacht?"), "<fact/>", "*wischt sich die Hände ab* Da, wo ich immer bin. Und bevor du fragst: Ja, allein. Ich bin meistens allein, wenn etwas verschwindet. Das ist Pech, kein Beweis.")
+        g = e.answered(g, 0, app.velthar.data.CaseSaid(text = "Und das hier?", clue = "t0"), "", "Hübsch. *schiebt es mit einem Finger zurück* Gehört mir nicht. Aber ich würde mir ansehen, wer heute so auffällig oft seine Hände versteckt."); g = e.answered(g, o[0], app.velthar.data.CaseSaid(clue = "o${o[0]}"), "", "Gut. Ja.")
+        if (end) g = g.copy(accused = g.culprit).let { it.copy(scene = e.plain(it) + app.velthar.data.TalkLine(it.cast[o[0]].id, "Ich hätte ja auf das Pferd getippt.")) }; vm.updateProfile { it.copy(case = g) } }
+    @Test fun caseFiles() = screen("45a_cases", { vm -> CaseScreen(vm, emptyList()) {} }) { vm -> settle(vm, "velthar") }
+    @Test fun caseHouse() = screen("45b_case_house", { vm -> CaseScreen(vm, emptyList()) {} }) { vm -> onTheCase(vm) }
+    @Test fun casePeople() = screen("45c_case_people", { vm -> CaseScreen(vm, emptyList()) {} }) { vm -> onTheCase(vm, 1) }
+    @Test fun caseTalking() = screen("45d_case_talk", { vm -> CaseScreen(vm, emptyList()) {} }) { vm -> onTheCase(vm, 1, 0) }
+    @Test fun caseBoard() = screen("45e_case_board", { vm -> CaseScreen(vm, emptyList()) {} }) { vm -> onTheCase(vm, 2) }
+    private fun caseFilm(name: String, shot: Int): Unit = try { filmAt = shot; street(name, 1f, setup = { onTheCase(it, end = true) }) { vm -> CaseFilm(vm, vm.profile.case!!, walkAs(roomFor("Schankraum", "velthar"), "velthar")!!) {} } } finally { filmAt = null }
+    @Test fun caseFilmAccused() = caseFilm("99r_film_case1", 1)
+    @Test fun caseFilmAnswer() = caseFilm("99s_film_case2", 2)
+    @Test fun caseEnd() = screen("45f_case_end", { vm -> CaseScreen(vm, emptyList()) {} }) { vm -> onTheCase(vm, end = true) }
     private fun askedAround(vm: AppViewModel) { settle(vm, "velthar"); val said = listOf("Wenn die Wahrheit nur dir hilft und sonst keinem. *dreht den Ring am Finger* Also meistens.", "Nie. Wer lügt, muss sich alles merken. Dafür bin ich zu müde.", "Kommt drauf an, wer fragt. Die Wache? Immer. Meine Großmutter? Versuch es und erzähl mir, wie es war.", "*hebt langsam eine Augenbraue* Warum? Was hast du angestellt?")
         vm.updateProfile { p -> p.copy(askedAll = listOf(app.velthar.data.AskedAll("Wann ist Lügen in Ordnung?", 1_790_000_000_000L, app.velthar.game.AskAll.folk(p).take(4).mapIndexed { i, c -> app.velthar.data.TalkLine(c.id, said[i]) }))) } }
     @Test fun askingAround() = screen("42a_ask_all", { vm -> AskAllScreen(vm, {}) {} }) { vm -> settle(vm, "velthar") }

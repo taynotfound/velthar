@@ -28,7 +28,7 @@
         android:usesCleartextTraffic="true"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Velthar"
+        android:label="${appLabel}"
         android:theme="@style/Theme.Velthar">
         <!-- On-device Stable Diffusion runs on the GPU via the phone's OpenCL driver; since Android 12 apps
              may only load vendor libraries they declare here. Names differ by vendor, so list the common ones. -->

@@ -19,6 +19,10 @@ android {
         versionName = "0.29.0"
         // On-device AI runtime: 64-bit ARM phones only (keeps the APK small).
         ndk { abiFilters += listOf("arm64-v8a") }
+        // A preview that lives next to the real app, with its own data: ./gradlew assembleRelease -Pvelthar.preview
+        val preview = project.hasProperty("velthar.preview")
+        if (preview) { applicationIdSuffix = ".preview"; versionNameSuffix = "-preview" }
+        manifestPlaceholders["appLabel"] = if (preview) "Velthar Vorschau" else "Velthar"
     }
 
     // One fixed key for every build: CI used a new random debug key per run, so Android refused each

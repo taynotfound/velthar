@@ -109,6 +109,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     var showImport by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }; var follow by remember { mutableStateOf<String?>(null) }
     var aside by remember { mutableStateOf<String?>(null) }   // whom you take aside; "" = whoever is first
+    var eared by remember { mutableStateOf<app.velthar.data.Aside?>(null) }   // what you overheard, as a film
     val asides = remember(s.asides, s.messages) { s.asides.groupBy { s.messages.getOrNull(it.at - 1) } }
     var fork by remember { mutableStateOf<Int?>(null) }; val roads = remember(s.ending, s.messages) { if (s.ending == null) emptyList() else app.velthar.game.Paths.crossroads(s) }   // where it could have gone otherwise
     var held by remember { mutableStateOf<ChatMessage?>(null) }   // a page under the finger
@@ -128,6 +129,9 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val hands = remember(id) { HandsFree() }
     // The first page, a new act and the end arrive as a film, once, while one is here to see it.
     var film by remember { mutableStateOf<ChatMessage?>(null) }; var whole by remember { mutableStateOf(false) }; var closed by remember(id) { mutableStateOf(s.ending != null) }; val able = remember { app.velthar.ui.street.near3d(ctx) }; var pages by remember(id) { mutableIntStateOf(s.messages.size) }
+    // Whoever listens sees them, too: the film opens as soon as they talk.
+    val whispers = s.asides.count { it.lines.isNotEmpty() }; var heardOf by remember { mutableIntStateOf(whispers) }; val fresh = app.velthar.game.Eavesdrop.here(s); val stage = fresh?.let { heardSet(s, it) }
+    LaunchedEffect(whispers) { if (whispers > heardOf && fresh != null && stage != null && vm.data.settings.films && film == null && !hands.on) { vm.stopSpeaking(); aside = null; eared = fresh }; heardOf = whispers }
     LaunchedEffect(s.messages.size, s.ending != null) { val new = s.messages.lastOrNull(); if (s.messages.size > pages && new?.role == "assistant" && vm.data.settings.films && !hands.on && (new.opens != null || s.messages.count { it.role == "assistant" } == 1)) film = new; pages = s.messages.size
         if (s.ending != null && !closed && able && vm.data.settings.films && !hands.on && s.learn.isBlank()) { vm.stopSpeaking(); film = null; whole = true }; closed = s.ending != null }
     val direct = androidx.compose.runtime.saveable.rememberSaveable(id) { (vm.stepInto == id).also { if (it) vm.stepInto = null } }   // came in from the street and goes back there
@@ -229,7 +233,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 LazyColumn(Modifier.fillMaxSize().fadeBelow(listState).padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
                     items(visible) { m -> Column { if (m === visible.firstOrNull()) app.velthar.game.Laws.motto(s.worldId)?.let { LawOfTheLand(it) }; m.opens?.let { ActOpens(it) }; arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
-                        asides[m]?.forEach { a -> if (a.lines.isNotEmpty()) HeardNote(vm, a) else AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
+                        asides[m]?.forEach { a -> if (a.lines.isNotEmpty()) HeardNote(vm, s, a) { vm.stopSpeaking(); eared = it } else AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
                     if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
                     // From the third move on there is something to suspect.
                     if (app.velthar.game.Hunches.may(s) && app.velthar.game.Endings.turns(s) >= 3) item(key = "hunch") { TextButton({ hunch = true }, contentPadding = PaddingValues(horizontal = 10.dp)) { Icon(Icons.Default.Lightbulb, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
@@ -242,9 +246,10 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     }
     LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
     film?.let { m -> val set = filmable(s, m); if (set == null) film = null else Cutscene(vm, s, m, set, faces, site?.takeIf { m.place == null || m.place.place == s.state.location }?.let { (trip!!.id + it).hashCode() }) { film = null } }
+    eared?.let { a -> val set = heardSet(s, a); if (set == null) eared = null else HeardFilm(vm, s, a, set) { eared = null } }
     if (whole) FilmOfAll(vm, s, faces) { whole = false }
-    if (within && ground != null && film == null && !whole) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
-        StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.myName, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() },
+    if (within && ground != null && film == null && !whole && eared == null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
+        StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.myName, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() }, listen = if (!busy && app.velthar.game.Eavesdrop.may(s, vm.profile)) ({ aside = EARS }) else null,
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}
                 f.kind == Figure.Kind.COMPANION -> aside = f.id
@@ -263,7 +268,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     fork?.let { i -> ForkDialog(s, i, { fork = null }) { fork = null; vm.forkStory(id, i)?.let(open) } }
     ShareWhenDone(vm)
     if (casting) CastSheet(vm, s, !vm.isWaiting("story:$id"), { casting = false }) { t, check -> casting = false; vm.storyAction(id, t, check = check) }
-    aside?.let { who -> AsideSheet(vm, s, who) { aside = null } }
+    aside?.let { who -> AsideSheet(vm, s, who, { a -> aside = null; vm.stopSpeaking(); eared = a }) { aside = null } }
     if (showState) JournalSheet(vm, s, { showState = false }, { showState = false; talk(it) },
         onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null,
         onAside = if (app.velthar.game.Asides.may(s, vm.profile) && !vm.isWaiting("story:$id")) ({ showState = false; aside = it }) else null,

@@ -985,6 +985,18 @@ open class ScreenshotTest {
     @Test fun behindTheDoor() = screen("21q_listen", { vm -> androidx.compose.foundation.layout.Column { androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(24.dp)); AsideTalk(vm, vm.story("s4")!!, EARS) } }) { vm -> whispered(vm) }
     @Test fun heardBehindTheDoor() = screen("21q_listened", { vm -> androidx.compose.foundation.layout.Column { androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(24.dp)); AsideTalk(vm, vm.story("s4")!!, EARS) } }) { vm -> eared(vm, true) }
     @Test fun heardOnThePage() = screen("21q_listen_page", { vm -> PlayScreen(vm, "s4") {} }) { vm -> eared(vm, false) }
+    private fun heardFilm(name: String, shot: Int) = try { filmAt = shot; street(name, 0.5f, setup = { vm -> eared(vm, true); val s = vm.story("s4")!!; vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == "s4") s.copy(state = s.state.copy(location = "Taverne Zum Krähenfuß", time = "Abend")) else it }) } }) { vm -> val s = vm.story("s4")!!; val a = s.asides.last(); HeardFilm(vm, s, a, heardSet(s, a)!!) {} } } finally { filmAt = null }
+    @Test fun heardFilmTitle() = heardFilm("99f_heard0", 0)
+    @Test fun heardFilmFace() = heardFilm("99f_heard2", 2)
+    @Test fun heardFilmAnswer() = heardFilm("99f_heard4", 4)
+    @Test fun heardFilmBrann() = heardFilm("99f_heard3", 3)
+    @Test fun heardFilmLate() = heardFilm("99f_heard7", 7)
+    @Test fun heardFilmSeen() = heardFilm("99f_heard10", 10)
+    @Test fun listeningOpensTheFilm() { app.velthar.ui.street.streetStandIn = { _, _ -> }; try { val vm = vm(); whispered(vm); vm.story("s4")!!.let { s -> vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == "s4") s.copy(asides = emptyList(), state = s.state.copy(location = "Taverne Zum Krähenfuß")) else it }) } }; compose.mainClock.autoAdvance = false
+        compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = "dark")) { AppSurface { PlayScreen(vm, "s4") {} } } }; fun go(n: Int = 12) = repeat(n) { compose.mainClock.advanceTimeBy(100); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+        go(); compose.onNodeWithText("Überspringen").assertDoesNotExist(); val s = vm.story("s4")!!; val (a, b) = app.velthar.game.Eavesdrop.pair(s, vm.profile)!!
+        val lines = listOf(a to "Leise.", b to "Ich bin leise.", a to "Nie.").map { (c, t) -> app.velthar.data.TalkLine(c.id, t) }; vm.updateProfile { p -> p.copy(stories = p.stories.map { if (it.id == "s4") app.velthar.game.Asides.added(s, app.velthar.game.Eavesdrop.aside(s, a, b, lines, false)) else it }) }
+        go(); compose.onNodeWithText("Überspringen").performClick(); go(); compose.onNodeWithText("Überspringen").assertDoesNotExist() } finally { app.velthar.ui.street.streetStandIn = null } }
     @Test fun aQuietWord() = screen("21p_aside", { vm -> androidx.compose.foundation.layout.Column { androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(24.dp)); AsideTalk(vm, vm.story("s4")!!, "") } }) { vm -> whispered(vm) }
     /** A page as a film: the title, a face, two of them, the end. */
     private fun film(name: String, shot: Int) = try { filmAt = shot; street(name, 0.5f, setup = { vm -> whispered(vm); val s = vm.story("s4")!!; vm.deleteStory("s4"); vm.createStory(s.copy(messages = listOf(app.velthar.data.ChatMessage("assistant", "Nebel liegt auf der Brücke, und die Gänse schweigen. Hedda verschränkt die Arme. „Zoll ist Zoll“, sagt Hedda. „Zwei Kupfer, oder du schwimmst.“ „Dann schwimmen wir eben“, sagt Ysolde und lacht. Niemand rührt sich.", opens = app.velthar.data.ActOpening(2, "Der Preis der Brücke"), place = app.velthar.data.Where("Brücke von Rabenfurt", "Abend", "Nebel"))))) }) { vm ->

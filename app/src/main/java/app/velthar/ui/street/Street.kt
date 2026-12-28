@@ -29,6 +29,8 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     val number = Math.floorMod((figure?.body ?: figure?.id ?: id).hashCode() * 31 + 7, 9973); val seed = number % 97 / 9.7f; var bones: FloatArray? = null
     val parts by lazy { Cast.of(folk, extras, folk.female ?: female ?: (number % 2 == 0), number) }
     val seated get() = act == Act.SIT
+    /** Their hat reaches out over their shoulders. */
+    val brim get() = if (pet) 0f else if (folk == Folk.MAGE || Extra.POINTED in extras || Extra.HAT in extras) 0.28f else 0f
     /** The height of an animal's face. */
     val head get() = (beast?.tall ?: 0.7f) * 0.86f * tall
     /** Seconds they go on talking; new words start it, as long as it takes to say them. */
@@ -259,7 +261,7 @@ internal class Street(val town: Ground) {
     /** How far from the middle of the picture somebody has to stand at [q] of the way so as not to fill its edge. */
     private fun clear(q: Float, e: FloatArray, at: FloatArray) = if (q > 0.8f) 0.4f else 0.5f + 0.2f * q * hypot(at[0] - e[0], at[2] - e[2])
     /** Those who hide [of] from the camera. */
-    private fun inTheWay(c: Cam, of: Person) = cast().filter { p -> p !== of && (0..12).any { i -> val q = i / 12f; val r = clear(q, c.eye, c.at); hypot(p.x - c.eye[0] - (of.x - c.eye[0]) * q, p.z - c.eye[2] - (of.z - c.eye[2]) * q) < r && hypot(p.x - of.x, p.z - of.z) > 0.2f } }.map { it.id }.toSet()
+    private fun inTheWay(c: Cam, of: Person) = cast().filter { p -> p !== of && (0..12).any { i -> val q = i / 12f; val r = clear(q, c.eye, c.at) + p.brim; hypot(p.x - c.eye[0] - (of.x - c.eye[0]) * q, p.z - c.eye[2] - (of.z - c.eye[2]) * q) < r && hypot(p.x - of.x, p.z - of.z) > 0.2f } }.map { it.id }.toSet()
     /** Is the way from the camera to what it shows free, and is there a place for the camera? */
     private fun open(e: FloatArray, at: FloatArray, of: Person?): Boolean {
         if (e[1] < 0.3f || town.indoors && (e[1] > town.ceiling - 0.3f || !town.bounds.deflate(0.35f).contains(Offset(e[0], e[2])))) return false
@@ -268,7 +270,7 @@ internal class Street(val town: Ground) {
         if (leaves(e[0], e[1], e[2], 0.6f)) return false
         for (i in 0..12) { val q = i / 14f; if (i > 0 && leaves(e[0] + (at[0] - e[0]) * q, e[1] + (at[1] - e[1]) * q, e[2] + (at[2] - e[2]) * q, 0f)) return false; val px = e[0] + (at[0] - e[0]) * q; val py = e[1] + (at[1] - e[1]) * q; val pz = e[2] + (at[2] - e[2]) * q
             if (town.solids.any { it.h > py - 0.1f && it.holds(px, pz, if (i == 0) 0.35f else 0.08f) } || !town.indoors && i == 0 && town.lamps.any { hypot(it.x - px, it.z - pz) < 0.6f && it.y > py - 0.5f }) return false
-            if (of != null && cast().any { it !== of && hypot(it.x - px, it.z - pz) < clear(q, e, at) && head(it) + 0.35f > py }) return false }
+            if (of != null && cast().any { it !== of && hypot(it.x - px, it.z - pz) < clear(q, e, at) + it.brim && head(it) + 0.35f > py }) return false }
         return true }
     /** The camera for a shot: [seen] is whom it shows, null for all. The returned function moves it from 0 to 1. */
     fun shoot(cut: app.velthar.game.Film.Cut, seen: String?, before: String?, side: Int): (Float) -> Cam {

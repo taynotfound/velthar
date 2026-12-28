@@ -63,7 +63,7 @@ internal fun saidOn(page: String, roles: List<app.velthar.ai.RadioPlay.Role>): M
  * beneath it; whoever you walk up to can be spoken to. When the story moves on, so does the place.
  */
 @Composable
-internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, seed: Int? = null, leave: (() -> Unit)? = null, hands: () -> Unit = {}, onFigure: (Figure) -> Unit, onRetry: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
+internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figures: List<Figure>, page: String, waiting: Boolean, seed: Int? = null, leave: (() -> Unit)? = null, hands: () -> Unit = {}, listen: (() -> Unit)? = null, onFigure: (Figure) -> Unit, onRetry: (() -> Unit)? = null, act: (String, Checks.Check?) -> Unit, close: () -> Unit) {
     val free = vm.profile.filters.freeText; var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; var to by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }   // what you are about to say, and to whom
     val out = leave ?: close; BackHandler { if (words != null) words = null else out() }
     val cs = MaterialTheme.colorScheme; val roles = remember(s.companionIds, s.state.npcs) { vm.rolesOf(s) }; val said = remember(page, roles) { saidOn(page, roles) }
@@ -92,6 +92,7 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
                         Row(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) { Text(listOf("I", "II", "III", "IV")[i], Modifier.padding(end = Gap.s), style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary); Column { Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis); if (dice) check?.let { Odds(it, vm.profile.skills, Modifier.padding(top = 2.dp)) }; help?.let { h -> HelpChip(h, vm.profile.characters.firstOrNull { it.name == h.name }, yes, true) { yes = it } } } } } }
                 if (s.options.isEmpty()) item { FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, Modifier.heightIn(min = 52.dp)) { Text(tr("Weiter", "Continue")) } }
                 item { FilledTonalButton({ act(tr("Ich sehe mich hier genau um.", "I take a close look around."), null) }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Umsehen", "Look around")) } }
+                if (listen != null) item { FilledTonalButton(listen, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Lauschen", "Listen in")) } }
                 if (free) item { FilledTonalButton({ to = ""; if (words == null) words = "" }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Selbst schreiben", "Write it yourself")) } }
                 item { HandsFreeChip(hands) }
             }

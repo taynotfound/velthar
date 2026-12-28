@@ -47,7 +47,9 @@ open class ScreenshotTest {
     @get:Rule(order = 0) val share = org.junit.rules.TestRule { base, d -> object : org.junit.runners.model.Statement() { override fun evaluate() {
         org.junit.Assume.assumeTrue(if (System.getProperty("velthar.split") == null) half == 0 else Math.floorMod(d.methodName.hashCode(), 2) == half)
         // VELTHAR_SMALL=1: the same pictures on a small phone with large letters. VELTHAR_LIGHT=1: by day.
-        if (System.getenv("VELTHAR_SMALL") != null) { org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-night-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.5f) }; base.evaluate() } } }
+        if (System.getenv("VELTHAR_SMALL") != null) { org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-night-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.5f) }
+        if (System.getenv("VELTHAR_WIDE") != null) org.robolectric.RuntimeEnvironment.setQualifiers("w891dp-h411dp-land-night-xhdpi"); base.evaluate()   // VELTHAR_WIDE=1: held sideways
+        } } }
     @get:Rule(order = 1) val compose = createComposeRule()
 
     private fun vm() = AppViewModel(ApplicationProvider.getApplicationContext<Application>()).also { if (System.getenv("VELTHAR_EN") != null) { it.updateSettings { s -> s.copy(language = "en") }; app.velthar.data.Lang.en = true } }   // VELTHAR_EN=1: in English
@@ -460,6 +462,10 @@ open class ScreenshotTest {
     @Test fun wizardStart() = wizardShot("13_wizard_start", 0)
     @Test fun wizardLook() = wizardShot("14_wizard_look", 1, "ysolde")
     @Test fun wizardPersonality() = wizardShot("15_wizard_personality", 2, "ysolde")
+    @Test fun wizardLife() = wizardShot("15b_wizard_life", 3, "ysolde")
+    @Test fun wizardBond() = wizardShot("15c_wizard_bond", 4, "ysolde")
+    @Test fun wizardVoice() = wizardShot("15d_wizard_voice", 5, "ysolde")
+    @Test fun sliders() = screen("22b_sliders", { _ -> androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { app.velthar.data.TRAITS.take(7).forEachIndexed { i, t -> LabeledSlider(t.label, i * 2 - 4, t.min, t.max) {} } } }) { }
     @Test fun wizardDone() = wizardShot("16_wizard_done", 6, "ysolde")
 
     /** Eigenleben: the companions' map, and a chat after a four-hour pause (where they are now, under the last message). */
@@ -894,6 +900,10 @@ open class ScreenshotTest {
     @Test fun aLetterOnTheTable() = screen("21zf_table", { _ -> PaperTable(papers[0].copy(title = "Für unterwegs", by = "Ysolde", text = "Drei Tage ohne dich, und Komma hat angefangen, deinen Namen falsch auszusprechen. Ich korrigiere ihn nicht.\n\nKomm wieder."), {}, onPage = {}) {} }) {}
     @Test fun aLetterAsAPicture() { var got: android.graphics.Bitmap? = null; compose.setContent { VelTheme(app.velthar.data.AppSettings(dynamicColor = false, themeMode = "dark")) { PaperTable(papers[1], { got = it }, null) {} } }; compose.onRoot().captureRoboImage("build/outputs/roborazzi/21zg_wanted_table.png"); compose.onNodeWithText("Als Bild teilen").performClick(); compose.waitUntil(5000) { got != null }; val b = got!!; org.junit.Assert.assertTrue("${b.width}x${b.height}", b.height in b.width / 3..b.width * 2)
         java.io.File("build/outputs/roborazzi/21zg_shared.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    @Test fun yourWords() { screen("21zi_your_words", { _ -> val day = 1_790_000_000_000L; androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(16.dp)) { RelationshipCard(app.velthar.data.Templates.companion("ysolde")!!.toCharacter().copy(affection = 48, milestones = listOf("Erster Insiderwitz")), 1,
+        words = listOf(app.velthar.game.OurWords.Word("Löffel", 14, true, "Ich hab nur einen Löffel dabei, wird schon reichen.", day), app.velthar.game.OurWords.Word("Gänse", 9, false, "Sechs Gänse, und keine davon hat mich gegrüßt.", day), app.velthar.game.OurWords.Word("Pflaumenschnaps", 6, false, "Nie wieder Pflaumenschnaps.", day), app.velthar.game.OurWords.Word("Regen", 5, true, "Bei dem Regen?", day))) } })
+        compose.onNodeWithText("Löffel", substring = true).performClick(); compose.mainClock.advanceTimeBy(1_000); compose.onNodeWithText("wird schon reichen", substring = true).assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/21zi_your_words.png") }
     @Test fun whatIsAhead() = screen("21zh_ahead", { _ -> val t = app.velthar.data.localDay(); androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(16.dp)) { RelationshipCard(app.velthar.data.Templates.companion("ysolde")!!.toCharacter().copy(affection = 48, playerFacts = listOf("Tays Schwester heißt Lena und mag Pflanzen."),
         plans = listOf(app.velthar.data.Plan(t + 1, "Morgen hab ich das Gespräch mit meiner Chefin."), app.velthar.data.Plan(t + 5, "Ich fahr am Samstag zu meiner Schwester Lena. Die hat Geburtstag."))), 1, forget = {}, drop = {}) } }) {}
     @Test fun aFaceFromBefore() = lit(0f) { screen("21zh_known_again", { _ -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {

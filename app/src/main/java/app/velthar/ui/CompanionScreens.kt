@@ -346,7 +346,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (picking) PortraitPickerSheet(vm, vm.canPaint, onPaint = { vm.generatePortrait(c.id) },
                         onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
                     Spacer(Modifier.height(8.dp))
-                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), drop = { vm.forgetPlan(c.id, it) }, letters = vm.chatFor(c.id).messages.filter { it.role == "assistant" }.mapNotNull { it.paper }, forget = { vm.forgetFact(c.id, it) })
+                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), drop = { vm.forgetPlan(c.id, it) }, letters = vm.chatFor(c.id).messages.filter { it.role == "assistant" }.mapNotNull { it.paper }, forget = { vm.forgetFact(c.id, it) },
+                        words = remember(c.id, vm.chatFor(c.id).messages.size) { app.velthar.game.OurWords.of(vm.chatFor(c.id).messages, vm.profile.characters.map { it.name } + vm.profile.name + vm.playerCharacter?.name.orEmpty(), serious = vm::isSafety) })
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { b -> if (b.id == id) { hideChat = false; listState.requestScrollToItem(b.at) } else reread(vm, b, go) }
                     // Their life with the others: who they meet on the map and how that's going.
                     val bonds = c.bonds.filter { b -> vm.character(b.id)?.dead == false }.sortedByDescending { it.score }
@@ -374,10 +375,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 }
             }
         } else {
-            Column(Modifier.padding(pad).fillMaxSize()) {
             // The talk has gone somewhere: there you both are. Out of the way while you type.
-            if (meeting != null && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
-                MeetingBanner(c, meeting, vm.playerCharacter, vm.profile.name, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(132.dp), onEnter = if (ground != null) ({ within = true }) else null) { f -> if (f.id == id) hideChat = true }
+            Beside(Modifier.padding(pad).fillMaxSize(), 132.dp, if (meeting != null && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) ({ size ->
+                MeetingBanner(c, meeting, vm.playerCharacter, vm.profile.name, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).then(size), onEnter = if (ground != null) ({ within = true }) else null) { f -> if (f.id == id) hideChat = true } }) else null) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState) {
                 if (chat.messages.isEmpty() && vm.typingFor != id) item { ChatOpener(c) }
                 itemsIndexed(chat.messages) { i, m ->

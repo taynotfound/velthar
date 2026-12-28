@@ -104,8 +104,8 @@ private fun WolfRound(vm: AppViewModel, g: WolfGame, back: () -> Unit, go: (Scre
     // One bubble at a time: whoever has just come, then by day one voice after the other.
     var voice by remember(g.phase, last.size) { mutableIntStateOf(0) }; LaunchedEffect(g.phase, last.size) { if (!allThere && g.phase == WolfPhase.DAY && last.size > 1) while (true) { delay(4200); voice = (voice + 1) % last.size } }
     val talking = if (g.phase == WolfPhase.GATHER) here.lastOrNull()?.takeIf { it.id != ME && !busy }?.id else last.getOrNull(voice)?.who
-    Column(Modifier.fillMaxSize().background(cs.surface)) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+    GameTable(Modifier.fillMaxSize().background(cs.surface)) {
+        Box(Modifier.fillMaxSize()) {
             val ring = g.seats.filter { it.id != ME && (g.phase != WolfPhase.GATHER || it.yes) }.map { it.id }; val count = g.votes.values.groupingBy { it }.eachCount()
             val figures = remember(here, last, talking, g.phase, target, g.votes, vm.profile.characters) { here.mapNotNull { s -> val c = vm.wolfFace(s.id); if (s.id == ME) Figure(ME, s.name, "", Figure.Kind.ME, character = c) else c?.let { val said = if (s.id != talking) null else if (g.phase == WolfPhase.DAY) last.lastOrNull { it.who == s.id }?.text else if (g.phase == WolfPhase.GATHER) s.line else null
                 Figure(s.id, s.name, "${Street.RING}${ring.indexOf(s.id)}/${ring.size}/${if (g.place == "PLAZA") 4.4f else 2.9f}", Figure.Kind.COMPANION, character = it, does = said?.let(app.velthar.ui.street.Gesture::inside), says = said?.let(app.velthar.ai.Voice::spokenPart)?.takeIf { t -> t.isNotBlank() }?.let { t -> if (t.length > 70) t.take(68).substringBeforeLast(' ') + " …" else t }, badge = if (target == s.id) "👉" else count[s.id]?.takeIf { g.phase == WolfPhase.VERDICT }?.let { n -> "👉$n" }) } } }
@@ -119,7 +119,7 @@ private fun WolfRound(vm: AppViewModel, g: WolfGame, back: () -> Unit, go: (Scre
                     Text(if (g.phase == WolfPhase.GATHER || g.phase == WolfPhase.ROLE) Werewolf.place(g.place).name else (if (g.me.alive) tr("Du bist ", "You are ") + g.me.role.emoji + " " + g.me.role.title else tr("Du bist draußen und siehst zu", "You are out and watching")), style = MaterialTheme.typography.bodyMedium, color = OnImageDim) }
                 IconButton({ quit = true }) { Icon(Icons.Default.Close, tr("Runde abbrechen", "Leave the round"), tint = OnImage) } }
         }
-        Surface(Modifier.fillMaxWidth(), color = cs.surfaceContainerLow) { Column(Modifier.imePadding().navigationBarsPadding().padding(vertical = Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Surface(Modifier.fillMaxWidth(), color = cs.surfaceContainerLow) { Column(Modifier.imePadding().navigationBarsPadding().inHand().padding(vertical = Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (g.phase != WolfPhase.GATHER && g.phase != WolfPhase.ROLE) Seats(vm, g, may, target) { target = if (target == it) null else it }
             when (g.phase) { WolfPhase.GATHER -> Gathering(vm, g, come >= yes.size && !busy, busy); WolfPhase.ROLE -> Card(vm, g); WolfPhase.NIGHT -> Night(vm, g, target)
                 WolfPhase.DAY -> if (g.hunt) Hunt(vm, target, g) else Day(vm, g, target, busy); WolfPhase.VERDICT -> if (g.hunt) Hunt(vm, target, g) else Verdict(vm, g); WolfPhase.OVER -> Over(vm, g, back, go) }

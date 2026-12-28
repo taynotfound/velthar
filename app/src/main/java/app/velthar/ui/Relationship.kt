@@ -32,7 +32,7 @@ private fun stageIndex(affection: Int) = STAGES.indexOfLast { affection >= it.fr
 
 /** The relationship at a glance: stage, a five-step arc, milestones and what the character knows about you. */
 @Composable
-fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, letters: List<Written> = emptyList(), forget: ((String) -> Unit)? = null, drop: ((Plan) -> Unit)? = null) {
+fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, letters: List<Written> = emptyList(), forget: ((String) -> Unit)? = null, drop: ((Plan) -> Unit)? = null, words: List<app.velthar.game.OurWords.Word> = emptyList()) {
     val cs = MaterialTheme.colorScheme
     val idx = stageIndex(c.affection)
     val stage = STAGES[idx]
@@ -106,6 +106,7 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                     }
                 }
             }
+            if (details && words.isNotEmpty()) { Spacer(Modifier.height(14.dp)); OurWordsRow(c, words) }
             if (details && letters.isNotEmpty()) { var full by remember(c.id) { mutableStateOf<Written?>(null) }; var every by remember(c.id) { mutableStateOf(false) }
                 Spacer(Modifier.height(14.dp)); Text(tr("Von ${c.name.callName()} geschrieben", "Written by ${c.name.callName()}"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant); Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { (if (every) letters else letters.takeLast(3)).asReversed().forEach { p -> PaperCard(p, small = p != full, label = if (p == full) tr("Zusammenfalten", "Fold it up") else tr("Ganz lesen", "Read it all")) { full = if (p == full) null else p } } }
@@ -167,3 +168,17 @@ private fun DayLeaf(d: java.time.LocalDate) { val month = d.month.getDisplayName
     Column(Modifier.size(46.dp, 50.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color(0xFFF6EBD3)), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(17.dp).background(androidx.compose.ui.graphics.Color(0xFFA83232)), contentAlignment = Alignment.Center) { Text(month, color = androidx.compose.ui.graphics.Color(0xFFFFF3E0), fontSize = 10.sp, lineHeight = 11.sp, letterSpacing = 1.sp, maxLines = 1, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("${d.dayOfMonth}", color = androidx.compose.ui.graphics.Color(0xFF33241A), fontFamily = DisplayFont, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) } } }
+
+/** What the two of you keep saying; a tap shows where it began. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OurWordsRow(c: Character, words: List<app.velthar.game.OurWords.Word>) {
+    val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; var open by remember(c.id) { mutableStateOf<String?>(null) }
+    Text(tr("Eure Wörter", "Your words"), style = type.labelLarge, color = cs.onSurfaceVariant); Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        words.forEach { w -> FilterChip(open == w.word, { open = if (open == w.word) null else w.word }, { Text(w.word + "  " + w.times + "×") }) } }
+    words.firstOrNull { it.word == open }?.let { w ->
+        val day = java.time.Instant.ofEpochMilli(w.time).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern(tr("d. MMMM yyyy", "MMMM d, yyyy"), java.util.Locale.forLanguageTag(tr("de", "en"))))
+        Text(app.velthar.data.quoted(w.line), Modifier.padding(top = 4.dp), style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp))
+        Text(if (w.mine) tr("Von dir, am $day", "From you, on $day") else tr("Von ${c.name.callName()}, am $day", "From ${c.name.callName()}, on $day"), Modifier.padding(top = 2.dp), style = type.labelMedium, color = cs.onSurfaceVariant) }
+}

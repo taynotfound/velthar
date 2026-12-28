@@ -89,8 +89,8 @@ private fun Table(vm: AppViewModel, g: DiceGame, back: () -> Unit, go: (Screen) 
     // The others think for a moment; once you are out the rounds go on by themselves.
     LaunchedEffect(g.step, g.phase, g.seed) { if (allThere) return@LaunchedEffect; if (g.phase == DicePhase.SHOWN && out) { delay(2600); vm.playDice(Liars::again) } else if (g.turn != ME && (g.phase == DicePhase.ROLL || g.phase == DicePhase.JUDGE)) { delay(if (g.phase == DicePhase.JUDGE) 2300 else 1500); vm.playDice(Liars::move) } }
     val talks = g.by.takeIf { g.phase == DicePhase.JUDGE && it != ME }
-    Column(Modifier.fillMaxSize().background(cs.surface)) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+    GameTable(Modifier.fillMaxSize().background(cs.surface)) {
+        Box(Modifier.fillMaxSize()) {
             val figures = remember(g, vm.profile.characters) { g.seats.filter { it.id == ME || it.lives > 0 || g.loser == it.id }.mapNotNull { s -> val c = vm.wolfFace(s.id); if (s.id == ME) Figure(ME, s.name, "", Figure.Kind.ME, character = c) else c?.let { Figure(s.id, s.name, NEAR, Figure.Kind.COMPANION, character = it,
                 says = if (talks == s.id) app.velthar.ai.Voice.spokenPart(g.line) else null, does = if (talks == s.id) app.velthar.ui.street.Gesture.inside(g.line) else null, badge = if (g.turn == s.id && (g.phase == DicePhase.ROLL || g.phase == DicePhase.JUDGE)) "🎲" else if (g.loser == s.id) "💔" else null) } } }
             if (vm.streetView) RoomStreet(Room.TAVERN, Math.floorMod(g.seed.toInt(), 10_000), "velthar", figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, playing = true, place = tr("Taverne", "Tavern"), hour = 1f, sky = Climate.CLEAR)
@@ -99,7 +99,7 @@ private fun Table(vm: AppViewModel, g: DiceGame, back: () -> Unit, go: (Screen) 
                 IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück, das Spiel wartet", "Back, the game waits"), tint = OnImage) }
                 Column(Modifier.weight(1f)) { Text("Mäxchen", style = type.titleLarge, color = OnImage); Text(tr("Runde ${g.round}", "Round ${g.round}") + (if (g.round == 1 && g.refused.isNotEmpty()) " · " + tr("Keine Lust: ", "Not in the mood: ") + g.refused.joinToString() else ""), style = type.bodyMedium, color = OnImageDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 IconButton({ quit = true }) { Icon(Icons.Default.Close, tr("Aufstehen", "Leave the table"), tint = OnImage) } } }
-        Surface(Modifier.fillMaxWidth(), color = cs.surfaceContainerLow) { Column(Modifier.navigationBarsPadding().padding(vertical = Gap.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Surface(Modifier.fillMaxWidth(), color = cs.surfaceContainerLow) { Column(Modifier.navigationBarsPadding().inHand().padding(vertical = Gap.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Gap.s), horizontalArrangement = Arrangement.SpaceEvenly) { g.seats.forEach { s -> Column(Modifier.weight(1f).background(if (s.id == g.turn && g.phase != DicePhase.OVER && g.phase != DicePhase.SHOWN) cs.secondaryContainer else Color.Transparent, RoundedCornerShape(14.dp)).padding(vertical = 6.dp).alpha(if (s.lives > 0) 1f else 0.4f).semantics(mergeDescendants = true) { contentDescription = "${n(s.id)}: " + tr("${s.lives} Leben", "${s.lives} lives") }, horizontalAlignment = Alignment.CenterHorizontally) {
                 vm.wolfFace(s.id)?.let { CharacterAvatar(it, 42.dp) } ?: Avatar(s.id, "", s.name, 42.dp); Text(n(s.id), style = type.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row { repeat(Liars.LIVES) { i -> Box(Modifier.padding(2.dp).size(8.dp).background(if (i < s.lives) Color(0xFFE0566B) else cs.surfaceContainerHighest, CircleShape)) } } } } }

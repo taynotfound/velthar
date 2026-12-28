@@ -757,9 +757,8 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     LaunchedEffect(adventure, msgs.isNotEmpty()) { if (before == null && adventure && msgs.isNotEmpty()) before = app.velthar.game.Recap.due(msgs, me) }
     val member = r == null || r.kind != "adventure" || r.members.any { it.handle == me }
     if (before == true && r != null) Box(modifier) { RoomRecap(r, msgs.toList(), { seq -> before = false; scope.launch { delay(120); msgs.indexOfFirst { it.seq == seq }.takeIf { it >= 0 }?.let { list.scrollToItem(it) } } }) { before = false } }
-    else Column(modifier) {
-        if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
-            PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).height(170.dp), vm.profile.characters, onEnter = if (onStage != null && member && msgs.any { it.role == "narrator" }) ({ within = true }) else null)
+    else Beside(modifier, 170.dp, if (r?.adventure == true && vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) ({ size ->
+            PartyScene(r, msgs, me, vm.playerCharacter, Modifier.fillMaxWidth().padding(horizontal = Gap.s).then(size), vm.profile.characters, onEnter = if (onStage != null && member && msgs.any { it.role == "narrator" }) ({ within = true }) else null) }) else null) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (r?.kind == "lobby" && msgs.isEmpty()) item {
                 Text(if (r.id == Multiplayer.LOBBY) tr("Noch ist es still auf dem Marktplatz. Sag Hallo – oder geh zu einem anderen Ort der Stadt.", "The square is quiet so far. Say hi – or walk to another place in the city.")

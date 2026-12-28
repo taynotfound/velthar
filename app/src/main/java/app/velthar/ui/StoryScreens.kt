@@ -150,6 +150,37 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val faces = remember(trip) { trip?.staysAt(System.currentTimeMillis())?.associate { it.who.name to it.who.face }.orEmpty() }
     // Which act the story is in and where it stands, so that you are back in it at a glance.
     val stand = s.state.takeIf { it.beat.isNotBlank() }?.let { listOf(tr("Akt ", "Act ") + listOf("I", "II", "III")[it.act.coerceIn(1, 3) - 1], it.beat).joinToString(" · ") }
+    // Held sideways the page lies on the left and what you can do on the right, as in an open book.
+    val side = sideways()
+    val below: @Composable () -> Unit = {
+        Column {
+            SpeechBar(vm)
+            BusyBar(vm)
+            val queued = vm.isWaiting("story:$id")
+            if ("story:$id" in vm.waitingFor) Text(tr("⏳ Der Erzähler ist gleich dran – noch ${vm.queuePosition("story:$id")} in der Warteschlange.", "⏳ The narrator is up next – ${vm.queuePosition("story:$id")} in the queue."),
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
+            val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
+            if (recap) Unit   // first read where you were, then the choices
+            else { if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
+            if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
+            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages) { it, check ->
+                // Not taken (no messages left today): what you wrote stays where it is.
+                if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
+            } }
+        }
+    }
+    // Where the scene plays; out of the way while you type.
+    val scene: @Composable (Modifier) -> Unit = { size ->
+            if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
+                SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).then(size),
+                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces, onEnter = if (ground != null) ({ within = true }) else null,
+                    // Everyone in the picture can be spoken to: those at your side quietly, the others out loud.
+                    onFigure = { f -> when { f.kind == Figure.Kind.ME -> showState = true
+                        vm.isWaiting("story:$id") || !app.velthar.game.Asides.between(s) -> {}
+                        f.kind == Figure.Kind.COMPANION -> aside = f.id
+                        vm.profile.filters.freeText -> follow = tr("Ich spreche ${f.name} an: ", "I speak to ${f.name}: ") } })
+    }
     Scaffolded(s.title, back, subtitle = stand, actions = {
         IconButton({ vm.generateStoryScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
         IconButton({ showState = true }) { Icon(Icons.AutoMirrored.Filled.MenuBook, tr("Reisetagebuch", "Travel journal")) }
@@ -183,35 +214,10 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                     leadingIcon = { Icon(Icons.Default.RestartAlt, null, tint = MaterialTheme.colorScheme.error) })
             }
         }
-    }, bottom = {
-        Column {
-            SpeechBar(vm)
-            BusyBar(vm)
-            val queued = vm.isWaiting("story:$id")
-            if ("story:$id" in vm.waitingFor) Text(tr("⏳ Der Erzähler ist gleich dran – noch ${vm.queuePosition("story:$id")} in der Warteschlange.", "⏳ The narrator is up next – ${vm.queuePosition("story:$id")} in the queue."),
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-            // The scene is waiting for the narrator (start blocked or last turn failed): "Weiter" retries it for free.
-            val waiting = s.messages.lastOrNull()?.role.let { it == null || it == "user" }
-            if (recap) Unit   // first read where you were, then the choices
-            else { if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued) { vm.endStory(id) }
-            if (s.ending != null) EndChoices(s.ending.next, { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
-            else StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages) { it, check ->
-                // Not taken (no messages left today): what you wrote stays where it is.
-                if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
-            } }
-        }
-    }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
+    }, bottom = { if (!side) below() }) { pad ->
+        Row(Modifier.padding(pad).fillMaxSize()) { Column(Modifier.weight(1.2f).fillMaxHeight()) {
             if (recap) RecapCard(remember(s.id, s.messages.size) { app.velthar.game.Recap.of(s) }, { p -> recap = false; visible.indexOf(s.messages.getOrNull(p)).takeIf { it >= 0 }?.let { listState.requestScrollToItem(it) } }, { recap = false }) { ScenePainting(remember(s.state.location, s.state.time) { viewOf(s) }, Modifier.matchParentSize()) }
-            // Where the scene plays; out of the way while you type.
-            if (vm.data.settings.sceneBanner && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
-                SceneBanner(s.state, s.worldId, vm.playerCharacter, vm.profile.name, s.companionIds.mapNotNull { vm.character(it) }, Modifier.fillMaxWidth().padding(horizontal = Gap.s).padding(bottom = Gap.xs).height(150.dp),
-                    told = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(), faces = faces, onEnter = if (ground != null) ({ within = true }) else null,
-                    // Everyone in the picture can be spoken to: those at your side quietly, the others out loud.
-                    onFigure = { f -> when { f.kind == Figure.Kind.ME -> showState = true
-                        vm.isWaiting("story:$id") || !app.velthar.game.Asides.between(s) -> {}
-                        f.kind == Figure.Kind.COMPANION -> aside = f.id
-                        vm.profile.filters.freeText -> follow = tr("Ich spreche ${f.name} an: ", "I speak to ${f.name}: ") } })
+            if (!side) scene(Modifier.height(150.dp))
             // The story is a page: a sheet of paper (by night, dark vellum) the narrator writes on.
             Surface(Modifier.fillMaxSize().padding(horizontal = Gap.s), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -226,6 +232,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 }
             }
         }
+        if (side && !recap) Column(Modifier.weight(1f).fillMaxHeight()) { BoxWithConstraints(Modifier.weight(1f)) { if (maxHeight >= 90.dp) scene(Modifier.fillMaxHeight()) }; below() } }
     }
     LaunchedEffect(ground == null) { if (ground == null) within = false }     // the story went where nobody has built anything yet: back to the page
     if (within && ground != null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
@@ -309,7 +316,7 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         if (!writing) {
             // The tale comes first: with very large type the cards scroll in their part of the screen instead of pushing the page away.
-            val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.44f).dp
+            val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * if (sideways()) 0.5f else 0.44f).dp
             val more = remember(options) { androidx.compose.foundation.ScrollState(0) }; val scope = rememberCoroutineScope()
             Box { Column(Modifier.fillMaxWidth().heightIn(max = room).verticalScroll(more)) {
             options.take(4).forEachIndexed { i, raw -> val (found, o) = Checks.split(raw); val help = remember(raw, told.size, with) { found?.takeIf { skills == null || Checks.chance(it, skills) < 95 }?.let { Helpers.of(it, with, told) } }; val check = found.takeIf { skills != null }?.with(help.takeIf { i in helped })

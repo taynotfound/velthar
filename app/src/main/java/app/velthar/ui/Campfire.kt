@@ -101,12 +101,11 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
             }
         }
     }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
         // The fire itself; out of the way while you type.
         // The words come first: once there is talk, the picture takes less of a low screen.
         val tight = g.messages.isNotEmpty() && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp / it.fontScale < 560 }
-        if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) Box { FireScene(members, g.messages.lastOrNull { it.role == "assistant" }?.speaker, Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(if (tight) 150.dp else 210.dp))
-            StepInButton({ within = true }, Modifier.align(Alignment.TopEnd).padding(end = 12.dp), tr("Dazusetzen", "Sit with them")) }
+        Beside(Modifier.padding(pad).fillMaxSize(), if (tight) 150.dp else 210.dp, if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) ({ size -> Box { FireScene(members, g.messages.lastOrNull { it.role == "assistant" }?.speaker, Modifier.fillMaxWidth().padding(horizontal = 12.dp).then(size))
+            StepInButton({ within = true }, Modifier.align(Alignment.TopEnd).padding(end = 12.dp), tr("Dazusetzen", "Sit with them")) } }) else null) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), contentPadding = PaddingValues(vertical = 8.dp), state = listState) {
             if (g.messages.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = Gap.l), horizontalAlignment = Alignment.CenterHorizontally) {

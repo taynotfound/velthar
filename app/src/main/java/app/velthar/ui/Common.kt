@@ -139,19 +139,23 @@ fun SectionTitle(t: String) = Row(Modifier.fillMaxWidth().padding(top = Gap.xl, 
 fun LabeledSlider(label: String, value: Int, min: Int, max: Int, between: Pair<String, String>? = null, onChange: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(label, Modifier.weight(1f).padding(end = Gap.s), style = MaterialTheme.typography.bodyMedium)
             Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
                 Text(value.toString(), Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
         // No tick dots (40 of them on wide ranges looked like a broken bar); whole numbers still.
-        Slider(
-            value = value.toFloat(), onValueChange = { onChange(kotlin.math.round(it).toInt()) },
-            valueRange = min.toFloat()..max.toFloat(),
-        )
+        val change = { v: Float -> onChange(kotlin.math.round(v).toInt()) }
+        if (min != -max) Slider(value = value.toFloat(), onValueChange = change, valueRange = min.toFloat()..max.toFloat())
+        else {
+            // Between two opposites the bar grows from the middle: nothing chosen, nothing filled.
+            val state = remember(min, max) { SliderState(value.toFloat(), trackRange = min.toFloat()..max.toFloat()) }
+            LaunchedEffect(value) { if (kotlin.math.round(state.value).toInt() != value) state.value = value.toFloat() }
+            Slider(state = state, onValueChange = { state.value = it; change(it) }, track = { SliderDefaults.CenteredTrack(it) })
+        }
         // What the two ends mean: "Abweisend ↔ Liebevoll" → Abweisend … Liebevoll; a single word → none … very. [between] says it outright.
-        val ends = label.split("↔").map { it.substringBefore('(').trim() }
+        val ends = label.split("↔").map { it.substringAfter(": ").substringBefore('(').trim() }
         val (left, right) = between ?: if (ends.size == 2) ends[0] to ends[1] else tr("gar nicht", "not at all") to tr("sehr", "very")
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Text(left, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

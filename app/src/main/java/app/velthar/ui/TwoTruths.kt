@@ -58,8 +58,8 @@ private fun FaceToFace(vm: AppViewModel, g: TruthGame, back: () -> Unit, go: (Sc
     LaunchedEffect(c == null) { if (c == null) { vm.quitTruths(); back() } }; BackHandler { back() }
     if (quit) SureDialog(tr("Aufhören?", "Stop?"), tr("Das Spiel ist dann vorbei. Was ihr euch schon verraten habt, bleibt.", "The game will be over. What you have already told each other stays."), tr("Aufhören", "Stop"), { quit = false }) { vm.quitTruths(); back() }
     val s = g.now(); val line = when { busy -> ""; g.phase == TruthPhase.SHOWN && s != null -> if (g.pick == s.lie) s.caught else s.fooled; g.phase == TruthPhase.GUESSED -> g.line; else -> "" }
-    Column(Modifier.fillMaxSize().background(cs.surface).imePadding()) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+    GameTable(Modifier.fillMaxSize().background(cs.surface).imePadding()) {
+        Box(Modifier.fillMaxSize()) {
             if (c != null && vm.streetView && !flat) { val here = remember(c, line) { listOf(Figure(c.id, g.name, NEAR, Figure.Kind.COMPANION, character = c, does = Gesture.inside(line), talks = Voice.spokenPart(line))) }
                 RoomStreet(Room.TAVERN, Math.floorMod(g.seed.toInt(), 10_000), "velthar", here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = tr("Taverne", "Tavern"), hour = 1f, sky = Climate.CLEAR, call = { flat = true })
             } else if (c != null) PortraitFill(c, Modifier.fillMaxSize())
@@ -68,7 +68,7 @@ private fun FaceToFace(vm: AppViewModel, g: TruthGame, back: () -> Unit, go: (Sc
                 Column(Modifier.weight(1f)) { Text(tr("Zwei Wahrheiten, eine Lüge", "Two truths and a lie"), style = type.titleMedium, color = OnImage); Text(tr("Du ${g.mine} : ${g.theirs} ${g.name}", "You ${g.mine} : ${g.theirs} ${g.name}"), style = type.bodyMedium, color = OnImageDim) }
                 IconButton({ quit = true }) { Icon(Icons.Default.Close, tr("Aufhören", "Stop"), tint = OnImage) } }
             if (line.isNotBlank()) Text(renderEmphasis(line, OnImageDim), Modifier.align(Alignment.BottomCenter).padding(Gap.m).background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(16.dp)).padding(horizontal = Gap.m, vertical = Gap.s).semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = OnImage, textAlign = TextAlign.Center) }
-        Surface(Modifier.fillMaxWidth(), color = cs.surfaceContainerLow) { Column(Modifier.navigationBarsPadding().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.62f).dp).verticalScroll(rememberScrollState()).padding(horizontal = Gap.page, vertical = Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Surface(Modifier.fillMaxWidth(), color = cs.surfaceContainerLow) { Column(Modifier.navigationBarsPadding().inHand(0.62f).padding(horizontal = Gap.page, vertical = Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             @Composable fun head(t: String) = Text(t, Modifier.fillMaxWidth(), style = type.titleMedium, textAlign = TextAlign.Center)
             @Composable fun wide(t: String, on: Boolean = true, click: () -> Unit) = Button(click, Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = on, colors = tellingButton()) { Text(t) }
             when (g.phase) {

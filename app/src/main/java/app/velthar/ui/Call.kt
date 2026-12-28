@@ -105,7 +105,7 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
         if (on) Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = Gap.page, vertical = Gap.m)) {
             Text(name, style = MaterialTheme.typography.headlineSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(clock(secs) + " · " + place.at, style = MaterialTheme.typography.bodyMedium, color = OnImageDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        } else Ringing(c, name, Modifier.align(Alignment.Center))
+        } else Ringing(c, name, if (sideways()) Modifier.align(Alignment.TopCenter).statusBarsPadding().graphicsLayer { scaleX = 0.72f; scaleY = 0.72f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) } else Modifier.align(Alignment.Center))
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.78f)))).navigationBarsPadding().padding(start = Gap.page, end = Gap.page, top = Gap.xl, bottom = Gap.l), horizontalAlignment = Alignment.CenterHorizontally) {
             if (on) {
                 mine?.takeIf { it.time >= (answer?.time ?: 0L) || busy }?.let { Text("„" + it.text + "“", Modifier.padding(bottom = Gap.xs), style = MaterialTheme.typography.bodySmall, color = OnImageDim, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -145,10 +145,12 @@ internal fun WakeCall(vm: AppViewModel) { val w = vm.waking ?: return; val c = w
     val view = LocalView.current; DisposableEffect(w) { val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { view.keepScreenOn = was } }
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1018)).clickable(remember { MutableInteractionSource() }, null) {}) {
         ChatBackdrop(c, night = true)
-        Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Sideways the clock stands on the left and whoever calls on the right.
+        val side = sideways()
+        Column((if (side) Modifier.align(Alignment.TopStart).fillMaxWidth(0.5f) else Modifier.align(Alignment.TopCenter)).statusBarsPadding().padding(top = if (side) 64.dp else Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(rememberNow().let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }, style = MaterialTheme.typography.displayLarge, color = OnImage)
             Text(tr("Dein Wecker", "Your alarm"), style = MaterialTheme.typography.titleMedium, color = OnImageDim) }
-        Ringing(c, shortName(c), Modifier.align(Alignment.Center), tr("ruft an, um dich zu wecken", "is calling to wake you"))
+        Ringing(c, shortName(c), if (side) Modifier.align(Alignment.TopEnd).fillMaxWidth(0.5f).statusBarsPadding().graphicsLayer { scaleX = 0.66f; scaleY = 0.66f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) } else Modifier.align(Alignment.Center), tr("ruft an, um dich zu wecken", "is calling to wake you"))
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Labelled(tr("Aus", "Stop")) { CallButton(Icons.Default.AlarmOff, tr("Wecker aus", "Stop the alarm"), Color(0xFFD5383A), Color.White, size = 68) { vm.wakeOff() } }

@@ -52,6 +52,7 @@ sealed class Screen {
     data object Goals : Screen()      // the player's own goals (ui/GoalsScreen.kt)
     data object Training : Screen()   // the training diary in the life book (ui/TrainingScreen.kt)
     data class Group(val id: String) : Screen()
+    data class Werewolf(val with: List<String> = emptyList()) : Screen()   // a round of Werewolf (ui/Wolves.kt)
     data class CompanionWizard(val templateId: String? = null) : Screen()
     data object Community : Screen()
     data class LifeMap(val focus: String? = null) : Screen()
@@ -227,6 +228,7 @@ fun AppNav(vm: AppViewModel) {
                     Screen.Kitchen -> KitchenScreen(vm, back)
                     Screen.Goals -> GoalsScreen(vm, back)
                     is Screen.Group -> GroupChatScreen(vm, s.id, back, go)
+                    is Screen.Werewolf -> WolfScreen(vm, s.with, back, go)
                     is Screen.LifeMap -> LifeMapScreen(vm, s.focus, back, go)
                     Screen.Library -> LibraryScreen(vm, back)
                     Screen.Town -> TownScreen(vm, go, null) { switchTab(Tab.START) }

@@ -2788,6 +2788,59 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** [charId] teaches [topic] in their chat from now on; if the chat is running, they open the lesson themselves. */
+    // ---------------------------------------------------------------- Werewolf (game/Werewolf.kt)
+    val wolf: WolfGame? get() = profile.wolf
+    /** The figures are thinking of what to say. */
+    val wolfBusy: Boolean get() = isWaiting("wolf")
+    private fun wolf(change: (WolfGame) -> WolfGame) { val was = profile.wolf ?: return; val now = change(was); updateProfile { it.copy(wolf = now) }; if (now.phase == WolfPhase.OVER && !now.paid) wolfPaid() }
+    /** Whoever sits there, also a stranger who is not one of your companions. */
+    fun wolfFace(id: String): Character? = if (id == app.velthar.game.Werewolf.ME) playerCharacter else if (id.startsWith("guest:")) app.velthar.data.Guests.of(id.removePrefix("guest:"))?.t?.toCharacter()?.copy(id = id) else character(id)
+    fun wolfFolk() = profile.characters.filter { !it.isPlayer && !it.dead && it.canDm && it.kindOf != Kind.PET }
+    /** You ask around: they say yes or no, and whoever is passing by fills the round. */
+    fun askForWolf(place: String, ids: List<String>, seed: Long = System.currentTimeMillis()) { val r = kotlin.random.Random(seed); val w = app.velthar.game.Werewolf
+        val asked = ids.mapNotNull(::character).take(w.MOST - 1).map { c -> val asleep = Life.at(c).asleep; val yes = w.wants(c, asleep, profile.partner == c.id, r); WolfSeat(c.id, shortName(c), yes = yes, line = w.reply(c, yes, asleep, r)) }
+        val names = asked.map { it.name }.toMutableSet(); val strangers = app.velthar.data.Guests.ALL.filter { g -> profile.characters.none { it.fromTemplate == g.t.id } }.shuffled(r).filter { names.add(it.t.name.callName()) }.take((w.LEAST - 1 - asked.count { it.yes }).coerceAtLeast(0))
+        val me = WolfSeat(w.ME, playerCharacter?.name?.callName() ?: profile.name.ifBlank { tr("Du", "You") })
+        val g = WolfGame(place = place, seed = seed, seats = listOf(me) + asked + strangers.map { WolfSeat("guest:${it.t.id}", it.t.name.callName(), line = tr("*kommt gerade vorbei* Habt ihr noch einen Platz frei?", "*happens to pass by* Do you have a seat left?")) })
+        updateProfile { it.copy(wolf = g) }; sfx(Sfx.SEND)
+        val said = asked.mapNotNull { s -> character(s.id)?.let { s to it } }; if (said.isEmpty() || !canSpend()) return
+        aiLaunch(tr("Du fragst herum …", "You ask around …"), key = "wolf") {
+            val sys = "Der Spieler (${me.name}) fragt herum, wer Lust auf eine Runde des Gesellschaftsspiels Werwolf hat, ${w.place(place).at}. Schreibe auf ${Prompts.LANG}, was jede Figur antwortet: ein bis zwei kurze Sätze in ihrer Stimme, höchstens eine kleine Geste in *Sternchen*. Ob sie zusagt, steht fest.\nFIGUREN:\n" + said.joinToString("\n") { (s, c) -> Prompts.compactSheet(c, profile) + "  ANTWORT: " + (if (s.yes) "sagt zu" else "sagt ab") + (if (Life.at(c).asleep) ", wurde gerade geweckt" else "") } + "\n" + Prompts.contentRules(profile.filters) + "\nFORMAT: für jede Figur ein Block <say who=\"NAME\">Text</say>, sonst nichts."
+            val lines = wolfTalk(sys, "Wer hat Lust auf Werwolf?", said.map { it.second }) ?: return@aiLaunch; spendMessage()
+            wolf { cur -> if (cur.seed != seed) cur else cur.copy(seats = cur.seats.map { s -> lines.first.firstOrNull { it.first == s.id }?.let { s.copy(line = it.second) } ?: s }) } } }
+    /** Their words, by seat, and the raw answer; null when nobody could write them (the game goes on with plain ones). */
+    private suspend fun wolfTalk(sys: String, ask: String, who: List<Character>): Pair<List<Pair<String, String>>, String>? = try {
+        val raw = stripReasoning(router(Role.MAIN).complete(sys, listOf(ChatMessage("user", ask)), "low", 700)); val names = who.map { it.name }
+        GroupParser.parse(app.velthar.game.Werewolf.withoutSway(raw), names, names.first()).lines.mapNotNull { l -> who.firstOrNull { it.name == l.speaker }?.let { it.id to l.text } }.takeIf { it.isNotEmpty() }?.let { it to raw }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+    /** Everybody is there: deal the cards. */
+    fun dealWolf() = wolf { g -> val r = kotlin.random.Random(g.seed); sfx(Sfx.DICE); app.velthar.game.Werewolf.deal(g.place, g.seats.filter { it.yes }.let { listOf(it.first()) + it.drop(1).shuffled(r) }, g.seed) }
+    fun wolfNight() { sfx(Sfx.SECRET); wolf(app.velthar.game.Werewolf::nightfall) }
+    /** The seer in you looks at [id]. */
+    fun wolfLook(id: String) = wolf { it.copy(saw = id) }
+    fun wolfDawn(pick: String? = null, save: Boolean = false, poison: String? = null) { sfx(Sfx.PAGE); wolf { app.velthar.game.Werewolf.dawn(it, pick, save, poison) }; if (wolf?.phase == WolfPhase.DAY && wolf?.hunt == false) wolfRound("") }
+    fun wolfShoot(id: String) { sfx(Sfx.CHOICE); val day = wolf?.phase == WolfPhase.DAY; wolf { app.velthar.game.Werewolf.shoot(it, id) }; if (day && wolf?.phase == WolfPhase.DAY) wolfRound("") }
+    fun wolfVote(id: String?) { sfx(Sfx.DICE); wolf { app.velthar.game.Werewolf.vote(it, id) } }
+    fun quitWolf() { cancelFor("wolf"); updateProfile { it.copy(wolf = null) } }
+    /** You say something to the round. False when it did not get out. */
+    fun wolfSay(text: String): Boolean { val t = text.trim(); val g = wolf ?: return false; if (t.isEmpty() || wolfBusy || g.phase != WolfPhase.DAY || g.talks >= app.velthar.game.Werewolf.WORDS || !(isSafety(t) || spendMessage())) return false
+        sfx(Sfx.SEND); wolf { app.velthar.game.Werewolf.mine(it, t) }; wolfRound(t); return true }
+    private fun wolfRound(said: String) { val w = app.velthar.game.Werewolf; val g = wolf ?: return; val turns = w.turns(g, said, if (said.isBlank()) 3 else 2); if (turns.isEmpty()) return
+        aiLaunch(tr("Die Runde redet …", "The round is talking …"), key = "wolf") { val who = turns.mapNotNull { wolfFace(it.id) }
+            val got = wolfTalk(w.system(g, who.joinToString("\n") { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters), Prompts.LANG), w.scene(g, turns, said) + Prompts.safetyNote(said, profile.filters.safeword), who)
+            // One who was left out says it plainly.
+            val lines = turns.map { t -> t.id to (got?.first?.firstOrNull { it.first == t.id }?.second ?: t.plain) }
+            wolf { cur -> if (cur.seed != g.seed || cur.day != g.day || cur.phase != WolfPhase.DAY) cur else w.answered(if (said.isBlank()) cur else if (got != null) w.swayed(cur, w.swaying(got.second)) else w.heard(cur, said), lines) }
+            sfx(Sfx.RECEIVE); if (data.settings.autoRead) lines.firstOrNull()?.let { (id, t) -> speak(wolfFace(id), t, auto = true) } } }
+    /** You stay by the fire with those who know you, and they know what has just happened. */
+    fun afterWolf(ids: List<String>, told: String): String { val have = profile.groups.firstOrNull { !it.auto && it.memberIds.toSet() == ids.toSet() }?.id ?: createGroup(ids); group(have)?.let { g -> saveGroup(g.copy(summary = (g.summary + "\n" + told).trim())) }; return have }
+    /** The end: coins once a day, and they remember it. */
+    private fun wolfPaid() { val g = wolf ?: return; val w = app.velthar.game.Werewolf; val won = w.won(g); val coins = if (profile.wolfDay == today()) 0 else if (won) w.WINNER else w.COINS; val there = g.seats.map { it.id }.toSet(); val told = w.memory(g)
+        updateProfile { p -> gainXp(p, if (won) 15 else 8).let { q -> q.copy(coins = q.coins + coins, wolf = g.copy(paid = true), wolfPlayed = q.wolfPlayed + 1, wolfWon = q.wolfWon + if (won) 1 else 0, wolfDay = today(),
+            characters = q.characters.map { c -> if (c.id !in there) c else c.copy(affection = (c.affection + 2).coerceAtMost(100), memories = c.memories + told) }) } }
+        celebrate(if (won) "🏆" else "🐺", (if (won) tr("Gewonnen!", "You won!") else tr("Verloren, aber was für eine Runde.", "Lost, but what a round.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = true)
+        if (won) keepMemory("wolf:${g.seed}", "🐺", tr("Werwolf gewonnen", "Won at Werewolf"), app.velthar.stickers.Mood.PARTY) }
+
     // ---------------------------------------------------------------- books lent to companions (game/Reading.kt)
     /** The file of a book is being read in. */
     var opening by mutableStateOf(false); private set

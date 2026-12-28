@@ -346,6 +346,23 @@ data class World(
 @Serializable
 data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, val need: Int = 12)
 
+// ---- Werewolf (game/Werewolf.kt)
+@Serializable enum class WolfRole { VILLAGER, WOLF, SEER, WITCH, HUNTER }
+@Serializable enum class WolfPhase { GATHER, ROLE, NIGHT, DAY, VERDICT, OVER }
+/** Somebody in the round. [id]: a companion, "me", or "guest:<template>" for a stranger who joins in. [yes], [line]: what they said when you asked. */
+@Serializable data class WolfSeat(val id: String = "", val name: String = "", val role: WolfRole = WolfRole.VILLAGER, val alive: Boolean = true, val yes: Boolean = true, val line: String = "")
+/** [who]: a seat, blank for the one who runs the game. */
+@Serializable data class WolfSay(val who: String = "", val text: String = "", val day: Int = 1)
+@Serializable data class WolfGame(
+    val place: String = "CAMP", val seats: List<WolfSeat> = emptyList(), val phase: WolfPhase = WolfPhase.GATHER, val day: Int = 1, val step: Int = 0, val seed: Long = 0,
+    val log: List<WolfSay> = emptyList(), val trust: Map<String, Float> = emptyMap(),
+    val known: Map<String, Boolean> = emptyMap(),                    // what the seer has seen: true = wolf
+    val heal: Boolean = true, val poison: Boolean = true, val victim: String? = null, val saw: String? = null,
+    val claimed: String? = null, val accused: String? = null,       // the seer who has spoken up, and against whom
+    val votes: Map<String, String> = emptyMap(), val past: List<Map<String, String>> = emptyList(), val fallen: List<String> = emptyList(),
+    val talks: Int = 0, val spoken: Set<String> = emptySet(), val hunt: Boolean = false, val won: WolfRole? = null, val paid: Boolean = false,
+)
+
 /** A book lent to [who]: [length] characters, read in [days] from [since] on; [told] once they have said that they are through. */
 @Serializable
 data class Lent(val id: String = newId(), val who: String = "", val title: String = "", val author: String = "", val length: Int = 0, val since: Long = 0, val days: Int = 7, val told: Boolean = false)
@@ -441,6 +458,8 @@ data class Profile(
     val built: List<Built> = emptyList(),    // what the player has built in their own town, oldest first (game/Town.kt, Build)
     val spells: List<KnownSpell> = emptyList(),   // small magic learned from companions (game/Spells.kt)
     val lent: List<Lent> = emptyList(),      // real books a companion is reading (game/Reading.kt); the text lies in filesDir/books
+    val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
+    val wolfPlayed: Int = 0, val wolfWon: Int = 0, val wolfDay: Long = 0,   // rounds, victories, and the day coins were last given for one
     val practice: Practice? = null,          // the spell somebody is teaching you right now
     val lesson: Lesson? = null,              // the live lesson running in a companion's chat (game/Lessons.kt)
     val vocab: List<Vocab> = emptyList(),    // words and terms learned in live lessons and language adventures, oldest first

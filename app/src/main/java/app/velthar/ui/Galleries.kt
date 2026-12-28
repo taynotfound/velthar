@@ -96,6 +96,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
                     AssistChip({ go(Screen.Group(g.id)) }, label = { Text((if (g.auto) "💬 " else "🔥 ") + g.title, maxLines = 1) })
                 }
                 FilledTonalButton({ newFire = true }, shapes = ButtonDefaults.shapes()) { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) }
+                FilledTonalButton({ go(Screen.Werewolf()) }, shapes = ButtonDefaults.shapes()) { Text(tr("🐺 Werwolf", "🐺 Werewolf")) }
             }
         }
         item { Spacer(Modifier.height(Gap.s)) }

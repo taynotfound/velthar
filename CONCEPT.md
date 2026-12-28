@@ -98,6 +98,7 @@ Schritt-für-Schritt-Tour statt Fragen-Bombardement: Willkommen → Name → Han
 - **Easter Eggs** ✅: 12 versteckte Momente (Pims Löffel, Vex' Vertrag, 42, Geisterstunde, „Rahtlev“ …), +25 Münzen, Liste im Profil mit vagen Hinweisen.
 - **Taschen & Handel:** Begleiter und Spieler haben ein Inventar; Gegenstände wissen, woher sie kommen („von Pim · 5.11.“); Tausch im Chat mit +/- Anzeige.
 - **Lagerfeuer:** Gruppenchats mit 2–4 Begleitern, die auch miteinander reden.
+- **Werwolf** ✅: Begleiter fragen, wer mag; wer Lust hat, kommt zum Lagerfeuer, zur Ruine oder auf den Marktplatz, Reisende füllen die Runde auf. Das Handy leitet das Spiel und kennt die Karten, die KI schreibt nur, was gesagt wird. Eigene Worte beeinflussen den Verdacht.
 - **Chronik:** Zeitleiste der Geschichte mit jedem Begleiter (erstes Treffen, Meilensteine, Geschenke, Abenteuer, was sie über dich wissen).
 - **Stimmen:** Begleiter sprechen mit zehn natürlichen Stimmen, passend zur Figur. Offline: Pocket TTS (klein/groß, je Sprache ein Paket; die App misst, ob das große auf dem Handy mitkommt) und Supertonic 3 (ein leichtes Paket für alle Lernsprachen). Freiwillig online: Gemini, Fish Audio, HeyGen über den Server oder Gemini/ElevenLabs mit eigenem Schlüssel; sie spielen hörbare Regieanweisungen aus, und fällt der Dienst aus, spricht das Handy; Sätze der Lernsprache werden in ihrer Aussprache gelesen (`Course.voices`); Vorlesen und Spracheingabe.
 

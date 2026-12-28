@@ -102,13 +102,16 @@ internal class Street(val town: Ground) {
     var begin: Offset? = null
     private fun ahead(i: Int, all: Int): Pair<Offset, Float> { val b = begin ?: Offset(x, z); val (dx, dz) = if (all == 1) 0.95f to -1.9f else listOf(-1.5f to -2.1f, 1.7f to -2.4f, 0.65f to -4.1f, -1.2f to -4.6f, 2.5f to -4.7f, 2.7f to -0.9f, -2.6f to -0.7f)[i % 7]; return Offset(b.x + dx, b.y + dz) to kotlin.math.atan2(-dx + if (i % 2 == 0) 0.5f else -0.5f, -dz - 0.9f) }
 
+    /** A seat in a round ("ring:2/7/2.9": the third of seven, so many metres from the middle), with room left for you; everybody looks inwards. */
+    private fun seatIn(place: String): Pair<Offset, Float>? { if (!place.startsWith(RING)) return null; val (i, n, r) = place.removePrefix(RING).split('/').map { it.toFloat() }; val a = 0.72f + (Mesh.TAU - 1.44f) * (i + 0.5f) / n; return Offset(sin(a) * r, -3f + cos(a) * r) to a + PI.toFloat() }
+
     /** Who stands where: in front of the door, or round the open place; keeps those who were already there. */
     fun populate(all: List<Figure>) {
         val figures = all.filter { it.place != WITH_ME }
         mate = all.firstOrNull { it.place == WITH_ME }?.let { f -> val was = mate?.takeIf { it.id == f.id }; val o = was?.let { Offset(it.x, it.z) } ?: beside()
             person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride; it.now = was.now; it.into = was.into }; it.heard(was) } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
-        if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map { if (call) (begin ?: Offset(x, z)) to yaw else ahead(it, near.size) }; val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
+        if (town.spots.isNotEmpty()) { val near = figures.filter { (it.place == NEAR || it.place.startsWith(RING)) && it.kind != Figure.Kind.ME }; val far = figures.filter { it !in near && it.kind != Figure.Kind.ME }; val round = near.mapIndexed { i, f -> if (call) (begin ?: Offset(x, z)) to yaw else seatIn(f.place) ?: ahead(i, near.size) }; val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
             people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true || fit) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; it.heard(was); if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.now = was.now; it.into = was.into } } } }
         else people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
             val s = town.stand(site) ?: return@flatMap emptyList()
@@ -273,7 +276,7 @@ internal class Street(val town: Ground) {
 
     companion object {
         /** How far a face is from the camera in a call. */
-        const val CALL = 1.35f; const val FIT = 2.95f
+        const val RING = "ring:"; const val CALL = 1.35f; const val FIT = 2.95f
         const val TOY = 1; const val PET = 2; const val SAILS = 3; const val PEOPLE = 10 // and one more for each [PersonMesh.of]
         const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f
         private val WIZARD = Regex("zauber|magier|hexe|hexer|wizard|witch|\\bmage\\b|sorcer", RegexOption.IGNORE_CASE)

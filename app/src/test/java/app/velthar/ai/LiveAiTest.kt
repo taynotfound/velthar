@@ -26,7 +26,9 @@ class LiveAiTest {
     private var failed = 0
 
     // The app's own keyless provider, so its prompt fitting (16000-character limit) is tested too.
-    private val provider: LlmProvider = OpenAiCompatProvider(ProviderDefs.FREE, ProviderConfig(enabled = true))
+    // With VELTHAR_LIVE_MODEL set it asks the app's own server instead, within the limits of any device.
+    private val own: String? = System.getenv("VELTHAR_LIVE_MODEL")
+    private val provider: LlmProvider = if (own == null) OpenAiCompatProvider(ProviderDefs.FREE, ProviderConfig(enabled = true)) else { VeltharApi.deviceId = "quellen-check-01"; OpenAiCompatProvider(ProviderDefs.VELTHAR, ProviderConfig(enabled = true, model = own)) }
 
     private suspend fun ask(system: String, history: List<ChatMessage>, dyn: String?, maxTokens: Long = 800): String {
         var last: Exception? = null
@@ -58,10 +60,10 @@ class LiveAiTest {
             // Same context as AppViewModel.replyAsCompanion.
             val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: ${me.affection} (-100..100)" +
                 " | JETZT IM BESITZ – ${me.name}: ${me.items.joinToString()}; Spieler: ${profile.bag.joinToString()}" +
-                Claims.hint(user, profile.bag, me.items, me.name) + Prompts.recentOpenings(history) + Prompts.chatReminder(me.name, "Tay"))
+                Claims.hint(user, profile.bag, me.items, me.name) + Prompts.recentOpenings(history) + Prompts.chatReminder(me.name, "Tay") + Prompts.factHint(user))
             var raw = ask(Prompts.companionSystem(me, profile, null), history, dyn)
             if (outOfCharacter(OutputParser.parse(raw).text)) raw = ask(Prompts.companionSystem(me, profile, null), history, "$dyn | NEUER VERSUCH: Antworte als ${me.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.")
-            val p = OutputParser.parse(raw)
+            val p = OutputParser.parse(raw).let { it.copy(thoughts = Unguessed.thoughts(it.thoughts, "Tay", "", listOf("Komma"))) }
             history += ChatMessage("assistant", p.text, p.thoughts, me.name)
             // Apply the changes the way AppViewModel does (with its guards).
             val inferred = if (p.inventory == null && p.playerInventory == null) Claims.inferredGift(user, p.text, profile.bag) else null
@@ -80,6 +82,7 @@ class LiveAiTest {
             check("reply not empty and not overlong", p.text.isNotBlank() && p.text.split(Regex("\\s+")).size < 200, "${p.text.split(Regex("\\s+")).size} words")
             check("does not speak for the player", !Regex("^\\s*(Du|Spieler|Test)\\s*:", RegexOption.MULTILINE).containsMatchIn(p.text))
             check("offers quick-reply ideas", p.ideas.size >= 2, p.ideas.joinToString(" | "))
+            check("doesn't think of the player as a he", !Regex("(?<!\\p{L})([Ee]r|[Ii]hn|[Ii]hm)(?!\\p{L})").containsMatchIn(p.thoughts.orEmpty()), p.thoughts.orEmpty())
             check("doesn't guess the player's gender", !Regex("\\b(dieser Mann|diese Frau|der Junge|das Mädchen)\\b|\\bihm\\b.*\\bTay\\b", RegexOption.IGNORE_CASE).containsMatchIn((p.thoughts ?: "") + " " + p.text))
             return p
         }
@@ -106,6 +109,22 @@ class LiveAiTest {
         check("affection moves slowly (≤ 15 after 8 turns)", me.affection in -20..15, "affection ${me.affection}")
 
         finish("companion")
+    }
+
+    /** What if: the narrator tells another path from an old page and does not slip back into the first one. */
+    @Test fun anotherPath() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val c = Templates.companion("ysolde")!!.toCharacter(); val profile = Profile(name = "Test", characters = listOf(c), onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }
+        val old = Story(title = "Die Brücke von Rabenfurt", hook = "Eine Brücke, ein Zöllner, ein Geheimnis.", companionIds = listOf(c.id), state = GameState(location = "Verlies von Rabenfurt", npcs = mapOf("Torben" to "Zöllner · stur", "Hedda" to "Kerkermeisterin")), messages = listOf(ChatMessage("user", "(Starte die erste Szene.)"),
+            ChatMessage("assistant", "Torben, der Zöllner, verschränkt die Arme vor der Schranke. »Drei Gold, oder ihr dreht um.« Ysolde seufzt leise.", place = Where("Brücke von Rabenfurt", "Abend", "Nebel")), ChatMessage("user", "Ich schlage Torben nieder."),
+            ChatMessage("assistant", "Torben fällt, die Glocke schlägt, und noch in derselben Stunde schließt Hedda die Kerkertür hinter euch.", place = Where("Verlies von Rabenfurt", "Nacht", ""))))
+        var s = app.velthar.game.Paths.fork(old, 1, listOf(old))!!; report.appendLine("# Another path: ${s.title}\n")
+        for (did in listOf("Ich frage Torben freundlich, warum der Zoll so hoch ist.", "Ich biete ihm an, ihm bei seinem Problem zu helfen.")) { val h = s.messages + ChatMessage("user", did)
+            val dyn = ContextWindow.dynamic(s.summary, "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + Prompts.STORY_REMINDER)
+            val p = OutputParser.parse(ask(Prompts.narratorSystem(s, world, profile, listOf(c), null, null), h, dyn, 1200), s.state); report.appendLine("### 🧑 $did\n\n${p.text}\n\n`${p.state}` · ${p.options}\n")
+            check("tells the new path", p.text.length > 80); check("does not go back to the old one", !Regex("Kerker|Verlies|Hedda|niedergeschlagen").containsMatchIn(p.text), p.text.take(200)); check("offers moves", p.options.size >= 2)
+            s = s.copy(messages = h + ChatMessage("assistant", p.text), state = p.state ?: s.state, options = p.options) }
+        finish("path")
     }
 
     @Test fun storyTurns() = runBlocking {
@@ -160,7 +179,7 @@ class LiveAiTest {
     }
 
     private fun finish(name: String) {
-        report.insert(0, "Model: Pollinations `openai` (free, keyless) · $passed passed · $failed failed\n\n")
+        report.insert(0, "Model: ${own ?: "Pollinations `openai` (free, keyless)"} · $passed passed · $failed failed\n\n")
         File(out, "$name.md").writeText(report.toString())
         println(report)
     }

@@ -1173,6 +1173,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun character(id: String) = profile.characters.firstOrNull { it.id == id }
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
     /** What the player is called: their character's name, else the name they gave in the setup. */
+    private fun thinks(c: Character, t: String?) = app.velthar.ai.Unguessed.thoughts(t, playerName?.callName(), profile.prefs.gender, listOfNotNull(c.petOf?.name) + profile.characters.filter { !it.isPlayer }.map { it.name.callName() })
     val playerName: String? get() = playerCharacter?.name?.takeIf { it.isNotBlank() } ?: profile.name.takeIf { it.isNotBlank() && it != "Spieler" }
 
     /**
@@ -1870,7 +1871,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (nudge == null) lentNote(charId, userText, before) else "") + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + (if (nudge == null) Prompts.factHint(userText) else "") + Prompts.selfReminder(character(charId) ?: c) + (if (nudge == null) lentNote(charId, userText, before) else "") + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
@@ -1905,7 +1906,7 @@ ${Prompts.contentRules(profile.filters)}
                 val scene = Life.sceneAfter(character(charId) ?: c, userText, parsed.where, nudge != null)
                 val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
                 val song = songFrom(c, parsed, userText)
-                val all = history.answered(chatFor(charId).messages).let { h -> val i = h.indexOfLast { it.role == "user" }; if (nudge != null || i < 0) h else h.mapIndexed { k, m -> if (k == i) m.copy(mark = parsed.react) else m } } + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name,
+                val all = history.answered(chatFor(charId).messages).let { h -> val i = h.indexOfLast { it.role == "user" }; if (nudge != null || i < 0) h else h.mapIndexed { k, m -> if (k == i) m.copy(mark = parsed.react) else m } } + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name,
                     gained = gained, lost = after?.let { Items.removed(had, it) }.orEmpty(),
                     fix = if (check != null) check.fix else parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
                     meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill, place = Life.placeOf(scene))
@@ -1941,7 +1942,7 @@ ${Prompts.contentRules(profile.filters)}
                                 nextNudge = parsed.later ?: it.nextNudge,
                                 outfit = parsed.outfit ?: it.outfit,
                                 scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
-                                playerFacts = (it.playerFacts + parsed.facts.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
+                                playerFacts = (it.playerFacts + parsed.facts.map { thinks(c, it)!! }.filter { f -> it.playerFacts.none { k -> k.equals(f, true) } }).takeLast(40),
                             ) else it
                         },
                     )
@@ -2277,7 +2278,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, parsed.thoughts, c.name), ideas = parsed.ideas))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
                     parsed.later?.let { l -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = l) else it }) } }
                 }
@@ -2506,8 +2507,8 @@ ${Prompts.contentRules(profile.filters)}
             val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended
             saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, e.epithet, e.next), ended = true, lastPlayed = System.currentTimeMillis())); written = true
             updateProfile { p -> p.copy(coins = p.coins + if (first) app.velthar.game.Endings.COINS else 0, characters = p.characters.map { ch -> if (ch.id !in cur.companionIds || ch.dead) ch else {
-                val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"
-                ch.copy(memories = ch.memories.filterNot { it.startsWith("$about mit dem Spieler zu Ende") || it.startsWith("Saw \"${cur.title}\" through") } + kept.trim()) } }) }
+                val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"; val paths = app.velthar.game.Paths.of(cur, p.stories).map { it.title }
+                ch.copy(memories = ch.memories.filterNot { m -> m.startsWith("$about mit dem Spieler zu Ende") || paths.any { m.startsWith("»$it« mit dem Spieler zu Ende") || m.startsWith("Saw \"$it\" through") } } + kept.trim()) } }) }
             // One of them brings it up on their own the next time they text.
             if (first) comps.filter { it.canDm && !it.dead && it.kind != Kind.PET && it.kind != Kind.CREATURE }.randomOrNull()?.let { who -> updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == who.id) it.copy(nextNudge = tr("Ich muss immer noch an »${cur.title}« denken. Du auch?", "I still keep thinking about \"${cur.title}\". Do you?")) else it }) } }
             if (lost != null) { updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == lost.id && it.dead) app.velthar.game.Beyond.back(it, cur, story(storyId)!!.ending!!, e.memories.forName(it.name).orEmpty()) else it }) }; keepMemory("beyond:$storyId", "🕯️", tr("${shortName(lost)} ist zurück", "${shortName(lost)} is back"), app.velthar.stickers.Mood.LOVE, lost) }

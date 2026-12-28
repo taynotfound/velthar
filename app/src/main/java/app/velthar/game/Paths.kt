@@ -24,6 +24,8 @@ object Paths {
     fun root(s: Story) = s.from?.root ?: s.id
     /** All paths of the same tale, the first one first. */
     fun of(s: Story, all: List<Story>) = all.filter { root(it) == root(s) }.sortedBy { it.from?.time ?: 0L }
+    /** Of every tale only the path played last: that is how it happened, for everybody who remembers it. */
+    fun lived(all: List<Story>): List<Story> { if (all.none { it.from != null }) return all; val last = all.groupBy { root(it) }.mapValues { (_, p) -> p.maxBy { it.lastPlayed }.id }; return all.filter { last[root(it)] == it.id } }
     fun fork(s: Story, i: Int, all: List<Story>, now: Long = System.currentTimeMillis()): Story? { if (!may(s, i)) return null
         val at = i + 1; val then = chosen(s, i)!!; val pages = s.messages.take(at); val mark = s.marks.lastOrNull { it.at <= at }; val exact = mark?.takeIf { it.at == at }
         val told = pages.joinToString("\n") { it.text }; fun <T> Map<String, T>.known() = filterKeys { k -> k.split(' ').any { it.length > 2 && told.contains(it, true) } }

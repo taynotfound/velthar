@@ -46,7 +46,7 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
     val fromYou = c.itemNotes.filter { (_, note) -> note.startsWith("von dir") || note.startsWith("from you") }.filterKeys { it in c.items }
     if (fromThem.isNotEmpty() || fromYou.isNotEmpty()) sections += tr("Geschenke & Tausch", "Gifts & trades") to
         fromThem.map { (item, note) -> Entry(itemEmoji(item), item, note) } + fromYou.map { (item, note) -> Entry(itemEmoji(item), item, tr("$first hat es noch – $note", "$first still has it – $note")) }
-    val adventures = p.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }.sortedBy { it.lastPlayed }
+    val adventures = app.velthar.game.Paths.lived(p.stories).filter { c.id in it.companionIds && it.messages.isNotEmpty() }.sortedBy { it.lastPlayed }
     if (adventures.isNotEmpty()) sections += tr("Gemeinsame Abenteuer", "Adventures together") to adventures.map { s ->
         Entry("📖", s.title, listOfNotNull(s.state.conflict.takeIf { it.isNotBlank() }, tr("Akt ${s.state.act}", "Act ${s.state.act}"), s.state.location.takeIf { it.isNotBlank() }).joinToString(" · "))
     }

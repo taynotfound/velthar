@@ -1,0 +1,24 @@
+package app.velthar.ai
+
+/**
+ * A companion's thoughts about a player who never said whether they are a he or a she: small models guess "er" all the
+ * same. The name stands in for it, wherever it is clear that nobody else can be meant.
+ */
+object Unguessed {
+    /** A masculine word that "er" may stand for: "der Rabe", "ein weicher Punkt", "den Brief"; not "in der Festung" or "mein Geheimnis". */
+    private val OTHER_DE = Regex("(?<!\\p{L})(?:(?<!(?<!\\p{L})(?:in|mit|von|zu|bei|aus|an|auf|nach|vor|hinter|unter|über|neben|seit) )(?:[Dd]er|[Dd]ieser|[Jj]eder)|[Dd]en|[Dd]iesen|[Ee]inen|[Kk]einen|[MmDdSs]einen|[Ii]hren|(?:[Ee]in|[Kk]ein|[MmDdSs]ein|[Ii]hr)(?= \\p{Ll}+er ))\\s+(?:\\p{Ll}+\\s+)?\\p{Lu}\\p{L}+")
+    private val OTHER_EN = Regex("(?<!\\p{L})(the|this|that|my|an?) (?:\\p{Ll}+ )?(man|boy|guard|king|lord|smith|father|brother|son|cat|dog|raven|horse)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val HE_DE = Regex("(?<!\\p{L})([Ee]r|[Ii]hn|[Ii]hm)(?!\\p{L})"); private val HE_EN = Regex("(?<!\\p{L})(he|him|He|Him)(?!\\p{L})")
+
+    /** [others]: everybody else who could be a "he" here (pets, companions, people of the town). */
+    fun thoughts(t: String?, name: String?, gender: String, others: Collection<String> = emptyList()): String? {
+        if (t == null || name.isNullOrBlank() || gender == "m" || gender == "w") return t
+        val out = StringBuilder(); var nobody = true
+        // Sentence by sentence: once somebody else has come up, "er" may well be them.
+        for (s in t.split(Regex("(?<=[.!?…])(?=\\s)"))) { val somebody = OTHER_DE.find(s)?.range?.first ?: OTHER_EN.find(s)?.range?.first; val named = others.filter { it.length > 2 && !it.equals(name, true) }.mapNotNull { n -> Regex("(?<!\\p{L})" + Regex.escape(n) + "(?!\\p{L})").find(s)?.range?.first }.minOrNull()
+            val until = if (!nobody) 0 else listOfNotNull(somebody, named).minOrNull() ?: s.length
+            fun put(r: Regex, x: String) = r.replace(x) { m -> if (m.range.first < until) name else m.value }
+            out.append(put(HE_EN, put(HE_DE, s))); if (somebody != null || named != null) nobody = false }
+        return out.toString()
+    }
+}

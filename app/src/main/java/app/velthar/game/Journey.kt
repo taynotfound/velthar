@@ -48,7 +48,7 @@ object Journey {
     /** Every place you shared with [c], the latest first, each once. */
     fun together(c: Character, chat: List<ChatMessage>, stories: List<Story>): List<Been> { val met = meetings(chat)
         val talks = chat.mapIndexedNotNull { i, m -> met[m]?.let { Been(it, m.time, c.id, i, world = Life.mapOf(c).id) } }
-        val roads = stories.filter { c.id in it.companionIds }.flatMap { s -> of(s).stops.map { Been(it.where, s.messages[it.page].time, s.id, it.page, s.title, s.worldId) } }
+        val roads = Paths.lived(stories).filter { c.id in it.companionIds }.flatMap { s -> of(s).stops.map { Been(it.where, s.messages[it.page].time, s.id, it.page, s.title, s.worldId) } }
         val out = mutableListOf<Been>(); (talks + roads).sortedByDescending { it.time }.forEach { b -> if (out.none { same(it.where, b.where) }) out += b }; return out }
 
     /** The last [n] places when the way got long; the steps between them stay. */

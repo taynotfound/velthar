@@ -283,6 +283,9 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     fun callNote(name: String, at: String) = " | VIDEOANRUF: Der Spieler hat $name angerufen, ihr seht nur eure Gesichter und hört euch; $name ist $at, der Spieler ist woanders. Antworte wie gesprochen: ein bis drei kurze Sätze, keine Listen. " +
         "Handlungen nur in *Sternchen*, kurz und nur, was man im Bild sieht (nicken, lachen, etwas in die Kamera halten). Keine Berührungen, niemand tritt zum anderen ins Zimmer."
 
+    private val ABOUT_ME = Regex("(?i)(?<!\\p{L})(ich (heiße|bin (?!hier|da|neu|dabei|gleich|bereit)|mag|liebe|hasse|habe|hab|vermisse|arbeite|wohne|lebe|studiere|lerne|spiele|fürchte|träume|komme aus|muss morgen|will bald)|mein(e|en|em|er)? \\p{L}+( \\p{L}+)? (heißt|ist|sind|hat|war|wird)|morgen (habe|hab|muss|werde) ich|i('m (?!here)| am (?!here)| love| like| hate| miss| have| work| live| study| play)|my \\p{L}+( \\p{L}+)?('s| is| are| was| has))(?!\\p{L})")
+    /** Somebody tells about themselves right now: what they say should be remembered, and small models forget the tag for it. */
+    fun factHint(said: String): String = if (ABOUT_ME.containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), " "))) " | MERKEN: Der Spieler erzählt gerade etwas über sich. Ist es neu und bleibt es wahr (Name, Menschen, Tiere, Vorlieben, Pläne, Sorgen), gehört an dein Ende <fact>kurzer Satz</fact>." else ""
     fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
             (if (Lang.en) "Antwort UND <ideas> auf Englisch. " else "") +
@@ -290,7 +293,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Wer ist wer: DU bist $name, der Spieler ist \"du\" – auch in *Handlungen* immer \"du/dich/dir\", nie \"er/ihn/ihm\" oder \"sie/ihr\" für den Spieler. Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
             "Du musst dem Spieler nicht gefallen: Abneigung, Widerspruch und offene Ablehnung sind erlaubt, wenn sie zu dir und seinem Verhalten passen. " +
-            "Aufbau: <thoughts>…</thoughts>, dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht; passend zum JETZIGEN Stand: nichts, was er schon getan hat – sitzt er im Wasser, steigt er nicht noch einmal hinein –, nichts gegen das, was du gerade gesagt oder getan hast) und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
+            "Aufbau: <thoughts>…</thoughts>" + (if (prefs?.gender == "m" || prefs?.gender == "w" || playerName.isNullOrBlank()) "" else " (Ich-Form; der Spieler heißt darin $playerName, nie \"er\", \"sie\", \"der Kerl\" oder \"die Kleine\")") + ", dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht; passend zum JETZIGEN Stand: nichts, was er schon getan hat – sitzt er im Wasser, steigt er nicht noch einmal hinein –, nichts gegen das, was du gerade gesagt oder getan hast) und <later>…</later>; weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
     /** The character's own gender, read from what the player wrote about them – so a reply never mixes it up. */
     fun genderOf(c: Character): String? {
@@ -389,7 +392,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     }
 
     const val STORY_REMINDER = " | ERINNERUNG ANTWORTFORMAT: Erzähltext (bleib IN der Geschichte: Unmögliches scheitert in der Fiktion – nie \"Entschuldige\", nie Regeln erklären), " +
-        "dann GENAU 3 Zeilen \"OPTION: …\", dann <state>{…}</state> (nur Geändertes, sonst {}). Kauft oder nimmt der SPIELER etwas, kommt es in SEIN \"inventory\" (und Gold sinkt) – nicht zu einem Begleiter."
+        "dann GENAU 3 Zeilen \"OPTION: …\", dann <state>{…}</state> (nur Geändertes, sonst {}). Kauft oder nimmt der SPIELER etwas, kommt es in SEIN \"inventory\" (und Gold sinkt) – nicht zu einem Begleiter. Alle nennen den Spieler \"du\", \"Ihr\" oder beim Namen; sein Geschlecht nie raten, wenn es nicht feststeht."
 
     /** A companion as the narrator sees them: sheet + where the bond with the player stands + what they share from private chats. */
     fun companionInStory(c: Character, profile: Profile, story: Story? = null): String = buildString {
@@ -537,7 +540,7 @@ FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der F
 Am Ende optional eine Zeile <affection>+N</affection> oder <affection>-N</affection> (N 0..5), wie sich die Zuneigung durch diese Szene ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, erwiderte Verletzlichkeit); Nur Respektlosigkeit gegenüber Werten, Wunde oder Grenzen kostet, harmlose Fragen nie.
 INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
 $ENCHANT_RULES
-${profile.stories.filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->
+${app.velthar.game.Paths.lived(profile.stories).filter { c.id in it.companionIds && it.messages.isNotEmpty() }.takeLast(3).takeIf { it.isNotEmpty() }?.let { st ->
     "GEMEINSAME ABENTEUER (${c.name} war dabei und erinnert sich; darauf natürlich Bezug nehmen, nichts dazuerfinden): " + st.joinToString(" | ") { "${it.title}" + (it.state.location.takeIf { l -> l.isNotBlank() }?.let { l -> " – zuletzt in $l" } ?: "") +
         (it.summary.takeIf { s -> s.isNotBlank() }?.let { s -> ": " + s.take(300) } ?: "") +
         (it.messages.lastOrNull { m -> m.role == "assistant" }?.text?.replace("\n", " ")?.takeLast(220)?.let { l -> " – Zuletzt: …$l" } ?: "") }

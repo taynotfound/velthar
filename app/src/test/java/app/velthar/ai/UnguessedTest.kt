@@ -1,0 +1,13 @@
+package app.velthar.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class UnguessedTest {
+    private fun t(s: String, g: String = "") = Unguessed.thoughts(s, "Tay", g, listOf("Komma", "Brann"))
+    @Test fun theNameInsteadOfAGuess() { assertEquals("Tay verlangt mein Geheimnis. Das sage ich Tay nicht.", t("Er verlangt mein Geheimnis. Das sage ich ihm nicht.")); assertEquals("Mochi, und Tay vermisst sie.", t("Mochi, und er vermisst sie.")); assertEquals("Tay smiles. I like Tay.", t("He smiles. I like him.")) }
+    @Test fun othersStayThemselves() { assertEquals("Brann lügt. Er weiß es.", t("Brann lügt. Er weiß es.")); assertEquals("Tay ahnt nicht, dass der Rabe friert und er Hunger hat.", t("Er ahnt nicht, dass der Rabe friert und er Hunger hat.")); assertEquals("Der alte Wächter schläft. Er schnarcht.", t("Der alte Wächter schläft. Er schnarcht.").let { it!! }) }
+    @Test fun aThingIsNotThePlayer() { assertEquals("Ein weicher Punkt, aber ich merk ihn mir.", t("Ein weicher Punkt, aber ich merk ihn mir.")); assertEquals("Neu in der Festung, und schon fragt Tay mich aus.", t("Neu in der Festung, und schon fragt er mich aus.")); assertEquals("Tay hat kein goldenes Schwert. Trotzdem schiebt Tay es mir hin.", t("Er hat kein goldenes Schwert. Trotzdem schiebt er es mir hin.")) }
+    @Test fun whatIsToldIsToBeKept() { for (s in listOf("Meine Katze heißt Mochi.", "Ich hasse Rosinen.", "Morgen habe ich Prüfung.", "My sister is ill.", "I love rain.")) assertEquals(s, true, "<fact>" in Prompts.factHint(s)); for (s in listOf("Was schreibst du da?", "*Ich habe das Messer in der Hand.*", "Ich bin hier.", "Wie ist dein Name?")) assertEquals(s, "", Prompts.factHint(s)) }
+    @Test fun whoSaidItIsLeftAlone() { assertEquals("Er lacht.", t("Er lacht.", "m")); assertEquals("Er lacht.", Unguessed.thoughts("Er lacht.", null, "")); assertEquals(null, Unguessed.thoughts(null, "Tay", "")) }
+}

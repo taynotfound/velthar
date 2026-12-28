@@ -373,7 +373,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     val isLast = i == chat.messages.lastIndex
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
                     meetings[m]?.let { w -> Arrival(w, app.velthar.game.Life.mapOf(c).id, picture = w.place != c.scene || meeting == null || !vm.data.settings.sceneBanner, Modifier.padding(horizontal = 40.dp).padding(bottom = Gap.s)) }
-                    SwipeToQuote(c.canDm && m.role != "image", { quote = m }, Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, it.text) },
+                    SwipeToQuote(c.canDm && m.role != "image", { quote = m }, Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, app.velthar.game.Finds.aloud(it)) },
                         onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
                         onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) }
                 }
@@ -452,12 +452,13 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                     Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = if (mine) MaterialTheme.typography.bodyLarge else StoryText.copy(fontSize = 16.sp, lineHeight = 25.sp))
                 }
             }
+            m.paper?.let { PaperCard(it, Modifier.padding(top = Gap.s, bottom = Gap.xs), onClick = onSpeak?.let { say -> { say(m) } }) }
             m.mark?.let { PinnedMark(it, mine) }
             if (!mine && (onSpeak != null || onReroll != null || m.affection != 0) && m.text.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 // Visible read-aloud button (tapping the bubble works too).
                 // While this message is being read, the same button stops it.
                 if (onSpeak != null) {
-                    val reading = app.velthar.ai.Speech.isReading(m.text)
+                    val reading = app.velthar.ai.Speech.isReading(app.velthar.game.Finds.aloud(m))
                     IconButton({ if (reading) app.velthar.ai.Speech.stop() else onSpeak(m) }, Modifier.size(40.dp)) {
                         Icon(if (reading) Icons.Default.Stop else Icons.Default.VolumeUp, if (reading) tr("Vorlesen stoppen", "Stop reading") else tr("Vorlesen", "Read aloud"),
                             Modifier.size(20.dp), tint = if (reading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -17,7 +17,7 @@ object StoryBook {
     /** An adventure played with friends, in the shape of a story: whose move it was stands in front of it. */
     fun ofRoom(r: app.velthar.ai.Multiplayer.Room, msgs: List<app.velthar.ai.Multiplayer.Msg>) = Story(id = r.id, title = r.title, hook = listOf(r.title, r.premise, msgs.firstOrNull { it.role == "narrator" && !it.removed }?.text.orEmpty()).joinToString(" "), genre = "", lastPlayed = msgs.lastOrNull()?.at?.takeIf { it > 0 } ?: r.updated,
         messages = msgs.filter { !it.removed && (it.role == "narrator" || it.role == "player") }.map { m -> val (said, roll) = if (m.role == "player") Checks.lineOf(m.text) else m.text to null
-            if (m.role == "narrator") ChatMessage("assistant", said, time = m.at) else ChatMessage("user", m.name.ifBlank { r.nameOf(m.from) } + ": " + said, time = m.at, roll = roll) })
+            if (m.role == "narrator") Finds.read(said).let { (page, p) -> ChatMessage("assistant", page, time = m.at, paper = p) } else ChatMessage("user", m.name.ifBlank { r.nameOf(m.from) } + ": " + said, time = m.at, roll = roll) })
 
     const val PLATES = 24        // so that a phone can hold them all at once
     fun may(s: Story) = s.messages.any { it.role == "assistant" && it.text.isNotBlank() }

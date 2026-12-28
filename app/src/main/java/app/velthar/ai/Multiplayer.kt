@@ -161,7 +161,7 @@ object Multiplayer {
         val out = mutableListOf<app.velthar.data.ChatMessage>()
         for (m in told(msgs).takeLast(RECENT)) {
             val role = if (m.role == "narrator") "assistant" else "user"
-            val text = if (role == "user") "${room.nameOf(m.from)}: ${app.velthar.game.Checks.shared(m.text)}${app.velthar.game.Spells.shared(m.text)}" else m.text
+            val text = if (role == "user") "${room.nameOf(m.from)}: ${app.velthar.game.Checks.shared(m.text)}${app.velthar.game.Spells.shared(m.text)}" else app.velthar.game.Finds.read(m.text).let { (page, p) -> if (p == null) page else page + "\n\n" + app.velthar.game.Finds.told(p) }
             val prev = out.lastOrNull()
             if (prev != null && prev.role == role) out[out.lastIndex] = prev.copy(text = prev.text + "\n" + text) else out += app.velthar.data.ChatMessage(role, text)
         }
@@ -208,5 +208,5 @@ object Multiplayer {
             (if (earlier.isNotBlank()) "What happened long before (stay true to it, don't retell it):\n$earlier\n" else "") +
             "Each player message starts with the player's name. React to what the players just did, describe the scene vividly and give every " +
             "player something to respond to, by name. Never decide what a player does, says or feels. A companion somebody brought is alive: give them a short line or a deed of their own now and then, never the solution. Keep it to 2–4 short paragraphs and end " +
-            "with an open situation. If a line ends with (DICE …), that outcome is fixed: tell exactly it, without mentioning dice or numbers. Write in ${if (english) "English" else "German"}, without headings or lists."
+            "with an open situation. If a line ends with (DICE …), that outcome is fixed: tell exactly it, without mentioning dice or numbers. If the players find or read something written, put its exact words only in <doc kind=\"Brief|Notiz|Steckbrief|Aushang|Vertrag|Inschrift|Buchseite|Bildschirm\" title=\"short\" by=\"writer or empty\">at most 60 words</doc> at the very end, in the voice of whoever wrote it and with one concrete clue; at most one, and only if it is really there. Write in ${if (english) "English" else "German"}, without headings or lists."
 }

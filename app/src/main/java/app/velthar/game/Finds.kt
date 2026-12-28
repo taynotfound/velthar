@@ -1,6 +1,7 @@
 package app.velthar.game
 
 import app.velthar.data.*
+import app.velthar.data.callName
 
 /** What somebody wrote and you now hold in your hands: letters, wanted posters, words cut into stone. The narrator gives the wording, the page shows the thing itself. */
 object Finds {
@@ -29,6 +30,21 @@ object Finds {
         return TAG.replace(raw, "") to p }
     /** For the narrator and for every summary: the wording in the form it was given, so that nobody tells it differently later. */
     fun told(p: Written) = "<doc kind=\"${p.kind}\" title=\"${p.title}\"${if (p.by.isBlank()) "" else " by=\"${p.by}\""}>${p.text}</doc>"
+    /** In an adventure with friends a page is plain text: a phone with an older Velthar shows this as it stands, a newer one draws the thing. */
+    fun plain(p: Written) = "${kindOf(p.kind).emoji} ${kindOf(p.kind).key}${if (p.title.isBlank()) "" else ": " + p.title.replace('\n', ' ')}\n»${p.text}«${if (p.by.isBlank()) "" else "\n— " + p.by.replace('\n', ' ')}"
+    fun share(raw: String): String { val (text, p) = take(raw); return if (p == null) text.trim() else text.trim().replace(Regex("\\n{3,}"), "\n\n") + "\n\n" + plain(p) }
+    private val PLAIN = Regex("\\n+(?:${Kind.entries.joinToString("|") { Regex.escape(it.emoji) }}) (${Kind.entries.joinToString("|") { it.key }})(?:: ([^\n]*))?\n»(.*)«(?:\n— ([^\n]*))?\\s*$", RegexOption.DOT_MATCHES_ALL)
+    /** A page of an adventure with friends, taken apart again. Only for the narrator's pages, never for what a player wrote. */
+    fun read(page: String): Pair<String, Written?> { val m = PLAIN.find(page) ?: return page to null; return page.take(m.range.first).trim() to Written(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4]) }
+
+    private const val THING = "(?:brief|zettel|notiz|gedicht|rezept|liste|vertrag|steckbrief|schuldschein|urkunde|letter|note|poem|recipe|list|contract)"
+    private val WANTS = Regex("(?<!ich )(?<!\\bi )(?<!\\p{L})(?:schreib|schick|hinterlass|verfass|write|send|leave)\\p{L}*(?!\\p{L})[^.!?]{0,40}?(?<!\\p{L})\\p{L}*$THING|(?:kannst|könntest|würdest|magst|willst|can|could|would) (?:du|you)[^.!?]{0,60}$THING[^.!?]{0,25}(?:schreib|schick|geb|aufschreib|hinterlass)", RegexOption.IGNORE_CASE)
+    fun wants(said: String) = WANTS.containsMatchIn(said.replace("*", ""))
+    /** Someone you talk to can write to you: when you ask, and now and then of their own accord once they like you. */
+    fun chatNote(c: Character, said: String, before: List<ChatMessage>): String { val since = before.filter { it.role == "assistant" }.takeLastWhile { it.paper == null }.size; val asked = wants(said)
+        if (!asked && (c.affection < 25 || since < 14 || since % 10 != 4)) return ""
+        return (if (asked) " | GESCHRIEBENES: Der Spieler will etwas Schriftliches von dir. Lehnst du nicht ab, dann schreib es wirklich:" else " | GESCHRIEBENES: Passt es zum Moment, steckst du dem Spieler jetzt etwas Geschriebenes zu (Zettel, kurzer Brief, Liste). Sonst lass es. Wenn ja:") +
+            " Der WORTLAUT steht nur in <doc kind=\"Brief|Notiz|Vertrag|Buchseite\" title=\"kurz\" by=\"${c.name.callName()}\">höchstens 80 Wörter</doc>, ganz in deiner Art zu schreiben, konkret auf euch beide bezogen, mit etwas, das du laut nie sagen würdest. Im Antworttext nur, wie du es übergibst." }
     /** What is read aloud: first the page, then what is written on the thing. */
     fun aloud(m: ChatMessage) = m.paper?.let { p -> m.text + "\n\n" + listOf(p.title, p.text).filter { it.isNotBlank() }.joinToString(". ") { it.trimEnd('.') } + "." } ?: m.text
 

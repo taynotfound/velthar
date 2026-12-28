@@ -64,7 +64,7 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
     val out = leave ?: close; BackHandler { if (words != null) words = null else out() }
     val cs = MaterialTheme.colorScheme; val roles = remember(s.companionIds, s.state.npcs) { vm.rolesOf(s) }; val said = remember(page, roles) { saidOn(page, roles) }
     val mate = figures.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id
-    var open by remember(page) { mutableStateOf(true) }
+    var open by remember(page) { mutableStateOf(true) }; val paper = s.messages.lastOrNull { it.role == "assistant" }?.takeIf { it.text == page }?.paper
     // On a visit whoever you came to talk to stands before you, not behind their counter; the first to speak in this place.
     val first = remember(s.state.location, said.isEmpty()) { figures.firstOrNull { f -> seed != null && f.kind == Figure.Kind.FOLK && said.keys.any { it.equals(f.id.removePrefix("npc:"), true) } }?.id }
     // Whoever speaks here, and every animal of the story, stands before you and stays there as long as you are in this place.
@@ -75,7 +75,7 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
             does = if (f.kind == Figure.Kind.ME) (if (waiting) s.messages.lastOrNull { it.role == "user" }?.text else null) else app.velthar.ui.street.Gesture.about(page, f.character?.name ?: f.id.removePrefix("npc:"))) } }
     Box(Modifier.fillMaxSize().background(cs.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
         key(room, s.state.location) { RoomStreet(room.first, seed ?: Math.floorMod(s.state.location.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, out, {}, { f -> if (f.kind == Figure.Kind.FOLK) { if (free && !waiting && onRetry == null && s.ending == null) { if (f.beast != null) { to = ""; if (words.isNullOrBlank()) words = tr("Ich gehe langsam auf ${f.name} zu und strecke die Hand aus.", "I walk slowly towards ${f.name} and hold out my hand.") } else { to = f.id.removePrefix("npc:"); if (words == null) words = "" } } } else onFigure(f) }, place = s.state.location, hour = nightFor(s.state.time), sky = skyOf(weatherFor(s.state.weather))) }
-        InsideTop(s.state.location.let { if (seed != null) it.substringAfter(" · ") else it }, listOf(if (seed != null) s.title else "", s.state.time, s.state.weather).filter { it.isNotBlank() }.joinToString(" · "), if (leave != null) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.MenuBook, if (leave != null) tr("Weitergehen", "Walk on") else tr("Zurück ins Buch", "Back to the book"), page, storyPage(page), open, { open = !open }, out, { vm.speak(null, page, narrator = true, learn = s.learn, roles = roles) },
+        InsideTop(s.state.location.let { if (seed != null) it.substringAfter(" · ") else it }, listOf(if (seed != null) s.title else "", s.state.time, s.state.weather).filter { it.isNotBlank() }.joinToString(" · "), if (leave != null) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.MenuBook, if (leave != null) tr("Weitergehen", "Walk on") else tr("Zurück ins Buch", "Back to the book"), page, storyPage(page), open, { open = !open }, out, { vm.speak(null, app.velthar.game.Finds.aloud(app.velthar.data.ChatMessage("assistant", page, paper = paper)), narrator = true, learn = s.learn, roles = roles) }, paper = paper,
             also = if (leave != null) Triple(Icons.AutoMirrored.Filled.MenuBook, tr("Als Buch lesen", "Read as a book"), close) else null) {
             // How the dice fell for the move that led here.
             s.messages.lastOrNull { it.role == "user" }?.let { m -> m.roll?.let { r -> key(m.time) { RollCard(r, fresh = System.currentTimeMillis() - m.time < 2500, Modifier.padding(start = Gap.m, end = Gap.m, top = Gap.s)) } } }
@@ -114,7 +114,7 @@ internal fun SpeakBar(words: String, set: (String?) -> Unit, folk: List<Pair<Str
 
 /** The place, the hour and what was last written there, over the picture; [below] comes under the page. */
 @Composable
-private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.graphics.vector.ImageVector, back: String, page: String, text: androidx.compose.ui.text.AnnotatedString, open: Boolean, fold: () -> Unit, close: () -> Unit, read: () -> Unit = {}, also: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>? = null, below: @Composable ColumnScope.() -> Unit) {
+private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.graphics.vector.ImageVector, back: String, page: String, text: androidx.compose.ui.text.AnnotatedString, open: Boolean, fold: () -> Unit, close: () -> Unit, read: () -> Unit = {}, also: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>? = null, paper: app.velthar.data.Written? = null, below: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.4f), Color.Transparent))).statusBarsPadding().padding(bottom = Gap.xl)) {
         Row(Modifier.fillMaxWidth().padding(start = Gap.xs, end = Gap.page, top = Gap.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -130,8 +130,9 @@ private fun InsideTop(place: String, about: String, icon: androidx.compose.ui.gr
         }
         if (page.isNotBlank()) Surface(Modifier.fillMaxWidth().padding(horizontal = Gap.m).animateContentSize(), shape = RoundedCornerShape(16.dp), color = cs.surface.copy(alpha = 0.9f)) {
             val scroll = rememberScrollState(); LaunchedEffect(page) { scroll.scrollTo(0) }
-            Column(Modifier.clickable(onClick = fold).heightIn(max = if (open) 176.dp else 62.dp).then(if (open) Modifier.verticalScroll(scroll) else Modifier).padding(horizontal = Gap.m, vertical = Gap.s)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis) }
+            Column(Modifier.clickable(onClick = fold).heightIn(max = if (open) (if (paper == null) 176 else 300).dp else 62.dp).then(if (open) Modifier.verticalScroll(scroll) else Modifier).padding(horizontal = Gap.m, vertical = Gap.s)) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                if (open) paper?.let { PaperCard(it, Modifier.padding(vertical = Gap.m)) } }
         }
         below()
     }
@@ -170,7 +171,7 @@ internal fun TalkOver(vm: AppViewModel, t: Talk, place: String, scene: String, t
     val h = remember(c.id) { HandsFree() }
     val say = { words: String -> vm.meetHere(c.id, scene); vm.sendToCompanion(c.id, words) }
     Box(Modifier.fillMaxSize()) {
-        InsideTop(shortName(c), place, Icons.AutoMirrored.Filled.ArrowBack, tr("Weitergehen", "Walk on"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, { t.end() }, { vm.speak(c, last) }, also = Triple(Icons.AutoMirrored.Filled.Chat, tr("Zum ganzen Chat", "To the whole chat"), { t.end(); toChat(c.id) })) {
+        InsideTop(shortName(c), place, Icons.AutoMirrored.Filled.ArrowBack, tr("Weitergehen", "Walk on"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, { t.end() }, { vm.speak(c, last) }, paper = handed(vm, c, last), also = Triple(Icons.AutoMirrored.Filled.Chat, tr("Zum ganzen Chat", "To the whole chat"), { t.end(); toChat(c.id) })) {
             Answers(c, busy, if (last.isBlank()) emptyList() else vm.chatFor(c.id).ideas, { t.words = "" }, { t.words = null; h.listen() }) { say(it) } }
         t.words?.let { SpeakBar(it, { w -> t.words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { w -> if (say(w)) t.words = null } }
         HandsFreeBar(vm, h, shortName(c), busy, vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }, { vm.speak(c, t.last(vm)) }) { say(it) }
@@ -187,6 +188,9 @@ private fun Answers(c: Character, busy: Boolean, ideas: List<String>, write: () 
     }
 }
 
+/** What they gave you to read with the words that are on screen. */
+private fun handed(vm: AppViewModel, c: Character, last: String) = vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { it.text == last }?.paper
+
 /** A meeting from within: the two of you walk where your talk has led you, and go on talking there. */
 @Composable
 internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>, ideas: List<String>, hands: () -> Unit = {}, close: () -> Unit) {
@@ -199,7 +203,7 @@ internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>
     val talk = { if (!busy && c.canDm && words == null) words = "" }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
         key(room, c.scene) { RoomStreet(room.first, Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { talk() }, place = c.scene, sky = weatherFor(c.scene).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
-        InsideTop(c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }) {
+        InsideTop(c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }, paper = handed(vm, c, last)) {
             Answers(c, busy, ideas, { talk() }, hands) { vm.sendToCompanion(c.id, it) }
         }
         words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (vm.sendToCompanion(c.id, t)) words = null } }
@@ -240,12 +244,12 @@ internal fun moveOf(m: Multiplayer.Msg): String = Checks.lineOf(m.text).first.tr
 internal fun PartyInside(vm: AppViewModel, r: Multiplayer.Room, msgs: List<Multiplayer.Msg>, me: String, writing: Boolean, ideas: List<String>, musing: Boolean, ask: () -> Unit, narrate: () -> Unit, send: (String) -> Unit, unsent: String = "", close: () -> Unit) {
     val (room, night, weather) = remember(r.premise, msgs.size) { placeOf(r.premise, msgs) } ?: return close(); val at = walkAs(room, "velthar") ?: return close()
     var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }; val cs = MaterialTheme.colorScheme
-    val told = msgs.lastOrNull { it.role == "narrator" }; val page = told?.text.orEmpty(); var open by remember(told?.seq) { mutableStateOf(true) }; val moves = msgs.filter { it.role == "player" && !it.removed && it.seq > (told?.seq ?: 0) }
+    val told = msgs.lastOrNull { it.role == "narrator" }; val (page, paper) = remember(told?.text) { app.velthar.game.Finds.read(told?.text.orEmpty()) }; var open by remember(told?.seq) { mutableStateOf(true) }; val moves = msgs.filter { it.role == "player" && !it.removed && it.seq > (told?.seq ?: 0) }
     val late = if (writing) emptyList() else Multiplayer.waitingFor(r, msgs); val mine = late.any { it.handle == me }; val stalled = !writing && late.isEmpty() && msgs.lastOrNull()?.role == "player"
     val here = partyFigures(r, msgs, me, vm.playerCharacter, vm.profile.characters).map { f -> f.copy(place = NEAR, talks = moves.lastOrNull { it.from == f.id }?.let(::moveOf), does = moves.lastOrNull { it.from == f.id }?.text, says = moves.lastOrNull { it.from == f.id && f.id != me }?.let(::moveOf)) }
     Box(Modifier.fillMaxSize().background(cs.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
         key(at) { RoomStreet(at.first, Math.floorMod(r.id.hashCode(), 10_000), at.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { f -> if (!writing && words == null && f.kind != Figure.Kind.ME) words = spokenTo(f.name, "").dropLast(1) }, place = r.title, hour = night, sky = skyOf(weather)) }
-        InsideTop(r.title, app.velthar.game.StoryBook.people(r.members.map { it.name }), Icons.AutoMirrored.Filled.MenuBook, tr("Zurück ins Buch", "Back to the book"), page, storyPage(page), open, { open = !open }, close, { vm.speak(null, page, narrator = true, roles = vm.rolesOf(r)) }) {
+        InsideTop(r.title, app.velthar.game.StoryBook.people(r.members.map { it.name }), Icons.AutoMirrored.Filled.MenuBook, tr("Zurück ins Buch", "Back to the book"), page, storyPage(page), open, { open = !open }, close, { vm.speak(null, page, narrator = true, roles = vm.rolesOf(r)) }, paper = paper) {
             moves.lastOrNull { it.from == me }?.let { m -> Checks.lineOf(m.text).second?.let { roll -> key(m.seq) { RollCard(roll, fresh = System.currentTimeMillis() - m.at < 4000, Modifier.padding(start = Gap.m, end = Gap.m, top = Gap.s)) } } }
             if (writing) Going(tr("Der Erzähler schreibt …", "The narrator is writing …"))
             // The line stays with you until it got through.

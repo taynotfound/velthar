@@ -257,6 +257,18 @@ class LiveAiTest {
         finish("theyguess") }
 
     /** An animal is sent: it does what it can and no more, comes back, and does not talk. */
+    @Test fun aLetterFromThem() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val me = Templates.companion("ysolde")!!.toCharacter().copy(affection = 45); val profile = Profile(name = "Tay", characters = listOf(me), onboarded = true); val history = mutableListOf(ChatMessage("assistant", "*legt die Kreide weg* Schon wieder wach, Tay? Die Runen und du, ihr habt denselben Schlafrhythmus."))
+        for ((i, said) in listOf("Ich muss drei Tage weg. Schreib mir einen Brief, den ich unterwegs lesen kann.", "Ich lese ihn sofort. Was meinst du mit der Stelle in der Mitte?", "Na gut. Bis in drei Tagen.").withIndex()) { val before = history.toList(); history += ChatMessage("user", said)
+            val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: ${me.affection} (-100..100)" + Prompts.recentOpenings(history) + Prompts.chatReminder(me.name, "Tay") + Prompts.factHint(said) + app.velthar.game.Finds.chatNote(me, said, before))
+            val p = OutputParser.parse(ask(Prompts.companionSystem(me, profile, null), history.map { it.told() }, dyn)); report.appendLine("**Du:** $said\n\n**${me.name}:** ${p.text}\n\n" + p.paper?.let { "> **${it.kind}: ${it.title}** (${it.by})\n> " + it.text.replace("\n", "\n> ") + "\n\n" }.orEmpty())
+            check("a letter when asked, else none", (p.paper != null) == (i == 0), p.paper?.text.orEmpty()); check("words beside it", p.text.length > 10); check("no tag left", "<doc" !in p.text); history += ChatMessage("assistant", p.text, paper = p.paper) }
+        val room = Multiplayer.Room("r", "adventure", "Die Zugbrücke", "Eine Burg, die niemanden hineinlässt.", listOf(Multiplayer.Member("tay", "Tay"), Multiplayer.Member("david", "David")))
+        val msgs = listOf(Multiplayer.Msg(1, "tay", "narrator", "Am Torpfosten hängt ein durchweichter Zettel, mit einem Dolch festgenagelt."), Multiplayer.Msg(2, "david", "player", "Ich ziehe den Dolch heraus und lese den Zettel laut vor."))
+        val told = ask(Multiplayer.narratorSystem(room, false, ""), Multiplayer.narratorHistory(room, msgs), "", 700); val (page, paper) = app.velthar.game.Finds.read(app.velthar.game.Finds.share(told)); report.appendLine("## Mit Freunden\n\n$page\n\n> $paper"); check("friends find something to read", paper != null); check("no tag left", "<doc" !in page)
+        finish("letter")
+    }
     @Test fun somethingToRead() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
         val t = Templates.STORIES.first(); val profile = Profile(name = "Tay", onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == t.worldId }

@@ -754,7 +754,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             }
             items(msgs, key = { it.seq }) { m ->
                 val mine = m.from == me && m.role == "player"
-                Box(Modifier.combinedClickable(onClick = { if (m.role == "narrator") vm.speak(null, m.text, narrator = true, roles = vm.rolesOf(room)) }, onLongClick = { if ((m.from != me || m.role == "narrator") && m.role != "system" && m.role != "staff" && !m.removed) { picked = m; reporting = m.role != "narrator" } })) {
+                Box(Modifier.combinedClickable(onClick = { if (m.role == "narrator") vm.speak(null, app.velthar.game.Finds.read(m.text).let { (page, p) -> app.velthar.game.Finds.aloud(app.velthar.data.ChatMessage("assistant", page, paper = p)) }, narrator = true, roles = vm.rolesOf(room)) }, onLongClick = { if ((m.from != me || m.role == "narrator") && m.role != "system" && m.role != "staff" && !m.removed) { picked = m; reporting = m.role != "narrator" } })) {
                     RoomLine(m, mine = mine, name = r?.members?.firstOrNull { it.handle == m.from }?.name ?: m.name.ifBlank { m.from }, showName = r?.kind != "dm")
                 }
             }
@@ -893,7 +893,7 @@ internal fun RoomLine(m: Multiplayer.Msg, mine: Boolean, name: String, showName:
             }
         }
         // The same book as when you play alone.
-        "narrator" -> Column(Modifier.fillMaxWidth().padding(horizontal = Gap.xs, vertical = Gap.xs)) { Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp); Text(storyPage(m.text), style = StoryText, color = cs.onSurface) }
+        "narrator" -> Column(Modifier.fillMaxWidth().padding(horizontal = Gap.xs, vertical = Gap.xs)) { Ornament(Modifier.padding(bottom = 10.dp), width = 80.dp); val (page, paper) = remember(m.text) { app.velthar.game.Finds.read(m.text) }; Text(storyPage(page), style = StoryText, color = cs.onSurface); paper?.let { PaperCard(it, Modifier.padding(top = Gap.l, bottom = Gap.s)) } }
         else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
             if (!mine && showName) { Avatar(m.from, "", name, 32.dp); Spacer(Modifier.width(Gap.s)) }
             Surface(shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 4.dp), color = if (mine) Heart.container else cs.surfaceContainerHigh, contentColor = if (mine) Heart.onContainer else cs.onSurface, modifier = Modifier.widthIn(max = 300.dp)) {

@@ -153,8 +153,8 @@ class StreetTest {
             for ((r, k, t) in listOf(Triple(Room.MARKET, Skin.REAL, 0f), Triple(Room.WATERSIDE, Skin.REAL, 0.5f), Triple(Room.MARKET, Skin.ANIME, 0f), Triple(Room.MARKET, Skin.PIXEL, 0f), Triple(Room.PLAZA, Skin.REAL, 1f))) { val i = rooms.indexOf(r); val s = inside(r, 7 + i); s.skin = k; s.climate = sky; repeat(20) { s.step(0.05f, Offset.Zero) }; shots.append(",").append(frameJson("c_${n}_${r.name}_${k.name}", "room$i", "roomsprites$i", 0.6f, s.frame(0.6f, t))) }
         // What people do, as people and as toys.
         for (k in Skin.entries) { val i = rooms.indexOf(Room.PLAZA); val s = inside(Room.PLAZA, 7 + i); s.skin = k; s.enter(Offset(0f, 9.2f), 0f); repeat(8) { s.step(0.05f, Offset.Zero) }; val f = s.frame(1.9f, 0.15f)
-            val row = Act.entries.mapIndexed { n, act -> val p = Person("a$n", 0f, 0f, 0f, null, androidx.compose.ui.graphics.Color(0xFF5F7686), androidx.compose.ui.graphics.Color(0xFF5A3A22), androidx.compose.ui.graphics.Color(0xFFE3B48F), 0f, false, 1f); val who = listOf(Folk.MAN, Folk.KEEPER, Folk.WOMAN, Folk.CITY_WOMAN, Folk.GUARD, Folk.NOBLE, Folk.RANGER, Folk.COOK)[n]; p.phase = n.toFloat()
-                Piece(if (k == Skin.TOY) Street.TOY else Street.PEOPLE + who.ordinal, M4.place((n - 3.5f) * 0.95f, 0.06f, 6.3f, 0.45f, 1f), floatArrayOf(p.phase, 0f, 1f, 0f), floatArrayOf(0.5f, 0.35f + n * 0.05f, 0.4f), floatArrayOf(0.36f, 0.23f, 0.14f), floatArrayOf(0.89f, 0.71f, 0.56f), floatArrayOf(act.ordinal.toFloat(), 1f, if (k == Skin.TOY) (n % 5).toFloat() else 0f, if (k == Skin.TOY) 1f else 0f)) }
+            val row = Act.entries.mapIndexed { n, act -> val p = Person("a$n", 0f, 0f, 0f, null, androidx.compose.ui.graphics.Color(0xFF5F7686), androidx.compose.ui.graphics.Color(0xFF5A3A22), androidx.compose.ui.graphics.Color(0xFFE3B48F), 0f, false, 1f); val who = listOf(Folk.MAN, Folk.KEEPER, Folk.WOMAN, Folk.CITY_WOMAN, Folk.GUARD, Folk.NOBLE, Folk.RANGER, Folk.COOK)[n % 8]; p.phase = n.toFloat()
+                Piece(if (k == Skin.TOY) Street.TOY else Street.PEOPLE + who.ordinal, M4.place((n % 8 - 3.5f) * 0.95f + n / 8 * 0.45f, 0.06f, 6.3f - n / 8 * 1.5f, 0.45f, 1f), floatArrayOf(p.phase, 0f, 1f, 0f), floatArrayOf(0.5f, 0.35f + n * 0.05f, 0.4f), floatArrayOf(0.36f, 0.23f, 0.14f), floatArrayOf(0.89f, 0.71f, 0.56f), floatArrayOf(act.ordinal.toFloat(), 1f, if (k == Skin.TOY) (n % 5).toFloat() else 0f, if (k == Skin.TOY) 1f else 0f)) }
             shots.append(",").append(frameJson("a_${k.name}", "room$i", "roomsprites$i", 1.9f, Frame(f.uniforms, row))) }
         // Everybody in a row, from the front, from behind, in mid-stride, and their faces.
         run { val i = rooms.indexOf(Room.PLAZA); val s = inside(Room.PLAZA, 7 + i)
@@ -167,7 +167,11 @@ class StreetTest {
                 if (n == "front") for (k in 0..7) { s.enter(Offset(0f, 9f), 0f); s.zoom = 0.3f; s.pitch = 0f; repeat(5) { s.step(0.02f, Offset.Zero) }; val g = s.frame(0.8f, 0f); val who = Folk.entries[half * 8 + k]; val tall = who.tall
                     shots.append(",").append(frameJson("h_${half * 8 + k + 10}", "room$i", "roomsprites$i", 0.8f, Frame(g.uniforms, listOf(Piece(Street.PEOPLE + who.ordinal, M4.place(0.35f, 1.62f - 1.6f * tall, 8.25f, 0.35f, tall), floatArrayOf(1.1f, 0f, 1f, 0f), a(cloths[(k + half) % 5]), a(if (who.grey) grey else hairs[k % 4]), a(skins[(k + half) % 4]))))))
                     shots.append(",").append(frameJson("i_${half * 8 + k + 10}", "room$i", "roomsprites$i", 0.8f, Frame(g.uniforms + ("uStyle" to floatArrayOf(2f)), listOf(Piece(Street.PEOPLE + who.ordinal, M4.place(0.35f, 1.62f - 1.6f * tall, 8.25f, 0.35f, tall), floatArrayOf(1.1f, 0f, 1f, 0f), a(cloths[(k + half) % 5]), a(if (who.grey) grey else hairs[k % 4]), a(skins[(k + half) % 4])))))) }
-            } }
+            }
+            // One face, five moods, silent and speaking.
+            for (who in listOf(Folk.WOMAN, Folk.MAN)) for (k in listOf(Skin.REAL, Skin.ANIME, Skin.PIXEL)) { s.enter(Offset(0f, 9f), 0f); s.zoom = 0.9f; s.pitch = 0f; repeat(9) { s.step(0.02f, Offset.Zero) }; val g = s.frame(1.9f, 0f)
+                shots.append(",").append(frameJson("mien_${who.name}_${k.name}", "room$i", "roomsprites$i", 1.9f, Frame(g.uniforms + ("uStyle" to floatArrayOf(if (k == Skin.REAL) 0f else k.ordinal.toFloat())), Mien.entries.map { m -> Piece(Street.PEOPLE + who.ordinal, M4.place((m.ordinal - 2f) * 0.3f + 0.34f, 1.62f - 1.6f * who.tall, 8.25f, 0.1f, who.tall), floatArrayOf(1.1f, 0f, 1f, 0f), floatArrayOf(0.4f, 0.45f, 0.5f), floatArrayOf(0.36f, 0.23f, 0.14f), floatArrayOf(0.89f, 0.71f, 0.56f), floatArrayOf(0f, 0f, m.ordinal + 0.9f, if (m == Mien.GLAD) -1f else 0f)) }))) }
+        }
         File(dir, "shots.json").writeText(shots.append("]").toString())
     }
 }

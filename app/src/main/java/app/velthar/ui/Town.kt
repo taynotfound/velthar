@@ -80,6 +80,7 @@ data class Figure(
     val about: String = "",                // for screen readers: where they are, what they do
     val pet: Boolean = false,              // animals have a low body instead of a cloak
     val talks: String? = null,             // what they are saying when a page shows it and no bubble has to
+    val does: String? = null,              // what they do meanwhile, in the words of the page; their body and face follow it
     val body: String? = null,              // whose body this is when the id is another here (the same person in the street and in a story)
     val badge: String? = null,             // a small sign over the head (a gift)
 ) { enum class Kind { ME, FRIEND, PLAYER, COMPANION, FOLK } }

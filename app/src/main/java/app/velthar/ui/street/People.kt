@@ -102,18 +102,20 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
             val x = q * 0.037f; val z = face(x, eye)
             blob(x, eye, z - 0.007f, 0.0205f, if (female) 0.0165f else 0.0145f, 0.0115f, Color(0xFFFBF8F2), 0f, 6f, 10, v); blob(x - q * 0.001f, eye - 0.0005f, z + 0.0005f, 0.0118f, 0.0128f, 0.0062f, listOf(Color(0xFF5B3A22), Color(0xFF3E6A8A), Color(0xFF4F7146))[who.ordinal % 3], 0f, 6f, 10, v); blob(x - q * 0.001f, eye - 0.0005f, z + 0.0045f, 0.0058f, 0.0064f, 0.0035f, Color(0xFF17110E), 0f, 6f, 8, v); blob(x + 0.004f, eye + 0.005f, z + 0.0072f, 0.0028f, 0.0028f, 0.0018f, Color.White, 0f, 6f, 6, v)
             blob(x, eye + (if (female) 0.0155f else 0.0135f), z - 0.0005f, 0.0215f, if (female) 0.0038f else 0.0026f, 0.0075f, lash, 0f, 15f, 8)
-            stroke(15f, Mat.HAIR, dark(LIME, 0.22f), 0.0035f, 0.0008f, floatArrayOf(q * 0.0155f, 1.6405f, if (female) 0.0022f else 0.0042f), floatArrayOf(q * 0.038f, 1.6525f, if (female) 0.0034f else 0.0062f), floatArrayOf(q * 0.0605f, 1.636f, 0.0004f))
+            stroke(15f, Mat.HAIR, dark(LIME, 0.22f), 0.0035f, 0.0008f, floatArrayOf(q * 0.0155f, 1.6405f, if (female) 0.0022f else 0.0042f), floatArrayOf(q * 0.038f, 1.6525f, if (female) 0.0034f else 0.0062f), floatArrayOf(q * 0.0605f, 1.636f, 0.0004f), v = 31f)
             blob(q * 0.089f, 1.603f, -0.004f, 0.012f, 0.025f, 0.016f, LIME, Mat.SKIN, 15f, 8)
             if (old) blob(q * 0.037f, 1.59f, face(q * 0.037f, 1.59f) - 0.002f, 0.016f, 0.0022f, 0.003f, dark(LIME, 0.2f), Mat.SKIN, 15f, 6)
         }
         loft(15f, Mat.SKIN, pale(LIME, 0.04f), r(1.571f, 0f, 0.1f, 0.0125f, 0.012f), r(1.579f, 0f, 0.108f, 0.0145f, 0.0165f), r(1.592f, 0f, 0.1025f, 0.0095f, 0.0135f), r(1.622f, 0f, 0.0945f, 0.006f, 0.009f), n = 10)
         val lip = if (female) Color(0xFFB4564E) else Color(0xFF9C5A4A)
-        stroke(15f, 0f, dark(lip, 0.12f), 0.003f, 0.0006f, floatArrayOf(-0.0275f, 1.5505f, 0.0004f), floatArrayOf(0f, 1.5475f, 0.0066f), floatArrayOf(0.0275f, 1.5505f, 0.0004f))
-        stroke(15f, 0f, pale(lip, 0.08f), 0.0045f, 0.0004f, floatArrayOf(-0.024f, 1.5485f, 0.0004f), floatArrayOf(0f, 1.5375f, if (female) 0.0085f else 0.0065f), floatArrayOf(0.024f, 1.5485f, 0.0004f))
+        // Between the lips: a dark line that opens when they speak (31 brows, 32 and 33 the lips, 34 what is between them; the shader moves them).
+        stroke(15f, 0f, Color(0xFF3A1512), 0.0024f, 0.0004f, floatArrayOf(-0.0225f, 1.5488f, 0.0003f), floatArrayOf(0f, 1.5428f, 0.0012f), floatArrayOf(0.0225f, 1.5488f, 0.0003f), v = 34f)
+        stroke(15f, 0f, dark(lip, 0.12f), 0.003f, 0.0006f, floatArrayOf(-0.0275f, 1.5505f, 0.0004f), floatArrayOf(0f, 1.5475f, 0.0066f), floatArrayOf(0.0275f, 1.5505f, 0.0004f), v = 32f)
+        stroke(15f, 0f, pale(lip, 0.08f), 0.0045f, 0.0004f, floatArrayOf(-0.024f, 1.5485f, 0.0004f), floatArrayOf(0f, 1.5375f, if (female) 0.0085f else 0.0065f), floatArrayOf(0.024f, 1.5485f, 0.0004f), v = 33f)
     }
 
     /** A flat stroke on the face through three points of x, y, half height: brows, lips, a moustache. */
-    private fun stroke(part: Float, mat: Float, c: Color, thick: Float, up: Float, vararg q: FloatArray) = surf(8, 8, part, mat, tint = { _, _ -> c }) { t, a -> fun at(k: Int) = q[0][k] * (1 - t) * (1 - t) + 2 * t * (1 - t) * q[1][k] + t * t * q[2][k]
+    private fun stroke(part: Float, mat: Float, c: Color, thick: Float, up: Float, vararg q: FloatArray, v: Float = 0f) = surf(8, 8, part, mat, v = v, tint = { _, _ -> c }) { t, a -> fun at(k: Int) = q[0][k] * (1 - t) * (1 - t) + 2 * t * (1 - t) * q[1][k] + t * t * q[2][k]
         val x = at(0); val h = at(2).coerceAtLeast(0.0003f); val y = at(1) + sin(a) * h; p3(x, y, face(x, y) + up + cos(a) * thick * (h / 0.004f).coerceAtMost(1f)) }
     /** Hair that hangs from the crown down to [edge] (a height for every angle), over the shoulders if it is long enough. */
     private fun dome(y: Float, puff: Float, top: Float = CROWN): FloatArray { val s = ring(y.coerceIn(1.6f, BROW)); val u = ((y - BROW) / (top - BROW)).coerceIn(0f, 1f); val k = sqrt(1f - u * u); return floatArrayOf((s[3] + puff) * k, s[2], (s[4] + puff) * k) }

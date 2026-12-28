@@ -11,7 +11,7 @@ object Shaders {
     private const val VERTEX_IN = """#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aCol; layout(location=3) in vec2 aUv; layout(location=4) in float aMat;
-uniform mat4 uModel; uniform float uTime; uniform float uStyle; uniform vec4 uPose;   // which posture ([Act]), how far into it
+uniform mat4 uModel; uniform float uTime; uniform float uStyle; uniform vec4 uPose;   // which posture ([Act]), how far into it, the face ([Mien] and how much of it in the fraction; the hat of a toy), 1 a toy, -1 speaking
 uniform vec4 uAnim;   // stride phase, how much of a stride, 1 for a living thing, 1 with other hair than their own, below 0 an animal
 vec3 turnX(vec3 p, float y, float a) { p.y -= y; float c = cos(a), s = sin(a); p = vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); p.y += y; return p; }
 // Outwards (away from the body) and inwards (before the chest), for the arm on side q.
@@ -32,10 +32,16 @@ vec3 pose(vec3 p, inout vec3 n) {
       float low = clamp(1.4 - p.y, 0.0, 1.2); p.z -= low * low * uAnim.y * 0.32; if (sit) p.y = mix(p.y, max(p.y, 0.86 + 0.1 * (p.y - 0.86)), into); p.x += sin(own * 1.3 + p.y * 3.0) * 0.018 * low; p.z += sin(own * 1.7 + p.x * 5.0) * 0.014 * low;
     } else if (part > 4.5 && (part < 6.5 || part > 10.5)) {        // the head, and what is worn on it
       if (part > 5.5 && part < 6.5) { float k = fract(own / 3.7); float shut = smoothstep(0.0, 0.018, k) - smoothstep(0.022, 0.045, k); p.y = mix(p.y, aUv.y, shut * 0.92); }
+      if (!drawn && !toy && !pet && aUv.x > 14.5 && aUv.x < 15.5 && aUv.y > 30.5) {   // brows and lips
+        float m = floor(uPose.z), k = fract(uPose.z) / 0.9, ax = abs(p.x), open = uPose.w < -0.5 ? 0.35 + 0.65 * sin(uTime * 10.0) * sin(uTime * 3.7 + own) : 0.0; open = max(open, m > 3.5 ? 0.8 * k : 0.0);
+        if (aUv.y < 31.5) { float o = smoothstep(0.014, 0.060, ax); p.y += k * (m < 0.5 ? 0.0 : m < 1.5 ? 0.0035 : m < 2.5 ? mix(0.0085, -0.0050, o) : m < 3.5 ? mix(-0.0095, 0.0035, o) : 0.0120); if (m > 2.5 && m < 3.5) p.x *= 1.0 - 0.10 * k * (1.0 - o); }
+        else { float c = ax / 0.0275; c *= c; p.y += k * (m < 0.5 ? 0.0 : m < 1.5 ? 0.0085 * c - 0.0015 : m < 2.5 ? -0.0070 * c + 0.0015 : m < 3.5 ? -0.0045 * c + 0.0005 : 0.0); if (m > 0.5 && m < 1.5) p.x *= 1.0 + 0.16 * k; if (m > 3.5) p.x *= 1.0 - 0.3 * k;
+          float drop = 0.0165 * open * (1.0 - min(1.0, c)); if (aUv.y > 33.5) { p.y -= drop * step(aPos.y, 1.5458 + 0.003 * c); p.z += 0.62 * drop; } else if (aUv.y > 32.5) { p.y -= drop; p.z += 0.45 * drop; } }
+      }
       float hang = smoothstep(1.28, 1.46, p.y);                    // long hair stays on the shoulders
-      float t = (sin(own * 0.43) + sin(own * 0.29 + 1.7)) * 0.2 * calm * hang; float c = cos(t), s = sin(t);
+      float t = (sin(own * 0.43) + sin(own * 0.29 + 1.7)) * 0.2 * calm * hang * (act > 7 ? 1.0 - 0.8 * into : 1.0); if (act == 9) t += 0.34 * sin(uTime * 8.0) * into * hang; float c = cos(t), s = sin(t);
       p.xz = vec2(c * p.x + s * p.z, c * p.z - s * p.x); n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x);
-      p = turnX(p, 1.47, sin(own * 0.61) * 0.05 * calm * hang);
+      p = turnX(p, 1.47, (sin(own * 0.61) * 0.05 * calm + (act == 8 ? 0.10 + 0.17 * sin(uTime * 8.5) : act == 10 ? -0.20 + 0.05 * sin(uTime * 13.0) : act == 11 ? 0.25 : act == 14 ? 0.14 : 0.0) * into) * hang);
     } else if (part > 0.5) {
       float less = part > 6.5 ? 0.4 : 1.0; if (part > 6.5) part -= 6.0;
       float side = (part < 1.5 || part > 3.5) ? 1.0 : -1.0; float s = sin(uAnim.x) * side, c = cos(uAnim.x) * side;
@@ -54,6 +60,9 @@ vec3 pose(vec3 p, inout vec3 n) {
           else if (act == 4) { u = -0.52 - 0.1 * q; e = -1.12 - 0.1 * q; f = 1.32; }
           else if (act == 5) { float w = sin(own * 1.9 + q * 1.3); u = -0.22 - 0.1 * w; e = -0.95 - 0.4 * w * step(0.0, sin(own * 0.37 + q)); f = 0.12 - 0.35 * w; }
           else if (act == 6) { u = -0.62; e = -0.7 + 0.05 * sin(own * 1.1 + q); f = 0.2; } else if (act == 7) { o = 0.62; g = -1.55; u = 0.12; }
+          else if (act == 10) { u = -0.24; e = -1.12; f = 1.05; } else if (act == 11) { if (q < 0.0) { u = -0.30; e = -1.30; f = 1.30; } else { u = 0.42; o = 0.14; } }
+          else if (act == 12) { if (q < 0.0) { u = -1.42; e = 0.10; o = 0.12; } } else if (act == 13) { u = -0.16; e = -1.38; f = -0.62; o = 0.16 + 0.05 * sin(uTime * 3.0); }
+          else if (act == 14) { if (q < 0.0) { u = -0.62; e = -2.02; f = 0.52; } else { u = -0.50; e = -1.10; f = 1.28; } }
           if (toy) { u = act == 4 ? -0.5 : u * 1.3 + e * 0.45; e = f = g = 0.0; o = act == 3 && q < 0.0 ? 2.6 + 0.3 * sin(uTime * 8.0) : act == 7 ? 0.3 : 0.0; }
           p = turnX(p, 1.12, e * k); n = turnX(n, 0.0, e * k); fold(p, n, el, f * k, q); lift(p, n, vec2(el.x, 1.12), g * k, q); a += u * into; lift(p, n, vec2(0.19 * q, 1.385), o * into, q);
         } p = turnX(p, 1.385, a); n = turnX(n, 0.0, a);
@@ -61,7 +70,7 @@ vec3 pose(vec3 p, inout vec3 n) {
     }
     else if (sit && !toy && p.y < 0.95) {                                 // a skirt or coat lies over the knees
       float k = 1.42 * into * smoothstep(0.55, 0.43, p.y); p = turnX(p, 0.49, k); float h = -1.42 * into * smoothstep(1.0, 0.84, p.y); p = turnX(p, 0.9, h); n = turnX(n, 0.0, h * 0.7); }
-    if (act == 1 || act == 6 || sit) { float k = (sit ? 0.06 : act == 1 ? 0.2 : 0.1) * into * smoothstep(0.86, 1.05, aPos.y); p = turnX(p, 0.9, k); }
+    if (act == 1 || act == 6 || act == 10 || act == 11 || sit) { float k = (sit ? 0.06 : act == 1 ? 0.2 : act == 11 ? 0.72 : act == 10 ? 0.05 + 0.035 * sin(uTime * 13.0) : 0.1) * into * smoothstep(0.86, 1.05, aPos.y); p = turnX(p, 0.9, k); }
     if (sit) p.y -= (toy ? 0.08 : 0.36) * into; if (act == 1 || act == 5 || act == 7) p.x += sin(own * 0.31) * 0.03 * p.y;
     p.y += abs(cos(uAnim.x)) * 0.035 * uAnim.y + sin(uTime * 1.7 + uAnim.x) * 0.006 * p.y;
     p.z += uAnim.y * 0.07 * p.y;                                   // leans into the walk
@@ -200,11 +209,11 @@ float ink(float d) { float w = max(fwidth(d), 1e-4); return smoothstep(w * 0.7, 
 /** A drawn face. [q]: across and up, in metres of a head at its natural size. [who]: 1 a woman, 2 old, 3 both. */
 vec3 face(vec3 c, vec2 q, float who, bool pixel) {
   float own = uTime + uAnim.x * 7.0, k = fract(own / 3.7), shut = step(k, 0.04); bool old = who > 1.5, her = mod(who, 2.0) > 0.5; float side = q.x < 0.0 ? -1.0 : 1.0; vec2 e = vec2(abs(q.x) - 0.043, q.y - 1.603);
-  bool talks = uPose.x > 4.5 && uPose.x < 5.5; float mouth = talks ? 0.5 + 0.5 * sin(uTime * 9.0) : 0.0; vec3 hair = pow(uHair, vec3(2.2)), line = vec3(0.045, 0.022, 0.03);
+  bool talks = uPose.w < -0.5 || uPose.x > 4.5 && uPose.x < 5.5; float mien = floor(uPose.z), felt = fract(uPose.z) / 0.9; bool glad = mien > 0.5 && mien < 1.5, sad = mien > 1.5 && mien < 2.5, cross_ = mien > 2.5 && mien < 3.5, wow = mien > 3.5; float mouth = talks ? 0.5 + 0.5 * sin(uTime * 9.0) : 0.0; vec3 hair = pow(uHair, vec3(2.2)), line = vec3(0.045, 0.022, 0.03);
   if (pixel) {                                                     // a few squares say it all
     vec2 b = abs(vec2(abs(q.x) - 0.066, q.y - 1.563)); if (b.x < 0.013 && b.y < 0.0065) c *= vec3(1.12, 0.74, 0.68);
     if (abs(e.x) < 0.0145 && abs(e.y) < mix(0.024, 0.004, step(0.5, shut)) * (old ? 0.7 : 1.0)) c = shut < 0.5 && q.x > side * 0.043 - 0.0145 && q.x < side * 0.043 - 0.001 && e.y > 0.006 ? vec3(0.95) : line;
-    if (abs(q.x) < (mouth > 0.5 ? 0.008 : 0.013) && abs(q.y - 1.541) < (mouth > 0.5 ? 0.008 : 0.0035)) c = vec3(0.30, 0.07, 0.07); return c;
+    if (abs(q.x) < (mouth > 0.5 ? 0.008 : 0.013) && abs(q.y - 1.541 - (mouth < 0.5 && felt > 0.5 && abs(q.x) > 0.0065 ? glad ? 0.006 : sad || cross_ ? -0.006 : 0.0 : 0.0)) < (mouth > 0.5 ? 0.008 : 0.0035)) c = vec3(0.30, 0.07, 0.07); return c;
   }
   // Narrow eyes, the lid over the upper part of the iris, a straight brow, a hint of a nose.
   e = vec2(abs(q.x) - 0.0375, q.y - 1.600); float wide = 0.0215, high = old ? 0.0078 : her ? 0.0182 : 0.0134; float x = e.x / wide, tilt = e.x * (her ? 0.10 : 0.07); float arc = max(0.0, 1.0 - x * x);
@@ -214,10 +223,11 @@ vec3 face(vec3 c, vec2 q, float who, bool pixel) {
   eye *= mix(vec3(0.52, 0.52, 0.62), vec3(1.0), smoothstep(0.0012, 0.0030, top - e.y)); eye = mix(eye, vec3(0.95), ink(disc(i - vec2(-0.0040, 0.0044), vec2(0.0026, 0.0032)))); c = mix(c, eye, in1);
   float thick = (her ? 0.0032 : 0.0025) * (0.55 + 0.45 * smoothstep(-1.0, 0.7, x)); float lid = shut > 0.5 ? abs(e.y - tilt + high * 0.35 * arc) - 0.0011 : abs(e.y - top) - thick * 0.75; c = mix(c, line, ink(max(lid, abs(e.x - 0.0008) - wide - (her ? 0.0022 : 0.0008)) * 60.0));
   if (shut < 0.5) c = mix(c, c * 0.42, ink(max(abs(e.y - low) - 0.0006, max(0.002 - e.x, e.x - wide)) * 60.0)); c = mix(c, c * vec3(0.74, 0.62, 0.62), 0.8 * ink(max(abs(e.y - top - 0.0052) - 0.0005, abs(e.x) - wide * 0.8) * 60.0));   // the crease above
-  float bx = e.x + 0.003, by = (her ? 0.0300 : 0.0245) + bx * 0.17 - max(0.0, bx - 0.010) * 0.62; c = mix(c, hair * 0.32 + 0.004, ink(max(abs(e.y - by) - (her ? 0.0013 : 0.0027) * (1.0 - smoothstep(0.0, 0.026, bx) * 0.65), abs(bx) - 0.0235) * 60.0));
+  float bx = e.x + 0.003, by = (her ? 0.0300 : 0.0245) + bx * 0.17 - max(0.0, bx - 0.010) * 0.62; by += felt * (glad ? 0.0022 : sad ? 0.0010 - bx * 0.34 : cross_ ? -0.0050 + bx * 0.24 : wow ? 0.0075 : 0.0); c = mix(c, hair * 0.32 + 0.004, ink(max(abs(e.y - by) - (her ? 0.0013 : 0.0027) * (1.0 - smoothstep(0.0, 0.026, bx) * 0.65), abs(bx) - 0.0235) * 60.0));
   c = mix(c, c * vec3(0.70, 0.56, 0.55), ink(max(abs(q.x - 0.0035 - (1.586 - q.y) * 0.25) - 0.0022 * smoothstep(1.596, 1.574, q.y), abs(q.y - 1.583) - 0.0125) * 60.0) * step(0.0, q.x));
+  if (wow && felt > 0.5) mouth = max(mouth, 0.7); float curl = 5.0 + felt * (glad ? 13.0 : sad ? -15.0 : cross_ ? -10.0 : 0.0);
   if (mouth > 0.3) c = mix(c, vec3(0.20, 0.04, 0.045), ink(disc(vec2(q.x, q.y - 1.5405), vec2(0.0125, 0.0015 + 0.0062 * mouth))));
-  else { c = mix(c, vec3(0.20, 0.07, 0.07), ink(max(abs(q.y - 1.5425 - q.x * q.x * 5.0) - 0.0009 * (1.0 - abs(q.x) * 30.0), abs(q.x) - 0.0165) * 60.0)); c = mix(c, c * (her ? vec3(0.90, 0.60, 0.58) : vec3(0.82, 0.72, 0.70)), 0.75 * ink(max(abs(q.y - 1.5345) - 0.0013, abs(q.x) - 0.0065) * 60.0)); }
+  else { c = mix(c, vec3(0.20, 0.07, 0.07), ink(max(abs(q.y - 1.5425 - q.x * q.x * curl) - 0.0009 * (1.0 - abs(q.x) * 30.0), abs(q.x) - 0.0165) * 60.0)); c = mix(c, c * (her ? vec3(0.90, 0.60, 0.58) : vec3(0.82, 0.72, 0.70)), 0.75 * ink(max(abs(q.y - 1.5345) - 0.0013, abs(q.x) - 0.0065) * 60.0)); }
   if (old) c = mix(c, c * vec3(0.72, 0.60, 0.58), ink(max(abs(abs(q.x) - 0.027 - (1.572 - q.y) * 0.45) - 0.0007, abs(q.y - 1.562) - 0.013) * 60.0));
   return c;
 }

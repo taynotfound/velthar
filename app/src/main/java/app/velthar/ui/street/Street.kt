@@ -26,7 +26,16 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     val seated get() = act == Act.SIT
     /** Seconds they go on talking; new words start it, as long as it takes to say them. */
     var talk = 0f; val words get() = figure?.let { it.talks ?: it.says }?.takeIf { it.isNotBlank() }
-    fun heard(was: Person?): Person { talk = if (words == null) 0f else if (words == was?.words) was!!.talk else (1.2f + words!!.length * 0.055f).coerceAtMost(9f); return this }
+    /** What the words around it say they do: a moment long, then they go on talking. */
+    val told = Gesture.of(figure?.does); var doing = 0f; var speaks = false
+    fun heard(was: Person?): Person { talk = if (words == null) 0f else if (words == was?.words) was!!.talk else (1.2f + words!!.length * 0.055f).coerceAtMost(9f)
+        val same = was != null && was.words == words && was.figure?.does == figure?.does; doing = if (told.act == Act.NONE || pet) 0f else if (same) was!!.doing else if (told.act == Act.BOW) 2.2f else 2.9f
+        if (was != null) { mien = was.mien; felt = was.felt }; return this }
+    /** Their body now: [rest] when there is nothing to do or to say. */
+    fun acts(rest: Act): Act = if (doing > 0f) told.act else if (speaks) Act.TALK else if (told.stays) told.act else rest
+    /** The face they make and how much of it; it changes over a calm one. */
+    var mien = Mien.CALM; var felt = 0f
+    fun feel(dt: Float, want: Mien = told.mien) { if (want != mien) { felt -= dt * 4f; if (felt <= 0f) { felt = 0f; mien = want } } else felt = (felt + dt * 3f).coerceAtMost(1f) }
 }
 /** One thing to draw on top of the town: which mesh, where, in which pose and colours. */
 class Piece(val mesh: Int, val model: FloatArray, val anim: FloatArray, val cloth: FloatArray, val hair: FloatArray, val skin: FloatArray, val pose: FloatArray = FloatArray(4))
@@ -40,7 +49,7 @@ enum class Skin(val emoji: String, private val de: String, private val en: Strin
     companion object { fun of(name: String) = entries.firstOrNull { it.name == name } ?: REAL }
 }
 /** What someone does while they stand there; the numbers are the same in [Shaders]. */
-enum class Act { NONE, LEAN, SIT, WAVE, CROSSED, TALK, WARM, HIPS }
+enum class Act { NONE, LEAN, SIT, WAVE, CROSSED, TALK, WARM, HIPS, NOD, SHAKE, LAUGH, BOW, POINT, SHRUG, THINK }
 /** A place to be, which way to look, and what to do there. */
 class Spot(val at: Offset, val look: Float, val act: Act? = null) { operator fun component1() = at; operator fun component2() = look; operator fun component3() = act }
 /** Everything the graphics chip needs for one picture. Plain numbers, so tests can look at them. */
@@ -90,7 +99,7 @@ internal class Street(val town: Ground) {
     fun populate(all: List<Figure>) {
         val figures = all.filter { it.place != WITH_ME }
         mate = all.firstOrNull { it.place == WITH_ME }?.let { f -> val was = mate?.takeIf { it.id == f.id }; val o = was?.let { Offset(it.x, it.z) } ?: beside()
-            person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride }; it.heard(was) } }
+            person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride; it.now = was.now; it.into = was.into }; it.heard(was) } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
         if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map { ahead(it, near.size) }; val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
             people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; it.heard(was); if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.now = was.now; it.into = was.into } } } }
@@ -127,12 +136,13 @@ internal class Street(val town: Ground) {
         // Whoever you walk up to waves, one at a time and not every time.
         if (push > 0.1f && people.none { it.wave > 0f }) people.filter { !it.pet && it.figure != null && time - it.greeted > 45f && it.act != Act.SIT && hypot(it.x - x, it.z - z) in 2.6f..6.5f && (it.x - x) * sin(facing) + (it.z - z) * cos(facing) > 0f }.minByOrNull { hypot(it.x - x, it.z - z) }?.let { it.greeted = time; it.wave = 2.1f }
         fun says(p: Person) = !p.pet && (if (voice != null) p.id == voice else p.talk > 0f)
-        me.talk -= dt; mate?.let { it.talk -= dt }; mateSays = mate?.let(::says) == true; val listen = mateSays || voice != null || people.any(::says)   // one speaks, the others listen
+        (people + listOfNotNull(me, mate)).forEach { it.talk -= dt; it.doing -= dt; it.speaks = says(it); if (photo && (it === me || it === mate)) it.feel(dt, if (pose == Act.WAVE || pose == Act.LAUGH || pose == Act.HIPS) Mien.GLAD else it.told.mien) else it.feel(dt) }
+        mateSays = mate?.let { it.speaks || it.doing > 0f } == true; val listen = mateSays || voice != null || people.any(::says)   // one speaks, the others listen
         if (push > 0.1f || photo || mate == null) face = null else if (mateSays && face == null && !mate!!.pet) face = listOf(0.72f, -0.72f, 0.1f).map { k -> Offset(x - sin(yaw) * 1.75f + cos(yaw) * k, z - cos(yaw) * 1.75f - sin(yaw) * k) }.firstOrNull { town.free(it, 0.4f) && people.none { p -> hypot(p.x - it.x, p.z - it.y) < 0.8f } }
         face?.let { facing = near(facing, atan2(it.x - x, it.y - z), 3f * dt) }
-        people.forEach { p -> p.wave -= dt; p.talk -= dt; p.yaw = near(p.yaw, if ((p === met || says(p)) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) else p.home, 2.6f * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (says(p) && !p.seated && p.act != Act.LEAN) Act.TALK else if (listen && p.act == Act.TALK) Act.NONE else p.act) }
+        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) else p.home, 2.6f * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (listen && p.act == Act.TALK) Act.NONE else p.act)) }
         if (photo && turned && push <= 0.1f) facing = near(facing, yaw, 7f * dt)
-        me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f && says(me)) Act.TALK else Act.NONE)
+        me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f) me.acts(Act.NONE) else Act.NONE)
         mate?.let { follow(it, dt) }
         strollers.forEachIndexed { i, p ->
             val (a, b) = town.ways[(i * 5 + 1) % town.ways.size]; val len = StreetTown.dist(a, b).coerceAtLeast(1f); val v = 1.15f + i % 3 * 0.2f
@@ -158,7 +168,7 @@ internal class Street(val town: Ground) {
             p.phase += went * 2.5f; p.stride += ((went / dt.coerceAtLeast(1e-3f) / RUN * 1.25f).coerceIn(0f, 1.1f) - p.stride) * (dt * 9f).coerceAtMost(1f)
             p.yaw = near(p.yaw, if (d > 0.4f) atan2(dx, dz) else facing, 9f * dt)
         } else { p.stride += (0f - p.stride) * (dt * 10f).coerceAtMost(1f); p.yaw = near(p.yaw, if (photo && turned) yaw else if (face != null) atan2(x + sin(yaw) * 1.6f - p.x, z + cos(yaw) * 1.6f - p.z) else atan2(x - p.x, z - p.z), 2.2f * dt) }
-        p.pose(dt, if (photo && !mateGo && !p.pet) (if (pose == Act.CROSSED) Act.HIPS else pose) else if (mateSays && !mateGo) Act.TALK else Act.NONE)
+        p.pose(dt, if (photo && !mateGo && !p.pet) (if (pose == Act.CROSSED) Act.HIPS else pose) else if (!mateGo && !p.pet) p.acts(Act.NONE) else Act.NONE)
     }
     private fun crowd(o: Offset): Offset { var p = o; people.forEach { val d = hypot(p.x - it.x, p.y - it.z); if (d < 0.62f && d > 1e-3f) p = Offset(it.x + (p.x - it.x) / d * 0.62f, it.z + (p.y - it.z) / d * 0.62f) }; return p }
     private fun near(from: Float, to: Float, most: Float): Float { var d = (to - from) % Mesh.TAU; if (d > PI) d -= Mesh.TAU; if (d < -PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
@@ -220,7 +230,7 @@ internal class Street(val town: Ground) {
     /** The height of what mirrors: water close by, else the floor or wet stones; -99 for none. */
     private fun glass(): Float { val near = town.waters.map { it to hypot(it[0] - x, it[1] - z) - it[3] }.filter { it.second < 13f }.minByOrNull { it.second }; return near?.first?.get(2) ?: if (town.indoors) 0f else if (town.wet > 0.1f) 0.05f else -99f }
     private fun pieces(p: Person): List<Piece> { val far = hypot(p.x - eye[0], p.z - eye[2]) > 9f
-        fun of(mesh: Int) = Piece(mesh, M4.place(p.x, 0.06f, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 1f, p.hat), arr(p.cloth), arr(p.hair), arr(p.skin), floatArrayOf(p.now.ordinal.toFloat(), p.into * p.into * (3f - 2f * p.into), 0f, 0f))
+        fun of(mesh: Int) = Piece(mesh, M4.place(p.x, 0.06f, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 1f, p.hat), arr(p.cloth), arr(p.hair), arr(p.skin), floatArrayOf(p.now.ordinal.toFloat(), p.into * p.into * (3f - 2f * p.into), p.mien.ordinal + 0.9f * p.felt, if (p.speaks) -1f else 0f))
         if (skin == Skin.TOY && !p.pet) { val hat = when { Extra.HOOD in p.extras -> 1f; Extra.HAT in p.extras -> 2f; Extra.HELMET in p.extras || p.folk == Folk.GUARD -> 3f; Extra.LONG in p.extras || p.folk in setOf(Folk.WOMAN, Folk.COOK, Folk.CITY_WOMAN) -> 4f; p.folk == Folk.MAGE -> 1f; p.folk == Folk.FARMER || p.folk == Folk.NOBLE -> 2f; else -> 0f }
             return listOf(of(TOY).also { it.pose[2] = hat; it.pose[3] = 1f }) }
         return if (p.pet) listOf(of(PET)) else listOf(of(PEOPLE + p.folk.ordinal + if (far) PersonMesh.FOLK else 0)) + p.extras.map { of(PEOPLE + 2 * PersonMesh.FOLK + it.ordinal) } }

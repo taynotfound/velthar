@@ -276,6 +276,10 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             "$name kann sie nicht hören und reagiert nie so, als wären sie ausgesprochen (höchstens auf das, was man ihm ansieht)."
     }
 
+    /** During a video call. */
+    fun callNote(name: String, at: String) = " | VIDEOANRUF: Der Spieler hat $name angerufen, ihr seht nur eure Gesichter und hört euch; $name ist $at, der Spieler ist woanders. Antworte wie gesprochen: ein bis drei kurze Sätze, keine Listen. " +
+        "Handlungen nur in *Sternchen*, kurz und nur, was man im Bild sieht (nicken, lachen, etwas in die Kamera halten). Keine Berührungen, niemand tritt zum anderen ins Zimmer."
+
     fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =
         " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
             (if (Lang.en) "Antwort UND <ideas> auf Englisch. " else "") +

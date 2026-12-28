@@ -121,8 +121,10 @@ class StreetTest {
         assertTrue(who("adult woman with kind eyes and a blue coat").all { it.female == true }); assertTrue(who("Ein Mann, kurzes Haar").all { it.female == false })
         assertTrue(dressOf("grauer Vollbart").beard); assertFalse(dressOf("kein Bart").beard)
     }
-    @Test fun everyBodyIsWholeAndLight() { for (i in 0 until PersonMesh.COUNT) { val a = PersonMesh.of(i); val n = a.size / Mesh.STRIDE; assertTrue("$i: $n corners", n in 300..38000 && n % 3 == 0); assertTrue("$i", a.all { it.isFinite() })
+    @Test fun everyBodyIsWholeAndLight() { for (i in 0 until PersonMesh.COUNT) { val a = PersonMesh.of(i); val n = a.size / Mesh.STRIDE; assertTrue("$i: $n corners", n in 300..46000 && n % 3 == 0); assertTrue("$i", a.all { it.isFinite() })
         if (i < 2 * PersonMesh.FOLK) { val y = (0 until n).map { a[it * Mesh.STRIDE + 1] }; assertTrue("$i stands on the ground", y.min() in -0.06f..0.08f); assertTrue("$i is ${y.max()} tall", y.max() in 1.75f..2.0f); assertTrue(PersonMesh.of(i % PersonMesh.FOLK).size > PersonMesh.of(i % PersonMesh.FOLK + PersonMesh.FOLK).size * 2) } } }
+    @Test fun aCallShowsAFace() { for (r in Room.entries.filter { it.indoors }) { val s = inside(r); s.callAt(Offset(0f, 0.5f)); s.populate(listOf(Figure("a", "A", app.velthar.ui.NEAR, Figure.Kind.COMPANION))); repeat(9) { s.step(0.05f, Offset.Zero) }; val p = s.people.single()
+        assertEquals("$r", Street.CALL, kotlin.math.hypot(p.x - s.x, p.z - s.z), 0.05f); assertTrue("only they are in the picture", s.frame(0.46f, 0f).pieces.any { it.mesh == Street.PEOPLE + p.folk.ordinal }) } }
     @Test fun onlyTheNearestTurnsToYou() { val s = inside(Room.PLAZA); val p = s.people[0]; s.enter(Offset(p.x, p.z + 1f), 0f); repeat(60) { s.step(0.05f, Offset.Zero) }; assertTrue(s.people.count { kotlin.math.abs(it.yaw - it.home) > 0.05f } <= 1) }
     @Test fun wordsBecomeClothes() {
         val d = dressOf("adult woman bard, short copper red hair, dark skin, green eyes, blue travelling coat"); assertEquals(0f, d.hat); assertEquals(dressOf("copper hair").hair, d.hair); assertEquals(dressOf("blauer Mantel").cloth, d.cloth); assertNotNull(d.skin)

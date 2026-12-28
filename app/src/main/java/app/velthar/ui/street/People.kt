@@ -92,7 +92,7 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
     private fun face(x: Float, y: Float): Float { val q = ring(y); return q[2] + q[4] * sqrt((1f - (x / q[3]) * (x / q[3])).coerceAtLeast(0f)) }
     private fun head(block: () -> Unit) = m.at(0f, if (who == Folk.ELDER || who == Folk.GRANNY) 0.035f else 0f, 0f, NECK * (1f - headScale), headScale) { block() }
     private fun headAndFace(female: Boolean, old: Boolean) = head {
-        loft(15f, Mat.SKIN, LIME, *skull, n = 18)
+        loft(15f, Mat.SKIN, LIME, *skull, n = 28)
         // For the drawn worlds: a smooth head with a small chin; the shader paints the face. v says how large it is, and who.
         val q = headScale + (if (female) 10f else 0f) + (if (old) 20f else 0f); val jaw = if (female) 0.9f else 1.06f
         loft(16f, Mat.SKIN, LIME, r(1.49f, 0f, 0.05f, 0.016f * jaw, 0.022f), r(1.499f, 0f, 0.044f, 0.031f * jaw, 0.043f), r(1.52f, 0f, 0.03f, 0.052f * jaw, 0.063f), r(1.552f, 0f, 0.013f, 0.069f * jaw, 0.083f), r(1.59f, 0f, 0.004f, 0.081f, 0.096f), r(1.64f, 0f, -0.003f, 0.089f, 0.105f), r(1.69f, 0f, -0.008f, 0.084f, 0.097f), r(1.726f, 0f, -0.012f, 0.058f, 0.068f), r(1.744f, 0f, -0.012f, 0.012f, 0.014f), n = 24, v = q)
@@ -101,12 +101,16 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
         for (q in listOf(-1f, 1f)) {
             val x = q * 0.037f; val z = face(x, eye)
             blob(x, eye, z - 0.007f, 0.0205f, if (female) 0.0165f else 0.0145f, 0.0115f, Color(0xFFFBF8F2), 0f, 6f, 10, v); blob(x - q * 0.001f, eye - 0.0005f, z + 0.0005f, 0.0118f, 0.0128f, 0.0062f, listOf(Color(0xFF5B3A22), Color(0xFF3E6A8A), Color(0xFF4F7146))[who.ordinal % 3], 0f, 6f, 10, v); blob(x - q * 0.001f, eye - 0.0005f, z + 0.0045f, 0.0058f, 0.0064f, 0.0035f, Color(0xFF17110E), 0f, 6f, 8, v); blob(x + 0.004f, eye + 0.005f, z + 0.0072f, 0.0028f, 0.0028f, 0.0018f, Color.White, 0f, 6f, 6, v)
-            blob(x, eye + (if (female) 0.0155f else 0.0135f), z - 0.0005f, 0.0215f, if (female) 0.0038f else 0.0026f, 0.0075f, lash, 0f, 15f, 8)
+            // The lid lies over the top of the eye, the lashes along its edge.
+            val lid = if (female) 0.0112f else 0.01f; if (!far) blob(x, eye + lid, z - 0.0078f, 0.0228f, 0.0118f, 0.0148f, pale(LIME, 0.02f), Mat.SKIN, 15f, 14)
+            val thick = if (female) 0.0021f else 0.0013f; surf(6, 10, 15f, 0f, tint = { _, _ -> lash }) { t, a -> val u = t * 2f - 1f; val k = sqrt(1f - u * u * 0.96f); val w = thick * (0.35f + 0.65f * k) * (if (u * q > 0.3f && female) 1.35f else 1f)
+                p3(x + u * 0.0224f, eye + (if (far) 0.013f else if (female) 0.0096f else 0.0084f) * k + (if (u * q > 0f) 0.0016f * u * q else 0f) + sin(a) * w, z - 0.0066f + 0.0136f * k + cos(a) * w) }
             stroke(15f, Mat.HAIR, dark(LIME, 0.22f), 0.0035f, 0.0008f, floatArrayOf(q * 0.0155f, 1.6405f, if (female) 0.0022f else 0.0042f), floatArrayOf(q * 0.038f, 1.6525f, if (female) 0.0034f else 0.0062f), floatArrayOf(q * 0.0605f, 1.636f, 0.0004f), v = 31f)
             blob(q * 0.089f, 1.603f, -0.004f, 0.012f, 0.025f, 0.016f, LIME, Mat.SKIN, 15f, 8)
             if (old) blob(q * 0.037f, 1.59f, face(q * 0.037f, 1.59f) - 0.002f, 0.016f, 0.0022f, 0.003f, dark(LIME, 0.2f), Mat.SKIN, 15f, 6)
         }
-        loft(15f, Mat.SKIN, pale(LIME, 0.04f), r(1.571f, 0f, 0.1f, 0.0125f, 0.012f), r(1.579f, 0f, 0.108f, 0.0145f, 0.0165f), r(1.592f, 0f, 0.1025f, 0.0095f, 0.0135f), r(1.622f, 0f, 0.0945f, 0.006f, 0.009f), n = 10)
+        loft(15f, Mat.SKIN, pale(LIME, 0.04f), r(1.571f, 0f, 0.1f, 0.0125f, 0.012f), r(1.579f, 0f, 0.108f, 0.0145f, 0.0165f), r(1.592f, 0f, 0.1025f, 0.0095f, 0.0135f), r(1.622f, 0f, 0.0945f, 0.006f, 0.009f), n = 16, fine = 3)
+        if (!far) for (q in listOf(-1f, 1f)) { blob(q * 0.0118f, 1.5755f, 0.1015f, 0.0062f, 0.0062f, 0.0095f, pale(LIME, 0.02f), Mat.SKIN, 15f, 10); blob(q * 0.0062f, 1.5698f, 0.1105f, 0.0034f, 0.0014f, 0.0042f, dark(LIME, 0.62f), 0f, 15f, 8) }
         val lip = if (female) Color(0xFFB4564E) else Color(0xFF9C5A4A)
         // Between the lips: a dark line that opens when they speak (31 brows, 32 and 33 the lips, 34 what is between them; the shader moves them).
         stroke(15f, 0f, Color(0xFF3A1512), 0.0024f, 0.0004f, floatArrayOf(-0.0225f, 1.5488f, 0.0003f), floatArrayOf(0f, 1.5428f, 0.0012f), floatArrayOf(0.0225f, 1.5488f, 0.0003f), v = 34f)
@@ -115,12 +119,12 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
     }
 
     /** A flat stroke on the face through three points of x, y, half height: brows, lips, a moustache. */
-    private fun stroke(part: Float, mat: Float, c: Color, thick: Float, up: Float, vararg q: FloatArray, v: Float = 0f) = surf(8, 8, part, mat, v = v, tint = { _, _ -> c }) { t, a -> fun at(k: Int) = q[0][k] * (1 - t) * (1 - t) + 2 * t * (1 - t) * q[1][k] + t * t * q[2][k]
+    private fun stroke(part: Float, mat: Float, c: Color, thick: Float, up: Float, vararg q: FloatArray, v: Float = 0f) = surf(8, 12, part, mat, v = v, tint = { _, _ -> c }) { t, a -> fun at(k: Int) = q[0][k] * (1 - t) * (1 - t) + 2 * t * (1 - t) * q[1][k] + t * t * q[2][k]
         val x = at(0); val h = at(2).coerceAtLeast(0.0003f); val y = at(1) + sin(a) * h; p3(x, y, face(x, y) + up + cos(a) * thick * (h / 0.004f).coerceAtMost(1f)) }
     /** Hair that hangs from the crown down to [edge] (a height for every angle), over the shoulders if it is long enough. */
     private fun dome(y: Float, puff: Float, top: Float = CROWN): FloatArray { val s = ring(y.coerceIn(1.6f, BROW)); val u = ((y - BROW) / (top - BROW)).coerceIn(0f, 1f); val k = sqrt(1f - u * u); return floatArrayOf((s[3] + puff) * k, s[2], (s[4] + puff) * k) }
     private fun mane(part: Float, puff: Float, top: Float = CROWN, waves: Int = 11, deep: Float = 0.035f, open: Float = 0f, edge: (Float) -> Float) = head {
-        surf(36, 9, part, Mat.HAIR, open, Mesh.TAU - open, tint = { t, a -> dark(LIME, 0.3f * (0.5f + 0.5f * cos(a * waves + t * 2.2f)) * (0.35f + 0.65f * t)) }) { t, a ->
+        surf(64, 9, part, Mat.HAIR, open, Mesh.TAU - open, tint = { t, a -> dark(LIME, 0.3f * (0.5f + 0.5f * cos(a * waves + t * 2.2f)) * (0.35f + 0.65f * t)) }) { t, a ->
             val b = edge(a); val y = top - (top - b) * t * (0.35f + 0.65f * t); val w = 1f + deep * cos(a * waves + t * 2.2f) * t; val under = ((1.6f - y) / 0.22f).coerceIn(0f, 1f); val open1 = top < BROW
             val d = if (open1) { val q = ring(y.coerceIn(1.6f, 1.744f)); val o = sin((t * 6f).coerceAtMost(1f) * 1.5708f); floatArrayOf(q[3] + puff * o, q[2], q[4] + puff * o) } else dome(y, puff, top)
             p3(sin(a) * (d[0] + under * 0.018f) * w, y, d[1] + cos(a) * d[2] * w - under * 0.018f * max(0f, -cos(a))) }
@@ -147,10 +151,12 @@ internal class PersonMesh(private val who: Folk, private val far: Boolean = fals
     private fun tuft(part: Float, a: Float, y0: Float, y1: Float, wide: Float, swing: Float, shade: Float, lift: Float = 0f) = head { surf(6, 5, part, Mat.HAIR, tint = { t, q -> dark(LIME, (shade + 0.12f * t + 0.05f * cos(q)).coerceAtLeast(0f)) }) { t, q ->
         val y = y0 + (y1 - y0) * t; val s = dome(y, 0.014f + lift * sin(t * 3.14f)); val b = a + swing * t; val w = wide * (0.35f + 1.3f * t * (1f - t) + 0.3f * (1f - t)); val d = 0.012f * (1f - t * 0.85f); val rx = sin(b); val rz = cos(b); val tx = cos(b); val tz = -sin(b); val u = (sin(q) * tx + cos(q) * tz) * w; val v = (sin(q) * rx + cos(q) * rz) * d
         p3(rx * s[0] + tx * u + rx * v, y + v * 0.5f, s[1] + rz * s[2] + tz * u + rz * v) } }
-    private fun long(part: Float, to: Float = 1.3f) { locks(part > 19f, to + 0.02f); mane(part, 0.016f, waves = 13) { a -> val q = round(a); 1.697f - 0.21f * step(0.2f, 0.33f, q) - (1.487f - to) * step(0.3f, 0.62f, q) + 0.012f * sin(a * 6f) } }
+    private fun long(part: Float, to: Float = 1.3f) { locks(part > 19f, to + 0.02f); mane(part, 0.016f, waves = 13) { a -> val q = round(a); 1.697f - 0.21f * step(0.2f, 0.33f, q) - (1.487f - to) * step(0.3f, 0.62f, q) + 0.012f * sin(a * 6f) }; parted(part) }
+    /** Combed to both sides from a parting: strands that lie along the hairline. */
+    private fun parted(part: Float, side: Float = 0.12f, down: Float = 1.672f) { for (q in listOf(-1f, 1f)) for (k in 0..4) tuft(part, side + q * (0.02f + k * 0.05f), 1.775f - k * 0.002f, down - k * 0.011f + 0.012f, 0.026f, q * (0.62f + k * 0.1f), if (k % 2 == 0) 0.02f else 0.12f) }
     private fun bald(part: Float) = mane(part, 0.012f, 1.665f, 15, open = 1.3f) { a -> 1.662f - 0.135f * step(0.41f, 0.62f, round(a)) }
-    private fun bun(part: Float) { locks(part > 19f, 1.56f); mane(part, 0.014f, waves = 9) { a -> val q = round(a); 1.697f - 0.075f * step(0.2f, 0.36f, q) - 0.07f * step(0.5f, 0.75f, q) }; head { blob(0f, 1.728f, -0.1f, 0.05f, 0.046f, 0.045f, LIME, Mat.HAIR, part, 12); for (k in 0..5) blob(sin(k * 1.047f) * 0.036f, 1.728f + cos(k * 1.047f) * 0.033f, -0.115f, 0.02f, 0.02f, 0.034f, dark(LIME, 0.12f + k % 2 * 0.1f), Mat.HAIR, part, 7) } }
-    private fun braid(part: Float) { locks(part > 19f, 1.55f); mane(part, 0.014f, waves = 9) { a -> val q = round(a); 1.7f - 0.1f * step(0.2f, 0.34f, q) - 0.08f * step(0.5f, 0.75f, q) }; head { for (k in 0..8) blob((if (k % 2 == 0) 0.009f else -0.009f), 1.55f - k * 0.034f, -0.107f - 0.02f * sin(k * 0.35f), 0.03f - k * 0.0013f, 0.026f, 0.025f, dark(LIME, if (k % 2 == 0) 0.04f else 0.2f), Mat.HAIR, part, 8); blob(0f, 1.245f, -0.112f, 0.018f, 0.035f, 0.018f, LIME, Mat.HAIR, part, 7); blob(0f, 1.274f, -0.112f, 0.021f, 0.009f, 0.021f, DYE[0], 0f, part, 7) } }
+    private fun bun(part: Float) { locks(part > 19f, 1.56f); parted(part, 0f, 1.68f); mane(part, 0.014f, waves = 9) { a -> val q = round(a); 1.697f - 0.075f * step(0.2f, 0.36f, q) - 0.07f * step(0.5f, 0.75f, q) }; head { blob(0f, 1.728f, -0.1f, 0.05f, 0.046f, 0.045f, LIME, Mat.HAIR, part, 12); for (k in 0..5) blob(sin(k * 1.047f) * 0.036f, 1.728f + cos(k * 1.047f) * 0.033f, -0.115f, 0.02f, 0.02f, 0.034f, dark(LIME, 0.12f + k % 2 * 0.1f), Mat.HAIR, part, 7) } }
+    private fun braid(part: Float) { locks(part > 19f, 1.55f); parted(part, -0.14f); mane(part, 0.014f, waves = 9) { a -> val q = round(a); 1.7f - 0.1f * step(0.2f, 0.34f, q) - 0.08f * step(0.5f, 0.75f, q) }; head { for (k in 0..8) blob((if (k % 2 == 0) 0.009f else -0.009f), 1.55f - k * 0.034f, -0.107f - 0.02f * sin(k * 0.35f), 0.03f - k * 0.0013f, 0.026f, 0.025f, dark(LIME, if (k % 2 == 0) 0.04f else 0.2f), Mat.HAIR, part, 8); blob(0f, 1.245f, -0.112f, 0.018f, 0.035f, 0.018f, LIME, Mat.HAIR, part, 7); blob(0f, 1.274f, -0.112f, 0.021f, 0.009f, 0.021f, DYE[0], 0f, part, 7) } }
     private fun messy(part: Float) { short(part); for (k in 0..11) { val a = k * 2.4f; tuft(part, a, 1.776f - (k % 3) * 0.008f, 1.728f - (k % 4) * 0.012f, 0.03f, 0.5f - (k % 2) * 0.9f, k % 3 * 0.08f, 0.012f) } }
     private fun beard(part: Float, down: Float) = head {
         surf(22, 8, part, Mat.HAIR, -1.75f, 1.75f, tint = { t, a -> dark(LIME, 0.12f + 0.16f * (0.5f + 0.5f * cos(a * 13f)) * t) }) { t, a -> val y0 = 1.532f + 0.07f * step(0.5f, 1.5f, abs(a)); val y1 = 1.478f - down * (0.5f + 0.5f * cos(a * 1.6f)).coerceIn(0f, 1f); val y = y0 + (y1 - y0) * t; val s = ring(y.coerceAtLeast(1.512f)); val thin = if (y < 1.5f) ((1.5f - y) / (down + 0.022f)).coerceIn(0f, 1f) else 0f

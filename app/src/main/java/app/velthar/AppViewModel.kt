@@ -1850,7 +1850,7 @@ ${Prompts.contentRules(profile.filters)}
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" +
                     " | JETZT IM BESITZ – ${c.name}: ${c.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                     Claims.hint(userText, profile.bag, c.items, c.name) + Prompts.recentOpenings(history) +
-                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
+                    Prompts.chatReminder(c.name, playerName, profile.prefs) + Prompts.selfReminder(character(charId) ?: c) + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
@@ -2123,13 +2123,13 @@ ${Prompts.contentRules(profile.filters)}
         val clean = if (l == null) text else app.velthar.game.Course.unstar(text, l.code, courseBook(l.code))
         // A page with parts: whoever speaks in it speaks with their own voice. Lessons keep one voice, they switch languages instead.
         val lines = if (narrator && l == null && data.settings.voiceCast) app.velthar.ai.RadioPlay.cast(clean, roles).takeIf { p -> p.any { it.role != null } } else null
-        val phone = { Voice.init(ctx); Voice.speak(c, if (narrator) clean.replace("*", "") else clean, lines, onError); Speech.current = text }
+        val phone = { Voice.init(ctx); Voice.speak(c, if (narrator) clean.replace("*", "") else clean, lines, onError); Speech.current = text; Speech.solo = c?.name?.takeIf { !narrator } }
         // Internet voice if chosen, natural voice on the phone when it is there, the phone's own TTS otherwise.
         val words = (if (narrator) clean.replace("*", "") else Voice.spokenPart(clean)).ifBlank { return }
         val own = if (Lang.en) "en" else "de"
         val parts = if (l == null) listOf(words to own) else app.velthar.game.Course.voices(words, l.code, own, courseBook(l.code))
         if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, clean, narrator)), onError, lines?.let { NaturalVoice.says(it, own) }) { viewModelScope.launch { phone() } }) {
-            Speech.current = text; return
+            Speech.current = text; Speech.solo = c?.name?.takeIf { !narrator }; return
         }
         if (data.settings.voiceEngine == "natural") { onError(tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound).")); return }
         phone()
@@ -2161,6 +2161,8 @@ ${Prompts.contentRules(profile.filters)}
     /** Problems already reported while reading automatically (until the app restarts): a missing voice is news once, not with every message. */
     /** A talk without hands is going on: it reads the answers itself. */
     var handsFree = false
+    /** Who you are in a video call with: they know that they are seen and heard, not touched. */
+    var onCall: String? = null
     private val autoReadTold = mutableSetOf<String>()
     /** Internet voices only when the player chose them: then the text leaves the phone. */
     private fun voicePlan(style: String = "", online: String? = data.settings.voiceOnline.takeIf { data.settings.voiceEngine == "online" }) = NaturalVoice.Plan(

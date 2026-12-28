@@ -95,7 +95,7 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
 
 /** What you say or do, typed or spoken, at the lower edge of a scene. [folk]: whom you can turn to, short and full name; [set] to null closes it. */
 @Composable
-private fun SpeakBar(words: String, set: (String?) -> Unit, folk: List<Pair<String, String>>, to: String, choose: (String) -> Unit, ready: Boolean, modifier: Modifier, send: (String) -> Unit) {
+internal fun SpeakBar(words: String, set: (String?) -> Unit, folk: List<Pair<String, String>>, to: String, choose: (String) -> Unit, ready: Boolean, modifier: Modifier, send: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme; val field = remember { androidx.compose.ui.focus.FocusRequester() }; LaunchedEffect(Unit) { withFrameNanos {}; runCatching { field.requestFocus() } }
     Surface(modifier.fillMaxWidth().imePadding(), shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), color = cs.surface.copy(alpha = 0.96f)) {
         Column(Modifier.navigationBarsPadding().padding(Gap.m)) {

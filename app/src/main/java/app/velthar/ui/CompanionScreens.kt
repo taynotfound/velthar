@@ -196,14 +196,14 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 
     val meeting = remember(c.scene, c.sceneAt) { meetingPlace(c) }; val meetings = remember(chat.messages) { app.velthar.game.Journey.meetings(chat.messages) }
     var within by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(withinAtOnce) }; val ground = remember(meeting, c.id, c.homeWorld) { walkAs(meeting, app.velthar.game.Life.mapOf(c).id) }; LaunchedEffect(ground == null) { if (ground == null) within = false }
-    val hands = remember(id) { HandsFree() }
+    val hands = remember(id) { HandsFree() }; var calling by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(false) }
     if (meeting != null && !within) HearScene(vm, meeting, "velthar", weatherFor(c.scene), rememberNight(), 2)
 
     // The chat happens in front of them: their portrait fills the screen behind the words, blurred and dimmed.
     Box(Modifier.fillMaxSize()) {
     ChatBackdrop(c, sharp = hideChat)
     Scaffolded(shortName(c), back, actions = {
-        IconButton({ vm.generateChatScene(id) }, enabled = vm.imageJob == null) { Icon(Icons.Default.Brush, tr("Szene malen", "Paint scene")) }
+        if (c.canDm) IconButton({ calling = true }, enabled = !vm.isWaiting(id)) { Icon(Icons.Default.Videocam, tr("Anrufen", "Call")) }
         IconButton({ showBag = true }) {
             BadgedBox(badge = { if (c.items.isNotEmpty()) Badge { Text("${c.items.size}") } }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
         }
@@ -211,6 +211,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             var menu by remember { mutableStateOf(false) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
             DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(tr("Szene malen", "Paint scene")) }, { menu = false; vm.generateChatScene(id) }, enabled = vm.imageJob == null, leadingIcon = { Icon(Icons.Default.Brush, null) })
                 DropdownMenuItem({ Text(if (hideChat) tr("Zurück zum Chat", "Back to chat") else tr("Charakterkarte", "Character card")) }, { menu = false; hideChat = !hideChat },
                     leadingIcon = { Icon(Icons.Default.Badge, null) })
                 if (c.canDm) { val may = app.velthar.game.Venture.may(chat.messages)
@@ -378,6 +379,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         }
     }
     }
+    if (calling) CallScreen(vm, c) { calling = false }
     if (within && ground != null) MeetInside(vm, c, ground, chat.ideas, { hands.listen() }) { within = false }
     HandsFreeBar(vm, hands, shortName(c), vm.isWaiting(id), chat.messages.lastOrNull { it.role == "assistant" && it.image == null }, { chat.messages.lastOrNull { it.role == "assistant" && it.image == null }?.let { vm.speak(c, it.text) } }) { vm.sendToCompanion(id, it) }
     ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }

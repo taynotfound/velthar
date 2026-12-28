@@ -84,19 +84,19 @@ internal fun StreetScreen(
 
 /** The inside of a house or a place under the open sky, from behind your own shoulder. [things]: furniture you can use and its label ([RoomTown]). */
 @Composable
-internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, place: String = "Velthar", hour: Float? = null, sky: Climate? = null, at: Offset? = null) {
+internal fun RoomStreet(room: Room, seed: Int, world: String, figures: List<Figure>, things: Map<String, String>, modifier: Modifier = Modifier, skin: Skin = Skin.REAL, sound: Boolean = false, onExit: () -> Unit, onThing: (String) -> Unit, onFigure: (Figure) -> Unit, feast: Boolean = false, place: String = "Velthar", hour: Float? = null, sky: Climate? = null, at: Offset? = null, call: (() -> Unit)? = null) {
     val walker = remember(room, seed) { Walker() }
     val street by produceState<Street?>(null, room, seed, world, things, feast) {
         val was = value
         value = withContext(if (paintInline) kotlin.coroutines.EmptyCoroutineContext else Dispatchers.Default) { val r: Ground = if (room.indoors) RoomTown(room, Math.floorMod(seed, 9973), world, things, tr("Hinaus", "Outside")) else PlaceTown(room, Math.floorMod(seed, 9973), world, tr("Weiter", "Onwards"), feast); Street(r).also { s -> s.climate = sky ?: Climate.of(world, System.currentTimeMillis())
-            val o = at ?: (r as? RoomTown)?.start ?: (r as PlaceTown).start; s.begin = o; if (was == null) s.enter(o, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
+            val o = at ?: (r as? RoomTown)?.start ?: (r as PlaceTown).start; s.begin = o; if (call != null) s.callAt(o) else if (was == null) s.enter(o, 0f) else { s.yaw = was.yaw; s.pitch = was.pitch; s.zoom = was.zoom; s.enter(Offset(was.x, was.z)); s.facing = was.facing; s.time = was.time } } }
     }
     LaunchedEffect(street, sky?.rain, sky?.flakes) { if (sky != null) street?.climate = sky }
-    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure)
+    ThirdPerson(street, street?.town?.stands?.map { it.site }.orEmpty(), figures, walker, modifier, skin, room, sound, place, hour = hour, onSite = { if (it.id == RoomTown.EXIT) onExit() else onThing(it.id) }, onFigure = onFigure, call = call)
 }
 
 @Composable
-private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, place: String, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit, hour: Float? = null) {
+private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure>, walker: Walker, modifier: Modifier, skin: Skin, room: Room?, sound: Boolean, place: String, onSite: (Site) -> Unit, onFigure: (Figure) -> Unit, hour: Float? = null, call: (() -> Unit)? = null) {
     var photo by remember { mutableStateOf(photoAtOnce) }
     val look by rememberUpdatedState(skin)
     val cs = MaterialTheme.colorScheme
@@ -116,9 +116,10 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
         val s = street
         LaunchedEffect(s, figures) { val new = figures.mapNotNull { it.character }.filterNot(Tones::known); if (new.isNotEmpty()) { if (paintInline) Tones.learn(ctx, new) else withContext(Dispatchers.IO) { Tones.learn(ctx, new) } }; s?.populate(figures) }
         // Whoever is being read aloud talks as long as their voice does; while the narrator reads, nobody moves their lips.
-        val read = if (app.velthar.ai.Speech.speaking && !app.velthar.ai.Speech.paused) app.velthar.ai.Speech.by.orEmpty() else null
+        val read = if (app.velthar.ai.Speech.speaking && !app.velthar.ai.Speech.paused) (app.velthar.ai.Speech.by ?: app.velthar.ai.Speech.solo).orEmpty() else null
         LaunchedEffect(s, figures, read) { s?.voice = read?.let { n -> figures.firstOrNull { f -> n.isNotEmpty() && (n.equals(f.character?.name, true) || n.equals(f.name, true) || n.equals(f.id.removePrefix("npc:"), true)) }?.id.orEmpty() } }
         var view by remember { mutableStateOf<GLSurfaceView?>(null) }
+        if (call != null) LaunchedEffect(broken) { if (broken) call() }
         val standIn = streetStandIn
         if (standIn != null) { if (s != null) { drawn; standIn(s.town, renderer.frame) } } else if (able) StreetSurface(renderer, Modifier.fillMaxSize()) { view = it }
         if (sound && s != null) app.velthar.ui.Hear(scapeOf(room, s.town.world, s.climate, night.value, figures.size))
@@ -133,6 +134,7 @@ private fun ThirdPerson(street: Street?, sites: List<Site>, figures: List<Figure
                 if (n % 8 == 0) { talk = s.nearPerson(); door = s.nearSite() }
             }
         }
+        if (call != null) { if (s == null) CircularProgressIndicator(Modifier.align(Alignment.Center)); return@BoxWithConstraints }
         // Looking around.
         Box(Modifier.fillMaxSize().pointerInput(s) {
             awaitEachGesture {

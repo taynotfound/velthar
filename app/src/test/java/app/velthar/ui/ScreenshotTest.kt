@@ -171,6 +171,14 @@ open class ScreenshotTest {
     @Test fun talkInTheStreet() = talkingTo { street("99i_talk_street", 0f, { vm -> stroll(vm); val c = vm.partner!!; talkAtOnce = c.id
         said(vm, c, "Schöner Tag heute.", "*zeigt auf den Brunnen und grinst* Der tropft seit Dienstag. Ich hab nichts angefasst. Fast nichts.", listOf("Was hast du angefasst?", "*Ich lache.*")) }) { vm -> HomeScreen(vm, {}) {} } }
     @Test fun handsFreeInTheChat() { earStandIn = {}; try { screen("99j_hands_free", { vm -> androidx.compose.foundation.layout.Box { ChatScreen(vm, vm.profile.characters.first().id, {}, {}); val h = androidx.compose.runtime.remember { HandsFree().also { it.listen() } }; HandsFreeBar(vm, h, "Ysolde", false, null, {}) { true } } }) { atTheHarbour(it) } } finally { earStandIn = null } }
+    private fun call(shot: String, at: String, setup: (AppViewModel) -> app.velthar.data.Character) { callAtOnce = true; var who: app.velthar.data.Character? = null
+        try { street(shot, 0.2f, { vm -> val c = setup(vm); vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(scene = at, sceneAt = System.currentTimeMillis()) else it }) }; who = vm.character(c.id) }) { vm -> CallScreen(vm, who!!) {} } } finally { callAtOnce = false } }
+    @Test fun aCall() = call("99k_call", "in der Bibliothek") { vm -> inTheLibrary(vm).also { c -> vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
+        app.velthar.data.ChatMessage("user", "Störe ich?", time = Long.MAX_VALUE - 9), app.velthar.data.ChatMessage("assistant", "*lacht und hält ein Buch in die Kamera* Du? Immer. Aber schau mal, Seite 212 hat jemand abgeleckt.", speaker = c.name, time = Long.MAX_VALUE - 8))))) } } }
+    @Test fun aCallPickedUp() = call("99l_call_hello", "in der Taverne") { vm -> stroll(vm); vm.partner!! }
+    @Test fun aCallRings() = screen("99m_call_ringing", { vm -> CallScreen(vm, vm.profile.characters.first()) {} }) { inTheLibrary(it) }
+    @Test fun whoPicksUp() { val c = inTheLibrary(vm()); assertEquals("2:05", clock(125)); val at = callPlace(c); assertTrue(at.at.isNotBlank())
+        assertTrue(pickUp(c.copy(affection = 80), "Tay", false, 0).contains("Tay")); assertFalse(pickUp(c.copy(affection = -60), "Tay", false, 1) == pickUp(c.copy(affection = 80), "Tay", false, 1)); assertTrue(pickUp(c, "", true, 0).startsWith("*")) }
     @Test fun whomYouTalkToStaysThere() { val vm = vm(); val c = inTheLibrary(vm); val t = Talk(); val f = Figure(c.id, "A", "library", Figure.Kind.COMPANION, character = c, about = "liest"); t.to(f); assertNull(t.words)
         assertEquals("they say what they do until you talk", "liest", listOf(f).talking(vm, t).single().says)
         said(vm, c, "Na?", "*nickt* Na.", emptyList()); val others = listOf(Figure("b", "B", "library", Figure.Kind.COMPANION, says = "hm"))

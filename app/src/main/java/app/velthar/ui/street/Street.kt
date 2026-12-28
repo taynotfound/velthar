@@ -65,6 +65,8 @@ internal class Street(val town: Ground) {
     /** For tests: where the companion beside you stands. */
     val crowdForTest: List<Person> get() = people
     val mateAt: Offset? get() = mate?.let { Offset(it.x, it.z) }
+    /** A video call: only their face, seen from where [begin] is, and nobody else. */
+    var call = false
     var skin = Skin.REAL; var climate = Climate.CLEAR
     /** The id of whoever is being read aloud right now. */
     var voice: String? = null
@@ -89,6 +91,9 @@ internal class Street(val town: Ground) {
             yaw = (0 until 16).map { look + (if (it % 2 == 0) 1 else -1) * ((it + 1) / 2) * PI.toFloat() / 8 }.let { all -> all.firstOrNull { yaw = it; room() >= zoom * 0.9f } ?: look }
             facing = yaw + PI.toFloat()
         }; reach = room() }
+    /** A call to somebody who stands at [o]: the camera is an arm's length away, on the side where nothing hides their face. */
+    fun callAt(from: Offset) { val o = town.push(from); call = true; begin = o; yaw = listOf(0f, 0.5f, -0.5f, 1f, -1f, 1.6f, -1.6f).firstOrNull { a -> listOf(0.6f, 1f).none { k -> val px = o.x + sin(a) * CALL * k; val pz = o.y + cos(a) * CALL * k; town.solids.any { it.h > 1.3f && it.holds(px, pz, 0.2f) } } } ?: 0f
+        x = o.x + sin(yaw) * CALL; z = o.y + cos(yaw) * CALL; facing = yaw + PI.toFloat() }
     fun turn(dx: Float, dy: Float) { yaw -= dx; pitch = (pitch + dy).coerceIn(-0.12f, 1.05f); still = 0f }
 
     /** Where this visit began; whoever came with you ([NEAR]) stands in a loose half circle ahead of it, one alone a step before you. */
@@ -101,7 +106,7 @@ internal class Street(val town: Ground) {
         mate = all.firstOrNull { it.place == WITH_ME }?.let { f -> val was = mate?.takeIf { it.id == f.id }; val o = was?.let { Offset(it.x, it.z) } ?: beside()
             person(f.id, o.x, o.y, facing, f).also { if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.stride = was.stride; it.now = was.now; it.into = was.into }; it.heard(was) } }
         val old = people.associateBy { it.id }; val taken = mutableListOf<Offset>()
-        if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map { ahead(it, near.size) }; val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
+        if (town.spots.isNotEmpty()) { val near = figures.filter { it.place == NEAR && it.kind != Figure.Kind.ME }; val far = figures.filter { it.place != NEAR && it.kind != Figure.Kind.ME }; val round = near.indices.map { if (call) (begin ?: Offset(x, z)) to yaw else ahead(it, near.size) }; val spots = town.spots.filter { s -> round.none { StreetTown.dist(it.first, s.at) < 1.2f } }
             people = (near + far.take(spots.size)).mapIndexed { i, f -> val (o, look, act) = if (i < near.size) Spot(round[i].first, round[i].second) else spots[i - near.size]; val sits = act == Act.SIT && f.pet != true; val p = if (sits || act == Act.LEAN) o else town.push(o); val was = old[f.id]; person(f.id, p.x, p.y, look, f).also { it.act = if (f.pet == true) Act.NONE else act ?: idle(f.id); it.now = it.act; it.into = 1f; it.heard(was); if (was != null) { it.phase = was.phase; it.yaw = was.yaw; it.now = was.now; it.into = was.into } } } }
         else people = figures.filter { it.kind != Figure.Kind.ME }.groupBy { it.place }.flatMap { (site, all) ->
             val s = town.stand(site) ?: return@flatMap emptyList()
@@ -173,7 +178,10 @@ internal class Street(val town: Ground) {
     private fun crowd(o: Offset): Offset { var p = o; people.forEach { val d = hypot(p.x - it.x, p.y - it.z); if (d < 0.62f && d > 1e-3f) p = Offset(it.x + (p.x - it.x) / d * 0.62f, it.z + (p.y - it.z) / d * 0.62f) }; return p }
     private fun near(from: Float, to: Float, most: Float): Float { var d = (to - from) % Mesh.TAU; if (d > PI) d -= Mesh.TAU; if (d < -PI) d += Mesh.TAU; return from + d.coerceIn(-most, most) }
 
-    private fun eyeAt(r: Float) = floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
+    /** The height of the face one looks at in a call. */
+    private fun faceY() = people.firstOrNull()?.let { if (it.pet) 0.62f else 1.5f * it.tall } ?: 1.5f
+    // The picture of a call is held by hand: it never stands quite still.
+    private fun eyeAt(r: Float) = if (call) floatArrayOf(x + sin(time * 0.6f) * 0.018f, faceY() + 0.07f + sin(time * 0.83f) * 0.01f, z) else floatArrayOf(x + sin(yaw) * cos(pitch) * r + cos(yaw) * SHOULDER, 1.62f + sin(pitch) * r, z + cos(yaw) * cos(pitch) * r - sin(yaw) * SHOULDER)
     /** How far back the camera can stand before a wall is in the way. */
     private fun room(): Float { val zoom = if (face != null) minOf(zoom, 3.7f) else zoom; var r = 0.9f; while (r < zoom) { val e = eyeAt(r + 0.3f); if (e[1] < 0.35f || town.indoors && e[1] > town.ceiling - 0.4f || town.solids.any { it.h > e[1] - 0.25f && it.h > 1.2f && it.holds(e[0], e[2], 0.3f) }) return r; r += 0.2f }; return zoom }
 
@@ -188,8 +196,8 @@ internal class Street(val town: Ground) {
     private var vp = FloatArray(16); private var eye = FloatArray(3)
     /** Everything for one picture. [t]: 0 day … 1 night, as on the map. */
     fun frame(aspect: Float, t: Float): Frame {
-        val fov = if (aspect < 1f) 1.12f else 0.95f; eye = eyeAt(reach); val e = eye; val cx = x + cos(yaw) * SHOULDER; val cz = z - sin(yaw) * SHOULDER
-        val view = M4.lookAt(e[0], e[1], e[2], cx - sin(yaw) * 0.01f, 1.62f, cz - cos(yaw) * 0.01f); vp = M4.mul(M4.perspective(fov, aspect, 0.18f, 720f), view)
+        val fov = if (call) 0.82f else if (aspect < 1f) 1.12f else 0.95f; eye = eyeAt(reach); val e = eye; val cx = x + cos(yaw) * SHOULDER; val cz = z - sin(yaw) * SHOULDER
+        val view = people.firstOrNull()?.takeIf { call }?.let { M4.lookAt(e[0], e[1], e[2], it.x, faceY() - 0.06f, it.z) } ?: M4.lookAt(e[0], e[1], e[2], cx - sin(yaw) * 0.01f, 1.62f, cz - cos(yaw) * 0.01f); vp = M4.mul(M4.perspective(fov, aspect, 0.18f, 720f), view)
         val low = (1f - abs(t - 0.45f) / 0.45f).coerceIn(0f, 1f)          // how much of an evening it is
         val sun = if (t < 0.78f) unit(-0.62f, 0.95f - 0.72f * (t / 0.78f), 0.55f) else unit(0.5f, 0.62f, 0.35f)
         fun rgb(day: Long, eve: Long, night: Long): FloatArray { val a = if (t < 0.5f) lerp(Color(day), Color(eve), (t * 2.4f).coerceAtMost(1f)) else lerp(Color(eve), Color(night), ((t - 0.5f) * 2.6f).coerceAtMost(1f)); return FloatArray(3) { i -> Math.pow((if (i == 0) a.red else if (i == 1) a.green else a.blue).toDouble(), 2.2).toFloat() } }
@@ -212,15 +220,15 @@ internal class Street(val town: Ground) {
             "uVP" to vp, "uLightVP" to M4.mul(M4.ortho(half, if (town.indoors) 100f else 10f, if (town.indoors) 145f else 260f), lv), "uEye" to e, "uTime" to floatArrayOf(time), "uNight" to floatArrayOf(t), "uFog" to floatArrayOf(if (town.world == "aschezeit") 0.0085f else 0.0031f + 0.0012f * low + 0.0035f * grey),
             "uSunDir" to sun, "uSunCol" to times(sunCol, 1f - 0.8f * grey), "uZenith" to dull(rgb(0xFF2F78CC, 0xFF5B6FA8, 0xFF131C3A), grey * 0.9f, 1.75f), "uHorizon" to dull(rgb(0xFFB9DAF0, 0xFFF3B48A, 0xFF2C3A62), grey * 0.9f, 0.82f),
             "uSky" to floatArrayOf(sky.cover, sky.rain, sky.flakes, sky.autumn), "uFall" to floatArrayOf(if (sky.ash) 1f else 0f),
-            "uAmbient" to times(rgb(0xFFB9D2EE, 0xFFB9A8C4, 0xFF5B72B0), 0.56f * inside * (1f + 0.35f * grey)), "uBounce" to times(dull(rgb(0xFFA89C80, 0xFF9A7F70, 0xFF3A4468), sky.cover * 0.8f, 1.35f), 0.42f * inside),
+            "uAmbient" to times(rgb(0xFFB9D2EE, 0xFFB9A8C4, 0xFF5B72B0), 0.56f * inside * (1f + 0.35f * grey) * (if (!call) 1f else if (town.indoors) 1.1f else 1.4f)), "uBounce" to times(dull(rgb(0xFFA89C80, 0xFF9A7F70, 0xFF3A4468), sky.cover * 0.8f, 1.35f), 0.42f * inside),
             "uStyle" to floatArrayOf(skin.ordinal.toFloat()), "uInside" to floatArrayOf(if (town.indoors) 1f else 0f), "uWet" to floatArrayOf(if (sky.rain > 0f) maxOf(town.wet, 0.6f + 0.4f * sky.rain) else town.wet * (0.62f + 0.38f * t) * (1f - 0.8f * sky.cover)), "uPass" to floatArrayOf(0f), "uMirrorY" to floatArrayOf(glass),
             // How thick the air is, how fast it thins out upwards, how far it is looked at, how strongly the sun shows in it.
             "uMist" to if (town.indoors) floatArrayOf(0.007f, 0f, 16f, 14f) else floatArrayOf((0.0035f + 0.0095f * low + (if (t > 0.6f) 0.004f else 0f)) * (if (town.world == "aschezeit") 1.7f else 1f), 0.11f, 62f, 1.5f),
             "uShade" to grade(0), "uShine" to grade(1), "uMood" to floatArrayOf(if (town.world == "aschezeit") 0.96f else 1.1f, 0.16f, 0.3f, 0.45f + 0.2f * t),
             "uRight" to floatArrayOf(view[0], view[4], view[8], far * aspect), "uUp" to floatArrayOf(view[1], view[5], view[9], far), "uFront" to floatArrayOf(f[0], f[1], f[2], 0f), "uLampPos" to pos, "uLampCol" to col)
         val pieces = buildList {
-            me.x = x; me.z = z; me.yaw = facing; me.phase = phase; me.stride = stride; if (reach > 1.7f) addAll(pieces(me))
-            (people + strollers + sitters + listOfNotNull(cat, mate)).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
+            me.x = x; me.z = z; me.yaw = facing; me.phase = phase; me.stride = stride; if (reach > 1.7f && !call) addAll(pieces(me))
+            (people + strollers + sitters + listOfNotNull(cat, mate)).filter { val dx = it.x - e[0]; val dz = it.z - e[2]; val d = hypot(dx, dz); d in (if (e[1] > 2.6f || call) 0f else if (town.indoors) 1.2f else 2.9f)..85f && (dx * f[0] + dz * f[2] > -6f) }.forEach { addAll(pieces(it)) }
             town.mills.forEach { m -> add(Piece(SAILS, M4.place(m[0], m[1], m[2], m[3], 1f, time * 0.5f), FloatArray(4), WHITE, WHITE, WHITE)) }
         }
         return Frame(u, pieces).also { fr -> if (glass > -50f) {
@@ -259,6 +267,8 @@ internal class Street(val town: Ground) {
     }
 
     companion object {
+        /** How far a face is from the camera in a call. */
+        const val CALL = 1.35f
         const val TOY = 1; const val PET = 2; const val SAILS = 3; const val PEOPLE = 10 // and one more for each [PersonMesh.of]
         const val WALK = 2.6f; const val RUN = 6.4f; const val SHADOW = 46f; private const val SHOULDER = 0.35f
         private val WHITE = floatArrayOf(1f, 1f, 1f)

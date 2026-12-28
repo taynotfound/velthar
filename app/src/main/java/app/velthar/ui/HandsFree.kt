@@ -45,6 +45,8 @@ internal class HandsFree {
     /** Begin with what was written last (a page of a story), then listen. */
     fun tell() { at = At.SPEAK; aloud = false; begin() }
     fun end() { at = At.OFF }
+    /** You typed instead of speaking; the answer is still read. */
+    fun wrote(last: Long?) { before = last; at = At.WAIT; t = 0f }
     private fun begin() { t = 0f; began = false; still = 0f }
 
     /** What the phone understood; null or blank when nobody said anything. [last]: when the latest answer was written. */
@@ -78,11 +80,11 @@ internal class HandsFree {
 /** For tests: answers in place of the phone's ear. */
 internal var earStandIn: ((heard: (String?) -> Unit) -> Unit)? = null
 
-/** Keeps a [HandsFree] going and shows whose turn it is. [last]: the latest answer; [speak] reads it, [say] sends what you said. */
+/** Keeps a [HandsFree] going. [last]: when the latest answer was written; [speak] reads it, [say] sends what you said. */
 @Composable
-internal fun HandsFreeBar(vm: AppViewModel, h: HandsFree, name: String, busy: Boolean, last: ChatMessage?, speak: () -> Unit, say: (String) -> Boolean) {
+internal fun Turns(vm: AppViewModel, h: HandsFree, name: String, busy: Boolean, last: Long?, speak: () -> Unit, say: (String) -> Boolean) {
     val lastNow by rememberUpdatedState(last); val busyNow by rememberUpdatedState(busy); val sayNow by rememberUpdatedState(say); val speakNow by rememberUpdatedState(speak)
-    val heard = { t: String? -> h.heard(t, lastNow?.time, sayNow) }
+    val heard = { t: String? -> h.heard(t, lastNow, sayNow) }
     val ear = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> heard(r.data?.takeIf { r.resultCode == Activity.RESULT_OK }?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()) }
     if (!h.on) return
     val view = LocalView.current
@@ -93,7 +95,13 @@ internal fun HandsFreeBar(vm: AppViewModel, h: HandsFree, name: String, busy: Bo
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (Lang.en) "en-US" else "de-DE")
             putExtra(RecognizerIntent.EXTRA_PROMPT, tr("$name hört zu … („Stopp“ beendet)", "$name is listening … (“stop” ends it)")) }) }
         catch (_: ActivityNotFoundException) { h.end(); vm.celebrate("🎙️", tr("Dein Handy hat keine Spracherkennung. In der Google-App lässt sie sich einschalten.", "Your phone has no speech recognition. The Google app can add it.")) } } }
-    LaunchedEffect(h) { while (h.on) { delay(150); if (h.tick(0.15f, busyNow, lastNow?.time, Speech.speaking)) speakNow() } }
+    LaunchedEffect(h) { while (h.on) { delay(150); if (h.tick(0.15f, busyNow, lastNow, Speech.speaking)) speakNow() } }
+}
+
+/** The same with a bar that shows whose turn it is. */
+@Composable
+internal fun HandsFreeBar(vm: AppViewModel, h: HandsFree, name: String, busy: Boolean, last: ChatMessage?, speak: () -> Unit, say: (String) -> Boolean) {
+    Turns(vm, h, name, busy, last?.time, speak, say); if (!h.on) return
     val cs = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) { Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), color = cs.surfaceContainerHigh, shadowElevation = 8.dp) {
         Row(Modifier.navigationBarsPadding().padding(start = Gap.l, end = Gap.m, top = Gap.m, bottom = Gap.m), verticalAlignment = Alignment.CenterVertically) {

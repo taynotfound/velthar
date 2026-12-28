@@ -1,0 +1,132 @@
+package app.velthar.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.velthar.AppViewModel
+import app.velthar.ai.Sfx
+import app.velthar.ai.Speech
+import app.velthar.ai.Voice
+import app.velthar.data.Character
+import app.velthar.data.Kind
+import app.velthar.data.kindOf
+import app.velthar.data.tr
+import app.velthar.game.Life
+import app.velthar.ui.street.Gesture
+import app.velthar.ui.street.RoomStreet
+import app.velthar.ui.street.Skin
+import kotlinx.coroutines.delay
+
+/*
+ * A video call: they pick up wherever their day has taken them, you see their face, they talk aloud and listen again.
+ * Everything said is part of the ordinary chat with them.
+ */
+
+/** Where a call reaches somebody: the room, the world it is in, and how one says it. */
+internal class CallPlace(val room: Room, val world: String, val at: String, val asleep: Boolean)
+internal fun callPlace(c: Character, now: Long = System.currentTimeMillis()): CallPlace {
+    val map = Life.mapOf(c); walkAs(meetingPlace(c, now), map.id)?.let { (r, w) -> return CallPlace(r, w, c.scene, false) }
+    val w = Life.at(c, now); val home = w.place.id == map.home.id
+    val (room, world) = walkAs(if (home) Room.CHAMBER else roomOf(w.place.id, lookOf(w.place)), map.id) ?: (Room.CHAMBER to map.id)
+    return CallPlace(room, world, if (home) tr("zu Hause", "at home") else w.place.at, w.asleep)
+}
+
+/** The first words when they pick up. They cost nothing: nobody has to think about "Hello?". */
+internal fun pickUp(c: Character, player: String, asleep: Boolean, turn: Int): String {
+    if (c.kindOf == Kind.PET) return tr("*legt den Kopf schief und schnuppert am Bild*", "*tilts its head and sniffs at the picture*")
+    val you = player.ifBlank { tr("du", "you") }
+    val all = if (asleep) listOf(tr("*gähnt* … $you? Weißt du, wie spät es ist?", "*yawns* … $you? Do you know what time it is?"), tr("*reibt sich die Augen* Hm? Ist was passiert?", "*rubs their eyes* Hm? Did something happen?"))
+        else if (c.affection < -20) listOf(tr("*verschränkt die Arme* Was willst du?", "*crosses their arms* What do you want?"), tr("*seufzt* Du. Fass dich kurz.", "*sighs* You. Make it short."))
+        else if (c.affection > 40) listOf(tr("*winkt* $you! Ich hab gerade an dich gedacht.", "*waves* $you! I was just thinking of you."), tr("*lächelt* Da bist du ja. Erzähl.", "*smiles* There you are. Tell me."), tr("*lacht* Endlich rufst du an.", "*laughs* You finally called."))
+        else listOf(tr("*winkt* Hallo, $you. Was gibt es?", "*waves* Hello, $you. What's up?"), tr("*nickt* $you. Ich höre dich gut.", "*nods* $you. I can hear you well."), tr("*lächelt* Ja? Ich bin da.", "*smiles* Yes? I'm here."))
+    return all[Math.floorMod(turn, all.size)]
+}
+/** 125 seconds: "2:05". */
+internal fun clock(s: Int) = "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+
+/** For pictures: the call is already on. */
+internal var callAtOnce = false
+
+@Composable
+internal fun CallScreen(vm: AppViewModel, c: Character, close: () -> Unit) {
+    val place = remember(c.id) { callPlace(c) }; val name = shortName(c); val began = rememberSaveable { System.currentTimeMillis() }
+    var on by rememberSaveable { mutableStateOf(callAtOnce) }; var secs by remember { mutableIntStateOf(((System.currentTimeMillis() - began) / 1000).toInt()) }
+    var words by rememberSaveable { mutableStateOf<String?>(null) }; var flat by remember { mutableStateOf(false) }      // flat: this phone cannot draw them, their portrait answers
+    val hello = remember(c.id) { pickUp(c, vm.profile.name, place.asleep, (began / 1000).toInt()) }; val h = remember(c.id) { HandsFree() }
+    val msgs = vm.chatFor(c.id).messages; val busy = vm.isWaiting(c.id)
+    val answer = msgs.lastOrNull { it.role == "assistant" && it.image == null }?.takeIf { it.time >= began }; val mine = msgs.lastOrNull { it.role == "user" }?.takeIf { it.time >= began }
+    val told = answer?.text ?: hello
+    val hangUp = { if (on) vm.celebrate("📞", tr("Aufgelegt · ${clock(secs)}", "Call ended · ${clock(secs)}")); close() }
+    BackHandler { if (words != null) words = null else hangUp() }
+    val view = LocalView.current
+    DisposableEffect(c.id) { vm.onCall = c.id; val was = view.keepScreenOn; view.keepScreenOn = true; onDispose { vm.onCall = null; view.keepScreenOn = was; vm.stopSpeaking() } }
+    LaunchedEffect(Unit) { if (!on) { repeat(2) { vm.sfx(Sfx.RECEIVE); delay(1300) }; on = true; h.tell() } }
+    LaunchedEffect(on) { while (on) { secs = ((System.currentTimeMillis() - began) / 1000).toInt(); delay(1000) } }
+    val say = { t: String -> vm.sendToCompanion(c.id, t) }
+    Turns(vm, h, name, busy, answer?.time ?: 0L, { vm.speak(c, told) }, say)
+
+    Box(Modifier.fillMaxSize().background(Color(0xFF0E1018)).clickable(remember { MutableInteractionSource() }, null) {}) {
+        if (on && !flat) {
+            val doing = if (busy) mine?.let { Gesture.inside(it.text) } else null
+            val here = remember(c, told, doing) { listOf(Figure(c.id, name, NEAR, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET, does = Gesture.inside(told), talks = Voice.spokenPart(told))) }
+            RoomStreet(place.room, Math.floorMod(c.id.hashCode(), 10_000), place.world, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = place.at, call = { flat = true })
+        } else { ChatBackdrop(c, sharp = false); if (on) PortraitFill(c, Modifier.fillMaxSize()) }
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
+        if (on) Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(horizontal = Gap.page, vertical = Gap.m)) {
+            Text(name, style = MaterialTheme.typography.headlineSmall, color = OnImage, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(clock(secs) + " · " + place.at, style = MaterialTheme.typography.bodyMedium, color = OnImageDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else Ringing(c, name, Modifier.align(Alignment.Center))
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.78f)))).navigationBarsPadding().padding(start = Gap.page, end = Gap.page, top = Gap.xl, bottom = Gap.l), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (on) {
+                mine?.takeIf { it.time >= (answer?.time ?: 0L) || busy }?.let { Text("„" + it.text + "“", Modifier.padding(bottom = Gap.xs), style = MaterialTheme.typography.bodySmall, color = OnImageDim, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                if (!busy) Text(renderEmphasis(told, OnImageDim), Modifier.clip14().background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = Gap.m, vertical = Gap.s).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = OnImage, textAlign = TextAlign.Center, maxLines = 7, overflow = TextOverflow.Ellipsis)
+                Text(when { busy || h.at == HandsFree.At.WAIT -> tr("$name überlegt …", "$name is thinking …"); h.at == HandsFree.At.LISTEN -> tr("$name hört dir zu …", "$name is listening …"); h.at == HandsFree.At.SPEAK -> tr("$name spricht …", "$name is speaking …"); else -> tr("Tippe auf das Mikrofon und sprich.", "Tap the microphone and speak.") },
+                    Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = OnImageDim)
+            }
+            Row(Modifier.padding(top = Gap.l), horizontalArrangement = Arrangement.spacedBy(Gap.xl), verticalAlignment = Alignment.CenterVertically) {
+                if (on) { CallButton(Icons.Default.Keyboard, tr("Schreiben", "Type"), Color.White.copy(alpha = 0.18f), OnImage, !busy) { h.end(); Speech.stop(); words = "" }
+                    CallButton(Icons.Default.Mic, if (h.at == HandsFree.At.SPEAK) tr("Unterbrechen und sprechen", "Interrupt and speak") else tr("Sprechen", "Speak"), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, !busy, 76) { Speech.stop(); h.listen() } }
+                CallButton(Icons.Default.CallEnd, tr("Auflegen", "Hang up"), Color(0xFFD5383A), Color.White) { hangUp() }
+            }
+        }
+        words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (say(t)) { words = null; h.wrote(answer?.time ?: 0L) } } }
+    }
+}
+private fun Modifier.clip14() = graphicsLayer { shape = RoundedCornerShape(14.dp); clip = true }
+
+@Composable
+private fun CallButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color, on: Color, enabled: Boolean = true, size: Int = 60, onClick: () -> Unit) =
+    FilledIconButton(onClick, Modifier.size(size.dp), enabled, CircleShape, IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = on, disabledContainerColor = color.copy(alpha = 0.3f), disabledContentColor = on.copy(alpha = 0.5f))) { Icon(icon, label, Modifier.size((size * 0.44f).dp)) }
+
+/** Their picture, and rings going out from it. */
+@Composable
+private fun Ringing(c: Character, name: String, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val t by rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "ring")
+    Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
+        repeat(3) { i -> Box(Modifier.size(140.dp).graphicsLayer { val k = (t + i / 3f) % 1f; scaleX = 1f + k * 0.85f; scaleY = scaleX; alpha = (1f - k) * 0.7f }.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)) }
+        CharacterAvatar(c, 140.dp) }
+    Text(name, style = MaterialTheme.typography.headlineMedium, color = OnImage); Text(tr("Es klingelt …", "Ringing …"), Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.bodyLarge, color = OnImageDim)
+}

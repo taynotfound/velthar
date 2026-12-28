@@ -173,7 +173,7 @@ fun AppNav(vm: AppViewModel) {
                             selected = tab == t,
                             onClick = { switchTab(t) },
                             icon = { Icon(tabIcon(t, tab == t), null) },
-                            label = { Text(t.label) },
+                            label = { app.velthar.ui.FitText(t.label, androidx.compose.material3.LocalTextStyle.current) },
                             // Lantern amber marks where you are; crimson stays for the heart.
                             colors = ShortNavigationBarItemDefaults.colors(selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer),

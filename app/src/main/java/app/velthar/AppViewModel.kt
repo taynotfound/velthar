@@ -1464,7 +1464,8 @@ ${Prompts.contentRules(profile.filters)}
         val undo = removed.sumOf { it.affection }
         removed.mapNotNull { it.photo }.forEach(::forgetPhoto)
         saveChat(chat.copy(messages = chat.messages.take(index), ideas = emptyList(), summarizedCount = chat.summarizedCount.coerceAtMost(index)))
-        if (undo != 0) updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection - undo).coerceIn(-100, 100)) else it }) }
+        fun gone(have: List<app.velthar.data.Promise>, role: String) = removed.filter { it.role == role }.fold(have) { h, m -> app.velthar.game.Promises.unsaid(h, m.text) }   // a word goes with the message it was given in
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection - undo).coerceIn(-100, 100), promises = gone(it.promises, "user"), vows = gone(it.vows, "assistant")) else it }) }
     }
 
     /**

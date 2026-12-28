@@ -418,24 +418,30 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
     }
 }
 
+/** A handle made of a name: "Jörg Müßig" becomes joerg_muessig. Empty when nothing of the name can be used. */
+internal fun handleFrom(name: String): String { val h = listOf("ä" to "ae", "ö" to "oe", "ü" to "ue", "ß" to "ss").fold(name.trim().lowercase()) { a, (x, y) -> a.replace(x, y) }
+    val plain = java.text.Normalizer.normalize(h, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9]+"), "_").trim('_').take(20).trim('_')
+    return if (plain.length in 1..2) plain + "_velthar" else plain }
+
 @Composable
 private fun SignUp(vm: AppViewModel, modifier: Modifier) {
-    var handle by remember { mutableStateOf("") }
     var name by remember { mutableStateOf(vm.profile.name) }
+    var own by remember { mutableStateOf<String?>(null) }; val handle = own ?: handleFrom(name)   // follows the name until somebody writes one of their own
+    var asked by remember { mutableStateOf(false) }
     var from by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("🤝 Komm in die Stadt", "🤝 Step into town"), style = MaterialTheme.typography.headlineSmall)
-        Text(tr("Mit einem Konto sehen dich die anderen in der Stadt: du redest auf dem Marktplatz, schreibst Briefe und erlebst gemeinsam Abenteuer, die eine KI erzählt. Kein E-Mail, kein Passwort: das Konto lebt in dieser App.",
-            "With an account the others see you in town: you talk on the square, write letters and go on adventures together, told by an AI narrator. No e-mail, no password: the account lives in this app."),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(handle, { handle = it.lowercase().filter { c -> c in 'a'..'z' || c in '0'..'9' || c == '_' }.take(20) }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(tr("Handle (a–z, 0–9, _)", "Handle (a–z, 0–9, _)")) }, prefix = { Text("@") })
-        OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Anzeigename", "Display name")) })
-        OutlinedTextField(from, { from = it.trim().take(21) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Wer hat dich geschickt? (freiwillig)", "Who sent you? (optional)")) },
-            placeholder = { Text("@handle") }, supportingText = { Text(tr("Diese Person bekommt dafür ${app.velthar.data.RECOMMEND_COINS} Münzen.", "That player gets ${app.velthar.data.RECOMMEND_COINS} coins for it.")) })
+        listOf("💬" to tr("Auf dem Marktplatz reden", "Talk on the square"), "⚔️" to tr("Zusammen auf Abenteuer", "Shared adventures"), "✉️" to tr("Briefe an Freunde", "Letters to friends")).forEach { (e, t) ->
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(e, fontSize = 20.sp); Spacer(Modifier.width(12.dp)); Text(t, style = MaterialTheme.typography.bodyLarge) } }
+        OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Dein Name in der Stadt", "Your name in town")) }, shape = MaterialTheme.shapes.large)
+        OutlinedTextField(handle, { own = it.lowercase().filter { c -> c in 'a'..'z' || c in '0'..'9' || c == '_' }.take(20) }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large,
+            label = { Text(tr("So finden dich Freunde", "How friends find you")) }, prefix = { Text("@") }, supportingText = { Text(tr("Kleine Buchstaben, Zahlen und _, mindestens 3", "Small letters, numbers and _, at least 3")) })
+        if (!asked) TextButton({ asked = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(tr("Hat dich jemand geschickt?", "Did somebody send you?")) }
+        else OutlinedTextField(from, { from = it.trim().take(21) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Wer hat dich geschickt?", "Who sent you?")) }, shape = MaterialTheme.shapes.large,
+            placeholder = { Text("@name") }, supportingText = { Text(tr("Diese Person bekommt dafür ${app.velthar.data.RECOMMEND_COINS} Münzen.", "That player gets ${app.velthar.data.RECOMMEND_COINS} coins for it.")) })
         err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button({
             scope.launch {
@@ -447,7 +453,8 @@ private fun SignUp(vm: AppViewModel, modifier: Modifier) {
                 } catch (e: Exception) { err = e.message }
                 busy = false
             }
-        }, enabled = !busy && handle.length >= 3, modifier = Modifier.fillMaxWidth()) { Text(tr("Konto erstellen", "Create account")) }
+        }, enabled = !busy && handle.length >= 3, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(tr("In die Stadt gehen", "Enter the town"), style = MaterialTheme.typography.titleMedium) }
+        Text(tr("Ohne E-Mail und ohne Passwort: Dein Konto lebt in dieser App.", "No e-mail, no password: your account lives in this app."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(tr("Sei freundlich. Gemeldete Nachrichten prüft eine KI sofort; wer wiederholt gegen die Regeln verstößt, wird gesperrt.",
             "Be kind. Reported messages are checked by an AI at once; repeated rule breaking gets an account banned."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

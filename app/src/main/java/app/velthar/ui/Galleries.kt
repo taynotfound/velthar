@@ -444,11 +444,11 @@ internal fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: (
 private fun CompanionRow(vm: AppViewModel, c: Character, now: Long, onOpen: () -> Unit, onEdit: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val chat = vm.chatFor(c.id)
-    val spot = remember(now, c) { if (c.dead) null else vm.spotOf(c, now) }
+    val spot = remember(now, c) { if (c.dead) null else vm.spotOf(c, now) }; val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
     Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth().padding(horizontal = Gap.page, vertical = Gap.xs), shape = MaterialTheme.shapes.large,
         color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, if (c.isPartner) Heart.color.copy(alpha = 0.5f) else cs.outlineVariant)) {
         // Fixed height: the portrait's own aspect would otherwise stretch the row.
-        Row(Modifier.height(116.dp)) {
+        Row(Modifier.height(if (big) 148.dp else 116.dp)) {
             PortraitFill(c, Modifier.width(88.dp).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight().padding(start = Gap.l, top = Gap.m, bottom = Gap.m), verticalArrangement = Arrangement.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -460,7 +460,7 @@ private fun CompanionRow(vm: AppViewModel, c: Character, now: Long, onOpen: () -
                 }
                 // Where they are now – the same live line as on the start page and the map.
                 spot?.let { sp -> Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(sp.line(), style = MaterialTheme.typography.labelMedium, color = cs.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sp.line(), style = MaterialTheme.typography.labelMedium, color = cs.tertiary, maxLines = if (big) 2 else 1, overflow = TextOverflow.Ellipsis)
                 } }
                 Text(chat.messages.lastOrNull()?.text?.replace("*", "") ?: if (!c.canDm) tr("Kennt dich noch kaum – nimm ${c.name.callName()} auf Abenteuer mit", "Barely knows you – take ${c.name.callName()} on adventures") else c.tagline,
                     style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))

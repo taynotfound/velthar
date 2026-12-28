@@ -3,6 +3,7 @@ package app.velthar.ui
 import app.velthar.data.canDm
 import android.app.Application
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
@@ -101,6 +102,10 @@ open class ScreenshotTest {
     /** Every scenario's cover at once, and the sheet before it starts. */
     @Test fun covers() = screen("12b_covers", { _ -> androidx.compose.foundation.layout.Column { app.velthar.data.Templates.STORIES.chunked(5).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { t -> SmallBook(t.id, viewOf(t), t.emoji, 72.dp) } } } } })
     @Test fun ownStory() = screen("12e_own_story", { vm -> NewStoryScreen(vm, {}) {} }) { vm -> listOf("ysolde", "pim").forEach { vm.adoptTemplate(app.velthar.data.Templates.companion(it)!!) } }
+    @Test fun ownStoryBelow() { screen("12f_own_story_below", { vm -> NewStoryScreen(vm, {}) {} }) { vm -> listOf("ysolde", "pim").forEach { vm.adoptTemplate(app.velthar.data.Templates.companion(it)!!) } }
+        compose.mainClock.autoAdvance = true; compose.onNodeWithText(app.velthar.data.tr("Was in Geschichten vorkommen", "What may appear"), substring = true).performScrollTo(); compose.onNodeWithText("Pim", useUnmergedTree = true).performClick(); compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/12f_own_story_below.png") }
+    @Test fun townTab() = appShot("12g_town_tab", tabIndex = 1)
     @Test fun storySheet() = screen("12c_story_sheet", { vm -> StoryTemplateSheet(vm, app.velthar.data.Templates.STORIES.first(), {}) { _, _, _ -> } })
     @Test fun myStories() = appShot("12d_my_stories", { vm -> val y = vm.adoptTemplate(app.velthar.data.Templates.companion("ysolde")!!)
         listOf("Die Schönheit hat Zähne" to app.velthar.data.GameState(location = "Hafen, Pier 3", time = "22:10", weather = "Regen"), "Die Glasheide singt" to app.velthar.data.GameState(location = "Marktplatz", time = "Mittag"), "Das leere Fass" to app.velthar.data.GameState(location = "Kapelle", time = "Abend"))
@@ -1093,6 +1098,10 @@ open class ScreenshotTest {
         vm.updateProfile { p -> p.copy(characters = p.characters.map { it.copy(affection = 45, promises = listOf(app.velthar.data.Promise(a, n - 7_200_000L, kept = n, told = true), app.velthar.data.Promise(b, n - 60_000L)), vows = listOf(app.velthar.data.Promise("Ich verspreche dir, dass ich die Kerze auspuste.", n))) },
             chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", a, time = n - 7_200_000L), app.velthar.data.ChatMessage("assistant", "*zählt seine Kiesel* Einer fehlt. Ich warte.", time = n - 7_100_000L), app.velthar.data.ChatMessage("user", b, time = n - 60_000L), app.velthar.data.ChatMessage("assistant", "Gut. Ich verspreche dir, dass ich die Kerze auspuste.", time = n))))) }
     }
+    @Test fun aWordGoesWithItsMessage() { val vm = vm(); val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!); val a = "Ehrenwort, ich bring dir den Kiesel zurück."; val b = "Ich verspreche dir, dass ich heute früher schlafe."; val c = "Gut. Ich verspreche dir, dass ich die Kerze auspuste."
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { it.copy(affection = 20, promises = listOf(a, b).map { w -> app.velthar.data.Promise(w, 5L) }, vows = listOf(app.velthar.data.Promise(app.velthar.game.Promises.read(c)!!, 5L))) },
+            chats = listOf(app.velthar.data.PrivateChat(pim.id, listOf(app.velthar.data.ChatMessage("user", a), app.velthar.data.ChatMessage("assistant", "Gut."), app.velthar.data.ChatMessage("user", b), app.velthar.data.ChatMessage("assistant", c, affection = 2))))) }
+        vm.deleteFrom(pim.id, 2); val now = vm.character(pim.id)!!; assertEquals(listOf(a), now.promises.map { it.what }); assertEquals(0, now.vows.size); assertEquals(18, now.affection) }
     @Test fun chronicle() = screen("25_chronicle", { vm -> ChronicleScreen(vm, vm.profile.characters.first().id, {}, {}) }) { vm ->
         val pim = vm.adoptTemplate(app.velthar.data.Templates.companion("pim")!!)
         vm.updateProfile { p -> p.copy(

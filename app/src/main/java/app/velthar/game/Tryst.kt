@@ -25,7 +25,9 @@ object Tryst {
     private fun off(said: String) = sentences(said).any { (TONIGHT.containsMatchIn(it) || NEXT.containsMatchIn(it)) && OFF.containsMatchIn(it) }
     /** [offer]: what they said right before, today; a yes to an evening they proposed counts as much as asking oneself. */
     fun heard(was: Plan?, said: String, today: Long, hour: Int, offer: String = ""): Plan? = agreed(was, said, today, hour, offer)?.let { if (was != null && it !== was && it.day == was.day) it.copy(bring = was.bring) else it }
-    private fun agreed(was: Plan?, said: String, today: Long, hour: Int, offer: String): Plan? = if (off(said)) null else read(said, today, hour) ?: offer.takeIf { YES.containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), " ").trim()) && !Regex("$B(?:nein|nicht|aber erst|no|not)$E", RegexOption.IGNORE_CASE).containsMatchIn(said) }?.let { read(it, today, hour) } ?: was
+    /** A plain yes, with no but in it. */
+    fun agrees(said: String) = YES.containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), " ").trim()) && !Regex("$B(?:nein|nicht|aber erst|no|not)$E", RegexOption.IGNORE_CASE).containsMatchIn(said)
+    private fun agreed(was: Plan?, said: String, today: Long, hour: Int, offer: String): Plan? = if (off(said)) null else read(said, today, hour) ?: offer.takeIf { agrees(said) }?.let { read(it, today, hour) } ?: was
     /** What the player can get ready in secret. Third: the wish it belongs to; what one of them never wants isn't on the list. */
     private class Prep(val key: String, val en: String, val wish: String? = null, val from: Int = 2)
     private val PREP = listOf(Prep("Kerzen", "Candles"), Prep("Guter Wein", "Good wine"), Prep("Massageöl", "Massage oil", from = 3), Prep("Ein Seidentuch", "A silk scarf", "verbundene Augen", 3), Prep("Ein Seidenband", "A silk ribbon", "Fesselspiele", 3),

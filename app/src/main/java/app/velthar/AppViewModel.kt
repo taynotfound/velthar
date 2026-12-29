@@ -1701,11 +1701,15 @@ ${Prompts.contentRules(profile.filters)}
     /** A role play you wrote yourself: false when it has something childlike in it, that never gets in. */
     fun keepPlay(title: String, ask: String): Boolean { val t = title.trim().take(40).ifBlank { return false }; if (ask.isBlank() || Grown.youngWords("$t $ask")) return false; updateProfile { p -> p.copy(plays = (p.plays.filter { it.title != t } + OwnPlay(t, ask.trim().take(600))).takeLast(30)) }; return true }
     fun dropPlay(title: String) = updateProfile { p -> p.copy(plays = p.plays.filter { it.title != title }) }
+    /** What they have invited you to and you haven't answered yet. */
+    fun offeredBy(charId: String): app.velthar.game.Dates.Plan? { val c = character(charId) ?: return null; val m = chatFor(charId).messages; return if (m.lastOrNull()?.quote == null) null else app.velthar.game.Dates.offered(Grown.cast(profile, listOf(c), m), m) }
     fun askOut(charId: String, plan: app.velthar.game.Dates.Plan, words: String): Boolean { val was = character(charId) ?: return false; meetHere(charId, plan.place)
         if (sendToCompanion(charId, words, quote = plan.title)) return true
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(scene = was.scene, sceneAt = was.sceneAt) else it }) }; return false }
     fun sendToCompanion(charId: String, text: String, photo: String? = null, quote: String? = null, letter: String? = null): Boolean {
         val c = character(charId) ?: return false
+        // A plain yes to what they invited to is the invitation accepted: with its place and its parts.
+        if (quote == null && photo == null && letter == null && !isSafety(text) && app.velthar.game.Tryst.agrees(text)) offeredBy(charId)?.takeIf { !it.id.startsWith("own:") }?.let { return askOut(charId, it, text) }
         // The safeword counts in a letter too: then it is no letter any more.
         if (letter != null && isSafety(letter)) return sendToCompanion(charId, letter)
         if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage(if (photo != null) PHOTO_MESSAGES else 1))) return false
@@ -2423,9 +2427,10 @@ ${Prompts.contentRules(profile.filters)}
                 val pause = Life.pause(c, last.time, greetAt, lifeMates)
                 val kept = Grown.cast(profile, listOf(c), chat.messages)
                 val post = app.velthar.game.Finds.postNote(c, hours, chat.messages.lastOrNull { it.role == "user" })
+                var asked: app.velthar.game.Dates.Plan? = null
                 val cue = "(SYSTEM: Der Spieler öffnet den Chat nach ${if (hours >= 48) "${hours / 24} Tagen" else "$hours Stunden"} wieder. Es ist $daypart. " +
                     "Schreib DU zuerst, 1–3 Sätze: begrüße ihn passend zu Tageszeit und Beziehungsstufe und greif etwas Konkretes auf – einen offenen Faden, einen Fakt über ihn, etwas, das dir inzwischen passiert ist. " +
-                    app.velthar.game.Tryst.note(c.tryst, c.tryst, kept, c, today(), hourNow(), 0).removePrefix(" | ").ifEmpty { Grown.afterglow(kept, c, chat.messages) }.ifEmpty { if (post.isBlank()) app.velthar.game.Dates.theirs(kept, c, today())?.let { app.velthar.game.Dates.theirNote(it) }.orEmpty() else "" } + post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
+                    app.velthar.game.Tryst.note(c.tryst, c.tryst, kept, c, today(), hourNow(), 0).removePrefix(" | ").ifEmpty { Grown.afterglow(kept, c, chat.messages) }.ifEmpty { if (post.isBlank()) app.velthar.game.Dates.theirs(kept, c, today())?.let { asked = it; app.velthar.game.Dates.theirNote(it) }.orEmpty() else "" } + post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, kept, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() } + ChatMessage("user", cue)
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + (if (c.kindOf == Kind.PET) "" else app.velthar.game.Plans.note(c.plans, today())) + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt, who = c.name) + app.velthar.game.Fireside.remembered(c, profile))
@@ -2433,7 +2438,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, parsed.text), thinks(c, parsed.thoughts), c.name, paper = parsed.paper), ideas = parsed.ideas))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, parsed.text), thinks(c, parsed.thoughts), c.name, paper = parsed.paper, quote = asked?.title), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
                     updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = parsed.later ?: it.nextNudge, tryst = app.velthar.game.Tryst.after(it.tryst, today(), hourNow()), plans = app.velthar.game.Plans.told(it.plans, today(), parsed.text)) else it }) }
                 }

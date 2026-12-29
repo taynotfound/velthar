@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -111,12 +113,22 @@ open class ScreenshotTest {
     @Test fun petChat() = screen("11q_pet_chat", { vm -> ChatScreen(vm, vm.petOf(vm.profile.characters.first { it.name == "Mara Voss" })!!.id, {}) {} }) { vm -> ownWithCat(vm) }
     private fun ownWithCat(vm: AppViewModel) { vm.saveCharacter(app.velthar.data.Character(name = "Mara Voss", tagline = tr("Leuchtturmwärterin, die mit Geistern Karten spielt", "Lighthouse keeper who plays cards with ghosts"), emoji = "🕯️",
         categories = mapOf("Backstory" to tr("Lebt seit zehn Jahren mit einem Kater namens Mimir im Leuchtturm.", "Has lived in the lighthouse for ten years with a cat named Mimir.")))); vm.adoptTemplate(app.velthar.data.Templates.companion("brann")!!) }
-    private fun boardShot(kind: String, moves: Int, mine: Int = 0) = screen("60_board_$kind", { vm -> BoardScreen(vm, emptyList(), {}, {}) }) { vm -> val ids = settle(vm, "velthar"); vm.updateSettings { it.copy(streetView = false) }; val b = app.velthar.game.Boards; var g = b.start(kind, ids[1], "Mirelle", 1, mine, 7); val r = b.rules(kind); val rnd = kotlin.random.Random(3)
-        while (g.moves.size < moves && g.winner == null) { val p = b.at(g); g = b.put(g, b.think(r, p, 1, rnd)!!) }; vm.updateProfile { it.copy(board = g.copy(line = "*nimmt den Stein vom Brett* Der stand da so allein.")) } }
+    private fun boardShot(kind: String, moves: Int, mine: Int = 0) = screen("60_board_$kind", { vm -> BoardScreen(vm, emptyList(), {}, {}) }) { vm -> val ids = settle(vm, "velthar"); vm.updateSettings { it.copy(streetView = false) }; val b = app.velthar.game.Boards; var g = b.start(kind, ids[1], vm.character(ids[1])!!.name.substringBefore(" "), 1, mine, 7, if (kind == "ludo") listOf(ids[0], ids[2]).map { app.velthar.data.DiceSeat(it, vm.character(it)!!.name.substringBefore(" ")) } else emptyList()); val r = b.rules(kind); val rnd = kotlin.random.Random(3)
+        while ((g.moves.size < moves || b.at(g).let { p -> p.turn != mine || r.moves(p).firstOrNull()?.taps?.get(0).let { it != null && it < 0 } }) && g.winner == null) { val p = b.at(g); g = b.put(g, b.think(r, p, 1, rnd)!!) }; vm.updateProfile { it.copy(board = g.copy(line = "*nimmt den Stein vom Brett* Der stand da so allein.")) } }
     @Test fun boardChess() = boardShot("chess", 24)
     @Test fun boardDraughts() = boardShot("draughts", 40)
     @Test fun boardMill() = boardShot("mill", 16)
+    @Test fun boardHalma() = boardShot("halma", 24)
+    @Test fun boardLudo() = boardShot("ludo", 150)
+    @Test fun boardBackgammon() = boardShot("backgammon", 30)
     @Test fun boardFour() = boardShot("four", 18)
+    /** A finger on the board moves a piece, a wrong one doesn't, the other one answers, and a throw is a button. */
+    @Test fun boardIsPlayedByTouch() { lateinit var m: AppViewModel; screen("60_board_touch", { vm -> BoardScreen(vm, emptyList(), {}, {}) }) { vm -> m = vm; val ids = settle(vm, "velthar"); vm.startBoard("chess", listOf(ids[0]), 0, true, 3) }
+        fun touch(x: Float, y: Float) { compose.onNodeWithContentDescription(tr("Spielbrett", "Board")).performTouchInput { click(androidx.compose.ui.geometry.Offset(width * x, height * y)) }; compose.mainClock.advanceTimeBy(300) }
+        fun at(f: Int, r: Int) = touch(0.03f + 0.94f * (f + 0.5f) / 8, 0.03f + 0.94f * (r + 0.5f) / 8)
+        at(4, 6); at(4, 3); assertEquals(0, m.board!!.moves.size); at(4, 6); at(4, 4); assertEquals(listOf(52, 36), m.board!!.moves.single().taps)
+        kotlinx.coroutines.runBlocking { m.boardAnswer() }; assertEquals(2, m.board!!.moves.size); assertEquals(0, app.velthar.game.Boards.at(m.board!!).turn)
+        m.startBoard("ludo", m.wolfFolk().map { it.id }, 1, true, 3); compose.mainClock.advanceTimeBy(500); assertEquals(2, m.board!!.more.size); compose.onNodeWithText(tr("🎲 Würfeln", "🎲 Throw")).performClick(); assertEquals(1, m.board!!.moves.size) }
     @Test fun boardSetUp() = screen("60_board_setup", { vm -> BoardScreen(vm, emptyList(), {}, {}) }) { settle(it, "velthar") }
     @Test fun groupRows() = appShot("11b_groups", { vm -> listOf(0, 1, 2, 3).forEach { vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[it]) }; val ids = vm.profile.characters.filter { !it.isPlayer }.map { it.id }
         vm.createGroup(ids.take(3)).let { id -> val g = vm.group(id)!!; val who = vm.character(ids[1])!!; val said = (listOf(app.velthar.data.ChatMessage("user", "Wer hat den Kuchen gegessen?"), app.velthar.data.ChatMessage("assistant", "*zeigt auf die Krümel* Ich sage nichts ohne Zeugen.", speaker = who.name))); vm.updateProfile { p -> p.copy(groups = p.groups.map { if (it.id == id) g.copy(messages = said) else it }) } }; vm.createGroup(ids.takeLast(2)) }, tabIndex = 2)

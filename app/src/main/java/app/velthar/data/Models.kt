@@ -464,8 +464,8 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
 
 // ---- Board games (game/Boards.kt)
 @Serializable data class BoardMove(val taps: List<Int> = emptyList(), val gone: List<Int> = emptyList())
-/** [mine]: the side you play, 0 begins. [winner]: 0 or 1, 2 for a draw. */
-@Serializable data class BoardGame(val kind: String = "chess", val who: String = "", val name: String = "", val level: Int = 1, val mine: Int = 0, val seed: Long = 0, val moves: List<BoardMove> = emptyList(), val line: String = "", val winner: Int? = null, val takenBack: Int = 0)
+/** [mine]: the side you play, 0 at the bottom. [winner]: a side, 9 for a draw. [more]: further players, [by]: which side said [line]. */
+@Serializable data class BoardGame(val kind: String = "chess", val who: String = "", val name: String = "", val level: Int = 1, val mine: Int = 0, val seed: Long = 0, val moves: List<BoardMove> = emptyList(), val line: String = "", val winner: Int? = null, val takenBack: Int = 0, val begins: Int = 0, val more: List<DiceSeat> = emptyList(), val by: Int = 1)
 
 // ---- Two truths and a lie (game/Truths.kt)
 @Serializable enum class TruthPhase { THINK, GUESS, SHOWN, TELL, GUESSED, OVER }

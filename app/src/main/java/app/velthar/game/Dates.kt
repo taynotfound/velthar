@@ -117,11 +117,11 @@ object Dates {
     fun own(o: OwnPlay) = Plan("own:" + o.title, "✍️", 3, OWN + o.title, OWN + o.title, "in meinem Zimmer", "in my room", o.ask, o.ask,
         "Etwas, das in dieser Geschichte angelegt ist, kommt anders als gedacht und bringt euch näher", cast(o.ask).let { (me, you, scene) -> (if (me.isBlank()) "" else "der SPIELER spielt: $me; ") + (if (you.isBlank()) "" else "die Figur spielt: $you; ") + "was der Spieler sich ausgedacht hat und in der Einladung steht: ${scene.replace('\n', ' ').take(300)}" })
     /** An invitation of one's own: who plays whom on a line each, then the scene. */
-    fun written(me: String, you: String, scene: String) = listOf(me.trim().take(80).let { if (it.isEmpty()) "" else tr("Ich bin: ", "I am: ") + it }, you.trim().take(80).let { if (it.isEmpty()) "" else tr("Du bist: ", "You are: ") + it }, scene.trim().take(400)).filter { it.isNotEmpty() }.joinToString("\n")
+    fun written(me: String, you: String, scene: String) = listOf(me.trim().take(80).let { if (it.isEmpty()) "" else tr("Ich bin: ", "I am: ") + it }, you.trim().take(80).let { if (it.isEmpty()) "" else tr("Du bist: ", "You are: ") + it }, scene.trim()).filter { it.isNotEmpty() }.joinToString("\n").take(600)
     private val ME = Regex("^(?:Ich bin|I am): *(.+)$", RegexOption.MULTILINE); private val YOU = Regex("^(?:Du bist|You are): *(.+)$", RegexOption.MULTILINE)
     private val WE = Regex("(?<!\\p{L})(ich|mich|mir|mein\\p{L}*|du|dich|dir|dein\\p{L}*|i|me|my|mine|you|your|yours)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** Back out of the invitation: the player's part, the companion's, and the rest. */
-    private fun cast(ask: String) = Triple(ME.find(ask)?.groupValues?.get(1)?.trim().orEmpty(), YOU.find(ask)?.groupValues?.get(1)?.trim().orEmpty(), ask.replace(ME, "").replace(YOU, "").trim())
+    internal fun cast(ask: String) = Triple(ME.find(ask)?.groupValues?.get(1)?.trim().orEmpty(), YOU.find(ask)?.groupValues?.get(1)?.trim().orEmpty(), ask.replace(ME, "").replace(YOU, "").trim())
 
     /** What was last said when the two of them had this evening or this play before; null if it is the first time. [at]: where the new one begins. */
     fun before(history: List<ChatMessage>, plan: Plan, at: Int = history.size): String? { val i = history.take(at).indexOfLast { of(it)?.id == plan.id }; if (i < 0) return null

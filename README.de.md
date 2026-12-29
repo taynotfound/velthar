@@ -33,6 +33,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - [Bauen & Testen](#bauen--testen)
 - [Release & CI](#release--ci)
 - [Bewusst nicht drin](#bewusst-nicht-drin)
+- [Lizenz & Quellen](#lizenz--quellen)
 
 ---
 
@@ -83,7 +84,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Startbildschirm:** Begrüßung, Münzen, Freinachrichten, Level, Serie, „Weitermachen“, aufgeploppte Gruppen, Tagesfragen. Eule **Pip** erklärt alles, was du antippst.
 - **Tagesfragen** (+20 Münzen): eine über dich, eine zur Spielwelt. Jeden zweiten Tag ist die erste eine noch offene Profilfrage, deshalb braucht der erste Start nur 8 kurze Seiten. Antworten fließen in alle Figuren ein.
 - **Sprachen lernen im Gespräch:** Einem Begleiter „Bring mir Italienisch bei“ schreiben (auch Englisch, Spanisch, Französisch, Russisch, Japanisch; auf Englisch auch Deutsch). Er webt echte Sätze aus [Tatoeba](https://tatoeba.org) in eure Szene, darunter steht die Wort-für-Wort-Übersetzung nach Vera F. Birkenbihl. Jeder Satz kommt zurück, kurz bevor man ihn vergisst; Fehler werden verbessert.
-- **Freinachrichten:** jeden Tag neu; wie viele (15 bis 100), rechnet der Server aus Restguthaben, echten Kosten und Spielerzahl aus. Kaufen kann man sie nicht.
+- **Freinachrichten:** jeden Tag neu; wie viele (40 bis 100), rechnet der Server aus Restguthaben, echten Kosten und Spielerzahl aus. Kaufen kann man sie nicht.
 - **Münzen:** für Gebäude, Waren bei Händlern und Stile der 3D-Welt. Münzen gibt es fürs Einloggen, fürs Weiterempfehlen (+50), für Serien, Tagesfragen, Lerneinheiten und Geschenke von Begleitern. Echtes Geld gibt es nicht.
 - **Mehrere Spielstände** (Profil → Spielstände; Löschen fragt nach), PIN-Sperre, Deutsch/Englisch, Wecker mit Begleiter-Stimme.
 
@@ -191,7 +192,7 @@ cd server && npm test            # echter Server gegen Mock-OpenRouter/Gemini/Po
 
 `.github/workflows/android.yml` baut bei Release-Commits (`vX.Y.Z …` auf `main`) und auf Knopfdruck („Run workflow“), führt die Unit-Tests aus und signiert die APK. Der Schlüssel kommt aus den Secrets `VELTHAR_KEYSTORE_B64` und `VELTHAR_KEYSTORE_PASSWORD`, damit Updates sich drüber installieren.
 
-- Jeder Push auf `main` ersetzt das Pre-Release **nightly**.
+- Jeder Bau von `main` ersetzt auch das Pre-Release **nightly**. Gewöhnliche Pushes bauen nichts; die Tests laufen vor jedem Push lokal.
 - Beginnt die Commit-Nachricht mit `vX.X.X` (z. B. `v0.26.0 Lieblingsmomente`), entsteht ein vollständiges Release mit diesem Tag.
 
 ## Bewusst nicht drin
@@ -200,3 +201,9 @@ cd server && npm test            # echter Server gegen Mock-OpenRouter/Gemini/Po
 - **Videos, Videocalls:** nicht geplant. Bilder malt nur das Handy, offline.
 - **Datensammeln:** Persönliches, wie Politik in Figuren oder deine Tagesfragen, bleibt lokal und dient nur dem Spiel.
 - **Manipulative Mechaniken:** zum Beispiel ein Maskottchen, das alte Chats ausnutzt, um dich zurückzuholen. Es gibt keine Verluste, wenn du eine Serie verpasst; ein verpasster Tag pro Woche zählt nicht.
+
+## Lizenz & Quellen
+
+Der Quelltext ist hier zum Lesen da. Eine Lizenz zum Kopieren, Ändern oder Weitergeben ist damit nicht erteilt: Alle Rechte vorbehalten. Bilder, Stimmen, Modelle, Schriften und Sätze anderer behalten ihre eigenen Lizenzen; sie stehen in [CREDITS.md](CREDITS.md).
+
+Eine Sicherheitslücke gefunden? Siehe [SECURITY.md](SECURITY.md).

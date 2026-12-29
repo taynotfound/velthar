@@ -102,6 +102,7 @@ data class Character(
     val sharedAs: String? = null,                      // community id after sharing
     val kind: String = "",                             // Kind.HUMAN | PET | CREATURE; "" = from the template, else human
     val pet: Pet? = null,                              // their own pet (null = the template's, if any)
+    val ownerId: String = "",                          // a pet that moved in with this companion (game/OwnPets.kt)
     val metIn: String? = null,                         // story in which you met them (story-unlocked companions)
     val dmLocked: Boolean = false,                     // met in a story, not close enough yet to text you
     val homeWorld: String = "",                        // map they live their day on (Life.MAPS id); "" = guessed from the character
@@ -587,7 +588,7 @@ data class Profile(
         tr("Wasserschlauch", "Waterskin"), tr("Brot und Käse", "Bread and cheese"), tr("Ein Messingknopf", "A brass button"), tr("Kleines Taschenmesser", "Small pocket knife"),
     )
     val level: Int get() = 1 + xp / 100
-    val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null && it.metIn == null }
+    val createdCount: Int get() = characters.count { !it.isPlayer && it.fromTemplate == null && it.fromCommunity == null && it.metIn == null && it.ownerId.isBlank() }
 }
 
 /** One line of a receipt. */

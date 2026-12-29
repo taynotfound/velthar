@@ -9,7 +9,7 @@ import app.velthar.data.*
 object AskAll {
     const val KEY = "askall"; const val MOST = 6; const val LONGEST = 240; private const val KEEP = 12; private const val FRESH = 36 * 3_600_000L
     /** Everybody one can write to, animals too: they have opinions. */
-    fun folk(p: Profile) = p.characters.filter { !it.isPlayer && !it.dead && it.canDm }.sortedByDescending { it.affection }
+    fun folk(p: Profile) = p.characters.filter { !it.isPlayer && !it.dead && it.canDm }.sortedWith(compareBy({ it.ownerId.isNotBlank() }, { -it.affection }))
     /** Questions on which people differ. */
     val IDEAS: List<Pair<String, String>> = listOf("Du findest einen vollen Geldbeutel. Was tust du?" to "You find a full purse. What do you do?", "Wer von uns würde eine Nacht im Wald nicht überstehen?" to "Which of us wouldn't survive a night in the forest?",
         "Was ist völlig überschätzt?" to "What is completely overrated?", "Ich habe einen Tag frei. Wohin mit mir?" to "I have a day off. Where should I go?", "Wann ist Lügen in Ordnung?" to "When is it all right to lie?",

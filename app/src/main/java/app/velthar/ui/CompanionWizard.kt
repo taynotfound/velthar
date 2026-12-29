@@ -259,7 +259,7 @@ fun VicePicker(value: String, onChange: (String) -> Unit) {
 fun PetEditor(pet: Pet?, onChange: (Pet?) -> Unit) {
     val p = pet ?: Pet()
     Text(tr("🐾 Eigenes Haustier (optional)", "🐾 Own pet (optional)"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
-    Text(tr("Ein Rabe, eine Kampfziege, ein faustgroßer Dämon – sorgt für Chaos und Lacher.", "A raven, a war goat, a fist-sized demon – brings chaos and laughs."),
+    Text(tr("Ein Rabe, eine Kampfziege, ein faustgroßer Dämon – zieht gleich mit ein und wird ein eigener Begleiter.", "A raven, a war goat, a fist-sized demon – moves in right away as a companion of its own."),
         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     fun set(q: Pet) = onChange(q.takeIf { !it.isBlank })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {

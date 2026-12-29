@@ -9,7 +9,7 @@ import app.velthar.data.Vocab
 import app.velthar.data.tr
 
 /**
- * Learning that happens inside a chat or a story instead of on a form (CONCEPT.md 8b, David 15./16.12.2026).
+ * Learning that happens inside a chat or a story instead of on a form (CONCEPT.md 8b).
  * The way of teaching follows Vera F. Birkenbihl: no grammar drill and no word lists – every foreign sentence is
  * de-coded word for word, and words the player already knows replace their German ones, a few more each time.
  */
@@ -136,7 +136,7 @@ object Lessons {
 }
 
 /**
- * The wardrobe (David 14.12.2026): outfits you describe are kept per character; a picture of one costs coins –
+ * The wardrobe: outfits you describe are kept per character; a picture of one costs coins –
  * more for a long description, more the more revealing it is.
  */
 object Wardrobe {

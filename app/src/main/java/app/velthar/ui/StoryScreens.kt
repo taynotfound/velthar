@@ -203,7 +203,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 DropdownMenuItem({ Text(if (vm.data.settings.music) tr("Musik aus (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})", "Music off (${vm.moodForStory(s).let { m -> tr(m.de, m.en) }})") else tr("Musik an", "Music on")) },
                     { menu = false; vm.toggleMusic("story:$id", vm.moodForStory(s)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 SceneSoundItem(vm) { menu = false }
-                // David's idea: one call that brings the whole crew over – whether each one follows is theirs to decide.
+                // One call that brings the whole crew over – whether each one follows is theirs to decide.
                 // Only with someone alive to call, and not while a turn is pending (it would stack behind it).
                 if (s.companionIds.any { vm.character(it)?.dead == false }) DropdownMenuItem({ Text(tr("Signal an die Crew", "Signal the crew")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = {
                     menu = false

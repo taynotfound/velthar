@@ -152,7 +152,7 @@ internal class Street(val town: Ground) {
         }
         if (town.spots.isEmpty()) people.forEach { if (!it.pet) { it.act = idle(it.id); it.now = it.act; it.into = 1f } }
         val known = pets.associateBy { it.first.id }
-        pets = if (call) emptyList() else (people + listOfNotNull(mate)).mapNotNull { o -> val pet = o.figure?.character?.takeIf { !o.pet }?.petOf ?: return@mapNotNull null; val kind = Animals.named(pet.species) ?: return@mapNotNull null
+        pets = if (call) emptyList() else (people + listOfNotNull(mate)).mapNotNull { o -> val pet = o.figure?.character?.takeIf { c -> !o.pet && people.none { it.figure?.character?.ownerId == c.id } }?.petOf ?: return@mapNotNull null; val kind = Animals.named(pet.species) ?: return@mapNotNull null
             val id = "pet:" + o.id; val fur = dressOf(pet.species + " fell").hair ?: kind.fur; val was = known[id]?.first; val side = if (Math.floorMod(id.hashCode(), 2) == 0) 1f else -1f; val at = was?.let { Offset(it.x, it.z) } ?: heel(o, side)
             Person(id, at.x, at.y, was?.yaw ?: o.yaw, null, fur, fur, kind.under(fur), side, true, if (kind == Animals.Kind.BEAR || kind == Animals.Kind.DRAGON) 0.7f else 1f, beast = kind).also { if (was != null) { it.phase = was.phase; it.stride = was.stride; it.into = was.into; it.y = was.y } } to o }
         stroked = stroked?.let { old -> pets.firstOrNull { it.first.id == old.id }?.first ?: old }

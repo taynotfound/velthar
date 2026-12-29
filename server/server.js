@@ -93,7 +93,7 @@ const CFG = {
   salt: env('HASH_SALT', ''),
   upstream: env('OPENROUTER_URL', 'https://openrouter.ai/api/v1/chat/completions'),
   dataDir: env('DATA_DIR', ''),
-  // App updates: the repo is private, so the server reads its releases with a read-only token and hands
+  // App updates: the server reads the repo's releases with a read-only token and hands
   // the APK to the app. Empty token = updates off (the app just says "no update info").
   githubToken: env('GITHUB_TOKEN', ''),
   githubRepo: env('GITHUB_REPO', 'taynotfound/velthar'),

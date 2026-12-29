@@ -1122,22 +1122,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         keepMemory("egg:${e.id}", "🥚", e.title, app.velthar.stickers.Mood.WINK)
     }
 
-    fun saveCharacter(c: Character): Boolean {
-        val exists = profile.characters.any { it.id == c.id }
+    fun saveCharacter(sheet: Character): Boolean {
+        val was = profile.characters.firstOrNull { it.id == sheet.id }; val exists = was != null; val c = if (exists) sheet else app.velthar.game.OwnPets.withTold(sheet)
         if (!c.isPlayer && c.name.trim().equals("Pip", true))
             foundEgg(EasterEggs.byId("pip"), tr("🦉 Pip: »Es gibt nur EINE Pip. Ich behalte dich im Auge.«", "🦉 Pip: \"There is only ONE Pip. I'm watching you.\""))
-        if (!exists && !c.isPlayer && c.fromTemplate == null && c.metIn == null && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
+        if (!exists && !c.isPlayer && c.fromTemplate == null && c.metIn == null && c.ownerId.isBlank() && profile.createdCount >= MAX_CHARACTER_CREATIONS) {
             error = tr("Maximal $MAX_CHARACTER_CREATIONS Charakter-Kreationen pro Spielstand.", "At most $MAX_CHARACTER_CREATIONS character creations per save.")
             return false
         }
+        val before = profile.characters
         updateProfile { p ->
             var chars = if (exists) p.characters.map { if (it.id == c.id) c else it } else p.characters + c
             if (c.isPartner) chars = chars.map { if (it.id != c.id) it.copy(isPartner = false) else it }
             if (c.isPlayer) chars = chars.map { if (it.id != c.id) it.copy(isPlayer = false) else it }
-            p.copy(characters = chars)
+            p.copy(characters = app.velthar.game.OwnPets.follow(was, c, chars, ::knows))
         }
+        if (app.velthar.game.OwnPets.of(was ?: c, before) == null) petOf(c)?.let { celebrate(it.emoji, tr("${it.name} ist mit eingezogen", "${it.name} moved in, too"), Sfx.ITEM) }
         return true
     }
+    /** Did the player ever have to do with them? */
+    private fun knows(c: Character) = c.affection != 0 || c.portrait != null || chatFor(c.id).messages.isNotEmpty()
+    /** The animal of [o] as a companion of its own (game/OwnPets.kt). */
+    fun petOf(o: Character) = app.velthar.game.OwnPets.of(o, profile.characters)
+    /** For companions from before pets moved in by themselves, and for one that was sent away. */
+    fun fetchPet(o: Character): String? = (petOf(o) ?: app.velthar.game.OwnPets.make(o)?.also { pet -> updateProfile { it.copy(characters = it.characters + pet) }; celebrate(pet.emoji, tr("${pet.name} ist eingezogen", "${pet.name} moved in"), Sfx.ITEM) })?.id
     /** Adds a template companion (or returns the one already adopted). */
     fun adoptTemplate(t: CompanionTemplate, relation: String = "", origin: String = ""): Character {
         profile.characters.firstOrNull { it.fromTemplate == t.id }?.let { return it }
@@ -1152,7 +1160,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun welcome(g: app.velthar.data.Guests.Guest, mapId: String): String {
         val c = g.t.toCharacter().copy(kind = g.t.kind, homeWorld = mapId, affection = 8, milestones = listOf(tr("Als Gast in deiner Stadt kennengelernt", "Met as a guest in your town")),
             categories = g.t.categories + (Origins.ORIGIN to tr("Kam als Gast in die Stadt, wurde vom Spieler angesprochen und ist geblieben", "Came to town as a guest, was spoken to by the player and stayed")))
-        updateProfile { p -> p.copy(characters = p.characters + c, unlocks = p.unlocks + Templates.unlockKey(g.t.id) + app.velthar.data.Guests.weekKey(today())) }
+        updateProfile { p -> p.copy(characters = app.velthar.game.OwnPets.follow(null, c, p.characters + c), unlocks = p.unlocks + Templates.unlockKey(g.t.id) + app.velthar.data.Guests.weekKey(today())) }
         saveChat(PrivateChat(c.id, listOf(ChatMessage("assistant", g.hello, speaker = c.name)), greetedAt = System.currentTimeMillis()))
         val short = c.name.callName(); celebrate(g.t.emoji, tr("$short bleibt in deiner Stadt!", "$short is staying in your town!"), Sfx.MILESTONE, big = true)
         keepMemory("met:${c.id}", g.t.emoji, tr("$short ist geblieben", "$short stayed"), app.velthar.stickers.Mood.GREET, c)
@@ -1177,7 +1185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return s.id
     }
 
-    fun deleteCharacter(id: String) { cancelFor(id); dropDrafts(setOf(id)); takeBackBook(id); updateProfile { p -> p.copy(characters = p.characters.filterNot { it.id == id }, chats = p.chats.filterNot { it.characterId == id }) } }
+    fun deleteCharacter(id: String) { cancelFor(id); dropDrafts(setOf(id)); takeBackBook(id); updateProfile { p -> p.copy(characters = app.velthar.game.OwnPets.left(id, p.characters, ::knows), chats = p.chats.filterNot { it.characterId == id }) } }
     fun character(id: String) = profile.characters.firstOrNull { it.id == id }
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
     /** What the player is called: their character's name, else the name they gave in the setup. */
@@ -1224,8 +1232,9 @@ Erschaffe eine originelle, erwachsene Rollenspielfigur auf ${Prompts.LANG} aus d
 - "Aussehen": 3–4 markante, feste Merkmale (Farben, Narbe, Kleidungsstück).
 - "Geheimnis": etwas, das die Beziehung später verändern kann.
 - "Liebesstil & Bindung": wie sie Zuneigung zeigt (Eros, Ludus, Storge, Pragma, Mania, Agape; sicher/ängstlich/vermeidend).
+- "pet": nur wenn die Idee ein Haustier nennt oder eins wirklich gut passt, sonst leer; "quirk" ist die eine komische Sache, die es immer macht.
 Felder ohne sinnvollen Inhalt bleiben leer. Antworte NUR mit JSON:
-{"name":"","tagline":"","traits":{${TRAITS.joinToString(",") { "\"${it.key}\":0" }}},"categories":{${CHARACTER_CATEGORIES.joinToString(",") { "\"$it\":\"\"" }}}}
+{"name":"","tagline":"","traits":{${TRAITS.joinToString(",") { "\"${it.key}\":0" }}},"categories":{${CHARACTER_CATEGORIES.joinToString(",") { "\"$it\":\"\"" }}},"pet":{"name":"","species":"","quirk":""}}
 Wertebereiche: ${TRAITS.joinToString { "${it.key} ${it.min}..${it.max}" }}. Keine geschützten Figuren kopieren, nur inspirieren lassen.
 ${Prompts.contentRules(profile.filters)}
 """.trim()
@@ -1240,6 +1249,8 @@ ${Prompts.contentRules(profile.filters)}
                     k to (v.jsonPrimitive.intOrNull ?: 0).coerceIn(t.min, t.max)
                 }?.toMap().orEmpty(),
                 categories = (o["categories"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
+                pet = (o["pet"] as? JsonObject)?.let { p -> fun s(k: String) = (p[k] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
+                    Pet(s("name").take(40), s("species").take(40), app.velthar.ui.street.Animals.named(s("species"))?.sign ?: "🐾", s("quirk").take(200)) }?.takeIf { !it.isBlank },
             )
             onDone(c)
         } catch (e: Exception) { error = e.message ?: tr("Fehler beim Erstellen", "Creation failed") }
@@ -1444,7 +1455,7 @@ ${Prompts.contentRules(profile.filters)}
 
     /** The character as shareable text – sheet only, nothing private (chats, facts, memories, bag notes). */
     fun characterText(c: Character): String = "VELTHAR-FIGUR\n" + exportJson.encodeToString(Character.serializer(),
-        Character(name = c.name, tagline = c.tagline, traits = c.traits, categories = c.categories, outfit = c.outfit, emoji = c.emoji, look = c.look,
+        Character(name = c.name, tagline = c.tagline, traits = c.traits, categories = c.categories, outfit = c.outfit, emoji = c.emoji, look = c.look, kind = c.kind, pet = c.petOf,
             portrait = c.portrait?.takeIf { Portraits.isPreset(it) }, portraitSource = c.portraitSource?.takeIf { it == "preset" }))
 
     fun copyCharacter(c: Character) {
@@ -1458,7 +1469,7 @@ ${Prompts.contentRules(profile.filters)}
         val body = text.substringAfter("VELTHAR-FIGUR").trim().let { it.substring(it.indexOf('{'), it.lastIndexOf('}') + 1) }
         val c = exportJson.decodeFromString(Character.serializer(), body)
         val fresh = Character(name = c.name, tagline = c.tagline, traits = c.traits, categories = c.categories, outfit = c.outfit, emoji = c.emoji,
-            look = c.look, portrait = c.portrait?.takeIf { Portraits.isPreset(it) }, portraitSource = c.portraitSource)
+            look = c.look, kind = c.kind, pet = c.pet, portrait = c.portrait?.takeIf { Portraits.isPreset(it) }, portraitSource = c.portraitSource)
         if (fresh.name.isBlank()) throw IllegalArgumentException()
         if (saveCharacter(fresh)) { celebrate("✨", tr("${fresh.name} ist da", "${fresh.name} has arrived"), Sfx.ITEM); fresh.id } else null
     } catch (_: Exception) { error = tr("Das sieht nicht nach einer kopierten Velthar-Figur aus.", "That doesn't look like a copied Velthar character."); null }
@@ -1515,7 +1526,7 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** Everyone who lives a day of their own (for meetings on the map). */
-    val lifeMates: List<Character> get() = profile.characters.filter { !it.isPlayer && !it.dead }
+    val lifeMates: List<Character> get() = profile.characters.let { all -> all.filter { !it.isPlayer && !it.dead && !app.velthar.game.OwnPets.atHome(it, all) } }
 
     /**
      * Group chats that pop up on their own: two or more companions who are awake at the same place on their map right

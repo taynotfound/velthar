@@ -451,7 +451,7 @@ private fun CompanionRow(vm: AppViewModel, c: Character, now: Long, onOpen: () -
     Surface(onClick = onOpen, modifier = Modifier.fillMaxWidth().padding(horizontal = Gap.page, vertical = Gap.xs), shape = MaterialTheme.shapes.large,
         color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, if (c.isPartner) Heart.color.copy(alpha = 0.5f) else cs.outlineVariant)) {
         // Fixed height: the portrait's own aspect would otherwise stretch the row.
-        Row(Modifier.height(if (big) 148.dp else 116.dp)) {
+        Row(Modifier.height(if (big) 168.dp else 116.dp)) {
             PortraitFill(c, Modifier.width(88.dp).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight().padding(start = Gap.l, top = Gap.m, bottom = Gap.m), verticalArrangement = Arrangement.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

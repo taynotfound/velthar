@@ -33,6 +33,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - [Build & test](#build--test)
 - [Release & CI](#release--ci)
 - [Deliberately left out](#deliberately-left-out)
+- [Licence & credits](#licence--credits)
 
 ---
 
@@ -83,7 +84,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Home screen:** greeting, coins, free messages, level, streak, "continue", groups that popped up, daily questions. **Pip** the owl explains whatever you tap.
 - **Daily questions** (+20 coins): one about you, one about the game world. Every other day the first one is a profile question you haven't answered yet, so the first start needs only 8 short pages. Answers feed into every character.
 - **Learn languages by talking:** write "Teach me Italian" to a companion (also Spanish, French, Russian, Japanese, German; in the German app English too). They weave real sentences from [Tatoeba](https://tatoeba.org) into your scene, with a word-for-word translation after Vera F. Birkenbihl below. Every sentence returns just before you would forget it, and mistakes get corrected.
-- **Free messages:** every day anew; the server works out how many (15 to 100) from the credit left, real costs and the number of players. They can't be bought.
+- **Free messages:** every day anew; the server works out how many (40 to 100) from the credit left, real costs and the number of players. They can't be bought.
 - **Coins:** for buildings, traders' goods and looks of the 3D world. Coins come from logging in, recommending the game (+50), streaks, daily questions, lessons and gifts from companions. There is no real money.
 - **Multiple saves** (Profile → Saves; deleting asks first), PIN lock, German/English, an alarm clock with a companion's voice.
 
@@ -191,7 +192,7 @@ cd server && npm test            # real server against mock OpenRouter/Gemini/Po
 
 `.github/workflows/android.yml` builds on release commits (`vX.Y.Z …` on `main`) and on demand ("Run workflow"), runs the unit tests and signs the APK. The key comes from the secrets `VELTHAR_KEYSTORE_B64` and `VELTHAR_KEYSTORE_PASSWORD`, so updates install over the old version.
 
-- Every push to `main` replaces the **nightly** pre-release.
+- Every build of `main` also replaces the **nightly** pre-release. Ordinary pushes don't build; the tests run locally before each push.
 - If the commit message starts with `vX.X.X` (e.g. `v0.26.0 Favourite moments`), a full release with that tag is created.
 
 ## Deliberately left out
@@ -200,3 +201,9 @@ cd server && npm test            # real server against mock OpenRouter/Gemini/Po
 - **Videos, video calls:** not planned. Only the phone paints pictures, offline.
 - **Data collection:** personal things, like politics in characters or your daily-question answers, stay local and serve only the game.
 - **Manipulative mechanics:** for example a mascot that exploits old chats to pull you back. Missing a streak costs nothing; one missed day per week doesn't count.
+
+## Licence & credits
+
+The source can be read here, but no licence to copy, change or redistribute it is granted: all rights reserved. Pictures, voices, models, fonts and sentences by others keep their own licences, listed in [CREDITS.md](CREDITS.md).
+
+Found a security problem? See [SECURITY.md](SECURITY.md).

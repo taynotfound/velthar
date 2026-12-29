@@ -301,7 +301,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 }
             }
             // An empty chat gets three ways in, so the first line isn't a blank page.
-            val ideas = chat.ideas.ifEmpty { if (chat.messages.isEmpty()) listOf(
+            val ideas = chat.ideas.ifEmpty { if (chat.messages.isEmpty()) if (c.kindOf == Kind.PET) listOf(tr("*Ich gehe in die Hocke und halte dir die Hand hin.*", "*I crouch down and hold out my hand.*"), tr("*Ich lege dir etwas Leckeres hin.*", "*I put down something tasty for you.*"), tr("Na, wer bist du denn?", "Well, who are you?")) else listOf(
                 tr("*Ich setze mich zu dir.* Hi. Was machst du gerade?", "*I sit down next to you.* Hi. What are you up to?"),
                 tr("Erzähl mir was über dich, ${shortName(c)}.", "Tell me something about you, ${shortName(c)}."),
                 tr("*Ich winke dir von weitem zu.*", "*I wave at you from afar.*")) else emptyList() }
@@ -347,7 +347,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (picking) PortraitPickerSheet(vm, vm.canPaint, onPaint = { vm.generatePortrait(c.id) },
                         onPick = { name, src -> vm.setPortrait(c.id, name, src) }, onDismiss = { picking = false })
                     Spacer(Modifier.height(8.dp))
-                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), drop = { vm.forgetPlan(c.id, it) }, letters = vm.chatFor(c.id).messages.filter { it.role == "assistant" }.mapNotNull { it.paper }, forget = { vm.forgetFact(c.id, it) },
+                    RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth(), visitPet = if (c.isPlayer || c.kindOf == Kind.PET) null else ({ vm.fetchPet(c)?.let { go(Screen.Chat(it)) } }), drop = { vm.forgetPlan(c.id, it) }, letters = vm.chatFor(c.id).messages.filter { it.role == "assistant" }.mapNotNull { it.paper }, forget = { vm.forgetFact(c.id, it) },
                         words = remember(c.id, vm.chatFor(c.id).messages.size) { app.velthar.game.OurWords.of(vm.chatFor(c.id).messages, vm.profile.characters.map { it.name } + vm.myName + vm.playerCharacter?.name.orEmpty(), serious = vm::isSafety) })
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { b -> if (b.id == id) { hideChat = false; listState.requestScrollToItem(b.at) } else reread(vm, b, go) }
                     // Their life with the others: who they meet on the map and how that's going.

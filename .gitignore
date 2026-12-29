@@ -4,4 +4,8 @@ local.properties
 *.iml
 .idea/
 .kotlin/
-/dist/*.idsig
+/dist/
+*.apk
+*.p12
+*.jks
+*.keystore

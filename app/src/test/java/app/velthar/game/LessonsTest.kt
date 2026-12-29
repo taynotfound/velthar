@@ -9,7 +9,7 @@ import app.velthar.data.Vocab
 import org.junit.Assert.*
 import org.junit.Test
 
-/** David's ideas from 14.–16.12.2026: live lessons after Birkenbihl, new topics, the wardrobe – and the changelog that announces them. */
+/** Live lessons after Birkenbihl, new topics, the wardrobe – and the changelog that announces them. */
 class LessonsTest {
     @Test fun aReplyReportsItsNewWordsAndTheTagsStayOutOfTheText() {
         val p = OutputParser.parse("*Mirelle hebt den Becher.* »Salute!« (Gesundheit!)\n<word>salute = Gesundheit, Prost</word>\n<word>il vino = der Wein</word>")

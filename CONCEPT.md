@@ -121,7 +121,7 @@ Skilltree pro Welt, **max. Stufe 30**, alle 5 Stufen eine neue Fähigkeit; Cross
 **Sprachen lernen ✅ (v0.28.0):** Kein eigenes Menü, alles im Gespräch. „Bring mir Italienisch bei“ an einen Begleiter genügt (`Course.wish`). Der Lehrstoff kommt nicht von der KI: je Sprache 8 Themen mit je 8 Sätzen, belegt über Tatoeba (`tools/courses`, `Course.kt`). Die App wählt vor jeder Antwort den Satz (`Course.nextDrill`), sagt ihn dem Begleiter oder Erzähler (`Course.chatNote`) und zeigt ihn als kleine Karte darunter (`DrillCard`): kennenlernen, erkennen, bauen, sprechen, am Ende einfach selbst schreiben. Höchstens 8 neue Sätze am Tag, jede dritte Antwort bleibt frei. Wiederkehr nach 1, 3, 7, 16, 35, 80 und 180 Tagen; ein Fehler wirft zwei Stufen zurück. Wer den Satz in irgendeinem Chat selbst benutzt, hat ihn wiederholt. Lehrbücher aus der Bibliothek halten den Begleiter auf Kurs (`Library.lessonNote`). Damit Falsches nicht gelobt wird, bekommt er zu jeder Nachricht die ähnlichsten geprüften Sätze (`Course.close`); Aussprache und Wort-für-Wort-Übersetzung überlässt er der App. Eine Karte erscheint nur, wenn sie zur Antwort passt (`Course.fits`). Schreibt der Spieler in der Lernsprache, prüft das ein eigener Aufruf vor der Antwort (`Course.checkPrompt`/`parseCheck`, gemessen 39 von 40 Fehlern gefunden); die Karte zeigt die Korrektur und einen geprüften Beispielsatz, keine Begründung der KI. In Sprachabenteuern sagen die Leute nur Sätze aus dem Kurs. Klappt die Prüfung nicht, meldet der Begleiter Fehler selbst als `<fix>falsch → richtig = warum</fix>`; angezeigt wird das nur, wenn der Spieler es wirklich geschrieben hat.
 
 ### Wirtschaft im Spiel ✅
-Münzen, Level/XP, **Chat-Stop** (Freinachrichten pro Tag, 15 bis 100: der Server rechnet sie täglich aus Restguthaben, echten Kosten und Spielerzahl aus, `server/pace.js`; mit Münzen kaufen geht vorerst nicht), Weiterempfehlen (+50 Münzen, zählt der Server: einmal pro Konto und Handy), Tagesfragen (+20 Münzen, eine Vorlieben- und eine RPG-Frage pro Tag). Kein echtes Geld eingebaut.
+Münzen, Level/XP, **Chat-Stop** (Freinachrichten pro Tag, 40 bis 100: der Server rechnet sie täglich aus Restguthaben, echten Kosten und Spielerzahl aus, `server/pace.js`; mit Münzen kaufen geht vorerst nicht), Weiterempfehlen (+50 Münzen, zählt der Server: einmal pro Konto und Handy), Tagesfragen (+20 Münzen, eine Vorlieben- und eine RPG-Frage pro Tag). Kein echtes Geld eingebaut.
 
 ### Gründe zurückzukommen – ohne Schuldgefühle ✅
 Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später schicken würden; nach 6+ Stunden Pause spricht die Figur zuerst; kleine tägliche Geschenke in deiner Tasche; Tages-Serie mit Gnade (ein verpasster Tag pro Woche zählt nicht), nie Beschämung; höchstens eine persönliche Benachrichtigung pro Tag, bei langer Pause immer seltener, dann Stille.
@@ -162,7 +162,7 @@ Begleiter schreiben dir mit jeder Antwort schon die Zeile, die sie dir später s
 ### Sonstiges ✅
 Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16/18, Romantik, Gewalt 0–3, Blut, Gore, Beleidigungen, freie Eingabe, Crossover, Zeitfenster 50–150 Jahre), Benachrichtigungen (Tagesfragen, Begleiter melden sich im Charakter nach 2 Tagen, Antwort fertig, Modell geladen), Material 3 Expressive mit Material You, **Deutsch/Englisch** umschaltbar, neues Logo (goldenes V über Mondsichel mit Blutstropfen), GitHub-CI baut die APK, signiert immer mit demselben Schlüssel (Updates lassen sich installieren), Nightly-Release bei jedem Push auf `main`, volle Releases bei Commits mit `vX.X.X`.
 
-### Tester-Feedback 30.11.–02.12.2026 (David) ✅ (0.17.0)
+### Tester-Feedback 30.11.–02.12.2026 ✅ (0.17.0)
 - **Inventar wanderte komplett zur Figur** (Antwort auf „.“): Gegenstände wechseln nur noch den Besitzer, wenn Spieler oder Antwort sie erwähnen; Platzhalter („Gegenstand“) und zerbrochene Namen werden aussortiert.
 - **Eine Tasche für alles:** Chats und Abenteuer teilen das Inventar des Spielers (alte Story-Gepäcke werden einmalig übernommen). Was der Spieler in einer Story kauft oder nimmt, landet bei ihm – nicht beim Begleiter.
 - **Optionen fehlten** („OPTION:“ ohne Knöpfe): toleranter Parser (Überschrift + Liste, „Option 1:“ …); fehlen sie trotzdem, schlägt ein Helfer im Hintergrund drei vor.
@@ -180,7 +180,7 @@ Code-Sperre mit eigenem Startbildschirm, mehrere Spielstände, Filter (FSK 12/16
 
 **Noch offen aus dieser Runde 💡:** Lieder als Noten + Akkorde im „Liederbuch“ und als 8-Bit-Stück in einer wachsenden Hintergrundmusik-Bibliothek; automatischer Gruppenchat pro Abenteuer, in dem Begleiter auch von sich aus schreiben; Handy-KI auf zwei getestete Modelle beschränken (sonst Cloud); sichtbares Nutzungslimit für die Cloud-KI; Pronomen-Fehler der kleinen Modelle; Gedächtnis bei sehr kleinen Kontextfenstern.
 
-**Feedback-Runde 10.12.2026 (David):**
+**Feedback-Runde 10.12.2026:**
 - **Antwortvorschläge lesbar und editierbar:** Vorschläge im Chat brechen um statt abgeschnitten zu werden; Antippen legt sie ins Textfeld zum Anpassen, ➤ sendet direkt. In Storys hat jede Option einen ✏️-Knopf („als Entwurf übernehmen“).
 - **Laster & kleine Sünden:** neue Kategorie mit Auswahlchips (nikotinabhängig, Naschkatze, flucht, Notlügen, eitel …) plus Freitext. Jede Vorlage hat welche (Pim: nikotinabhängig). Prompt: beiläufig zeigen, nie moralisieren.
 - **Dominanz getrennt:** „Dominant/Unterwürfig im Alltag“ und neuer Regler „Bei Nähe/im Bett: Hingebungsvoll ↔ Dominant“.
@@ -378,7 +378,7 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 | Videosequenzen pro Charakter kaufen | 💡 | wie oben |
 | Bild für Begleiter hochladen (mit Prüfung) | 💡 | Prüfung auf reale Personen/Minderjährige nötig |
 | Rezepte/PDFs/Bücher hochladen, im Multiplayer verleihen, mit Erinnerung verknüpft | 🟡 | Bücher verleihen geht (`game/Reading.kt`): Begleiter lesen EPUB, Text und ab Android 15 PDF über Tage und reden spoilerfrei darüber; Verleih unter Freunden und Rezepte fehlen |
-| Multiplayer (rundenbasiert, Crossover der Szenarien) | 💡 | Braucht Server + Moderation (siehe 7.) |
+| Multiplayer (rundenbasiert, Crossover der Szenarien) | 💡 | Braucht Server + Moderation |
 | Begleiter in Szenarien anderer bereitstellen (leveln, farmen, sterben) | 💡 | Multiplayer |
 | Tote Charaktere wählbar für Wiederbelebungs-Szenarien | ✅ | `game/Beyond.kt`: aus dem Chat ins Abenteuer auf die andere Seite, auf der letzten Seite kehren sie zu einem Preis zurück |
 | „Akademie“-Reiz (viele Figuren, Rollenwahl, moralisch grau) ohne Schule | ✅ | Carmesin |
@@ -395,81 +395,25 @@ Velthar ist eine eigene Stadt, nicht eine zweite Heimatstadt: **ummauert und gep
 | Inhalte eines anderen Chats wurden in einer fremden App angezeigt | – | Beobachtung bei Konkurrenz: Daten sauber trennen |
 | Kontrollinstanz gegen Loops in der Übersetzung | 🟡 | Overseer |
 | Mehrere Konten | ✅ | Spielstände |
-| Begleiter-Freundeskreis / Gruppenchat | ✅ | Lagerfeuer (siehe auch Idee 13) |
+| Begleiter-Freundeskreis / Gruppenchat | ✅ | Lagerfeuer |
 | Mobile Daten gering halten | ✅ | Download-Popup, Datensparmodus, Handy-KI |
 | Weltquellen-Etymologie für Namen recherchieren | 🟡 | Namensgenerator mit nordischen Silben |
 | Skill-Systeme fremder Welten (Naruto, Avatar, One Piece, Die Zwerge …) | ⛔ als Kopie | Mechaniken ja (Chakra/Elemente/Lehrmeister/Schriftrollen), aber nur in eigenen Welten, keine geschützten Welten nachbauen |
 
 ---
 
-## 6. Monetarisierung (Konzept, nicht gebaut)
-
-- **Münzen statt Abo** für dauerhafte Freischaltungen → zweiter Skilltree aus Freischaltungen.
-- Alternativ/ergänzend: **kurzzeitige Bundle-Boosts** statt dauerhafter Funktionen.
-- **Kartenteile durch Werbung** (z. B. 35 Münzen für zwei Werbungen).
-- **Günstige Outfits** → viele kleine Käufe.
-- Videosequenzen/Calls gegen Münzen pro Minute.
-- **Creator-Beteiligung:** 5 % vom generierten Guthaben für Leute, die Storys/Szenarien erstellen.
-- Kosten ans Level anpassen.
-- **Chat-Stop** ✅ als Grundlage.
-- Laixen-Analyse: Abo + Münzen pro Minute = „Wallet Drainer“. Wir wollen fair bleiben (keine Schuldgefühle, keine versteckten Kosten), sonst kippt Vertrauen und Store-Bewertung.
-
-Technisch fehlt: Google Play Billing, Server für Konten/Guthaben, Werbe-SDK.
-
----
-
-## 7. Content-Strategie: „Das Gefühl des Verbotenen“
-
-**Problem (David):** Viele Apps ködern mit Grenzüberschreitungen. Wie holen wir Leute ab, die den Nervenkitzel wollen, und bleiben legal?
-
-**Vereinbarter Ansatz (Tay):**
-- Verboten ≠ illegal. Kick aus **Risiko und Machtgefälle**, nicht aus Zwang.
-- **Alltags-Settings** mit Fallhöhe unter Erwachsenen (25+): Kanzlei, Hotel, Beförderung, Chefin/Assistent, Rivalen, heimliche Affären. Nähe nur mit klarem Ja; Machtmissbrauch wird Story-Konsequenz.
-- **Spannung statt Explizitem**, Szenen blenden ab.
-- **Ködern mit:** Diskretion (unauffälliges Icon, Benachrichtigungen ohne Inhalt), Intensitätsregler, Alltags-Settings.
-
-**Davids Zusatzideen (14.11.):** moralische Dilemmata, Szenarien, in denen soziale Konventionen gebrochen werden, die aber als Fantasie vertretbar sind – z. B. Hippie-Kommune, Affäre mit dem Partner der besten Freundin, Dopamin/Adrenalin durch Geheimhaltung und Entdeckungsgefahr.
-
-**Meine Einschätzung:** Passt zu Punkt 2 der Grundsätze. Affären, Dreiecksbeziehungen, Kommunen, Maskenbälle, Rivalitäten, Pakte mit Dämonen sind unter Erwachsenen legale Fiktion. Die Spannung sollte aus **Entdeckungsgefahr, Konsequenzen und Entscheidungen** kommen (Wer erfährt es? Was kostet es?), die Intimität selbst bleibt angedeutet. Mehrere Szenarien gehen schon in diese Richtung (Maskenball, Jahrmarkt, Vex).
-
----
-
-## 8. Neue Ideen vom 14.11.2026 – ⛔ NICHT BAUEN (nur Konzept)
-
-Gesammelt von David (KI-Recherche), Tays erste Einschätzung: „Bis auf Wearables ist alles mehr oder weniger machbar“, Smart Home und Bluetooth „können ein Pain werden“. Davids Vorschlag: alles einbauen, Smart Home erst mal weglassen, Bluetooth-Spielzeug aber unterstützen. **Entscheidung: vorerst nichts davon bauen.**
-
-| # | Idee | Machbarkeit | Risiken / Einschätzung |
-|---|---|---|---|
-| 8 | **Wearables/Biometrie:** Puls, Schlaf → KI erkennt Stress, schickt beruhigende Nachrichten oder Atemübungen | Technisch machbar über **Health Connect** (Android-Schnittstelle, in die Pixel/Samsung/Fitbit schreiben) | Gesundheitsdaten sind nach DSGVO besonders geschützt (ausdrückliche Einwilligung, hohe Hürde). Nur lokal verarbeiten. Kein Gesundheits-/Therapieversprechen. |
-| – | **Mikro-Emotionserkennung über die Stimme** (Tonfall, Tempo, Atmung) | Machbar, braucht Spracheingabe und Audio-Analyse | Sehr sensibel; Fehldeutungen wirken übergriffig. Nur mit klarem Opt-in, ideal auf dem Gerät. |
-| 5 | **Eigener Tagesablauf der KI** (Arbeit, Hobbys, Schlaf, nicht immer erreichbar) | Gut machbar (Zeitplan pro Charakter, passt zu „eigenes Leben“) | Darf nicht zum Druckmittel werden („bezahl, damit sie antwortet“). |
-| 10 | **Erinnerungsalben** (Rückblicke, Jahrestage, Playlists, Insider-Witze) | Gut machbar, Basis existiert (Chronik, Meilensteine, Bildergalerie, Fakten über dich) | Playlists brauchen Musikdienst-Anbindung. |
-| 9 | **Partner + persönlicher Assistent** (Termine, Geburtstage, Date-Nights im Kalender) | Teilweise machbar (Kalender-Einträge per Android-Intent, Erinnerungen) | „Termine buchen“ bei Dritten ist komplex. Kalenderzugriff = sensible Daten. |
-| 11 | **Dynamische Charakterentwicklung** über Monate (Erlebnisse, Konflikte, Kompromisse) | Gut machbar; Beziehungsstufen und Meilensteine gibt es schon, fehlt: Persönlichkeit selbst verändert sich | Änderungen sichtbar machen, damit es nicht wie ein Fehler wirkt. |
-| 12 | **Eigene Meinungen, Konflikte, Eifersucht** statt Ja-Sager | Machbar über Charakterbogen und Erzähler-Regeln | Konflikte über Story-Inhalte ja. **Nicht** eifersüchtig auf echte Menschen oder auf Zeit außerhalb der App, nie an Bezahlung gekoppelt. Sonst manipulativ, und das EU-KI-Gesetz verbietet KI, die Verletzlichkeit gezielt ausnutzt. |
-| 13 | **Freundeskreis/Familie der KI** in Gruppenchats | 🟡 Lagerfeuer-Gruppenchats gibt es schon; fehlt: eigene Freunde/Familie *der* Figur, die von sich aus auftauchen | Kosten: mehrere Stimmen pro Nachricht. |
-| 14 | **Offene Schnittstellen** (KI hilft bei E-Mails, kommentiert Einkäufe in anderen Apps) | Schwer: auf Android nur über eigene Tastatur, Teilen-Menü oder Bedienungshilfen | Datenschutz-Albtraum, Store-Prüfung streng. Teilen-Menü wäre die harmlose Variante. |
-| 17 | **Smart Home** (Licht, Musik, Temperatur nach Stimmung) | Machbar über Home Assistant/Google Home | Laut Absprache **erst mal weglassen**. |
-| 18 | **Haptische Geräte per Bluetooth** (Massagematten, Herzschlag-Kissen, Erotik-Hardware „für möglichst viele Marken“ wie bei Satisfyer-Apps) | Technisch machbar: das offene Projekt **Buttplug.io / Intiface** unterstützt Geräte vieler Hersteller | Store-Richtlinien für sexuelle Inhalte; Sicherheit (Notaus, max. Intensität, nie ohne aktive Bestätigung); Gerät koppeln nur nach eindeutiger Einwilligung. Laut Entscheidung **nicht bauen**. |
-| – | **Iron-Mode mit Sensenmann:** Overseer prüft Regelverstöße, bei Umgehung stirbt der Charakter, Neustart bei null | Machbar (Overseer existiert schon) | Gut als **Spielmechanik** für weiche Verstöße (Weltlogik brechen, Cheaten). **Nicht** als Antwort auf harte Verstöße (Minderjährige, Zwang, reale Personen): da muss die Antwort hart blockiert werden, nicht inszeniert. Erst eine Warnung, dann Konsequenz, sonst bestrafen Fehlalarme Unschuldige. |
-| – | **Play-Store-Version, die zu einer freizügigeren Version im Browser schickt** („Mehr Inhalte? Geh auf deinen Browser“) | Technisch trivial | Google Play verbietet sexuell explizite Inhalte; eine App, die gezielt darauf verweist, riskiert die Sperrung. Für explizite Inhalte im Netz verlangt deutsches Jugendschutzrecht eine echte Altersverifikation. Wenn jemals, dann als **eigenständiges** Produkt mit eigener Alterskontrolle, nicht aus der Store-App beworben. Anwalt fragen. |
-
----
-
-## 8b. Neue Ideen vom 14.–19.12.2026 (David) – offen, noch nicht gebaut
-
-Aus Davids Nachrichten (aus Tippfehlern entziffert; bei „Ein einzelner Charakter …“ bitte gegenlesen, ob es so gemeint war).
+## 8b. Ideen vom 14.–19.12.2026
 
 | Idee | Was schon da ist | Einschätzung |
 |---|---|---|
 | **Kleiderschrank:** jeder lagert Outfits, die er beschreibt, und lässt sie für ein paar Münzen als Bild erzeugen. Mehr Worte = mehr Münzen, freizügiger = mehr Münzen. | Begleiter haben ein Outfit-Feld, die KI ändert es in der Szene (`<outfit>`); Bilder über Handy-SD, Pollinations, OpenRouter. | Gut machbar: Liste gespeicherter Outfits pro Figur + „anziehen“ + Bild. Preis nach Textlänge ist einfach. „Freizügiger kostet mehr“ braucht eine Einstufung des Textes und bleibt an die Inhaltsfilter und Store-Regeln gebunden. ✅ Gebaut (v0.27.0): Kleiderschrank im eigenen Haus und im Haus jedes Begleiters (`WardrobeSheet`, `game/Lessons.kt` → `Wardrobe`). Anziehen gratis; Bild = 4 Münzen + 1 je vier Wörter (bis 40) + 4 je freizügigem Detail (bis 3, Stichwortliste). Bezahlt wird erst, wenn das Bild da ist. Bilder bleiben wie alle Bilder ohne Nacktheit. |
 | **Neue Lernthemen:** Konsens, BDSM-Basics, Sprache, Mathe, Chemie, Statik, Zeichnen, technisches Zeichnen, Kochen. | Lerneinheiten mit Quiz und großzügiger Bewertung (seit 0.26.5), Skilltree pro Welt. | Themenliste erweitern ist wenig Arbeit. Konsens/BDSM-Basics als Sachwissen (Sicherheit, Absprachen, Safeword) – passt zu Ampel & Safeword. ✅ Gebaut (v0.27.0): Themen als Chips auf „Lernen“ (`Lessons.TOPICS`), BDSM-Grundlagen nur ab FSK 18. Sprachen zählen auf „Sprachkenntnisse“, alles andere auf „Allgemeinwissen“ (keine eigenen Skills pro Thema). |
 | **Lerneinheiten nach Vera F. Birkenbihl:** lebendig im Chat, Ton wählbar (freundschaftlich, romantisch, erotisch); Belohnung in Münzen, Daily Rewards, Daily Streak; Wörter, die im Text Stück für Stück durch die Fremdsprache ersetzt werden; dazu gemeinsame Abenteuer zum Sprachenlernen. | Sprachlern-Hinweis im Chat (echte Wörter mit Aussprache, Fortschritt als Fakt), Tagesflamme, Münzen. | Das schrittweise Ersetzen von Wörtern ist der neue Kern: pro Sprache eine Wortliste mit Stufe, der Erzähler ersetzt nur freigeschaltete Wörter. Sprachabenteuer = Story-Szenario mit dieser Regel. Belohnungen nie mit Schuldgefühl koppeln (Leitregel). ✅ Gebaut (v0.27.0): lebendige Lerneinheit im Chat eines Begleiters (`Profile.lesson`, `Lessons.note`): De-kodieren Wort für Wort, bekannte Wörter ersetzen die deutschen, 1–2 neue pro Antwort, gemeldet als `<word>Wort = Bedeutung</word>` → `Profile.vocab`. Ton nach Filtern (romantisch ab Romantik 1, erotisch ab FSK 18 + Romantik 2). 3 Münzen pro neuem Wort (die ersten 10 am Tag), Tagesbonus 10 + 2 × Serientage (bis 10), Lernserie. Sprachabenteuer = Story mit `Story.learn`. Nicht-Sprachen laufen gleich, nur ohne De-kodieren. |
-| **Ein einzelner Charakter, der angepasst werden muss und optisch etwas kann** (Lernbegleiter als feste Figur?). | Charakter-Editor, Porträts. | Vorerst so gelöst (v0.27.0): Der Lehrer ist ein eigener Begleiter, den man auf „Lernen“ auswählt – also anpassbar und mit Porträt. Mit David klären, ob er etwas anderes meinte. |
+| **Ein einzelner Charakter, der angepasst werden muss und optisch etwas kann** (Lernbegleiter als feste Figur?). | Charakter-Editor, Porträts. | Vorerst so gelöst (v0.27.0): Der Lehrer ist ein eigener Begleiter, den man auf „Lernen“ auswählt – also anpassbar und mit Porträt. |
 | **Tutorial**, damit Leute wissen, wo sie was machen können. **Pip im Haus** als Bot nur für Fragen zur App. | Onboarding-Tour, „Wo ist was?“ im Konzept (4b), Pip erklärt Münzen, Freinachrichten, Stufe, Flammen, Herzen. | Pip als Hilfe-Chat: eigener Systemprompt mit der „Wo ist was?“-Tabelle als Wissen, keine Rollenspiel-Antworten, kostet keine Freinachricht. ✅ Gebaut (19.12.): sechs feste Fragen beantwortet Pip sofort und ohne KI (das ist das Tutorial), freie Fragen gehen an die KI (`Prompts.pipHelp`). Der Verlauf wird nicht gespeichert. |
 | **Pips eigenes Haus, das heraussticht** (19.12.): ein Baumhaus in der eigenen Stadt, Richtung „Haus der Eule aus Pu der Bär“. Antippen öffnet Pips Hilfe-Chat. | Jeder Begleiter hat ein Haus (COTTAGE, STONE, HUT); Pip ist schon die Eule 🦉. | Passt gut zusammen mit dem Hilfe-Chat: ein fester, auffälliger Ort für „Ich weiß nicht weiter“. Eigene Gestaltung (alter Baum, schiefe Tür, Laterne, Leiter, Briefkasten, warmes Licht), nur die Idee „Eule wohnt im Baum“ – die Disney-/Shepard-Zeichnung nicht nachbauen. Steht immer da, kostet keinen Bauplatz. ✅ Gebaut (19.12.): `Look.TREEHOUSE`, steht in jeder eigenen Stadt nahe am eigenen Haus, Antippen öffnet Pips Hilfe. |
 | **Welche KI nutzen und bezahlen wir** für Antworten und Abenteuer? | Server: OpenRouter (gratis) → Gemini (gratis) → Claude Haiku 5.5 (bezahlt, seit 19.12.) → Pollinations. | Entschieden (19.12.): Claude Haiku 5.5 ist das Hauptmodell für Chat und Abenteuer (`CLAUDE_MAIN=1`, rund 2 s und grob 0,05 Cent pro Antwort, Deckel 90 $ gesamt und 3 $ pro Tag). Hilfsaufgaben (Zusammenfassen, Prüfen) bleiben auf den Gratis-Modellen; ist der Deckel erreicht oder Claude gestört, übernehmen sie auch die Antworten. |
-| **Neue Gebäude gelten eine Weile als „neu“** (Tester Ambereye, 18.12.). | ✅ gebaut: sieben Tage lang wissen die Begleiter, dass das Gebäude neu ist. | – |
+| **Neue Gebäude gelten eine Weile als „neu“** (Tester, 18.12.). | ✅ gebaut: sieben Tage lang wissen die Begleiter, dass das Gebäude neu ist. | – |
 
 ---
 
@@ -494,5 +438,5 @@ Aus Davids Nachrichten (aus Tippfehlern entziffert; bei „Ein einzelner Charakt
 - Daten lokal (JSON), keine eigenen Server.
 - Extras aus dem Claude-Guthaben: Was vom Tagesbudget übrig bleibt, nachdem alle Freinachrichten zurückgelegt sind, bezahlt bessere Storys und den Leitartikel des Boten (Claude Sonnet 5.6, `velthar-story`), Zusammenfassungen und Erinnerungen (Haiku 5.5) und das Ansehen von Fotos im Chat (`/v1/look`). Ist es aufgebraucht, läuft alles wie vorher weiter.
 - Velthar-Server (KI-Proxy): Antworten in Chat und Abenteuer schreibt Claude Haiku 5.5 (`CLAUDE_MAIN=1`); der Rückfall (und Hilfsaufgaben, wenn für Extras nichts übrig ist) läuft über OpenRouter gratis → Gemini Flash-Lite gratis (1–2 s; die vollen Flash-Modelle warten im Gratis-Kontingent 30–90 s, darum `GEMINI_TIMEOUT_MS` und ein Ersatzmodell) → Claude Haiku (ohne Thinking, Prompt-Cache, Ausgabendeckel `CLAUDE_BUDGET_USD`/`CLAUDE_DAILY_USD`, Stand in `data/claude-spend.json`) → Pollinations.
-- GitHub-CI: Tests (inkl. Screenshot-Tests) und APK bei jedem Push; Release-APK bei Tags `v*`.
+- GitHub-CI: Tests, APK und Release nur bei einem Release-Commit auf `main` (`vX.Y.Z …`) oder auf Knopfdruck; sonst laufen die Tests vor jedem Push lokal.
 - Kosten: mit Gratis-Anbietern oder Handy-KI 0 €; mit Claude Haiku grob 0,05 Cent pro Nachricht.

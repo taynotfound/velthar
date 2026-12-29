@@ -40,6 +40,10 @@ fun AppViewModel.spotOf(c: Character, now: Long = System.currentTimeMillis()): S
     val last = chatFor(c.id).messages.lastOrNull { it.role != "image" }?.time
     if (Life.inScene(c, now)) return Spot(c, null, tr("bei dir · Szene: ${c.scene}", "with you · scene: ${c.scene}"), null)
     if (Life.together(last, now)) return Spot(c, null, tr("ist bei dir im Chat", "is with you in the chat"), null)
+    // A pet is where its owner is.
+    if (c.ownerId.isNotBlank()) character(c.ownerId)?.takeIf { !it.dead }?.let { o -> val w = Life.at(o, now)
+        return if (Life.inScene(o, now) || Life.together(chatFor(o.id).messages.lastOrNull { it.role != "image" }?.time, now)) Spot(c, null, tr("bei ${firstName(o)}", "with ${firstName(o)}"), null)
+            else Spot(c, w.place, if (w.asleep) tr("schläft bei ${firstName(o)}", "asleep at ${firstName(o)}'s side") else tr("läuft ${firstName(o)} hinterher", "trots after ${firstName(o)}"), w.until) }
     val w = Life.at(c, now)
     // Someone who's in a chat with you right now isn't out on the map.
     val company = Life.company(c, lifeMates, now).filter { o -> !Life.inScene(o, now) && !Life.together(chatFor(o.id).messages.lastOrNull { it.role != "image" }?.time, now) }
@@ -77,7 +81,8 @@ fun WhereaboutsStrip(vm: AppViewModel, c: Character, onMap: () -> Unit) {
 }
 
 @Composable
-fun LifeMapScreen(vm: AppViewModel, focus: String?, back: () -> Unit, go: (Screen) -> Unit) {
+fun LifeMapScreen(vm: AppViewModel, asked: String?, back: () -> Unit, go: (Screen) -> Unit) {
+    val focus = asked?.let { vm.character(it)?.ownerId?.takeIf { o -> o.isNotBlank() && vm.character(o)?.dead == false } ?: it }
     val now = rememberNow()
     val cs = MaterialTheme.colorScheme
     val people = vm.lifeMates

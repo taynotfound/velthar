@@ -104,6 +104,11 @@ open class ScreenshotTest {
     @Test fun world() = appShot("09_world", { it.pendingNav = app.velthar.Screen.World })
     @Test fun profile() = appShot("10_profile", { it.pendingNav = app.velthar.Screen.Profile })
 
+    /** Somebody made with a cat: the cat has moved in, and its first chat. */
+    @Test fun petMovedIn() = appShot("11p_pet_moved_in", { ownWithCat(it) }, tabIndex = 2)
+    @Test fun petChat() = screen("11q_pet_chat", { vm -> ChatScreen(vm, vm.petOf(vm.profile.characters.first { it.name == "Mara Voss" })!!.id, {}) {} }) { vm -> ownWithCat(vm) }
+    private fun ownWithCat(vm: AppViewModel) { vm.saveCharacter(app.velthar.data.Character(name = "Mara Voss", tagline = "Leuchtturmwärterin, die mit Geistern Karten spielt", emoji = "🕯️",
+        categories = mapOf("Backstory" to "Lebt seit zehn Jahren mit einem Kater namens Mimir im Leuchtturm."))); vm.adoptTemplate(app.velthar.data.Templates.companion("brann")!!) }
     @Test fun companions() = appShot("11_companions", { it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[4]) }, tabIndex = 2)
     @Test fun stories() = appShot("12_stories", tabIndex = 3)
     /** Every scenario's cover at once, and the sheet before it starts. */
@@ -801,7 +806,7 @@ open class ScreenshotTest {
     @Test fun stickersPack() = stickers("86_stickers", "dark", 9, "gallery")
     @Test fun stickersOptions() = stickers("87_stickers_options", "light", 15, scroll = true)
 
-    // ---- David's ideas (December 2026): learning, the wardrobe, and the popup that announces them.
+    // ---- Learning, the wardrobe, and the popup that announces them.
     @Test fun whatsNew() = screen("54_whats_new", { vm -> WhatsNewDialog(vm) }) { it.showWhatsNew = true }
     @Test fun learn() = screen("55_learn", { vm -> LearnScreen(vm, {}) {} }) { vm ->
         val ids = settle(vm, "velthar")
@@ -977,7 +982,7 @@ open class ScreenshotTest {
     @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h1300dp-night-xhdpi") fun theWaySoFar() = screen("21w_way", { vm -> StoryJournal(vm, vm.story("s6")!!, {}, onPage = {}) {} }) { vm -> travelled(vm) }
     @Test fun aNewPlaceOnThePage() = screen("21x_arrival", { vm -> PlayScreen(vm, "s6") {} }) { vm -> travelled(vm); vm.updateSettings { it.copy(sceneBanner = true) } }
     private fun whispered(vm: AppViewModel) { met(vm); val old = vm.story("s2")!!; val ys = vm.profile.characters.first { it.fromTemplate == "ysolde" }.id; val msgs = listOf(app.velthar.data.ChatMessage("assistant", "Die Brückenwache verschränkt die Arme. „Zoll ist Zoll“, sagt Hedda und stellt den Eierkorb ab."))
-        vm.createStory(old.copy(id = "s4", ending = null, ended = false, companionIds = vm.profile.characters.filter { !it.isPlayer }.take(2).map { it.id }, messages = msgs, lastPlayed = System.currentTimeMillis(), options = listOf("Ich zahle den Zoll.", "Ich frage nach dem Korb."), state = old.state.copy(threads = listOf("Wer trägt die Messingmaske?")),
+        vm.createStory(old.copy(id = "s4", ending = null, ended = false, companionIds = vm.profile.characters.filter { !it.isPlayer && it.ownerId.isBlank() }.take(2).map { it.id }, messages = msgs, lastPlayed = System.currentTimeMillis(), options = listOf("Ich zahle den Zoll.", "Ich frage nach dem Korb."), state = old.state.copy(threads = listOf("Wer trägt die Messingmaske?")),
             asides = listOf(app.velthar.data.Aside(ys, "Ysolde", "Traust du Hedda?", "*zupft an deinem Ärmel, ohne hinzusehen* Der Korb ist zu schwer für Eier. Sie setzt ihn ab wie jemand, der weiß, was klirrt. Frag sie nach dem Preis. Dann seh ich mir den Boden an.", 1)))) }
     private fun eared(vm: AppViewModel, seen: Boolean) { whispered(vm); val s = vm.story("s4")!!; val br = vm.character(s.companionIds.first { it != s.asides.first().who }) ?: error("two"); val ys = vm.character(s.asides.first().who)!!
         val lines = listOf(ys to "*zieht den Schal höher* Schon wieder zuerst durch die Tür. Irgendwann steht dahinter jemand.", br to "Dann steht jemand dahinter. Lieber so als eine Stunde flüstern.", ys to "Die Stunde hätte uns gesagt, was in dem Korb ist.", br to "Und Hedda, dass wir ihr nicht trauen. Du würdest auch einem Laib Brot misstrauen.", ys to if (seen) "*dreht sich um* Und du. Wie lange stehst du schon da?" else "Einem Laib Brot, der klirrt? Ja.").map { (c, t) -> app.velthar.data.TalkLine(c.id, t) }

@@ -32,7 +32,7 @@ private fun stageIndex(affection: Int) = STAGES.indexOfLast { affection >= it.fr
 
 /** The relationship at a glance: stage, a five-step arc, milestones and what the character knows about you. */
 @Composable
-fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, letters: List<Written> = emptyList(), forget: ((String) -> Unit)? = null, drop: ((Plan) -> Unit)? = null, words: List<app.velthar.game.OurWords.Word> = emptyList()) {
+fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, details: Boolean = true, letters: List<Written> = emptyList(), forget: ((String) -> Unit)? = null, drop: ((Plan) -> Unit)? = null, words: List<app.velthar.game.OurWords.Word> = emptyList(), visitPet: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val idx = stageIndex(c.affection)
     val stage = STAGES[idx]
@@ -80,10 +80,11 @@ fun RelationshipCard(c: Character, romance: Int, modifier: Modifier = Modifier, 
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(p.emoji, fontSize = 26.sp)
                         Spacer(Modifier.width(10.dp))
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(tr("Haustier: ", "Pet: ") + p.name + (if (p.species.isNotBlank()) " · ${p.species}" else ""), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                             if (p.quirk.isNotBlank()) Text(p.quirk, style = MaterialTheme.typography.bodySmall)
                         }
+                        visitPet?.let { FilledTonalButton(it, Modifier.padding(start = 8.dp).heightIn(min = 48.dp)) { Text(tr("Besuchen", "Visit")) } }
                     }
                 }
             }

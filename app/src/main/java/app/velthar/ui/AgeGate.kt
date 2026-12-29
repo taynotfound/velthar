@@ -45,6 +45,9 @@ fun AgeAndRomance(vm: AppViewModel, heading: androidx.compose.ui.text.TextStyle)
 private fun WhatILike(vm: AppViewModel, open: Boolean) {
     val f = vm.profile.filters; val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
     fun set(m: Map<String, Boolean>) = vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) }
+    Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(pace = x)) } })
+    if (open) { Text(tr("Wortwahl", "Choice of words"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.WORD_NAMES.mapIndexed { i, n -> i to n }, f.words, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(words = x)) } }) }
+    Spacer(Modifier.height(Gap.m))
     Text(tr("Was du magst, was nie", "What you like, what never"), style = type.titleSmall)
     Text(tr("Einmal tippen: gern. Zweimal: nie. Jede Szene hält sich daran.", "Tap once: gladly. Twice: never. Every scene keeps to it."), style = type.bodySmall, color = cs.onSurfaceVariant)
     val known = e.WISHES

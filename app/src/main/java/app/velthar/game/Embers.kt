@@ -9,7 +9,8 @@ import app.velthar.data.*
  */
 object Embers {
     private val NEAR = Regex("küss|kuss|\\bkiss|umarm|\\bhug|streichel|streich(?:e|t|st)? .{0,24}(?:haar|wange|hals|nacken|rücken|schulter|haut)|caress|in deinen armen|in (?:your|my) arms|eng an (?:dich|mich)|an mich|zieh\\w* (?:dich|mich|sie|ihn) (?:an sich|näher)|" +
-        "pull\\w* (?:you|me|her|him) close|unter der decke|under the blanket|im bett|\\bin bed\\b|auszieh|ausgezogen|knöpf\\w* .{0,20}auf|undress|unbutton|nackt|naked|auf (?:deiner|meiner) haut|on (?:your|my) skin|lippen|\\blips\\b", RegexOption.IGNORE_CASE)
+        "pull\\w* (?:you|me|her|him) close|unter der decke|under the blanket|im bett|\\bin bed\\b|auszieh|ausgezogen|knöpf\\w* .{0,20}auf|undress|unbutton|nackt|naked|auf (?:deiner|meiner) haut|on (?:your|my) skin|lippen|\\blips\\b|" +
+        "\\bsex\\b|schlaf(?:en)? mit (?:mir|dir)|mit (?:mir|dir) schlafen|sleep with (?:me|you)|mak(?:e|ing) love|stöhn|\\bmoan|orgasm|erregt|\\baroused|schenkel|\\bthigh|brüste|\\bbreasts?\\b|(?:deinem|meinem|deinen|meinen) schoß", RegexOption.IGNORE_CASE)
     private val AFTER = Regex("danach|hinterher|afterwards|schlaf(?:en|e)? (?:wir|ein)|einschlafen|fall asleep|am (?:nächsten )?morgen|next morning|außer atem|aufwachen|wake up", RegexOption.IGNORE_CASE)
     private val POWER = Regex("fessel|gefesselt|seidenband|augenbinde|blindfold|\\btie[ds]? (?:me|you|up)|befiehl|befehl|gehorch|\\bobey|unterwerf|submi(?:t|ssive)|dominan|\\bknie(?: dich)? (?:nieder|hin)|kneel", RegexOption.IGNORE_CASE)
 
@@ -35,6 +36,13 @@ object Embers {
     fun wishes(f: Filters): String { val own = WISHES.map { it.first }.toSet(); val yes = f.likes.filter { (k, v) -> v && (k in own || f.romance >= Filters.EXPLICIT) && !Grown.youngWords(k) }.keys; val no = f.likes.filterValues { !it }.keys
         return (if (no.isEmpty()) "" else "NIEMALS, auch nicht angedeutet oder als Vorschlag: ${no.joinToString()}. ") + if (yes.isEmpty()) "" else "Der Spieler mag: ${yes.joinToString()}. Das ist keine Liste zum Abarbeiten: höchstens eines davon, wenn es sich ergibt und zur Figur passt. " }
 
+    private val WORDS = listOf("Wortwahl: so, wie {N} auch sonst redet; Schüchterne reden anders als Freche. ", "Wortwahl: zärtlich und warm, auch wenn es deutlich wird; nichts Derbes. ",
+        "Wortwahl: geradeheraus, einfache klare Wörter, keine Umschreibungen. ", "Wortwahl: derb und dreckig, auch in dem, was {N} dabei sagt; frech, nie abwertend, solange es nicht ausdrücklich gewünscht ist. ")
+    private val PACE = listOf("Mal schneller, mal ganz still: kurze Sätze, wenn es dringend wird, lange, wenn ihr Zeit habt. ", "Tempo: langsam. Auskosten, hinhalten, innehalten; pro Antwort nur ein kleines Stück weiter. ", "Tempo: ungeduldig. Kein langes Vorspiel, kurze Sätze, es geht voran, aber nie über ein Zögern hinweg. ")
+    /** The choices as shown, in the order of [Filters.words] and [Filters.pace]. */
+    val WORD_NAMES get() = listOf(tr("Wie die Figur", "Like them"), tr("Zärtlich", "Tender"), tr("Direkt", "Plain"), tr("Derb", "Dirty"))
+    val PACE_NAMES get() = listOf(tr("Wie es kommt", "As it comes"), tr("Langsam", "Slow"), tr("Ungeduldig", "Eager"))
+
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
@@ -50,8 +58,8 @@ object Embers {
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
         val worn = Rhythm.worn(turns.filter { it.role == "assistant" }.map { it.text }, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), 2)
         return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + when (at) {
-            At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
-            At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und in der Sprache von $name; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + "Mal schneller, mal ganz still: kurze Sätze, wenn es dringend wird, lange, wenn ihr Zeit habt. "
+            At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. " + (if (p.filters.pace == 2) "Der Spieler mag es ohne Umwege: Ist das Wollen auf beiden Seiten klar, darf es schnell gehen. " else "Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. ") + "Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
+            At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)]
             else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. "
         } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
             wishes(p.filters) +

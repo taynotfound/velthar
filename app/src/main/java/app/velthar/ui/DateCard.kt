@@ -127,13 +127,22 @@ internal fun OwnCue(was: String, take: (String) -> Boolean) = Column(Modifier.fi
 /** Under a play: the way out of it, and afterwards what of it should be remembered. Nothing is kept without a tap. */
 @Composable
 internal fun PlayBar(running: Dates.Plan?, over: Dates.Plan?, likes: Map<String, Boolean>, onLikes: (Map<String, Boolean>) -> Unit, onOver: () -> Unit) {
-    if (over != null) { val names = app.velthar.game.Embers.WISHES.toMap(); val cs = MaterialTheme.colorScheme
-        Column(Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs)) { Text(tr("Fürs nächste Mal merken? Einmal tippen: gern. Zweimal: nie.", "Remember for next time? Tap once: gladly. Twice: never."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Dates.made(over).forEach { k -> val v = likes[k]
-                FilterChip(v != null, { onLikes(app.velthar.game.Embers.tapped(likes, k)) }, label = { Text(when (v) { true -> "♥ "; false -> "✕ "; null -> "" } + (names[k] ?: k)) }, shape = MaterialTheme.shapes.medium,
-                    colors = if (v == false) FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer) else FilterChipDefaults.filterChipColors()) } } }
-    } else if (running != null) TextButton(onOver, Modifier.padding(horizontal = Gap.s)) { Text(tr("🎭 Maske ab: Spiel beenden und reden", "🎭 Masks off: end the game and talk")) }
+    if (over != null) LearnBar(tr("Fürs nächste Mal merken? Einmal tippen: gern. Zweimal: nie.", "Remember for next time? Tap once: gladly. Twice: never."), Dates.made(over), likes, onLikes)
+    else if (running != null) TextButton(onOver, Modifier.padding(horizontal = Gap.s)) { Text(tr("🎭 Maske ab: Spiel beenden und reden", "🎭 Masks off: end the game and talk")) }
 }
+
+/** What was part of it: a yes or a no for the next time. */
+@Composable
+internal fun LearnBar(ask: String, keys: List<String>, likes: Map<String, Boolean>, onLikes: (Map<String, Boolean>) -> Unit) { val names = app.velthar.game.Embers.WISHES.toMap(); val cs = MaterialTheme.colorScheme
+        Column(Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs)) { Text(ask, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { keys.forEach { k -> val v = likes[k]
+                FilterChip(v != null, { onLikes(app.velthar.game.Embers.tapped(likes, k)) }, label = { Text(when (v) { true -> "♥ "; false -> "✕ "; null -> "" } + (names[k] ?: k)) }, shape = MaterialTheme.shapes.medium,
+                    colors = if (v == false) FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer) else FilterChipDefaults.filterChipColors()) } } } }
+
+/** The same after any love scene. The chips stay while one taps, so a yes can still become a no. */
+@Composable
+internal fun AfterBar(vm: app.velthar.AppViewModel, turns: List<ChatMessage>, p: Profile) { val keys = remember(turns.size) { app.velthar.game.Embers.wasPart(turns, p) }
+    if (keys.isNotEmpty()) LearnBar(tr("Das war heute dabei. Einmal tippen: gern wieder. Zweimal: nie.", "This was part of tonight. Tap once: gladly again. Twice: never."), keys, vm.profile.filters.likes) { m -> vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) } } }
 
 /** The evening the two of you agreed on. Until then you can get something ready; they don't know. */
 @Composable

@@ -232,4 +232,11 @@ class GrownTest {
         assertTrue(Embers.cues(f, null).any { it.key == "firm" }); for (w in listOf(c, null)) { assertFalse(Embers.cues(no, w).any { it.key == "firm" }); assertTrue(Embers.cues(no, w).any { it.key == "soft" }) }
         assertTrue("Dagny hält kurz inne" in Embers.steered("x", "ask", "Dagny"))
         assertEquals("nothing gets lost", Embers.CUES.map { it.key }.toSet(), Embers.sorted(Embers.CUES).flatMap { it.second }.map { it.key }.toSet()); assertEquals(listOf("whisper", "slow", "closer", "ask", "lead"), Embers.handy(Embers.CUES, listOf("slow", "whisper")).map { it.key }) }
+    @Test fun afterwardsOneSaysWhatWasGood() {
+        fun u(t: String) = ChatMessage("user", t)
+        fun a(t: String) = ChatMessage("assistant", t)
+        val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL, likes = mapOf("Lob" to true)))
+        val during = listOf(u("*Ich küsse dich.*"), a("*küsst dich zurück und flüstert* Noch nicht. Du bist so schön."), u("*Ich küsse dich noch einmal.*"), a("*küsst dich* Halt still, Liebling.")); val after = during + u("Danach liegen wir da, außer Atem.") + a("*zieht die Decke über euch beide*")
+        assertTrue(Embers.wasPart(during, p).isEmpty()); val k = Embers.wasPart(after, p); assertTrue("$k", "Flüstern" in k && "Kosenamen" in k && "geführt werden" in k && k.size <= 4); assertFalse("already said", "Lob" in k); val all = Embers.WISHES.map { it.first }; assertTrue(k.all { it in all })
+        assertTrue(Embers.wasPart(after, p.copy(filters = p.filters.copy(romance = 2))).isEmpty()); assertTrue(Embers.wasPart(during + u("Stopp!"), p).isEmpty()) }
 }

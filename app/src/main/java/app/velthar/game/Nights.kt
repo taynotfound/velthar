@@ -26,6 +26,14 @@ object Nights {
     private val AGAIN = Regex("wei(?:ß|ss)t du noch|erinnerst du dich|denkst du (?:auch )?(?:noch|manchmal) an|do you remember|remember (?:when|that|the)|do you (?:still|ever) think (?:of|about)", RegexOption.IGNORE_CASE)
     /** What the chronicle puts into the text field: one evening, by its own words. */
     fun ask(n: Night): String { val where = n.place.trim(); val said = n.said.trim(); return tr("Weißt du noch, unser Abend", "Do you remember our evening") + (if (where.isEmpty()) "" else " ($where)") + "?" + (if (said.isEmpty()) "" else tr(" Da hast du gesagt: »$said«", " You said: “$said”")) }
+    /** Asking for another evening like that one, in words [Tryst.read] understands. */
+    fun again(n: Night, hour: Int): String { val where = n.place.trim().let { if (it.isEmpty()) "" else " ($it)" }; val late = hour >= 18 || hour < 5
+        return tr((if (late) "Morgen Abend" else "Heute Abend") + " komme ich zu dir, so wie damals$where. Nur diesmal ohne Eile.", (if (late) "Tomorrow night" else "Tonight") + " I'll come to you, like back then$where. Only this time without any hurry.") }
+    private val LIKE = Regex("wie damals|like back then|like last time|wie (?:beim )?letzte[sn]? mal", RegexOption.IGNORE_CASE)
+    /** For an evening that is meant to be like an earlier one. */
+    fun like(c: Character, word: String): String { if (!LIKE.containsMatchIn(word)) return ""; val n = c.nights.asReversed().let { l -> l.firstOrNull { it.place.length > 3 && word.contains(it.place, true) } ?: l.firstOrNull() } ?: return ""
+        return "Er soll an einen früheren Abend anknüpfen" + (if (n.place.isBlank()) "" else " (${n.place})") + (if (n.said.isBlank()) "" else ", an dem ${c.name.callName()} sagte: »${n.said}«") + ". Eine Einzelheit von damals ist wieder da, und eine ist mit Absicht anders; die Überraschung gehört ${c.name.callName()}. " }
+
     /** Which of their evenings the player means; null when it is about something else. */
     fun meant(c: Character, text: String): Night? { if (!AGAIN.containsMatchIn(text)) return null; val told = c.nights.asReversed()
         return told.firstOrNull { it.said.isNotBlank() && it.said in text } ?: told.firstOrNull { it.place.length > 3 && text.contains(it.place, true) } ?: told.firstOrNull()?.takeIf { Regex("abend|nacht|\\bnight|evening", RegexOption.IGNORE_CASE).containsMatchIn(text) || Embers.near(text) } }

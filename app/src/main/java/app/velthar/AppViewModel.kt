@@ -2699,7 +2699,7 @@ ${Prompts.contentRules(profile.filters)}
         if (met.full(profile)) { error = tr("Du hältst schon zu ${met.MOST} Leuten aus Abenteuern Kontakt. Verabschiede dich erst von jemandem.", "You already stay in touch with ${met.MOST} people from adventures. Say goodbye to someone first."); return }
         if (!spendMessage()) return
         aiLaunch(tr("$name schreibt dir …", "$name is writing to you …"), key = key, paid = 1) { var there = false; try {
-            val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val sys = met.prompt(s, world, name, Prompts.nameOf(profile, playerCharacter)) + "\n" + Prompts.contentRules(profile.filters); var got: app.velthar.game.Met.Read = app.velthar.game.Met.Read.Unreadable
+            val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val sys = met.prompt(s, world, name, Prompts.nameOf(profile, playerCharacter)) + "\n" + tableRules(); var got: app.velthar.game.Met.Read = app.velthar.game.Met.Read.Unreadable
             for (again in 0..1) { got = met.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", met.asked(s, name, me))), "low", 1700)), s, name); if (got !is app.velthar.game.Met.Read.Unreadable) break }
             when (val g = got) {
                 is app.velthar.game.Met.Read.Ok -> { val c = g.person.who
@@ -2782,6 +2782,8 @@ ${Prompts.contentRules(profile.filters)}
     fun startBeyond(charId: String): String? { val c = character(charId)?.takeIf { it.dead } ?: return null; app.velthar.game.Beyond.running(profile, charId)?.let { return it.id }
         if (!spendMessage()) return null
         val s = app.velthar.game.Beyond.story(c, partner?.takeIf { it.kindOf != Kind.PET }, Life.mapOf(c).id.takeIf { id -> worlds.any { it.id == id } } ?: "velthar", profile.stories.map { it.title }); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
+    /** At a table, in court, in a game: a wink at most, and none at all as soon as somebody in this save isn't grown up. */
+    private fun tableRules() = Prompts.contentRules(Grown.cast(profile, profile.characters.filter { Grown.young(it) }).filters.let { it.copy(romance = it.romance.coerceAtMost(1)) })
     /** The player's limits for everything told about [s], what was said in it included. */
     private fun limited(s: Story, who: List<Character>) = Grown.cast(profile, who, listOf(ChatMessage("system", s.hook)) + s.messages)
     /** Follows somebody into tonight's dream (game/Dreams.kt). One message. */
@@ -2796,7 +2798,7 @@ ${Prompts.contentRules(profile.filters)}
     fun coupTalk(text: String): Boolean { val e = app.velthar.game.Coups; val c = profile.coup ?: return false; val said = text.trim().take(e.LONGEST); val crew = c.crew.mapNotNull(::character); val safe = isSafety(said); if (said.isEmpty() || crew.isEmpty() || isWaiting(e.TABLE) || !(safe || spendMessage())) return false
         val mine = app.velthar.data.TalkLine(e.ME, said); val now = c.copy(talk = c.talk + mine); updateProfile { it.copy(coup = now) }; sfx(Sfx.SEND)
         aiLaunch(tr("Am Tisch wird geplant …", "Plans are made at the table …"), key = e.TABLE, paid = if (safe) 0 else 1) { var there = false; try { val names = crew.map { it.name }; var lines = emptyList<app.velthar.data.TalkLine>(); var raw = ""
-            val sys = e.system(now, crew, myName.callName(), { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(now, crew), profile.filters.safeword)
+            val sys = e.system(now, crew, myName.callName(), { Prompts.compactSheet(it, profile) }, tableRules()) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(now, crew), profile.filters.safeword)
             for (again in 0..1) { raw = stripReasoning(router(Role.MAIN).complete(sys, talk, "low", 1000)); lines = if ("<say" !in raw) emptyList() else GroupParser.parse(raw.substringBefore("<plan>"), names, names.first()).lines.mapNotNull { l -> crew.firstOrNull { it.name == l.speaker }?.let { app.velthar.data.TalkLine(it.id, l.text) } }.filter { !outOfCharacter(it.text) }.take(4); if (lines.isNotEmpty()) break }
             noteProvider(); if (lines.isEmpty()) { error = tr("Alle starren auf den Plan und schweigen. Versuch es noch einmal.", "Everybody stares at the plan and says nothing. Try again."); return@aiLaunch }
             there = true; updateProfile { p -> p.copy(coup = p.coup?.let { k -> if (k.target != c.target) k else k.copy(talk = (k.talk + lines).takeLast(60), notes = if (safe || k.notes.size >= e.NOTES) k.notes else k.notes + listOfNotNull(e.note(raw, k.notes))) }) }; sfx(Sfx.RECEIVE)
@@ -2827,7 +2829,7 @@ ${Prompts.contentRules(profile.filters)}
     fun parleyTalk(text: String): Boolean { val e = app.velthar.game.Embassies; val g = profile.parley ?: return false; val said = text.trim().take(e.LONGEST); if (said.isEmpty() || !e.mayTalk(g) || isWaiting(e.KEY)) return false; val safe = isSafety(said); if (!(safe || spendMessage())) return false
         sfx(Sfx.SEND)
         aiLaunch(tr("Man überlegt …", "They are thinking …"), key = e.KEY, paid = if (safe) 0 else 1) { var there = false; try { val all = parleyCast(g); val cast = all.filterKeys { it == e.MATE || g.room == e.ALL || it == g.room }; val mate = all[e.MATE]; var raw = ""; var lines = emptyList<Pair<String, String>>()
-            val sys = e.system(g, myName.callName(), mate, { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, said, all.mapValues { it.value.name }), profile.filters.safeword)
+            val sys = e.system(g, myName.callName(), mate, { Prompts.compactSheet(it, profile) }, tableRules()) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, said, all.mapValues { it.value.name }), profile.filters.safeword)
             for (again in 0..1) { raw = stripReasoning(router(Role.MAIN).complete(sys, talk, "low", 900)); lines = parleySaid(raw, cast).take(5); if (lines.any { it.first != e.MATE }) break; lines = emptyList() }
             noteProvider(); if (lines.isEmpty()) { error = tr("Niemand hat geantwortet. Versuch es noch einmal.", "Nobody answered. Try again."); return@aiLaunch }
             there = true; val answer = lines.map { app.velthar.data.ParleySaid(g.room, it.first, it.second) }
@@ -2843,7 +2845,7 @@ ${Prompts.contentRules(profile.filters)}
             if (over) { celebrate(if (grade > 0) "📜" else "🕯️", e.gradeName(grade) + if (coins > 0) tr(" · +$coins Münzen", " · +$coins coins") else "", if (grade > 0) Sfx.LEVEL_UP else Sfx.COOLER, big = true); if (grade >= 2) keepMemory("treaty:${g.seed}", "📜", tr("Frieden zwischen ${g.a.town} und ${g.b.town}", "Peace between ${g.a.town} and ${g.b.town}"), app.velthar.stickers.Mood.PARTY) } }
         if (!canSpend()) { end(e.plain(g)); return }
         aiLaunch(tr("Sie lesen den Vertrag …", "They are reading the treaty …"), key = e.KEY) { var scene = e.plain(g); try { val cast = parleyCast(g)
-            val raw = try { stripReasoning(router(Role.MAIN).complete(e.reading(g, myName.callName(), cast[e.MATE], { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), listOf(ChatMessage("user", e.lays())), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
+            val raw = try { stripReasoning(router(Role.MAIN).complete(e.reading(g, myName.callName(), cast[e.MATE], { Prompts.compactSheet(it, profile) }, tableRules()), listOf(ChatMessage("user", e.lays())), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
             val lines = parleySaid(raw, cast).take(7).map { app.velthar.data.TalkLine(it.first, it.second) }; if (lines.size >= 3 && listOf("a", "b").all { id -> lines.any { it.who == id } }) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.lays())) + lines } } finally { end(scene) } } }
 
     // ---------------------------------------------------------------- In court (game/Trials.kt)
@@ -2866,7 +2868,7 @@ ${Prompts.contentRules(profile.filters)}
         if (said.isEmpty() || g.won != null || e.ready(g) || isWaiting(e.KEY) || exhibit != null && !e.mayShow(g, exhibit) || objection && !e.mayObject(g)) return false; val safe = isSafety(said); if (!(safe || spendMessage())) return false
         val mine = app.velthar.data.TrialSaid(e.ME, said, exhibit, witness, objection); sfx(if (objection) Sfx.CHOICE else Sfx.SEND)
         aiLaunch(tr("Der Saal hört zu …", "The court is listening …"), key = e.KEY, paid = if (safe) 0 else 1) { var there = false; try { val cast = inCourt(g) + listOfNotNull(w?.let { it.id to it }); var raw = ""; var lines = emptyList<Pair<String, String>>()
-            val sys = e.system(g, cast, myName.callName(), mine, w, { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, mine, w?.let { shortName(it) }), profile.filters.safeword)
+            val sys = e.system(g, cast, myName.callName(), mine, w, { Prompts.compactSheet(it, profile) }, tableRules()) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, mine, w?.let { shortName(it) }), profile.filters.safeword)
             for (again in 0..1) { raw = stripReasoning(router(Role.MAIN).complete(sys, talk, "low", 1000)); lines = heardIn(raw, cast).take(6); if (lines.isNotEmpty()) break }
             noteProvider(); if (lines.isEmpty()) { error = tr("Im Saal hat niemand etwas verstanden. Versuch es noch einmal.", "Nobody in court caught that. Try again."); return@aiLaunch }
             there = true; val answer = lines.map { app.velthar.data.TrialSaid(it.first, it.second) }
@@ -2883,7 +2885,7 @@ ${Prompts.contentRules(profile.filters)}
         if (won) keepMemory("trial:${g.seed}", "⚖️", tr("Vor Gericht gewonnen: ${e.title(g)}", "Won in court: ${e.title(g)}"), app.velthar.stickers.Mood.PARTY)
         if (!canSpend()) { end(e.plain(g)); return }
         aiLaunch(tr("Die Geschworenen beraten …", "The jury is out …"), key = e.KEY) { var scene = e.plain(g); try {
-            val raw = try { stripReasoning(router(Role.MAIN).complete(e.verdict(g, cast, myName.callName(), { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), e.talk(g.copy(said = g.said.takeLast(12)), app.velthar.data.TrialSaid(e.ME, e.last(g)), null), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
+            val raw = try { stripReasoning(router(Role.MAIN).complete(e.verdict(g, cast, myName.callName(), { Prompts.compactSheet(it, profile) }, tableRules()), e.talk(g.copy(said = g.said.takeLast(12)), app.velthar.data.TrialSaid(e.ME, e.last(g)), null), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
             val lines = heardIn(raw, cast).take(7).map { app.velthar.data.TalkLine(it.first, it.second) }
             if (lines.size >= 3 && lines.any { it.who == g.judge }) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.last(g))) + lines } } finally { end(scene) } } }
 
@@ -2904,7 +2906,7 @@ ${Prompts.contentRules(profile.filters)}
         if (said.isEmpty() && clue == null || clue != null && clue !in e.found(g) || g.accused >= 0 || isWaiting(e.KEY) || !(safe || spendMessage())) return false
         val mine = app.velthar.data.CaseSaid(true, said, clue); case { it.copy(talk = it.talk + (i to (it.talk[i].orEmpty() + mine))) }; sfx(Sfx.SEND)
         aiLaunch(tr("${g.cast[i].name} überlegt …", "${g.cast[i].name} is thinking …"), key = e.KEY, paid = if (safe) 0 else 1) { var there = false; try { var raw = ""; var words = ""
-            val sys = e.system(g, i, c, myName.callName(), Prompts.compactSheet(c, profile), Prompts.contentRules(profile.filters), clue) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, i, mine), profile.filters.safeword)
+            val sys = e.system(g, i, c, myName.callName(), Prompts.compactSheet(c, profile), tableRules(), clue) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, i, mine), profile.filters.safeword)
             for (again in 0..1) { raw = stripReasoning(router(Role.MAIN).complete(sys, talk, "low", 700)); words = e.clean(raw); if (words.isNotBlank() && !outOfCharacter(words)) break; words = "" }
             noteProvider(); if (words.isBlank()) { error = tr("${g.cast[i].name} schweigt beharrlich. Versuch es noch einmal.", "${g.cast[i].name} says nothing at all. Try again."); return@aiLaunch }
             there = true; case { k -> if (k.seed != g.seed) k else e.answered(k.copy(talk = k.talk + (i to k.talk[i].orEmpty().dropLastWhile { it.me })), i, mine, if (safe) "" else raw, words) }; sfx(Sfx.RECEIVE)
@@ -2920,7 +2922,7 @@ ${Prompts.contentRules(profile.filters)}
         if (won) keepMemory("case:${g.seed}", "🕵️", tr("Fall gelöst: ${f.title}", "Case solved: ${f.title}"), app.velthar.stickers.Mood.PARTY)
         val cast = g.cast.mapNotNull { wolfFace(it.id) }; if (!canSpend() || cast.size < g.cast.size) { end(e.plain(g)); return }
         aiLaunch(tr("Alle versammeln sich …", "Everybody gathers …"), key = e.KEY) { var scene = e.plain(g); try { val names = cast.map { it.name }
-            val raw = try { stripReasoning(router(Role.MAIN).complete(e.finale(g, cast, myName.callName(), { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), listOf(ChatMessage("user", e.last(g, myName))), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
+            val raw = try { stripReasoning(router(Role.MAIN).complete(e.finale(g, cast, myName.callName(), { Prompts.compactSheet(it, profile) }, tableRules()), listOf(ChatMessage("user", e.last(g, myName))), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
             val lines = if ("<say" !in raw) emptyList() else GroupParser.parse(raw, names, names.first()).lines.mapNotNull { l -> cast.indexOfFirst { it.name == l.speaker }.takeIf { it >= 0 }?.let { app.velthar.data.TalkLine(g.cast[it].id, l.text) } }.filter { !outOfCharacter(it.text) }.take(7)
             if (lines.size >= 2) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.last(g, myName))) + e.closed(g, lines) } } finally { end(scene) } } }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
@@ -3158,7 +3160,7 @@ ${Prompts.contentRules(profile.filters)}
         val last = now.lines.lastOrNull()?.takeIf { it.role == "user" } ?: return false; val safe = isSafety(last.text); if (t.closing.isNotBlank() || isWaiting(e.key(id)) || !(safe || spendMessage())) return false
         sfx(Sfx.SEND); tale(id) { now }
         aiLaunch(tr("${t.name} überlegt …", "${t.name} is thinking …"), key = e.key(id), paid = if (safe) 0 else 1) { var there = false; try { var move: app.velthar.game.Telling.Move? = null
-            val sys = e.system(c, Prompts.compactSheet(c, profile), myName.callName(), Prompts.contentRules(profile.filters)); val talk = Prompts.plainStops(e.talk(now), profile.filters.safeword)
+            val sys = e.system(c, Prompts.compactSheet(c, profile), myName.callName(), tableRules()); val talk = Prompts.plainStops(e.talk(now), profile.filters.safeword)
             for (again in 0..1) { move = e.read(stripReasoning(router(Role.MAIN, story = true).complete(sys, talk, "low", 900, Prompts.safetyNote(last.text, profile.filters.safeword))), c)?.takeIf { !outOfCharacter(it.text) }; if (move != null) break }
             noteProvider(); val m = move ?: run { error = tr("${t.name} hat den Faden verloren. Versuch es noch einmal.", "${t.name} lost the thread. Try again."); return@aiLaunch }
             there = true; tale(id) { it.copy(lines = it.lines + ChatMessage("assistant", m.text, roll = if (safe) null else m.roll), ideas = m.ideas) }; sfx(if (m.roll != null && !safe) Sfx.DICE else Sfx.RECEIVE)
@@ -3169,7 +3171,7 @@ ${Prompts.contentRules(profile.filters)}
     fun endTelling(id: String, words: String = ""): Boolean { val e = app.velthar.game.Telling; val t = profile.told.firstOrNull { it.id == id } ?: return false; val c = character(t.who) ?: return false; if (!e.mayEnd(t) || isWaiting(e.key(id)) || !spendMessage()) return false
         val text = words.trim().take(e.LONGEST); val whole = t.copy(lines = t.lines + ChatMessage("user", text.ifEmpty { tr("Und hier endet die Geschichte.", "And here the tale ends.") })); sfx(Sfx.PAGE); if (text.isNotEmpty()) tale(id) { it.copy(lines = whole.lines, ideas = emptyList()) }   // what you wrote stays, even if they find no words
         aiLaunch(tr("${t.name} denkt darüber nach …", "${t.name} thinks it over …"), key = e.key(id), paid = 1) { var there = false; try { var raw = ""; var said = ""
-            for (again in 0..1) { raw = stripReasoning(router(Role.MAIN, story = true).complete(e.endSystem(c, Prompts.compactSheet(c, profile), myName.callName(), Prompts.contentRules(profile.filters)), Prompts.plainStops(e.talk(whole), profile.filters.safeword), "low", 900)); said = e.read(raw.substringBefore("<memory>"), c)?.text.orEmpty(); if (said.isNotBlank() && !outOfCharacter(said)) break; said = "" }
+            for (again in 0..1) { raw = stripReasoning(router(Role.MAIN, story = true).complete(e.endSystem(c, Prompts.compactSheet(c, profile), myName.callName(), tableRules()), Prompts.plainStops(e.talk(whole), profile.filters.safeword), "low", 900)); said = e.read(raw.substringBefore("<memory>"), c)?.text.orEmpty(); if (said.isNotBlank() && !outOfCharacter(said)) break; said = "" }
             noteProvider(); if (said.isBlank()) { error = tr("${t.name} ist noch in Gedanken. Versuch es noch einmal.", "${t.name} is still lost in thought. Try again."); return@aiLaunch }
             there = true; tale(id) { if (text.isEmpty()) it.copy(closing = said, ideas = emptyList()) else it.copy(lines = whole.lines, closing = said, ideas = emptyList()) }
             updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(memories = it.memories + e.memory(raw, t), affection = (it.affection + 2).coerceAtMost(100)) else it }) }; sfx(Sfx.LEVEL_UP); if (data.settings.autoRead && !handsFree) speak(c, said, auto = true)
@@ -3181,7 +3183,7 @@ ${Prompts.contentRules(profile.filters)}
         if (q.isEmpty() || all.isEmpty() || isWaiting(e.KEY) || !(safe || spendMessage())) return
         sfx(Sfx.SEND)
         aiLaunch(tr("Du fragst herum …", "You ask around …"), key = e.KEY, paid = if (safe) 0 else 1) { var there = false; try {
-            val sys = e.system(all, myName.callName(), { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters), Prompts.LANG, Prompts.LANG_STYLE) + Prompts.safetyNote(q, profile.filters.safeword); val asked = Prompts.plainStops(listOf(ChatMessage("user", q)), profile.filters.safeword); val names = all.map { it.name }
+            val sys = e.system(all, myName.callName(), { Prompts.compactSheet(it, profile) }, tableRules(), Prompts.LANG, Prompts.LANG_STYLE) + Prompts.safetyNote(q, profile.filters.safeword); val asked = Prompts.plainStops(listOf(ChatMessage("user", q)), profile.filters.safeword); val names = all.map { it.name }
             var said = emptyList<app.velthar.data.TalkLine>()
             for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN).complete(sys, asked, "low", 1200))
                 said = if ("<say" !in raw) emptyList() else GroupParser.parse(raw, names, names.first()).lines.mapNotNull { l -> all.firstOrNull { it.name == l.speaker }?.let { app.velthar.data.TalkLine(it.id, l.text) } }.filter { !outOfCharacter(it.text) }.distinctBy { it.who }; if (said.size * 2 > all.size) break }
@@ -3199,7 +3201,7 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { it.copy(wolf = g) }; sfx(Sfx.SEND)
         val said = asked.mapNotNull { s -> character(s.id)?.let { s to it } }; if (said.isEmpty() || !canSpend()) return
         aiLaunch(tr("Du fragst herum …", "You ask around …"), key = "wolf") {
-            val sys = "Der Spieler (${me.name}) fragt herum, wer Lust auf eine Runde des Gesellschaftsspiels Werwolf hat, ${w.place(place).at}. Schreibe auf ${Prompts.LANG}, was jede Figur antwortet: ein bis zwei kurze Sätze in ihrer Stimme, höchstens eine kleine Geste in *Sternchen*. Ob sie zusagt, steht fest.\nFIGUREN:\n" + said.joinToString("\n") { (s, c) -> Prompts.compactSheet(c, profile) + "  ANTWORT: " + (if (s.yes) "sagt zu" else "sagt ab") + (if (Life.at(c).asleep) ", wurde gerade geweckt" else "") } + "\n" + Prompts.contentRules(profile.filters) + "\nFORMAT: für jede Figur ein Block <say who=\"NAME\">Text</say>, sonst nichts."
+            val sys = "Der Spieler (${me.name}) fragt herum, wer Lust auf eine Runde des Gesellschaftsspiels Werwolf hat, ${w.place(place).at}. Schreibe auf ${Prompts.LANG}, was jede Figur antwortet: ein bis zwei kurze Sätze in ihrer Stimme, höchstens eine kleine Geste in *Sternchen*. Ob sie zusagt, steht fest.\nFIGUREN:\n" + said.joinToString("\n") { (s, c) -> Prompts.compactSheet(c, profile) + "  ANTWORT: " + (if (s.yes) "sagt zu" else "sagt ab") + (if (Life.at(c).asleep) ", wurde gerade geweckt" else "") } + "\n" + tableRules() + "\nFORMAT: für jede Figur ein Block <say who=\"NAME\">Text</say>, sonst nichts."
             val lines = wolfTalk(sys, "Wer hat Lust auf Werwolf?", said.map { it.second }) ?: return@aiLaunch; spendMessage()
             wolf { cur -> if (cur.seed != seed) cur else cur.copy(seats = cur.seats.map { s -> lines.first.firstOrNull { it.first == s.id }?.let { s.copy(line = it.second) } ?: s }) } } }
     /** Their words, by seat, and the raw answer; null when nobody could write them (the game goes on with plain ones). */
@@ -3221,7 +3223,7 @@ ${Prompts.contentRules(profile.filters)}
         sfx(Sfx.SEND); wolf { app.velthar.game.Werewolf.mine(it, t) }; wolfRound(t); return true }
     private fun wolfRound(said: String) { val w = app.velthar.game.Werewolf; val g = wolf ?: return; val turns = w.turns(g, said, if (said.isBlank()) 3 else 2); if (turns.isEmpty()) return
         aiLaunch(tr("Die Runde redet …", "The round is talking …"), key = "wolf") { val who = turns.mapNotNull { wolfFace(it.id) }
-            val got = wolfTalk(w.system(g, who.joinToString("\n") { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters), Prompts.LANG), w.scene(g, turns, said) + Prompts.safetyNote(said, profile.filters.safeword), who)
+            val got = wolfTalk(w.system(g, who.joinToString("\n") { Prompts.compactSheet(it, profile) }, tableRules(), Prompts.LANG), w.scene(g, turns, said) + Prompts.safetyNote(said, profile.filters.safeword), who)
             // One who was left out says it plainly.
             val lines = turns.map { t -> t.id to (got?.first?.firstOrNull { it.first == t.id }?.second ?: t.plain) }
             wolf { cur -> if (cur.seed != g.seed || cur.day != g.day || cur.phase != WolfPhase.DAY) cur else w.answered(if (said.isBlank()) cur else if (got != null) w.swayed(cur, w.swaying(got.second)) else w.heard(cur, said), lines) }
@@ -3266,7 +3268,7 @@ ${Prompts.contentRules(profile.filters)}
             if (sets.isEmpty()) { error = truthsLost; return@aiLaunch }
             spendMessage(); truths { t.ready(it, sets) }; sfx(Sfx.RECEIVE); nextSet() } }
     private suspend fun truthSet(c: Character, g: TruthGame, told: List<String>): List<TruthSet> { val t = app.velthar.game.Truths; val before = c.memories.filter { "Wahrheiten" in it || "Two Truths" in it }.map { it.substringAfter(": ") } + told
-        return truthsRaw(t.system(Prompts.compactSheet(c, profile), Prompts.contentRules(profile.filters), Prompts.LANG, before), if (told.isEmpty()) "Ich bin bereit. Fang an!" else "Noch einmal, mit drei ganz neuen Dingen!")?.let { t.read(it, kotlin.random.Random(g.seed + told.size)) }.orEmpty().take(1) }
+        return truthsRaw(t.system(Prompts.compactSheet(c, profile), tableRules(), Prompts.LANG, before), if (told.isEmpty()) "Ich bin bereit. Fang an!" else "Noch einmal, mit drei ganz neuen Dingen!")?.let { t.read(it, kotlin.random.Random(g.seed + told.size)) }.orEmpty().take(1) }
     /** The second round is thought of while you are still busy with the first; without it the game is shorter. */
     private fun nextSet() { val g = truths ?: return; val c = character(g.who) ?: return; val t = app.velthar.game.Truths; if (g.sets.size >= t.ROUNDS) return
         aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "truths2") { val sets = truthSet(c, g, g.sets.flatMap { it.lines }); if (truths?.seed == g.seed) truths { t.more(it, sets) } } }
@@ -3276,7 +3278,7 @@ ${Prompts.contentRules(profile.filters)}
     fun tellTruths(said: List<String>, lie: Int) { val t = app.velthar.game.Truths; val g = truths ?: return; val c = character(g.who) ?: return; if (truthsBusy || g.phase != TruthPhase.TELL || !t.fits(said, lie)) return; if (!canSpend()) { spendMessage(); return }
         truths { t.tell(it, said, lie) }; sfx(Sfx.SEND)
         aiLaunch(tr("${g.name} rät …", "${g.name} is guessing …"), key = "truths") {
-            val got = truthsRaw(t.guessing(Prompts.compactSheet(c, profile), Prompts.contentRules(profile.filters), Prompts.LANG), t.ask(said))?.let(t::guess)
+            val got = truthsRaw(t.guessing(Prompts.compactSheet(c, profile), tableRules(), Prompts.LANG), t.ask(said))?.let(t::guess)
             if (truths?.seed != g.seed) return@aiLaunch
             if (got == null) { truths { it.copy(said = emptyList()) }; error = truthsLost; return@aiLaunch }
             spendMessage(); truths { t.guessed(it, got.first, got.second) }; sfx(Sfx.RECEIVE); if (data.settings.autoRead) speak(c, got.second, auto = true) } }
@@ -3301,7 +3303,7 @@ ${Prompts.contentRules(profile.filters)}
         aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "guess") {
             val names = g.board.mapNotNull { face(it) }.filter { it.name != c.name }.flatMap { listOf(it.name, it.name.callName()) }.distinct()
             // What they know about you is none of this game's business.
-            val sys = gu.system(Prompts.compactSheet(c.copy(playerFacts = emptyList()), profile), gu.nameless(Prompts.compactSheet(secret.copy(playerFacts = emptyList(), affection = 0), profile), secret.name), Prompts.genderOf(secret), Prompts.contentRules(profile.filters), Prompts.LANG, g.asked)
+            val sys = gu.system(Prompts.compactSheet(c.copy(playerFacts = emptyList()), profile), gu.nameless(Prompts.compactSheet(secret.copy(playerFacts = emptyList(), affection = 0), profile), secret.name), Prompts.genderOf(secret), tableRules(), Prompts.LANG, g.asked)
             val t = truthsRaw(sys, gu.clean(q))?.let { gu.read(it, q, names) }
             if (guess?.seed != g.seed) return@aiLaunch
             if (t == null) { error = truthsLost; return@aiLaunch }
@@ -3322,7 +3324,7 @@ ${Prompts.contentRules(profile.filters)}
         aiLaunch(tr("${g.name} überlegt …", "${g.name} is thinking …"), key = "guess") {
             val open = g.board.filter { it !in g.missed }.mapNotNull { id -> face(id)?.let { id to it } }.toMap()
             val table = open.values.map { p -> p.name + (Prompts.genderOf(p)?.let { " (${it.substringBefore(' ')})" } ?: "") + ": " + listOf(p.tagline, (p.categories["Aussehen"] ?: p.look).take(160)).filter { it.isNotBlank() }.joinToString(" ") }
-            val sys = gu.asking(Prompts.compactSheet(c, profile), table, Prompts.contentRules(profile.filters), Prompts.LANG, g); val names = open.mapValues { it.value.name }
+            val sys = gu.asking(Prompts.compactSheet(c, profile), table, tableRules(), Prompts.LANG, g); val names = open.mapValues { it.value.name }
             suspend fun once() = truthsRaw(sys, if (g.asked.isEmpty()) "Ich habe jemanden im Kopf. Frag!" else "${gu.word(g.asked.last().a)}. Weiter!")?.let { gu.move(it, names, gu.left(g) > 0) }
             val m = once() ?: once()
             if (guess?.seed != g.seed) return@aiLaunch

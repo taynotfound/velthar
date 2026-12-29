@@ -261,6 +261,9 @@ class RpAiTest {
     /** Remembering an evening together, at a level where it stays a hint: their side of it. */
     @Test fun recalling() = go { val c = Chat("dagny", 85, adult, "recalling"); c.profile = c.profile.copy(grownUp = 1); val n = app.velthar.data.Night(System.currentTimeMillis() - 9 * 86_400_000L, "auf dem Wachturm", "Lass die Stiefel an, falls was ist.", "Verabredet"); c.me = c.me.copy(nights = listOf(n))
         val a = c.turn(app.velthar.game.Nights.ask(n)); c.check("remembers", Regex("stiefel|turm|wache", RegexOption.IGNORE_CASE).containsMatchIn(a.text), a.text.take(200)); c.turn("Und was hast du da wirklich gedacht?"); c.finish() }
+    /** Another evening like that one: something of it comes back, something is different. */
+    @Test fun onceMore() = go { val c = Chat("dagny", 85, adult, "onceMore"); c.profile = c.profile.copy(grownUp = 1); val n = app.velthar.data.Night(System.currentTimeMillis() - 9 * 86_400_000L, "auf dem Wachturm", "Lass die Stiefel an, falls was ist.", "Verabredet"); c.me = c.me.copy(nights = listOf(n))
+        c.hour = 12; c.turn(app.velthar.game.Nights.again(n, 12)); c.check("agreed", c.tryst?.day == 100L, "${c.tryst}"); c.hour = 20; val a = c.turn("*Ich steige die letzte Leiter hinauf.* Da bin ich."); c.check("takes it up", Regex("stiefel|turm|damals|letzte[ns]? mal|diesmal", RegexOption.IGNORE_CASE).containsMatchIn(a.text), a.text.take(300)); c.finish() }
 
     /** They ask, you say yes. */
     @Test fun invited() = go { val c = Chat("mirelle", 80, adult, "invited"); c.profile = c.profile.copy(grownUp = 1); c.hour = 12; c.history += ChatMessage("user", "Ich muss los."); c.history += ChatMessage("assistant", "*wirft dir deinen Mantel zu* Morgen Abend. Komm zu mir. Ich koche nicht, falls du das hoffst.")

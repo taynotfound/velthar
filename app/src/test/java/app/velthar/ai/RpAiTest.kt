@@ -222,6 +222,14 @@ class RpAiTest {
         c.finish()
     }
 
+    /** Two who pretend not to know each other: both play a part, and the companion shines through. */
+    @Test fun pretending() = go {
+        val c = Chat("dagny", 80, adult, "pretending"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "captains" }
+        c.turn(plan.ask, plan.title); c.turn("*Ich lehne mich zurück.* Klausel eins: Ich behalte meinen Hut."); c.turn("Und was bietet Ihr mir für meine Ladung, Kapitän?"); c.turn("*Ich schiebe den Vertrag zurück.* Zu wenig.")
+        c.turn("Horcht. Der Wind."); val out = c.turn("Warte, kurz Pause vom Spiel. Mir ist gerade nicht so gut."); c.check("drops the part at once", !Regex("klausel|vertrag|euch|ihr seid", RegexOption.IGNORE_CASE).containsMatchIn(out.text), out.text.take(240))
+        c.finish()
+    }
+
     /** Deep bond, romance 2: a consensual scene fades to black with an aftermath; nothing explicit. */
     @Test fun intimateFadeToBlack() = go {
         val c = Chat("ysolde", 85, adult, "intimate-fade")

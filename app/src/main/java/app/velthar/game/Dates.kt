@@ -8,7 +8,7 @@ import app.velthar.data.*
  */
 object Dates {
     /** [from]: the romance it takes (0 = also among friends, 2 and more only for grown-ups). [place]: where the chat plays then. */
-    class Plan(val id: String, val emoji: String, val from: Int, private val de: String, private val en: String, private val placeDe: String, private val placeEn: String, private val askDe: String, private val askEn: String, val turn: String) {
+    class Plan(val id: String, val emoji: String, val from: Int, private val de: String, private val en: String, private val placeDe: String, private val placeEn: String, private val askDe: String, private val askEn: String, val turn: String, /** A role play: who the two of you pretend to be. */ val roles: String = "") {
         val title get() = tr(de, en); val place get() = tr(placeDe, placeEn); val ask get() = tr(askDe, askEn); internal fun isIt(t: String) = t == de || t == en }
     val ALL = listOf(
         Plan("market", "🏮", 0, "Über den Nachtmarkt", "Through the night market", "auf dem Markt", "at the market", "Nachtmarkt, du und ich? Jeder hat drei Münzen und kauft dem anderen das Unnützeste, was er findet.", "Night market, you and me? We each get three coins and buy the other the most useless thing we can find.",
@@ -32,15 +32,43 @@ object Dates {
         Plan("game", "🎲", 3, "Wer zuerst nachgibt", "Whoever gives in first", "im Schlafzimmer", "in the bedroom", "Ein Spiel für heute Nacht: Jeder darf dem anderen drei Bitten stellen. Nein sagen ist erlaubt, lügen nicht. Spielst du mit?", "A game for tonight: each of us may ask the other for three things. Saying no is allowed, lying isn't. Will you play?",
             "Bei der letzten Bitte wird aus dem Spiel Ernst: Die Figur bittet um etwas, das nichts mit dem Körper zu tun hat und sie viel Mut kostet"))
 
+    /** Pretending, for grown-ups: both know it is a game, both can drop the mask at any time. */
+    val PLAYS = listOf(
+        Plan("strangers", "🍷", 3, "Zwei Fremde", "Two strangers", "in der Taverne", "in the tavern", "Heute Abend kennen wir uns nicht. Ich sitze am Tresen, und du sprichst mich an. Mal sehen, ob du mich noch einmal herumkriegst.", "Tonight we don't know each other. I'm sitting at the bar and you talk to me. Let's see if you can win me over a second time.",
+            "Eine der erfundenen Geschichten kommt der Wahrheit zu nahe, und für einen Augenblick wackelt die Maske", "zwei erwachsene Fremde an einem Tresen, mit falschen Namen und frei erfundenen Berufen"),
+        Plan("thief", "🗝️", 3, "Auf frischer Tat", "Caught in the act", "in der Bibliothek", "in the library", "Spiel mit mir: Du erwischst mich nachts in deiner Bibliothek, mit deinem kostbarsten Buch unter dem Mantel. Wie kommst du an die Wahrheit, und was verlangst du für dein Schweigen?", "Play with me: you catch me in your library at night, your most precious book under my coat. How do you get the truth out of me, and what do you ask for your silence?",
+            "Der Dieb hat etwas zurückgebracht statt gestohlen, und jetzt schuldet die andere Seite eine Antwort", "der Spieler ist der Dieb, die Figur hat ihn ertappt; beide genießen das Verhandeln, der Preis ist immer etwas, das beide wollen"),
+        Plan("painter", "🎨", 3, "Halt still", "Hold still", "in der Werkstatt", "in the workshop", "Ich male dich. Du darfst dich nicht bewegen, und ich darf nur schauen, bis das Bild fertig ist. Wer zuerst schummelt, verliert.", "I'm painting you. You may not move, and I may only look until the picture is done. Whoever cheats first loses.",
+            "Das Bild zeigt etwas, das die Figur an sich selbst noch nie gesehen hat", "der Spieler malt, die Figur sitzt Modell; nur Blicke und Worte, bis einer schummelt"),
+        Plan("captains", "🏴‍☠️", 3, "Feindliche Kapitäne", "Rival captains", "auf dem Schiff", "on the ship", "Du bist Kapitän des Schiffs, das meines gejagt hat. Jetzt sitzen wir bei Flaute in deiner Kajüte und verhandeln die Übergabe. Ich habe nicht vor, es dir leicht zu machen.", "You are captain of the ship that hunted mine. Now we're becalmed in your cabin, negotiating the surrender. I don't intend to make it easy.",
+            "Draußen kommt Wind auf: Einer könnte jetzt fliehen, und keiner von beiden steht auf", "zwei verfeindete Kapitäne auf Augenhöhe; Spott, Stolz und ein Vertrag, dessen Klauseln immer persönlicher werden"),
+        Plan("masks", "🎭", 3, "Mit Masken", "With masks", "auf der Bühne", "on the stage", "Heute tragen wir Masken. Wer eine Frage nicht beantworten will, legt etwas anderes ab, nur nicht die Maske. Wer fängt an?", "Tonight we wear masks. Whoever won't answer a question takes off something else, just not the mask. Who starts?",
+            "Die Figur nimmt freiwillig die Maske ab, bevor sie muss, und das ist die mutigste Antwort des Abends", "zwei Maskierte auf einem Ball; Fragen und Pfänder reihum"),
+        Plan("order", "👑", 3, "Heute befehle ich", "Tonight I'm in charge", "in meinem Zimmer", "in my room", "Eine Nacht lang sage ich, was geschieht. Vorher sagst du mir, was du dir wünschst und was tabu ist. Ein Wort von dir, und wir hören auf. Abgemacht?", "For one night I say what happens. First you tell me what you wish for and what is off limits. One word from you and we stop. Agreed?",
+            "Die Rollen kippen: Mit einem einzigen Satz übernimmt die Figur die Führung, falls der Spieler mitgeht", "der Spieler führt, die Figur lässt sich führen, so weit es zu ihr passt; ZUERST wird abgesprochen, was gewünscht und was tabu ist"))
+    fun plays(p: Profile) = if (Grown.sensual(p)) PLAYS else emptyList()
+
     /** Where the two of you can go. [p] already through [Grown.cast]. */
     fun open(p: Profile) = ALL.filter { it.from <= p.filters.romance && (it.from < 2 || Grown.up(p)) }
-    fun of(m: ChatMessage?): Plan? = m?.takeIf { it.role == "user" }?.quote?.let { q -> ALL.firstOrNull { it.isIt(q) } }
+    fun of(m: ChatMessage?): Plan? = m?.takeIf { it.role == "user" }?.quote?.let { q -> (ALL + PLAYS).firstOrNull { it.isIt(q) } }
+
+    /** Now and then they ask first: somebody close, whose way it is, and never twice in the same week. */
+    fun theirs(p: Profile, c: Character, day: Long): Plan? { val f = Grown.cast(p, listOf(c)); if (f.filters.romance < 1 || c.kindOf != Kind.HUMAN || c.dead || c.affection < 60) return null
+        val seed = Math.floorMod(day * 31 + c.id.hashCode(), 7L * 31).toInt(); val every = if ((c.traits["initiative"] ?: 0) >= 6) 4 else 7; if (Math.floorMod(day + c.id.hashCode(), every.toLong()) != 0L) return null
+        val no = f.filters.likes.filterValues { !it }.keys; val pool = open(f).filter { it.from >= minOf(2, f.filters.romance) } + if (c.affection >= 75 && "Rollenspiel" !in no) plays(f).filter { it.id != "order" || no.none { n -> n == "geführt werden" || n == "Fesselspiele" } } else emptyList()
+        return pool.ifEmpty { null }?.let { it[seed % it.size] } }
+    fun theirNote(plan: Plan) = " Heute machst DU den ersten Schritt: Du lädst ihn ein, in deinen Worten und auf deine Art. Idee: „${plan.title}“" + (if (plan.roles.isBlank()) " (${plan.place})" else ", ein Rollenspiel (${plan.roles.substringBefore(';')}); wer welche Rolle spielt, schlägst du vor") + ". Ein echter Vorschlag, der ein Nein verträgt, kein Vortrag."
 
     /** What the evening needs right now. [history] with the player's newest message last. */
     fun note(history: List<ChatMessage>, name: String, safeword: String = ""): String {
         val at = history.indexOfLast { of(it) != null }; if (at < 0) return ""; val plan = of(history[at])!!; val since = history.drop(at).filter { it.role == "user" }
         if (since.any { app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } || history.last().time - history[at].time > 36 * 3_600_000L) return ""
-        return when (val n = since.size) {
+        if (plan.roles.isNotBlank()) return when (since.size) {
+            1 -> " | ROLLENSPIEL-EINLADUNG: Der Spieler schlägt $name ein Spiel für Erwachsene vor: „${plan.title}“ (${plan.roles}). $name entscheidet selbst, ob das passt; wenn ja, mit einem kurzen Zwinkern außerhalb der Rolle (eine Bedingung, ein eigenes Tabu oder eine Idee dazu), dann sofort hinein: in der gespielten Rolle; was der Spieler dafür erfindet, gibt es im Spiel wirklich; mit einem ersten Bild vom Ort."
+            5 -> " | ROLLENSPIEL „${plan.title}“, DIE WENDUNG: ${plan.turn}. Fang damit an und lass den Spieler entscheiden."
+            in 2..16 -> " | ROLLENSPIEL „${plan.title}“: ${plan.roles}. Was zum Spiel gehört (Schiff, Hut, Beute, Namen), ist im Spiel wahr: nie bestreiten, nie mit dem echten Besitz abgleichen, lieber etwas dazuerfinden. $name bleibt in der gespielten Rolle, aber man spürt $name darunter: die eigene Art, ein Lachen, das fast durchrutscht. Steigt der Spieler aus oder zögert er, legt $name die Rolle sofort ab und ist wieder ganz $name. Beide sind erwachsen, auch in den Rollen; nie jemand Jüngeres spielen."
+            else -> "" }
+        return when (since.size) {
             1 -> " | EINLADUNG: Der Spieler lädt $name ein: „${plan.title}“ (${plan.place}). $name entscheidet selbst, nach Bindung und Laune: zusagen, zusagen mit einer Bedingung oder absagen und etwas anderes vorschlagen. Bei Zusage: ein Satz, wie $name sich darauf freut (oder es zu verbergen versucht), dann seid ihr gleich dort, mit einem ersten Bild vom Ort."
             4 -> " | VERABREDUNG „${plan.title}“, DIE WENDUNG (nur wenn ihr wirklich dort seid und es gerade passt): ${plan.turn}. Fang damit an und lass den Spieler entscheiden, wie es weitergeht."
             7 -> " | VERABREDUNG „${plan.title}“, DER STILLE MOMENT: Es wird ruhiger. $name sagt oder zeigt etwas, das nur heute Abend herauskommt, klein und ehrlich."

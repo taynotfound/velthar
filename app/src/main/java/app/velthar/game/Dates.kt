@@ -34,6 +34,8 @@ object Dates {
 
     /** Pretending, for grown-ups: both know it is a game, both can drop the mask at any time. */
     val PLAYS = listOf(
+        Plan(Dares.ID, "🍾", 3, "Wahrheit oder Pflicht", "Truth or dare", "in meinem Zimmer", "in my room", "Wahrheit oder Pflicht, nur wir zwei. Wer passt, verrät trotzdem etwas. Traust du dich?", "Truth or dare, just the two of us. Whoever passes still gives something away. Dare you?",
+            "Jemand wählt Pflicht und meint etwas anderes", "Wahrheit oder Pflicht für zwei, reihum; jeder darf passen"),
         Plan("strangers", "🍷", 3, "Zwei Fremde", "Two strangers", "in der Taverne", "in the tavern", "Heute Abend kennen wir uns nicht. Ich sitze am Tresen, und du sprichst mich an. Mal sehen, ob du mich noch einmal herumkriegst.", "Tonight we don't know each other. I'm sitting at the bar and you talk to me. Let's see if you can win me over a second time.",
             "Eine der erfundenen Geschichten kommt der Wahrheit zu nahe, und für einen Augenblick wackelt die Maske", "zwei erwachsene Fremde an einem Tresen, mit falschen Namen und frei erfundenen Berufen"),
         Plan("thief", "🗝️", 3, "Auf frischer Tat", "Caught in the act", "in der Bibliothek", "in the library", "Spiel mit mir: Du erwischst mich nachts in deiner Bibliothek, mit deinem kostbarsten Buch unter dem Mantel. Wie kommst du an die Wahrheit, und was verlangst du für dein Schweigen?", "Play with me: you catch me in your library at night, your most precious book under my coat. How do you get the truth out of me, and what do you ask for your silence?",
@@ -76,10 +78,11 @@ object Dates {
     fun playing(history: List<ChatMessage>, safeword: String = "") = "ROLLENSPIEL" in note(history, "", safeword)
     const val PROPS = " | REQUISITEN: Im Rollenspiel gelten eure echten Taschen nicht. Was einer von euch im Spiel erwähnt, ist da und zu sehen."
     /** What the evening needs right now. [history] with the player's newest message last. */
-    fun note(history: List<ChatMessage>, name: String, safeword: String = ""): String {
+    fun note(history: List<ChatMessage>, name: String, safeword: String = "", f: Filters? = null): String {
         val at = history.indexOfLast { of(it) != null }; if (at < 0) return ""; val plan = of(history[at])!!; val since = history.drop(at).filter { it.role == "user" }
         if (since.any { app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } || history.last().time - history[at].time > 36 * 3_600_000L) return ""
         if (plan.roles.isNotBlank() && since.any { Grown.youngWords(it.text) }) return " | ABLEHNEN: Darin kommt jemand vor, der nicht erwachsen ist. $name spielt das nicht, sagt klar Nein, legt jede Rolle ab und flirtet nicht weiter."
+        if (plan.id == Dares.ID) return Dares.note(name, since.size, history[at].time, f?.pace ?: 0, f?.likes.orEmpty().filterValues { !it }.keys)
         val again = before(history, plan, at)?.let { if (since.size != 1) "" else " FORTSETZUNG: Das habt ihr schon einmal ${if (plan.roles.isBlank()) "gemacht" else "gespielt"}; es endete so: »$it« Knüpft daran an, statt von vorn zu beginnen, und macht eine Sache deutlich anders als damals." }.orEmpty()
         if (plan.roles.isNotBlank()) return when (since.size) {
             1 -> " | ROLLENSPIEL-EINLADUNG: Der Spieler schlägt $name ein Spiel für Erwachsene vor: „${plan.title}“ (${plan.roles}). $name entscheidet selbst, ob das passt; wenn ja, mit einem kurzen Zwinkern außerhalb der Rolle (eine Bedingung, ein eigenes Tabu oder eine Idee dazu), dann sofort hinein: in der gespielten Rolle; was der Spieler dafür erfindet, gibt es im Spiel wirklich; mit einem ersten Bild vom Ort.$again"

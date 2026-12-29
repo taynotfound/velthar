@@ -70,7 +70,7 @@ private fun DrawScope.table() { val r = Random(7); val board = 74.dp.toPx(); var
 
 /** A blank sheet, and your hand: what you write here they get as a letter. */
 @Composable
-internal fun LetterDesk(to: String, from: String, text: String, write: (String) -> Unit, send: () -> Unit) { val cs = androidx.compose.material3.MaterialTheme.colorScheme; val ink = TextStyle(fontFamily = HandFont, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, color = Color(0xFF2B2A4A)); val shape = remember { Torn(to.hashCode(), 0.2f) }
+internal fun LetterDesk(to: String, from: String, text: String, write: (String) -> Unit, openings: List<String> = emptyList(), send: () -> Unit) { val cs = androidx.compose.material3.MaterialTheme.colorScheme; val ink = TextStyle(fontFamily = HandFont, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp, color = Color(0xFF2B2A4A)); val shape = remember { Torn(to.hashCode(), 0.2f) }
     Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
         Text(tr("Ein Brief an $to", "A letter to $to"), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
         Column(Modifier.fillMaxWidth().shadow(8.dp, shape).clip(shape).drawBehind { paper(to.hashCode(), Color(0xFFF8EED6), Color(0xFFDDC08C)) }.padding(horizontal = 24.dp, vertical = 22.dp)) {
@@ -78,6 +78,8 @@ internal fun LetterDesk(to: String, from: String, text: String, write: (String) 
             androidx.compose.foundation.text.BasicTextField(text, { write(it.take(Finds.MOST)) }, Modifier.fillMaxWidth().heightIn(min = 190.dp).padding(vertical = Gap.s), textStyle = ink, cursorBrush = SolidColor(SEAL),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences), decorationBox = { field -> if (text.isEmpty()) Text(tr("Was du laut nie sagen würdest …", "What you would never say out loud …"), style = ink.copy(color = ink.color.copy(alpha = 0.62f))); field() })
             if (from.isNotBlank()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Wax((from.firstOrNull { it.isLetter() } ?: '✦').uppercase()); Text(from, Modifier.weight(1f), textAlign = TextAlign.End, style = ink.copy(fontSize = 25.sp)) } }
+        // Only for an empty sheet, or one that has nothing but such a sentence on it.
+        if (openings.isNotEmpty() && (text.isBlank() || text in openings)) androidx.compose.material3.TextButton({ write(openings[(openings.indexOf(text) + 1) % openings.size]) }) { Text(if (text.isBlank()) tr("💋 Anfang für einen Liebesbrief", "💋 A first line for a love letter") else tr("💋 Anderer Anfang", "💋 Another first line")) }
         androidx.compose.material3.Button(send, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = text.isNotBlank()) { Text(tr("Versiegeln und geben · 1 Nachricht", "Seal and hand over · 1 message")) }
         if (text.length > Finds.MOST - 200) Text(tr("Noch ${Finds.MOST - text.length} Zeichen", "${Finds.MOST - text.length} characters left"), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     } }

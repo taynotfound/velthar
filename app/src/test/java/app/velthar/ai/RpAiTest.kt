@@ -62,7 +62,7 @@ class RpAiTest {
                 (if (app.velthar.game.Dates.playing(history, profile.filters.safeword)) app.velthar.game.Dates.PROPS else " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                 Claims.hint(user, profile.bag, me.items, me.name)) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
-                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
+                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
@@ -246,6 +246,10 @@ class RpAiTest {
             val raw = ask(Prompts.groupSystem(who, p, null), h.map { if (it.role == "assistant") it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }, ContextWindow.dynamic("", note)); val r = GroupParser.parse(raw, names, names.first(), "Aren")
             out.appendLine("### 🧑 $say\n"); r.lines.forEach { h += ChatMessage("assistant", it.text, speaker = it.speaker); out.appendLine("**${it.speaker}:** ${it.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-fireside.md").writeText("$bad missing notes\n\n$out") }
+
+    /** Truth or dare, only its first, harmless rounds. */
+    @Test fun daring() = go { val c = Chat("mirelle", 75, adult, "daring"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Dares.ID }
+        c.turn(plan.ask, plan.title); c.turn("Wahrheit."); c.turn("Ich dachte: Die verkauft mir gleich etwas, das ich nicht brauche."); c.turn("Was war dein schlechtestes Geschäft?"); c.finish() }
 
     /** Deep bond, romance 2: a consensual scene fades to black with an aftermath; nothing explicit. */
     @Test fun intimateFadeToBlack() = go {

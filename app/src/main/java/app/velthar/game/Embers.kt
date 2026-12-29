@@ -79,6 +79,16 @@ object Embers {
         val never = pick(listOf(tr("Tabu: Spott über etwas gerade Gestandenes.", "Off limits: mocking something just confessed."), tr("Tabu: gedrängt werden; Schweigen heißt Nein.", "Off limits: being pushed; silence means no."), tr("Tabu: danach so tun, als wäre nichts gewesen.", "Off limits: pretending afterwards that nothing happened."), tr("Tabu: von hinten überrascht werden, Schmerz.", "Off limits: being surprised from behind, pain."), tr("Tabu: Publikum, Vergleiche mit anderen.", "Off limits: an audience, comparisons with others.")), c.name.length)
         return "$first $lead $likes $never" }
 
+    private val LOVE = Regex("\\blieb(?:e|en|ste[rn]?)\\b|\\blove|sehn(?:e|sucht)|vermiss|\\bmiss you|\\blong(?:ing)? for|begehr|\\bdesire|\\bwill dich|\\bwant you|heute nacht|tonight|\\bherz|\\bheart|träum|\\bdream", RegexOption.IGNORE_CASE)
+    /** A love letter gets one back, in the same tone; an ordinary letter is answered as always. */
+    fun letter(m: ChatMessage?, p: Profile, who: Character): String { val t = m?.takeIf { it.role == "user" }?.paper?.text ?: return ""
+        if (p.filters.romance < 2 || !Grown.up(p) || who.affection < 40 || Grown.youngWords(t) || !(NEAR.containsMatchIn(t) || LOVE.containsMatchIn(t)) || app.velthar.ai.Prompts.signal(t, p.filters.safeword) >= 2) return ""
+        return " | LIEBESBRIEF: Es ist einer. ${who.name.callName()} merkt es beim zweiten Satz und kann es nicht verbergen. Die Antwort ist ein eigener Brief, jetzt hastig oder umständlich geschrieben und dir zugesteckt: WORTLAUT nur in <doc kind=\"Brief\" title=\"kurz\" by=\"${who.name.callName()}\">höchstens 90 Wörter</doc>, im selben Ton wie seiner und einen kleinen Schritt mutiger: ein Wunsch, eine Einzelheit, die nur euch gehört, und ein Satz, der offen bleibt. " +
+            (if (p.filters.romance >= Filters.EXPLICIT) WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", who.name.callName()) else "Andeuten, nicht ausmalen. ") + wishes(p.filters) }
+    /** First sentences for somebody who sits in front of an empty sheet. */
+    val OPENINGS get() = listOf(tr("Ich schreibe dir das, weil ich es dir nicht ins Gesicht sagen kann, ohne rot zu werden: ", "I'm writing this because I can't say it to your face without blushing: "), tr("Seit gestern Nacht denke ich an genau eine Sache. ", "Since last night I've been thinking about exactly one thing. "),
+        tr("Wenn du das hier liest, bin ich schon auf dem Weg zu dir, und ich habe nicht vor, viel zu reden. ", "By the time you read this I'm on my way to you, and I don't plan to talk much. "), tr("Drei Dinge, die ich mit dir vorhabe, und du darfst jedes davon streichen. Erstens: ", "Three things I have in mind for us, and you may cross out any of them. First: "))
+
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)

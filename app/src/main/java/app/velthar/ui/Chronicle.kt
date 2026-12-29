@@ -104,6 +104,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth().padding(top = 12.dp), details = false)
                     YourWord(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     TheirVows(c, Modifier.fillMaxWidth().padding(top = Gap.l))
+                    LetterBox(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     WhatYouTold(c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { reread(vm, it, go) }
                 }
@@ -137,6 +138,21 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
             }
         }
     }
+}
+
+/** The letters between you, both ways: what is buried far up in the chat lies here on top. */
+@Composable
+private fun LetterBox(vm: AppViewModel, c: Character, modifier: Modifier) {
+    val chat = vm.chatFor(c.id).messages; val all = remember(chat) { app.velthar.game.Finds.letters(chat) }; if (all.isEmpty()) return
+    var open by remember { mutableStateOf<app.velthar.data.Written?>(null) }; open?.let { PaperView(it, { b -> vm.sharing = b }) { open = null }; ShareWhenDone(vm) }
+    val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMM", "MMM d"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
+    Column(modifier) {
+        Text(tr("✉️ Eure Briefe", "✉️ Your letters"), style = MaterialTheme.typography.titleMedium)
+        androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.m)) {
+            items(all.size) { i -> val m = all[i]; val p = m.paper!!; Column(Modifier.width(190.dp)) {
+                PaperCard(p, Modifier.fillMaxWidth(), small = true, onClick = { open = p })
+                Text((if (m.role == "user") tr("von dir", "from you") else tr("von ${shortName(c)}", "from ${shortName(c)}")) + " · " + fmt.format(Date(m.time)), Modifier.padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) } }
+        } }
 }
 
 /** What you gave them your word on: a tap says you kept it, the cross lets it go without a word. */

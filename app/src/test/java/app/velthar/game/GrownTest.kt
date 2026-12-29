@@ -184,4 +184,6 @@ class GrownTest {
         for (t in listOf("*Ich küsse dich.*", "Ein Kuss.", "*I kiss you.*", "She kissed him.", "*Ich ziehe dich an mich.*", "*I hug you.*")) assertTrue(t, Embers.near(t)) }
     @Test fun aNoteCanBeAnswered() { val c = Templates.companion("dagny")!!.toCharacter(); val p = Profile(grownUp = 1, filters = all.copy(romance = 3)); for (r in Embers.REPLIES) assertTrue(r, "LIEBESBRIEF" in Embers.letter(ChatMessage("user", "x", paper = Written("Brief", "", r)), p, c.copy(affection = 80))); fun m(kind: String, by: String) = listOf(ChatMessage("assistant", "x", paper = Written(kind, "", "y", by)))
         assertTrue(Embers.wrote(m("Notiz", "Dagny"), c)); assertTrue(Embers.wrote(m("Brief", ""), c)); assertFalse(Embers.wrote(m("Vertrag", "Dagny"), c)); assertFalse(Embers.wrote(m("Brief", "Vex"), c)); assertFalse(Embers.wrote(m("Brief", "Dagny") + ChatMessage("user", "Hm"), c)); assertFalse(Embers.wrote(emptyList(), c)) }
+    @Test fun theLetterBox() { fun m(k: String?, t: Long) = ChatMessage("assistant", "x", time = t, paper = k?.let { Written(it, "", "y") })
+        assertEquals(listOf(4L, 1L), Finds.letters(listOf(m("Brief", 1), m(null, 2), m("Vertrag", 3), m("Notiz", 4))).map { it.time }) }
 }

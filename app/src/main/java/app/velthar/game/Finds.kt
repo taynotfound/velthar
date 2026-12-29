@@ -63,6 +63,8 @@ object Finds {
     /** Mail that was waiting: after two days away from somebody who likes you, or half a day after you wrote to them. */
     fun postNote(c: Character, hours: Long, last: ChatMessage?): String = if (c.kindOf == Kind_PET || c.affection < 10) "" else (when { last?.paper != null && hours >= 12 -> "Er hat dir zuletzt einen Brief geschrieben; inzwischen hast du ihm geantwortet. "; c.affection >= 25 && hours >= 48 -> "Während er weg war, hast du ihm einen Brief geschrieben. "; else -> return "" }) +
         "Dieser Brief liegt jetzt für ihn da: Sein WORTLAUT steht nur in <doc kind=\"Brief\" title=\"kurz\" by=\"${c.name.callName()}\">höchstens 90 Wörter</doc>, ganz in deiner Hand, mit etwas Bestimmtem aus diesen Tagen und etwas, das du ihm nicht ins Gesicht sagen würdest. Im Text davor nur, wie du ihn ihm gibst. "
+    /** Every letter and note that went between the two, the newest first. */
+    fun letters(chat: List<ChatMessage>) = chat.filter { m -> m.paper?.let { kindOf(it.kind) == Kind.LETTER || kindOf(it.kind) == Kind.NOTE } == true }.asReversed()
     const val MOST = 1500
     /** What is read aloud: first the page, then what is written on the thing. */
     fun aloud(m: ChatMessage) = m.paper?.let { p -> into(m.text, p, listOf(p.title, p.text).filter { it.isNotBlank() }.joinToString(". ") { it.trimEnd('.') } + ".") } ?: m.text

@@ -30,7 +30,7 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     fun pose(dt: Float, want: Act) { if (want != now) { into -= dt * 3.2f; if (into <= 0f) { into = 0f; now = want } } else into = (into + dt * 2.6f).coerceAtMost(1f); if (now == Act.NONE) into = 0f }
     /** What they are made of ([Cast]) and how they stand ([Figures.bones]). */
     val number = Math.floorMod((figure?.body ?: figure?.id ?: id).hashCode() * 31 + 7, 9973); val seed = number % 97 / 9.7f; var bones: FloatArray? = null
-    val parts by lazy { Cast.of(folk, extras, folk.female ?: female ?: (number % 2 == 0), number) }
+    val parts by lazy { Cast.marks(Cast.of(folk, extras, folk.female ?: female ?: (number % 2 == 0), number), figure?.character?.let(app.velthar.game.BodyMod::of).orEmpty(), figure?.character?.let(Marks::kit).orEmpty()) }
     val seated get() = act == Act.SIT && up == null
     /** Got up from there to be close to somebody, and goes back to it afterwards. */
     var up: Offset? = null

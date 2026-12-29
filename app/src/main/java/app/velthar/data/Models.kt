@@ -101,6 +101,10 @@ data class Character(
     val voice: String? = null,                         // natural voice id (NaturalVoice.VOICES; null = automatic)
     val speech: String = "",                           // dialect or accent, by key or "own:…" (game/Dialects.kt)
     val speechHow: Int = 1,                            // 0 a touch, 1 clear, 2 strong
+    val mods: List<String> = emptyList(),              // names of [app.velthar.game.BodyMod]; "-NAME": what the description says and the player took off
+    val gear: Map<String, String> = emptyMap(),        // [app.velthar.game.Gear.Slot] → what is worn there out of the bag; "" = nothing on purpose
+    val ownTaste: Boolean = true,                      // dresses themselves (game/Closet.kt)
+    val dressed: Dressed? = null,
     val shame: Int = 0,                                // how easily they blush: 0 as they are, 1 not at all … 5 very (game/Shame.kt)
     val portraitSource: String? = null,                // preset | generated | upload (own photos are never shared)
     val fromCommunity: String? = null,                 // community id it was downloaded from (doesn't count as own creation)
@@ -608,6 +612,8 @@ data class Profile(
     val veiled: List<String> = emptyList(),   // summaries, facts and moments written down while explicit scenes were on: like ChatMessage.adult
     val jar: List<String> = emptyList(),      // wishes on slips of paper (game/Jar.kt)
     val plays: List<OwnPlay> = emptyList(),   // role plays of the player's own (game/Dates.kt)
+    val regard: Map<String, Int> = emptyMap(),           // other players by handle: how much the player likes them, -100..100 (game/Regard.kt)
+    val regardNames: Map<String, String> = emptyMap(),   // what they are called
     val grownUp: Long = 0,           // game/Grown.kt: 0 = never asked, 1 = 18 or older, else minus the day they said how old they are (or no)
     val age: Int = 0,                // game/Grown.kt: as told that day; 0 = asked before 0.32, when it was only "18 or older?". Never leaves the phone
     val coins: Int = 100,
@@ -738,7 +744,11 @@ data class LifeBook(
 
 /** One outfit in a character's wardrobe: the description and, once painted, its picture. */
 @Serializable
-data class Outfit(val id: String = newId(), val text: String = "", val image: String? = null)
+data class Outfit(val id: String = newId(), val text: String = "", val image: String? = null, /** From the player. */ val gift: Boolean = false)
+
+/** What somebody last put on by themselves, or was put into ([yours]), and since which day; [usual]: what they always wear, [why]: a [app.velthar.game.Closet.Why]. */
+@Serializable
+data class Dressed(val day: Long = 0, val text: String = "", val usual: String = "", val why: String = "", val yours: Boolean = false)
 
 /** A live lesson: [charId] teaches [topic] in their chat, in the mood [tone]. */
 @Serializable

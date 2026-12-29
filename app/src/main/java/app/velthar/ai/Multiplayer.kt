@@ -132,9 +132,9 @@ object Multiplayer {
 
     /** A hero's line can bring a companion along: "Tarek, Kartograf · ⁂ Erishti Rabenhain, Runenmeisterin". Only name and tagline leave the phone. */
     private const val ALONG = " · ⁂ "
-    fun heroLine(hero: String, companion: app.velthar.data.Character?): String { val c = companion?.let { ALONG + it.name.take(40) + it.tagline.take(80).let { t -> if (t.isBlank()) "" else ", $t" } }.orEmpty(); return hero.replace("⁂", "").trim().take(300 - c.length) + c }
+    fun heroLine(hero: String, companion: app.velthar.data.Character?, tail: String = ""): String { val c = companion?.let { ALONG + it.name.take(40) + it.tagline.take(80).let { t -> if (t.isBlank()) "" else ", $t" } }.orEmpty(); return hero.replace("⁂", "").replace("♥", "").trim().take((300 - c.length - tail.length).coerceAtLeast(0)) + c + tail }
     /** The hero alone, and who walks along (name, then what they are), or null. */
-    fun heroOf(line: String): Pair<String, String?> { val at = line.indexOf(ALONG.trimStart().let { if (line.startsWith(it)) it else ALONG }); return if (at < 0) line.trim() to null else line.substring(0, at).trim() to line.substringAfter("⁂").trim().ifBlank { null } }
+    fun heroOf(whole: String): Pair<String, String?> { val line = app.velthar.game.Regard.without(whole); val at = line.indexOf(ALONG.trimStart().let { if (line.startsWith(it)) it else ALONG }); return if (at < 0) line.trim() to null else line.substring(0, at).trim() to line.substringAfter("⁂").trim().ifBlank { null } }
     private fun plays(line: String): String { val (hero, along) = heroOf(line); return listOfNotNull(hero.ifBlank { null }?.let { "plays: $it" }, along?.let { "brings a companion whom you, the narrator, speak and act for: $it" }).joinToString("; ").let { if (it.isEmpty()) "" else " ($it)" } }
 
     /** Who of the narrator's people is there to stay in touch with: one line each, "Name: who they are". */
@@ -222,7 +222,7 @@ object Multiplayer {
     fun narratorSystem(room: Room, english: Boolean, earlier: String = ""): String =
         "You are the narrator and game master of a shared fantasy adventure in the world of Velthar, played together by several real people: " +
             room.members.joinToString { m -> m.name + plays(room.heroes[m.handle].orEmpty()) } +
-            ".\nTitle: ${room.title}\n" + (if (room.premise.isNotBlank()) "Premise: ${room.premise}\n" else "") +
+            ".\n" + app.velthar.game.Regard.told(room.heroes, room.members.associate { it.handle to it.name }) + "Title: ${room.title}\n" + (if (room.premise.isNotBlank()) "Premise: ${room.premise}\n" else "") +
             (if (earlier.isNotBlank()) "What happened long before (stay true to it, don't retell it):\n$earlier\n" else "") +
             "Real people of unknown age read along: no erotic or sexual content, whatever a player writes; steer the story elsewhere. Each player message starts with the player's name. React to what the players just did, describe the scene vividly and give every " +
             "player something to respond to, by name. Never decide what a player does, says or feels. A companion somebody brought is alive: give them a short line or a deed of their own now and then, never the solution. Keep it to 2–4 short paragraphs and end " +

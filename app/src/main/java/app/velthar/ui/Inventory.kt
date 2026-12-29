@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 
 /** Keyword → emoji, German and English. First match wins, so specific words come first. */
 private val ITEM_ICONS = listOf(
-    listOf("helm", "helmet") to "🪖", listOf("kochtopf", "cooking pot", "kessel", "cauldron") to "🍲", listOf("riemen", "strap", "gürtel", "belt") to "🎗️", listOf("schuh", "shoe", "stiefel", "boots") to "🥾",
+    listOf("handschuh", "glove", "gauntlet", "mitten") to "🧤", listOf("helm", "helmet") to "🪖", listOf("kochtopf", "cooking pot", "kessel", "cauldron") to "🍲", listOf("riemen", "strap", "gürtel", "belt") to "🎗️", listOf("schuh", "shoe", "stiefel", "boots") to "🥾",
     listOf("tafel", "tablet") to "📝", listOf("gambeson", "rüstung", "armour", "armor") to "🦺", listOf("beil", "hatchet") to "🪓", listOf("seife", "soap") to "🧼", listOf("nadel", "needle", "garn", "thread") to "🧵",
     listOf("ring") to "💍", listOf("knopf", "knöpf", "button") to "🔘", listOf("löffel", "spoon") to "🥄",
     listOf("käfer", "beetle", "insekt") to "🐞", listOf("karte", "map") to "🗺️", listOf("kompass", "compass") to "🧭",
@@ -275,7 +275,7 @@ fun InventoryGrid(c: Character, modifier: Modifier = Modifier) =
     InventoryGrid(bagTitle(shortName(c)), c.items, modifier, notes = c.itemNotes, icon = { CharacterAvatar(c, 40.dp) })
 
 /** One bag in a sheet: who it belongs to and what is in it. */
-data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null, val notes: Map<String, String> = emptyMap(), val use: ItemUse? = null)
+data class BagPage(val tab: String, val title: String, val items: List<String>, val character: Character? = null, val notes: Map<String, String> = emptyMap(), val use: ItemUse? = null, /** Above the things: what of them is worn. */ val top: (@Composable () -> Unit)? = null)
 
 /** Into the bag while you write; what you take out lands in the line. */
 @Composable
@@ -295,8 +295,8 @@ fun InventorySheet(pages: List<BagPage>, onDismiss: () -> Unit) {
             // Only the items scroll; the switch between the bags stays in reach.
             androidx.compose.animation.AnimatedContent(p, Modifier.weight(1f, fill = false), label = "bag") { page ->
                 val scrolling = Modifier.verticalScroll(rememberScrollState())
-                CompositionLocalProvider(LocalItemUse provides page.use) { if (page.character != null) InventoryGrid(page.title, page.items, scrolling, notes = page.notes, icon = { CharacterAvatar(page.character, 40.dp) })
-                else InventoryGrid(page.title, page.items, scrolling, notes = page.notes) }
+                CompositionLocalProvider(LocalItemUse provides page.use) { Column(scrolling, verticalArrangement = Arrangement.spacedBy(16.dp)) { page.top?.invoke(); if (page.character != null) InventoryGrid(page.title, page.items, notes = page.notes, icon = { CharacterAvatar(page.character, 40.dp) })
+                else InventoryGrid(page.title, page.items, notes = page.notes) } }
             }
         }
     }

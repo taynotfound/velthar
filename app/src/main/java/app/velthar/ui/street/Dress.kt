@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import app.velthar.data.Character
 import app.velthar.data.template
 import app.velthar.data.appearanceSource
+import app.velthar.data.items
 
 /** What the words about a character say of their looks; null where they say nothing. */
 internal class Dress(val cloth: Color?, val hair: Color?, val skin: Color?, val hat: Float?, val beard: Boolean = false, val marks: Set<Extra> = emptySet(), val size: Float = 1f)
@@ -26,7 +27,7 @@ internal fun dressWords(c: Character) = listOf(c.look.ifBlank { c.template?.look
 internal fun aboutWords(c: Character) = c.categories.filterKeys { it != "Aussehen" }.values.joinToString(" | ")
 /** What the sheet says; what it leaves open comes from the words the portrait was painted from. */
 /** What they have put on since they were painted: an outfit of the player's, or one they changed into in a scene. */
-internal fun wornOf(c: Character) = c.outfit.trim().takeIf { it != c.template?.outfit?.trim() }.orEmpty()
+internal fun wornOf(c: Character) = (listOf(c.outfit.trim().takeIf { it != c.template?.outfit?.trim() }.orEmpty()) + app.velthar.game.Gear.on(c, if (c.isPlayer) c.gear.values.toList() else c.items).filterKeys { it == app.velthar.game.Gear.Slot.HEAD || it == app.velthar.game.Gear.Slot.BODY }.values).filter { it.isNotBlank() }.joinToString(", ")
 private val BARE = Regex("(ohne|kein\\w*|without( a)?|no) (hut|helm|kapuze|hat|helmet|hood)\\w*", RegexOption.IGNORE_CASE)
 internal fun dressOf(c: Character): Dress { val d = dressOf(c.appearanceSource); val p = dressOf(c.look.ifBlank { c.template?.look.orEmpty() }); val on = wornOf(c); val w = dressOf(on.replace(BARE, " "))
     // A new outfit brings its own headwear or none is said; hair stays hair.

@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -407,6 +408,8 @@ fun TownScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?, goHo
                     p.handle in friends.outgoing -> Text(tr("✉️ Freundschaftsanfrage gesendet", "✉️ Friend request sent"), color = cs.onSurfaceVariant)
                     else -> TextButton({ run { Multiplayer.befriend(p.handle); friends = Multiplayer.friends() } }, enabled = !busy) { Text(tr("🤝 Als Freund hinzufügen", "🤝 Add friend")) }
                 }
+                Liking(p.name, app.velthar.game.Regard.of(vm.profile, p.handle)) { vm.setRegard(p.handle, p.name, it) }
+                Text(tr("Nur für dich und deine Begleiter.", "Only for you and your companions."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 if (mine.isNotEmpty()) Text(tr("In ein Abenteuer einladen:", "Invite to an adventure:"), style = MaterialTheme.typography.labelLarge)
                 mine.take(4).forEach { r -> TextButton({ run { Multiplayer.invite(r.id, p.handle) } }, enabled = !busy) { Text("⚔️ " + r.title, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
                 TextButton({ dialog = "adventure" }) { Text(tr("➕ Neues Abenteuer mit ${p.name}", "➕ New adventure with ${p.name}")) }
@@ -512,7 +515,7 @@ private fun PlayersTab(lobby: Multiplayer.Lobby?, friends: Multiplayer.Friends, 
 @Composable
 private fun PlayerCard(p: Multiplayer.Player, myTags: Set<String>, onClick: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
-    val shared = Multiplayer.shared(myTags, p.tags)
+    val shared = Multiplayer.shared(myTags, p.tags); val liked = LocalRegard.current[p.handle] ?: 0
     Card(onClick = onClick, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(contentAlignment = Alignment.BottomEnd) {
@@ -525,6 +528,7 @@ private fun PlayerCard(p: Multiplayer.Player, myTags: Set<String>, onClick: () -
                 Text("@" + p.handle + (if (p.online) " · " + Town.place(p.at).label else "") + if (p.bio.isNotBlank()) " · " + p.bio else "", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (shared.isNotEmpty()) Text("✨ " + shared.take(3).joinToString { app.velthar.data.label(it) }, style = MaterialTheme.typography.labelMedium, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (liked != 0) Text(app.velthar.game.Regard.face(liked), Modifier.padding(horizontal = Gap.xs), style = MaterialTheme.typography.titleMedium)
             if (p.lfg) StatPill(tr("🎲 sucht Gruppe", "🎲 LFG"))
             actions()
         }
@@ -639,14 +643,18 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         val friends = vm.profile.characters.filter { !it.isPlayer && !it.dead && it.canDm }
         var along by remember { mutableStateOf(r.heroes[me]?.let { Multiplayer.heroOf(it).second }?.let { l -> friends.firstOrNull { l == it.name || l.startsWith(it.name + ",") } }?.id) }
         var err by remember { mutableStateOf<String?>(null) }
+        var feels by remember { mutableStateOf(r.members.filter { it.handle != me }.associate { it.handle to app.velthar.game.Regard.of(vm.profile, it.handle) }) }
+        var show by remember { mutableStateOf(app.velthar.game.Regard.shown(r.heroes[me].orEmpty()).isNotEmpty()) }
         AlertDialog({ heroing = false }, title = { Text(tr("Wen spielst du?", "Who do you play?")) },
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Der Erzähler kennt dann deine Figur.", "The narrator will know your character."), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(hero, { hero = it.take(300) }, minLines = 2, label = { Text(tr("Name, Art, Besonderheit", "Name, kind, what stands out")) })
                 if (friends.isNotEmpty()) TakeAlong(friends, along) { along = it }
+                HeroFeelings(r, me, feels, show, { show = it }) { h, v -> feels = feels + (h to v) }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             } },
-            confirmButton = { TextButton({ scope.launch { try { room = Multiplayer.hero(id, Multiplayer.heroLine(hero, friends.firstOrNull { it.id == along })); heroing = false } catch (e: Exception) { err = e.message } } }) { Text(tr("Speichern", "Save")) } },
+            confirmButton = { TextButton({ scope.launch { try { feels.forEach { (h, v) -> if (v != app.velthar.game.Regard.of(vm.profile, h)) vm.setRegard(h, r.nameOf(h), v) }
+                room = Multiplayer.hero(id, Multiplayer.heroLine(hero, friends.firstOrNull { it.id == along }, if (show) app.velthar.game.Regard.tail(vm.profile, feels.keys.toList()) else "")); heroing = false } catch (e: Exception) { err = e.message } } }) { Text(tr("Speichern", "Save")) } },
             dismissButton = { TextButton({ heroing = false }) { Text(tr("Abbrechen", "Cancel")) } })
     }
     if (asking) AlertDialog({ asking = false; met = null }, title = { Text(tr("Wen ihr getroffen habt", "Who you met")) },
@@ -726,7 +734,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     fun mine() = msgs.filter { it.role == "player" && it.from == me }.map { app.velthar.data.ChatMessage("user", it.text) }
     var casting by remember { mutableStateOf(false) }
     fun send(plain: String) {
-        val magic = if (r?.adventure == true && check == null) app.velthar.game.Spells.castIn(plain, vm.profile)?.let { app.velthar.game.Spells.check(it, mine()) } else null; val roll = thrown ?: (check ?: magic)?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
+        val magic = if (r?.adventure == true && check == null) app.velthar.game.Spells.castIn(plain, vm.profile)?.let { app.velthar.game.Spells.check(it, mine()) } else null; val roll = thrown ?: (check ?: magic)?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills, on = vm.worn) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
         input = ""; thrown = roll
         scope.launch {
             try {
@@ -880,6 +888,25 @@ internal fun TakeAlong(friends: List<app.velthar.data.Character>, along: String?
         friends.take(12).forEach { c -> FilterChip(along == c.id, { onPick(c.id) }, { Text(shortName(c)) }, leadingIcon = { CharacterAvatar(c, 22.dp) }) } }
     Text(tr("Der Erzähler spricht für die Figur. Die anderen sehen nur Name und Kurzbeschreibung, nichts aus euren Chats.", "The narrator speaks for them. The others only see the name and short description, nothing from your chats."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** What you think of the other players, by handle (game/Regard.kt). */
+internal val LocalRegard = androidx.compose.runtime.compositionLocalOf<Map<String, Int>> { emptyMap() }
+private fun Modifier.labelled(what: String) = this.then(Modifier.semantics { this[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription] = listOf(what) })
+/** How much you like somebody, from arch enemy to through thick and thin; the middle is neutral. */
+@Composable
+internal fun Liking(name: String, value: Int, onChange: (Int) -> Unit) { var v by remember(value) { mutableFloatStateOf(value.toFloat()) }; val now = Math.round(v / 10f) * 10; val cs = MaterialTheme.colorScheme; val tint = if (now < 0) cs.error else cs.primary
+    Column(Modifier.fillMaxWidth()) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Gap.s)) { Text(app.velthar.game.Regard.face(now), style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f)) { Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(app.velthar.game.Regard.word(now), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+            Text((if (now > 0) "+" else "") + now, style = MaterialTheme.typography.titleMedium, color = if (now == 0) cs.onSurfaceVariant else tint) }
+        androidx.compose.material3.Slider(v, { v = it }, valueRange = -100f..100f, steps = 19, onValueChangeFinished = { onChange(Math.round(v / 10f) * 10) }, colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = tint, activeTrackColor = tint, activeTickColor = androidx.compose.ui.graphics.Color.Transparent, inactiveTickColor = androidx.compose.ui.graphics.Color.Transparent),
+            modifier = Modifier.labelled(tr("Wie sehr magst du $name?", "How much do you like $name?"))) } }
+/** In a shared adventure: how your hero stands with the others, and whether they get to see it. */
+@Composable
+internal fun HeroFeelings(r: Multiplayer.Room, me: String, feels: Map<String, Int>, show: Boolean, onShow: (Boolean) -> Unit, onFeel: (String, Int) -> Unit) { val others = r.members.filter { it.handle != me }; if (others.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(Gap.xs)) { Text(tr("Wie stehst du zu den anderen?", "How do you feel about the others?"), style = MaterialTheme.typography.titleSmall)
+        others.forEach { m -> Liking(m.name, feels[m.handle] ?: 0) { onFeel(m.handle, it) }
+            app.velthar.game.Regard.shown(r.heroes[m.handle].orEmpty())[me]?.let { Text(app.velthar.game.Regard.face(it) + " " + tr("So steht ${m.name} zu dir: ", "How ${m.name} feels about you: ") + app.velthar.game.Regard.word(it) + (if (it > 0) " (+$it)" else " ($it)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(tr("Im Abenteuer zeigen: Der Erzähler spielt damit, und die anderen sehen es.", "Show it in the adventure: the narrator plays with it, and the others see it."), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); Switch(show, onShow) } } }
 
 /** Under a fresh page: a light bulb, and what it came up with. A tap puts the move into the line, to send or to change. */
 @Composable

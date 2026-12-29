@@ -176,6 +176,9 @@ fun BagScreen(vm: AppViewModel, back: () -> Unit) {
             if (editing) {
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(tr("Ein Gegenstand pro Zeile", "One item per line")) }, minLines = 6)
             } else {
+                vm.playerCharacter?.let { me -> Mirror(vm, me, Modifier.fillMaxWidth().height(300.dp)); GearSlots(me, p.bag, Modifier.padding(vertical = 12.dp)) { vm.wear(me.id, it) }
+                    Text(tr("Was du trägst, sieht man in 3D und im Abenteuer. Passt es zur Probe, bringt es einen Punkt: Stiefel beim Schleichen, ein Schwert im Kampf.", "What you wear shows in 3D and in adventures. If it fits the roll, it's worth a point: boots when sneaking, a sword in a fight."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } ?: Text(tr("Mit einer eigenen Spielfigur kannst du die Sachen auch anlegen.", "With a character of your own you can put things on, too."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 InventoryGrid(p.name, p.bag, Modifier.padding(top = 8.dp))
             }
             Spacer(Modifier.height(24.dp))

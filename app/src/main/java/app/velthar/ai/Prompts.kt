@@ -149,6 +149,8 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         if (traits.isNotEmpty()) appendLine("- Wesenszüge: " + traits.joinToString("; "))
         temperament(c.traits).forEach { appendLine("- $it") }
         if (c.outfit.isNotBlank()) appendLine("- Aktuelles Outfit: ${c.outfit}")
+        app.velthar.game.BodyMod.line(c).takeIf { it.isNotEmpty() }?.let { appendLine("- $it") }
+        app.velthar.game.Gear.line(c, if (c.isPlayer) c.gear.values.toList() else c.items).takeIf { it.isNotEmpty() && c.gear.isNotEmpty() }?.let { appendLine("- Angelegt (sichtbar): $it") }
         if (!c.isPlayer) appendLine("- Inventar (trägt bei sich): " + itemsWithNotes(c.items, c.itemNotes))
         if (c.milestones.isNotEmpty()) appendLine("- Gemeinsame Meilensteine mit dem Spieler: " + c.milestones.joinToString(" → "))
         if (dynamic) appendLine("- Zuneigung zum Spieler: ${c.affection} (-100..100)")

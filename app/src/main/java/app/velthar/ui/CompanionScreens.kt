@@ -102,6 +102,8 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                     Text(tr("Was sie mag, wenn es nah wird, wie schnell es gehen darf und was tabu ist.", "What they like when it gets close, how fast it may go, and what is off limits.") + Templates.close(c.fromTemplate).let { if (it.isBlank() || c.categories[CLOSE_KEY].orEmpty().isNotBlank()) "" else tr("\nBisher: ", "\nSo far: ") + it }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CloseDraft(c) { c = c.copy(categories = c.categories + (CLOSE_KEY to it)) } }
                 OutlinedTextField(c.outfit, { c = c.copy(outfit = it) }, Modifier.fillMaxWidth(), label = { Text("Outfit") })
+                if (c.kindOf == Kind.HUMAN) ModPicker(c, vm.profile) { c = it }
+                if (!player && c.kindOf == Kind.HUMAN) OwnTaste(c.ownTaste) { on -> c = c.copy(ownTaste = on) }
             }
             ExpandableSection(tr("Stimme", "Voice"), tr("Wie sie klingt, Dialogproben, Interview", "How they sound, sample dialogue, interview")) {
                 if (!player) CharacterVoicePicker(vm, c) { v -> c = c.copy(voice = v) }
@@ -445,7 +447,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
         onListen = if (vm.profile.lesson?.charId == c.id) null else ({ vm.listen(vm.linesOf(chat.messages, m) { c }) }),
         pinned = vm.momentOf(c, m) in c.moments, onPin = { vm.toggleMoment(c.id, m) }) } }
     if (showBag) InventorySheet(listOf(
-        BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes, ItemUse(tr("Fragen", "Ask")) { x -> showBag = false; input = (input.trimEnd() + " " + tr("Was hat es mit „$x“ auf sich?", "What's the story behind “$x”?")).trimStart() }),
+        BagPage(shortName(c), bagTitle(shortName(c)), c.items, c, c.itemNotes, top = if (c.kindOf != Kind.HUMAN) null else ({ GearSlots(c, c.items) { vm.wear(c.id, it) } }), use = ItemUse(tr("Fragen", "Ask")) { x -> showBag = false; input = (input.trimEnd() + " " + tr("Was hat es mit „$x“ auf sich?", "What's the story behind “$x”?")).trimStart() }),
         BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes, use = ItemUse(tr("Zeigen", "Show")) { x -> showBag = false; input = (input.trimEnd() + " " + tr("*Ich zeige dir: $x.* ", "*I show you: $x.* ")).trimStart() }),
     )) { showBag = false }
 }

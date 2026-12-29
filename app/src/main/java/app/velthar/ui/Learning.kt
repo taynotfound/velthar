@@ -173,6 +173,7 @@ fun WardrobeSheet(vm: AppViewModel, charId: String) {
             Text(tr("Trägt gerade: ", "Wearing now: ") + c.outfit, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (c.wardrobe.none { it.text.equals(c.outfit.trim(), true) }) TextButton({ vm.addOutfit(charId, c.outfit) }) { Text(tr("Einlagern", "Store")) }
         }
+        if (!c.isPlayer && c.kindOf == app.velthar.data.Kind.HUMAN) { app.velthar.game.Closet.line(c)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = cs.primary) }; OwnTaste(c.ownTaste) { vm.setOwnTaste(charId, it) } }
         var trying by remember { mutableStateOf(false) }
         if (c.kindOf != app.velthar.data.Kind.PET) Button({ trying = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Icons.Default.Checkroom, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Zusammenstellen und anprobieren", "Put together and try on")) }
         if (trying) FittingDialog(vm, c) { trying = false }
@@ -191,7 +192,7 @@ fun WardrobeSheet(vm: AppViewModel, charId: String) {
                             Image(it, tr("Bild des Outfits", "Picture of the outfit"), Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).clickable { big = o }, contentScale = ContentScale.Crop)
                             Spacer(Modifier.width(Gap.m))
                         }
-                        Text(o.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Column(Modifier.weight(1f)) { Text(o.text, style = MaterialTheme.typography.bodyMedium); if (!c.isPlayer && c.kindOf == app.velthar.data.Kind.HUMAN) app.velthar.game.Closet.taste(c, o.text).let { t -> Text(shown(t.emoji) + " " + t.title, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant) } }
                         IconButton({ vm.removeOutfit(charId, o.id) }) { Icon(Icons.Default.Delete, tr("Aus dem Schrank nehmen", "Take out of the wardrobe")) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Gap.s)) {

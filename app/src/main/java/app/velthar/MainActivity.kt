@@ -214,7 +214,7 @@ fun AppNav(vm: AppViewModel) {
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) { pad ->
         // Item pictures: painted ones from the save, and painting when an image engine is ready.
-        androidx.compose.runtime.CompositionLocalProvider(app.velthar.ui.street.LocalStroked provides vm::strokedPet, app.velthar.ui.LocalItemArt provides app.velthar.ui.ItemArt(vm.profile.itemImages, if (vm.canPaint) vm::paintItem else null)) {
+        androidx.compose.runtime.CompositionLocalProvider(app.velthar.ui.LocalWorn provides vm.worn, app.velthar.ui.LocalRegard provides vm.profile.regard, app.velthar.ui.street.LocalStroked provides vm::strokedPet, app.velthar.ui.LocalItemArt provides app.velthar.ui.ItemArt(vm.profile.itemImages, if (vm.canPaint) vm::paintItem else null)) {
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
             // Expressive motion: springy slide + fade between screens.
             AnimatedContent(

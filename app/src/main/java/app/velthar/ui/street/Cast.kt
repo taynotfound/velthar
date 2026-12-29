@@ -9,13 +9,16 @@ import androidx.compose.ui.graphics.lerp
  */
 internal object Cast {
     /** The meshes of one person: numbers of [Figures] parts, then [WORN]. */
-    private val EARS = Figures.COUNT; val MOUTH = EARS + Extra.entries.size; val BODICE = MOUTH + 1; val SKIRT = MOUTH + 2; val ANIMAL = MOUTH + 3; val COUNT = ANIMAL + Animals.Kind.entries.size
+    private val EARS = Figures.COUNT; val MOUTH = EARS + Extra.entries.size; val BODICE = MOUTH + 1; val SKIRT = MOUTH + 2; val ANIMAL = MOUTH + 3; val MARK = ANIMAL + Animals.Kind.entries.size; val COUNT = MARK + Marks.COUNT
     private val cache = HashMap<String, IntArray>()
-    fun mesh(i: Int): FloatArray = if (i >= ANIMAL) Animals.mesh(Animals.Kind.entries[i - ANIMAL]) else if (i == MOUTH) Figures.mouth else if (i == BODICE) Figures.mesh(Figures.part("mage:body")) else if (i == SKIRT) Gown.mesh else if (i >= EARS) worn(Extra.entries[i - EARS]) else Figures.mesh(i)
+    fun mesh(i: Int): FloatArray = if (i >= MARK) Marks.mesh(i - MARK) else if (i >= ANIMAL) Animals.mesh(Animals.Kind.entries[i - ANIMAL]) else if (i == MOUTH) Figures.mouth else if (i == BODICE) Figures.mesh(Figures.part("mage:body")) else if (i == SKIRT) Gown.mesh else if (i >= EARS) worn(Extra.entries[i - EARS]) else Figures.mesh(i)
     /** Null for a mesh whose corners are already in order. */
-    fun index(i: Int): ShortArray? = if (i < Figures.COUNT) Figures.index(i) else if (i == BODICE) Gown.bodice else if (i >= ANIMAL) Animals.index(Animals.Kind.entries[i - ANIMAL]) else null
+    fun index(i: Int): ShortArray? = if (i < Figures.COUNT) Figures.index(i) else if (i == BODICE) Gown.bodice else if (i in ANIMAL until MARK) Animals.index(Animals.Kind.entries[i - ANIMAL]) else null
 
     fun of(folk: Folk, extras: List<Extra>, female: Boolean, h: Int): IntArray = synchronized(cache) { cache.getOrPut("$folk $extras $female ${h % 60}") { parts(folk, extras, female, h).toIntArray() } }
+    /** What [mods] add to a body of these [parts]. */
+    fun marks(parts: IntArray, mods: Set<app.velthar.game.BodyMod>, kit: Set<Marks.Kit> = emptySet()): IntArray { if (mods.isEmpty() && kit.isEmpty()) return parts; val names = parts.filter { it < Figures.COUNT }.map { Figures.names[it] }
+        return parts + Marks.of(mods, kit, if (BODICE in parts) "gown" else names.firstOrNull { it.endsWith(":body") }?.substringBefore(':').orEmpty(), names.any { it.endsWith(":head") }).map { it + MARK } }
     private fun parts(folk: Folk, extras: List<Extra>, female: Boolean, h: Int): List<Int> {
         val body: String; var cape: String? = null; val more = ArrayList<String>(); var hat: String? = null; var beard: String? = null
         when (folk) {

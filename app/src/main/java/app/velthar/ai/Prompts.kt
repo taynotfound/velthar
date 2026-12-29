@@ -377,7 +377,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     /** 0 nothing · 1 green · 2 yellow · 3 red (the player's own safeword counts as red anywhere in the message). */
     fun signal(text: String, safeword: String = ""): Int = when {
         safeword.isNotBlank() && ownWord(safeword).containsMatchIn(text) -> 3
-        RED.matches(text) -> 3
+        RED.matches(text) || text.trimEnd().endsWith("🔴") -> 3   // a word agreed on in the talk is marked like that (game/Agreed.kt)
         YELLOW.matches(text) -> 2
         GREEN.matches(text) -> 1
         else -> 0
@@ -389,9 +389,9 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
      * What the model gets to read. It can't know that "pineapple" is no fruit but a stop, and once chatted on about fruit:
      * so the player's own safeword goes out as a plain red stop. The chat on the phone keeps the player's words.
      */
-    fun plainStops(sent: List<ChatMessage>, safeword: String): List<ChatMessage> = if (safeword.isBlank()) sent else sent.map {
+    fun plainStops(sent: List<ChatMessage>, safeword: String): List<ChatMessage> = (if (sent.none { it.role == "user" && it.text.trimEnd().endsWith("🔴") }) sent else sent.map { if (it.role == "user" && it.text.length > 4 && it.text.trimEnd().endsWith("🔴")) it.copy(text = "🔴 STOPP") else it }).let { l -> if (safeword.isBlank()) l else l.map {
         if (it.role == "user" && ownWord(safeword).containsMatchIn(it.text)) it.copy(text = ownWord(safeword).replace(it.text, "🔴 STOPP")) else it
-    }
+    } }
 
     /**
      * The traffic light: stronger than any character trait or scene. Sent with the turn the player used it in, so

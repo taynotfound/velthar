@@ -50,4 +50,17 @@ class SafetyTest {
         assertEquals("an Deck", OutputParser.parse("<thoughts>x</thoughts>*geht hoch* Komm. <where>an Deck</where>").where)
         assertFalse(OutputParser.parse("<thoughts>x</thoughts>Komm. <where>an Deck</where>").text.contains("where"))
     }
+
+    /** "Sage ich Rotwein, hören wir auf": a word agreed on in the talk or at the start of a tale holds like the one from the settings. */
+    @Test fun aWordAgreedOnStops() { val g = app.velthar.game.Agreed; 
+        fun u(t: String) = ChatMessage("user", t)
+        fun a(t: String) = ChatMessage("assistant", t)
+        for (tale in app.velthar.data.Templates.STORIES.filter { it.id == "verhoer" }) assertEquals("rotwein", g.word(emptyList(), tale.hook)?.lowercase()); assertEquals("claret", g.word(emptyList(), "“Three rules. If I say claret, we stop."))
+        for ((t, w) in listOf("Unser Safeword ist Mango." to "Mango", "Safeword: Ananas" to "Ananas", "Wenn du »Mango« sagst, höre ich sofort auf." to "Mango", "Our safeword is by the way pineapple" to "pineapple", "Say Mango and I stop." to "Mango")) { assertEquals(t, w, g.word(listOf(u(t)))); assertEquals(t, w, g.word(listOf(a(t), u("Gut."))))
+        }
+        for (t in listOf("Ein Safeword ist wichtig.", "Was ist dein Safeword?", "Sag mir, was du willst, dann hören wir weiter.", "Das Codewort ist Mitternacht.", "Ich sage dir etwas.")) assertEquals(t, null, g.word(listOf(u(t))))
+        val m = listOf(u("Unser Safeword ist Mango."), a("Gemerkt."))
+        for (t in listOf("Mango", "mango!", "*Ich zucke zusammen.* Mango.", "Warte, Mango, Juna")) assertTrue(t, g.called(t, m)); for (t in listOf("Magst du Mango?", "Mango, okay?", "Ich habe heute eine Mango gegessen und sie war süß.", "Unser Safeword ist Mango.", "Mango gemerkt", "Hallo")) assertEquals(t, false, g.called(t, m))
+        assertEquals(false, g.called("Stopp, das kitzelt", emptyList())); assertTrue(g.called("Stopp, bitte.", emptyList(), close = true)); assertEquals(false, g.called("Bitte nicht aufhören. Stopp nicht.", emptyList(), close = true))
+        val said = g.marked("Mango!"); assertEquals(3, Prompts.signal(said)); assertEquals(false, g.called(said, m)); assertEquals("🔴 STOPP", Prompts.plainStops(listOf(u(said)), "").single().text); assertEquals("🔴", Prompts.plainStops(listOf(u("🔴")), "").single().text) }
 }

@@ -247,6 +247,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit, switchTab: (Tab) -> Unit)
         }
 
         // ---- below the town: the one you picked, building and "Today", everyone who lives here
+        if (street) Quietly(vm, "street", tr("Links schieben zum Gehen, rechts wischen zum Umsehen. Tipp jemanden an, um zu reden.", "Push on the left to walk, swipe on the right to look around. Tap somebody to talk."), sheet, done = vm.profile.chats.any { it.messages.size > 40 }, wait = 6_000, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 132.dp, start = Gap.page, end = Gap.page))
         if (!street) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = 0.9f)))).padding(top = Gap.xxl, bottom = Gap.s),
             verticalArrangement = Arrangement.spacedBy(Gap.s)) {
             if (sel >= 0) Picked(town.spots[sel], onVisit = { go(Screen.Inside(mapId, town.siteOf(sel))) }, onTalk = { go(Screen.Chat(town.residents[sel].id)) })

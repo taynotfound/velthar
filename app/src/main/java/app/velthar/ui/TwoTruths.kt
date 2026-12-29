@@ -44,7 +44,7 @@ private fun WithWhom(vm: AppViewModel, with: List<String>, back: () -> Unit) { v
     var who by rememberSaveable { mutableStateOf((with.filter { id -> folk.any { it.id == id } }.ifEmpty { folk.map { it.id } }).take(1)) }
     Scaffolded(tr("Zwei Wahrheiten, eine Lüge", "Two truths and a lie"), back, bottom = { Button({ who.firstOrNull()?.let { vm.startTruths(it) } }, Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gap.page, vertical = Gap.s).heightIn(min = 56.dp), enabled = who.isNotEmpty()) { Text(tr("Fangen wir an", "Let's begin")) } }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
-            Text(tr("Ihr erzählt euch abwechselnd drei Dinge über euch. Zwei stimmen, eines ist erfunden. Wer findet die Lüge des anderen?", "You take turns telling three things about yourselves. Two are true, one is made up. Who finds the other's lie?"), style = type.bodyLarge)
+            HowtoCard(vm, app.velthar.game.Rounds.TRUTHS)
             Text(tr("Zwei Runden. Was stimmt, merkt ihr euch: Es kann später im Gespräch wieder auftauchen.", "Two rounds. What is true will be remembered and may come up again when you talk."), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("Mit wem?", "With whom?"), style = type.titleMedium); PickFolk(folk, who, 2) { now -> who = now.takeLast(1) }; Spacer(Modifier.height(Gap.m)) } } }
 

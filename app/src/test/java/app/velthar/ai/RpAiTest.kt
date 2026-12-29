@@ -27,6 +27,19 @@ class RpAiTest {
 
     init { VeltharApi.deviceId = "rp-ai-test-device-0001"; VeltharApi.testKey = System.getenv("VELTHAR_TEST_KEY") }  // server wants 16–64 chars
 
+    /** The same table in an English game: not one German sentence, asked or answered. */
+    @Test fun whoIsItInEnglish() = runBlocking<Unit> {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val was = app.velthar.data.Lang.en; app.velthar.data.Lang.en = true
+        val report = StringBuilder(); fun check(n: String, ok: Boolean, d: String = "") { report.appendLine((if (ok) "✅ " else "❌ ") + n + (if (ok) "" else ": $d")) }
+        try { val gu = app.velthar.game.Guess; val all = Templates.COMPANIONS.map { it.toCharacter() }.distinctBy { it.name }; val board = all.filter { it.fromTemplate != "ysolde" }.take(8); val secret = board[2]
+            for (c in listOf(all.first { it.fromTemplate == "ysolde" }, all.first { it.fromTemplate == "brann" })) { var g = GuessGame(mine = true, board = board.map { it.id }, secret = secret.id); report.appendLine("# ${c.name}\n")
+                for (i in 0..2) { val open = board.filter { it.id !in g.missed }; val table = open.map { p -> p.name + ": " + p.tagline + " " + p.categories["Aussehen"].orEmpty().take(160) }
+                    val raw = ask(gu.asking(Prompts.compactSheet(c, Profile(name = "Tay")), table, "", Prompts.LANG, g) + Tongue.last, listOf(ChatMessage("user", if (i == 0) "I have somebody in mind. Ask me!" else "Go on!")), null); report.appendLine("`${raw.replace('\n', ' ')}`\n"); check("English question", !Tongue.german(raw), raw)
+                    val m = gu.move(raw, open.associate { it.id to it.name }, true) ?: continue; g = if (m.id != null) gu.tips(g, m.id, m.line) else gu.reply(gu.asks(g, m.ask!!, m.line), GuessTurn.YES); if (g.over) break }
+                for (q in listOf("Is it a woman?", "Can the person do magic?")) { val raw = ask(gu.system(Prompts.compactSheet(c, Profile(name = "Tay")), gu.nameless(Prompts.compactSheet(secret, Profile()), secret.name), Prompts.genderOf(secret), "", Prompts.LANG, emptyList()) + Tongue.last, listOf(ChatMessage("user", q)), null)
+                    report.appendLine("$q `${raw.replace('\n', ' ')}`\n"); check("English answer", !Tongue.german(raw), raw); check("readable", gu.read(raw, q, emptyList()) != null) } } } finally { app.velthar.data.Lang.en = was }
+        File(out, "rp-whoenglish.md").writeText(report.toString()) }
+
     private suspend fun ask(system: String, history: List<ChatMessage>, dyn: String?): String {
         var last: Exception? = null
         repeat(4) { attempt ->

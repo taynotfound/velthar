@@ -52,7 +52,7 @@ private fun RoomPicture(c: CaseFiles.Case, room: Int, modifier: Modifier) = Scen
 @Composable
 private fun Files(vm: AppViewModel, back: () -> Unit, pick: (String) -> Unit) = Scaffolded(tr("Der Fall", "The case"), back) { pad -> val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
     Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
-        Text(tr("Ein Krimiabend mit deinen Leuten. Fünf spielen die Verdächtigen, du ermittelst. Wer es war, ist jedes Mal jemand anderes.", "An evening of crime with your people. Five play the suspects, you investigate. Who did it is somebody else every time."), style = type.bodyLarge, color = cs.onSurfaceVariant)
+        HowtoCard(vm, "case", vm.profile.casesDone.isNotEmpty())
         CaseFiles.ALL.forEach { c -> val n = Cases.solved(vm.profile, c.id).size; Surface(onClick = { pick(c.id) }, shape = RoundedCornerShape(24.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) { Column {
             Box(Modifier.fillMaxWidth().height(140.dp)) { RoomPicture(c, 0, Modifier.fillMaxSize()); Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))))
                 Column(Modifier.align(Alignment.BottomStart).padding(Gap.m)) { Text(worldName(vm, c.world), style = type.labelMedium, color = OnImageDim); Text(c.title, style = type.headlineSmall, color = OnImage) }

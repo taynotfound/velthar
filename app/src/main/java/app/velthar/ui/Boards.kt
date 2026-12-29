@@ -66,7 +66,7 @@ private fun SetUp(vm: AppViewModel, with: List<String>, back: () -> Unit) { val 
                 Surface(selected = on, onClick = { kind = k }, modifier = Modifier.weight(1f).fillMaxHeight(), shape = RoundedCornerShape(20.dp), color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) { Column(Modifier.padding(Gap.s), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Gap.xs)) {
                     Canvas(Modifier.fillMaxWidth().aspectRatio(1.5f)) { withTransform({ clipRect(0f, 0f, size.width, size.height) }) { drawBoard(k, start, false, emptyList(), emptyList(), emptyList(), size.width, null, 1f) } }
                     Text(Boards.name(k), style = type.titleSmall, textAlign = TextAlign.Center) } } }; if (row.size == 1) Spacer(Modifier.weight(1f)) } }
-            Text(Boards.how(kind), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HowtoCard(vm, kind); Text(Boards.how(kind), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("Wie gut soll dein Gegenüber spielen?", "How well should they play?"), style = type.titleMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { (0..2).forEach { n -> FilterChip(level == n, { level = n }, { Text(Boards.level(n), maxLines = 1) }) } }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Text(tr("Ich fange an", "I begin"), Modifier.weight(1f), style = type.bodyLarge); Switch(first, { first = it }, Modifier.semantics { contentDescription = tr("Ich fange an", "I begin") }) }

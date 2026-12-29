@@ -101,6 +101,7 @@ data class Character(
     val voice: String? = null,                         // natural voice id (NaturalVoice.VOICES; null = automatic)
     val speech: String = "",                           // dialect or accent, by key or "own:…" (game/Dialects.kt)
     val speechHow: Int = 1,                            // 0 a touch, 1 clear, 2 strong
+    val shame: Int = 0,                                // how easily they blush: 0 as they are, 1 not at all … 5 very (game/Shame.kt)
     val portraitSource: String? = null,                // preset | generated | upload (own photos are never shared)
     val fromCommunity: String? = null,                 // community id it was downloaded from (doesn't count as own creation)
     val sharedAs: String? = null,                      // community id after sharing
@@ -459,6 +460,21 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
     val talks: Int = 0, val spoken: Set<String> = emptySet(), val hunt: Boolean = false, val won: WolfRole? = null, val paid: Boolean = false,
 )
 
+// ---- games played together (game/Rounds.kt)
+/** [by]: who won, "me" for the player, null for a draw. [detail] is what they remember of it. */
+@Serializable data class PlayedRound(val game: String = "", val at: Long = 0, val who: List<String> = emptyList(), val by: String? = null, val detail: String = "")
+
+// ---- strip poker (game/Strip.kt), told in words only, for adults
+@Serializable enum class StripPhase { SWAP, SHOWN, OVER }
+/** [on]: how many pieces they still wear. [shame]: how easily they blush, fixed when the game begins. */
+@Serializable data class StripSeat(val id: String = "", val name: String = "", val shame: Int = 50, val on: Int = 6)
+@Serializable data class StripGame(val seats: List<StripSeat> = emptyList(), val hands: Map<String, List<Int>> = emptyMap(), val deck: List<Int> = emptyList(), val seed: Long = 0, val round: Int = 1, val phase: StripPhase = StripPhase.SWAP, val loser: String? = null, val item: String = "", val line: String = "", val friendly: Boolean = false, val refused: List<String> = emptyList())
+
+// ---- Don't blush (game/Blush.kt)
+@Serializable data class BlushSaid(val line: Int = 0, val mine: Boolean = true, val red: Int = 0)
+/** [mine], [theirs]: how red each is, 0..100. [coming]: what they just said and you have not yet taken. */
+@Serializable data class BlushGame(val who: String = "", val name: String = "", val taste: List<Float> = emptyList(), val shame: Int = 50, val seed: Long = 0, val hand: List<Int> = emptyList(), val said: List<BlushSaid> = emptyList(), val mine: Int = 0, val theirs: Int = 0, val coming: Int = 0, val turn: Int = 0, val over: Boolean = false, val won: Boolean = false)
+
 // ---- Mäxchen (game/Liars.kt)
 /** Lückenbüßer (game/Gaps.kt). [human]: somebody at this phone. [taste]: what makes them laugh. */
 @Serializable enum class GapPhase { LAY, JUDGE, SHOWN, OVER }
@@ -642,6 +658,11 @@ data class Profile(
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)
     val truths: TruthGame? = null, val truthsWon: Int = 0, val truthsDay: Long = 0,   // two truths and a lie (game/Truths.kt)
     val gaps: GapGame? = null, val gapsWon: Int = 0, val gapsDay: Long = 0,   // Lückenbüßer (game/Gaps.kt)
+    val strip: StripGame? = null, val stripWon: Int = 0, val stripDay: Long = 0,   // game/Strip.kt
+    val blush: BlushGame? = null, val blushWon: Int = 0, val blushDay: Long = 0,   // game/Blush.kt
+    val rounds: List<PlayedRound> = emptyList(),                                  // what was played with whom (game/Rounds.kt)
+    val wishOff: Map<String, Long> = emptyMap(),                                  // who was told "not today", and on which day
+    val howto: List<String> = emptyList(), val hinted: Map<String, Int> = emptyMap(),   // the voices that explain games (game/Howto.kt); quiet hints shown so far
     val guess: GuessGame? = null, val guessWon: Int = 0, val guessDay: Long = 0,   // who is it? (game/Guess.kt)
     val wolfPlayed: Int = 0, val wolfWon: Int = 0, val wolfDay: Long = 0,   // rounds, victories, and the day coins were last given for one
     val practice: Practice? = null,          // the spell somebody is teaching you right now

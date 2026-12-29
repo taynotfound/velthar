@@ -49,7 +49,7 @@ private fun AskWhom(vm: AppViewModel, with: List<String>, back: () -> Unit) { va
         Button({ who.firstOrNull()?.let { vm.startGuess(it) } }, Modifier.weight(1f).heightIn(min = 56.dp), enabled = who.isNotEmpty()) { Text(tr("Ich rate", "I guess")) }
         FilledTonalButton({ who.firstOrNull()?.let { vm.startGuess(it, mine = true) } }, Modifier.weight(1f).heightIn(min = 56.dp), enabled = who.isNotEmpty()) { Text(tr("Ich denke mir wen", "I think of one")) } } }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
-            Text(tr("Zehn Gesichter liegen auf dem Tisch, und dein Gegenüber denkt an eines davon. Frag, was du willst, solange Ja oder Nein passt, und dreh um, wer ausscheidet.", "Ten faces lie on the table and the other one thinks of one of them. Ask whatever you like as long as yes or no fits, and turn over whoever is out."), style = type.bodyLarge)
+            HowtoCard(vm, app.velthar.game.Rounds.GUESS)
             Text(tr("${Guess.ASKS} Fragen, ${Guess.TRIES} Versuche. Zwei Fragen kosten eine Nachricht. Oder umgekehrt: Du denkst an jemanden, und dein Gegenüber hat ${Guess.THEIRS} Fragen.", "${Guess.ASKS} questions, ${Guess.TRIES} tries. Two questions cost one message. Or the other way round: you think of somebody and they have ${Guess.THEIRS} questions."), style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("Mit wem?", "With whom?"), style = type.titleMedium); PickFolk(folk, who, 2) { now -> who = now.takeLast(1) }; Spacer(Modifier.height(Gap.m)) } } }
 

@@ -31,4 +31,10 @@ class GuessTest {
         assertEquals(listOf("weib", "männ", "weib", "weib", "weib", "männ"), listOf("ysolde", "brann", "saoirse", "juna", "amalia", "aurel").map(::of))
         fun own(look: String = "", tag: String = "", from: String? = null) = app.velthar.ai.Prompts.genderOf(app.velthar.data.Character(name = "X", look = look, tagline = tag, fromTemplate = from))
         assertEquals("yours counts more", "weib", own("adult woman, short hair", from = "brann")!!.take(4)); assertEquals("weib", own(tag = "Wandernde Händlerin")!!.take(4)); assertNull(own(tag = "Ein Mann und seine Frau")); assertNull(own(tag = "Wohnt darin, trägt einen Rubin")) }
+
+    /** An English game is asked in English: German is noticed, names and single words are not taken for it. */
+    @Test fun anEnglishGameStaysEnglish() { val t = app.velthar.ai.Tongue; val was = app.velthar.data.Lang.en
+        assertTrue(t.german("<frage>Trägt die Person eine Rüstung?</frage><sagt>Ich habe da schon einen Verdacht.</sagt>")); assertTrue(t.german("<antwort>nein</antwort><sagt>Nein, da liegst du nicht richtig.</sagt>"))
+        listOf("<antwort>ja</antwort><sagt>Yes, you are right about that.</sagt>", "<frage>Does the person wear armour?</frage><sagt>I have a feeling already.</sagt>", "<tipp>Brandt</tipp><sagt>Got you, my friend.</sagt>").forEach { assertFalse(it, t.german(it)) }
+        try { app.velthar.data.Lang.en = true; assertTrue(t.last.contains("ENGLISH")); assertTrue(t.wrong("Ist es ein Mann und hat er einen Bart?")); app.velthar.data.Lang.en = false; assertEquals("", t.last); assertFalse(t.wrong("Ist es ein Mann und hat er einen Bart?")) } finally { app.velthar.data.Lang.en = was } }
 }

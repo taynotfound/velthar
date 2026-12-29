@@ -37,7 +37,7 @@ fun CoupScreen(vm: AppViewModel, with: List<String>, back: () -> Unit, go: (Scre
 @Composable
 private fun Jobs(vm: AppViewModel, back: () -> Unit, pick: (String) -> Unit) = Scaffolded(tr("Der große Coup", "The big job"), back) { pad -> val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
     Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
-        Text(tr("Ihr holt etwas zurück, das jemand nicht verdient hat. Erst planen, dann streiten, dann einbrechen.", "You take back something that somebody doesn't deserve. First you plan, then you argue, then you break in."), style = type.bodyLarge, color = cs.onSurfaceVariant)
+        HowtoCard(vm, "heist", vm.profile.stories.any { it.coup != null })
         val done = vm.profile.stories.filter { it.coup != null && it.ending != null }.associate { it.coup!!.target to Coups.haul(it) }
         CoupTargets.ALL.forEach { t -> Surface(onClick = { pick(t.id) }, shape = RoundedCornerShape(24.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) { Column {
             Box(Modifier.fillMaxWidth().height(132.dp)) { ScenePainting(remember(t.id) { View(roomFor(t.stages[Coups.VAULT].place, t.world) ?: Room.HALL, 0.85f, app.velthar.ui.Weather.CLEAR, t.world, visualSeed(t.id)) }, Modifier.fillMaxSize())

@@ -109,6 +109,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
                 voice.forEach { field(it, 4) }
             }
             ExpandableSection(tr("Persönlichkeit", "Personality"), tr("${TRAITS.size} Regler", "${TRAITS.size} sliders")) {
+                if (!player && c.kindOf != Kind.PET) ShamePicker(c) { n -> c = c.copy(shame = n) }
                 TRAITS.forEach { t -> LabeledSlider(t.label, c.traits[t.key] ?: 0, t.min, t.max) { v -> c = c.copy(traits = c.traits + (t.key to v)) } }
             }
             ExpandableSection(tr("Leben & Details", "Life & details"), tr("Job, Hobbys, Essen, Backstory …", "Job, hobbies, food, backstory …")) {
@@ -323,6 +324,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 if (scene) CueBar(vm, vm.steering[id], c, vm.pinned[id], { vm.pin(id, it) }) { k -> if (k == null) vm.steering.remove(id) else vm.steering[id] = k } }
             if (input.isBlank() && !waiting) remember(chat.messages, vm.profile) { vm.offeredBy(id) }?.let { o -> FilledTonalButton({ vm.askOut(id, o, app.velthar.game.Dates.yes(o)) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp)) { Text(tr("Ja: ", "Yes: ") + o.title) } }
             if (input.isBlank() && !waiting && c.canDm && remember(chat.messages) { app.velthar.game.Embers.wrote(chat.messages, c) }) FilledTonalButton({ writing = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp)) { Icon(Icons.Default.Mail, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Zurückschreiben", "Write back")) }
+            if (input.isBlank() && !waiting) remember(chat.messages.size, vm.profile.rounds.size, vm.profile.wishOff) { vm.gameWish(id) }?.let { g -> WishBar(c, g, java.time.LocalDate.now().toEpochDay(), { vm.notNow(id) }) { vm.notNow(id); go(wished(g, id)) } }
+            Quietly(vm, "chat", tr("Du kannst einfach drauflosschreiben. *Sternchen* machen aus Worten eine Handlung, und unter ＋ liegt noch mehr.", "Just write whatever comes to mind. *Asterisks* turn words into an action, and there is more under ＋."), chat.messages.size to input, done = chat.messages.count { it.role == "user" } >= 3, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             // A photo to show: it waits above the line until it's sent, with a word on where it goes.
             quote?.let { q -> QuoteBar(if (q.role == "user") tr("Du", "You") else shortName(c), app.velthar.game.Reacts.quoteOf(q)) { quote = null } }

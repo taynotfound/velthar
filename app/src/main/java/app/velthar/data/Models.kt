@@ -31,6 +31,8 @@ val TRAITS = listOf(
     TraitDef("humor", "Todernst ↔ Albern", "Dead serious ↔ Silly", -10, 10),
 )
 
+/** What somebody likes when it gets close, how fast, and what is off limits. Only for grown-ups (game/Grown.kt). */
+const val CLOSE_KEY = "Nähe & Grenzen"
 /** Free-text categories that "breathe life" into a character. */
 val CHARACTER_CATEGORIES = listOf(
     "Kernkonzept", "Wunde & innerer Wunsch", "Geheimnis", "Marotten & Gesten", VICES_KEY, "Humor & Running Gag", "Liebesstil & Bindung", "Beispieldialoge", "Interview",
@@ -767,6 +769,8 @@ data class AppSettings(
     val mpLastAt: Long = 0,         // room id → last message seq read, for unread dots
     val serverVersion: Int = 0,                        // 1 = moved to the Velthar server as first provider
     val textScale: Float = 1f,                         // 0.9 small · 1 normal · 1.15 large · 1.3 huge
+    val adultOk: Boolean = false,                      // the owner has seen an ID: explicit scenes may run over the Velthar server (needs the start code too)
+    val adultCode: String = "",                        // what to tell them when showing it
     val showMature: Boolean = false,                   // community: also show characters marked 18+
     val communityName: String = "",                    // name shown when sharing characters
     val designVersion: Int = 0,

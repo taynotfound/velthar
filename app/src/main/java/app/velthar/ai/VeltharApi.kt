@@ -88,6 +88,9 @@ object VeltharApi {
         json.parseToJsonElement(request("POST", "$V1/look", body.toString(), timeout = 45_000).decodeToString()).jsonObject.getValue("text").jsonPrimitive.content
     }
 
+    @Serializable data class Adult(val code: String? = null, val ok: Boolean = false)
+    /** May this phone have explicit scenes over the server? With a [name]: ask for it. */
+    suspend fun adult(name: String? = null): Adult = withContext(Dispatchers.IO) { json.decodeFromString(Adult.serializer(), request(if (name == null) "GET" else "POST", "$V1/adult", name?.let { buildJsonObject { put("name", it) }.toString() }, 12_000).decodeToString()) }
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     suspend fun list(sort: String, query: String, page: Int, mature: Boolean): Page = withContext(Dispatchers.IO) {

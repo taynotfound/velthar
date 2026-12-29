@@ -81,6 +81,9 @@ const CFG = {
   claudeMain: env('CLAUDE_MAIN', '0') === '1',              // 1 = Claude writes the main replies, the free chain is its fallback
   backupHedgeMs: +env('BACKUP_HEDGE_MS', '4000'),           // how long Gemini (free) gets alone before Claude (paid) is asked too
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
+  // Explicit scenes, only for people approved by hand in /tech (adults.js): one model, served by its own maker, whose rules leave this open.
+  explicitModel: env('EXPLICIT_MODEL', 'mistralai/mistral-small-2603'), explicitHosts: env('EXPLICIT_HOSTS', 'mistral').split(',').map(s => s.trim()).filter(Boolean),
+  explicitDailyUsd: +env('EXPLICIT_DAILY_USD', '0.25'),     // paid from the OpenRouter credit; all approved players together
   adminToken: env('ADMIN_TOKEN', ''),
   techPassword: env('TECH_PASSWORD', ''),                   // opens /tech; the admin token does too
   dailyChat: +env('DAILY_CHAT_LIMIT', '300'),               // AI requests per device per day
@@ -111,6 +114,7 @@ const CFG = {
 const DATA = CFG.dataDir || path.join(ROOT, 'data');
 const { asksForKnowledge, createLibrary } = require('./library');
 const library = createLibrary(DATA);
+const { createAdults, never: neverAtAll } = require('./adults'), adults = createAdults(DATA);
 
 const bot = CFG.telegramToken
   ? require('./telegram').start({ token: CFG.telegramToken, chats: CFG.telegramChats, owner: CFG.telegramOwner, library, dataDir: DATA })
@@ -541,6 +545,7 @@ async function chat(req, res) {
   if (!test && !perMinute(clientIp(req))) return err(res, 429, 'Too many requests, slow down', 'rate_minute');
   const body = await readBody(req, 4 * 1024 * 1024);
   if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 80) return err(res, 400, 'messages required');
+  if (body.explicit === true && !adults.ok(device)) return err(res, 403, 'Not approved for explicit scenes', 'not_approved');
   const wantsImage = Array.isArray(body.modalities) && body.modalities.includes('image');
   const textChars = body.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content || '').length), 0);
   if (!wantsImage && textChars > 80_000) return err(res, 413, 'Prompt too long');
@@ -565,6 +570,7 @@ async function chat(req, res) {
     const chain = modelChain(model);
     if (chain.length > 1) out.models = chain;
   }
+  if (body.explicit === true) return await explicit(res, out, wantsImage);
   if (test) out[TEST] = true;
   if (body.no_claude === true) out[NO_CLAUDE] = true;
   const helper = body.model === 'velthar-helper', t0 = Date.now(); if (!wantsImage && !test) pace.asked(device, helper);
@@ -574,6 +580,32 @@ async function chat(req, res) {
   // Which upstream answered and how long each took: no content, only for tuning the speed settings.
   res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(r.trace ? { 'X-Velthar-Trace': r.trace.join(' ') } : {}) });
   res.end(r.text);
+}
+
+let explicitSpent = { day: '', usd: 0 };
+/** A reply for somebody approved: only [CFG.explicitModel] at its own host, never the usual chain, nothing kept or logged. */
+async function explicit(res, out, wantsImage) {
+  if (wantsImage) return err(res, 400, 'Text only');
+  if (!CFG.openrouterKey) return err(res, 503, 'No model for this on the server', 'no_key');
+  if (explicitSpent.day !== day()) explicitSpent = { day: day(), usd: 0 };
+  if (explicitSpent.usd >= CFG.explicitDailyUsd) return err(res, 429, 'The day\'s budget for this is used up', 'rate_day');
+  if (neverAtAll(contentOfMessage(out.messages.findLast(m => m.role === 'user')))) return err(res, 451, 'This does not happen here', 'never');
+  const { models, ...one } = out, r = await openrouterOnce({ ...one, model: CFG.explicitModel, provider: { only: CFG.explicitHosts, data_collection: 'deny' }, usage: { include: true } }).catch(upstreamError);
+  try { explicitSpent.usd += +JSON.parse(r.text).usage?.cost || 0.001; } catch { /* no bill in it */ }
+  if (r.status !== 200) return err(res, r.status, r.status === 402 ? 'The OpenRouter credit is used up' : 'The model did not answer', 'upstream');
+  if (neverAtAll(contentOf(r))) return err(res, 451, 'This does not happen here', 'never');
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(r.text);
+}
+const contentOfMessage = m => typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content || '');
+
+/** GET /v1/adult: may this device? POST {name}: ask the owner; the code is what they say when they show their ID. */
+async function adult(req, res) {
+  const device = deviceOf(req); if (!device) return err(res, 400, 'Missing X-Velthar-Device header');
+  if (!perMinute(clientIp(req))) return err(res, 429, 'Too many requests, slow down', 'rate_minute');
+  if (req.method === 'GET') return send(res, 200, adults.state(device));
+  const name = String((await readBody(req, 2048)).name || '').replace(/[\x00-\x1f<>]/g, '').trim().slice(0, 40); if (!name) return err(res, 400, 'name required');
+  if (!count('adult:' + clientIp(req), 5)) return err(res, 429, 'Too many requests today', 'rate_day');
+  const s = adults.ask(device, name); return s ? send(res, 200, s) : err(res, 429, 'Too many are waiting', 'rate_day');
 }
 
 /**
@@ -1006,8 +1038,10 @@ async function tech(req, res) {
   const who = 'tech:' + clientIp(req), given = String(req.headers.authorization || '').replace(/^Bearer /, '');
   if ((minute.get(who) || []).filter(t => Date.now() - t < 60_000).length >= 8) return err(res, 429, 'Too many wrong passwords, wait a minute', 'rate_minute');
   if (!given || ![CFG.techPassword, CFG.adminToken].some(p => p && same(given, p))) { perMinute(who, 8); return err(res, 403, 'Wrong password'); }
-  if (req.method === 'POST' && !pace.setResetDay((await readBody(req, 1024)).resetDay)) return err(res, 400, 'Day must be 0 to 31');
-  send(res, 200, { ...pace.stats(), ...mp.counts() });
+  if (req.method === 'POST') { const b = await readBody(req, 1024);
+    if (b.adult) { if (!adults.decide(String(b.adult), b.yes === true)) return err(res, 404, 'No such code'); }
+    else if (!pace.setResetDay(b.resetDay)) return err(res, 400, 'Day must be 0 to 31'); }
+  send(res, 200, { ...pace.stats(), ...mp.counts(), adults: adults.list(), explicitToday: explicitSpent.day === day() ? explicitSpent.usd : 0, explicitBudget: CFG.explicitDailyUsd });
 }
 
 // ------------------------------------------------------------------ router
@@ -1024,6 +1058,7 @@ const server = http.createServer(async (req, res) => {
     const [, a, b, cc] = parts;
     if (a === 'chat' && b === 'completions' && req.method === 'POST') return await chat(req, res);
     if (a === 'tech' && !b && ['GET', 'POST'].includes(req.method)) return await tech(req, res);
+    if (a === 'adult' && !b && ['GET', 'POST'].includes(req.method)) return await adult(req, res);
     if (a === 'limits' && !b && req.method === 'GET') return send(res, 200, { free: pace.free().free });
     if (a === 'look' && !b && req.method === 'POST') return await look(req, res);
     if (a === 'embeddings' && req.method === 'POST') return await embeddings(req, res);

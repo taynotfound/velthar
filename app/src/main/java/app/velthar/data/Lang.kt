@@ -23,7 +23,7 @@ private val KEY_EN = mapOf(
     // character categories
     "Kernkonzept" to "Core concept", "Wunde & innerer Wunsch" to "Wound & inner need", "Geheimnis" to "Secret",
     "Marotten & Gesten" to "Quirks & gestures", "Laster & kleine Sünden" to "Vices & little sins", "Liebesstil & Bindung" to "Love style & attachment",
-    "Beispieldialoge" to "Sample dialogue", "Interview" to "Interview",
+    "Nähe & Grenzen" to "Closeness & limits", "Beispieldialoge" to "Sample dialogue", "Interview" to "Interview",
     "Aussehen" to "Appearance", "Sprechstil & Attitüde" to "Speech & attitude",
     "Vorbild-Charaktere (Buch/Film/Spiel)" to "Role-model characters (book/film/game)",
     "Freunde" to "Friends", "Andere Charaktere" to "Other characters", "Job" to "Job", "Hobbys" to "Hobbies",

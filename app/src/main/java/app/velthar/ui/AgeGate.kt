@@ -29,10 +29,42 @@ fun AgeAndRomance(vm: AppViewModel, heading: androidx.compose.ui.text.TextStyle)
     if (up && f.romance >= Filters.SENSUAL) {
         SwitchRow(tr("Explizite Szenen", "Explicit scenes"), f.romance >= Filters.EXPLICIT) { on -> set { it.copy(romance = if (on) Filters.EXPLICIT else Filters.SENSUAL) } }
         val open = f.romance >= Filters.EXPLICIT
-        Text(if (open && !vm.explicitReady) tr("Es fehlt noch ein Modell, das das erlaubt. ", "A model that allows this is still missing. ") + Grown.which() else tr("Sex wird offen beschrieben. Das läuft nur über Modelle, die es erlauben, nie über den Velthar-Server, Claude oder Gemini. ", "Sex is described openly. This only runs on models that allow it, never on the Velthar server, Claude or Gemini. ") +
+        Text(if (open && !vm.explicitReady) tr("Es fehlt noch ein Modell, das das erlaubt. ", "A model that allows this is still missing. ") + Grown.which() else tr("Sex wird offen beschrieben. Das läuft nur über Modelle, die es erlauben, nie über Claude oder Gemini, und über den Velthar-Server nur mit persönlicher Freigabe. ", "Sex is described openly. This only runs on models that allow it, never on Claude or Gemini, and on the Velthar server only once approved in person. ") +
             (if (open) tr("Was in dieser Zeit geschrieben wird, bekommen andere Anbieter auch später nicht zu lesen.", "What is written meanwhile is never shown to other providers, not even later.") else Grown.which()),
             Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = if (open && !vm.explicitReady) cs.error else cs.onSurfaceVariant)
+        if (open && !vm.explicitReady) ExplicitSetup(vm)
     }
+}
+
+/** Straight from the switch to a model that may do it: a key for OpenRouter, or the model for the phone. */
+@Composable
+private fun ExplicitSetup(vm: AppViewModel) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current; val type = MaterialTheme.typography; val or = vm.providerConfig("openrouter"); var key by remember { mutableStateOf(or.apiKey) }
+    Surface(Modifier.fillMaxWidth().padding(bottom = Gap.m), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.xs)) {
+        val s = vm.data.settings; var name by remember { mutableStateOf(vm.playerName.orEmpty()) }; var pin by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) { if (s.adultCode.isNotBlank() && !s.adultOk) vm.checkAdult(quiet = true) }
+        Text(tr("Über den Velthar-Server", "On the Velthar server"), style = type.titleSmall)
+        if (s.pinHash == null) { Text(tr("Zuerst ein Code für den Start der App, damit niemand anderes hineinkommt.", "First a code for opening the app, so that nobody else gets in."), style = type.bodySmall)
+            OutlinedTextField(pin, { x -> pin = x.filter(Char::isDigit).take(8) }, Modifier.fillMaxWidth(), label = { Text(tr("Code, mindestens 4 Ziffern", "Code, at least 4 digits")) }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
+            Button({ vm.setPin(pin); pin = "" }, Modifier.fillMaxWidth(), enabled = pin.length >= 4) { Text(tr("Code setzen", "Set the code")) }
+        } else if (s.adultCode.isBlank()) { Text(tr("Der Betreiber gibt dich von Hand frei, nachdem er deinen Ausweis persönlich gesehen hat. Schick nie ein Foto davon.", "The owner approves you by hand after seeing your ID in person. Never send a photo of it."), style = type.bodySmall)
+            OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(tr("Name, unter dem er dich kennt", "The name they know you by")) }, singleLine = true)
+            Button({ vm.checkAdult(name.trim()) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && !vm.askingAdult) { Text(tr("Freigabe anfragen", "Ask for approval")) }
+        } else { Text(s.adultCode, Modifier.fillMaxWidth(), style = type.headlineMedium, textAlign = TextAlign.Center); Text(tr("Angefragt. Zeig deinen Ausweis persönlich und nenn dabei diesen Code.", "Asked. Show your ID in person and give this code."), style = type.bodySmall)
+            OutlinedButton({ vm.checkAdult() }, Modifier.fillMaxWidth(), enabled = !vm.askingAdult) { Text(tr("Schon freigegeben?", "Approved yet?")) } }
+        HorizontalDivider(Modifier.padding(vertical = Gap.s))
+        Text(tr("Über OpenRouter", "Through OpenRouter"), style = type.titleSmall)
+        Text(tr("Schreibt besser. Kostet dort etwas Guthaben, meist weit unter einem Cent pro Nachricht. Dein OpenRouter-Modell wird auf Mistral Small gestellt.", "Writes better. Uses some credit there, usually far below a cent per message. Your OpenRouter model is set to Mistral Small."), style = type.bodySmall)
+        OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(tr("API-Schlüssel", "API key")) }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        Button({ vm.setProviderConfig("openrouter", or.copy(enabled = true, apiKey = key.trim(), model = Grown.SUGGESTED)) }, Modifier.fillMaxWidth(), enabled = key.isNotBlank()) { Text(tr("Mit Mistral verbinden", "Connect with Mistral")) }
+        TextButton({ uri.openUri(app.velthar.ai.ProviderDefs.OPENROUTER.keyUrl) }) { Text(tr("Schlüssel holen ↗", "Get a key ↗")) }
+        val small = app.velthar.ai.DeviceCheck.recommended(vm.deviceInfo)
+        if (small != null) { HorizontalDivider(Modifier.padding(vertical = Gap.s)); Text(tr("Auf dem Handy", "On the phone"), style = type.titleSmall)
+            Text(tr("Gratis, nichts verlässt das Gerät. Langsamer und einfacher geschrieben.", "Free, nothing leaves the device. Slower and more simply written."), style = type.bodySmall)
+            val here = vm.installedModels.firstOrNull { Grown.allows("local", it) }
+            OutlinedButton({ if (here != null) vm.selectLocalModel(here) else vm.requestDownload(small) }, Modifier.fillMaxWidth()) { Text(if (here != null) tr("Geladenes Modell nutzen", "Use the downloaded model") else tr("${small.label} laden (${small.sizeGb} GB)", "Download ${small.label} (${small.sizeGb} GB)"), textAlign = TextAlign.Center) } }
+    } }
 }
 
 /** The question before everything else. No way round it: back leaves the app. */

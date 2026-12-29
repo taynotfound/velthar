@@ -98,6 +98,8 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             val voice = listOf("Beispieldialoge", "Interview")
             ExpandableSection(tr("Kern", "Core"), c.categories["Kernkonzept"]?.takeIf { it.isNotBlank() } ?: tr("Wer, was will sie, was steht im Weg", "Who, what they want, what's in the way"), initiallyOpen = id == null) {
                 core.forEach { field(it, if (it == "Kernkonzept" || it == "Aussehen") 2 else 1) }
+                if (app.velthar.game.Grown.open && !player && c.kindOf == Kind.HUMAN && !app.velthar.game.Grown.young(c)) { field(CLOSE_KEY, 2)
+                    Text(tr("Was sie mag, wenn es nah wird, wie schnell es gehen darf und was tabu ist.", "What they like when it gets close, how fast it may go, and what is off limits."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 OutlinedTextField(c.outfit, { c = c.copy(outfit = it) }, Modifier.fillMaxWidth(), label = { Text("Outfit") })
             }
             ExpandableSection(tr("Stimme", "Voice"), tr("Wie sie klingt, Dialogproben, Interview", "How they sound, sample dialogue, interview")) {

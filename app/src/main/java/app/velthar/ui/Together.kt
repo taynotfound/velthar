@@ -857,7 +857,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
 }
 
 /** Scenarios that suit a table of friends or strangers: the romantic ones stay between you and your companions. */
-internal fun partyStories() = app.velthar.data.Templates.STORIES.filter { t -> t.tags.none { it in setOf("Romantik", "Flirt", "Zuneigung") } }
+internal fun partyStories() = app.velthar.data.Templates.STORIES.filter { t -> !t.adult && t.tags.none { it in setOf("Romantik", "Flirt", "Zuneigung") } }
 
 /** The story shelf inside the "new adventure" dialog: a tap fills in title and premise, both stay editable. */
 @Composable

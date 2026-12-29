@@ -39,6 +39,7 @@ data class StoryTemplate(
     val companions: List<String> = emptyList(),     // recommended CompanionTemplate ids
     val village: String? = null,                    // Morality name → generate a village for it
     val worldId: String = "velthar",
+    val adult: Boolean = false,                     // for grown-ups who want romance (game/Grown.kt)
 )
 
 object Templates {
@@ -519,7 +520,25 @@ object Templates {
             "carmesin", tr("Carmesin – Stadt der Masken", "Carmesin – City of Masks"), "🎭", "Intrige", tr("Dekadent · moralisch grau · nur Erwachsene", "Decadent · morally grey · adults only"), listOf("Intrige", "Romantik"),
             tr("Eine Stadt, in der Vergnügen Währung ist und eine Maske „frag mich“ bedeutet. Sieben Salons, ein wackelnder Regent, eine Schuld, die man in Seide abarbeitet. Wer bist du hier? Neuankömmling, der die Stadt genießen – oder sabotieren – will. Mentor eines Salons, der seine Schützlinge in die Verderbnis führt oder sie befreit. Regent, der die Gesetze schreibt. Oder ein Spion vom Festland, der beobachtet, was die Stadt aus Menschen macht. Es liegt alles an dir.",
                 "A city where pleasure is currency and a mask means \"ask me\". Seven salons, a wobbling regent, a debt paid off in silk. Who are you here? A newcomer who wants to enjoy the city – or sabotage it. A salon mentor who leads their protégés into corruption or frees them. The regent who writes the laws. Or a spy from the mainland watching what the city makes of people. It's all up to you."),
-            worldId = "carmesin",
+            worldId = "carmesin", adult = true,
+        ),
+        StoryTemplate(
+            "eingeschneit", tr("Eingeschneit mit der Rivalin", "Snowed In With the Rival"), "❄️", "Romantik", tr("Knisternd · streitlustig · langsam", "Crackling · quarrelsome · slow"), listOf("Romantik", "Flirt", "Reden"),
+            tr("Drei Tage Schneesturm, eine Berghütte, ein Kamin, und ausgerechnet Mirelle. Sie hat dir im Herbst den besten Handel des Jahres weggeschnappt und trägt jetzt deinen Mantel. Das Holz reicht für zwei Nächte, der Rum für eine. Sie schlägt ein Spiel vor: Wer lügt, legt ein Scheit nach. Wer die Wahrheit sagt, darf fragen, was er schon immer wissen wollte.",
+                "Three days of blizzard, a mountain hut, one fireplace, and Mirelle of all people. In autumn she snatched the best deal of the year from under your nose, and now she is wearing your coat. The wood will last two nights, the rum one. She suggests a game: whoever lies puts on a log. Whoever tells the truth may ask what they have always wanted to know."),
+            companions = listOf("mirelle"), adult = true,
+        ),
+        StoryTemplate(
+            "tintennacht", tr("Eine Nacht aus Tinte", "A Night of Ink"), "🖋️", "Romantik", tr("Sinnlich · klug · verboten", "Sensual · clever · forbidden"), listOf("Romantik", "Mystery", "Reden"),
+            tr("Ysolde braucht jemanden, der stillhält. Die Schutzrune wirkt nur, wenn sie von Hand auf die Haut geschrieben wird, Zeichen für Zeichen, bis zum Morgen. Mit Wahrtinte: Solange sie feucht ist, kann keiner von euch beiden lügen. Sie hat vorher an alles gedacht, nur daran nicht. »Eine rein fachliche Angelegenheit«, sagt sie. Die Tinte verfärbt sich.",
+                "Ysolde needs someone who can hold still. The protective rune only works when it is written on the skin by hand, sign by sign, until morning. In truth ink: as long as it is wet, neither of you can lie. She thought of everything beforehand except that. \"A purely professional matter,\" she says. The ink changes colour."),
+            companions = listOf("ysolde"), adult = true,
+        ),
+        StoryTemplate(
+            "siebtersalon", tr("Der siebte Salon", "The Seventh Salon"), "🎭", "Intrige", tr("Dekadent · prickelnd · gefährlich", "Decadent · tingling · dangerous"), listOf("Intrige", "Romantik", "Flirt"),
+            tr("In Carmesin öffnet der siebte Salon nur eine Nacht im Jahr, und nur für Paare. Aurel braucht dort ein Geständnis, du brauchst Aurel als Begleitung. Hausregel: Jede Berührung wird vorher erbeten, laut und mit Namen. Ihr habt das als Schauspiel verabredet. Nach der dritten Bitte fragt er leiser als nötig, und niemand sieht gerade zu.",
+                "In Carmesin the seventh salon opens one night a year, and only for couples. Aurel needs a confession there, and you need Aurel on your arm. House rule: every touch is asked for first, aloud and by name. You agreed it was all an act. After the third request he asks more quietly than he has to, and nobody is watching."),
+            companions = listOf("aurel"), worldId = "carmesin", adult = true,
         ),
         // More ways in, by mood: pick horror, romance, humour, mystery … and start right there.
         StoryTemplate(

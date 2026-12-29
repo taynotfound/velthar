@@ -134,8 +134,8 @@ const val FREE_LIMIT = 15_000
 class OpenAiCompatProvider(
     private val def: ProviderDef,
     private val cfg: ProviderConfig,
-    /** Asks our server to keep this away from Claude, whose rules don't allow love scenes. */
-    private val noClaude: Boolean = false,
+    /** For our server: "no_claude" keeps love scenes away from Claude, whose rules don't allow them; "explicit" is only accepted from approved phones. */
+    private val mark: String? = null,
 ) : LlmProvider {
     override val id = def.id
     override val label = def.label
@@ -160,7 +160,7 @@ class OpenAiCompatProvider(
                 put("messages", msgs)
                 put("max_tokens", maxTokens)
                 put("temperature", 0.85)
-                if (noClaude) put("no_claude", true)
+                mark?.let { put(it, true) }
                 // Free "auto" picks are often reasoning models that would spend the whole token budget thinking.
                 if (def.id == "openrouter" || def.id == "velthar") putJsonObject("reasoning") { put("enabled", false); put("exclude", true) }
             }

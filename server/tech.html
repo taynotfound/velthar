@@ -16,6 +16,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; } b.n { display: block; font-size: 25px; line-height: 1.25; }
   .meta { color: var(--mute); font-size: 13px; } .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin: 10px 0 6px; } .bar i { display: block; height: 100%; min-width: 2px; background: var(--accent); }
+  .who { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); } .who > div:first-child { flex: 1 1 170px; overflow-wrap: anywhere; } code { font-size: 15px; letter-spacing: .08em; }
   .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; } th { color: var(--mute); font-weight: 500; font-size: 13px; } th:first-child, td:first-child { text-align: left; }
   input, button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; min-height: 44px; } button { cursor: pointer; } input[type=number] { width: 90px; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } #msg { color: var(--bad); } #msg:empty { display: none; }
@@ -29,6 +30,9 @@
   <div id="now" class="grid"></div>
   <h2>Credit</h2>
   <div class="card"><div id="credit"></div><form id="reset"><label for="dom">Credit renews on day</label><input id="dom" type="number" min="0" max="31" required><button>Save</button><span class="meta">of each month (0 = unknown). The date is in the Console under Billing, next to the promotional credit.</span></form></div>
+  <h2>Approved for explicit scenes</h2>
+  <div class="card"><p class="meta" style="margin-top:0">Approve only somebody whose original ID you have held in your hand, in person, and whose face matches it. A photo or a copy is not enough. Don't write down or keep anything from the ID. They tell you the code their app shows.</p>
+  <div id="adults"></div><p id="noadults" class="meta">Nobody has asked yet.</p><p id="spice" class="meta"></p></div>
   <h2>Tokens (Claude)</h2><div id="tokens" class="grid"></div>
   <h2>Who answered, last 7 days</h2><div class="scroll card"><table id="models"></table></div>
   <h2>Day by day</h2><div class="scroll card"><table id="days"></table></div>
@@ -53,6 +57,10 @@ function draw(s) {
   const bar = el('div', null, 'bar'), i = el('i'); i.style.width = Math.min(100, 100 * s.spent / s.budget) + '%'; bar.append(i);
   $('#credit').replaceChildren(el('b', `${usd(s.spent)} of ${usd(s.budget)}`, 'n'), bar, el('p', `Today ${usd(s.spentToday)} of ${usd(s.budgetToday)} allowed. About ${usd(s.perDay)} a day, so ${usd(s.projected)} ` + (s.resetsOn ? `by ${s.resetsOn}, when the credit renews (${s.daysLeft} days). ${usd(s.unused)} would expire unused.` : 'in 30 days. Set the renewal day below for an exact date.')));
   if (document.activeElement !== $('#dom')) $('#dom').value = s.resetDay;
+  $('#noadults').hidden = s.adults.length > 0; $('#spice').textContent = `Today ${usd(s.explicitToday)} of ${usd(s.explicitBudget)} from the OpenRouter credit.`;
+  $('#adults').replaceChildren(...s.adults.map(a => { const row = el('div', null, 'who'), text = el('div'), b = (label, yes, sure) => { const x = el('button', label); x.onclick = async () => { if (!confirm(sure)) return; try { draw(await call('POST', { adult: a.code, yes })); $('#msg').textContent = ''; } catch (e) { $('#msg').textContent = e.message; } }; return x; };
+    text.append(el('b', a.name), ' ', el('code', a.code), el('div', a.ok ? 'approved ' + a.ok : 'asked ' + a.asked, 'meta')); row.append(text);
+    if (!a.ok) row.append(b('Approve', true, `Did you see the original ID of ${a.name} in person, is the person 18 or older, and does their app show ${a.code}?`)); row.append(b(a.ok ? 'Take back' : 'Refuse', false, `${a.ok ? 'Take back the approval of' : 'Refuse'} ${a.name}?`)); return row; }));
   const tk = (k, l) => card(num(t[k]), l + ' today', num(sum(k)) + ' in 7 days'); $('#tokens').replaceChildren(tk('tokensIn', 'in'), tk('cacheWrite', 'written to cache'), tk('cacheRead', 'read from cache'), tk('tokensOut', 'out'));
   const by = {}; week.forEach(d => Object.entries(d.models || {}).forEach(([m, n]) => by[m] = (by[m] || 0) + n)); table($('#models'), ['Model', 'Answers'], Object.entries(by).sort((a, b) => b[1] - a[1]).map(([m, n]) => [m, num(n)]));
   table($('#days'), ['Day', 'Players', 'In', 'Out', 'Failed', 'Tokens in', 'Tokens out', 'Cost'], [...s.days].reverse().map(d => [d.day, d.unsure ? '?' : num(d.players), num(d.in), num(d.replies), num(d.failed), num(d.tokensIn + d.cacheWrite + d.cacheRead), num(d.tokensOut), usd(d.usd)]));

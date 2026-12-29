@@ -268,7 +268,8 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
     LaunchedEffect(st.mpToken) { if (st.mpToken.isNotBlank()) runCatching { shared = app.velthar.ai.Multiplayer.rooms().filter { it.adventure } } }
     // Filtered by mood; what fits the player's "I want to experience …" comes first.
     val wants = vm.profile.prefs.experiences
-    val shown = Templates.STORIES.filter { t -> (mood == null || storyMoodMatches(t, mood!!)) && (world == null || t.worldId == world) }
+    val shelf = app.velthar.game.Grown.shelf(vm.profile)
+    val shown = shelf.filter { t -> (mood == null || storyMoodMatches(t, mood!!)) && (world == null || t.worldId == world) }
         .sortedByDescending { t -> (t.tags + t.genre).count { it in wants } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
@@ -284,16 +285,16 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
         }
         item {
             // Each card names its world, so it's clear which scenario plays in Velthar and which in Carmesin.
-            val worldNames = Templates.STORIES.map { t -> worldName(vm, t.worldId) }.distinct()
-            SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${Templates.STORIES.size} Szenarien in ${worldNames.size} Welten", "${Templates.STORIES.size} scenarios in ${worldNames.size} worlds"))
+            val worldNames = shelf.map { t -> worldName(vm, t.worldId) }.distinct()
+            SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${shelf.size} Szenarien in ${worldNames.size} Welten", "${shelf.size} scenarios in ${worldNames.size} worlds"))
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip({ go(Screen.Heist()) }, label = { Text(tr("🗝️ Der große Coup", "🗝️ The big job")) }, shape = MaterialTheme.shapes.medium)
                 AssistChip({ go(Screen.Tell()) }, label = { Text(tr("🖋️ Du erzählst", "🖋️ You tell")) }, shape = MaterialTheme.shapes.medium)
-                AssistChip({ preview = (shown.ifEmpty { Templates.STORIES }).filter { t -> mine.none { it.title == t.title } }.ifEmpty { Templates.STORIES }.random() }, label = { Text(tr("🎲 Überrasch mich", "🎲 Surprise me")) }, shape = MaterialTheme.shapes.medium)
+                AssistChip({ preview = (shown.ifEmpty { shelf }).filter { t -> mine.none { it.title == t.title } }.ifEmpty { shelf }.random() }, label = { Text(tr("🎲 Überrasch mich", "🎲 Surprise me")) }, shape = MaterialTheme.shapes.medium)
                 FilterChip(mood == null, { mood = null }, label = { Text(tr("Alle", "All")) }, shape = MaterialTheme.shapes.medium)
                 STORY_MOODS.forEach { (k, emoji) ->
-                    val n = Templates.STORIES.count { storyMoodMatches(it, k) }
+                    val n = shelf.count { storyMoodMatches(it, k) }
                     FilterChip(mood == k, { mood = if (mood == k) null else k }, label = { Text("$emoji ${label(k)} $n") }, shape = MaterialTheme.shapes.medium)
                 }
             }
@@ -301,7 +302,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(world == null, { world = null }, label = { Text(tr("🌍 Alle Welten", "🌍 All worlds")) }, shape = MaterialTheme.shapes.medium)
-                Templates.STORIES.map { it.worldId }.distinct().forEach { w ->
+                shelf.map { it.worldId }.distinct().forEach { w ->
                     FilterChip(world == w, { world = if (world == w) null else w }, label = { Text(worldName(vm, w)) }, shape = MaterialTheme.shapes.medium)
                 }
             }

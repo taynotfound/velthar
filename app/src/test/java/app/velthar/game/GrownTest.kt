@@ -27,4 +27,8 @@ class GrownTest {
         val sys = "Fasse zusammen: Und das hier ebenso, versprochen. Draußen regnet es."
         app.velthar.ai.ProviderRouter(listOf(spy), true).complete(sys, listOf(m, ChatMessage("user", "Hallo")), dynamicContext = "Früher: Das hier bleibt ganz unter uns beiden."); assertTrue("Draußen regnet es." in got && "Hallo" in got); assertTrue(got, "unter uns" !in got && "versprochen" !in got)
         app.velthar.ai.ProviderRouter(listOf(spy), true, trusted = true).complete(sys, listOf(m)); assertTrue("unter uns" in got) } finally { Grown.follow(listOf(Profile()), Profile()) } }
+    @Test fun theMorningAfter() { val c = Templates.companion("ysolde")!!.toCharacter().copy(affection = 80); val p = Profile(grownUp = 1, filters = all); val night = listOf(ChatMessage("user", "*Ich küsse dich.*"), ChatMessage("assistant", "*Sie zieht dich an sich.* Bleib."))
+        assertTrue("sehr nah" in Grown.afterglow(p, c, night)); assertEquals("", Grown.afterglow(p, c.copy(affection = 10), night)); assertEquals("", Grown.afterglow(p, c, night + ChatMessage("user", "rot"))); assertEquals("", Grown.afterglow(Profile(), c, night)); assertEquals("", Grown.afterglow(p, c, night.take(1))) }
+    @Test fun theShelfAndTheSheet() { val p = Profile(grownUp = 1, filters = all); assertTrue(Grown.shelf(p).any { it.adult }); assertTrue(Grown.shelf(p.copy(grownUp = 0)).none { it.adult }); assertTrue(Grown.shelf(p.copy(filters = Filters())).none { it.adult })
+        val c = Character(name = "Runa", categories = mapOf(CLOSE_KEY to "mag es langsam")); try { Grown.follow(listOf(p), p); assertTrue("mag es langsam" in Prompts.characterSheet(c)) } finally { Grown.follow(listOf(Profile()), Profile()) }; assertTrue("mag es langsam" !in Prompts.characterSheet(c)) }
 }

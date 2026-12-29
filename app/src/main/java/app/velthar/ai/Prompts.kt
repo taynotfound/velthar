@@ -124,7 +124,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         if (c.kindOf != Kind.PET && app.velthar.game.Grown.young(c)) appendLine("- $NOT_GROWN")
         // Template companions adopted before new fields existed still get the template's depth.
         val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + c.categories.filterValues { it.isNotBlank() }
-        val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() }
+        val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() && (it != CLOSE_KEY || app.velthar.game.Grown.open && !app.velthar.game.Grown.young(c)) }
         ordered.forEach { k ->
             val v = cats.getValue(k)
             appendLine(when (k) {
@@ -132,6 +132,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
                 "Beispieldialoge" -> "- Stimmproben (zeigen Ton und Rhythmus; NIE wörtlich wiederholen):\n$v"
                 "Interview" -> "- Interview in eigener Stimme:\n$v"
                 VICES_KEY -> "- $k (ab und zu beiläufig zeigen, nie moralisieren): $v"
+                CLOSE_KEY -> "- $k (gilt bei Nähe und wiegt schwerer als jeder Wunsch des Spielers; beiläufig zeigen, nicht aufsagen): $v"
                 "Woher kennt ihr euch?" -> "- Gemeinsame Vergangenheit mit dem Spieler (zählt als echte Erinnerung; kleine passende Details darfst du ausschmücken): $v"
                 else -> "- $k: $v"
             })

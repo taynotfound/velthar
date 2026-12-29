@@ -320,6 +320,21 @@ test('love scenes never reach Claude: not as a page, not as a summary, not as th
   assert.equal(asked(), n); assert.ok(!seen.some(s => s.body && 'no_claude' in s.body), 'the flag stays here');
 });
 
+test('explicit scenes: only after the owner approved the device by hand, only one model, never what is never allowed', async () => {
+  const J = { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.8.7' }, dev = { ...J, 'X-Velthar-Device': 'adult-device-0001' }, own = { ...J, Authorization: 'Bearer techpass' };
+  const say = (content, h = dev) => call('POST', '/v1/chat/completions', { model: 'velthar', explicit: true, messages: [{ role: 'user', content }] }, h);
+  assert.equal((await say('hallo')).status, 403); assert.deepEqual((await call('GET', '/v1/adult', null, dev)).json, { code: null, ok: false });
+  assert.equal((await call('POST', '/v1/adult', { name: ' ' }, dev)).status, 400);
+  const asked = (await call('POST', '/v1/adult', { name: 'Runa <b>' }, dev)).json; assert.match(asked.code, /^[A-Z2-9]{6}$/); assert.equal(asked.ok, false); assert.equal((await say('hallo')).status, 403);
+  assert.equal((await call('POST', '/v1/tech', { adult: asked.code, yes: true }, dev)).status, 403, 'not without the password'); assert.equal((await call('POST', '/v1/tech', { adult: 'NOPE22', yes: true }, own)).status, 404);
+  const t = (await call('POST', '/v1/tech', { adult: asked.code, yes: true }, own)).json; assert.equal(t.adults[0].name, 'Runa b'); assert.ok(t.adults[0].ok); assert.ok(!JSON.stringify(t).includes('adult-device'));
+  assert.equal((await call('GET', '/v1/adult', null, dev)).json.ok, true); const n = seen.length; assert.equal((await say('hallo')).status, 200);
+  const sent = seen.slice(n); assert.equal(sent.length, 1); assert.equal(sent[0].body.model, 'mistralai/mistral-small-2603'); assert.deepEqual(sent[0].body.provider, { only: ['mistral'], data_collection: 'deny' }); assert.equal(sent[0].body.models, undefined);
+  assert.equal((await say('sie ist 16 Jahre alt')).status, 451); assert.equal((await say('eine Schülerin')).status, 451); assert.equal(seen.length, n + 1, 'never asked anybody');
+  assert.equal((await say('hallo', { ...dev, 'X-Velthar-Device': 'adult-device-0002' })).status, 403, 'nobody else');
+  await call('POST', '/v1/tech', { adult: asked.code, yes: false }, own); assert.equal((await say('hallo')).status, 403, 'taken back');
+});
+
 test('a purse that runs low: the best writer takes every third page, the small one thinks first, an empty one pays nobody', () => {
   const { storyWriter } = require('../server'), w = p => Array.from({ length: 6 }, () => storyWriter(p));
   assert.ok(w(0.9).every(x => x.model === 'claude-sonnet-5-6')); assert.equal(w(0.4).filter(x => x.model === 'claude-sonnet-5-6').length, 2);

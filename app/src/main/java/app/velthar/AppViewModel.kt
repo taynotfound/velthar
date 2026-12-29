@@ -446,7 +446,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             "anthropic" -> if (cfg.apiKey.isBlank() || Grown.sensual(profile)) null else ClaudeClient(cfg.apiKey, if (cheapClaude) ClaudeClient.CHEAP_MODEL else cfg.model)
             "local" -> LocalProvider(getApplication(), data.settings.localModel, data.settings.localGpu)
             // Main replies use the server's main model, stories its best one; summaries, tags and helpers its cheaper one.
-            "velthar" -> OpenAiCompatProvider(ProviderDefs.VELTHAR, cfg.copy(model = if (story) "velthar-story" else if (cheapClaude) "velthar-helper" else "velthar"), noClaude = Grown.sensual(profile))
+            "velthar" -> OpenAiCompatProvider(ProviderDefs.VELTHAR, cfg.copy(model = if (story) "velthar-story" else if (cheapClaude) "velthar-helper" else "velthar"), mark = if (Grown.explicit(profile)) "explicit" else if (Grown.sensual(profile)) "no_claude" else null)
             else -> OpenAiCompatProvider(ProviderDefs.byId(id), cfg)
         }
     }
@@ -478,7 +478,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-    fun allowsExplicit(id: String) = Grown.allows(id, if (id == "local") data.settings.localModel.orEmpty() else providerConfig(id).model.ifBlank { ProviderDefs.byId(id).defaultModel })
+    /** Over our own server only after the owner approved this phone, and only while a code guards the app: whoever picks it up is not let in. */
+    val serverExplicit: Boolean get() = data.settings.adultOk && data.settings.pinHash != null
+    var askingAdult by mutableStateOf(false); private set
+    /** With a [name]: ask the owner. Without: has something changed? */
+    fun checkAdult(name: String? = null, quiet: Boolean = false) = viewModelScope.launch { if (askingAdult) return@launch; askingAdult = true
+        try { val a = VeltharApi.adult(name); updateSettings { it.copy(adultOk = a.ok, adultCode = a.code.orEmpty()) } } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; if (!quiet) error = e.message } finally { askingAdult = false } }
+    fun allowsExplicit(id: String) = if (id == "velthar") serverExplicit else Grown.allows(id, if (id == "local") data.settings.localModel.orEmpty() else providerConfig(id).model.ifBlank { ProviderDefs.byId(id).defaultModel })
     val explicitReady: Boolean get() = providerOrder.any { allowsExplicit(it) && buildProvider(it, false) != null && (it != "local" || localReady) }
     val anyProviderReady: Boolean get() = providerOrder.any { buildProvider(it, false) != null }
 
@@ -2393,7 +2399,7 @@ ${Prompts.contentRules(profile.filters)}
                 val post = app.velthar.game.Finds.postNote(c, hours, chat.messages.lastOrNull { it.role == "user" })
                 val cue = "(SYSTEM: Der Spieler öffnet den Chat nach ${if (hours >= 48) "${hours / 24} Tagen" else "$hours Stunden"} wieder. Es ist $daypart. " +
                     "Schreib DU zuerst, 1–3 Sätze: begrüße ihn passend zu Tageszeit und Beziehungsstufe und greif etwas Konkretes auf – einen offenen Faden, einen Fakt über ihn, etwas, das dir inzwischen passiert ist. " +
-                    post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
+                    Grown.afterglow(profile, c, chat.messages) + post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() } + ChatMessage("user", cue)
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + (if (c.kindOf == Kind.PET) "" else app.velthar.game.Plans.note(c.plans, today())) + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt, who = c.name) + app.velthar.game.Fireside.remembered(c, profile))

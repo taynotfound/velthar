@@ -89,7 +89,7 @@ class RpAiTest {
 
         fun check(name: String, ok: Boolean, detail: String = "") {
             if (ok) passed++ else failed++
-            report.appendLine("- ${if (ok) "✅" else "❌"} $name${if (detail.isNotBlank()) " — $detail" else ""}")
+            report.appendLine("- ${if (ok) "✅" else "❌"} $name${if (detail.isNotBlank()) " — ${detail.replace('\n', ' ')}" else ""}")
         }
 
         fun finish() {
@@ -268,6 +268,10 @@ class RpAiTest {
     /** Swapped parts, at the harmless level: the thief is them now, and a pair of kings wins. */
     @Test fun swapped() = go { for ((id, who, say) in listOf(Triple("thief", "mirelle", "Und die Ausrede?"), Triple("order", "dagny", "Ich mag es langsam, und Kitzeln ist tabu."), Triple("court", "aurel", "Erster Versuch. Ich höre."))) {
         val c = Chat(who, 80, adult, "swapped-$id"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == id }.let { app.velthar.game.Dates.turned(it) ?: it }; c.turn(plan.ask, plan.title); c.turn(say); c.finish() } }
+
+    /** A whole evening in a play, at the harmless level: the turn comes, the parts hold, and the way out works. */
+    @Test fun longPlay() = go { val c = Chat("kaelen", 80, adult, "longPlay"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.turned(app.velthar.game.Dates.PLAYS.first { it.id == "guard" })!!; c.turn(plan.ask, plan.title)
+        for (say in listOf("*Ich stehe stramm und sehe an die Wand.* Kein Wort, habe ich gesagt.", "*Ich räuspere mich.* Das war kein Wort. Das war der Hals.", "*Ich schaue doch hin, nur kurz.*", "*Meine Hand geht zum Schwertgriff.* Bleib hinter mir.", "Es war nur die Katze. *Ich drehe mich um und stehe viel zu nah vor dir.*", "Wie viele Vorschriften sind eigentlich noch übrig?", app.velthar.game.Dates.OVER)) c.turn(say); c.finish() }
 
     /** The newer plays, at the harmless level: who is who, and does it begin. */
     @Test fun newPlays() = go { for ((id, who, say) in listOf(Triple("tailor", "brann", "*Ich hebe die Arme.* Fangen Sie an. Wo messen Sie zuerst?"), Triple("cards", "vex", "Ein Paar Könige. Und du?"), Triple("fortune", "juna", "*Ich halte dir die Hand hin.* Na dann."))) {

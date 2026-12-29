@@ -7,6 +7,10 @@ import org.junit.Test
 class RhythmTest {
     private fun talk(vararg t: String) = t.map { ChatMessage("assistant", it) }
     private val same = "*hebt eine Braue und legt die Feder weg* " + "Wort ".repeat(70) + "*tippt mit der Feder auf den Tisch*"
+    @Test fun gesturesKeepTheirForm() { fun u(t: String) = ChatMessage("user", t)
+        val h = listOf(u("*Ich setze mich.* Guten Abend."))
+        val t = Rhythm.staged(h, null, "Juna").last().text; assertTrue(t, t.startsWith(h[0].text) && "dritten Person" in t && "Was Juna tut" in t)
+        for ((l, n) in listOf(listOf(u("Hallo!")) to null, listOf(u("🔴 STOPP")) to null, h to "zwei Sätze in der Ich-Form", h + ChatMessage("assistant", "*nickt*") to null)) assertEquals(l, Rhythm.staged(l, n, "Juna")) }
     @Test fun aShortWordGetsAShortAnswer() { assertTrue("25 Wörter" in Rhythm.note(talk(same, same), "ok")); assertTrue("120 Wörter" in Rhythm.note(talk(same, same), "Und dann?")); assertTrue("45 Wörter" in Rhythm.note(talk(same, same), "Ich fahr am Samstag zu meiner Schwester.")) }
     @Test fun theShapeChanges() { assertTrue("Fang mit gesprochenen" in Rhythm.note(talk(same, same), "ok")); assertTrue("ohne Handlung" in Rhythm.note(talk(same, same, same), "ok")); assertFalse("Fang mit" in Rhythm.note(talk(same, "Na gut."), "ok")) }
     @Test fun whatIsWornOutRests() { val w = Rhythm.worn(listOf(same, same, same)); assertTrue("$w", "Feder" in w); assertTrue("$w", "Braue" in w); assertTrue("$w", w.none { it.startsWith("und ") })

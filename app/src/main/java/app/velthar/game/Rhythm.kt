@@ -46,6 +46,12 @@ object Rhythm {
             (nameless?.let { "Der Spieler wird mit „du“ angeredet, der Name fällt höchstens einmal in der Runde; reden sie untereinander über den Spieler, heißt es „lass $it erzählen“, nie „lass ihn“ oder „lass sie“; auch kein „Herr“, „Kerl“, „Junge“, „Dame“ oder „Mädchen“ für den Spieler. " } ?: "") +
             (if (worn.isEmpty()) "" else "Verbraucht, diesmal nicht: ${worn.joinToString("; ")}. ") }
 
+    /** A player who writes "*I sit down*" is imitated: the companion's gestures turn to "I" as well, and back again a line later (measured: 17 of 22).
+     *  Said right behind the last words, where it counts. A thought in the first person ([note]) stays one. */
+    fun staged(sent: List<ChatMessage>, note: String?, name: String): List<ChatMessage> { val at = sent.lastIndex; if (at < 0 || sent[at].role != "user" || "🔴" in sent[at].text || "Ich-Form, " in sent[at].text || "in der Ich-Form" in note.orEmpty()) return sent
+        if (sent.takeLast(6).none { acts(it.text).isNotEmpty() }) return sent
+        return sent.dropLast(1) + sent[at].copy(text = sent[at].text + "\n\n(Regie: Was $name tut, beginnt in Sternchen gleich mit dem Verb in der dritten Person, ohne „ich“, „mein“, „sie“, „er“ und ohne Namen. Der Spieler heißt dabei immer „du“, „dich“, „dir“, nie beim Namen. Gesprochen sagt $name natürlich „ich“.)") }
+
     /** What this reply should be like, given the ones before it and what was just [said]. */
     fun note(history: List<ChatMessage>, said: String): String { val replies = history.filter { it.role == "assistant" }.map { it.text }; if (replies.size < 2) return ""
         val last = replies.takeLast(3); val spoken = ACT.replace(said, " "); val n = count(spoken); val long = last.map(::count).average()

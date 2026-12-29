@@ -141,7 +141,7 @@ data class Promise(val what: String, val at: Long, val kept: Long = 0, val asked
 data class LoveWay(val pace: Int = 0, val length: Int = 0, val mood: Int = 0, val words: Int = 0)
 /** A time the player and a companion were close: when, where, and one thing they said. */
 @Serializable
-data class Night(val at: Long, val place: String = "", val said: String = "", /** What it was: agreed on beforehand, a play; blank when it just happened. */ val why: String = "")
+data class Night(val at: Long, val place: String = "", val said: String = "", /** What it was: agreed on beforehand, a play; blank when it just happened. */ val why: String = "", /** "Next time …": what the player said afterwards, and what they said. */ val next: String = "", val hers: String = "")
 
 /** A question for two: what the player said to it, and what the companion said. */
 @Serializable

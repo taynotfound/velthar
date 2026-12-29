@@ -20,6 +20,14 @@ object Nights {
         val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull()
         return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }) else (c.nights + Night(now, place.take(60), said, why.take(80))).takeLast(30) }
 
+    private val NEXT = Regex("(?:beim |das )?nächste[sn]? mal|next time|wenn wir (?:das )?wieder", RegexOption.IGNORE_CASE)
+    private fun forNext(t: String) = t.replace(SAID, " ").split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”', '»', '«') }.lastOrNull { NEXT.containsMatchIn(it) && it.length in 16..160 && !it.endsWith("?") && !Grown.youngWords(it) }.orEmpty()
+    /** "Next time slower": said by one of the two while it is still that evening, and kept with it. [turns]: the talk with the answer last. */
+    fun wished(nights: List<Night>, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull()?.takeIf { now - it.at < HOURS } ?: return nights
+        if (!Grown.sensual(p) || Embers.at(Embers.sitting(turns.dropLastWhile { it.role == "assistant" }), p.filters.safeword) == Embers.At.NONE) return nights
+        val mine = forNext(turns.lastOrNull { it.role == "user" }?.text.orEmpty()); val hers = forNext(turns.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty())
+        return if (mine.isEmpty() && hers.isEmpty()) nights else nights.dropLast(1) + last.copy(next = mine.ifEmpty { last.next }, hers = hers.ifEmpty { last.hers }) }
+
     /** What tonight is: the game that is going on, or the evening the two had agreed on. */
     fun why(turns: List<ChatMessage>, t: Plan?, today: Long, hour: Int, safeword: String = ""): String = Dates.running(turns, safeword, 1)?.title ?: t?.takeIf { Tryst.due(it, today, hour) == Tryst.Due.NOW }?.let { tr("Verabredet", "A date") }.orEmpty()
 
@@ -76,5 +84,7 @@ object Nights {
         val away = (now - last.at) / DAY
         return (if (before.size <= 3) "Ihr wart euch schon nah, aber es ist noch neu: $name weiß inzwischen eine Kleinigkeit, die der Spieler mag, und traut sich etwas mehr. " else "Ihr kennt euch gut: ein Zeichen, das nur ihr versteht, Abkürzungen, Vertrautheit, über die man lachen kann. Gerade deshalb heute etwas, das ihr so noch nicht hattet. ") +
             (if (away >= 14) "Das letzte Mal ist lange her, und das merkt man $name an. " else "") +
-            (if (last.said.isBlank() && last.place.isBlank()) "" else "Beim letzten Mal" + (if (last.place.isBlank()) "" else " (${last.place})") + (if (last.said.isBlank()) "" else " sagte $name: »${last.said}«") + ". Höchstens eine leise Anspielung darauf, nie wiederholen. ") }
+            (if (last.said.isBlank() && last.place.isBlank()) "" else "Beim letzten Mal" + (if (last.place.isBlank()) "" else " (${last.place})") + (if (last.said.isBlank()) "" else " sagte $name: »${last.said}«") + ". Höchstens eine leise Anspielung darauf, nie wiederholen. ") +
+            (if (last.next.isBlank()) "" else "Der Spieler hat danach gesagt: »${last.next}«. $name hat sich das gemerkt und lässt es heute einfließen, ohne es anzukündigen, soweit $name es selbst auch will. ") +
+            (if (last.hers.isBlank()) "" else "$name hat danach selbst gesagt: »${last.hers}«. Das gilt noch, und $name besteht heute darauf. ") }
 }

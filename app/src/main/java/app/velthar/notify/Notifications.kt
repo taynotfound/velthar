@@ -144,6 +144,10 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         profile.lifeBook?.let { b -> b.training?.takeIf { app.velthar.game.Trainings.due(it, today) }?.let { b.keeper } }?.let { id -> profile.characters.firstOrNull { it.id == id && !it.dead } }?.let { c ->
             Notify.write(applicationContext, 2500, "📔 ${c.name.callName()}", c, tr("Heute steht Training im Tagebuch. Wie läuft's?", "There's training in the diary today. How is it going?")); return Result.success()
         }
+        // Tonight is yours: a word that gives nothing away to anybody reading over a shoulder.
+        profile.characters.firstOrNull { it.tryst != null && app.velthar.game.Tryst.may(profile, it) && app.velthar.game.Tryst.ping(it, today) != null }?.let { c ->
+            Notify.write(applicationContext, 2000 + (c.id.hashCode() and 0xfff), "🌙 ${c.name.callName()}", c, app.velthar.game.Tryst.ping(c, today)!!); return Result.success()
+        }
         // Somebody remembers what you have today, or had yesterday.
         app.velthar.game.Plans.callers(profile.characters).firstNotNullOfOrNull { c -> app.velthar.game.Plans.ping(c.plans, today)?.let { c to it } }?.let { (c, line) ->
             Notify.write(applicationContext, 2000 + (c.id.hashCode() and 0xfff), "🗓️ ${c.name.callName()}", c, line); return Result.success()

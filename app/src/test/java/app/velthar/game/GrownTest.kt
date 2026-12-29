@@ -218,7 +218,7 @@ class GrownTest {
     @Test fun itCracklesBeforeAnythingHappens() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val now = System.currentTimeMillis()
         fun c(aff: Int) = Character(name = "Dagny", affection = aff)
         fun t(say: String, d: Int = 0) = listOf(ChatMessage("assistant", "Hm."), ChatMessage("assistant", "Na?", affection = d), ChatMessage("user", say))
-        val all = listOf(55, 70, 90).map { Nights.spark(c(it), t("Was machst du?"), p, now) }; assertEquals(3, all.toSet().size); assertTrue(all.all { "KNISTERN" in it && "keine Szene" in it }); assertTrue("SEHNSUCHT" in Nights.spark(c(80).copy(nights = listOf(Night(now - 20 * 86_400_000L))), t("Na?"), p, now))
+        val all = listOf(55, 70, 90).map { Nights.spark(c(it), t("Was machst du?"), p, now) }; assertEquals(3, all.toSet().size); assertTrue(all.all { "KNISTERN" in it && "keine Szene" in it }); assertTrue(all.all { w -> Embers.staged(t("Was machst du?"), w, null, "Dagny").last().text.let { it.startsWith("Was machst du?\n\n*") && it.endsWith(".*") } }); assertTrue("SEHNSUCHT" in Nights.spark(c(80).copy(nights = listOf(Night(now - 20 * 86_400_000L))), t("Na?"), p, now))
         for ((who, say) in listOf(c(40) to t("Na?"), c(80) to t("Ich bin traurig."), c(80) to t("Na?", -3), c(80) to t("*Ich küsse dich.*"), c(80).copy(nights = listOf(Night(now - 86_400_000L))) to t("Na?"), c(80).copy(kind = Kind.CREATURE) to t("Na?"))) assertEquals("", Nights.spark(who, say, p, now)) }
     @Test fun familyIsFamily() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun c(r: String) = Character(name = "Dagny", affection = 90, categories = mapOf("Wie steht ihr zueinander?" to r))

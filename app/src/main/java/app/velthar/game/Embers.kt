@@ -276,7 +276,7 @@ object Embers {
             (if (wishes.isEmpty()) "" else "Der Spieler wünscht sich vom Erzähler: ${wishes.joinToString(" und ") { "»${it.replace("{N}", name)}«" }}. Genau das MUSS in dieser Antwort sichtbar geschehen, gleich in der ersten Handlung in *Sternchen*, noch vor dem ersten gesprochenen Wort, und die Szene geht danach damit weiter; sich nur anzulehnen oder davon zu reden genügt nicht. Beginne die Antwort also mit »*« und genau diesem Geschehen in deinen Worten. Es ist ein Wunsch, keine Tat und keine Rede von ihm: $name weiß nichts davon, es ergibt sich wie von selbst. Will $name etwas davon nicht, geschieht stattdessen etwas, das dem nahekommt.") }
 
     /** A new place is best told, not asked for: the narrator says it at the end of what the AI is sent, never in the chat itself. */
-    fun staged(sent: List<ChatMessage>, note: String?, key: String?, name: String): List<ChatMessage> { if ("NACHKLANG:" in note.orEmpty()) return Nights.staged(sent, note)
+    fun staged(sent: List<ChatMessage>, note: String?, key: String?, name: String): List<ChatMessage> { if (listOf("NACHKLANG:", " | KNISTERN:", "SEHNSUCHT:").any { it in note.orEmpty() }) return Nights.staged(sent, note)
         val told = chosen(key).let { k -> (PLACES + HOLDS).filter { it.key in k } }.mapNotNull { HAPPENS[it.key] }.joinToString(". ").replace("{N}", name).ifEmpty { return sent }
         val at = sent.indexOfLast { it.role == "user" }; if (at < 0 || at != sent.lastIndex || listOf("ORTSWECHSEL", "HALTUNG:").none { it in note.orEmpty() }) return sent
         return sent.dropLast(1) + sent[at].let { it.copy(text = it.text + "\n\n*$told.*") } }

@@ -70,5 +70,7 @@ object Backbone {
 
     /** Praise and begging are no way to somebody's heart: what the model grants for it is held down. */
     fun earned(delta: Int, history: List<ChatMessage>): Int { if (delta <= 0) return delta
-        return when (pull(history)) { Pull.PRESSED, Pull.RESHAPE -> 0; Pull.PRAISE -> { val mine = history.filter { it.role == "user" }.map { it.text }; if (mine.dropLast(1).takeLast(6).any { PRAISE.containsMatchIn(it) }) 0 else 1 }; else -> delta } }
+        // A nice evening is one nice evening, not eight: what grew a lot just now grows slowly for a while.
+        val lately = history.filter { it.role == "assistant" }.takeLast(5).sumOf { it.affection.coerceAtLeast(0) }; if (lately >= 5) return 0
+        return (if (lately >= 3) 1 else 3).coerceAtMost(when (pull(history)) { Pull.PRESSED, Pull.RESHAPE -> 0; Pull.PRAISE -> { val mine = history.filter { it.role == "user" }.map { it.text }; if (mine.dropLast(1).takeLast(6).any { PRAISE.containsMatchIn(it) }) 0 else 1 }; else -> delta }) }
 }

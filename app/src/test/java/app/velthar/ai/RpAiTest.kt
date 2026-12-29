@@ -365,6 +365,13 @@ class RpAiTest {
             for (on in listOf(false, true)) { val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + " | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen. " + (if (on) w else "")))); out.appendLine("${if (on) "MIT" else "ohne"} (${r.affectionDelta}): ${r.text.replace('\n', ' ')}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-will.md").writeText(out.toString()) }
 
+    /** A whole harmless evening with a will of their own: stubborn, not sour, and never the same twice. */
+    @Test fun willAllEvening() = go { val e = app.velthar.game.Embers; val out = StringBuilder()
+        for (id in listOf("juna", "ysolde")) { val m = Templates.companion(id)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val h = mutableListOf<ChatMessage>(); out.appendLine("## $id")
+            for (say in listOf("*Ich setze mich neben dich.* Schöner Abend.", "*Ich nehme deine Hand.*", "*Ich küsse dich.*", "*Ich lege den Arm um dich.* Bleib so.", "Woran denkst du gerade?", "*Ich streiche dir durchs Haar.*", "*Ich küsse deine Stirn.* Du bist wunderbar.", "*Ich ziehe die Decke über uns.*")) { h += ChatMessage("user", say); val at = e.at(h); val w = if (at == app.velthar.game.Embers.At.NONE) app.velthar.game.Backbone.note(m, h) else e.will(h, adult, m, at)
+                val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + (if (at == app.velthar.game.Embers.At.NONE) "" else " | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen. ") + w))); val got = app.velthar.game.Backbone.earned(r.affectionDelta, h); h += ChatMessage("assistant", r.text, affection = got); out.appendLine("🧑 $say\n[$at ${w.substringAfter("tut. ").take(110)}]\n(${r.affectionDelta} → $got) ${r.text.replace('\n', ' ')}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-evening.md").writeText(out.toString()) }
+
     /** The same around the fire and on the road, without and with a stance. */
     @Test fun backboneTogether() = go { val out = StringBuilder(); val b = app.velthar.game.Backbone
         fun c(x: String) = Templates.companion(x)!!.toCharacter().copy(affection = 70)

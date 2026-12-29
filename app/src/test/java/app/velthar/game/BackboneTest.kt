@@ -28,6 +28,9 @@ class BackboneTest {
         fun w(h: List<ChatMessage>, at: Embers.At = Embers.At.THERE) = Embers.will(h, f, ys, at)
         assertTrue("bleibt beim Nein" in w(t("*küsst dich* Nein. Heute nicht.", "Ach komm, bitte!"))); assertTrue("kühlt Ysolde sofort ab" in w(t("Hm.", "Mach schon.")))
         assertTrue("NICHT darauf ein" in w(listOf(ChatMessage("user", "Feigling."), ChatMessage("assistant", "Sag das nicht noch mal.", affection = -3), ChatMessage("user", "*Ich küsse dich.*"))))
-        val seen = (1..4).map { n -> w(List(n) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "*Ich küsse dich.*")) }; assertEquals(4, seen.toSet().size); assertTrue(seen.all { "EIGENER WILLE" in it }) }
+        val seen = (1..4).map { n -> w(List(n) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "*Ich küsse dich.*"), Embers.At.NEARING) }; assertEquals("", w(List(5) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "*Ich küsse dich.*"))); assertEquals(4, seen.toSet().size); assertTrue(seen.all { "EIGENER WILLE" in it }) }
+    @Test fun oneEveningIsOneEvening() {
+        fun h(vararg d: Int) = d.map { ChatMessage("assistant", "Hm.", affection = it) } + ChatMessage("user", "*Ich nehme deine Hand.*")
+        assertEquals(2, Backbone.earned(2, h(0, 1))); assertEquals(1, Backbone.earned(3, h(2, 1))); assertEquals(0, Backbone.earned(3, h(2, 1, 1, 1))); assertEquals(2, Backbone.earned(2, h(3, 3, 0, 0, 0, 0, 0))); assertEquals(-3, Backbone.earned(-3, h(3, 3))) }
     @Test fun charmIsNoShortcut() { assertEquals(0, Backbone.earned(3, t("Nein.", "Bitte, bitte!"))); assertEquals(1, Backbone.earned(3, t("Du bist wunderschön."))); assertEquals(0, Backbone.earned(2, t("Du bist wunderschön.", "Hm.", "Du bist toll."))); assertEquals(3, Backbone.earned(3, t("Ich habe dir das Buch deiner Mutter gefunden."))); assertEquals(-2, Backbone.earned(-2, t("Bitte!"))) }
 }

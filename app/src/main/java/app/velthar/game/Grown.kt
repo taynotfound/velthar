@@ -51,13 +51,20 @@ object Grown {
     @Volatile var on = false; private set
     /** Whether romance for grown-ups is on: only then a character sheet says what somebody likes when it gets close. */
     @Volatile var open = false; private set
-    private var hidden: List<String> = emptyList(); private var seen: List<Profile>? = null
+    @Volatile private var hidden: Map<String, List<String>> = emptyMap(); private var seen: List<Profile>? = null
     /** Keeps [on] and the sentences no other provider may read in step with what is stored. */
     @Synchronized fun follow(all: List<Profile>, active: Profile) { on = explicit(active); open = up(active) && active.filters.romance >= 2; if (all === seen) return; seen = all
-        hidden = all.flatMap { p -> p.chats.flatMap { it.messages } + p.stories.flatMap { it.messages } + p.groups.flatMap { it.messages } }.filter { it.adult }.takeLast(600)
-            .flatMap { m -> (listOf(m.text) + listOfNotNull(m.thoughts)).flatMap { it.split(CUT) } }.map { it.trim().trim('*', '"', '„', '“', '”') }.filter { it.length >= 16 }.distinct().sortedByDescending { it.length } }
-    private val CUT = Regex("(?<=[.!?…])\\s+|\\n+")
-    /** For everybody outside: what was written while explicit scenes were on is not in it. */
-    fun clean(s: String): String { var t = s; for (h in hidden) if (h in t) t = t.replace(h, "…"); return t }
+        val told = all.flatMap { p -> p.chats.flatMap { it.messages } + p.stories.flatMap { it.messages } + p.groups.flatMap { it.messages } }.filter { it.adult }.takeLast(6000).flatMap { listOf(it.text) + listOfNotNull(it.thoughts) } + all.flatMap { it.veiled }
+        hidden = told.asSequence().flatMap { it.split(CUT) }.map { it.trim().trim('*', '"', '„', '“', '”') }.filter { it.length >= HEAD }.distinct().groupBy { it.take(HEAD) } }
+    private val CUT = Regex("(?<=[.!?…])\\s+|\\n+"); private const val HEAD = 16
+    private fun notes(p: Profile) = (p.characters.flatMap { it.moments + it.memories + it.playerFacts + it.milestones + it.lifeLog.map { l -> l.text } + it.nextNudge + it.outfit } + p.chats.map { it.summary } + p.groups.map { it.summary } + p.stories.map { it.summary }).filter { it.length >= HEAD }
+    /** What was noted down with this save while explicit scenes are on: it stays with the providers who may read it, also later. */
+    fun veil(was: Profile?, now: Profile): Profile { if (!explicit(now) || was != null && was.characters === now.characters && was.chats === now.chats && was.groups === now.groups && was.stories === now.stories) return now
+        val new = notes(now) - (was?.let(::notes).orEmpty()).toSet() - now.veiled.toSet(); return if (new.isEmpty() || was == null) now else now.copy(veiled = (now.veiled + new).takeLast(500)) }
+    /** For everybody outside: what was written while explicit scenes were on is not in it, not even the beginning of a sentence. */
+    fun clean(s: String): String { val all = hidden; if (all.isEmpty() || s.length < HEAD) return s; val out = StringBuilder(); var i = 0
+        while (i < s.length) { val n = if (i + HEAD > s.length) 0 else all[s.substring(i, i + HEAD)]?.maxOf { h -> var k = HEAD; while (k < h.length && i + k < s.length && h[k] == s[i + k]) k++; k } ?: 0
+            if (n == 0) out.append(s[i++]) else { out.append("…"); i += n } }
+        return out.toString() }
     fun clean(h: List<ChatMessage>) = h.map { if (it.adult) it.copy(text = if (it.role == "user") "(…)" else tr("(Eine vertraute Szene zwischen Erwachsenen; hier nicht wiedergegeben.)", "(A private scene between adults; not repeated here.)"), thoughts = null) else it }
 }

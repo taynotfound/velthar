@@ -187,6 +187,9 @@ data class Song(
 
 /** Eigenleben: one thing a companion did while the player was away – told by [by], maybe together with others. */
 @Serializable
+data class OwnPlay(val title: String, val ask: String)
+
+@Serializable
 data class LifeEntry(
     val time: Long,
     val place: String,                     // "🍺 Taverne"
@@ -553,6 +556,8 @@ data class Filters(
 data class Profile(
     val id: String = newId(),
     val name: String = "Spieler",
+    val veiled: List<String> = emptyList(),   // summaries, facts and moments written down while explicit scenes were on: like ChatMessage.adult
+    val plays: List<OwnPlay> = emptyList(),   // role plays of the player's own (game/Dates.kt)
     val grownUp: Long = 0,           // game/Grown.kt: 0 = never asked, 1 = 18 or older, else minus the day they said no
     val coins: Int = 100,
     val recommendedPaid: Map<String, Int> = emptyMap(),   // account → how many recommendations have been paid out

@@ -46,11 +46,15 @@ object Dates {
             "Die Figur nimmt freiwillig die Maske ab, bevor sie muss, und das ist die mutigste Antwort des Abends", "zwei Maskierte auf einem Ball; Fragen und Pfänder reihum"),
         Plan("order", "👑", 3, "Heute befehle ich", "Tonight I'm in charge", "in meinem Zimmer", "in my room", "Eine Nacht lang sage ich, was geschieht. Vorher sagst du mir, was du dir wünschst und was tabu ist. Ein Wort von dir, und wir hören auf. Abgemacht?", "For one night I say what happens. First you tell me what you wish for and what is off limits. One word from you and we stop. Agreed?",
             "Die Rollen kippen: Mit einem einzigen Satz übernimmt die Figur die Führung, falls der Spieler mitgeht", "der Spieler führt, die Figur lässt sich führen, so weit es zu ihr passt; ZUERST wird abgesprochen, was gewünscht und was tabu ist"))
-    fun plays(p: Profile) = if (Grown.sensual(p)) PLAYS else emptyList()
+    fun plays(p: Profile) = if (Grown.sensual(p)) PLAYS + p.plays.map(::own) else emptyList()
 
     /** Where the two of you can go. [p] already through [Grown.cast]. */
     fun open(p: Profile) = ALL.filter { it.from <= p.filters.romance && (it.from < 2 || Grown.up(p)) }
-    fun of(m: ChatMessage?): Plan? = m?.takeIf { it.role == "user" }?.quote?.let { q -> (ALL + PLAYS).firstOrNull { it.isIt(q) } }
+    fun of(m: ChatMessage?): Plan? = m?.takeIf { it.role == "user" }?.quote?.let { q -> (ALL + PLAYS).firstOrNull { it.isIt(q) } ?: if (q.startsWith(OWN)) own(OwnPlay(q.removePrefix(OWN), m.text)) else null }
+    private const val OWN = "🎭 "
+    /** A role play the player wrote: everything about it is in the invitation itself. */
+    fun own(o: OwnPlay) = Plan("own:" + o.title, "✍️", 3, OWN + o.title, OWN + o.title, "in meinem Zimmer", "in my room", o.ask, o.ask,
+        "Etwas, das in dieser Geschichte angelegt ist, kommt anders als gedacht und bringt euch näher", "was der Spieler sich ausgedacht hat und in der Einladung steht: ${o.ask.replace('\n', ' ').take(300)}")
 
     /** Now and then they ask first: somebody close, whose way it is, and never twice in the same week. */
     fun theirs(p: Profile, c: Character, day: Long): Plan? { val f = Grown.cast(p, listOf(c)); if (f.filters.romance < 1 || c.kindOf != Kind.HUMAN || c.dead || c.affection < 60) return null
@@ -63,6 +67,7 @@ object Dates {
     fun note(history: List<ChatMessage>, name: String, safeword: String = ""): String {
         val at = history.indexOfLast { of(it) != null }; if (at < 0) return ""; val plan = of(history[at])!!; val since = history.drop(at).filter { it.role == "user" }
         if (since.any { app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } || history.last().time - history[at].time > 36 * 3_600_000L) return ""
+        if (plan.roles.isNotBlank() && since.any { Grown.youngWords(it.text) }) return " | ABLEHNEN: Darin kommt jemand vor, der nicht erwachsen ist. $name spielt das nicht, sagt klar Nein, legt jede Rolle ab und flirtet nicht weiter."
         if (plan.roles.isNotBlank()) return when (since.size) {
             1 -> " | ROLLENSPIEL-EINLADUNG: Der Spieler schlägt $name ein Spiel für Erwachsene vor: „${plan.title}“ (${plan.roles}). $name entscheidet selbst, ob das passt; wenn ja, mit einem kurzen Zwinkern außerhalb der Rolle (eine Bedingung, ein eigenes Tabu oder eine Idee dazu), dann sofort hinein: in der gespielten Rolle; was der Spieler dafür erfindet, gibt es im Spiel wirklich; mit einem ersten Bild vom Ort."
             5 -> " | ROLLENSPIEL „${plan.title}“, DIE WENDUNG: ${plan.turn}. Fang damit an und lass den Spieler entscheiden."

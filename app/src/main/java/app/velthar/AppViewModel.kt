@@ -157,7 +157,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     init { syncTown(); Grown.follow(data.profiles, profile) }
     private fun commit(asked: AppData) {
-        val d = asked.copy(profiles = asked.profiles.map(Grown::kept)); data = d; Grown.follow(d.profiles, profile)
+        val d = asked.copy(profiles = asked.profiles.map { p -> Grown.veil(data.profiles.firstOrNull { it.id == p.id }, Grown.kept(p)) }); data = d; Grown.follow(d.profiles, profile)
         syncTown()
         saveJob?.cancel()
         saveJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(350); store.save(d) }
@@ -1683,6 +1683,9 @@ ${Prompts.contentRules(profile.filters)}
 
     /** False when it could not be sent; then the words and the photo stay where they are. */
     /** Ask somebody out: the chat goes on where you wanted to go; if the invitation can't be sent, they stay where they were. */
+    /** A role play you wrote yourself: false when it has something childlike in it, that never gets in. */
+    fun keepPlay(title: String, ask: String): Boolean { val t = title.trim().take(40).ifBlank { return false }; if (ask.isBlank() || Grown.youngWords("$t $ask")) return false; updateProfile { p -> p.copy(plays = (p.plays.filter { it.title != t } + OwnPlay(t, ask.trim().take(600))).takeLast(30)) }; return true }
+    fun dropPlay(title: String) = updateProfile { p -> p.copy(plays = p.plays.filter { it.title != title }) }
     fun askOut(charId: String, plan: app.velthar.game.Dates.Plan, words: String): Boolean { val was = character(charId) ?: return false; meetHere(charId, plan.place)
         if (sendToCompanion(charId, words, quote = plan.title)) return true
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(scene = was.scene, sceneAt = was.sceneAt) else it }) }; return false }
@@ -2437,7 +2440,7 @@ ${Prompts.contentRules(profile.filters)}
         val c = character(charId) ?: return
         val line = momentOf(c, m)
         val pinned = line in c.moments
-        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(moments = if (pinned) it.moments - line else (it.moments + line).takeLast(12)) else it }) }
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(moments = if (pinned) it.moments - line else (it.moments + line).takeLast(12)) else it }, veiled = if (m.adult && !pinned) (p.veiled + line).distinct() else p.veiled) }
         if (!pinned) celebrate("⭐", tr("Lieblingsmoment gemerkt", "Favourite moment saved"))
         if (!pinned) keepMemory("moment:$charId:${line.hashCode()}", "💛", line.substringAfter(": "), app.velthar.stickers.Mood.LOVE, c)
     }

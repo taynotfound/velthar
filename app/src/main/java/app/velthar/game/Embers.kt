@@ -43,6 +43,12 @@ object Embers {
     val WORD_NAMES get() = listOf(tr("Wie die Figur", "Like them"), tr("Zärtlich", "Tender"), tr("Direkt", "Plain"), tr("Derb", "Dirty"))
     val PACE_NAMES get() = listOf(tr("Wie es kommt", "As it comes"), tr("Langsam", "Slow"), tr("Ungeduldig", "Eager"))
 
+    /** A line pinned as a favourite, or one that got a heart, in a moment like this: that went down well. */
+    fun pleased(turns: List<ChatMessage>, who: Character?, open: Boolean = false): String { if (who == null) return ""
+        val hearts = turns.filter { it.role == "assistant" && it.mark in HEARTS && NEAR.containsMatchIn(it.text) && (open || !it.adult) }.map { it.text }; val pins = who.moments.map { it.substringAfter(": ") }.filter { NEAR.containsMatchIn(it) }
+        val l = (pins + hearts).map { it.replace("*", "").replace(Regex("\\s+"), " ").trim().take(130) }.distinct().takeLast(3); return if (l.isEmpty()) "" else "Das ist beim Spieler gut angekommen (den Ton und die Art treffen, NIE den Wortlaut wiederholen): ${l.joinToString(" | ") { "»$it«" }}. " }
+    private val HEARTS = setOf("❤️", "❤", "🔥", "😍", "🥰", "😘", "💛")
+
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
@@ -62,7 +68,7 @@ object Embers {
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)]
             else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. "
         } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
-            wishes(p.filters) +
+            wishes(p.filters) + pleased(turns, who, open) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
             "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + "Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht."

@@ -1045,6 +1045,7 @@ open class ScreenshotTest {
     private fun ageDate(name: String, at: Int, play: Boolean = false) = screen(name, { vm -> androidx.compose.foundation.layout.Box(Modifier.padding(top = 40.dp)) { DateCard(vm.profile.characters.first { !it.isPlayer }, vm.playerCharacter, "Tay", app.velthar.game.Dates.ALL, if (play) app.velthar.game.Dates.PLAYS else emptyList(), at, play, onKeep = if (play) { _, _ -> true } else null) { _, _ -> } } }) { vm -> settle(vm, "velthar") }
     @Test fun agePlayCaptains() = ageDate("48j_play_captains", 3, true)
     @Test fun agePlayThief() = ageDate("48k_play_thief", 1, true)
+    @Test fun agePlaySpouses() = ageDate("48m_play_spouses", 7, true)
     @Test fun agePlayOwn() = ageDate("48l_play_own", -1, true)
     @Test fun ageDateMarket() = ageDate("48f_date_market", 0)
     @Test fun ageDateStars() = ageDate("48g_date_stars", 3)

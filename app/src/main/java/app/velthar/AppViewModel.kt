@@ -825,9 +825,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return if (i < 0) this + picture else take(i + 1) + picture + drop(i + 1)
     }
 
+    /** Explicit scenes are words only: nothing of them is painted or sent to a picture service. */
+    private fun unpainted(l: List<ChatMessage>, quiet: Boolean): Boolean = l.any { it.adult }.also { if (it && !quiet) error = tr("Explizite Szenen werden nicht gemalt, sie bleiben Text.", "Explicit scenes aren't painted, they stay words.") }
+
     fun generateChatScene(charId: String, quiet: Boolean = false) {
         val c = character(charId) ?: return
         val msgs = chatFor(charId).messages.filter { it.role != "image" }.takeLast(6); val shownAt = msgs.lastOrNull()
+        if (unpainted(msgs, quiet)) return
         val recent = msgs.joinToString("\n") { it.text }
         val latest = msgs.takeLast(2).joinToString("\n") { it.text }
         runImageJob(tr("Szene mit ", "Scene with ") + c.name, portrait = false, describe = {
@@ -842,7 +846,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun generateStoryScene(storyId: String, quiet: Boolean = false) {
-        val s = story(storyId) ?: return; val shownAt = s.messages.lastOrNull()
+        val s = story(storyId) ?: return; val shownAt = s.messages.lastOrNull(); if (unpainted(s.messages.takeLast(6), quiet)) return
         val recent = s.messages.filter { it.role == "assistant" }.takeLast(2).joinToString("\n") { it.text }
         // Companions who appear in the scene keep their fixed looks (max two, the prompt is short).
         val shown = s.companionIds.mapNotNull { character(it) }.filter { recent.contains(it.name.callName(), true) }.take(2)
@@ -1616,7 +1620,7 @@ ${Prompts.contentRules(profile.filters)}
     /** Whole save as one file (API keys and the PIN stay out). Images are separate files and not included. */
     fun exportBackup(uri: android.net.Uri) = viewModelScope.launch {
         try {
-            val safe = data.copy(settings = data.settings.copy(apiKey = "", pinHash = null, mpToken = "", mpHandle = "", mpName = "",
+            val safe = data.copy(settings = data.settings.copy(apiKey = "", pinHash = null, adultOk = false, adultCode = "", mpToken = "", mpHandle = "", mpName = "",
                 providers = data.settings.providers.mapValues { it.value.copy(apiKey = "") }))
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(Json.encodeToString(AppData.serializer(), safe).toByteArray()) }
@@ -1634,7 +1638,7 @@ ${Prompts.contentRules(profile.filters)}
             val b = Json { ignoreUnknownKeys = true }.decodeFromString(AppData.serializer(), text)
             if (b.profiles.isEmpty()) throw IllegalStateException()
             val keep = data.settings; dropAiWork()
-            commit(b.copy(settings = b.settings.copy(apiKey = keep.apiKey, pinHash = keep.pinHash, deviceId = keep.deviceId,
+            commit(b.copy(settings = b.settings.copy(apiKey = keep.apiKey, pinHash = keep.pinHash, deviceId = keep.deviceId, adultOk = keep.adultOk, adultCode = keep.adultCode,
                 mpHandle = keep.mpHandle, mpName = keep.mpName, mpToken = keep.mpToken,
                 providers = b.settings.providers.mapValues { (k, v) -> v.copy(apiKey = keep.providers[k]?.apiKey.orEmpty()) } + keep.providers.filterKeys { it !in b.settings.providers })))
             celebrate("📦", tr("Sicherung geladen: ${b.profiles.size} Spielstand/-stände", "Backup restored: ${b.profiles.size} save(s)"), Sfx.ITEM)
@@ -1653,7 +1657,7 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     /** Photos can be shown while our server, which has them described, is among the providers. */
-    val canShowPhotos: Boolean get() = providerConfig("velthar").enabled
+    val canShowPhotos: Boolean get() = providerConfig("velthar").enabled && !Grown.on   // no photo leaves the phone in the middle of an explicit scene
     fun importShown(uri: android.net.Uri, onDone: (String) -> Unit) = viewModelScope.launch {
         try { onDone(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Portraits.importShown(getApplication(), uri) }) }
         catch (e: Exception) { error = e.message }
@@ -1662,7 +1666,7 @@ ${Prompts.contentRules(profile.filters)}
 
     /** Has a newly shown photo described, once. Without a look the talk goes on: then the picture was too dark to make anything out. */
     private suspend fun lookedAt(charId: String, history: List<ChatMessage>): List<ChatMessage> {
-        val m = history.lastOrNull { it.role == "user" }?.takeIf { it.photo != null && it.seen == null } ?: return history
+        val m = history.lastOrNull { it.role == "user" }?.takeIf { it.photo != null && it.seen == null && !it.adult } ?: return history
         val bill = if (keepsBook(charId)) { val mine = profile.id; receiptOn(m.photo!!) { f -> if (profile.id == mine) book(f) } } else null
         val seen = bill ?: try {
             VeltharApi.look(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.ImageGen.file(getApplication(), m.photo!!).readBytes() })
@@ -2442,7 +2446,7 @@ ${Prompts.contentRules(profile.filters)}
         val pinned = line in c.moments
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(moments = if (pinned) it.moments - line else (it.moments + line).takeLast(12)) else it }, veiled = if (m.adult && !pinned) (p.veiled + line).distinct() else p.veiled) }
         if (!pinned) celebrate("⭐", tr("Lieblingsmoment gemerkt", "Favourite moment saved"))
-        if (!pinned) keepMemory("moment:$charId:${line.hashCode()}", "💛", line.substringAfter(": "), app.velthar.stickers.Mood.LOVE, c)
+        if (!pinned && !m.adult) keepMemory("moment:$charId:${line.hashCode()}", "💛", line.substringAfter(": "), app.velthar.stickers.Mood.LOVE, c)
     }
 
     /** Store a chat summary as a memory on the character ("Erinnerungen"). */

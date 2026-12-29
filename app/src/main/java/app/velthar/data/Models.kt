@@ -213,6 +213,7 @@ data class ChatMessage(
     val thoughts: String? = null,   // inner thoughts of the character (shown collapsible)
     val speaker: String? = null,
     val time: Long = System.currentTimeMillis(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class) @kotlinx.serialization.EncodeDefault   // always written: a backup made while they are on must not lose it
     val adult: Boolean = app.velthar.game.Grown.on,   // written while explicit scenes were on: no other provider ever gets to read it
     val image: String? = null,             // generated scene image (role = "image")
     val gained: List<String> = emptyList(), // items the character got in this reply

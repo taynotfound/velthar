@@ -564,6 +564,18 @@ object Templates {
                 "Kaelen has left a glove in your room. Kaelen never leaves anything. There is an hour written inside it, and when he knocks he is still wearing the other one. He wants something from you: a lie in court, tomorrow morning. And he wants something else; you can tell because for once he forgets to be formal. By dawn you have to know which of the two is the pretext."),
             companions = listOf("kaelen"), adult = true,
         ),
+        StoryTemplate(
+            "heissequellen", tr("Unter dem Pass", "Below the Pass"), "♨️", "Romantik", tr("Wortkarg · dampfend", "Sparing with words · steaming"), listOf("Romantik", "Flirt", "Abenteuer"),
+            tr("Zwei Tage Schnee, ein verstauchter Knöchel, und unter dem Pass eine heiße Quelle, die auf keiner Karte steht. Brann kennt sie. Er war einmal mit jemandem hier und hat seither nie davon gesprochen. Er dreht sich höflich um, während du ins Wasser steigst. Dann sagt er ein einziges Wort, und es ist nicht »Gute Nacht«.",
+                "Two days of snow, a sprained ankle, and below the pass a hot spring that is on no map. Brann knows it. He was here with somebody once and has never spoken of it since. He politely turns his back while you get into the water. Then he says a single word, and it isn't “goodnight”."),
+            companions = listOf("brann"), adult = true,
+        ),
+        StoryTemplate(
+            "strophe", tr("Die verbotene Strophe", "The Forbidden Verse"), "🎶", "Humor", tr("Frech · verspielt", "Cheeky · playful"), listOf("Humor", "Romantik", "Flirt"),
+            tr("Juna hat gewettet, dass sie bis morgen früh das unanständigste Lied von Velthar schreibt. Ihr fehlt eine Strophe. Man könne sie nicht erfinden, behauptet sie, man müsse sie erleben, rein der Kunst wegen. Die Tür klemmt, der Wein ist gut, und zum ersten Mal, seit du sie kennst, reimt sich bei ihr gar nichts mehr.",
+                "Juna has bet that by morning she'll have written the most indecent song in Velthar. She is one verse short. You can't make it up, she claims, you have to live it, purely for the sake of art. The door sticks, the wine is good, and for the first time since you've known her nothing rhymes any more."),
+            companions = listOf("juna"), adult = true,
+        ),
         // More ways in, by mood: pick horror, romance, humour, mystery … and start right there.
         StoryTemplate(
             "atmendes_haus", tr("Das Haus, das atmet", "The House That Breathes"), "🏚️", "Horror", tr("Beklemmend · langsam", "Oppressive · slow"), listOf("Horror", "Mystery"),

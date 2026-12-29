@@ -224,7 +224,7 @@ object Multiplayer {
             room.members.joinToString { m -> m.name + plays(room.heroes[m.handle].orEmpty()) } +
             ".\nTitle: ${room.title}\n" + (if (room.premise.isNotBlank()) "Premise: ${room.premise}\n" else "") +
             (if (earlier.isNotBlank()) "What happened long before (stay true to it, don't retell it):\n$earlier\n" else "") +
-            "Each player message starts with the player's name. React to what the players just did, describe the scene vividly and give every " +
+            "Real people of unknown age read along: no erotic or sexual content, whatever a player writes; steer the story elsewhere. Each player message starts with the player's name. React to what the players just did, describe the scene vividly and give every " +
             "player something to respond to, by name. Never decide what a player does, says or feels. A companion somebody brought is alive: give them a short line or a deed of their own now and then, never the solution. Keep it to 2–4 short paragraphs and end " +
             "with an open situation. If a line ends with (DICE …), that outcome is fixed: tell exactly it, without mentioning dice or numbers. If the players find or read something written, put its exact words only in <doc kind=\"Brief|Notiz|Steckbrief|Aushang|Vertrag|Inschrift|Buchseite|Bildschirm\" title=\"short\" by=\"writer or empty\">at most 60 words</doc> at the very end, in the voice of whoever wrote it and with one concrete clue; at most one, and only if it is really there. Write in ${if (english) "English" else "German"}, without headings or lists."
 }

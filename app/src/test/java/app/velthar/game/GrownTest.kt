@@ -70,4 +70,7 @@ class GrownTest {
         val n = Dates.note(listOf(ChatMessage("user", d.ask, quote = d.title)), "Runa"); assertTrue(n, "EINLADUNG" in n && "gestrandet" in n); assertTrue("ABLEHNEN" in Dates.note(listOf(ChatMessage("user", "Du bist eine Schülerin.", quote = d.title)), "Runa")) }
     @Test fun whatWentDownWell() { val c = Character(name = "Runa", moments = listOf("Runa: Mein Hut ist weg.", "Runa: Küss mich noch einmal, langsamer.")); val n = Embers.pleased(listOf(ChatMessage("assistant", "*Ihre Lippen sind kalt.* Bleib.", mark = "🔥"), ChatMessage("assistant", "Ich küsse dich.")), c)
         assertTrue(n, "langsamer" in n && "kalt" in n && "Hut" !in n && "Ich küsse dich" !in n); assertEquals("", Embers.pleased(emptyList(), Character(name = "X"))) }
+    @Test fun aBackupKeepsTheMark() { val p = Profile(grownUp = 1, filters = all.copy(romance = Filters.EXPLICIT))
+        try { Grown.follow(listOf(p), p); assertTrue("\"adult\":true" in kotlinx.serialization.json.Json.encodeToString(ChatMessage.serializer(), ChatMessage("user", "x"))) } finally { Grown.follow(listOf(Profile()), Profile()) } }
+    @Test fun sharedAdventuresStayClean() = assertTrue("no erotic" in app.velthar.ai.Multiplayer.narratorSystem(app.velthar.ai.Multiplayer.Room("r", "adventure", "T"), true))
 }

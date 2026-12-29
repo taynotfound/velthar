@@ -16,7 +16,7 @@ import app.velthar.game.Dates
 
 /** Where to tonight: a picture of the place, an invitation to change as you like, and off it goes. */
 @Composable
-internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<Dates.Plan>, plays: List<Dates.Plan> = emptyList(), start: Int = Math.floorMod(localDay() + c.id.hashCode(), plans.size.toLong()).toInt(), playing: Boolean = false, onKeep: ((String, String) -> Boolean)? = null, onDrop: (String) -> Unit = {}, been: (Dates.Plan) -> Boolean = { false }, both: List<String> = emptyList(), onAsk: (Dates.Plan, String) -> Unit) {
+internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<Dates.Plan>, plays: List<Dates.Plan> = emptyList(), start: Int = Math.floorMod(localDay() + c.id.hashCode(), plans.size.toLong()).toInt(), playing: Boolean = false, onKeep: ((String, String) -> Boolean)? = null, onDrop: (String) -> Unit = {}, been: (Dates.Plan) -> Boolean = { false }, both: List<String> = emptyList(), own: List<String> = emptyList(), onOwn: ((List<String>) -> Unit)? = null, wishes: Filters = Filters(), onAsk: (Dates.Plan, String) -> Unit) {
     var at by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableIntStateOf(start) }; var play by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableStateOf(playing && plays.isNotEmpty()) }; val deck = if (play) plays else plans; val plan = deck[Math.floorMod(at, deck.size)]; var mine by androidx.compose.runtime.saveable.rememberSaveable(plan.id) { mutableStateOf(plan.ask) }; val cs = MaterialTheme.colorScheme; var writing by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableStateOf(at < 0) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
         if (plays.isNotEmpty()) ChoiceGroup(listOf(false to tr("Ausgehen", "Go out"), true to tr("Rollenspiel", "Role play")), play, { play = it })
@@ -33,9 +33,10 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
             Column(Modifier.fillMaxWidth().padding(Gap.m)) {
                 Text("${plan.emoji} ${plan.title.removePrefix("🎭 ")}", Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
                 Text(tr("Mit ${shortName(c)}", "With ${shortName(c)}"), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, color = cs.primary, textAlign = TextAlign.Center)
-                if (plan.id != app.velthar.game.Dares.ID && been(plan)) Text(tr("Schon einmal erlebt: Es geht da weiter, wo ihr wart.", "You've done this before: it goes on where you were."), Modifier.fillMaxWidth().padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
+                if (plan.id != app.velthar.game.Dares.ID && plan.id != app.velthar.game.Jar.ID && been(plan)) Text(tr("Schon einmal erlebt: Es geht da weiter, wo ihr wart.", "You've done this before: it goes on where you were."), Modifier.fillMaxWidth().padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
+        if (plan.id == app.velthar.game.Jar.ID) JarGlass(c, own, wishes, onOwn) { mine = it }
         OutlinedTextField(mine, { mine = it.take(600) }, Modifier.fillMaxWidth(), label = { Text(tr("Deine Einladung", "Your invitation")) }, minLines = 2, maxLines = 6, shape = MaterialTheme.shapes.large)
-        Text(if (plan.id == app.velthar.game.Dares.ID) tr("Reihum, im Chat. Passen darf jeder. Es fängt harmlos an und wird wärmer.", "By turns, in the chat. Everybody may pass. It starts harmless and gets warmer.") else if (play) tr("Ihr spielt beide eine Rolle. Aussteigen geht jederzeit: 🔴 oder dein Safeword.", "You both play a part. You can stop any time: 🔴 or your safeword.") else tr("${shortName(c)} darf auch Nein sagen. Unterwegs passiert etwas, das keiner geplant hat.", "${shortName(c)} may also say no. On the way something happens that nobody planned."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Text(if (plan.id == app.velthar.game.Dares.ID) tr("Reihum, im Chat. Passen darf jeder. Es fängt harmlos an und wird wärmer.", "By turns, in the chat. Everybody may pass. It starts harmless and gets warmer.") else if (plan.id == app.velthar.game.Jar.ID) tr("Ein Zettel ist ein Vorschlag, kein Befehl. Aufhören geht jederzeit: 🔴 oder dein Safeword.", "A slip is a suggestion, not an order. You can stop any time: 🔴 or your safeword.") else if (play) tr("Ihr spielt beide eine Rolle. Aussteigen geht jederzeit: 🔴 oder dein Safeword.", "You both play a part. You can stop any time: 🔴 or your safeword.") else tr("${shortName(c)} darf auch Nein sagen. Unterwegs passiert etwas, das keiner geplant hat.", "${shortName(c)} may also say no. On the way something happens that nobody planned."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         // Only what both said yes to is ever told; a no stays between the scene and the one who said it.
         if (play && both.isNotEmpty()) Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainer) { Column(Modifier.padding(Gap.m)) {
             Text(tr("♥ Das mögt ihr beide", "♥ You both like this"), style = MaterialTheme.typography.titleSmall, color = cs.primary); Text(both.joinToString(" · "), style = MaterialTheme.typography.bodyMedium) } }
@@ -46,6 +47,19 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
         if (play && onKeep != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton({ writing = true }) { Text(tr("Eigenes schreiben", "Write your own")) }
             if (plan.id.startsWith("own:")) TextButton({ onDrop(plan.id.removePrefix("own:")); at = 0 }) { Text(tr("Löschen", "Delete"), color = cs.error) } }
     }
+}
+
+/** The jar: put your own wishes in, draw one. Theirs stay hidden until they are drawn. */
+@Composable
+private fun JarGlass(c: Character, own: List<String>, f: Filters, onOwn: ((List<String>) -> Unit)?, drawn: (String) -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; var no by remember { mutableStateOf(false) }; var last by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableStateOf<String?>(null) }; val cs = MaterialTheme.colorScheme
+    val all = remember(own, f, c) { app.velthar.game.Jar.slips(own, f, c) }
+    if (onOwn != null) { OutlinedTextField(text, { text = it.take(160); no = false }, Modifier.fillMaxWidth(), label = { Text(tr("Dein Wunsch auf einen Zettel", "Your wish on a slip")) }, maxLines = 3, shape = MaterialTheme.shapes.large, isError = no,
+            supportingText = if (no) ({ Text(tr("Das geht nicht: Hier sind alle erwachsen.", "That won't do: everybody here is an adult.")) }) else null,
+            trailingIcon = { TextButton({ app.velthar.game.Jar.with(own, text)?.let { onOwn(it); text = "" } ?: run { no = true } }, enabled = text.trim().length >= 3) { Text(tr("Hinein", "Put in")) } })
+        own.forEach { s -> Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("✍️ $s", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); TextButton({ onOwn(own - s) }) { Text(tr("Raus", "Remove")) } } } }
+    FilledTonalButton({ app.velthar.game.Jar.draw(all, last, kotlin.random.Random.Default)?.let { last = it.text; drawn(app.velthar.game.Jar.said(it, shortName(c))) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes(), enabled = all.isNotEmpty()) { FitText(if (last == null) tr("🏺 Einen Zettel ziehen", "🏺 Draw a slip") else tr("🏺 Noch einmal ziehen", "🏺 Draw again"), LocalTextStyle.current) }
+    Text(tr("Im Krug: ${own.size} von dir, ${all.size - own.size} von ${shortName(c)}.", "In the jar: ${own.size} of yours, ${all.size - own.size} from ${shortName(c)}."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
 }
 
 /** In a love scene: what the next answer should do. It costs nothing, and it is gone after that answer. */

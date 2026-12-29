@@ -564,6 +564,7 @@ data class Profile(
     val id: String = newId(),
     val name: String = "Spieler",
     val veiled: List<String> = emptyList(),   // summaries, facts and moments written down while explicit scenes were on: like ChatMessage.adult
+    val jar: List<String> = emptyList(),      // wishes on slips of paper (game/Jar.kt)
     val plays: List<OwnPlay> = emptyList(),   // role plays of the player's own (game/Dates.kt)
     val grownUp: Long = 0,           // game/Grown.kt: 0 = never asked, 1 = 18 or older, else minus the day they said no
     val coins: Int = 100,

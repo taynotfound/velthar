@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.velthar.data.*
@@ -35,11 +37,12 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
             Column(Modifier.fillMaxWidth().padding(Gap.m)) {
                 Text("${plan.emoji} ${plan.title.removePrefix("🎭 ")}", Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
                 Text(tr("Mit ${shortName(c)}", "With ${shortName(c)}"), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, color = cs.primary, textAlign = TextAlign.Center)
-                if (plan.id != app.velthar.game.Dares.ID && plan.id != app.velthar.game.Jar.ID && been(plan)) Text(tr("Schon einmal erlebt: Es geht da weiter, wo ihr wart.", "You've done this before: it goes on where you were."), Modifier.fillMaxWidth().padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
+                if (plan.id != app.velthar.game.Dares.ID && plan.id != app.velthar.game.Jar.ID && plan.id != app.velthar.game.Dice.ID && been(plan)) Text(tr("Schon einmal erlebt: Es geht da weiter, wo ihr wart.", "You've done this before: it goes on where you were."), Modifier.fillMaxWidth().padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
+        if (plan.id == app.velthar.game.Dice.ID) DiceCup(app.velthar.game.Embers.never(wishes, c)) { mine = plan.ask + " " + app.velthar.game.Dice.said(it) }
         if (plan.id == app.velthar.game.Jar.ID) JarGlass(c, own, wishes, onOwn) { mine = it }
         if (other != null) TextButton({ around = !around }, Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) { Text(if (around) tr("⇄ Wieder wie vorher", "⇄ Back to before") else tr("⇄ Rollen tauschen", "⇄ Swap roles")) }
         OutlinedTextField(mine, { mine = it.take(600) }, Modifier.fillMaxWidth(), label = { Text(tr("Deine Einladung", "Your invitation")) }, minLines = 2, maxLines = 6, shape = MaterialTheme.shapes.large)
-        Text(if (plan.id == app.velthar.game.Dares.ID) tr("Reihum, im Chat. Passen darf jeder. Es fängt harmlos an und wird wärmer.", "By turns, in the chat. Everybody may pass. It starts harmless and gets warmer.") else if (plan.id == app.velthar.game.Jar.ID) tr("Ein Zettel ist ein Vorschlag, kein Befehl. Aufhören geht jederzeit: 🔴 oder dein Safeword.", "A slip is a suggestion, not an order. You can stop any time: 🔴 or your safeword.") else if (play) tr("Ihr spielt beide eine Rolle. Aussteigen geht jederzeit: 🔴 oder dein Safeword.", "You both play a part. You can stop any time: 🔴 or your safeword.") else tr("${shortName(c)} darf auch Nein sagen. Unterwegs passiert etwas, das keiner geplant hat.", "${shortName(c)} may also say no. On the way something happens that nobody planned."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Text(if (plan.id == app.velthar.game.Dares.ID) tr("Reihum, im Chat. Passen darf jeder. Es fängt harmlos an und wird wärmer.", "By turns, in the chat. Everybody may pass. It starts harmless and gets warmer.") else if (plan.id == app.velthar.game.Dice.ID) tr("Wer würfelt, bekommt es vom anderen. Passen geht immer, 🔴 oder dein Safeword beendet es.", "Whoever rolls gets it from the other. You can always pass; 🔴 or your safeword ends it.") else if (plan.id == app.velthar.game.Jar.ID) tr("Ein Zettel ist ein Vorschlag, kein Befehl. Aufhören geht jederzeit: 🔴 oder dein Safeword.", "A slip is a suggestion, not an order. You can stop any time: 🔴 or your safeword.") else if (play) tr("Ihr spielt beide eine Rolle. Aussteigen geht jederzeit: 🔴 oder dein Safeword.", "You both play a part. You can stop any time: 🔴 or your safeword.") else tr("${shortName(c)} darf auch Nein sagen. Unterwegs passiert etwas, das keiner geplant hat.", "${shortName(c)} may also say no. On the way something happens that nobody planned."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         // Only what both said yes to is ever told; a no stays between the scene and the one who said it.
         if (play && both.isNotEmpty()) Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainer) { Column(Modifier.padding(Gap.m)) {
             Text(tr("♥ Das mögt ihr beide", "♥ You both like this"), style = MaterialTheme.typography.titleSmall, color = cs.primary); Text(both.joinToString(" · "), style = MaterialTheme.typography.bodyMedium) } }
@@ -52,6 +55,14 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
             if (plan.id.startsWith("own:")) TextButton({ onDrop(plan.id.removePrefix("own:")); at = 0 }) { Text(tr("Löschen", "Delete"), color = cs.error) } }
     }
 }
+
+/** Two dice on the table: what they show goes into the invitation. */
+@Composable
+private fun DiceCup(never: Collection<String>, rolled: (app.velthar.game.Dice.Throw) -> Unit) { var a by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("?") }; var b by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("?") }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap.m)) { listOf(tr("Was", "What") to a, tr("Wo", "Where") to b).forEachIndexed { i, (label, v) ->
+        Surface(Modifier.weight(1f).fillMaxHeight().heightIn(min = 104.dp).rotate(if (v == "?") 0f else if (i == 0) -2.5f else 2f), shape = MaterialTheme.shapes.extraLarge, color = Color(0xFFF8EED6), contentColor = Color(0xFF3A2A1C), border = BorderStroke(1.dp, Gilt), shadowElevation = 6.dp) {
+            Column(Modifier.padding(Gap.m), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(label, style = MaterialTheme.typography.labelLarge, color = Color(0xFF6B4A2E)); androidx.compose.animation.Crossfade(v, label = "side") { Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) } } } } }
+    FilledTonalButton({ app.velthar.game.Dice.roll(kotlin.random.Random.Default, 0, never).let { a = it.what; b = it.where; rolled(it) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes()) { FitText(if (a == "?") tr("🎲 Würfeln", "🎲 Roll") else tr("🎲 Noch einmal würfeln", "🎲 Roll again"), LocalTextStyle.current) } }
 
 /** The jar: put your own wishes in, draw one. Theirs stay hidden until they are drawn. */
 @Composable

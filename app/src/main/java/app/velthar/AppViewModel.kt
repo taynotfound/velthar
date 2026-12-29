@@ -1701,6 +1701,9 @@ ${Prompts.contentRules(profile.filters)}
     /** A role play you wrote yourself: false when it has something childlike in it, that never gets in. */
     fun keepPlay(title: String, ask: String): Boolean { val t = title.trim().take(40).ifBlank { return false }; if (ask.isBlank() || Grown.youngWords("$t $ask")) return false; updateProfile { p -> p.copy(plays = (p.plays.filter { it.title != t } + OwnPlay(t, ask.trim().take(600))).takeLast(30)) }; return true }
     fun dropPlay(title: String) = updateProfile { p -> p.copy(plays = p.plays.filter { it.title != title }) }
+    /** The next throw of a game that is on: the phone rolls, and the throw is the message. */
+    fun rollDice(charId: String): Boolean { val c = character(charId) ?: return false; val d = app.velthar.game.Dice; val m = chatFor(charId).messages; val at = m.indexOfLast { app.velthar.game.Dates.of(it) != null }.coerceAtLeast(0)
+        return sendToCompanion(charId, d.said(d.roll(kotlin.random.Random.Default, d.count(m.drop(at).filter { it.role == "user" }.map { it.text }), app.velthar.game.Embers.never(profile.filters, c)))) }
     /** What they have invited you to and you haven't answered yet. */
     fun offeredBy(charId: String): app.velthar.game.Dates.Plan? { val c = character(charId) ?: return null; val m = chatFor(charId).messages; return if (m.lastOrNull()?.quote == null) null else app.velthar.game.Dates.offered(Grown.cast(profile, listOf(c), m), m) }
     fun askOut(charId: String, plan: app.velthar.game.Dates.Plan, words: String): Boolean { val was = character(charId) ?: return false; meetHere(charId, plan.place)

@@ -28,6 +28,11 @@ object Nights {
         val mine = forNext(turns.lastOrNull { it.role == "user" }?.text.orEmpty()); val hers = forNext(turns.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty())
         return if (mine.isEmpty() && hers.isEmpty()) nights else nights.dropLast(1) + last.copy(next = mine.ifEmpty { last.next }, hers = hers.ifEmpty { last.hers }) }
 
+    private val WITHOUT = Regex("(?<!\\p{L})(?:nicht|kein\\p{L}*|nie|niemals|ohne|lieber kein\\p{L}*|weniger|not|no|never|without|don't|less)(?!\\p{L})(?! (?:eile|hast|so lange warten|aufhören|genug|hurry|stop))", RegexOption.IGNORE_CASE)
+    /** Stopped in the middle of it: remembered without a word about it, so that nobody begins the next time as if nothing had been. [before]: the talk up to the stop. */
+    fun halted(nights: List<Night>, before: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull()?.takeIf { now - it.at < HOURS } ?: return nights
+        return if (Embers.at(Embers.sitting(before), p.filters.safeword).let { it == Embers.At.THERE || it == Embers.At.NEARING }) nights.dropLast(1) + last.copy(stopped = true) else nights }
+
     /** What tonight is: the game that is going on, or the evening the two had agreed on. */
     fun why(turns: List<ChatMessage>, t: Plan?, today: Long, hour: Int, safeword: String = ""): String = Dates.running(turns, safeword, 1)?.title ?: t?.takeIf { Tryst.due(it, today, hour) == Tryst.Due.NOW }?.let { tr("Verabredet", "A date") }.orEmpty()
 
@@ -39,11 +44,11 @@ object Nights {
         return tr((if (late) "Morgen Abend" else "Heute Abend") + " komme ich zu dir, so wie damals$where. Nur diesmal ohne Eile.", (if (late) "Tomorrow night" else "Tonight") + " I'll come to you, like back then$where. Only this time without any hurry.") }
     private val LIKE = Regex("wie damals|like back then|like last time|wie (?:beim )?letzte[sn]? mal", RegexOption.IGNORE_CASE)
     /** For an evening that is meant to be like an earlier one. */
-    fun like(c: Character, word: String): String { if (!LIKE.containsMatchIn(word)) return ""; val n = c.nights.asReversed().let { l -> l.firstOrNull { it.place.length > 3 && word.contains(it.place, true) } ?: l.firstOrNull() } ?: return ""
+    fun like(c: Character, word: String): String { if (!LIKE.containsMatchIn(word)) return ""; val n = c.nights.filterNot { it.stopped }.asReversed().let { l -> l.firstOrNull { it.place.length > 3 && word.contains(it.place, true) } ?: l.firstOrNull() } ?: return ""
         return "Er soll an einen früheren Abend anknüpfen" + (if (n.place.isBlank()) "" else " (${n.place})") + (if (n.said.isBlank()) "" else ", an dem ${c.name.callName()} sagte: »${n.said}«") + ". Eine Einzelheit von damals ist wieder da, und eine ist mit Absicht anders; die Überraschung gehört ${c.name.callName()}. " }
 
     /** Which of their evenings the player means; null when it is about something else. */
-    fun meant(c: Character, text: String): Night? { if (!AGAIN.containsMatchIn(text)) return null; val told = c.nights.asReversed()
+    fun meant(c: Character, text: String): Night? { if (!AGAIN.containsMatchIn(text)) return null; val told = c.nights.filterNot { it.stopped }.asReversed()
         return told.firstOrNull { it.said.isNotBlank() && it.said in text } ?: told.firstOrNull { it.place.length > 3 && text.contains(it.place, true) } ?: told.firstOrNull()?.takeIf { Regex("abend|nacht|\\bnight|evening", RegexOption.IGNORE_CASE).containsMatchIn(text) || Embers.near(text) } }
     /** Remembering together: the same evening from their side, and what they kept to themselves then. [p] already through [Grown.cast]. */
     fun recall(c: Character, text: String, p: Profile, now: Long = System.currentTimeMillis()): String { if (!Grown.up(p) || p.filters.romance < 2 || c.affection < 40) return ""; val n = meant(c, text)?.takeIf { now - it.at >= HOURS } ?: return ""; val name = c.name.callName(); val days = (now - n.at) / DAY
@@ -52,7 +57,7 @@ object Nights {
 
     /** The days after: an evening like that isn't over when the door closes. One small thing a day, in ordinary talk, fading. [p] already through [Grown.cast]. */
     fun echo(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): String { val n = c.nights.lastOrNull() ?: return ""; val past = now - n.at; val turn = turns.count { it.role == "assistant" }
-        if (!Grown.sensual(p) || c.affection < 40 || past < HOURS || past > 4 * DAY || turn % 3 != 1 || Embers.sore(turns, c.name) || Backbone.low(turns.lastOrNull { it.role == "user" }?.text.orEmpty()) || Embers.at(Embers.sitting(turns), p.filters.safeword) != Embers.At.NONE) return ""
+        if (!Grown.sensual(p) || c.affection < 40 || past < HOURS || past > 4 * DAY || n.stopped || turn % 3 != 1 || Embers.sore(turns, c.name) || Backbone.low(turns.lastOrNull { it.role == "user" }?.text.orEmpty()) || Embers.at(Embers.sitting(turns), p.filters.safeword) != Embers.At.NONE) return ""
         fun v(k: String) = c.traits[k] ?: 0
         val name = c.name.callName(); val day = (past / DAY).toInt()
         val own = when { v("extro") <= -6 -> listOf("$name ist wortkarger als sonst und braucht Abstand, nicht aus Reue, sondern weil es viel war; das darf $name so sagen", "$name tut, als wäre nichts, und verrät sich an einer Kleinigkeit")
@@ -65,7 +70,7 @@ object Nights {
 
     /** The days before anything happened: it builds up, and it may just as well stay like that. Also when the last evening is long ago. [p] already through [Grown.cast]. */
     fun spark(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): String { val turn = turns.count { it.role == "assistant" }; val last = c.nights.lastOrNull()
-        if (!Grown.sensual(p) || c.kindOf != Kind.HUMAN || c.affection < 50 || c.tryst != null || turn % 4 != 2 || last != null && now - last.at < 8 * DAY || Embers.sore(turns, c.name) || Backbone.low(turns.lastOrNull { it.role == "user" }?.text.orEmpty()) || turns.takeLast(8).any { Embers.near(it.text) }) return ""
+        if (!Grown.sensual(p) || c.kindOf != Kind.HUMAN || c.affection < 50 || c.tryst != null || turn % 4 != 2 || last != null && (last.stopped || now - last.at < 8 * DAY) || Embers.sore(turns, c.name) || Backbone.low(turns.lastOrNull { it.role == "user" }?.text.orEmpty()) || turns.takeLast(8).any { Embers.near(it.text) }) return ""
         val n = c.name.callName(); val seed = Math.floorMod((now / DAY).toInt() + c.id.hashCode(), 4)
         if (last != null) return " | SEHNSUCHT: Es ist eine Weile her, dass ihr euch nah wart. »" + listOf("$n vermisst es und würde sich eher die Zunge abbeißen, als das zu sagen; man merkt es an einer Kleinigkeit", "$n sagt es einmal geradeheraus, ohne etwas daraus zu machen", "$n sucht einen Vorwand, der so schlecht ist, dass er auffällt", "$n hat sich vorgenommen, diesmal nicht den ersten Schritt zu tun")[seed] + "«. Ein halber Satz genügt, dann geht es um das, was der Spieler sagt. "
         val step = if (c.affection < 62) listOf("$n bemerkt zum ersten Mal etwas am Spieler (Hände, Stimme, wie er lacht) und ist darüber selbst nicht begeistert", "$n steht einen Schritt näher als nötig und merkt es zu spät", "$n beendet einen Satz nicht, weil er anders geworden wäre als geplant", "$n ist heute einen Hauch zu förmlich")[seed]
@@ -82,9 +87,12 @@ object Nights {
     fun note(c: Character, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val before = c.nights.filter { now - it.at >= HOURS }; val name = c.name.callName(); val last = before.lastOrNull()
         if (last == null) return if (turns.count { now - it.time > HOURS && Embers.near(it.text) } >= 3) "" else "Für euch beide ist es das erste Mal miteinander: $name ist aufmerksamer als sonst, fragt lieber einmal mehr, und etwas daran ist ungeschickt oder überraschend. "
         val away = (now - last.at) / DAY
+        val wish = if (last.next.isBlank()) "" else if (WITHOUT.containsMatchIn(last.next)) "Der Spieler hat nach dem letzten Mal gesagt: »${last.next}«. Das ist eine GRENZE und gilt heute ohne Wenn und Aber; $name hält sich daran, ohne darüber zu reden oder es zu bedauern. "
+            else "Der Spieler hat danach gesagt: »${last.next}«. $name hat sich das gemerkt und lässt es heute einfließen, ohne es anzukündigen, soweit $name es selbst auch will. "
+        if (last.stopped) return "BEIM LETZTEN MAL HAT DER SPIELER GESTOPPT. $name hat das nicht vergessen und macht kein Drama daraus: Bevor es heute weitergeht, fragt $name EINMAL kurz und auf die eigene Art, ob er das will und was diesmal anders sein soll, und wartet die Antwort ab. Ist das schon geschehen, nicht noch einmal fragen. Danach langsamer als sonst, näher am Gesicht des Spielers als an irgendetwas anderem; kein Vorwurf, keine Entschuldigungsrede, und was zuletzt vor dem Stopp geschah, kommt nicht wieder. " + wish
         return (if (before.size <= 3) "Ihr wart euch schon nah, aber es ist noch neu: $name weiß inzwischen eine Kleinigkeit, die der Spieler mag, und traut sich etwas mehr. " else "Ihr kennt euch gut: ein Zeichen, das nur ihr versteht, Abkürzungen, Vertrautheit, über die man lachen kann. Gerade deshalb heute etwas, das ihr so noch nicht hattet. ") +
             (if (away >= 14) "Das letzte Mal ist lange her, und das merkt man $name an. " else "") +
             (if (last.said.isBlank() && last.place.isBlank()) "" else "Beim letzten Mal" + (if (last.place.isBlank()) "" else " (${last.place})") + (if (last.said.isBlank()) "" else " sagte $name: »${last.said}«") + ". Höchstens eine leise Anspielung darauf, nie wiederholen. ") +
-            (if (last.next.isBlank()) "" else "Der Spieler hat danach gesagt: »${last.next}«. $name hat sich das gemerkt und lässt es heute einfließen, ohne es anzukündigen, soweit $name es selbst auch will. ") +
+            wish +
             (if (last.hers.isBlank()) "" else "$name hat danach selbst gesagt: »${last.hers}«. Das gilt noch, und $name besteht heute darauf. ") }
 }

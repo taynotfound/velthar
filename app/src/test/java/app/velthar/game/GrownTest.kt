@@ -232,6 +232,15 @@ class GrownTest {
         assertEquals("said once, kept", k, Nights.wished(listOf(k), t("Schön.", "Ja."), p, now).single())
         val later = Nights.note(Character(name = "Dagny", affection = 80, nights = listOf(k.copy(at = now - 48 * h))), emptyList(), now); assertTrue(later, "mehr Zeit" in later && "besteht heute darauf" in later)
         for ((n, x) in listOf(listOf(Night(now - 30 * h)) to t("Beim nächsten Mal lassen wir uns Zeit.", "Ja."), tonight to listOf(ChatMessage("user", "Nächstes Mal kaufe ich mehr Brot.")), tonight to t("Gibt es ein nächstes Mal?", "Mal sehen."))) assertEquals(n, Nights.wished(n, x, p, now)) }
+    @Test fun aStopIsNotForgotten() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val now = System.currentTimeMillis(); val h = 3_600_000L
+        val before = listOf("user" to "*Ich küsse dich.*", "assistant" to "*küsst dich zurück*", "user" to "*Ich küsse dich wieder.*").map { ChatMessage(it.first, it.second, time = now) }
+        val k = Nights.halted(listOf(Night(now - h, said = "Bleib noch ein wenig hier.")), before, p, now).single(); assertTrue(k.stopped)
+        assertFalse("nothing was going on", Nights.halted(listOf(Night(now - h)), listOf(ChatMessage("user", "Schönes Wetter.", time = now)), p, now).single().stopped)
+        fun c(n: Night) = Character(name = "Dagny", affection = 80, nights = listOf(n.copy(at = now - 30 * h)))
+        val note = Nights.note(c(k), emptyList(), now)
+        assertTrue(note, "GESTOPPT" in note && "Bleib noch" !in note)
+        for (turns in 0..5) assertEquals("", Nights.echo(c(k), List(turns) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "Na?"), p, now))
+        assertEquals("", Nights.like(c(k), "so wie damals")); assertTrue("GRENZE" in Nights.note(c(Night(0, next = "Nächstes Mal bitte ohne Augenbinde.")), emptyList(), now)); assertFalse("GRENZE" in Nights.note(c(Night(0, next = "Nächstes Mal ohne Eile, ja.")), emptyList(), now)) }
     @Test fun anEveningLingers() { val now = System.currentTimeMillis(); val h = 3_600_000L; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun c(ago: Long, aff: Int = 80) = Character(name = "Dagny", affection = aff, nights = listOf(Night(now - ago * h, "Schmiede")))
         fun t(say: String, d: Int = 0) = listOf(ChatMessage("user", "Hallo."), ChatMessage("assistant", "Na?", affection = d), ChatMessage("user", say))

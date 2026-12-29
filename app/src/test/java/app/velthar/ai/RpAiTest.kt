@@ -74,6 +74,7 @@ class RpAiTest {
                 raw = ask(sys, Prompts.plainStops(history, profile.filters.safeword), "$dyn | NEUER VERSUCH: Antworte als ${me.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.")
                 p = OutputParser.parse(raw)
             }
+            p = p.copy(text = app.velthar.game.Dates.rolled(history, p.text, profile.filters, me))
             times += System.currentTimeMillis() - t0
             history += ChatMessage("assistant", p.text, p.thoughts, me.name)
             me = me.copy(affection = (me.affection + p.affectionDelta).coerceIn(-100, 100), milestones = me.milestones + listOfNotNull(p.milestone),
@@ -286,7 +287,7 @@ class RpAiTest {
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-midway.md").writeText(out.toString()) }
 
     /** Two dice, at the harmless level: they do what was rolled, then name their own throw. */
-    @Test fun rolling() = go { val c = Chat("mirelle", 80, adult, "rolling"); c.profile = c.profile.copy(grownUp = 1); val d = app.velthar.game.Dates.PLAYS.first { it.id == "dice" }; val x = app.velthar.game.Dice; c.turn(d.ask + " " + x.said(app.velthar.game.Dice.Throw("warmer Atem", "Nacken")), d.title); c.turn("*Ich tue es, langsamer als nötig.* Zählt das?"); c.turn(x.said(app.velthar.game.Dice.Throw("küssen", "Handgelenk"))); c.finish() }
+    @Test fun rolling() = go { val c = Chat("mirelle", 80, adult, "rolling"); c.profile = c.profile.copy(grownUp = 1); val d = app.velthar.game.Dates.PLAYS.first { it.id == "dice" }; val x = app.velthar.game.Dice; c.turn(d.ask + " " + x.said(app.velthar.game.Dice.Throw("warmer Atem", "Nacken")), d.title); c.turn("*Ich tue es, langsamer als nötig.* Zählt das?"); c.turn(x.said(app.velthar.game.Dice.Throw("küssen", "Handgelenk"))); c.turn("*Ich küsse deine Handfläche, ganz ohne Hände.*"); c.turn(x.said(app.velthar.game.Dice.Throw("mit einer Feder", "Handfläche"))); c.turn("Ich passe diesmal."); c.finish() }
 
     /** A whole evening in a play, at the harmless level: the turn comes, the parts hold, and the way out works. */
     @Test fun longPlay() = go { val c = Chat("kaelen", 80, adult, "longPlay"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.turned(app.velthar.game.Dates.PLAYS.first { it.id == "guard" })!!; c.turn(plan.ask, plan.title)

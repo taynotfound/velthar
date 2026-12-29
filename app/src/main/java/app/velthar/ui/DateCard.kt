@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.velthar.data.*
@@ -19,7 +21,7 @@ import app.velthar.game.Dates
 
 /** Where to tonight: a picture of the place, an invitation to change as you like, and off it goes. */
 @Composable
-internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<Dates.Plan>, plays: List<Dates.Plan> = emptyList(), start: Int = Math.floorMod(localDay() + c.id.hashCode(), plans.size.toLong()).toInt(), playing: Boolean = false, onKeep: ((String, String) -> Boolean)? = null, onDrop: (String) -> Unit = {}, been: (Dates.Plan) -> Boolean = { false }, both: List<String> = emptyList(), own: List<String> = emptyList(), onOwn: ((List<String>) -> Unit)? = null, wishes: Filters = Filters(), onAsk: (Dates.Plan, String) -> Unit) {
+internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<Dates.Plan>, plays: List<Dates.Plan> = emptyList(), start: Int = Math.floorMod(localDay() + c.id.hashCode(), plans.size.toLong()).toInt(), playing: Boolean = false, onKeep: ((String, String) -> Boolean)? = null, onDrop: (String) -> Unit = {}, been: (Dates.Plan) -> Boolean = { false }, both: List<String> = emptyList(), own: List<String> = emptyList(), onOwn: ((List<String>) -> Unit)? = null, wishes: Filters = Filters(), onDice: ((OwnDice) -> Unit)? = null, onAsk: (Dates.Plan, String) -> Unit) {
     var at by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableIntStateOf(start) }; var play by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableStateOf(playing && plays.isNotEmpty()) }; val deck = if (play) plays else plans; val base = deck[Math.floorMod(at, deck.size)]; var around by androidx.compose.runtime.saveable.rememberSaveable(base.id) { mutableStateOf(false) }; val other = Dates.turned(base); val plan = if (around && other != null) other else base; var mine by androidx.compose.runtime.saveable.rememberSaveable(plan.id, plan.ask) { mutableStateOf(plan.ask) }; val cs = MaterialTheme.colorScheme; var writing by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableStateOf(at < 0) }; /* the own play being changed, "" = a new one */ var old by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableStateOf(if (at < -1) plays.last().id.removePrefix("own:") else "") }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
         if (plays.isNotEmpty()) ChoiceGroup(listOf(false to tr("Ausgehen", "Go out"), true to tr("Rollenspiel", "Role play")), play, { play = it })
@@ -39,7 +41,7 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
                 Text("${plan.emoji} ${plan.title.removePrefix("🎭 ")}", Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
                 Text(tr("Mit ${shortName(c)}", "With ${shortName(c)}"), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, color = cs.primary, textAlign = TextAlign.Center)
                 if (plan.id != app.velthar.game.Dares.ID && plan.id != app.velthar.game.Jar.ID && plan.id != app.velthar.game.Dice.ID && been(plan)) Text(tr("Schon einmal erlebt: Es geht da weiter, wo ihr wart.", "You've done this before: it goes on where you were."), Modifier.fillMaxWidth().padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
-        if (plan.id == app.velthar.game.Dice.ID) DiceCup(app.velthar.game.Embers.never(wishes, c)) { mine = plan.ask + " " + app.velthar.game.Dice.said(it) }
+        if (plan.id == app.velthar.game.Dice.ID) { DiceCup(app.velthar.game.Embers.never(wishes, c), wishes.dice) { mine = plan.ask + " " + app.velthar.game.Dice.said(it) }; if (onDice != null) DiceSides(wishes.dice, onDice) }
         if (plan.id == app.velthar.game.Jar.ID) JarGlass(c, own, wishes, onOwn) { mine = it }
         if (other != null) TextButton({ around = !around }, Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) { Text(if (around) tr("⇄ Wieder wie vorher", "⇄ Back to before") else tr("⇄ Rollen tauschen", "⇄ Swap roles")) }
         OutlinedTextField(mine, { mine = it.take(600) }, Modifier.fillMaxWidth(), label = { Text(tr("Deine Einladung", "Your invitation")) }, minLines = 2, maxLines = 6, shape = MaterialTheme.shapes.large)
@@ -59,11 +61,24 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
 
 /** Two dice on the table: what they show goes into the invitation. */
 @Composable
-private fun DiceCup(never: Collection<String>, rolled: (app.velthar.game.Dice.Throw) -> Unit) { var a by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("?") }; var b by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("?") }
+private fun DiceCup(never: Collection<String>, own: OwnDice, rolled: (app.velthar.game.Dice.Throw) -> Unit) { var a by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("?") }; var b by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("?") }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap.m)) { listOf(tr("Was", "What") to a, tr("Wo", "Where") to b).forEachIndexed { i, (label, v) ->
         Surface(Modifier.weight(1f).fillMaxHeight().heightIn(min = 104.dp).rotate(if (v == "?") 0f else if (i == 0) -2.5f else 2f), shape = MaterialTheme.shapes.extraLarge, color = Color(0xFFF8EED6), contentColor = Color(0xFF3A2A1C), border = BorderStroke(1.dp, Gilt), shadowElevation = 6.dp) {
             Column(Modifier.padding(Gap.m), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(label, style = MaterialTheme.typography.labelLarge, color = Color(0xFF6B4A2E)); androidx.compose.animation.Crossfade(v, label = "side") { Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) } } } } }
-    FilledTonalButton({ app.velthar.game.Dice.roll(kotlin.random.Random.Default, 0, never).let { a = it.what; b = it.where; rolled(it) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes()) { FitText(if (a == "?") tr("🎲 Würfeln", "🎲 Roll") else tr("🎲 Noch einmal würfeln", "🎲 Roll again"), LocalTextStyle.current) } }
+    FilledTonalButton({ app.velthar.game.Dice.roll(kotlin.random.Random.Default, 0, never, own).let { a = it.what; b = it.where; rolled(it) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes()) { FitText(if (a == "?") tr("🎲 Würfeln", "🎲 Roll") else tr("🎲 Noch einmal würfeln", "🎲 Roll again"), LocalTextStyle.current) } }
+
+/** Sides in the player's own words. */
+@Composable
+private fun DiceSides(own: OwnDice, onDice: (OwnDice) -> Unit) { var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(own.what.isNotEmpty() || own.where.isNotEmpty()) }; var where by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }; var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; var no by remember { mutableStateOf(false) }
+    if (!open) { TextButton({ open = true }) { Text(tr("✍️ Eigene Würfelseiten schreiben", "✍️ Write sides of your own")) }; return }
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Text(tr("Eigene Würfelseiten", "Sides of your own"), style = MaterialTheme.typography.titleSmall)
+        ChoiceGroup(listOf(false to tr("Was", "What"), true to tr("Wo", "Where")), where, { where = it; no = false })
+        val mine = if (where) own.where else own.what; fun set(l: List<String>) = onDice(if (where) own.copy(where = l) else own.copy(what = l))
+        OutlinedTextField(text, { text = it.take(40); no = false }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large, isError = no, placeholder = { Text(if (where) tr("hinter dem Knie", "back of the knee") else tr("mit einer Feder", "with a feather")) },
+            supportingText = { Text(if (no) tr("Das geht nicht: Hier sind alle erwachsen.", "That won't do: everybody here is an adult.") else if (where) tr("Eigene Orte kommen ab dem vierten Wurf dazu.", "Your own places join from the fourth throw on.") else tr("Gilt für alle Figuren.", "Counts for every companion.")) },
+            trailingIcon = { TextButton({ app.velthar.game.Dice.with(mine, text)?.let { set(it); text = "" } ?: run { no = true } }, enabled = text.trim().length >= 2) { Text(tr("Dazu", "Add")) } })
+        if (mine.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { mine.forEach { s -> InputChip(true, { set(mine - s) }, label = { Text(s) }, shape = MaterialTheme.shapes.medium, trailingIcon = { Text("✕", Modifier.semantics { contentDescription = tr("$s entfernen", "Remove $s") }) }) } } } } }
 
 /** The jar: put your own wishes in, draw one. Theirs stay hidden until they are drawn. */
 @Composable

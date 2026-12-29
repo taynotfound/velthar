@@ -191,6 +191,10 @@ data class Song(
     val created: Long = System.currentTimeMillis(),
 )
 
+/** Sides of the two dice in the player's own words: what, and where. */
+@Serializable
+data class OwnDice(val what: List<String> = emptyList(), val where: List<String> = emptyList())
+
 /** Eigenleben: one thing a companion did while the player was away – told by [by], maybe together with others. */
 @Serializable
 data class OwnPlay(val title: String, val ask: String)
@@ -554,6 +558,7 @@ data class Filters(
     val timeWindowYears: Int = 100,
     val triggers: List<String> = emptyList(),   // themes that must never appear (the player's personal triggers)
     val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
+    val dice: OwnDice = OwnDice(),    // sides the player wrote for the two dice (game/Dice.kt)
     val likes: Map<String, Boolean> = emptyMap(),  // up close, for adults: what the player enjoys (true) and what never happens (false); see game/Embers
     val words: Int = 0,              // explicit scenes: 0 = as the character talks, 1 tender, 2 plain, 3 dirty
     val length: Int = 0,             // love scenes: 0 = as usual, 1 short, 2 told at length

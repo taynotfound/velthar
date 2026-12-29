@@ -1703,7 +1703,7 @@ ${Prompts.contentRules(profile.filters)}
     fun dropPlay(title: String) = updateProfile { p -> p.copy(plays = p.plays.filter { it.title != title }) }
     /** The next throw of a game that is on: the phone rolls, and the throw is the message. */
     fun rollDice(charId: String): Boolean { val c = character(charId) ?: return false; val d = app.velthar.game.Dice; val m = chatFor(charId).messages; val at = m.indexOfLast { app.velthar.game.Dates.of(it) != null }.coerceAtLeast(0)
-        return sendToCompanion(charId, d.said(d.roll(kotlin.random.Random.Default, d.count(m.drop(at).filter { it.role == "user" }.map { it.text }), app.velthar.game.Embers.never(profile.filters, c)))) }
+        return sendToCompanion(charId, d.said(d.roll(kotlin.random.Random.Default, d.count(m.drop(at).filter { it.role == "user" }.map { it.text }), app.velthar.game.Embers.never(profile.filters, c), profile.filters.dice))) }
     /** What they have invited you to and you haven't answered yet. */
     fun offeredBy(charId: String): app.velthar.game.Dates.Plan? { val c = character(charId) ?: return null; val m = chatFor(charId).messages; return if (m.lastOrNull()?.quote == null) null else app.velthar.game.Dates.offered(Grown.cast(profile, listOf(c), m), m) }
     fun askOut(charId: String, plan: app.velthar.game.Dates.Plan, words: String): Boolean { val was = character(charId) ?: return false; meetHere(charId, plan.place)
@@ -1987,6 +1987,7 @@ ${Prompts.contentRules(profile.filters)}
                 parsed = parsed.copy(text = said(Grown.eyeLevel(profile, parsed.text)), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
                 noteProvider(); if (nudge == null) trystWas[charId] = character(charId)?.tryst; if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
                 recordLived(c, pause, parsed.lived, pauseAt)
+                if (nudge == null) parsed = parsed.copy(text = app.velthar.game.Dates.rolled(history, parsed.text, profile.filters, c))
                 notifyReply(c.name, parsed.text, chatId = charId)
                 egg?.let(::foundEgg)
                 if (data.settings.autoRead && !handsFree) speak(c, parsed.text, auto = true)

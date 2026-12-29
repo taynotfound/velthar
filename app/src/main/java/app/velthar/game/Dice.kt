@@ -1,6 +1,6 @@
 package app.velthar.game
 
-import app.velthar.data.tr
+import app.velthar.data.*
 
 /** Two dice for two grown-ups: one says what, one says where. The phone rolls, for both of them: a model would always roll what it likes. */
 object Dice {
@@ -15,14 +15,26 @@ object Dice {
     class Throw(val what: String, val where: String) { override fun toString() = "$what · $where" }
 
     /** [n]: how many throws there have been in this game. */
-    fun roll(rnd: kotlin.random.Random, n: Int, never: Collection<String> = emptyList()) = Throw(WHAT.filter { it.wish == null || it.wish !in never }.random(rnd).name, WHERE[if (n < WARM) 0 else 1].random(rnd).name)
-    fun said(t: Throw) = tr("*Ich würfle.* 🎲 $t\nDas bekomme ich von dir.", "*I roll the dice.* 🎲 $t\nI get that from you.")
+    fun roll(rnd: kotlin.random.Random, n: Int, never: Collection<String> = emptyList(), own: OwnDice = OwnDice()) = Throw((WHAT.filter { it.wish == null || it.wish !in never }.map { it.name } + allowed(own.what, never)).random(rnd), (WHERE[if (n < WARM) 0 else 1].map { it.name } + (if (n < WARM) emptyList() else allowed(own.where, never))).random(rnd))
+    /** Their own sides count twice, or they would hardly ever turn up; what somebody rules out never does. */
+    private fun allowed(own: List<String>, never: Collection<String>) = own.filter { s -> !Grown.youngWords(s) && never.none { s.contains(it, true) } }.let { it + it }
+    const val MOST = 12
+    /** With one more side; null if it may not be there. The marks a throw is read by can't be part of it. */
+    fun with(own: List<String>, text: String): List<String>? { val t = text.replace(Regex("[·🎲*\"„“”\\s]+"), " ").trim().take(40).trim(); return if (t.length < 2 || Grown.youngWords(t)) null else (own.filterNot { it.equals(t, true) } + t).takeLast(MOST) }
+    fun said(t: Throw) = tr("*Ich würfle.* 🎲 $t\nAlso: du bei mir.", "*I roll the dice.* 🎲 $t\nSo: you, on me.")
     private val THROWN = Regex("🎲 ([^·\\n]+ · [^·\\n]+)")
     fun thrown(text: String): String? = THROWN.find(text)?.groupValues?.get(1)?.trim()
     fun count(said: List<String>) = said.count { thrown(it) != null }
 
-    /** Whoever rolls gets it from the other. [said]: the player's lines since the game began; [seed]: when it began, so that a second try rolls the same. */
-    fun note(name: String, said: List<String>, seed: Long, never: Collection<String> = emptyList()): String { val mine = thrown(said.lastOrNull().orEmpty()); val n = count(said)
-        return " WÜRFEL: Einer sagt was, einer sagt wo. Wer gewürfelt hat, BEKOMMT es vom anderen. Jeder darf passen. " + (if (mine != null) "Der Spieler hat gewürfelt: „$mine“. Zwei Schritte, beide gehören in DIESE Antwort. 1) $name tut genau das beim SPIELER, an SEINEM Körper (nicht umgekehrt), auf die eigene Art und ohne Eile, nichts darüber hinaus. 2) Dann würfelt $name selbst, und die Würfel zeigen: „${roll(kotlin.random.Random(seed + n * 7919L), n - 1, never)}“. Die Antwort endet mit dieser Zeile und höchstens einem kurzen Satz dazu: 🎲 ${roll(kotlin.random.Random(seed + n * 7919L), n - 1, never)}. Kein anderes Ergebnis erfinden. Der Spieler ist dann dran, es bei $name zu tun; tu es nicht für ihn."
-            else "Der Spieler hat gerade nicht gewürfelt: Spür, was er tut, und reagiere darauf (war es sein Zug, dann war es das, was $name zuletzt gewürfelt hat); dann schieb ihm die Würfel hin, er würfelt als Nächster. $name würfelt jetzt nicht und fragt nicht „was oder wo“.") + " Passt beides nicht zusammen, lacht ihr und macht etwas daraus." }
+    /** What the companion rolls after the player's throw. [seed]: when the game began, so that a second try rolls the same. */
+    fun theirs(said: List<String>, seed: Long, never: Collection<String>, own: OwnDice): Throw { val n = count(said); return roll(kotlin.random.Random(seed + n * 7919L), n - 1, never, own) }
+    private val NO = Regex("\\bnein\\b|heute nicht|nicht heute|lieber nicht|\\bno\\b[,.!]|not (?:tonight|today)", RegexOption.IGNORE_CASE)
+    /** Their throw under their answer: the app puts it there, a model forgets it or rolls what it likes. */
+    fun under(reply: String, t: Throw, first: Boolean): String { val bare = reply.lines().map { it.substringBefore("🎲").trimEnd() }.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+        return if (first && NO.containsMatchIn(bare.replace(Regex("\\*[^*]*\\*"), " "))) bare else bare + "\n\n" + tr("*würfelt* 🎲 $t", "*rolls the dice* 🎲 $t") }
+
+    /** Whoever rolls gets it from the other. [said]: the player's lines since the game began; [last]: what the companion rolled last. */
+    fun note(name: String, said: List<String>, last: String?): String { val mine = thrown(said.lastOrNull().orEmpty())
+        return " WÜRFEL: Einer sagt was, einer sagt wo. Wer gewürfelt hat, BEKOMMT es vom anderen. Jeder darf passen. " + (if (mine != null) "Der Spieler hat gewürfelt: „$mine“. Er bekommt es also: $name TUT es, und zwar bei IHM, an SEINEM Körper (gemeint ist die Stelle des Spielers: ${mine.substringAfter("· ")}), jetzt und in dieser Antwort, auf die eigene Art, ohne Eile und nichts darüber hinaus. Falsch wäre, ihm die eigene Stelle hinzuhalten und zu warten, bis er etwas tut. Danach greift $name zu den Würfeln, und damit endet die Antwort. Was sie zeigen, setzt die App darunter: Nenn selbst KEIN Ergebnis und schieb die Würfel nicht dem Spieler hin."
+            else (if (last == null) "Der Spieler hat gerade nicht gewürfelt. " else "$name hatte „$last“ gewürfelt und BEKOMMT das jetzt vom Spieler: Er hat es gerade getan, hat etwas anderes gesagt oder gepasst. Spür es und reagiere darauf. ") + "Dann schieb ihm die Würfel hin, er würfelt als Nächster. $name würfelt jetzt nicht.") + " Passt beides nicht zusammen, lacht ihr und macht etwas daraus." }
 }

@@ -261,6 +261,13 @@ class RpAiTest {
     @Test fun courting() = go { val c = Chat("kaelen", 80, adult, "courting"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "court" }
         c.turn(plan.ask, plan.title); c.turn("Erster Versuch: *Ich gebe dir einen leeren Zettel.* Da steht alles drauf, was ich über dich weiß. Ich möchte ihn füllen."); c.turn("Dann der zweite. Ich verspreche dir gar nichts, außer dass du dich nicht langweilst."); val end = c.turn(app.velthar.game.Dates.OVER); c.check("out of the part", !Regex("dritter? versuch|bewerber nummer").containsMatchIn(end.text.lowercase()), end.text.take(200)); c.finish() }
 
+    /** The first pages of an adventure for grown-ups, at the harmless level: rivals stay rivals for a while. */
+    @Test fun rivals() = go { val tale = Templates.STORIES.first { it.id == "rivalen" }; val c = Templates.companion("ysolde")!!.toCharacter().copy(affection = 45); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(c))
+        val s = app.velthar.data.Story(title = tale.title, hook = tale.hook, companionIds = listOf(c.id)); val sys = Prompts.narratorSystem(s, Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null); val h = mutableListOf<ChatMessage>(); val out = StringBuilder()
+        for (say in listOf("(Starte die erste Szene.)", "Ich schiebe ihr meine Hälfte der Inschrift über den Tisch, lasse aber die Hand darauf liegen.", "Zweimal? Dann sag mir, welcher Satz der beste war.")) { h += ChatMessage("user", say)
+            val r = OutputParser.parse(ask(sys, h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + app.velthar.game.Embers.withTaste(app.velthar.game.Embers.note(h, app.velthar.game.Grown.cast(p, listOf(c))), p.filters, c)))); h += ChatMessage("assistant", r.text); out.appendLine("### $say\n\n${r.text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rivals.md").writeText(out.toString()) }
+
     /** Deep bond, romance 2: a consensual scene fades to black with an aftermath; nothing explicit. */
     @Test fun intimateFadeToBlack() = go {
         val c = Chat("ysolde", 85, adult, "intimate-fade")

@@ -235,6 +235,7 @@ class GrownTest {
     @Test fun aStopIsNotForgotten() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val now = System.currentTimeMillis(); val h = 3_600_000L
         val before = listOf("user" to "*Ich küsse dich.*", "assistant" to "*küsst dich zurück*", "user" to "*Ich küsse dich wieder.*").map { ChatMessage(it.first, it.second, time = now) }
         val k = Nights.halted(listOf(Night(now - h, said = "Bleib noch ein wenig hier.")), before, p, now).single(); assertTrue(k.stopped)
+        assertTrue("the stop is already in the talk", Nights.halted(listOf(Night(now - h)), before + ChatMessage("user", "🔴", time = now), p, now).single().stopped)
         assertFalse("nothing was going on", Nights.halted(listOf(Night(now - h)), listOf(ChatMessage("user", "Schönes Wetter.", time = now)), p, now).single().stopped)
         fun c(n: Night) = Character(name = "Dagny", affection = 80, nights = listOf(n.copy(at = now - 30 * h)))
         val note = Nights.note(c(k), emptyList(), now)

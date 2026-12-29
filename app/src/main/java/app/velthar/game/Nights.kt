@@ -29,9 +29,9 @@ object Nights {
         return if (mine.isEmpty() && hers.isEmpty()) nights else nights.dropLast(1) + last.copy(next = mine.ifEmpty { last.next }, hers = hers.ifEmpty { last.hers }) }
 
     private val WITHOUT = Regex("(?<!\\p{L})(?:nicht|kein\\p{L}*|nie|niemals|ohne|lieber kein\\p{L}*|weniger|not|no|never|without|don't|less)(?!\\p{L})(?! (?:eile|hast|so lange warten|aufhören|genug|hurry|stop))", RegexOption.IGNORE_CASE)
-    /** Stopped in the middle of it: remembered without a word about it, so that nobody begins the next time as if nothing had been. [before]: the talk up to the stop. */
+    /** Stopped in the middle of it: remembered without a word about it, so that nobody begins the next time as if nothing had been. [before]: the talk, with or without the stop itself. */
     fun halted(nights: List<Night>, before: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull()?.takeIf { now - it.at < HOURS } ?: return nights
-        return if (Embers.at(Embers.sitting(before), p.filters.safeword).let { it == Embers.At.THERE || it == Embers.At.NEARING }) nights.dropLast(1) + last.copy(stopped = true) else nights }
+        return if (Embers.at(Embers.sitting(before.dropLastWhile { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) == 3 }), p.filters.safeword).let { it == Embers.At.THERE || it == Embers.At.NEARING }) nights.dropLast(1) + last.copy(stopped = true) else nights }
 
     /** What tonight is: the game that is going on, or the evening the two had agreed on. */
     fun why(turns: List<ChatMessage>, t: Plan?, today: Long, hour: Int, safeword: String = ""): String = Dates.running(turns, safeword, 1)?.title ?: t?.takeIf { Tryst.due(it, today, hour) == Tryst.Due.NOW }?.let { tr("Verabredet", "A date") }.orEmpty()

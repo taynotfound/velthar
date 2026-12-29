@@ -426,7 +426,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     // A milestone between you plays as a film, once; any other moment of a meeting when one asks for it.
     var seen by remember(id) { mutableIntStateOf(chat.messages.size) }; val able = androidx.compose.ui.platform.LocalContext.current.let { x -> remember { app.velthar.ui.street.near3d(x) } }
     LaunchedEffect(chat.messages.size) { val new = chat.messages.lastOrNull(); if (chat.messages.size > seen && new?.role == "assistant" && new.milestone != null && able && vm.data.settings.films && !hands.on && !calling && vm.profile.lesson?.charId != id && talkPlace(c, new) != null) { vm.stopSpeaking(); film = new }; seen = chat.messages.size }
-    film?.let { m -> talkPlace(c, m)?.let { set -> TalkFilm(vm, c, m, set, m.milestone) { film = null } } ?: run { film = null } }
+    film?.let { m -> TalkFilm(vm, c, m, remember(m) { filmSet(c, m) }, m.milestone) { film = null } }
     if (within && ground != null && film == null) MeetInside(vm, c, ground, chat.ideas, { hands.listen() }) { within = false }
     HandsFreeBar(vm, hands, shortName(c), vm.isWaiting(id), chat.messages.lastOrNull { it.role == "assistant" && it.image == null }, { chat.messages.lastOrNull { it.role == "assistant" && it.image == null }?.let { vm.speak(c, app.velthar.game.Finds.aloud(it)) } }) { vm.sendToCompanion(id, it) }
     ShareWhenDone(vm); ReadAlong(listState) { page -> chat.messages.indexOfFirst { it.text == page } }
@@ -434,7 +434,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     menuFor?.let { i -> chat.messages.getOrNull(i)?.let { m -> MessageMenu(m, onDismiss = { menuFor = null }, onAgain = if (m.role == "user" && m.photo == null && !vm.isWaiting(id) && i == chat.messages.indexOfLast { it.role == "user" }) ({ input = listOf(m.text, input.trim()).filter { it.isNotBlank() }.joinToString("\n"); vm.deleteFrom(id, i) }) else null,
         onSpeak = { vm.speak(c, app.velthar.game.Finds.aloud(m)) }, onDelete = { vm.deleteFrom(id, i) }, onCopied = { vm.celebrate("📋", tr("Kopiert", "Copied")) },
         onQuote = if (c.canDm && m.role != "image") ({ quote = m }) else null, onMark = if (m.role == "assistant") ({ vm.markMessage(c.id, m, it) }) else null,
-        onFilm = if (able && m.role == "assistant" && m.image == null && m.text.isNotBlank() && talkPlace(c, m) != null) ({ vm.stopSpeaking(); film = m }) else null,
+        onFilm = if (able && m.role == "assistant" && m.image == null && m.text.isNotBlank()) ({ vm.stopSpeaking(); film = m }) else null,
         onPaper = m.paper?.let { p -> { sheet = p } }, onShare = if (m.role == "assistant") ({ vm.shareCard { app.velthar.ui.PageCard.ofWords(it, c, m) } }) else null,
         onListen = if (vm.profile.lesson?.charId == c.id) null else ({ vm.listen(vm.linesOf(chat.messages, m) { c }) }),
         pinned = vm.momentOf(c, m) in c.moments, onPin = { vm.toggleMoment(c.id, m) }) } }

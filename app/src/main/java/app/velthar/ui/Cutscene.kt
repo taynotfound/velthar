@@ -8,21 +8,25 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -50,15 +54,26 @@ internal class Reel(val shots: List<Film.Shot>, private val ids: Map<String, Str
     var held = false
     private var shown = -1; private var t = 0f; private var path: ((Float) -> Cam)? = null
     val shot get() = shots[at.coerceIn(shots.indices)]
-    fun next() { if (at < shots.lastIndex) { if (at == 0) dark = 0f; at++ } else over = true }
+    /** Stopped by a finger; the picture goes on living. */
+    var paused by mutableStateOf(false)
+    /** Counts every start of a shot, also of the same one: the voices listen to it. */
+    var run by mutableIntStateOf(0); private set
+    /** Back to the start of this shot, or to the one before when it has only just begun. */
+    fun back() { if (t < 1.4f && at > 0) at--; shown = -1; jumped = true; run++; paused = false }
+    fun again() { at = 0; dark = 1f; shown = -1; jumped = true; over = false; run++; paused = false }
+    private var jumped = false
+    fun next() { paused = false; run++; if (at < shots.lastIndex) { if (at == 0) dark = 0f; at++ } else over = true }
     fun tick(dt: Float, s: Street) {
         val now = shot; val len = now.seconds
-        if (shown != at) { val before = shots.take(at).lastOrNull { it.who != null && it.who != now.who }?.who?.let(ids::get); s.stars = true; shown = at; t = 0f
-            s.cue(ids[now.seen ?: now.who], if (now.who == null) now.text else Film.how(page, now.text), before); s.seesYou = now.you; path = s.shoot(now.cut, ids[now.seen], before, now.side) }
-        t += dt; path?.let { s.stand(it((t / len).coerceAtMost(1.15f))) }
-        s.voice = if (now.who != null && (held || t < len - 0.7f)) ids[now.who].orEmpty() else ""
+        if (shown != at) {
+            fun before(i: Int) = shots.take(i).lastOrNull { it.who != null && it.who != shots[i].who }?.who?.let(ids::get)
+            fun cue(i: Int) = shots[i].let { s.cue(ids[it.seen ?: it.who], if (it.who == null) it.text else Film.how(page, it.text), before(i)) }
+            // After a jump everybody stands as if one had seen what lies between.
+            s.stars = true; if (jumped) { s.loose(); shown = -1; jumped = false }; for (i in shown + 1..at) cue(i); val before = before(at); shown = at; t = 0f; s.seesYou = now.you; path = s.shoot(now.cut, ids[now.seen], before, now.side) }
+        if (!paused) t += dt; path?.let { s.stand(it((t / len).coerceAtMost(1.15f))) }
+        s.voice = if (now.who != null && !paused && (held || t < len - 0.7f)) ids[now.who].orEmpty() else ""
         dark = when { now.cut == Film.Cut.RISE && at == 0 -> 1f - (t / 1.3f); now.cut == Film.Cut.LEAVE -> (t - len + 1.3f) / 1.2f; else -> 0f }.coerceIn(0f, 1f)
-        if (t >= len && !held) next()
+        if (t >= len && !held && !paused) next()
     }
 }
 
@@ -102,7 +117,7 @@ internal fun PartyFilm(vm: AppViewModel, r: app.velthar.ai.Multiplayer.Room, msg
 /** A piece of a meeting as a film: the two of you, where the talk has led you. */
 @Composable
 internal fun TalkFilm(vm: AppViewModel, c: Character, m: ChatMessage, room: Pair<Room, String>, title: String? = null, close: () -> Unit) {
-    BackHandler(onBack = close); val where = (m.place?.place?.ifBlank { null } ?: c.scene).replaceFirstChar { it.uppercase() }; val mine = vm.myName
+    BackHandler(onBack = close); val where = (m.place?.place?.ifBlank { null } ?: c.scene.takeIf { meetingPlace(c) != null } ?: tr("Ihr zwei", "The two of you")).replaceFirstChar { it.uppercase() }; val mine = vm.myName
     val (lines, does) = remember(m) { val l = Film.talk(Film.exchange(vm.chatFor(c.id).messages, m).map { it.copy(text = app.velthar.game.Finds.aloud(it)) }, { if (it.role == "user") RadioPlay.Role(mine, vm.playerCharacter?.let(app.velthar.ai.NaturalVoice::voiceFor), who = vm.playerCharacter) else RadioPlay.Role(c.name, app.velthar.ai.NaturalVoice.voiceFor(c), who = c) }) { shortName(c) }
         l.map { it.first } to java.util.IdentityHashMap(l.associate { it.first to it.second }) }
     val figures = remember(c.id) { listOf(Figure("me", mine, "", Figure.Kind.ME, character = vm.playerCharacter), Figure(c.id, shortName(c), WITH_ME, Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET)) }
@@ -167,6 +182,9 @@ private fun TalkFilm(vm: AppViewModel, scene: List<TalkLine>, first: List<String
 /** Where a meeting played: null when the two of you only wrote to each other. */
 internal fun talkPlace(c: Character, m: ChatMessage): Pair<Room, String>? = (m.place?.place?.ifBlank { null }?.let(::roomFor) ?: m.place?.let { meetingPlace(c) })?.let { walkAs(it, app.velthar.game.Life.mapOf(c).id) }
 
+/** The same for a film somebody asks for: what you only wrote to each other plays where they are now, or at the fire. */
+internal fun filmSet(c: Character, m: ChatMessage): Pair<Room, String> = talkPlace(c, m) ?: walkAs(meetingPlace(c), app.velthar.game.Life.mapOf(c).id) ?: (Room.TAVERN to "velthar")
+
 /** Where a page of an adventure with friends plays: what it says itself, else where they were last. */
 internal fun filmPlace(r: app.velthar.ai.Multiplayer.Room, msgs: List<app.velthar.ai.Multiplayer.Msg>, m: app.velthar.ai.Multiplayer.Msg) = placeOf(r.premise, msgs.filter { it.seq <= m.seq })
 
@@ -177,10 +195,12 @@ private fun Stage(vm: AppViewModel, reel: Reel, lines: List<RadioPlay.Line>, tex
     val view = androidx.compose.ui.platform.LocalView.current; DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false; Speech.stop() } }
     val own = remember { mutableStateOf(vm.data.settings.autoRead) }; var aloud by (voice ?: own)
     // Read aloud, a shot lasts as long as its words; when no voice comes, the film goes on by itself.
-    LaunchedEffect(reel.at, aloud) { val shot = reel.shot; reel.held = false; if (!aloud || shot.text.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(reel.run, reel.paused, aloud) { val shot = reel.shot; reel.held = false; if (reel.paused) Speech.stop(); if (!aloud || reel.paused || shot.text.isEmpty()) return@LaunchedEffect
         reel.held = true; Speech.stop(); vm.listen(listOf(RadioPlay.Line(shot.text, lines.firstOrNull { it.role?.name == shot.who && shot.who != null }?.role, text)))
         try { kotlinx.coroutines.withTimeoutOrNull(6_000) { snapshotFlowOf { Speech.speaking } }; kotlinx.coroutines.withTimeoutOrNull(30_000) { snapshotFlowOf { !Speech.speaking } } } finally { reel.held = false } }
-    Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null, onClickLabel = tr("Weiter", "Continue")) { reel.next() }) {
+    Box(Modifier.fillMaxSize().background(Color.Black)
+        .pointerInput(reel) { detectTapGestures(onLongPress = { reel.paused = !reel.paused }) { o -> if (reel.paused) reel.paused = false else if (o.x < size.width * 0.3f) reel.back() else reel.next() } }
+        .semantics { onClick(tr("Weiter", "Continue")) { reel.next(); true } }) {
         RoomStreet(room.first, seed, room.second, figures, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, {}, {}, {}, place = where, hour = hour, sky = skyOf(weather), film = reel)
         if (dream) DreamVeil()
         FilmFrame(reel, title, about, { name -> name.callName() }, aloud, { aloud = !aloud; if (!aloud) Speech.stop() }, leave)
@@ -207,7 +227,10 @@ internal fun BoxScope.FilmFrame(reel: Reel, title: Pair<String, String>, about: 
             if (now.text.isNotEmpty()) Text(if (now.who != null) now.text.trim('»', '«', '"', '„', '“', '”') else now.text, style = MaterialTheme.typography.titleMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)), fontStyle = if (now.who == null) FontStyle.Italic else null, color = OnImage, textAlign = TextAlign.Center) } }
     Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = Gap.s), verticalAlignment = Alignment.CenterVertically) {
         IconButton(sound) { Icon(if (aloud) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, if (aloud) tr("Stimmen aus", "Voices off") else tr("Mit Stimmen", "With voices"), tint = if (aloud) Color(0xFFF2B863) else OnImage) }
+        IconButton({ reel.paused = !reel.paused }) { Icon(if (reel.paused) Icons.Default.PlayArrow else Icons.Default.Pause, if (reel.paused) tr("Weiterspielen", "Play on") else tr("Anhalten", "Pause"), tint = OnImage) }
         Spacer(Modifier.weight(1f)); TextButton(close) { Text(tr("Überspringen", "Skip"), color = OnImage) } }
+    // While the camera leaves there is time to want it once more.
+    if (reel.shot.cut == Film.Cut.LEAVE && reel.shot.seconds > 2f) FilledTonalButton({ reel.again() }, Modifier.align(Alignment.BottomCenter).padding(bottom = bar + Gap.m)) { Icon(Icons.Default.Replay, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Noch einmal", "Once more")) }
     // How far the film is.
     Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)) { drawRect(cs.primary, size = size.copy(width = size.width * (reel.at + 1f) / reel.shots.size)) }
 }

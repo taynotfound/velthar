@@ -177,17 +177,18 @@ internal fun TalkOver(vm: AppViewModel, t: Talk, place: String, scene: String, t
     val say = { words: String -> vm.meetHere(c.id, scene); vm.sendToCompanion(c.id, words) }
     Box(Modifier.fillMaxSize()) {
         InsideTop(shortName(c), place, Icons.AutoMirrored.Filled.ArrowBack, tr("Weitergehen", "Walk on"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, { t.end() }, { vm.speak(c, last) }, paper = handed(vm, c, last), also = Triple(Icons.AutoMirrored.Filled.Chat, tr("Zum ganzen Chat", "To the whole chat"), { t.end(); toChat(c.id) })) {
-            Answers(c, busy, if (last.isBlank()) emptyList() else vm.chatFor(c.id).ideas, { t.words = "" }, { t.words = null; h.listen() }) { say(it) } }
+            Answers(c, busy, if (last.isBlank()) emptyList() else vm.chatFor(c.id).ideas, false, { t.words = "" }, { t.words = null; h.listen() }) { say(it) } }
         t.words?.let { SpeakBar(it, { w -> t.words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { w -> if (say(w)) t.words = null } }
         HandsFreeBar(vm, h, shortName(c), busy, vm.chatFor(c.id).messages.lastOrNull { it.role == "assistant" && it.image == null }, { vm.speak(c, t.last(vm)) }) { say(it) }
     }
 }
 /** What you could say next, or that they are about to. */
 @Composable
-private fun Answers(c: Character, busy: Boolean, ideas: List<String>, write: () -> Unit, hands: () -> Unit, say: (String) -> Unit) {
+private fun Answers(c: Character, busy: Boolean, ideas: List<String>, touch: Boolean, write: () -> Unit, hands: () -> Unit, say: (String) -> Unit) {
     if (busy) Going(tr("${shortName(c)} antwortet …", "${shortName(c)} is answering …"))
     else if (c.canDm) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
         item { FilledTonalButton(write, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
+        if (touch && c.kindOf != Kind.PET) item { Row(horizontalArrangement = Arrangement.spacedBy(Gap.s)) { listOf(Triple("🤗", tr("Umarmen", "Hug"), tr("*Ich umarme dich.*", "*I put my arms around you.*")), Triple("💛", tr("Ankuscheln", "Cuddle up"), tr("*Ich kuschle mich an dich und lege den Kopf an deine Schulter.*", "*I snuggle up to you and put my head on your shoulder.*")), Triple("🤝", tr("Hände nehmen", "Take hands"), tr("*Ich nehme deine Hände.*", "*I take your hands.*"))).forEach { (e, l, t) -> OutlinedButton({ say(t) }, Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f))) { Text("$e $l") } } } }
         item { HandsFreeChip(hands) }
         items(ideas.size) { i -> Surface({ say(ideas[i]) }, Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)) { Box(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), contentAlignment = Alignment.CenterStart) { Text(renderEmphasis(ideas[i], MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) } } }
     }
@@ -209,7 +210,7 @@ internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}) {
         key(room, c.scene) { RoomStreet(room.first, Math.floorMod(c.scene.hashCode(), 10_000), room.second, here, emptyMap(), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, close, {}, { talk() }, place = c.scene, sky = weatherFor(c.scene).takeIf { it != Weather.CLEAR }?.let(::skyOf)) }
         InsideTop(c.scene.replaceFirstChar { it.uppercase() }, tr("mit ${shortName(c)}", "with ${shortName(c)}"), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), last, renderEmphasis(last, MaterialTheme.colorScheme.onSurfaceVariant), open, { open = !open }, close, { vm.speak(c, last) }, paper = handed(vm, c, last)) {
-            Answers(c, busy, ideas, { talk() }, hands) { vm.sendToCompanion(c.id, it) }
+            Answers(c, busy, ideas, true, { talk() }, hands) { vm.sendToCompanion(c.id, it) }
         }
         words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> if (vm.sendToCompanion(c.id, t)) words = null } }
     }

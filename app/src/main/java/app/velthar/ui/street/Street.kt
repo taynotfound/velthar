@@ -1,5 +1,7 @@
 package app.velthar.ui.street
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import app.velthar.game.Film
 import androidx.compose.ui.graphics.Color
@@ -28,7 +30,9 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     /** What they are made of ([Cast]) and how they stand ([Figures.bones]). */
     val number = Math.floorMod((figure?.body ?: figure?.id ?: id).hashCode() * 31 + 7, 9973); val seed = number % 97 / 9.7f; var bones: FloatArray? = null
     val parts by lazy { Cast.of(folk, extras, folk.female ?: female ?: (number % 2 == 0), number) }
-    val seated get() = act == Act.SIT
+    val seated get() = act == Act.SIT && up == null
+    /** Got up from there to be close to somebody, and goes back to it afterwards. */
+    var up: Offset? = null
     /** Their hat reaches out over their shoulders. */
     val brim get() = if (pet) 0f else if (folk == Folk.MAGE || Extra.POINTED in extras || Extra.HAT in extras) 0.28f else 0f
     /** The height of an animal's face. */
@@ -37,11 +41,13 @@ internal class Person(val id: String, var x: Float, var z: Float, var yaw: Float
     var talk = 0f; val words get() = figure?.let { it.talks ?: it.says }?.takeIf { it.isNotBlank() }
     /** What the words around it say they do: a moment long, then they go on talking. */
     var told = Gesture.of(figure?.does); var doing = 0f; var speaks = false
+    /** Close to somebody right now: how, and what [Figures.Move] wants to know about the other one. */
+    var held: Act? = null; var side = 0f; var rise = 0f; /** They left their place for it and stay where that ended. */ var moved = false; /** What they do was only just said. */ var fresh = true
     fun heard(was: Person?): Person { talk = if (words == null) 0f else if (words == was?.words) was!!.talk else (1.2f + words!!.length * 0.055f).coerceAtMost(9f)
         val same = was != null && was.words == words && was.figure?.does == figure?.does; doing = if (told.act == Act.NONE || pet) 0f else if (same) was!!.doing else if (told.act == Act.BOW) 2.2f else 2.9f
-        if (was != null) { mien = was.mien; felt = was.felt }; return this }
+        fresh = !same; if (was != null) { mien = was.mien; held = was.held; side = was.side; rise = was.rise; moved = was.moved; up = was.up; felt = was.felt }; return this }
     /** Their body now: [rest] when there is nothing to do or to say. */
-    fun acts(rest: Act): Act = if (doing > 0f) told.act else if (speaks) Act.TALK else if (told.stays) told.act else rest
+    fun acts(rest: Act): Act = held ?: if (told.act.close) (if (speaks) Act.TALK else rest) else if (doing > 0f) told.act else if (speaks) Act.TALK else if (told.stays) told.act else rest
     /** The face they make and how much of it; it changes over a calm one. */
     var mien = Mien.CALM; var felt = 0f
     fun feel(dt: Float, want: Mien = told.mien) { if (want != mien) { felt -= dt * 4f; if (felt <= 0f) { felt = 0f; mien = want } } else felt = (felt + dt * 3f).coerceAtMost(1f) }
@@ -60,7 +66,9 @@ enum class Skin(val emoji: String, private val de: String, private val en: Strin
     companion object { fun of(name: String) = entries.firstOrNull { it.name == name } ?: REAL }
 }
 /** What someone does while they stand there; the numbers are the same in [Shaders]. */
-enum class Act { NONE, LEAN, SIT, WAVE, CROSSED, TALK, WARM, HIPS, NOD, SHAKE, LAUGH, BOW, POINT, SHRUG, THINK, STROKE }
+enum class Act { NONE, LEAN, SIT, WAVE, CROSSED, TALK, WARM, HIPS, NOD, SHAKE, LAUGH, BOW, POINT, SHRUG, THINK, STROKE, HUG, CUDDLE, HANDS;
+    /** Takes two who stand close together. */
+    val close get() = this == HUG || this == CUDDLE || this == HANDS }
 /** A place to be, which way to look, and what to do there. */
 class Spot(val at: Offset, val look: Float, val act: Act? = null) { operator fun component1() = at; operator fun component2() = look; operator fun component3() = act }
 /** Everything the graphics chip needs for one picture. Plain numbers, so tests can look at them. */
@@ -151,12 +159,14 @@ internal class Street(val town: Ground) {
             }
         }
         if (town.spots.isEmpty()) people.forEach { if (!it.pet) { it.act = idle(it.id); it.now = it.act; it.into = 1f } }
+        people.forEach { p -> old[p.id]?.takeIf { p.moved && !p.seated && StreetTown.dist(Offset(it.x, it.z), Offset(p.x, p.z)) < 6f }?.let { p.x = it.x; p.z = it.z } }
         val known = pets.associateBy { it.first.id }
         pets = if (call) emptyList() else (people + listOfNotNull(mate)).mapNotNull { o -> val pet = o.figure?.character?.takeIf { c -> !o.pet && people.none { it.figure?.character?.ownerId == c.id } }?.petOf ?: return@mapNotNull null; val kind = Animals.named(pet.species) ?: return@mapNotNull null
             val id = "pet:" + o.id; val fur = dressOf(pet.species + " fell").hair ?: kind.fur; val was = known[id]?.first; val side = if (Math.floorMod(id.hashCode(), 2) == 0) 1f else -1f; val at = was?.let { Offset(it.x, it.z) } ?: heel(o, side)
             Person(id, at.x, at.y, was?.yaw ?: o.yaw, null, fur, fur, kind.under(fur), side, true, if (kind == Animals.Kind.BEAR || kind == Animals.Kind.DRAGON) 0.7f else 1f, beast = kind).also { if (was != null) { it.phase = was.phase; it.stride = was.stride; it.into = was.into; it.y = was.y } } to o }
         stroked = stroked?.let { old -> pets.firstOrNull { it.first.id == old.id }?.first ?: old }
         petNames = pets.associate { (p, o) -> p.id to o.figure?.character?.petOf?.name.orEmpty() }.filterValues { it.isNotBlank() }
+        hasMate = mate?.pet == false
         val before = me; me = person("me", x, z, facing, figures.firstOrNull { it.kind == Figure.Kind.ME }).also { it.now = before.now; it.into = before.into; it.heard(before) }
     }
 
@@ -182,7 +192,7 @@ internal class Street(val town: Ground) {
         mateSays = mate?.let { it.speaks || it.doing > 0f } == true; val listen = mateSays || voice != null || people.any(::says)   // one speaks, the others listen
         if (push > 0.1f || photo || mate == null || stars) face = null else if (mateSays && face == null && !mate!!.pet) face = listOf(0.72f, -0.72f, 0.1f).map { k -> Offset(x - sin(yaw) * 1.75f + cos(yaw) * k, z - cos(yaw) * 1.75f - sin(yaw) * k) }.firstOrNull { town.free(it, 0.4f) && people.none { p -> hypot(p.x - it.x, p.z - it.y) < 0.8f } }
         face?.let { facing = near(facing, atan2(it.x - x, it.y - z), 3f * dt) }
-        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if (stars && !p.seated && p.act != Act.LEAN && hypot(p.x - x, p.z - z) < 6f) gaze(p) ?: atan2(x - p.x, z - p.z) else if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) + spin else p.home + spin, (if (fit) 9f else 2.6f) * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (listen && p.act == Act.TALK) Act.NONE else p.act)) }
+        people.forEach { p -> p.wave -= dt; p.yaw = near(p.yaw, if (stars && !p.seated && p.act != Act.LEAN && hypot(p.x - x, p.z - z) < 6f) gaze(p) ?: atan2(x - p.x, z - p.z) else if ((p === met || p.speaks || p.doing > 0f) && !p.seated && p.act != Act.LEAN || p.wave > 0f) atan2(x - p.x, z - p.z) + spin else p.home + spin, (if (fit) 9f else 2.6f) * dt); p.pose(dt, if (p.wave > 0.25f) Act.WAVE else if (p.seated || p.act == Act.LEAN) p.act else p.acts(if (p.up != null || listen && p.act == Act.TALK) Act.NONE else p.act)) }
         if (stars) gaze(me)?.let { facing = near(facing, it, 3.2f * dt) }
         if (photo && turned && push <= 0.1f) facing = near(facing, yaw, 7f * dt)
         me.pose(dt, if (photo && push <= 0.1f) pose else if (push <= 0.1f && hand > 0.3f) Act.STROKE else if (push <= 0.1f) me.acts(Act.NONE) else Act.NONE)
@@ -201,8 +211,57 @@ internal class Street(val town: Ground) {
             if (hypot(o.x - x, o.y - z) < 0.9f) { val dd = o - Offset(x, z); o = Offset(x, z) + dd * (0.9f / dd.getDistance().coerceAtLeast(0.05f)) }
             o = town.push(o, 0.4f); p.x = o.x; p.z = o.y; p.yaw = near(p.yaw, atan2(u.x * s, u.y * s), 5f * dt); p.phase += v * dt * 3.1f; p.stride = 0.5f
         }
+        bind(dt, push > 0.1f)
         val free = room(); reach = if (free < reach) (if (face != null && free > 3.6f) reach + (free - reach) * (dt * 2.5f).coerceAtMost(1f) else free) else (reach + (free - reach) * (dt * 3.5f).coerceAtMost(1f))
     }
+    // ---- two who are close
+    /** [a] comes to [b]. The way both look ([ya], [yb]), where a stands beside b ([dx], [dz]), and how long it lasts. */
+    private class Bond(val a: String, val b: String, val act: Act, val dx: Float, val dz: Float, val ya: Float, val yb: Float, val side: Float, var left: Float, val by: Offset) { var took = 0f; var x = 0f; var z = 0f; var la = 0f; var lb = 0f; var near = false; var off = false }
+    private var bond: Bond? = null; val closeForTest get() = bond?.takeIf { it.near }?.let { Triple(it.a, it.b, it.act) }
+    /** Whom somebody means who hugs: the one named, "you", or whoever they talk to. */
+    private fun meant(p: Person, words: String, before: String?): Person? { val all = (people + listOfNotNull(mate)).filter { it !== p }
+        return all.filter { it.figure != null }.firstOrNull { o -> Regex("(?<!\\p{L})" + Regex.escape(o.figure!!.name.trim().substringBefore(' ')) + "(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(words) && o.figure!!.name.length > 1 } ?: (if (p !== me && Regex("\\b(dich|dir|deine[mnr]?|you|your)\\b", RegexOption.IGNORE_CASE).containsMatchIn(words)) star("me") else null) ?: other(p, before).takeIf { it !== p } }
+    /** Two come close. [cut]: a film cuts to it, they are nearly there. Those who sit or lean stay where they are, and an animal is stroked instead. */
+    private fun embrace(who: Person, whom: Person, act: Act, cut: Boolean, lasts: Float) {
+        if (who === whom || listOf(who, whom).any { it.pet || it.seated && cut || it.act == Act.LEAN }) return
+        bond?.let { k -> if (setOf(k.a, k.b) == setOf(who.id, whom.id) && k.act == act && !k.off) { k.left = lasts; return }; if (setOf(k.a, k.b) != setOf(who.id, whom.id)) free(k) }
+        val b = if (who === me || whom !== me && whom.seated && hypot(who.x - x, who.z - z) < hypot(whom.x - x, whom.z - z)) who else whom; val a = if (b === who) whom else who; star("me"); for (p in listOf(a, b)) if (p.seated) p.up = Offset(p.x, p.z)
+        // Whoever sat takes a step away from the seat first.
+        val by = b.up?.takeIf { b !== me }?.let { Offset(it.x + sin(b.home) * 0.85f, it.y + cos(b.home) * 0.85f) } ?: Offset(b.x, b.z); val now = atan2(a.x - by.x, a.z - by.y); val turn = PI.toFloat()
+        // Seen from the side, so that neither hides the other; side by side they look at you, in a film to where there is room.
+        val mine = !stars && (a === me || b === me); val ways = if (act == Act.CUDDLE) (if (mine) listOf(yaw, yaw + 0.5f, yaw - 0.5f, yaw + turn) else listOf(now + turn / 2, now - turn / 2).sortedByDescending { w -> (1..8).count { i -> town.free(Offset(by.x + sin(w) * i * 0.5f, by.y + cos(w) * i * 0.5f), 0.1f) } }) else if (mine) listOf(yaw + turn / 2, yaw - turn / 2).sortedBy { abs(near(0f, it - now, turn)) } + now else listOf(now, now + 0.6f, now - 0.6f, now + turn)
+        fun at(w: Float): Pair<Offset, Float> = if (act == Act.CUDDLE) { val s = if (cos(w) * (a.x - b.x) - sin(w) * (a.z - b.z) < 0) -1f else 1f; Offset(cos(w), -sin(w)) * (s * BESIDE) to s } else { val d = if (act == Act.HUG) HUGS else HANDS; val l = if (act == Act.HUG) PAST else 0f; Offset(sin(w) * d + cos(w) * l, cos(w) * d - sin(w) * l) to 1f }
+        val w = ways.firstOrNull { val (o, _) = at(it); town.free(Offset(by.x + o.x, by.y + o.y), 0.2f) } ?: ways[0]; val (o, s) = at(w)
+        bond = Bond(a.id, b.id, act, o.x, o.y, if (act == Act.CUDDLE) w - s * 0.16f else w + turn, if (act == Act.CUDDLE) w + s * 0.16f else w, s, lasts, by).also { k -> k.la = if (a === me) facing else a.yaw; k.lb = if (b === me) facing else b.yaw; k.x = a.x; k.z = a.z
+            if (cut) { val far = hypot(b.x + o.x - a.x, b.z + o.y - a.z); if (far > 0.55f) { val q = 1f - 0.55f / far; k.x += (b.x + o.x - a.x) * q; k.z += (b.z + o.y - a.z) * q }; k.la = k.ya; k.lb = k.yb; put(a, k.x, k.z, k.la); turnTo(b, k.lb) } }
+    }
+    private fun put(p: Person, px: Float, pz: Float, look: Float) { p.x = px; p.z = pz; if (p === me) { x = px; z = pz }; turnTo(p, look) }
+    private fun turnTo(p: Person, look: Float) { p.yaw = look; if (p === me) facing = look }
+    private fun free(k: Bond) { for (id in listOf(k.a, k.b)) star(id)?.held = null; if (bond === k) bond = null }
+    /** They let go: a step back, and each goes on by themselves. */
+    fun part() { bond?.off = true }
+    /** For a film that jumps. */
+    fun loose() { bond?.let(::free) }
+    private fun bind(dt: Float, walks: Boolean) {
+        if (call) return
+        if (photo && pose.close && bond == null) pose(pose)
+        for (p in people + listOfNotNull(star("me"), mate)) if (p.fresh) { p.fresh = false; if (p.told.act.close) meant(p, p.figure?.does.orEmpty(), null)?.let { embrace(p, it, p.told.act, false, if (p.told.act == Act.HUG) 6f else 600f) } else if (p.told.parts && bond?.let { it.a == p.id || it.b == p.id } == true) part() }
+        // Back to the seat one got up from.
+        for (p in people) p.up?.takeIf { bond?.let { it.a == p.id || it.b == p.id } != true }?.let { s -> val dx = s.x - p.x; val dz = s.y - p.z; val d = hypot(dx, dz); val go = minOf(d, 1.5f * dt); if (d < 0.05f) { p.up = null; p.moved = false; p.x = s.x; p.z = s.y; p.stride = 0f } else { p.x += dx / d * go; p.z += dz / d * go; p.phase += go * 2.5f; p.stride = 0.3f; p.yaw = near(p.yaw, if (d > 0.3f) atan2(dx, dz) else p.home, 12f * dt) } }
+        val k = bond ?: return; val a = star(k.a); val b = star(k.b); if (a == null || b == null || walks && (a === me || b === me)) return free(k)
+        k.took += dt; if (b !== me) { val ex = k.by.x - b.x; val ez = k.by.y - b.z; val e = hypot(ex, ez); if (e > 0.01f) { val g = minOf(e, 1.2f * dt); b.x += ex / e * g; b.z += ez / e * g; b.phase += g * 2.5f; b.moved = true } }
+        if (k.near || k.took > 9f) k.left -= dt; if (k.left <= 0f) k.off = true; val far = if (k.off) 1.05f / hypot(k.dx, k.dz) else 1f
+        val tx = b.x + k.dx * far; val tz = b.z + k.dz * far; val dx = tx - k.x; val dz = tz - k.z; val d = hypot(dx, dz); val go = minOf(d, (if (k.off) 0.9f else 1.7f) * dt); val long = d > 0.4f && !k.off
+        if (d > 1e-3f) { val o = Offset(k.x + dx / d * go, k.z + dz / d * go).let { if (k.off || d > 0.9f && k.took < 4f) town.push(it, 0.3f) else it }; k.x = o.x; k.z = o.y }
+        k.la = near(k.la, if (long) atan2(dx, dz) else k.ya, 7f * dt); k.lb = near(k.lb, k.yb, 5f * dt); put(a, k.x, k.z, k.la); turnTo(b, k.lb); a.moved = true
+        val pace = if (d > 0.04f) 0.3f else 0f; if (a === me) { stride += (pace - stride) * (dt * 9f).coerceAtMost(1f); phase += go * 2.5f } else { a.stride += (pace - a.stride) * (dt * 9f).coerceAtMost(1f); a.phase += go * 2.5f }; if (b !== me) b.stride += (0f - b.stride) * (dt * 9f).coerceAtMost(1f)
+        k.near = !k.off && d < 0.3f; val lead = if (a.tall >= b.tall) a else b
+        for ((p, q) in listOf(a to b, b to a)) { p.held = k.act.takeIf { k.near }; p.side = (if (p === b) k.side else -k.side) * if (p === lead) 2f else 1f; p.rise = (q.tall - p.tall).coerceIn(-0.4f, 0.4f) }
+        if (k.off && (d < 0.05f || k.left < -2.5f)) free(k)
+    }
+    /** Both hold the pose of a photo together. */
+    fun pose(act: Act) { val m = mate; pose = act; if (m == null || !act.close) part() else embrace(star("me")!!, m, act, false, 3600f) }
+    var hasMate by androidx.compose.runtime.mutableStateOf(false); private set
     /** An animal keeps close to whoever it belongs to, in small runs of its own. */
     private fun heel(o: Person, side: Float): Offset { val c = cos(o.yaw) * side; val n = sin(o.yaw); val k = cos(o.yaw); return town.push(Offset(o.x + c * 0.72f - n * 0.35f, o.z - n * side * 0.72f - k * 0.35f), 0.25f) }
     private fun trot(p: Person, whose: Person, dt: Float) {
@@ -250,9 +309,10 @@ internal class Street(val town: Ground) {
     /** Whom [p] talks to: whoever spoke before, else you; you talk to whoever is closest. */
     private fun other(p: Person, before: String?) = star(before)?.takeIf { it !== p } ?: if (p === me) (people.minByOrNull { hypot(it.x - x, it.z - z) } ?: mate) else me
     /** Somebody begins to speak or to do something: [words] tell what. */
-    fun cue(id: String?, words: String, before: String?) { val p = star(id) ?: return; p.told = Gesture.of(words).let { if (it === Gesture.NOTHING) Gesture(Act.NONE, p.told.mien) else it }; p.doing = if (p.told.act == Act.NONE || p.pet) 0f else 2.9f; talks = p; heard = other(p, before)
+    fun cue(id: String?, words: String, before: String?) { val p = star(id) ?: return; p.told = Gesture.of(words).let { if (it === Gesture.NOTHING) Gesture(Act.NONE, p.told.mien) else it }; p.doing = if (p.told.act == Act.NONE || p.pet) 0f else 2.9f; p.fresh = false; talks = p; heard = other(p, before)
+        if (p.told.act.close) meant(p, words, before)?.let { heard = it; embrace(p, it, p.told.act, true, if (p.told.act == Act.HUG) 9f else 600f) } else bond?.let { k -> if ((k.a == p.id || k.b == p.id) && (p.told.parts || p.told.act in setOf(Act.POINT, Act.BOW, Act.WAVE, Act.CROSSED, Act.HIPS))) part() }
         // A cut hides the turning.
-        if (!p.seated && p.act != Act.LEAN) gaze(p)?.let { p.yaw = it; if (p === me) facing = it } }
+        if (!p.seated && p.act != Act.LEAN && bond?.let { it.a == p.id || it.b == p.id } != true) gaze(p)?.let { p.yaw = it; if (p === me) facing = it } }
     /** Everybody is in the picture, and nobody stands behind anybody else or behind a wall. */
     private fun apart(c: Cam, spread: Boolean): Boolean { val mid = atan2(c.at[0] - c.eye[0], c.at[2] - c.eye[2]); val half = kotlin.math.atan(kotlin.math.tan(c.wide / 2) * slim)
         if (cast().any { p -> val d = hypot(p.x - c.eye[0], p.z - c.eye[2]); abs(near(0f, atan2(p.x - c.eye[0], p.z - c.eye[2]) - mid, PI.toFloat())) > half - 0.3f / maxOf(1f, d) ||
@@ -287,6 +347,12 @@ internal class Street(val town: Ground) {
                 val c = make(a, k).let { Cam(it.eye, it.at, it.wide * lens, it.without) }
                 if (open(c.eye, c.at, null) && apart(c, spread)) return { t -> glide(make(a + (t - 0.5f) * 0.05f * side, k * (1.03f - 0.03f * t)).let { Cam(it.eye, it.at, it.wide * lens, it.without) }, 0f) } }
             for ((k, who) in listOf(1f to of, 0.86f to of, 1f to null, 0.86f to null, 0.75f to null, 0.7f to null, 0.55f to null)) for (a in angles) { val c = make(a, k); if (open(c.eye, c.at, who)) { val out = if (who == null && of != null) inTheWay(c, of) else emptySet(); return { t -> glide(make(a + (t - 0.5f) * 0.07f * side, k * (1.03f - 0.07f * t)), 0f, out) } } }; return { t -> make(angles[0], 0.6f).let { c -> glide(c, 0f, if (of != null) inTheWay(c, of) else emptySet()) } } }
+        // Two who hold each other are one picture: close, from the side or past a shoulder, and never one without the other.
+        bond?.takeIf { !it.off && (seen == null && cut != Film.Cut.RISE && cut != Film.Cut.LEAVE || seen == it.a || seen == it.b) }?.let { k -> val b = star(k.b)!!; val a = star(k.a)!!; val hx = b.x + k.dx / 2; val hz = b.z + k.dz / 2; val y = minOf(head(a), head(b)); val turn = PI.toFloat() / 2; val s = side * 1f
+            val look = if (seen == k.a) k.ya else k.yb; val angles = if (k.act == Act.CUDDLE) listOf(0.35f, -0.35f, 0.7f, -0.7f, 0f, 1f, -1f).map { (k.ya + near(0f, k.yb - k.ya, 3.2f) / 2) + it * s } else if (cut == Film.Cut.FACE || cut == Film.Cut.OVER) listOf(0.95f, -0.95f, 1.25f, -1.25f, turn, -turn).map { look + it * s } else listOf(turn, -turn, 1.25f, -1.25f, 1.9f, -1.9f).map { look + it * s }
+            fun make(g: Float, q: Float) = cam(hx, y - 0.16f - sink * 0.7f, hz, g, (if (cut == Film.Cut.FACE) 2.4f else if (cut == Film.Cut.HALF || cut == Film.Cut.OVER) 2.75f else if (k.act == Act.HANDS) 3.6f else 3.2f) * (0.35f + 0.65f * back) * q, y + 0.1f, 0.74f)
+            fun others(c: Cam) = (inTheWay(c, a) + inTheWay(c, b)) - k.a - k.b + pets.map { it.first.id }
+            for (q in listOf(1f, 0.86f, 0.75f, 0.62f)) for (g in angles) { val c = make(g, q); if (open(c.eye, c.at, null)) { val out = others(c); return { t -> glide(make(g + (t - 0.5f) * 0.16f * side, q * (1.04f - 0.1f * t)), 0f, out) } } } }
         if (p != null && (cut == Film.Cut.FACE || cut == Film.Cut.HALF || cut == Film.Cut.OVER)) { val o = other(p, before); val a = if (o != null) atan2(o.x - p.x, o.z - p.z) else p.yaw; val y = head(p); val s = side * 1f; val lx = p.x + sin(a) * 0.17f; val lz = p.z + cos(a) * 0.17f      // room in the direction they look
             return when (cut) {
                 Film.Cut.OVER -> { val d = if (o != null) hypot(o.x - p.x, o.z - p.z) else 1.6f; find(p, listOf(0.36f, -0.36f, 0.6f, -0.6f, 0.9f).map { a + it * s }) { g, k -> cam(p.x, y - 0.1f - sink, p.z, g, (d + 1.15f * back) * k, y + 0.34f, 0.72f, 0.12f * s) } }
@@ -368,7 +434,7 @@ internal class Street(val town: Ground) {
             return listOf(Piece(FIGURE + Cast.ANIMAL + k.ordinal, M4.place(p.x, 0.06f + p.y, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 2f, 0f), arr(p.cloth), arr(p.hair), arr(p.skin), FloatArray(4), Animals.bones(k, now, p.phase / k.tall / p.tall, p.stride))) }
         // Drawn people move in single pictures, those far away in every other one.
         val beat = when (skin) { Skin.PIXEL -> 8f; Skin.ANIME -> 12f; else -> 0f }; val now = if (beat > 0f) kotlin.math.floor(time * beat) / beat else time; odd = if (p === me) !odd else odd
-        val bones = p.bones?.takeIf { far && odd } ?: Figures.bones(Figures.Move(now, p.phase, p.stride, p.now, p.into * p.into * (3f - 2f * p.into), p.mien, p.felt, p.speaks, p.seed)).also { p.bones = it }
+        val bones = p.bones?.takeIf { far && odd } ?: Figures.bones(Figures.Move(now, p.phase, p.stride, p.now, p.into * p.into * (3f - 2f * p.into), p.mien, p.felt, p.speaks, p.seed, p.side, p.rise)).also { p.bones = it }
         return figure(p, bones) }
     private var odd = false
 
@@ -423,6 +489,8 @@ internal class Street(val town: Ground) {
         fun figure(p: Person, bones: FloatArray): List<Piece> { val s = p.tall * Figures.SIZE; val m = M4.place(p.x, 0.06f, p.z, p.yaw, s); for (i in listOf(0, 1, 2, 8, 9, 10)) m[i] *= p.wide
             val anim = floatArrayOf(p.phase, p.stride, 2f, p.hat); val pose = FloatArray(4); val a = arr(p.cloth); val b = arr(p.hair); val c = arr(p.skin); return p.parts.map { Piece(FIGURE + it, m, anim, a, b, c, pose, bones) } }
         /** How far a face is from the camera in a call. */
+        /** How close they stand: in each other's arms and how far past each other, side by side, hand in hand. */
+        private const val HUGS = 0.52f; private const val PAST = 0.42f; private const val BESIDE = 0.8f; private const val HANDS = 1.12f
         const val STROKED = "~stroked"; private const val LINE = 0.034f      // the height of a name, of the whole picture
         /** Places before you that whoever walks beside you does not hide. */
         private val BY_TWO = listOf(-1.5f to -2.1f, -0.9f to -4.3f, 2.9f to -4.4f, -2.8f to -4.4f, 0.4f to -5.6f, -2.6f to -0.7f)

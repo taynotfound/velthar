@@ -55,6 +55,7 @@ vec3 pose(vec3 p, inout vec3 n) {
           else if (act == 10) { u = -0.24; e = -1.12; f = 1.05; } else if (act == 11) { if (q < 0.0) { u = -0.30; e = -1.30; f = 1.30; } else { u = 0.42; o = 0.14; } }
           else if (act == 12) { if (q < 0.0) { u = -1.42; e = 0.10; o = 0.12; } } else if (act == 13) { u = -0.16; e = -1.38; f = -0.62; o = 0.16 + 0.05 * sin(uTime * 3.0); }
           else if (act == 14) { if (q < 0.0) { u = -0.62; e = -2.02; f = 0.52; } else { u = -0.50; e = -1.10; f = 1.28; } }
+          else if (act > 15) { u = -0.95; e = -0.6; f = 0.4; }
           if (toy) { u = act == 4 ? -0.5 : u * 1.3 + e * 0.45; e = f = g = 0.0; o = act == 3 && q < 0.0 ? 2.6 + 0.3 * sin(uTime * 8.0) : act == 7 ? 0.3 : 0.0; }
           p = turnX(p, 1.12, e * k); n = turnX(n, 0.0, e * k); fold(p, n, el, f * k, q); lift(p, n, vec2(el.x, 1.12), g * k, q); a += u * into; lift(p, n, vec2(el.x - 0.045 * q, 1.385), o * into, q);
         } p = turnX(p, 1.385, a); n = turnX(n, 0.0, a);

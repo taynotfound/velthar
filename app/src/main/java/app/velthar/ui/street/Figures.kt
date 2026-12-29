@@ -62,7 +62,7 @@ internal object Figures {
 
     // ---- moving
     /** Everything that decides how a body stands in this moment. */
-    class Move(val time: Float, val phase: Float, val stride: Float, val act: Act, val into: Float, val mien: Mien, val felt: Float, val speaks: Boolean, val seed: Float)
+    class Move(val time: Float, val phase: Float, val stride: Float, val act: Act, val into: Float, val mien: Mien, val felt: Float, val speaks: Boolean, val seed: Float, /** Who is close to them ([Act.close]): 1 at their left, -1 at their right; 2 when the arm round the other is theirs. */ val side: Float = 0f, /** How much taller the other one is. */ val rise: Float = 0f)
 
     private val local = FloatArray(REAL * 4); private val shift = FloatArray(REAL * 3); private val a4 = FloatArray(4); private val world = Array(REAL) { FloatArray(16) }; private val turn = Array(REAL) { FloatArray(4) }
     private fun clip(name: String) = clips.first { it.name == name }
@@ -109,6 +109,10 @@ internal object Figures {
             Act.SHRUG -> { for (q in SIDES) arm(q, v(0.8f, -0.5f, 0.2f), v(0.75f, 0.45f + 0.08f * sin(s * 3f), 0.5f)); tilt = 0.12f }
             Act.STROKE -> { bow = 0.62f; nod = -0.12f; arm(-1f, v(0.2f, -0.75f, 0.6f), v(0.1f + 0.14f * sin(s * 4.2f), -0.55f, 0.8f + 0.12f * sin(s * 4.2f + 1f))); arm(1f, v(0.45f, -0.8f, -0.1f), v(0.1f, -0.7f, 0.5f)) }
             Act.THINK -> { arm(-1f, v(0.35f, -0.35f, 0.8f), v(-0.5f, 1f, 0.35f)); arm(1f, v(0.5f, -0.8f, 0.5f), v(-1f, 0.2f, 0.6f)); nod = 0.07f; tilt = 0.08f }
+            // One arm goes over the other's shoulder and one under; the heads pass each other on the left.
+            Act.HUG -> { val h = m.rise; arm(1f, v(0.42f, -0.62f + h, 0.85f), v(-0.55f, 0.12f + h, 0.85f)); arm(-1f, v(0.42f, -0.12f + h, 0.95f), v(-0.62f, 0.08f, 0.8f)); bow = 0.1f + 0.012f * sin(s * 1.5f); tilt = -0.16f; nod = 0.12f }
+            Act.CUDDLE -> { val q = if (m.side < 0) -1f else 1f; tilt = -q * (if (abs(m.side) > 1.5f) 0.17f else 0.3f); bow = 0.02f + 0.01f * sin(s * 1.4f); if (abs(m.side) > 1.5f) { arm(q, v(0.95f, -0.12f + m.rise, -0.32f), v(0.75f, -0.25f, 0.5f)); arm(-q, v(0.35f, -0.9f, 0.3f), v(-0.5f, -0.3f, 0.8f)) } else { arm(q, v(0.3f, -0.95f, 0.05f), v(0.1f, -0.8f, 0.5f)); arm(-q, v(0.4f, -0.75f, 0.6f), v(-1f, 0.12f, 0.45f)) } }
+            Act.HANDS -> { for (q in SIDES) arm(q, v(0.38f, -0.72f, 0.7f), v(-0.12f, -0.05f + 0.03f * sin(s * 1.6f), 1f)); nod = 0.05f; tilt = 0.05f }
             else -> {}
         }
         val calm = 1 - going; val look = (sin(t * 0.43f) + sin(t * 0.29f + 1.7f)) * 0.16f * calm * (1 - 0.6f * k); val roll = if (m.mien == Mien.SAD) 0.1f * m.felt else 0f
@@ -122,7 +126,7 @@ internal object Figures {
         val out = FloatArray(BONES * 12); fun put(i: Int, b: FloatArray) { for (r in 0..2) for (c in 0..3) out[i * 12 + r * 4 + c] = b[c * 4 + r] }
         for (j in 0 until REAL) put(j, M4.mul(world[j], inverse[j]))
         // The face: eyes that blink, widen or squeeze, brows, and what one sees of a mouth that speaks.
-        val head = M4.mul(world[HEAD], inverse[HEAD]); val f = m.felt; val b = (t / 3.7f) % 1f; val shut = ease(0f, 0.016f, b) - ease(0.022f, 0.045f, b)
+        val head = M4.mul(world[HEAD], inverse[HEAD]); val f = m.felt; val b = (t / 3.7f) % 1f; val shut = (ease(0f, 0.016f, b) - ease(0.022f, 0.045f, b)).let { if ((m.act == Act.HUG || m.act == Act.CUDDLE) && !m.speaks) max(it, k) else it }
         val wide = 1f + f * when (m.mien) { Mien.GLAD -> -0.28f; Mien.SAD -> -0.15f; Mien.CROSS -> -0.18f; Mien.STARTLED -> 0.24f; else -> 0f }
         put(EYES, M4.mul(head, floatArrayOf(1f, 0f, 0f, 0f, 0f, wide * (1 - 0.92f * shut), 0f, 0f, 0f, 0f, 1f, 0f, 0f, EYE_Y * (1 - wide * (1 - 0.92f * shut)), 0f, 1f)))
         val lift = 0.010f + f * when (m.mien) { Mien.GLAD -> 0.022f; Mien.SAD -> 0.012f; Mien.CROSS -> -0.034f; Mien.STARTLED -> 0.055f; else -> 0f } - 0.02f * shut + if (m.speaks) 0.012f * sin(t * 3.1f) else 0f; val slant = -0.17f + f * when (m.mien) { Mien.GLAD -> -0.09f; Mien.SAD -> -0.34f; Mien.CROSS -> 0.40f; Mien.STARTLED -> -0.10f; else -> 0f }   // the models scowl by themselves

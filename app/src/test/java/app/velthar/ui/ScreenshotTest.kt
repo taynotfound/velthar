@@ -779,13 +779,14 @@ open class ScreenshotTest {
     @Test fun largeTypeBook() { big = 1.5f; screen("99d_large_book", { vm -> LifeBookScreen(vm, {}, {}, november) }) { vm -> lived(vm, false) } }
     @Test fun largeTypeVoices() { big = 1.5f; settingsSound("99e_large_voices") }
     @Test fun largeTypeStory() { big = 1.5f; screen("99c_large_story", { vm -> PlayScreen(vm, "s2") {} }) { vm -> diced(vm) } }
+    private var wait = 2_000L
     private fun screen(name: String, content: @androidx.compose.runtime.Composable (AppViewModel) -> Unit, mode: String = "dark", setup: (AppViewModel) -> Unit = {}) {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         setup(vm)
         compose.mainClock.autoAdvance = false
         compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = if (System.getenv("VELTHAR_LIGHT") != null) "light" else mode)) { val d = androidx.compose.ui.platform.LocalDensity.current; androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, big)) { AppSurface { content(vm) } } } }
-        compose.mainClock.advanceTimeBy(2_000)
+        compose.mainClock.advanceTimeBy(wait)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png"); if (System.getenv("VELTHAR_AUDIT") != null) audit(name)
     }
 
@@ -922,6 +923,21 @@ open class ScreenshotTest {
     @Test fun gesturesOne() = lineup("99f_gestures", listOf("ysolde", "brann", "mirelle", "kaelen"), listOf("schüttelt traurig den Kopf", "verschränkt wütend die Arme", "lacht laut", "verbeugt sich"))
     @Test fun gesturesTwo() = lineup("99g_gestures", listOf("aurel", "dagny", "sorrel", "juna"), listOf("kratzt sich am Kinn", "zeigt auf den Brunnen", "zuckt mit den Schultern", "winkt und lächelt"))
     @Test fun gesturesThree() = lineup("99h_gestures", listOf("juna", "mirelle"), listOf("zuckt zusammen", "nickt und grinst"))
+    /** Two who hold each other, seen from close by. */
+    private fun together(name: String, line: String, mine: String = "", ids: String = "mirelle", film: Int = 2) = try { filmAt = film; var id = ""; street(name, 0.35f, setup = { vm -> vm.adoptTemplate(app.velthar.data.Templates.companion(ids)!!); val c = vm.profile.characters.first { it.fromTemplate == ids }; id = c.id
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == id) it.copy(scene = "am alten Hafen", sceneAt = System.currentTimeMillis()) else it }, chats = listOf(app.velthar.data.PrivateChat(id, listOf(app.velthar.data.ChatMessage("user", mine.ifEmpty { "Da bist du ja." }), app.velthar.data.ChatMessage("assistant", line, place = app.velthar.data.Where("am alten Hafen", "Abend")))))) } }) { vm ->
+        val c = vm.character(id)!!; val m = vm.chatFor(id).messages.last(); TalkFilm(vm, c, m, talkPlace(c, m)!!) {} } } finally { filmAt = null }
+    @Test fun closeHug() = together("98h_hug", "*umarmt dich ganz fest* Ich hab dich vermisst.")
+    @Test fun closeHugWithWords() = together("98h_hug2", "*umarmt dich ganz fest* Ich hab dich vermisst.", film = 3)
+    @Test fun closeCuddle() = together("98h_cuddle", "*lehnt den Kopf an deine Schulter* Bleib noch ein bisschen.")
+    @Test fun closeHands() = together("98h_hands", "*nimmt deine Hände und lächelt* Komm mit.", ids = "brann")
+    private fun near(vm: AppViewModel, line: String) { vm.adoptTemplate(app.velthar.data.Templates.companion("mirelle")!!); val c = vm.profile.characters.first { it.fromTemplate == "mirelle" }
+        vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(scene = "am alten Hafen", sceneAt = System.currentTimeMillis()) else it }, chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", "Komm mal her."), app.velthar.data.ChatMessage("assistant", line, place = app.velthar.data.Where("am alten Hafen", "Abend"))), ideas = listOf("Ich halte dich noch ein bisschen.")))) } }
+    @Test fun closeTheEnd() = together("98h_end", "*umarmt dich ganz fest* Ich hab dich vermisst.", film = 4)
+    @Test fun closeInside() = street("98h_inside", 0.3f, { near(it, "*umarmt dich ganz fest* Ich hab dich vermisst.") }) { vm -> val c = vm.profile.characters.first { it.fromTemplate == "mirelle" }; MeetInside(vm, c, Room.WATERSIDE to "velthar", listOf("Ich halte dich noch ein bisschen.")) {} }
+    @Test fun closeAtTheFire() = run { wait = 5_500L; street("98h_fire", 1f, { vm -> listOf("mirelle", "brann", "juna").forEach { vm.adoptTemplate(app.velthar.data.Templates.companion(it)!!) } }) { vm -> val all = listOf("mirelle", "brann", "juna").map { t -> vm.profile.characters.first { it.fromTemplate == t } }
+        FireInside(vm, app.velthar.data.GroupChat("g", "Am Feuer", all.map { it.id }, listOf(app.velthar.data.ChatMessage("user", "Vertragt euch wieder."), app.velthar.data.ChatMessage("assistant", "*umarmt Brann* Tut mir leid, du Dickkopf.", speaker = all[0].name))), all) {} } }
+    @Test fun closeOnAPhoto() = photo { app.velthar.ui.street.poseAtOnce = app.velthar.ui.street.Act.CUDDLE; try { street("98h_photo", 0.3f, { near(it, "Lächeln!") }) { vm -> val c = vm.profile.characters.first { it.fromTemplate == "mirelle" }; MeetInside(vm, c, Room.WATERSIDE to "velthar", emptyList()) {} } } finally { app.velthar.ui.street.poseAtOnce = app.velthar.ui.street.Act.WAVE } }
     @Test fun lineupOne() = lineup("99a_lineup", listOf("ysolde", "brann", "mirelle", "kaelen"))
     @Test fun lineupTwo() = lineup("99b_lineup", listOf("pim", "dagny", "sorrel", "aurel"))
     @Test fun lineupThree() = lineup("99c_lineup", listOf("vex", "harrik", "juna"))

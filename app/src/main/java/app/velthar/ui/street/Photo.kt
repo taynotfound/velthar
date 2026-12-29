@@ -73,14 +73,16 @@ internal object Postcard {
     }
 }
 
+/** For pictures: how you stand at first. */
+internal var poseAtOnce = Act.WAVE
 /** Everything on the screen while you take a picture: poses, the shutter, and afterwards the picture itself. [shoot] hands over the next frame. */
 @Composable
 internal fun BoxScope.PhotoControls(street: Street, place: String, shoot: ((Bitmap) -> Unit) -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope(); val cs = MaterialTheme.colorScheme
-    var pose by remember { mutableStateOf(Act.WAVE) }; var turned by remember { mutableStateOf(true) }; var taken by remember { mutableStateOf<Bitmap?>(null) }; var card by remember { mutableStateOf(true) }; var said by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
+    var pose by remember { mutableStateOf(poseAtOnce) }; var turned by remember { mutableStateOf(true) }; var taken by remember { mutableStateOf<Bitmap?>(null) }; var card by remember { mutableStateOf(true) }; var said by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
     // Closer and lower than when walking: people first, then the place.
-    DisposableEffect(street) { val zoom = street.zoom; val pitch = street.pitch; street.zoom = 3.7f; street.pitch = 0.08f; onDispose { street.zoom = zoom; street.pitch = pitch; street.photo = false; street.pose = Act.NONE; street.turned = false } }
-    LaunchedEffect(street, pose, turned) { street.photo = true; street.pose = pose; street.turned = turned }
+    DisposableEffect(street) { val zoom = street.zoom; val pitch = street.pitch; street.zoom = 3.7f; street.pitch = 0.08f; onDispose { street.zoom = zoom; street.pitch = pitch; street.photo = false; street.pose(Act.NONE); street.turned = false } }
+    LaunchedEffect(street, pose, turned) { street.photo = true; street.pose(pose); street.turned = turned }
     BackHandler { if (taken != null) taken = null else onClose() }
     val b = taken
     if (b == null) {
@@ -89,7 +91,7 @@ internal fun BoxScope.PhotoControls(street: Street, place: String, shoot: ((Bitm
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gap.page), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 val look = FilterChipDefaults.filterChipColors(containerColor = Color.Black.copy(alpha = 0.45f), labelColor = OnImage)
                 FilterChip(turned, { turned = !turned }, { Text(tr("Zur Kamera", "Face the camera")) }, colors = look)
-                listOf(Act.WAVE to tr("Winken", "Wave"), Act.HIPS to tr("Stolz", "Proud"), Act.CROSSED to tr("Cool", "Cool"), Act.LAUGH to tr("Lachen", "Laugh"), Act.BOW to tr("Verbeugen", "Bow"), Act.THINK to tr("Nachdenken", "Think"), Act.TALK to tr("Erzählen", "Chat"), Act.NONE to tr("Einfach stehen", "Just stand")).forEach { (a, l) -> FilterChip(pose == a, { pose = a }, { Text(l) }, colors = look) }
+                ((if (street.hasMate) listOf(Act.HUG to tr("Umarmen", "Hug"), Act.CUDDLE to tr("Arm in Arm", "Arm in arm"), Act.HANDS to tr("Hand in Hand", "Hand in hand")) else emptyList()) + listOf(Act.WAVE to tr("Winken", "Wave"), Act.HIPS to tr("Stolz", "Proud"), Act.CROSSED to tr("Cool", "Cool"), Act.LAUGH to tr("Lachen", "Laugh"), Act.BOW to tr("Verbeugen", "Bow"), Act.THINK to tr("Nachdenken", "Think"), Act.TALK to tr("Erzählen", "Chat"), Act.NONE to tr("Einfach stehen", "Just stand"))).forEach { (a, l) -> FilterChip(pose == a, { pose = a }, { Text(l) }, colors = look) }
             }
             Text(tr("Wischen dreht die Kamera, zwei Finger holen sie näher.", "Swipe to turn the camera, use two fingers to zoom."), Modifier.padding(vertical = Gap.s), style = MaterialTheme.typography.bodySmall, color = OnImage)
             Box(Modifier.size(76.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(8.dp).clip(CircleShape).background(if (busy) Color.Gray else Color.White).semantics { contentDescription = tr("Foto machen", "Take the picture") }.clickable(enabled = !busy) { busy = true; shoot { busy = false; said = null; taken = it } })

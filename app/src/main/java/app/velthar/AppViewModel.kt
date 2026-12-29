@@ -2674,7 +2674,7 @@ ${Prompts.contentRules(profile.filters)}
         if (isWaiting("story:$storyId") || !app.velthar.game.Endings.may(s) || !spendMessage()) return
         aiLaunch(tr("Der Erzähler schreibt die letzte Seite …", "The narrator is writing the last page …"), key = "story:$storyId", paid = 1) { var written = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val comps = s.companionIds.mapNotNull { character(it) }; val lost = app.velthar.game.Beyond.soughtIn(s)?.let { character(it) }?.takeIf { it.dead }
-            val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost, app.velthar.game.Dreams.dreamer(s)?.let(::character)) + "\n" + Prompts.contentRules(profile.filters); var told: app.velthar.game.Endings.Told? = null
+            val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost, app.velthar.game.Dreams.dreamer(s)?.let(::character)) + "\n" + Prompts.contentRules(limited(s, comps).filters); var told: app.velthar.game.Endings.Told? = null
             for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", if (s.hunches.isEmpty()) 1400 else 1650)); told = app.velthar.game.Endings.read(raw)?.copy(verdicts = app.velthar.game.Hunches.read(raw, s)); if (told != null) break }
             val e = told?.let { it.copy(epithet = app.velthar.game.Endings.unguessed(it.epithet, profile.prefs.gender)) } ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
             val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended; val dream = app.velthar.game.Dreams.isDream(cur)
@@ -2735,7 +2735,7 @@ ${Prompts.contentRules(profile.filters)}
         val seen = e.noticed(kotlin.random.Random.nextInt(1, 21))
         aiLaunch(tr("Du hältst den Atem an …", "You hold your breath …"), key = key, paid = 1) { var there = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); var talk: List<app.velthar.data.TalkLine>? = null
-            for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(Prompts.eavesdropSystem(a, b, s, world, profile, playerCharacter, seen), listOf(ChatMessage("user", tr("Was sagen sie zueinander?", "What do they say to each other?"))), "low", 1100, app.velthar.game.Asides.scene(s) + app.velthar.game.Laws.whisper(s)))
+            for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(Prompts.eavesdropSystem(a, b, s, world, limited(s, listOf(a, b)), playerCharacter, seen), listOf(ChatMessage("user", tr("Was sagen sie zueinander?", "What do they say to each other?"))), "low", 1100, app.velthar.game.Asides.scene(s) + app.velthar.game.Laws.whisper(s)))
                 talk = app.velthar.ai.Overheard.parse(Grown.eyeLevel(profile, raw), a, b)?.second?.takeIf { l -> l.none { outOfCharacter(it.text) } }; if (talk != null) break }
             noteProvider(); val cur = story(storyId) ?: return@aiLaunch
             val said = talk ?: run { error = tr("Es war zu leise. Versuch es noch einmal.", "It was too quiet. Try again."); return@aiLaunch }
@@ -2750,7 +2750,7 @@ ${Prompts.contentRules(profile.filters)}
         val page = s.messages[i]
         aiLaunch(tr("${shortName(c)} denkt zurück …", "${shortName(c)} thinks back …"), key = key, paid = 1) { var there = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); var told = ""
-            for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN, story = true).complete(Prompts.eyesSystem(c, s, world, profile, playerCharacter), listOf(ChatMessage("user", tr("Wie hast du das erlebt?", "How was that for you?"))), "low", 1000, e.scene(s, i))), c, app.velthar.game.Eyes.LONGEST); if (!outOfCharacter(told)) break; told = "" }
+            for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN, story = true).complete(Prompts.eyesSystem(c, s, world, limited(s, listOf(c)), playerCharacter), listOf(ChatMessage("user", tr("Wie hast du das erlebt?", "How was that for you?"))), "low", 1000, e.scene(s, i))), c, app.velthar.game.Eyes.LONGEST); if (!outOfCharacter(told)) break; told = "" }
             noteProvider(); val cur = story(storyId) ?: return@aiLaunch; val at = cur.messages.indexOfFirst { it.time == page.time && it.text == page.text }
             if (told.isBlank()) { error = tr("Der Blick verschwamm. Versuch es noch einmal.", "The view blurred. Try again."); return@aiLaunch }
             if (at < 0) return@aiLaunch   // the page was taken back meanwhile
@@ -2782,10 +2782,12 @@ ${Prompts.contentRules(profile.filters)}
     fun startBeyond(charId: String): String? { val c = character(charId)?.takeIf { it.dead } ?: return null; app.velthar.game.Beyond.running(profile, charId)?.let { return it.id }
         if (!spendMessage()) return null
         val s = app.velthar.game.Beyond.story(c, partner?.takeIf { it.kindOf != Kind.PET }, Life.mapOf(c).id.takeIf { id -> worlds.any { it.id == id } } ?: "velthar", profile.stories.map { it.title }); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
+    /** The player's limits for everything told about [s], what was said in it included. */
+    private fun limited(s: Story, who: List<Character>) = Grown.cast(profile, who, listOf(ChatMessage("system", s.hook)) + s.messages)
     /** Follows somebody into tonight's dream (game/Dreams.kt). One message. */
     fun startDream(charId: String): String? { val d = app.velthar.game.Dreams; val c = character(charId) ?: return null; d.running(profile, charId)?.let { return it.id }
         if (!d.may(c, profile) || !spendMessage()) return null
-        val s = d.story(c, Life.mapOf(c).id.takeIf { id -> worlds.any { it.id == id } } ?: "velthar", profile.stories.map { it.title }); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
+        val s = d.story(c, Life.mapOf(c).id.takeIf { id -> worlds.any { it.id == id } } ?: "velthar", profile.stories.map { it.title }, warm = d.warm(c, Grown.cast(profile, listOf(c), chatFor(charId).messages))); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
     /** Everybody sits down round the plan (game/Coups.kt). One message for the first round. */
     fun planCoup(target: String, ids: List<String>): Boolean { val e = app.velthar.game.Coups; val crew = app.velthar.game.AskAll.folk(profile).filter { it.id in ids }.take(e.MOST); if (crew.isEmpty() || app.velthar.game.CoupTargets.of(target) == null || isWaiting(e.TABLE)) return false
         if (!canSpend()) { spendMessage(); return false }

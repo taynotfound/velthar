@@ -98,7 +98,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             val voice = listOf("Beispieldialoge", "Interview")
             ExpandableSection(tr("Kern", "Core"), c.categories["Kernkonzept"]?.takeIf { it.isNotBlank() } ?: tr("Wer, was will sie, was steht im Weg", "Who, what they want, what's in the way"), initiallyOpen = id == null) {
                 core.forEach { field(it, if (it == "Kernkonzept" || it == "Aussehen") 2 else 1) }
-                if (app.velthar.game.Grown.open && !player && c.kindOf == Kind.HUMAN && !app.velthar.game.Grown.young(c)) { field(CLOSE_KEY, 2)
+                if (app.velthar.game.Grown.open && !player && c.kindOf == Kind.HUMAN && !app.velthar.game.Grown.young(c) && !app.velthar.game.Grown.family(c)) { field(CLOSE_KEY, 2)
                     Text(tr("Was sie mag, wenn es nah wird, wie schnell es gehen darf und was tabu ist.", "What they like when it gets close, how fast it may go, and what is off limits.") + Templates.close(c.fromTemplate).let { if (it.isBlank() || c.categories[CLOSE_KEY].orEmpty().isNotBlank()) "" else tr("\nBisher: ", "\nSo far: ") + it }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CloseDraft(c) { c = c.copy(categories = c.categories + (CLOSE_KEY to it)) } }
                 OutlinedTextField(c.outfit, { c = c.copy(outfit = it) }, Modifier.fillMaxWidth(), label = { Text("Outfit") })

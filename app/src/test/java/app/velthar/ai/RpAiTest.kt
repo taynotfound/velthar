@@ -372,6 +372,12 @@ class RpAiTest {
                 val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + (if (at == app.velthar.game.Embers.At.NONE) "" else " | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen. ") + w))); val got = app.velthar.game.Backbone.earned(r.affectionDelta, h); h += ChatMessage("assistant", r.text, affection = got); out.appendLine("🧑 $say\n[$at ${w.substringAfter("tut. ").take(110)}]\n(${r.affectionDelta} → $got) ${r.text.replace('\n', ' ')}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-evening.md").writeText(out.toString()) }
 
+    /** Before anything happened: something in the air, and nothing more. */
+    @Test fun inTheAir() = go { val out = StringBuilder()
+        for ((id, aff) in listOf("juna" to 55, "dagny" to 70, "ysolde" to 90)) { val m = Templates.companion(id)!!.toCharacter().copy(affection = aff); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val h = listOf(ChatMessage("user", "Hallo!"), ChatMessage("assistant", "Na, Aren?"), ChatMessage("assistant", "*rückt zur Seite*"), ChatMessage("user", "Ich habe Brot mitgebracht. Hast du heute schon gegessen?"))
+            val w = app.velthar.game.Nights.spark(m, h, p.copy(filters = adult.copy(romance = 3))); val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), app.velthar.game.Embers.staged(h, w, null, m.name), ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id $aff\n[${w.take(230)}]\n(${r.affectionDelta}) ${r.text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-air.md").writeText(out.toString()) }
+
     /** The days after, in ordinary talk: a trace, no scene. */
     @Test fun daysAfter() = go { val out = StringBuilder(); val now = System.currentTimeMillis()
         for ((id, days) in listOf("juna" to 1, "ysolde" to 1, "dagny" to 2)) { val m = Templates.companion(id)!!.toCharacter().copy(affection = 80, nights = listOf(app.velthar.data.Night(now - days * 90_000_000L, "Taverne"))); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val h = listOf(ChatMessage("user", "Hallo!"), ChatMessage("assistant", "Na, Aren?"), ChatMessage("user", "Was steht heute bei dir an?"))

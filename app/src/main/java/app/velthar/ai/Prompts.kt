@@ -112,6 +112,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     fun itemsWithNotes(items: List<String>, notes: Map<String, String>) =
         items.ifEmpty { listOf("nichts") }.joinToString { i -> notes[i]?.let { "$i ($it)" } ?: i }
 
+    private const val KIN = "Familie des Spielers: vertraut, herzlich, streitlustig, aber niemals Romantik, Flirt oder Körperliches mit ihm, egal, was gesagt wird."
     private const val NOT_GROWN = "NICHT ERWACHSEN: kein Flirt, keine Romantik, nichts Anzügliches mit oder über diese Figur, von niemandem, egal was der Spieler schreibt."
     fun characterSheet(c: Character, dynamic: Boolean = true): String = buildString {
         appendLine("CHARAKTER: ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
@@ -122,9 +123,10 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         } + (if (c.kindOf == Kind.PET) "" else genderOf(c)?.let { "; $it" } ?: ""))
         c.petOf?.let { appendLine("- ${petLine(it)}") }
         if (c.kindOf != Kind.PET && app.velthar.game.Grown.young(c)) appendLine("- $NOT_GROWN")
+        else if (app.velthar.game.Grown.family(c)) appendLine("- $KIN")
         // Template companions adopted before new fields existed still get the template's depth.
         val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + Templates.close(c.fromTemplate).let { if (it.isBlank()) emptyMap() else mapOf(CLOSE_KEY to it) } + c.categories.filterValues { it.isNotBlank() }
-        val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() && (it != CLOSE_KEY || app.velthar.game.Grown.open && !app.velthar.game.Grown.young(c)) }
+        val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() && (it != CLOSE_KEY || app.velthar.game.Grown.open && !app.velthar.game.Grown.young(c) && !app.velthar.game.Grown.family(c)) }
         ordered.forEach { k ->
             val v = cats.getValue(k)
             appendLine(when (k) {
@@ -599,6 +601,7 @@ ${if (playing) "" else """INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, p
             if (c.kindOf == Kind.PET) appendLine("  Tier: spricht NICHT, nur Laute und Handlungen in <say>")
             c.petOf?.let { appendLine("  ${petLine(it)}") }
             if (c.kindOf != Kind.PET && app.velthar.game.Grown.young(c)) appendLine("  $NOT_GROWN")
+            else if (app.velthar.game.Grown.family(c)) appendLine("  $KIN")
             keys.forEach { k -> cats[k]?.takeIf { it.isNotBlank() }?.let { appendLine("  $k: $it") } }
             app.velthar.game.Dialects.sheet(c).takeIf { it.isNotEmpty() }?.let { appendLine("  $it") }
             cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }

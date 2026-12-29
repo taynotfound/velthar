@@ -215,6 +215,17 @@ class GrownTest {
         assertTrue("»Narbe an der Hüfte«" in Embers.note(go(2), p(" Narbe an\nder Hüfte "), c)); assertFalse("Über den Spieler" in Embers.note(go(2), p(), c)); assertEquals("", Embers.note(listOf(u("Schönes Wetter.")), p("Narbe"), c))
         for (no in listOf("ich bin 16", "noch ein Kind", "17 Jahre alt")) { assertNull(no, Embers.aboutMe(no)); assertFalse("Über den Spieler" in Embers.note(go(2), p(no), c)) }
         assertEquals(Embers.ABOUT_MOST, Embers.aboutMe("a".repeat(400))!!.length) }
+    @Test fun itCracklesBeforeAnythingHappens() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val now = System.currentTimeMillis()
+        fun c(aff: Int) = Character(name = "Dagny", affection = aff)
+        fun t(say: String, d: Int = 0) = listOf(ChatMessage("assistant", "Hm."), ChatMessage("assistant", "Na?", affection = d), ChatMessage("user", say))
+        val all = listOf(55, 70, 90).map { Nights.spark(c(it), t("Was machst du?"), p, now) }; assertEquals(3, all.toSet().size); assertTrue(all.all { "KNISTERN" in it && "keine Szene" in it }); assertTrue("SEHNSUCHT" in Nights.spark(c(80).copy(nights = listOf(Night(now - 20 * 86_400_000L))), t("Na?"), p, now))
+        for ((who, say) in listOf(c(40) to t("Na?"), c(80) to t("Ich bin traurig."), c(80) to t("Na?", -3), c(80) to t("*Ich küsse dich.*"), c(80).copy(nights = listOf(Night(now - 86_400_000L))) to t("Na?"), c(80).copy(kind = Kind.CREATURE) to t("Na?"))) assertEquals("", Nights.spark(who, say, p, now)) }
+    @Test fun familyIsFamily() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
+        fun c(r: String) = Character(name = "Dagny", affection = 90, categories = mapOf("Wie steht ihr zueinander?" to r))
+        for (r in listOf("Schwester", "Sie ist meine große Schwester.", "Wir sind Geschwister", "Du bist mein Stiefbruder", "Mein Onkel, sehr streng", "Halbschwester", "blutsverwandt", "My older sister", "You are my twin brother", "Alte Freunde. Er ist mein Cousin")) { assertTrue(r, Grown.family(c(r))); assertEquals(r, 0, Grown.cast(p, listOf(c(r))).filters.romance) }
+        for (r in listOf("", "Beste Freundin meiner Schwester", "Waffenbruder", "Bruder im Geiste", "Verliebt, aber zu stolz", "Mein Bruder hat uns vorgestellt", "Nicht verwandt, nur verwechselt", "Partner seit Jahren", "Rivalen")) { assertFalse(r, Grown.family(c(r))); assertEquals(r, Filters.SENSUAL, Grown.cast(p, listOf(c(r))).filters.romance) } }
+    @Test fun aSisterAlongDoesNotEndEverybodysRomance() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val sis = Character(name = "Lena", categories = mapOf("Wie steht ihr zueinander?" to "Schwester")); val other = Character(name = "Dagny", affection = 90)
+        assertEquals(Filters.SENSUAL, Grown.cast(p, listOf(sis, other)).filters.romance); assertTrue("Familie des Spielers" in Prompts.compactSheet(sis, p)); assertFalse("Familie des Spielers" in Prompts.compactSheet(other, p)) }
     @Test fun anEveningLingers() { val now = System.currentTimeMillis(); val h = 3_600_000L; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun c(ago: Long, aff: Int = 80) = Character(name = "Dagny", affection = aff, nights = listOf(Night(now - ago * h, "Schmiede")))
         fun t(say: String, d: Int = 0) = listOf(ChatMessage("user", "Hallo."), ChatMessage("assistant", "Na?", affection = d), ChatMessage("user", say))

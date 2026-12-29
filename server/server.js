@@ -487,6 +487,14 @@ async function complete(body, main = false, story = false) {
     if (r.status === 200 || ![429, 502, 503].includes(r.status) || Date.now() - t0 > 8000) break;
     await new Promise(res => setTimeout(res, 600 * (i + 1)));
   }
+  // Our own models are all down: whichever free one is awake right now is better than no answer. One try, not for test runs.
+  if (!goodReply(r) && CFG.openrouterKey && body.model !== 'openrouter/free' && !body[TEST]) {
+    const { models, ...rest } = body, t = Date.now();
+    const any = await openrouter({ ...rest, model: 'openrouter/free', [NO_CLAUDE]: never }).catch(upstreamError);
+    const trace = [...(r.trace || []), `any=${any.status}/${modelOf(any)}/${Date.now() - t}ms`];
+    if (goodReply(any)) return { ...any, trace };
+    r.trace = trace;
+  }
   return r;
 }
 

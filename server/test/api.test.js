@@ -56,13 +56,15 @@ const mock = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Gemini, viel zu spät.' } }] }));
     }, 1500);
+    if (last === 'all down' && body.model !== 'openrouter/free') { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"Provider returned error"}}'); }
+    if (last === 'all down') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ model: 'some/other:free', choices: [{ message: { role: 'assistant', content: body.models ? 'Kette' : 'Ich bin noch wach.' } }] })); }
     if (req.url === '/poll') {
       if (last === 'quota gone') { res.writeHead(402, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"no pollen"}}'); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       if (last === 'balance gone') return res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'This request needs about $0.0011 available. That is more than your balance. [Complete a Quest](<https://enter.pollinations.ai/quests>) or [top up](<https://enter.pollinations.ai/top-up>).' } }] }));
       return res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Hallo von Pollinations.' } }] }));
     }
-    if (body.model === 'limited/model:free') {
+    if (body.model === 'limited/model:free' || last === 'balance gone' && body.model === 'openrouter/free') {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day' } }));
     }
@@ -311,6 +313,11 @@ test('extras: Sonnet for stories, Claude for the memory, photos described and ne
   assert.equal((await call('POST', '/v1/look', { image: jpg + 'BAD=' })).status, 422); assert.equal((await call('POST', '/v1/look', { image: 'https://x.y/a.jpg' })).status, 400);
   const bill = await call('POST', '/v1/look', { image: jpg, lang: 'de', kind: 'receipt' }); assert.equal(bill.status, 200); assert.equal(JSON.parse(bill.json.text).items.length, 60); assert.equal(last().max_tokens, 1500);
   assert.ok(!fs.readdirSync(process.env.DATA_DIR).some(f => /jpe?g|photo|look/.test(f)));
+});
+
+test('when all our own models are down, any free one that is awake answers', async () => {
+  const r = await call('POST', '/v1/chat/completions', { model: 'velthar', no_claude: true, messages: [{ role: 'user', content: 'all down' }] });
+  assert.equal(r.status, 200); assert.equal(r.json.choices[0].message.content, 'Ich bin noch wach.');
 });
 
 test('love scenes never reach Claude: not as a page, not as a summary, not as the backup', async () => {

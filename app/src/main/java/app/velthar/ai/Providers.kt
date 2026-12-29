@@ -320,6 +320,7 @@ class ProviderRouter(
             return attempt(system, history, effort, maxTokens, dynamicContext, retried = true)
         }
         val head = if (wait > 0) tr("Gerade zu viele Nachrichten auf einmal – warte eine Minute und tipp dann auf ↻.\n\nDetails:\n", "Too many messages at once – wait a minute, then tap ↻.\n\nDetails:\n")
+            else if (errors.any { Regex("\\(5\\d\\d\\)").containsMatchIn(it) }) tr("Die KI hat gerade einen Aussetzer, das liegt nicht an dir. Warte eine Minute und versuch es dann noch einmal.\n\nDetails:\n", "The AI is having a hiccup, it's not your fault. Wait a minute, then try again.\n\nDetails:\n")
             else tr("Alle Anbieter fehlgeschlagen:\n", "All providers failed:\n")
         throw LlmException(head + errors.joinToString("\n"))
     }

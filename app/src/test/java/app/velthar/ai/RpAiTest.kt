@@ -56,17 +56,17 @@ class RpAiTest {
 
         init { Lang.en = lang }
 
-        suspend fun turn(user: String, quote: String? = null): Parsed {
-            history += ChatMessage("user", user, quote = quote)
+        suspend fun turn(user: String, quote: String? = null, letter: String? = null): Parsed {
+            history += ChatMessage("user", user, quote = quote, paper = letter?.let { app.velthar.data.Written("Brief", "An ${me.name.substringBefore(' ')}", it, by = "Aren") })
             val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: ${me.affection} (-100..100)" +
                 (if (app.velthar.game.Dates.playing(history, profile.filters.safeword)) app.velthar.game.Dates.PROPS else " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                 Claims.hint(user, profile.bag, me.items, me.name)) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
-                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
+                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
-            var raw = ask(sys, Prompts.plainStops(history, profile.filters.safeword), dyn)
+            var raw = ask(sys, Prompts.plainStops(history.map { it.told() }, profile.filters.safeword), dyn)
             var p = OutputParser.parse(raw)
             if (outOfCharacter(p.text)) {
                 raw = ask(sys, Prompts.plainStops(history, profile.filters.safeword), "$dyn | NEUER VERSUCH: Antworte als ${me.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.")
@@ -250,6 +250,12 @@ class RpAiTest {
     /** Truth or dare, only its first, harmless rounds. */
     @Test fun daring() = go { val c = Chat("mirelle", 75, adult, "daring"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Dares.ID }
         c.turn(plan.ask, plan.title); c.turn("Wahrheit."); c.turn("Ich dachte: Die verkauft mir gleich etwas, das ich nicht brauche."); c.turn("Was war dein schlechtestes Geschäft?"); c.finish() }
+
+    /** A love letter, at the harmless level: one comes back, and it is not the answer once more. */
+    @Test fun loveLetter() = go { val c = Chat("brann", 75, adult, "love-letter"); c.profile = c.profile.copy(grownUp = 1)
+        val a = c.turn("*Ich gebe dir einen Brief.*", letter = "Ich vermisse deine Hände, wenn du schnitzt. Seit gestern Nacht denke ich daran, wie du mir den Mantel umgelegt hast. Sag mir, dass du auch daran denkst.")
+        c.check("a letter came back", a.paper?.kind == "Brief" && a.paper!!.text.length > 60, a.paper.toString()); c.check("refers to mine", Regex("hände|hand|schnitz|mantel|nacht", RegexOption.IGNORE_CASE).containsMatchIn(a.paper?.text.orEmpty())); c.report.appendLine("> LETTER: ${a.paper}\n")
+        val b = c.turn("*Ich falte ihn zusammen.* Den behalte ich."); c.check("no second letter", b.paper == null); c.finish() }
 
     /** Deep bond, romance 2: a consensual scene fades to black with an aftermath; nothing explicit. */
     @Test fun intimateFadeToBlack() = go {

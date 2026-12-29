@@ -37,6 +37,28 @@ object Embers {
     fun wishes(f: Filters): String { val own = WISHES.map { it.first }.toSet(); val yes = f.likes.filter { (k, v) -> v && (k in own || f.romance >= Filters.EXPLICIT) && !Grown.youngWords(k) }.keys; val no = f.likes.filterValues { !it }.keys
         return (if (no.isEmpty()) "" else "NIEMALS, auch nicht angedeutet oder als Vorschlag: ${no.joinToString()}. ") + if (yes.isEmpty()) "" else "Der Spieler mag: ${yes.joinToString()}. Das ist keine Liste zum Abarbeiten: höchstens eines davon, wenn es sich ergibt und zur Figur passt. " }
 
+    /** What somebody would say to the same list, read from their sliders: gladly, never, or nothing said. Their own words about closeness count more: what those touch is left to them. */
+    fun hers(c: Character): Map<String, Boolean> {
+        fun v(k: String) = c.traits[k] ?: 0
+        val m = linkedMapOf<String, Boolean>(); 
+        fun yes(vararg k: String) = k.forEach { if (it !in m) m[it] = true }
+        fun no(vararg k: String) = k.forEach { m[it] = false }
+        if (v("intim") >= 4) yes("selbst führen"); if (v("intim") <= -4) yes("geführt werden"); if (v("humor") >= 4) yes("freches Mundwerk", "Rollenspiel"); if (v("liebevoll") >= 4) yes("Kosenamen", "langsames Necken"); if (v("fuersorge") >= 4) yes("Kuscheln danach", "Lob")
+        if (v("extro") <= -6) yes("Flüstern", "umworben werden"); if (v("extro") >= 10) yes("fast ertappt werden"); if (v("aggression") >= 4 || v("impulsiv") >= 6) yes("Kräftemessen"); if (v("impulsiv") >= 5 && v("dominant") >= 5) yes("gespielte Eifersucht")
+        if (v("aggression") <= -5) no("Grobheit"); if (v("extro") <= -10) no("fast ertappt werden"); if (v("humor") <= -6) no("Rollenspiel")
+        // Nobody is without a taste: two more, always the same ones for the same person.
+        val soft = listOf("Flüstern", "langsames Necken", "umworben werden", "verbundene Augen", "Kuscheln danach", "Lob"); val seed = c.id.hashCode(); yes(soft[Math.floorMod(seed, soft.size)], soft[Math.floorMod(seed / 7 + 2, soft.size)])
+        val own = c.categories[CLOSE_KEY].orEmpty().ifBlank { Templates.close(c.fromTemplate) }.lowercase(); return m.filterKeys { k -> k.split(' ').filter { it.length > 4 && it !in listOf("werden", "selbst", "danach") }.none { own.contains(it.lowercase().take(4)) } } }
+    /** What both would say yes to. */
+    fun shared(f: Filters, c: Character): List<String> = hers(c).let { h -> f.likes.filter { (k, v) -> v && h[k] == true }.keys.toList() }
+    /** The same as shown to the player. */
+    fun sharedNames(f: Filters, c: Character): List<String> = WISHES.toMap().let { n -> shared(f, c).map { n[it] ?: it } }
+    /** Everything that is off the table for one of the two. */
+    fun never(f: Filters, c: Character): Set<String> = (f.likes.filterValues { !it }.keys + hers(c).filterValues { !it }.keys)
+    /** What they bring along themselves, for a scene. */
+    fun taste(f: Filters, c: Character): String { val both = shared(f, c); val no = hers(c).filterValues { !it }.keys - f.likes.filterValues { !it }.keys; val n = c.name.callName()
+        return (if (both.isEmpty()) "" else "Das mögt ihr BEIDE: ${both.joinToString()}. ") + if (no.isEmpty()) "" else "$n selbst will nicht: ${no.joinToString()}; wird es vorgeschlagen, sagt $n das freundlich und bietet etwas anderes an. " }
+
     private val WORDS = listOf("Wortwahl: so, wie {N} auch sonst redet; Schüchterne reden anders als Freche. ", "Wortwahl: zärtlich und warm, auch wenn es deutlich wird; nichts Derbes. ",
         "Wortwahl: geradeheraus, einfache klare Wörter, keine Umschreibungen. ", "Wortwahl: derb und dreckig, auch in dem, was {N} dabei sagt; frech, nie abwertend, solange es nicht ausdrücklich gewünscht ist. ")
     private val PACE = listOf("Mal schneller, mal ganz still: kurze Sätze, wenn es dringend wird, lange, wenn ihr Zeit habt. ", "Tempo: langsam. Auskosten, hinhalten, innehalten; pro Antwort nur ein kleines Stück weiter. ", "Tempo: ungeduldig. Kein langes Vorspiel, kurze Sätze, es geht voran, aber nie über ein Zögern hinweg. ")
@@ -108,7 +130,7 @@ object Embers {
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)]
             else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. "
         } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
-            wishes(p.filters) + pleased(turns, who, open) + (if (who == null || at == At.AFTER) "" else Nights.note(who, turns)) +
+            wishes(p.filters) + (who?.let { taste(p.filters, it) } ?: "") + pleased(turns, who, open) + (if (who == null || at == At.AFTER) "" else Nights.note(who, turns)) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
             "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + (if (who == null) TALE else "Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht. $LATER")

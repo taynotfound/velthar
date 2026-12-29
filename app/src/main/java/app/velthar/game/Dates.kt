@@ -78,11 +78,11 @@ object Dates {
     fun playing(history: List<ChatMessage>, safeword: String = "") = "ROLLENSPIEL" in note(history, "", safeword)
     const val PROPS = " | REQUISITEN: Im Rollenspiel gelten eure echten Taschen nicht. Was einer von euch im Spiel erwähnt, ist da und zu sehen."
     /** What the evening needs right now. [history] with the player's newest message last. */
-    fun note(history: List<ChatMessage>, name: String, safeword: String = "", f: Filters? = null): String {
+    fun note(history: List<ChatMessage>, name: String, safeword: String = "", f: Filters? = null, who: Character? = null): String {
         val at = history.indexOfLast { of(it) != null }; if (at < 0) return ""; val plan = of(history[at])!!; val since = history.drop(at).filter { it.role == "user" }
         if (since.any { app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } || history.last().time - history[at].time > 36 * 3_600_000L) return ""
         if (plan.roles.isNotBlank() && since.any { Grown.youngWords(it.text) }) return " | ABLEHNEN: Darin kommt jemand vor, der nicht erwachsen ist. $name spielt das nicht, sagt klar Nein, legt jede Rolle ab und flirtet nicht weiter."
-        if (plan.id == Dares.ID) return Dares.note(name, since.map { it.text }, history[at].time, f?.pace ?: 0, f?.likes.orEmpty().filterValues { !it }.keys)
+        if (plan.id == Dares.ID) return Dares.note(name, since.map { it.text }, history[at].time, f?.pace ?: 0, if (f != null && who != null) Embers.never(f, who) else f?.likes.orEmpty().filterValues { !it }.keys)
         val again = before(history, plan, at)?.let { if (since.size != 1) "" else " FORTSETZUNG: Das habt ihr schon einmal ${if (plan.roles.isBlank()) "gemacht" else "gespielt"}; es endete so: »$it« Knüpft daran an, statt von vorn zu beginnen, und macht eine Sache deutlich anders als damals." }.orEmpty()
         if (plan.roles.isNotBlank()) return when (since.size) {
             1 -> " | ROLLENSPIEL-EINLADUNG: Der Spieler schlägt $name ein Spiel für Erwachsene vor: „${plan.title}“ (${plan.roles}). $name entscheidet selbst, ob das passt; wenn ja, mit einem kurzen Zwinkern außerhalb der Rolle (eine Bedingung, ein eigenes Tabu oder eine Idee dazu), dann sofort hinein: in der gespielten Rolle; was der Spieler dafür erfindet, gibt es im Spiel wirklich; mit einem ersten Bild vom Ort.$again"

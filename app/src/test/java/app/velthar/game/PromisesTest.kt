@@ -37,4 +37,12 @@ class PromisesTest {
         val said = e.after(emptyList(), "Morgen werde ich am Nordgrat die Wache führen.", false, now); assertEquals(1, said.size); assertTrue("VOR" in e.note(said, "Dagny", now) && !e.due(said, now))
         val n = e.note(said, "Dagny", now + day); assertTrue(n, e.due(said, now + day) && "HEUTE" in n && "Gestern" in n); assertTrue("vorbei" in e.note(said, "Dagny", now + 2 * day)); assertEquals("", e.note(said, "Dagny", now + 9 * day))
         assertEquals("told once", emptyList<Promise>(), e.after(said, "Kalt war es.", true, now + day)); assertEquals(said, e.after(said, "Hm.", false, now + day)); assertEquals(emptyList<Promise>(), e.unsaid(said, "Morgen werde ich am Nordgrat die Wache führen.")) }
+
+    @Test fun aTaleKeepsItsBeginningAndItsPlans() { val s = Story(title = "Herbst", hook = "Der Hund ist heute bei der Nachbarin."); val h = listOf(ChatMessage("user", "Hallo"))
+        assertTrue("Nachbarin" in Premise.note(s, h)); assertEquals("", Premise.note(s, List(9) { h[0] })); assertEquals("", Premise.note(s.copy(hook = ""), h)); assertTrue("SPIELER" in Premise.deed("*Ich lese vor.*")); assertEquals("", Premise.deed("(Weiter)"))
+        fun page(text: String, day: Int) = ChatMessage("assistant", text, place = Where("Hütte", "Tag $day, 08:00", ""))
+        val plan = page("Brann sieht auf. »Morgen werde ich die Fallen am Bach einholen.« Das Feuer knackt.", 1)
+        val at = { m: List<ChatMessage> -> Intents.tale(s.copy(messages = m), "Und jetzt?") }
+        assertEquals("", at(listOf(plan))); assertEquals("same day", "", at(listOf(plan, page("Es wird spät.", 1)))); val n = at(listOf(plan, page("Der Morgen ist grau.", 2))); assertTrue(n, "Fallen am Bach" in n && "heute" in n && "Tag 1" in n)
+        assertEquals("only once", "", at(listOf(plan, page("Der Morgen ist grau.", 2), page("Mittag.", 2)))); assertEquals("not told by the narrator", "", at(listOf(page("Morgen werde ich die Fallen am Bach einholen.", 1), page("Grau.", 2)))) }
 }

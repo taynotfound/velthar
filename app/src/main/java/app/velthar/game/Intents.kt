@@ -23,6 +23,14 @@ object Intents {
     fun after(have: List<Promise>, reply: String, told: Boolean, now: Long = System.currentTimeMillis()): List<Promise> { val left = if (told) emptyList() else have.filter { localDay(now) - day(it) <= 5 }; return read(reply)?.let { listOf(Promise(it, now)) } ?: left }
     fun unsaid(have: List<Promise>, reply: String) = read(reply)?.let { r -> have.filterNot { it.what == r } } ?: have
 
+    private fun dayOf(m: ChatMessage) = m.place?.time?.let { Regex("(?:Tag|Day)\\s+(\\d+)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toIntOrNull() }
+    /** In an adventure: the days are those of the tale, and all is read off its pages. Told on the page after the first one of the new day. */
+    fun tale(s: Story, action: String): String { if (s.learn.isNotBlank() || s.coup != null || s.ending != null || Dreams.isDream(s) || action.startsWith("(")) return ""
+        val pages = s.messages.filter { it.role == "assistant" }; val today = pages.lastOrNull()?.let(::dayOf) ?: return ""
+        val said = pages.dropLast(1).mapNotNull { m -> val d = dayOf(m) ?: return@mapNotNull null; val plan = Regex("[»„“\"]([^»«„“”\"]+)[«“”\"]").findAll(m.text).firstNotNullOfOrNull { read(it.groupValues[1]) } ?: return@mapNotNull null; Triple(m, plan, d + if (Regex("übermorgen|day after", RegexOption.IGNORE_CASE).containsMatchIn(plan)) 2 else 1) }.lastOrNull { it.third <= today } ?: return ""
+        val since = pages.count { (dayOf(it) ?: 0) >= said.third }; if (since != 1 || today - said.third > 2) return ""
+        return " | VORHABEN: An Tag ${dayOf(said.first)} sagte eine Figur: »${said.second}« Der Tag, den sie meinte, ist " + (if (today == said.third) "heute" else "vorbei") + ". Ist das noch nicht geschehen, kommt es in dieser Szene vor: Sie tut es, hat es getan, oder etwas kam dazwischen, und sie sagt in einem Satz, was. Ist es längst erzählt oder sinnlos geworden, lass es weg." }
+
     private fun ripe(have: List<Promise>, now: Long) = have.lastOrNull()?.takeIf { localDay(now) >= day(it) && localDay(now) - day(it) <= 5 && now - it.at > 5 * HOUR }
     fun due(have: List<Promise>, now: Long = System.currentTimeMillis()) = ripe(have, now) != null
     /** For the answer: still ahead = they stick to it; its day has come = they tell it. */

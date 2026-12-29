@@ -174,6 +174,24 @@ object Embers {
         Cue("inside", "In den Kopf", "Inside", "Diesmal liegt der Blick in {N}: was durch den Kopf geht, während die Hände etwas anderes tun, was {N} gern sagen würde und verschluckt. Nach außen geschieht wenig, innen viel; das Unausgesprochene bleibt für den Spieler lesbar."),
         Cue("else", "Anders", "Different", "Etwas Unerwartetes, das zu euch passt: anderer Ort im Raum, andere Rollen, ein Einfall, über den man erst lachen muss. Nichts davon war in den letzten Antworten schon da."),
         Cue("after", "Ausklingen", "Wind down", "Lass die Szene jetzt ausklingen, ohne Abbruch und ohne Zeitsprung: Es wird langsamer und still, {N} bleibt nah, sagt etwas Unwichtiges, das trotzdem etwas bedeutet, und kümmert sich."))
+    private const val MOVE = "Der Wechsel dorthin gehört erzählt, in ein, zwei Sätzen und mit einem Umweg; gibt es das hier nicht, nimm das Nächstbeste, das es gibt. "
+    /** Where to, and with what: a change of scenery, or one thing that joins in. */
+    val PLACES = listOf(
+        Cue("window", "Ans Fenster", "To the window", "Es zieht euch ans Fenster. " + MOVE + "Kühles Glas, Licht von draußen auf der einen Seite, Wärme auf der anderen; das Gefühl, die Welt sei nah und wisse von nichts. Niemand sieht wirklich herein."),
+        Cue("tub", "Ins Wasser", "Into the water", "Es geht ins warme Wasser: Wanne, Zuber, Quelle, was da ist. " + MOVE + "Dampf, nasses Haar, Schwere, die verschwindet, eine Stimme, die auf Fliesen oder Stein anders klingt."),
+        Cue("fire", "Vors Feuer", "By the fire", "Ihr landet am Boden vor dem Feuer. " + MOVE + "Hitze auf der einen Seite, Kälte auf der anderen, Schatten, die sich mitbewegen, ein Scheit, der im falschen Augenblick knackt."),
+        Cue("wall", "An die Wand", "Against the wall", "Der Weg zum Bett ist zu weit: an die nächste Wand, an die Tür. " + MOVE + "Gewicht, Halt, wenig Platz, ein Bild, das schief hängt. {N} sieht den Spieler vorher an und bekommt ein Zeichen."),
+        Cue("dark", "Licht aus", "Lights out", "Das Licht geht aus. Ab jetzt sieht niemand mehr etwas, und die Szene kommt ohne ein einziges Bild fürs Auge aus: Haut, Geräusch, Geruch, Tasten, sich verschätzen und darüber lachen."))
+    val THINGS = listOf(
+        Cue("feather", "Eine Feder", "A feather", "{N} nimmt etwas Leichtes zur Hand, eine Feder, einen Pinsel, das Ende eines Bandes, und zeichnet damit einen Weg, den der Spieler erraten muss. Leicht bis kurz vor dem Kitzeln."),
+        Cue("ice", "Etwas Kaltes", "Something cold", "Etwas Kaltes kommt ins Spiel: Eis, ein beschlagenes Glas, kalte Fingerspitzen. {N} zeigt es erst und wartet auf ein Nicken; dann der Schreck, das Lachen, und danach Wärme genau an derselben Stelle."),
+        Cue("oil", "Warmes Öl", "Warm oil", "{N} wärmt Öl zwischen den Händen. Der Duft zuerst, dann Schultern, Rücken, langsam und mit Gewicht; {N} findet eine verspannte Stelle und weiß jetzt etwas über den Tag des Spielers."),
+        Cue("silk", "Ein Seidentuch", "A silk scarf", "Ein Seidentuch ist zur Hand. {N} fragt mit einem Blick, wofür: über die Augen, um die Handgelenke, oder nur, um es sehr langsam über die Haut zu ziehen. Der Spieler entscheidet; locker bleibt es immer, und es ist mit einem Griff wieder ab."),
+        Cue("mirror", "Ein Spiegel", "A mirror", "Da steht ein Spiegel. {N} sieht den Spieler darin an statt direkt und sagt, was dort zu sehen ist: freundlich, genau, ein wenig unverschämt. Niemand soll sich dabei schlecht fühlen; es geht darum, gesehen zu werden."))
+    /** The same in one plain sentence: a model does what happens, and overlooks what is only described. */
+    private val HAPPENS = mapOf("window" to "Die beiden stehen auf und gehen ans Fenster", "tub" to "Die beiden steigen ins warme Wasser", "fire" to "Die beiden lassen sich am Boden vor dem Feuer nieder", "wall" to "Die beiden landen an der nächsten Wand", "dark" to "{N} löscht das Licht, und es wird stockfinster",
+        "feather" to "{N} nimmt eine Feder zur Hand", "ice" to "{N} nimmt etwas Eiskaltes zur Hand", "oil" to "{N} wärmt duftendes Öl zwischen den Händen", "silk" to "{N} zieht ein Seidentuch hervor", "mirror" to "{N} führt den Spieler vor einen Spiegel")
+    private val ALL_CUES = CUES + PLACES + THINGS
     /** In an adventure: something to direct, that is before and during, not after. */
     fun underway(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** Are the two of them in the middle of one, or about to be? [p] already through [Grown.cast]. */
@@ -182,23 +200,23 @@ object Embers {
     /** What stands above the text field: what is chosen, then the four used most; the rest is one tap away. */
     fun handy(cues: List<Cue>, on: List<String>) = cues.filter { it.key in on && it.key !in FIRST } + FIRST.mapNotNull { k -> cues.firstOrNull { it.key == k } }
     /** All of them, sorted by what they change. */
-    fun sorted(cues: List<Cue>) = listOf(tr("Wie es sich anfühlt", "How it feels") to listOf("slow", "closer", "soft", "firm"), tr("Was man hört", "What you hear") to listOf("talk", "whisper", "ask", "inside"), tr("Wohin es geht", "Where it goes") to listOf("lead", "tease", "feel", "else", "after"))
+    fun sorted(cues: List<Cue>) = listOf(tr("Wie es sich anfühlt", "How it feels") to listOf("slow", "closer", "soft", "firm"), tr("Was man hört", "What you hear") to listOf("talk", "whisper", "ask", "inside"), tr("Wohin es geht", "Where it goes") to listOf("lead", "tease", "feel", "else", "after"), tr("Wo", "Where") to PLACES.map { it.key }, tr("Womit", "With what") to THINGS.map { it.key })
         .map { (n, k) -> n to k.mapNotNull { x -> cues.firstOrNull { it.key == x } } }
     private const val OWN = "own:"; const val OWN_MOST = 140
     /** What was chosen for the next answer: the chips, and the player's own words. Kept as one string. */
     fun chosen(k: String?): List<String> = k.orEmpty().substringBefore(OWN).split('+').filter { it.isNotEmpty() }
     fun ownCue(k: String?): String = k.orEmpty().substringAfter(OWN, "")
     private fun joined(keys: List<String>, own: String) = (keys.joinToString("+") + if (own.isEmpty()) "" else OWN + own).ifEmpty { null }
-    private val APART = listOf(setOf("slow", "closer"), setOf("inside", "talk"), setOf("soft", "firm"), setOf("ask", "closer"))
+    private val APART = listOf(setOf("slow", "closer"), setOf("inside", "talk"), setOf("soft", "firm"), setOf("ask", "closer"), PLACES.map { it.key }.toSet(), THINGS.map { it.key }.toSet(), setOf("dark", "mirror"))
     /** The chips on offer: what one of the two never wants isn't there to tap. */
-    fun cues(f: Filters, who: Character?) = (if (who == null) f.likes.filterValues { !it }.keys else never(f, who)).let { no -> CUES.filterNot { it.key == "firm" && "Grobheit" in no } }
+    fun cues(f: Filters, who: Character?) = (if (who == null) f.likes.filterValues { !it }.keys else never(f, who)).let { no -> ALL_CUES.filterNot { it.key == "firm" && "Grobheit" in no || it.key == "silk" && ("Fesselspiele" in no || "verbundene Augen" in no) } }
     /** One chip on or off. Two go together; what pulls in the other direction makes room, and winding down stands alone. */
     fun toggled(k: String?, key: String): String? { val now = chosen(k); val own = ownCue(k); if (key in now) return joined(now - key, own); if (key == "after") return joined(listOf(key), own)
         return joined((now.filterNot { o -> o == "after" || APART.any { o in it && key in it } }.takeLast(1)) + key, own) }
     /** The player's own words for the director; null if they can't be taken. Empty takes them back. */
     fun directed(k: String?, text: String): Pair<Boolean, String?> { val t = text.trim().replace(Regex("\\s+"), " ").take(OWN_MOST); return if (Grown.youngWords(t) || Grown.claimed(listOf(ChatMessage("user", t)))) false to k else true to joined(chosen(k), t) }
     /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
-    fun steered(note: String, key: String?, name: String): String { if (note.isEmpty()) return note; val told = chosen(key).mapNotNull { k -> CUES.firstOrNull { it.key == k }?.told?.replace("{N}", name) }; val own = ownCue(key).takeUnless { Grown.youngWords(it) }.orEmpty()
+    fun steered(note: String, key: String?, name: String): String { if (note.isEmpty()) return note; val told = chosen(key).mapNotNull { k -> ALL_CUES.firstOrNull { it.key == k }?.told?.replace("{N}", name)?.let { t -> HAPPENS[k]?.let { "Es geschieht: »${it.replace("{N}", name)}«. Genau das MUSS in dieser Antwort sichtbar geschehen, gleich im ersten oder zweiten Satz, nicht nur erwähnt oder verglichen. $t" } ?: t } }; val own = ownCue(key).takeUnless { Grown.youngWords(it) }.orEmpty()
         return if (told.isEmpty() && own.isEmpty()) note else note + " REGIE FÜR DIESE ANTWORT (geht vor Führung, Tempo, Länge, Schrittzahl und Blickpunkt, nie vor einem Nein, einem Tabu oder den Inhaltsregeln; nicht erwähnen): " + told.joinToString(" Und zugleich: ") +
             (if (own.isEmpty()) "" else (if (told.isEmpty()) "" else " ") + "Der Spieler wünscht sich vom Erzähler: »${own.replace("»", "").replace("«", "")}«. Genau das MUSS in dieser Antwort sichtbar geschehen, gleich im ersten oder zweiten Satz, und die Szene geht danach damit weiter. Es ist ein Wunsch, keine Tat und keine Rede von ihm: $name weiß nichts davon, es ergibt sich wie von selbst. Will $name etwas davon nicht, geschieht stattdessen etwas, das dem nahekommt.") }
 

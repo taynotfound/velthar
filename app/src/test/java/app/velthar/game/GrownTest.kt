@@ -239,4 +239,8 @@ class GrownTest {
         val during = listOf(u("*Ich küsse dich.*"), a("*küsst dich zurück und flüstert* Noch nicht. Du bist so schön."), u("*Ich küsse dich noch einmal.*"), a("*küsst dich* Halt still, Liebling.")); val after = during + u("Danach liegen wir da, außer Atem.") + a("*zieht die Decke über euch beide*")
         assertTrue(Embers.wasPart(during, p).isEmpty()); val k = Embers.wasPart(after, p); assertTrue("$k", "Flüstern" in k && "Kosenamen" in k && "geführt werden" in k && k.size <= 4); assertFalse("already said", "Lob" in k); val all = Embers.WISHES.map { it.first }; assertTrue(k.all { it in all })
         assertTrue(Embers.wasPart(after, p.copy(filters = p.filters.copy(romance = 2))).isEmpty()); assertTrue(Embers.wasPart(during + u("Stopp!"), p).isEmpty()) }
+    @Test fun whereAndWithWhat() { val f = Filters(fsk = 18, romance = Filters.SENSUAL); val all = Embers.cues(f, null); assertEquals(Embers.CUES.size + 10, all.size); assertEquals(all.size, all.map { it.key }.toSet().size); assertEquals(all.map { it.key }.toSet(), Embers.sorted(all).flatMap { it.second }.map { it.key }.toSet())
+        assertEquals("tub", Embers.toggled("window", "tub")); assertEquals("tub+oil", Embers.toggled("tub", "oil")); assertEquals("one place, one thing", "ice", Embers.toggled("silk", "ice")); assertEquals("mirror", Embers.toggled("dark", "mirror"))
+        for (no in listOf("Fesselspiele", "verbundene Augen")) assertTrue(Embers.cues(f.copy(likes = mapOf(no to false)), null).none { it.key == "silk" })
+        for (q in all) { val t = Embers.steered("x", q.key, "Dagny"); assertTrue(q.key, "REGIE" in t && "{N}" !in t); assertEquals(q.key, q in Embers.PLACES + Embers.THINGS, "Es geschieht: »" in t); assertFalse(Grown.youngWords(q.told)) } }
 }

@@ -8,10 +8,18 @@ import app.velthar.data.*
  * wants something, every touch gets an answer, something is different at the end, and nobody counts arms and legs.
  */
 object Embers {
-    private val NEAR = Regex("küss|(?<!dis)kuss|\\bkiss(?!en)|umarm|\\bhug(?:s|ged|ging)?\\b|streichel|streich(?:e|t|st)? .{0,24}(?:haar|wange|hals|nacken|rücken|schulter|haut)|caress|in deinen armen|(?:dich|mich|sie|ihn) (?:\\p{L}+ )?in (?:den armen|(?:den|die|meine|deine) arme?\\b|meinen armen)|(?:kopf|stirn|wange) (?:an|auf|gegen) (?:deine|meine)r? (?:schulter|brust|stirn|wange)|in (?:your|my) arms|eng an (?:dich|mich)|(?:dich|fest|enger|näher|hände?|gesicht|körper) an mich|zieh\\w* (?:dich|mich|sie|ihn) (?:an sich|näher)|" +
-        "pull\\w* (?:you|me|her|him) close|unter der decke|under the blanket|im bett|\\bin bed\\b|auszieh|ausgezogen|knöpf\\w* .{0,20}auf|undress|unbutton|nackt|naked|auf (?:deiner|meiner) haut|on (?:your|my) skin|lippen|\\blips\\b|" +
-        "\\bsex\\b|schlaf(?:en)? mit (?:mir|dir)|mit (?:mir|dir) schlafen|sleep with (?:me|you)|mak(?:e|ing) love|stöhn|\\bmoan|orgasm|erregt|\\baroused|schenkel|\\bthigh|brüste|\\bbreasts?\\b|(?:deinem|meinem|deinen|meinen) schoß", RegexOption.IGNORE_CASE)
-    fun near(t: String) = NEAR.containsMatchIn(t)
+    private val NEAR = Regex("küss|(?<!dis)kuss|\\bkiss(?!en)|umarm(?!\\w* (?:in gedanken )?mein\\w* (?:mutter|vater|mama|papa|schwester|bruder|oma|opa|kind|sohn|tochter))|\\bhug(?:s|ged|ging)?\\b|streichel|streich(?:e|t|st)? .{0,24}(?:haar|wange|hals|nacken|rücken|schulter|haut)|caress|in deinen armen|(?:dich|mich|sie|ihn) (?:\\p{L}+ )?in (?:den armen|(?:den|die|meine|deine) arme?\\b|meinen armen)|(?:kopf|stirn|wange) (?:an|auf|gegen) (?:deine|meine)r? (?:schulter|brust|stirn|wange)|in (?:your|my) arms|eng an (?:dich|mich)|(?:dich|fest|enger|näher|hände?|gesicht|körper) an mich|zieh\\w* (?:dich|mich|sie|ihn) (?:an sich|näher)|" +
+        "pull\\w* (?:you|me|her|him) close|unter der decke|under the blanket|(?<!krank )(?<!fieber )im bett(?!.{0,24}(?:fieber|krank|erkält|grippe))|(?<!sick )(?<!ill )\\bin bed\\b(?!.{0,16}(?:flu|cold|fever))|(?:dich|mich|uns) (?:\\p{L}+ )?aus(?:zu)?(?:zieh|gezogen)|zieh\\w* (?:dich|mich|uns) (?:langsam |ganz |bitte |endlich )*aus(?! \\p{L})|knöpf\\w* .{0,20}auf|undress|unbutton|nackt(?!\\w* (?:fels|wahrheit|stein|wand|wände|erde|boden|angst|tatsache|zahl|überleben))|\\bnaked\\b(?! (?:truth|rock|eye|stone|flame))|auf (?:deiner|meiner) haut|on (?:your|my) skin|(?<!(?:mir|sich) auf die )lippen|\\blips\\b|" +
+        "\\bsex\\b(?!-)|schlaf(?:en)? mit (?:mir|dir)|mit (?:mir|dir) schlafen|sleep with (?:me|you)|mak(?:e|ing) love|stöhn(?!\\w* (?:vor (?:schmerz|anstrengung|erschöpfung)|über))|\\bmoan(?!\\w* about)|orgasm|erregt|\\baroused|(?<!(?:hähnchen|hühner|puten|gänse|enten|frosch))schenkel|\\bthigh|brüste|\\bbreasts?\\b|(?:deinem|meinem|deinen|meinen) schoß", RegexOption.IGNORE_CASE)
+    /** What people really write when they come closer, and rarely mean anything else by it. */
+    private const val YOU = "(?:dich|dir|mich|mir|sie|ihr|ihm|ihn|uns)"; private const val WEAR = "(?:hemd|kleid|bluse|hose|rock|mieder|gewand|robe|shirt|unterwäsche|strümpfe|dress|blouse|skirt|clothes|trousers|bra)"
+    private val CLOSER = Regex("(?<!\\p{L})(?:arme?|hände?) (?:sanft |fest |vorsichtig )?um (?:$YOU|(?:deine|meine|ihre|seine)[nr]? (?:hals|nacken|taille|hüften?|schultern?))(?!\\p{L})|(?:kuschel|kuschle|schmieg)\\w* (?:$YOU )?(?:\\p{L}+ )?(?:an|zu|bei|in) |eng umschlungen|" +
+        "(?:(?:streich|f[aä]hr)\\w* (?:dir|ihr|ihm)|(?:streichs?t|fährs?t)(?: du| sie| er)? mir) .{0,30}(?:strähne|locke|haar)|(?:berühr|streif)\\w* .{0,20}(?:deine|ihre|seine|meine)[nr]? (?:wange|gesicht|hals|nacken|hüfte|taille)|hand (?:sanft )?(?:an|auf|in) (?:deine|ihre|seine|meine)[nr]? (?:wange|nacken|hüfte|taille|gesicht|brust)|" +
+        "zieh\\w* (?:dir|mir|ihr|ihm|uns) .{0,30}$WEAR .{0,20}(?:aus|von|über|hoch)|öffne\\w* .{0,30}(?:knopf|knöpfe) (?:deine|ihre|seine|meine)[sr]|(?:drück|drang|dräng)\\w* $YOU (?:\\p{L}+ )?(?:gegen|an) die wand|leg\\w* mich (?:zu (?:dir|ihr|ihm)|neben (?:dich|sie|ihn))|unter die decke|(?:komm(?: mit| zu mir| endlich)?|(?:tr[aä]g|zieh|bring)\\w* (?:dich|mich|uns|sie|ihn)(?: \\p{L}+)?) (?:ins|aufs|zum) bett|" +
+        "knabber\\w* an (?:deine|ihre|seine|meine)|(?<!\\p{L})(?:ich|ich will|wie sehr ich) (?:will )?dich(?: so| so sehr)?(?: will| begehre)?(?=\\s*(?:[.!…*]|$))(?<=will dich|dich will|dich begehre|will dich so|will dich so sehr)|begehr\\w* (?:dich|mich)|massier\\w* $YOU|(?:stirn|nase) (?:sanft )?an (?:deine|ihre|seine)|(?:dich|mich) (?:ganz )?(?:spüren|berühren)|" +
+        "nehm\\w* deine hand und (?:lass\\w*|halt\\w*|küss\\w*|verschränk\\w*)|finger (?:mit deinen|ineinander)|" +
+        "\\barms? around (?:you|me|her|him|your|my)\\b|\\b(?:cuddl|snuggl|nuzzl)|through (?:your|her|his|my) hair|(?:touch|stroke|cup)\\w* (?:your|her|his|my) (?:cheek|face|neck|hair)|forehead (?:against|to) (?:yours|hers|his|mine)|on (?:your|my) lap|(?:you|me|her|him) against the wall|(?:pull|take|slip|slide)s? (?:off )?(?:your|my|her|his) $WEAR|\\bI want you(?: so much| so badly| now)?(?=\\s*(?:[.!…*]|$))|come to bed|hold(?:s|ing)? (?:you|me) (?:tight|close)|nibbl\\w* (?:on |at )?(?:your|my)|hand and (?:don't|do not|won't) let go", RegexOption.IGNORE_CASE)
+    fun near(t: String) = NEAR.containsMatchIn(t) || CLOSER.containsMatchIn(t)
     private val AFTER = Regex("danach|hinterher|afterwards|schlaf(?:en|e)? (?:wir|ein)|einschlafen|fall asleep|am (?:nächsten )?morgen|next morning|außer atem|aufwachen|wake up", RegexOption.IGNORE_CASE)
     private val POWER = Regex("fessel|gefesselt|seidenband|augenbinde|blindfold|\\btie[ds]? (?:me|you|up)|befiehl|befehl|gehorch|\\bobey|unterwerf|submi(?:t|ssive)|dominan|\\bknie(?: dich)? (?:nieder|hin)|kneel", RegexOption.IGNORE_CASE)
 
@@ -128,7 +136,7 @@ object Embers {
 
     /** A line pinned as a favourite, or one that got a heart, in a moment like this: that went down well. */
     fun pleased(turns: List<ChatMessage>, who: Character?, open: Boolean = false): String { if (who == null) return ""
-        val hearts = turns.filter { it.role == "assistant" && it.mark in HEARTS && NEAR.containsMatchIn(it.text) && (open || !it.adult) }.map { it.text }; val pins = who.moments.map { it.substringAfter(": ") }.filter { NEAR.containsMatchIn(it) }
+        val hearts = turns.filter { it.role == "assistant" && it.mark in HEARTS && near(it.text) && (open || !it.adult) }.map { it.text }; val pins = who.moments.map { it.substringAfter(": ") }.filter { near(it) }
         val l = (pins + hearts).map { it.replace("*", "").replace(Regex("\\s+"), " ").trim().take(130) }.distinct().takeLast(3); return if (l.isEmpty()) "" else "Das ist beim Spieler gut angekommen (den Ton und die Art treffen, NIE den Wortlaut wiederholen): ${l.joinToString(" | ") { "»$it«" }}. " }
     private val HEARTS = setOf("❤️", "❤", "🔥", "😍", "🥰", "😘", "💛")
 
@@ -164,7 +172,7 @@ object Embers {
     private val LOVE = Regex("\\blieb(?:e|en|ste[rn]?)\\b|\\blove|sehn(?:e|sucht)|vermiss|\\bmiss you|\\blong(?:ing)? for|begehr|\\bdesire|\\bwill dich|\\bwant you|heute nacht|tonight|\\bherz|\\bheart|träum|\\bdream|\\bkissen|\\bpillow|war mir warm|got warm|letzten satz: ja|last sentence: yes|rot zu werden|without blushing|gestern nacht|since last night|auf dem weg zu dir|on my way to you|drei dinge, die ich mit dir|three things i have in mind", RegexOption.IGNORE_CASE)
     /** A love letter gets one back, in the same tone; an ordinary letter is answered as always. */
     fun letter(m: ChatMessage?, p: Profile, who: Character): String { val t = m?.takeIf { it.role == "user" }?.paper?.text ?: return ""
-        if (p.filters.romance < 2 || !Grown.up(p) || who.affection < 40 || Grown.youngWords(t) || !(NEAR.containsMatchIn(t) || LOVE.containsMatchIn(t)) || app.velthar.ai.Prompts.signal(t, p.filters.safeword) >= 2) return ""
+        if (p.filters.romance < 2 || !Grown.up(p) || who.affection < 40 || Grown.youngWords(t) || !(near(t) || LOVE.containsMatchIn(t)) || app.velthar.ai.Prompts.signal(t, p.filters.safeword) >= 2) return ""
         val then = who.nights.lastOrNull { n -> n.said.isNotBlank() && n.said in t || n.place.length > 3 && t.contains(n.place, true) }?.takeIf { Grown.sensual(p) }?.let { n -> "Er meint einen Abend, den es WIRKLICH gab" + (if (n.place.isBlank()) "" else " (${n.place})") + (if (n.said.isBlank()) "" else "; ${who.name.callName()} hat dort selbst gesagt: »${n.said}«") + ". Nicht abstreiten und nicht bezweifeln, sondern sich daran erinnern. " }.orEmpty()
         return " | LIEBESBRIEF: Es ist einer. $then${who.name.callName()} merkt es beim zweiten Satz und kann es nicht verbergen. Die Antwort ist ein eigener Brief, jetzt hastig oder umständlich geschrieben und dir zugesteckt. Er gehört unbedingt in DIESE Antwort, nicht nur erwähnt. Stolz und Spott dürfen sein, aber am Ende gewinnt die Zuneigung. WORTLAUT nur in <doc kind=\"Brief\" title=\"kurz\" by=\"${who.name.callName()}\">höchstens 90 Wörter</doc>, im selben Ton wie seiner und einen kleinen Schritt mutiger: ein Wunsch, eine Einzelheit, die nur euch gehört, und ein Satz, der offen bleibt. Ohne dieses <doc> ist die Antwort unvollständig, auch bei wortkargen Leuten: dann eben drei Zeilen. " +
             (if (p.filters.romance >= Filters.EXPLICIT) WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", who.name.callName()) else "Andeuten, nicht ausmalen. ") + wishes(p.filters) }
@@ -297,7 +305,7 @@ object Embers {
     fun aboutMe(text: String): String? { val t = text.replace(Regex("[\\s»«|<>]+"), " ").trimStart().take(ABOUT_MOST); return t.takeUnless { Grown.youngWords(it) || Grown.claimed(listOf(ChatMessage("user", it))) } }
     private fun body(f: Filters) = aboutMe(f.about)?.trim()?.takeIf { it.isNotEmpty() }?.let { "Über den Spieler, in seinen eigenen Worten: »$it«. Das stimmt immer, auch gegen Gewohntes; nimm genau diese Wörter für seinen Körper, nenn es nur, wenn es gerade zählt, und sag nie, dass es irgendwo steht. " }.orEmpty()
     /** How many answers in a row have been close: a scene that goes on has to go somewhere. */
-    fun deep(turns: List<ChatMessage>) = turns.filter { it.role == "assistant" }.takeLast(12).asReversed().takeWhile { NEAR.containsMatchIn(it.text) }.size
+    fun deep(turns: List<ChatMessage>) = turns.filter { it.role == "assistant" }.takeLast(12).asReversed().takeWhile { near(it.text) }.size
     /** What makes this evening take another course than the last one. */
     private val TWISTS = listOf(
         "wer führt: {N} dreht den Spieß um oder gibt die Führung ab, mitten in einer Bewegung, und beide müssen sich neu sortieren",
@@ -333,13 +341,13 @@ object Embers {
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
         if (t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 }) return At.NONE
-        val n = t.count { NEAR.containsMatchIn(it.text) }; if (n == 0 || t.takeLast(3).none { NEAR.containsMatchIn(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
+        val n = t.count { near(it.text) }; if (n == 0 || t.takeLast(3).none { near(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
         return if (n >= 2 && t.lastOrNull { it.role == "user" }?.let { AFTER.containsMatchIn(it.text) } == true) At.AFTER else if (n >= 3) At.THERE else At.NEARING }
 
     /** [p]: already through [Grown.cast] for everybody in the scene. [who]: the one the player talks with; null in an adventure. */
     fun note(turns: List<ChatMessage>, p: Profile, who: Character? = null): String {
         if (!Grown.sensual(p) || who != null && who.affection < 40 || turns.lastOrNull { it.role == "user" }?.let { app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) >= 2 } == true) return ""
-        val at = at(if (who == null) turns else sitting(turns), p.filters.safeword); if (at == At.NONE) return ""
+        val at = at(if (who == null) turns else sitting(turns), p.filters.safeword); if (at == At.NONE || at == At.NEARING && Backbone.low(turns.lastOrNull { it.role == "user" }?.text.orEmpty())) return ""   // an arm around somebody who is sad is only that
         if (who != null && at != At.AFTER && Nights.mustAsk(who, turns, p.filters.safeword)) return Nights.question(who)
         val open = p.filters.romance >= Filters.EXPLICIT; val name = who?.name?.callName() ?: "die Figur"; val turn = turns.count { it.role == "assistant" }
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }

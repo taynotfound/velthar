@@ -24,7 +24,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class Entry(val emoji: String, val title: String, val detail: String? = null, val accent: Boolean = false)
+private data class Entry(val emoji: String, val title: String, val detail: String? = null, val accent: Boolean = false, val forget: (() -> Unit)? = null)
 
 /** Everything you two have been through, gathered from what the app already remembers. */
 private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<Entry>>> {
@@ -55,7 +55,7 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
             e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr("mit ", "with ")) { it.callName() },
             e.by.takeIf { it.isNotBlank() && !it.equals(first, true) }?.let { tr("erzählt von $it", "told by $it") }).joinToString(" · "))
     }
-    if (c.nights.isNotEmpty() && app.velthar.game.Grown.open) sections += tr("Zu zweit", "The two of you") to c.nights.reversed().map { n -> Entry("🌙", n.said.ifBlank { tr("Ein Abend für euch", "An evening of your own") }, listOf(fmt.format(Date(n.at)), n.place).filter { it.isNotBlank() }.joinToString(" · ")) }
+    if (c.nights.isNotEmpty() && app.velthar.game.Grown.open) sections += tr("Zu zweit", "The two of you") to c.nights.reversed().map { n -> Entry("🌙", n.said.ifBlank { tr("Ein Abend für euch", "An evening of your own") }, listOf(fmt.format(Date(n.at)), n.place).filter { it.isNotBlank() }.joinToString(" · "), forget = { vm.forgetNight(c.id, n.at) }) }
     if (c.moments.isNotEmpty()) sections += tr("Lieblingsmomente", "Favourite moments") to c.moments.reversed().map { Entry("⭐", it, accent = true) }
     if (c.memories.isNotEmpty()) sections += tr("Erinnerungen", "Memories") to c.memories.map { Entry("📝", it) }
     if (c.playerFacts.isNotEmpty()) sections += tr("Was $first über dich weiß", "What $first knows about you") to c.playerFacts.map { Entry("💭", it) }
@@ -123,10 +123,11 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                         }
                         Surface(Modifier.weight(1f).padding(start = 6.dp, bottom = 8.dp), shape = MaterialTheme.shapes.medium,
                             color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, if (e.accent) Heart.color.copy(alpha = 0.5f) else cs.outlineVariant)) {
-                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 10.dp)) {
                                 Text(e.title, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontWeight = if (e.accent) FontWeight.SemiBold else FontWeight.Normal)
                                 e.detail?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
                             }
+                                e.forget?.let { gone -> TextButton(gone) { Text(tr("Vergessen", "Forget")) } } }
                         }
                     }
                 }

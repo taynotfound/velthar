@@ -12,11 +12,13 @@ object Nights {
     /** Something they said, short enough to remember: the words, not what happened. */
     private fun line(t: String) = t.replace(SAID, " ").split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”') }.filter { it.length in 16..110 }.maxByOrNull { it.length }.orEmpty()
 
+    /** The one companion a page is about; nobody if there are two or more in it. */
+    fun withWhom(comps: List<Character>, page: String): Character? = comps.filter { it.kindOf == Kind.HUMAN && !it.dead && page.contains(it.name.callName(), true) }.singleOrNull()
     /** After an answer: is this a night to remember? One evening is one entry; its sentence may still get better. */
-    fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): List<Night> {
+    fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene): List<Night> {
         if (!Grown.sensual(p) || c.affection < 40 || Embers.at(turns, p.filters.safeword) != Embers.At.THERE) return c.nights
         val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull()
-        return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }) else (c.nights + Night(now, c.scene.take(60), said)).takeLast(30) }
+        return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }) else (c.nights + Night(now, place.take(60), said)).takeLast(30) }
 
     /** How far the two of them are. [turns]: the talk, for what was there before anybody kept count. */
     fun note(c: Character, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val before = c.nights.filter { now - it.at >= HOURS }; val name = c.name.callName(); val last = before.lastOrNull()

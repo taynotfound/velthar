@@ -2441,6 +2441,7 @@ ${Prompts.contentRules(profile.filters)}
     /** Pins an emoji to something they said, or takes it off again. They see it with their next answer. */
     fun markMessage(charId: String, m: ChatMessage, emoji: String) { val chat = chatFor(charId); val off = m.mark == emoji
         saveChat(chat.copy(messages = chat.messages.map { if (it.time == m.time && it.role == m.role && it.text == m.text) it.copy(mark = emoji.takeUnless { off }, markedAt = System.currentTimeMillis()) else it })) }
+    fun forgetNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = c.nights.filter { it.at != at }) else c }) }
     fun toggleMoment(charId: String, m: ChatMessage) {
         val c = character(charId) ?: return
         val line = momentOf(c, m)
@@ -2593,6 +2594,8 @@ ${Prompts.contentRules(profile.filters)}
                     state = (parsed.state ?: cur.state).let { it.copy(act = app.velthar.game.Journey.act(s, it.act)) }.copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys + listOfNotNull(roll?.skill?.takeIf { r -> parsed.xp.none { it.key.equals(r, true) && it.value > 0 } })).takeLast(8)),
                 ))
                 storyMoment(storyId, s.state.location)
+                // A night in an adventure counts too, if it is clear with whom.
+                if (!dreamt && !isSafety(action)) app.velthar.game.Nights.withWhom(comps, parsed.text)?.let { w -> updateProfile { p -> val f = Grown.cast(p, comps); p.copy(characters = p.characters.map { c -> if (c.id != w.id) c else c.copy(nights = app.velthar.game.Nights.kept(c, story(storyId)?.messages.orEmpty(), f, place = here?.place.orEmpty())) }) } }
                 // The model forgot the choices (or ran out of tokens): ask a helper for three, in the background.
                 if (parsed.options.isEmpty()) suggestOptions(storyId)
                 story(storyId)?.let { st ->

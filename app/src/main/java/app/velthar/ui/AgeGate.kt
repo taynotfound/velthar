@@ -37,7 +37,20 @@ fun AgeAndRomance(vm: AppViewModel, heading: androidx.compose.ui.text.TextStyle)
         if (open && !vm.explicitReady) ExplicitSetup(vm)
         WhatILike(vm, open)
     }
+    if (up && f.romance >= 2) ExpandableSection(tr("Was hier alles geht", "What you can do here"), tr("Alles für Erwachsene auf einen Blick", "Everything for adults at a glance")) {
+        guide(f.romance).forEach { (e, what, how) -> Row(Modifier.fillMaxWidth().padding(vertical = Gap.s)) { Text(e, style = MaterialTheme.typography.titleMedium); Spacer(Modifier.width(Gap.m)); Column { Text(what, style = MaterialTheme.typography.titleSmall); Text(how, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant) } } } }
 }
+
+/** Where to find what, for the level that is on. */
+internal fun guide(romance: Int): List<Triple<String, String, String>> = listOfNotNull(
+    Triple("🌹", tr("Ausgehen", "Going out"), tr("Im Chat auf das + neben dem Textfeld, dann „Zusammen ausgehen“. Auch die Figur darf fragen, oder Nein sagen.", "In a chat, the + next to the text field, then “Go out together”. They may ask too, or say no.")),
+    Triple("🎭", tr("Rollenspiele", "Role plays"), tr("Am selben Ort unter „Rollenspiel“: fertige, oder du schreibst dein eigenes. Beim nächsten Mal geht es dort weiter.", "In the same place under “Role play”: ready-made ones, or write your own. Next time it goes on from there.")).takeIf { romance >= Filters.SENSUAL },
+    Triple("📖", tr("Abenteuer ab 18", "Adventures for adults"), tr("Sie stehen bei den anderen Abenteuern, sobald „Romantik“ an ist.", "They are among the other adventures as soon as “Romance” is on.")),
+    Triple("🌶️", tr("Nähe & Grenzen", "Closeness & limits"), tr("Figur bearbeiten, dann „Kern“: was sie mag und was für sie tabu ist. Das wiegt schwerer als jeder Wunsch.", "Edit a companion, then “Core”: what they like and what is off limits. It outweighs any wish.")),
+    Triple("❤️", tr("Was dir gefallen hat", "What you liked"), tr("Gib einer Nachricht ❤️ oder 🔥. Die Figur merkt sich den Ton, nicht den Wortlaut.", "Give a message ❤️ or 🔥. They remember the tone, not the wording.")).takeIf { romance >= Filters.SENSUAL },
+    Triple("🌙", tr("Zu zweit", "The two of you"), tr("In der Chronik der Figur stehen eure Abende. Du kannst jeden einzeln vergessen lassen.", "Your evenings are in their chronicle. You can have each one forgotten.")).takeIf { romance >= Filters.SENSUAL },
+    Triple("🔴", tr("Stopp", "Stop"), tr("🟡 macht langsamer, 🔴 oder dein Safeword beendet die Szene sofort. Kostet nie eine Nachricht.", "🟡 slows down, 🔴 or your safeword ends the scene at once. It never costs a message.")))
+
 
 /** What somebody enjoys and what never happens: every scene keeps to it. */
 @OptIn(ExperimentalLayoutApi::class)

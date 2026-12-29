@@ -55,6 +55,7 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
             e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr("mit ", "with ")) { it.callName() },
             e.by.takeIf { it.isNotBlank() && !it.equals(first, true) }?.let { tr("erzählt von $it", "told by $it") }).joinToString(" · "))
     }
+    if (c.nights.isNotEmpty() && app.velthar.game.Grown.open) sections += tr("Zu zweit", "The two of you") to c.nights.reversed().map { n -> Entry("🌙", n.said.ifBlank { tr("Ein Abend für euch", "An evening of your own") }, listOf(fmt.format(Date(n.at)), n.place).filter { it.isNotBlank() }.joinToString(" · ")) }
     if (c.moments.isNotEmpty()) sections += tr("Lieblingsmomente", "Favourite moments") to c.moments.reversed().map { Entry("⭐", it, accent = true) }
     if (c.memories.isNotEmpty()) sections += tr("Erinnerungen", "Memories") to c.memories.map { Entry("📝", it) }
     if (c.playerFacts.isNotEmpty()) sections += tr("Was $first über dich weiß", "What $first knows about you") to c.playerFacts.map { Entry("💭", it) }

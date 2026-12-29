@@ -1471,7 +1471,7 @@ ${Prompts.contentRules(profile.filters)}
 
     /** The character as shareable text – sheet only, nothing private (chats, facts, memories, bag notes). */
     fun characterText(c: Character): String = "VELTHAR-FIGUR\n" + exportJson.encodeToString(Character.serializer(),
-        Character(name = c.name, tagline = c.tagline, traits = c.traits, categories = c.categories, outfit = c.outfit, emoji = c.emoji, look = c.look, kind = c.kind, pet = c.petOf,
+        Character(name = c.name, tagline = c.tagline, traits = c.traits, categories = c.categories - app.velthar.data.CLOSE_KEY, outfit = c.outfit, emoji = c.emoji, look = c.look, kind = c.kind, pet = c.petOf,
             portrait = c.portrait?.takeIf { Portraits.isPreset(it) }, portraitSource = c.portraitSource?.takeIf { it == "preset" }))
 
     fun copyCharacter(c: Character) {
@@ -2027,6 +2027,7 @@ ${Prompts.contentRules(profile.filters)}
                                 promises = if (nudge != null || !ahead || taught != null || word.isEmpty()) it.promises else app.velthar.game.Promises.told(it.promises),
                                 vows = if (!ahead || taught != null) it.vows else app.velthar.game.Promises.vowed(if (vow.isEmpty()) it.vows else app.velthar.game.Promises.vowTold(it.vows), parsed.text),
                                 shared = if (nudge != null || !ahead || taught != null) it.shared else app.velthar.game.Both.kept(it.shared, history.lastOrNull { m -> m.role != "image" }, parsed.text),
+                                nights = if (isSafety(userText)) it.nights else app.velthar.game.Nights.kept(it.copy(scene = scene), all, Grown.cast(p, listOf(it))),
                                 outfit = parsed.outfit ?: it.outfit,
                                 scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
                                 playerFacts = app.velthar.ai.Facts.add(it.playerFacts, parsed.facts.map { app.velthar.ai.Unguessed.fact(thinks(c, it)!!, playerName?.callName(), profile.prefs.gender) }.filter { f -> app.velthar.ai.Facts.isNew(f, it.playerFacts) }),
@@ -2103,7 +2104,7 @@ ${Prompts.contentRules(profile.filters)}
             itemNotes = p.itemNotes - gifts,
             characters = p.characters.map { ch ->
                 if (ch.id == charId) ch.copy(
-                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), promises = emptyList(), vows = emptyList(), shared = emptyList(), lifeLog = emptyList(), nextNudge = "", scene = "",
+                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), promises = emptyList(), vows = emptyList(), shared = emptyList(), nights = emptyList(), lifeLog = emptyList(), nextNudge = "", scene = "",
                     milestones = ch.milestones.filter { c.metIn != null && it.startsWith(tr("Kennengelernt", "Met in")) },
                     inventory = if (resetBag) null else ch.inventory, itemNotes = if (resetBag) emptyMap() else ch.itemNotes,
                 ) else ch.copy(lifeLog = ch.lifeLog.filterNot { it.by.equals(first, true) })

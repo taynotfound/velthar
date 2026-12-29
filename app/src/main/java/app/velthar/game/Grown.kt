@@ -57,7 +57,7 @@ object Grown {
         val told = all.flatMap { p -> p.chats.flatMap { it.messages } + p.stories.flatMap { it.messages } + p.groups.flatMap { it.messages } }.filter { it.adult }.takeLast(6000).flatMap { listOf(it.text) + listOfNotNull(it.thoughts) } + all.flatMap { it.veiled }
         hidden = told.asSequence().flatMap { it.split(CUT) }.map { it.trim().trim('*', '"', '„', '“', '”') }.filter { it.length >= HEAD }.distinct().groupBy { it.take(HEAD) } }
     private val CUT = Regex("(?<=[.!?…])\\s+|\\n+"); private const val HEAD = 16
-    private fun notes(p: Profile) = (p.characters.flatMap { it.moments + it.memories + it.playerFacts + it.milestones + it.lifeLog.map { l -> l.text } + it.nextNudge + it.outfit } + p.chats.map { it.summary } + p.groups.map { it.summary } + p.stories.map { it.summary }).filter { it.length >= HEAD }
+    private fun notes(p: Profile) = (p.characters.flatMap { it.moments + it.memories + it.playerFacts + it.milestones + it.lifeLog.map { l -> l.text } + it.nextNudge + it.outfit + it.nights.map { n -> n.said } } + p.chats.map { it.summary } + p.groups.map { it.summary } + p.stories.map { it.summary }).filter { it.length >= HEAD }
     /** What was noted down with this save while explicit scenes are on: it stays with the providers who may read it, also later. */
     fun veil(was: Profile?, now: Profile): Profile { if (!explicit(now) || was != null && was.characters === now.characters && was.chats === now.chats && was.groups === now.groups && was.stories === now.stories) return now
         val new = notes(now) - (was?.let(::notes).orEmpty()).toSet() - now.veiled.toSet(); return if (new.isEmpty() || was == null) now else now.copy(veiled = (now.veiled + new).takeLast(500)) }

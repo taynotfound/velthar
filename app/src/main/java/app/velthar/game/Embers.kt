@@ -171,6 +171,12 @@ object Embers {
     fun underway(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** Are the two of them in the middle of one, or about to be? [p] already through [Grown.cast]. */
     fun scene(turns: List<ChatMessage>, p: Profile, who: Character) = Grown.sensual(p) && who.affection >= 40 && at(sitting(turns), p.filters.safeword).let { it == At.NEARING || it == At.THERE }
+    private val FIRST = listOf("slow", "closer", "ask", "lead")
+    /** What stands above the text field: what is chosen, then the four used most; the rest is one tap away. */
+    fun handy(cues: List<Cue>, on: List<String>) = cues.filter { it.key in on && it.key !in FIRST } + FIRST.mapNotNull { k -> cues.firstOrNull { it.key == k } }
+    /** All of them, sorted by what they change. */
+    fun sorted(cues: List<Cue>) = listOf(tr("Wie es sich anfühlt", "How it feels") to listOf("slow", "closer", "soft", "firm"), tr("Was man hört", "What you hear") to listOf("talk", "whisper", "ask", "inside"), tr("Wohin es geht", "Where it goes") to listOf("lead", "tease", "feel", "else", "after"))
+        .map { (n, k) -> n to k.mapNotNull { x -> cues.firstOrNull { it.key == x } } }
     private const val OWN = "own:"; const val OWN_MOST = 140
     /** What was chosen for the next answer: the chips, and the player's own words. Kept as one string. */
     fun chosen(k: String?): List<String> = k.orEmpty().substringBefore(OWN).split('+').filter { it.isNotEmpty() }

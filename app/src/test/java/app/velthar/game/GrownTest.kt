@@ -230,5 +230,6 @@ class GrownTest {
         val c = Character(name = "Dagny", affection = 80); val f = Filters(fsk = 18, romance = Filters.SENSUAL); val no = f.copy(likes = mapOf("Grobheit" to false))
         assertEquals("firm", Embers.toggled("soft", "firm")); assertEquals("soft+talk", Embers.toggled("soft", "talk")); assertEquals("ask", Embers.toggled("closer", "ask"))
         assertTrue(Embers.cues(f, null).any { it.key == "firm" }); for (w in listOf(c, null)) { assertFalse(Embers.cues(no, w).any { it.key == "firm" }); assertTrue(Embers.cues(no, w).any { it.key == "soft" }) }
-        assertTrue("Dagny hält kurz inne" in Embers.steered("x", "ask", "Dagny")) }
+        assertTrue("Dagny hält kurz inne" in Embers.steered("x", "ask", "Dagny"))
+        assertEquals("nothing gets lost", Embers.CUES.map { it.key }.toSet(), Embers.sorted(Embers.CUES).flatMap { it.second }.map { it.key }.toSet()); assertEquals(listOf("whisper", "slow", "closer", "ask", "lead"), Embers.handy(Embers.CUES, listOf("slow", "whisper")).map { it.key }) }
 }

@@ -15,7 +15,7 @@ object Tryst {
     enum class Due { AHEAD, NOW, MISSED, GONE }
 
     fun may(p: Profile, c: Character) = Grown.up(p) && Grown.cast(p, listOf(c)).filters.romance >= 2 && c.affection >= 60 && c.kindOf != Kind.PET && !c.dead
-    private fun sentences(said: String) = said.replace("*", " ").split(Regex("(?<=[.!?…\\n])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+    private fun sentences(said: String) = said.split(Regex("\\*|\\n|(?<=[.!?…])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
         .fold(listOf<String>()) { l, s -> if (l.isNotEmpty() && l.last().split(' ').size <= 2 && (TONIGHT.containsMatchIn(l.last()) || NEXT.containsMatchIn(l.last()))) l.dropLast(1) + (l.last() + " " + s) else l + s }   // "Tomorrow night. Come to me."
     /** An evening for two, in the player's words; null if this is none. In the evening "tonight" is now, so there is nothing to wait for. */
     fun read(said: String, today: Long, hour: Int): Plan? { if (Grown.youngWords(said)) return null

@@ -2,13 +2,13 @@
 
 **English** · [Deutsch](README.de.md)
 
-Velthar is an Android app (Kotlin, Jetpack Compose, Material 3 Expressive). Its AI companions live a life of their own. You chat with them, go on adventures together and build relationships. A narrator runs stories across several worlds. The app remembers what happened: milestones, gifts, favourite moments, and what your companions got up to while you were away.
+Velthar is an Android app (Kotlin, Jetpack Compose, Material 3 Expressive). Its AI companions live a life of their own. You chat with them, go on adventures together and build relationships. You see your town from above or walk through it in 3D, drop by at people's homes and travel to other villages. A narrator runs text adventures across ten worlds, with dice, cutscenes, heists and crime evenings. The app remembers what happened: milestones, gifts, favourite moments, and what your companions got up to while you were away.
 
 - **Free to play:** by default the app's own Velthar server answers. Other providers, or a model running on the phone, are optional.
 - **Private:** saves live only on your device. The server neither stores nor logs chats.
 - Overall concept, principles and idea backlog: [CONCEPT.md](CONCEPT.md). Server: [server/README.md](server/README.md).
 
-**APK:** on GitHub under Releases (`nightly` = last build of `main`), for sideloading (allow "unknown sources"). After that, updates come through the update button in the app.
+**[Download the latest version](https://github.com/taynotfound/velthar/releases/latest)** (APK, under "Assets", Android 8 or newer) and install it yourself (allow "unknown sources"). `nightly` = last build of `main`. After that, updates come through the update button in the app.
 
 ## What it looks like
 

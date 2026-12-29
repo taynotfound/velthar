@@ -36,11 +36,25 @@ object Tryst {
     /** Something of their own; null if it may not be. */
     fun own(t: Plan, text: String): Plan? { val s = text.trim().replace(Regex("\\s+"), " ").take(80); return if (s.length < 2 || Grown.youngWords(s)) null else if (s in t.bring) t else tapped(t, s) }
     const val MOST = 4
+    /** What the player can still bring out this evening; one of these at a time, by hand. */
+    fun hand(t: Plan?, today: Long, hour: Int): List<String> = t?.takeIf { due(it, today, hour) == Due.NOW }?.bring.orEmpty()
+    /** Bringing it out, as a line to send or to change. */
+    fun shown(key: String): String = when (key) {
+        "Kerzen" -> tr("*Ich hole Kerzen hervor und zünde eine nach der anderen an.*", "*I take out candles and light them one by one.*")
+        "Guter Wein" -> tr("*Ich stelle eine Flasche guten Wein auf den Tisch.* Zwei Becher. Oder einen, wenn wir teilen.", "*I put a bottle of good wine on the table.* Two cups. Or one, if we share.")
+        "Massageöl" -> tr("*Ich wärme das kleine Fläschchen Massageöl in den Händen.* Dreh dich um. Wenn du magst.", "*I warm the small bottle of massage oil in my hands.* Turn around. If you like.")
+        "Ein Seidentuch" -> tr("*Ich ziehe ein Seidentuch aus der Tasche.* Vertraust du mir? Dann mach die Augen zu.", "*I pull a silk scarf from my pocket.* Do you trust me? Then close your eyes.")
+        "Ein Seidenband" -> tr("*Ich lasse ein Seidenband durch die Finger laufen.* Nur, wenn du willst. Und du sagst, wer von uns.", "*I let a silk ribbon run through my fingers.* Only if you want to. And you say which one of us.")
+        "Etwas an, das nicht lange anbleiben soll" -> tr("*Ich lege den Mantel ab und zeige dir, was ich darunter trage.* Das hier ist nicht dafür gemacht, lange anzubleiben.", "*I take off my coat and show you what I'm wearing underneath.* This isn't made to stay on for long.")
+        "Nichts drunter" -> tr("*Ich beuge mich zu deinem Ohr.* Unter dem Mantel ist übrigens nichts mehr.", "*I lean in to your ear.* By the way, there is nothing at all under this coat.")
+        "Ein Rollenspiel im Kopf" -> tr("Ich habe mir für heute etwas ausgedacht. Wir kennen uns nicht, und du hast gerade einen Fehler gemacht. Spielst du mit?", "I've thought something up for tonight. We don't know each other, and you've just made a mistake. Will you play along?")
+        "Frühstück für danach" -> tr("*Ich stelle einen Korb neben die Tür.* Der ist für morgen früh. Ich habe nicht vor zu gehen.", "*I put a basket by the door.* That's for tomorrow morning. I don't plan on leaving.")
+        else -> tr("*Ich hole hervor, was ich mitgebracht habe: $key.*", "*I bring out what I brought: $key.*") }
     /** For the lock screen: only the two of them know what is meant. */
     fun ping(c: Character, today: Long): String? = c.tryst?.takeIf { it.day == today }?.let { val l = listOf(tr("Bis heute Abend. Ich habe es nicht vergessen.", "Until tonight. I haven't forgotten."), tr("Nur damit du es weißt: Die Tür ist nachher offen.", "Just so you know: the door will be open later."), tr("Ich habe heute schon zweimal auf die Uhr gesehen. Sag nichts.", "I've looked at the clock twice today. Don't say a word.")); l[Math.floorMod(c.id.hashCode() + today.toInt(), l.size)] }
     fun due(t: Plan, today: Long, hour: Int): Due = when (today - t.day) { in Long.MIN_VALUE..-1L -> Due.AHEAD; 0L -> if (hour >= EVENING) Due.NOW else Due.AHEAD; 1L -> if (hour < DAWN) Due.NOW else Due.MISSED; 2L -> Due.MISSED; else -> Due.GONE }
     /** What is left of it after an answer that knew of it. */
-    fun after(t: Plan?, today: Long, hour: Int) = t?.let { when (due(it, today, hour)) { Due.AHEAD -> it; Due.NOW -> if (it.bring.isNotEmpty() && it.tries < 6) it.copy(tries = it.tries + 1) else null; else -> null } }   // what was got ready stays known for the evening
+    fun after(t: Plan?, today: Long, hour: Int, said: String = "") = t?.let { when (due(it, today, hour)) { Due.AHEAD -> it; Due.NOW -> it.copy(tries = it.tries + 1, bring = it.bring.filterNot { b -> shown(b) in said || said.contains(b, true) }).takeIf { n -> n.bring.isNotEmpty() && n.tries <= 12 }; else -> null } }   // what was got ready stays known for the evening
 
     /** [t]: as it stands with the player's newest words; [was]: before them. [turn] keeps it from coming up in every single answer. */
     fun note(t: Plan?, was: Plan?, p: Profile, c: Character, today: Long, hour: Int, turn: Int, said: String = ""): String {
@@ -51,8 +65,8 @@ object Tryst {
             Due.AHEAD -> if (t != was) " | VERABREDUNG: Es geht um einen Abend zu zweit, ${Plans.day(t, today)}: »$word«. Hat der Spieler gefragt, sagt $n zu; hat $n es vorgeschlagen, ist es jetzt abgemacht. Alles so, wie es zu $n passt, gern mit einer Bedingung, und dabei fällt ein Satz, an den man den ganzen Tag denkt. Der Abend selbst beginnt noch NICHT. "
                 else if (turn % 2 != 0) "" else " | VORFREUDE: Ihr seid verabredet, ${Plans.day(t, today)} Abend: »$word«. Es ist noch nicht so weit, also fang nicht damit an. Nur ein Halbsatz, ein Blick, eine Frage, die auf heute Abend zielt; mitten in etwas Alltäglichem wirkt es am besten. Bei Ernstem weglassen. " +
                     (if (open) "Es darf klar sein, was gemeint ist. " else "Andeuten, nicht aussprechen. ") + "<later> ist eine Nachricht aus der Zeit bis dahin: ein Satz, der neugierig macht, aber jemandem über die Schulter gelesen werden könnte. "
-            Due.NOW -> if (t.tries > 0) " | EUER ABEND: Vorbereitet oder mitgebracht hat der Spieler: ${t.bring.joinToString("; ")}. Zeigt er etwas davon, ist es genau das. Was noch nicht vorkam, darf auftauchen, wenn es in den Augenblick passt; nichts davon muss. " else " | ES IST SO WEIT: Heute ist euer Abend: »$word«. $n hat sich darauf vorbereitet und tut so, als wäre es nichts; eine Kleinigkeit verrät es (Kerze, Kleidung, zweiter Becher). Knüpf an das an, was ihr euch dafür versprochen habt, und lass dem Spieler den ersten Schritt oder das Nein. " +
-                (if (t.bring.isEmpty()) "" else "ÜBERRASCHUNG, PFLICHT IN DIESER ANTWORT: Der Spieler hat heimlich vorbereitet oder dabei: ${t.bring.joinToString("; ")}. $n wusste nichts davon und bemerkt GENAU EINE Sache davon jetzt (in seiner Hand, unter dem Mantel, schon im Zimmer), nennt sie beim Namen und reagiert, wie es nur $n tut. Den Rest noch nicht erwähnen. Es ist ein Angebot, keine Abmachung. ")
+            Due.NOW -> if (t.tries > 0) " | EUER ABEND: Der Spieler hat vorbereitet: ${t.bring.joinToString("; ")}. $n weiß das noch nicht und erwähnt es nicht von sich aus. Holt er etwas davon hervor, reagiert $n ausführlich darauf, wie es nur $n tut; es ist ein Angebot, keine Abmachung. " else " | ES IST SO WEIT: Heute ist euer Abend: »$word«. $n hat sich darauf vorbereitet und tut so, als wäre es nichts; eine Kleinigkeit verrät es (Kerze, Kleidung, zweiter Becher). Knüpf an das an, was ihr euch dafür versprochen habt, und lass dem Spieler den ersten Schritt oder das Nein. " +
+                (if (t.bring.isEmpty()) "" else "Der Spieler hat etwas dabei, von dem $n nichts weiß. $n darf merken, dass er etwas verbirgt, und neugierig werden, aber nicht raten. ")
             Due.MISSED -> if (t.tries > 0) "" else " | VERPASST: Euer Abend ist vorbei, ohne dass ihr euch gesehen habt: »$word«. Keine Vorwürfe, kein Drama: $n zieht den Spieler einmal damit auf und bietet an, es nachzuholen. "
             Due.GONE -> "" } }
     /** The line in the chat; null when there is nothing to look forward to. */

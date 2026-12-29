@@ -314,6 +314,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             // Stays while something is being written: it belongs to the message that is on its way.
             if (!waiting) { val f = app.velthar.game.Grown.cast(vm.profile, listOf(c)); val scene = remember(chat.messages, f.filters, c.affection) { app.velthar.game.Embers.scene(chat.messages, f, c) }
                 if (!scene && app.velthar.game.Tryst.may(vm.profile, c)) app.velthar.game.Tryst.line(c.tryst, java.time.LocalDate.now().toEpochDay(), vm.hourNow())?.let { l -> TrystBar(l, c.tryst!!, app.velthar.game.Tryst.preps(vm.profile, c), shortName(c), onPrep = { vm.prepare(id, it) }) { vm.callOff(id) } }
+                if (input.isBlank() && app.velthar.game.Tryst.may(vm.profile, c)) app.velthar.game.Tryst.hand(c.tryst, java.time.LocalDate.now().toEpochDay(), vm.hourNow()).takeIf { it.isNotEmpty() }?.let { h -> HandBar(h, app.velthar.game.Tryst.preps(vm.profile, c).toMap()) { input = it } }
                 if (scene) CueBar(vm.steering[id]) { k -> if (k == null) vm.steering.remove(id) else vm.steering[id] = k } }
             if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             // A photo to show: it waits above the line until it's sent, with a word on where it goes.

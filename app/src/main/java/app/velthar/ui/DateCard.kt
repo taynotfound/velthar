@@ -93,6 +93,12 @@ internal fun TrystBar(line: String, t: app.velthar.data.Plan, preps: List<Pair<S
         OutlinedTextField(text, { text = it.take(80); no = false }, Modifier.fillMaxWidth(), label = { Text(tr("Etwas Eigenes", "Something of your own")) }, singleLine = true, shape = MaterialTheme.shapes.large, isError = no, supportingText = if (no) ({ Text(tr("Das geht nicht: Hier sind alle erwachsen.", "That won't do: everybody here is an adult.")) }) else null,
             trailingIcon = { TextButton({ app.velthar.game.Tryst.own(t, text)?.let { onPrep(it); text = "" } ?: run { no = true } }, enabled = text.trim().length >= 2) { Text(tr("Dazu", "Add")) } }) } }
 
+/** The evening has come: what you got ready, to bring out when you like. */
+@Composable
+internal fun HandBar(things: List<String>, names: Map<String, String>, onShow: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = Gap.m)) {
+    Text(tr("Das hast du dabei. Tippen, um es hervorzuholen.", "This is what you brought. Tap to bring it out."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { things.forEach { k -> AssistChip({ onShow(app.velthar.game.Tryst.shown(k)) }, label = { Text(names[k] ?: k) }, shape = MaterialTheme.shapes.medium, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) } } }
+
 /** Fills in closeness and limits from the sliders. What somebody wrote themselves is never written over: then there is no button. */
 @Composable
 internal fun CloseDraft(c: Character, onDraft: (String) -> Unit) {

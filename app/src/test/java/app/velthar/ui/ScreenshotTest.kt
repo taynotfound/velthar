@@ -1073,6 +1073,8 @@ open class ScreenshotTest {
     @Test fun agePlayTasting() = ageDate("48s_play_tasting", 12, true)
     @Test fun agePlayCourt() = ageDate("48t_play_court", 13, true)
     @Test fun agePlayWhisper() = ageDate("48u_play_whisper", 14, true)
+    @Test fun agePlayDance() = ageDate("48ak_dance", 19, true)
+    @Test fun agePlayWager() = ageDate("48ak_wager", 20, true)
     @Test fun agePlayDiceOwn() = ageDate("48af_dice_own", 2, true)
     @Test fun agePlayDice() = ageDate("48af_play_dice", 2, true)
     @Test fun ageDiceChat() = screen("48ag_dice_chat", { vm -> ChatScreen(vm, vm.profile.characters.first { !it.isPlayer }.id, {}) {} }) { vm -> settle(vm, "velthar"); val c = vm.profile.characters.first { !it.isPlayer }; val d = app.velthar.game.Dates.PLAYS.first { it.id == "dice" }; vm.updateProfile { p -> p.copy(grownUp = 1, filters = p.filters.copy(fsk = 18, romance = 3), characters = p.characters.map { if (it.id == c.id) it.copy(affection = 85) else it }, chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", d.ask + " " + app.velthar.game.Dice.said(app.velthar.game.Dice.Throw(tr("warmer Atem", "warm breath"), tr("Nacken", "nape of the neck"))), quote = d.title), app.velthar.data.ChatMessage("assistant", tr("*streicht dir das Haar zur Seite, sehr sachlich, und atmet einmal aus* Das zählt. Jetzt ich. *lässt die Würfel fallen* Küssen. Handgelenk. Ich habe nicht geschummelt, du darfst nachsehen.", "*brushes your hair aside, quite matter-of-fact, and breathes out once* That counts. My turn. *drops the dice* Kiss. Wrist. I didn't cheat, you may check."), speaker = c.name))))) } }

@@ -286,6 +286,10 @@ class RpAiTest {
                 val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + " | " + app.velthar.game.Embers.wishes(w)))); h += ChatMessage("assistant", r.text); out.appendLine("### $who: $say\n${r.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-midway.md").writeText(out.toString()) }
 
+    /** The four newest plays, at the harmless level: everybody keeps to their part. */
+    @Test fun fourMore() = go { for ((id, who, say) in listOf(Triple("dictation", "ysolde", "Schreiben Sie: Seit Dienstag kann ich nicht mehr denken. Punkt. Schuld sind Ihre Hände."), Triple("dictation~", "aurel", "*Ich tauche die Feder ein.* Ich bin so weit."), Triple("dance", "mirelle", "*Ich lege meine Hand in deine.* Und jetzt?"), Triple("wager", "vex", "*Ich beuge mich vor, bis kaum noch Luft zwischen uns ist.* Schönes Wetter heute."), Triple("reunion", "juna", "Du auch. Ich hatte gehofft, du hättest wenigstens einen schlechten Haarschnitt."))) {
+            val base = app.velthar.game.Dates.PLAYS.first { it.id == id.removeSuffix("~") }; val plan = if (id.endsWith("~")) app.velthar.game.Dates.turned(base)!! else base; val c = Chat(who, 80, adult, "four-" + id.replace("~", "-turned")); c.profile = c.profile.copy(grownUp = 1); c.turn(plan.ask, plan.title); c.turn(say); c.finish() } }
+
     /** Two dice, at the harmless level: they do what was rolled, then name their own throw. */
     @Test fun rolling() = go { val c = Chat("mirelle", 80, adult, "rolling"); c.profile = c.profile.copy(grownUp = 1); val d = app.velthar.game.Dates.PLAYS.first { it.id == "dice" }; val x = app.velthar.game.Dice; c.turn(d.ask + " " + x.said(app.velthar.game.Dice.Throw("warmer Atem", "Nacken")), d.title); c.turn("*Ich tue es, langsamer als nötig.* Zählt das?"); c.turn(x.said(app.velthar.game.Dice.Throw("küssen", "Handgelenk"))); c.turn("*Ich küsse deine Handfläche, ganz ohne Hände.*"); c.turn(x.said(app.velthar.game.Dice.Throw("mit einer Feder", "Handfläche"))); c.turn("Ich passe diesmal."); c.finish() }
 

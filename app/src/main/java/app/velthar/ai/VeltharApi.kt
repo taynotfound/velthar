@@ -130,7 +130,7 @@ object VeltharApi {
                 put("name", c.name); put("tagline", c.tagline); put("emoji", c.emoji); put("outfit", c.outfit); put("look", c.look)
                 putJsonObject("traits") { c.traits.forEach { (k, v) -> put(k, v) } }
                 // Private things stay private: what the character knows about you, memories, bag, chats are never sent.
-                putJsonObject("categories") { c.categories.filterValues { it.isNotBlank() }.filterKeys { it != "Interview" }.forEach { (k, v) -> put(k, v) } }
+                putJsonObject("categories") { c.categories.filterValues { it.isNotBlank() }.filterKeys { it != "Interview" && it != app.velthar.data.CLOSE_KEY }.forEach { (k, v) -> put(k, v) } }
             }
             put("author", author); put("mature", mature)
             putJsonArray("tags") { tags.forEach { add(it) } }

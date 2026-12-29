@@ -1,0 +1,49 @@
+package app.velthar.game
+
+import app.velthar.data.*
+
+/**
+ * How a love scene is told, sent along only while two people are getting close: where they are (coming closer, in the middle of it,
+ * afterwards), one thing to look at this time, and what makes such a scene belong to these two. What romance editors ask for: somebody
+ * wants something, every touch gets an answer, something is different at the end, and nobody counts arms and legs.
+ */
+object Embers {
+    private val NEAR = Regex("küss|kuss|\\bkiss|umarm|\\bhug|streichel|streich(?:e|t|st)? .{0,24}(?:haar|wange|hals|nacken|rücken|schulter|haut)|caress|in deinen armen|in (?:your|my) arms|eng an (?:dich|mich)|an mich|zieh\\w* (?:dich|mich|sie|ihn) (?:an sich|näher)|" +
+        "pull\\w* (?:you|me|her|him) close|unter der decke|under the blanket|im bett|\\bin bed\\b|auszieh|ausgezogen|knöpf\\w* .{0,20}auf|undress|unbutton|nackt|naked|auf (?:deiner|meiner) haut|on (?:your|my) skin|lippen|\\blips\\b", RegexOption.IGNORE_CASE)
+    private val AFTER = Regex("danach|hinterher|afterwards|schlaf(?:en|e)? (?:wir|ein)|einschlafen|fall asleep|am (?:nächsten )?morgen|next morning|außer atem|aufwachen|wake up", RegexOption.IGNORE_CASE)
+    private val POWER = Regex("fessel|gefesselt|seidenband|augenbinde|blindfold|\\btie[ds]? (?:me|you|up)|befiehl|befehl|gehorch|\\bobey|unterwerf|submi(?:t|ssive)|dominan|\\bknie(?: dich)? (?:nieder|hin)|kneel", RegexOption.IGNORE_CASE)
+
+    /** One thing to look at per turn, so no two answers are built alike. */
+    private val EYES = listOf(
+        "die Stimme: was sie sagt, was sie verschluckt, wie sie leiser wird. Mindestens ein Satz wörtliche Rede, der nur von ihr kommen kann",
+        "die Hände: was sie tun, bevor der Kopf es erlaubt, und wo sie innehalten",
+        "die Zeit: ein einziger Augenblick, langsam erzählt, kurz bevor etwas geschieht",
+        "der Ort: etwas in diesem Raum mischt sich ein (Kälte am Boden, Regen, eine knarrende Diele, das Licht)",
+        "das Ungeschickte: etwas klemmt, kitzelt oder geht schief, und das Lachen bringt beide näher",
+        "das Eingeständnis: etwas, das sie noch nie jemandem gesagt oder gezeigt hat, klein und genau",
+        "die Antwort des Körpers: Atem, Gänsehaut, Herzschlag, Wärme, ein Zittern, das sie nicht versteckt",
+        "das Wollen: was sie sich gerade wünscht, und ob sie es sagt, zeigt oder dich raten lässt")
+
+    enum class At { NONE, NEARING, THERE, AFTER }
+    /** [turns]: the talk with the player's newest message last. */
+    fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
+        if (t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 }) return At.NONE
+        val n = t.count { NEAR.containsMatchIn(it.text) }; if (n == 0 || t.takeLast(3).none { NEAR.containsMatchIn(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
+        return if (n >= 2 && t.lastOrNull { it.role == "user" }?.let { AFTER.containsMatchIn(it.text) } == true) At.AFTER else if (n >= 3) At.THERE else At.NEARING }
+
+    /** [p]: already through [Grown.cast] for everybody in the scene. [who]: the one the player talks with; null in an adventure. */
+    fun note(turns: List<ChatMessage>, p: Profile, who: Character? = null): String {
+        if (!Grown.sensual(p) || who != null && who.affection < 40 || turns.lastOrNull { it.role == "user" }?.let { app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) >= 2 } == true) return ""
+        val at = at(turns, p.filters.safeword); if (at == At.NONE) return ""
+        val open = p.filters.romance >= Filters.EXPLICIT; val name = who?.name?.callName() ?: "die Figur"; val turn = turns.count { it.role == "assistant" }
+        val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
+        return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + when (at) {
+            At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
+            At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und in der Sprache von $name; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + "Mal schneller, mal ganz still: kurze Sätze, wenn es dringend wird, lange, wenn ihr Zeit habt. "
+            else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. "
+        } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
+            "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
+            (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
+            "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht."
+    }
+}

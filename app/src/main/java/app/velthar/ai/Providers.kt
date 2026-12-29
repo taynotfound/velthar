@@ -221,6 +221,10 @@ class OpenAiCompatProvider(
                 val minute = code == 429 && "rate_minute" in text
                 // The keyless cloud's "1 reply every 45 seconds" comes as 402: a short pause, not an hour without credit.
                 val freeLimit = code == 402 && "FREE_LIMIT" in text
+                val why = if (def.id != "velthar" || mark != "explicit") null else when { "not_approved" in text -> tr("Dein Handy ist für explizite Szenen nicht freigegeben. Frag unter System → Filter an oder stell auf „Sinnlich“.", "Your phone isn't approved for explicit scenes. Ask under System → Filters or switch to “Sensual”.")
+                    code == 451 -> tr("Das gibt es hier nicht: niemand unter 18, nichts unter Zwang. Schreib deine Nachricht um.", "That doesn't exist here: nobody under 18, nothing by force. Rewrite your message.")
+                    code == 402 -> tr("Das Guthaben des Servers für explizite Szenen ist leer.", "The server's credit for explicit scenes is empty."); "rate_day" in text -> tr("Für heute ist das Budget für explizite Szenen aufgebraucht. Morgen geht es weiter, „Sinnlich“ geht immer.", "Today's budget for explicit scenes is used up. It goes on tomorrow; “Sensual” always works."); else -> null }
+                if (why != null) throw LlmException(why, retryable = true)
                 throw LlmException("${def.label} ($code): $msg", retryable = retry, cooldownMs = if (minute) 20_000L else if (freeLimit) 45_000L else cooldownFor(code), waitMs = if (minute) 20_000L else 0L)
             }
             return text

@@ -123,7 +123,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         c.petOf?.let { appendLine("- ${petLine(it)}") }
         if (c.kindOf != Kind.PET && app.velthar.game.Grown.young(c)) appendLine("- $NOT_GROWN")
         // Template companions adopted before new fields existed still get the template's depth.
-        val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + c.categories.filterValues { it.isNotBlank() }
+        val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + Templates.close(c.fromTemplate).let { if (it.isBlank()) emptyMap() else mapOf(CLOSE_KEY to it) } + c.categories.filterValues { it.isNotBlank() }
         val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() && (it != CLOSE_KEY || app.velthar.game.Grown.open && !app.velthar.game.Grown.young(c)) }
         ordered.forEach { k ->
             val v = cats.getValue(k)
@@ -274,6 +274,7 @@ ${buildingSheet(built)}
 - Pips Baumhaus: hier, für Fragen.
 VELTHAR (die Stadt aller Spieler, durchs Stadttor): Marktplatz = Stadtgespräch, Taverne und Stadttor = Tische und gemeinsame Abenteuer, Rabenturm = Briefe und Freunde, Maskenhaus = Figuren der Community, Heimweg = zurück nach Hause.
 ZAHLEN OBEN (antippen erklärt sie): Münzen: +10 beim ersten Öffnen am Tag, +20 für die Tagesfragen, bis +30 pro Lerneinheit, +25 pro Stufe, Boni für Serien, +${app.velthar.data.RECOMMEND_COINS} für jede neue Person, die man geworben hat (Münzen antippen → Weiterempfehlen, braucht ein Konto in Velthar); kein echtes Geld. Münzen sind für Gebäude, Händler und Stile der 3D-Welt; Nachrichten kosten keine Münzen und lassen sich nicht kaufen. Freinachrichten: der Server rechnet jeden Tag neu aus, wie viele es gibt (die Zahl oben zeigt, wie viele noch übrig sind), um Mitternacht wieder voll. Stufe: Erfahrung fürs Spielen. Flammen: Tage in Folge, ein verpasster Tag pro Woche wird verziehen. Herzen: wie nah dir eine Figur steht (−100 bis 100); man kann sie nicht kaufen.
+AB 18: System → Filter. „Romantik“ blendet ab, „Sinnlich“ spielt Liebesszenen aus. Darunter „Explizite Szenen“: nur mit passendem Modell (Handy, eigener Server, OpenRouter mit Mistral) oder über den Velthar-Server nach persönlicher Freigabe durch den Betreiber. Wer beim Start „jünger“ gesagt hat, sieht das alles nicht. Stopp: 🔴 oder Safeword.
 WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht ist schon gezählt. Hilft das nicht: System → KI-Anbieter prüfen.
 """.trim()
 

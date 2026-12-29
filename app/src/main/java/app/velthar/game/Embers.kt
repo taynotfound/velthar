@@ -56,6 +56,28 @@ object Embers {
     /** In an adventure: while two of them are close, the tale leaves its surprises for another page. */
     fun undisturbed(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.THERE || it == At.AFTER }
 
+    /** Around the fire others are watching: what happens there stays a hint, the rest belongs to the two of them alone. [p] already through [Grown.cast]. */
+    fun table(turns: List<ChatMessage>, p: Profile): String { val said = turns.lastOrNull { it.role == "user" }?.text.orEmpty()
+        if (!Grown.sensual(p) || app.velthar.ai.Prompts.signal(said, p.filters.safeword) >= 2 || at(turns, p.filters.safeword) == At.NONE) return ""
+        return " | KNISTERN AM FEUER: Jemand kommt dem Spieler gerade näher, und die anderen merken es. Blicke, halbe Sätze, eine Hand, die einen Moment zu lange liegen bleibt; mehr geschieht vor den anderen nicht. Nur wer dem Spieler wirklich nahesteht, geht darauf ein, und niemand wird dazu gedrängt. Die Übrigen necken kurz, schauen weg oder gehen Holz holen, jeder auf seine Art; Eifersucht darf man sehen, niemand macht daraus ein Drama. Will der Spieler mehr, schlägt die Figur vor, zu zweit wegzugehen (dafür ist der Chat unter vier Augen da)." }
+
+    /** A first draft of somebody's closeness and limits from their sliders; [n] turns to the next one. Made on the phone, nothing is asked of a model. */
+    fun draft(c: Character, n: Int): String {
+        fun v(k: String) = c.traits[k] ?: 0
+        fun pick(l: List<String>, by: Int) = l[Math.floorMod(n + by, l.size)]
+        val first = when { v("initiative") >= 6 -> pick(listOf(tr("Macht den ersten Schritt und sieht dabei genau hin, ob du mitkommst.", "Makes the first move and watches closely whether you come along."), tr("Sagt geradeheraus, was gerade durch den Kopf geht, und wartet dann deine Antwort ab.", "Says outright what is on their mind, then waits for your answer.")), 0)
+            v("initiative") <= -6 || v("extro") <= -10 -> pick(listOf(tr("Wartet auf den ersten Schritt und verrät sich vorher durch Kleinigkeiten.", "Waits for the first move and gives it away beforehand in small things."), tr("Braucht Zeit; wird erst still, dann mutig.", "Needs time; goes quiet first, then brave.")), 0)
+            else -> pick(listOf(tr("Lässt sich gern bitten und bittet genauso gern.", "Likes to be asked and likes asking just as much."), tr("Kommt näher, bleibt stehen, kommt noch näher.", "Comes closer, stops, comes closer still.")), 0) }
+        val lead = when { v("intim") >= 4 -> pick(listOf(tr("Führt gern, fragt aber vor jedem neuen Schritt.", "Likes to lead but asks before every new step."), tr("Gibt den Ton an und genießt es, wenn du widersprichst.", "Sets the tone and enjoys it when you talk back.")), 1)
+            v("intim") <= -4 -> pick(listOf(tr("Gibt die Führung gern ab, sobald das Vertrauen da ist.", "Gladly hands over the lead once there is trust."), tr("Lässt sich führen und sagt dabei leise, was gefällt.", "Likes being led and says quietly what feels good.")), 1)
+            else -> tr("Wer führt, wechselt mitten im Satz.", "Who leads changes in mid-sentence.") }
+        val likes = when { v("humor") >= 4 -> pick(listOf(tr("Mag Neckereien und Lachen bis zuletzt.", "Likes teasing and laughter to the very end."), tr("Mag alberne Wetten, bei denen beide gewinnen.", "Likes silly bets that both of you win.")), 2)
+            v("liebevoll") >= 4 || v("fuersorge") >= 4 -> pick(listOf(tr("Mag langsame Hände, geflüsterte Namen und danach festgehalten werden.", "Likes slow hands, whispered names and being held afterwards."), tr("Mag Wärme, lange Küsse und gemeinsam aufwachen.", "Likes warmth, long kisses and waking up together.")), 2)
+            v("aggression") >= 4 || v("impulsiv") >= 6 -> pick(listOf(tr("Mag Kräftemessen, Ungeduld und eine Wand im Rücken.", "Likes tests of strength, impatience and a wall at their back."), tr("Mag Streit, der in einem Kuss endet.", "Likes an argument that ends in a kiss.")), 2)
+            else -> pick(listOf(tr("Mag Andeutungen, Blicke quer durch den Raum und eine Stimme dicht am Ohr.", "Likes hints, looks across the room and a voice close to the ear."), tr("Mag Geduld, Kerzenlicht und Fragen, auf die man rot wird.", "Likes patience, candlelight and questions that make one blush."), tr("Mag Finger im Nacken und Sätze, die nicht zu Ende gehen.", "Likes fingers at the back of the neck and sentences that don't get finished.")), 2) }
+        val never = pick(listOf(tr("Tabu: Spott über etwas gerade Gestandenes.", "Off limits: mocking something just confessed."), tr("Tabu: gedrängt werden; Schweigen heißt Nein.", "Off limits: being pushed; silence means no."), tr("Tabu: danach so tun, als wäre nichts gewesen.", "Off limits: pretending afterwards that nothing happened."), tr("Tabu: von hinten überrascht werden, Schmerz.", "Off limits: being surprised from behind, pain."), tr("Tabu: Publikum, Vergleiche mit anderen.", "Off limits: an audience, comparisons with others.")), c.name.length)
+        return "$first $lead $likes $never" }
+
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)

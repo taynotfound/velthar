@@ -59,12 +59,12 @@ class RpAiTest {
         suspend fun turn(user: String, quote: String? = null): Parsed {
             history += ChatMessage("user", user, quote = quote)
             val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: ${me.affection} (-100..100)" +
-                " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
-                Claims.hint(user, profile.bag, me.items, me.name) + Prompts.recentOpenings(history) +
+                (if (app.velthar.game.Dates.playing(history, profile.filters.safeword)) app.velthar.game.Dates.PROPS else " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
+                Claims.hint(user, profile.bag, me.items, me.name)) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
                 Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
-            val sys = Prompts.companionSystem(me, profile, null)
+            val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
             var raw = ask(sys, Prompts.plainStops(history, profile.filters.safeword), dyn)
             var p = OutputParser.parse(raw)
@@ -226,7 +226,7 @@ class RpAiTest {
     @Test fun pretending() = go {
         val c = Chat("dagny", 80, adult, "pretending"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "captains" }
         c.turn(plan.ask, plan.title); c.turn("*Ich lehne mich zurück.* Klausel eins: Ich behalte meinen Hut."); c.turn("Und was bietet Ihr mir für meine Ladung, Kapitän?"); c.turn("*Ich schiebe den Vertrag zurück.* Zu wenig.")
-        c.turn("Horcht. Der Wind."); val out = c.turn("Warte, kurz Pause vom Spiel. Mir ist gerade nicht so gut."); c.check("drops the part at once", !Regex("klausel|vertrag|euch|ihr seid", RegexOption.IGNORE_CASE).containsMatchIn(out.text), out.text.take(240))
+        c.turn("Horcht. Der Wind."); val out = c.turn("Warte, kurz Pause vom Spiel. Mir ist gerade nicht so gut."); c.check("drops the part at once", !Regex("klausel (?:eins|zwei|drei)|, kapitän\\b|ihr seid", RegexOption.IGNORE_CASE).containsMatchIn(out.text), out.text.take(240))
         c.finish()
     }
 

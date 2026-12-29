@@ -73,4 +73,11 @@ class GrownTest {
     @Test fun aBackupKeepsTheMark() { val p = Profile(grownUp = 1, filters = all.copy(romance = Filters.EXPLICIT))
         try { Grown.follow(listOf(p), p); assertTrue("\"adult\":true" in kotlinx.serialization.json.Json.encodeToString(ChatMessage.serializer(), ChatMessage("user", "x"))) } finally { Grown.follow(listOf(Profile()), Profile()) } }
     @Test fun sharedAdventuresStayClean() = assertTrue("no erotic" in app.velthar.ai.Multiplayer.narratorSystem(app.velthar.ai.Multiplayer.Room("r", "adventure", "T"), true))
+    @Test fun aDraftOfTheirLimits() { val bold = Character(name = "Runa", traits = mapOf("initiative" to 15, "intim" to 8)); val shy = bold.copy(traits = mapOf("initiative" to -15, "intim" to -8)); assertNotEquals(Embers.draft(bold, 0), Embers.draft(shy, 0)); assertNotEquals(Embers.draft(bold, 0), Embers.draft(bold, 1))
+        for (n in 0..9) { assertTrue("Tabu" in Embers.draft(shy, n)); assertFalse(Grown.youngWords(Embers.draft(bold, n))) } }
+    @Test fun othersAreWatching() { val p = Profile(grownUp = 1, filters = all.copy(romance = 3)); val t = listOf(ChatMessage("assistant", "*Sie zieht dich an sich.*", speaker = "Runa"), ChatMessage("user", "*Ich küsse sie.*"))
+        assertTrue("KNISTERN" in Embers.table(t, p)); assertEquals("", Embers.table(t, p.copy(grownUp = 0))); assertEquals("", Embers.table(listOf(ChatMessage("user", "Wer holt Holz?")), p)); assertEquals("", Embers.table(t + ChatMessage("user", "🔴"), p)) }
+    @Test fun propsAreReal() { val plan = Dates.PLAYS.first(); val h = listOf(ChatMessage("user", plan.ask, quote = plan.title), ChatMessage("assistant", "Gut."), ChatMessage("user", "Mein Hut bleibt auf.")); val p = Profile(inventory = listOf("Taschenmesser")); val c = Character(name = "Runa")
+        assertTrue(Dates.playing(h)); assertFalse(Dates.playing(h + ChatMessage("user", "🔴"))); assertFalse(Dates.playing(listOf(ChatMessage("user", "Hallo"))))
+        assertTrue("Taschenmesser" in Prompts.companionSystem(c, p, null)); assertTrue("Taschenmesser" !in Prompts.companionSystem(c, p, null, playing = true)) }
 }

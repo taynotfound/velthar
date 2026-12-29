@@ -42,3 +42,11 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
             if (plan.id.startsWith("own:")) TextButton({ onDrop(plan.id.removePrefix("own:")); at = 0 }) { Text(tr("Löschen", "Delete"), color = cs.error) } }
     }
 }
+
+/** Fills in closeness and limits from the sliders. What somebody wrote themselves is never written over: then there is no button. */
+@Composable
+internal fun CloseDraft(c: Character, onDraft: (String) -> Unit) {
+    var n by androidx.compose.runtime.saveable.rememberSaveable(c.id) { mutableIntStateOf(-1) }; val now = c.categories[app.velthar.data.CLOSE_KEY].orEmpty()
+    if (now.isNotBlank() && (n < 0 || now != app.velthar.game.Embers.draft(c, n))) return
+    TextButton({ n++; onDraft(app.velthar.game.Embers.draft(c, n)) }) { Text(if (now.isBlank()) tr("✨ Vorschlag aus den Reglern", "✨ Suggest from the sliders") else tr("✨ Anderer Vorschlag", "✨ Another suggestion")) }
+}

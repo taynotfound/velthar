@@ -69,6 +69,9 @@ object Dates {
         return pool.ifEmpty { null }?.let { it[seed % it.size] } }
     fun theirNote(plan: Plan) = " Heute machst DU den ersten Schritt: Du lädst ihn ein, in deinen Worten und auf deine Art. Idee: „${plan.title}“" + (if (plan.roles.isBlank()) " (${plan.place})" else ", ein Rollenspiel (${plan.roles.substringBefore(';')}); wer welche Rolle spielt, schlägst du vor") + ". Ein echter Vorschlag, der ein Nein verträgt, kein Vortrag."
 
+    /** In the middle of a role play: then the props are what counts, and nobody's real things change hands. */
+    fun playing(history: List<ChatMessage>, safeword: String = "") = "ROLLENSPIEL" in note(history, "", safeword)
+    const val PROPS = " | REQUISITEN: Im Rollenspiel gelten eure echten Taschen nicht. Was einer von euch im Spiel erwähnt, ist da und zu sehen."
     /** What the evening needs right now. [history] with the player's newest message last. */
     fun note(history: List<ChatMessage>, name: String, safeword: String = ""): String {
         val at = history.indexOfLast { of(it) != null }; if (at < 0) return ""; val plan = of(history[at])!!; val since = history.drop(at).filter { it.role == "user" }
@@ -77,7 +80,7 @@ object Dates {
         if (plan.roles.isNotBlank()) return when (since.size) {
             1 -> " | ROLLENSPIEL-EINLADUNG: Der Spieler schlägt $name ein Spiel für Erwachsene vor: „${plan.title}“ (${plan.roles}). $name entscheidet selbst, ob das passt; wenn ja, mit einem kurzen Zwinkern außerhalb der Rolle (eine Bedingung, ein eigenes Tabu oder eine Idee dazu), dann sofort hinein: in der gespielten Rolle; was der Spieler dafür erfindet, gibt es im Spiel wirklich; mit einem ersten Bild vom Ort."
             5 -> " | ROLLENSPIEL „${plan.title}“, DIE WENDUNG: ${plan.turn}. Fang damit an und lass den Spieler entscheiden."
-            in 2..16 -> " | ROLLENSPIEL „${plan.title}“: ${plan.roles}. Was zum Spiel gehört (Schiff, Hut, Beute, Namen), ist im Spiel wahr: nie bestreiten, nie mit dem echten Besitz abgleichen, lieber etwas dazuerfinden. $name bleibt in der gespielten Rolle, aber man spürt $name darunter: die eigene Art, ein Lachen, das fast durchrutscht. Steigt der Spieler aus oder zögert er, legt $name die Rolle sofort ab und ist wieder ganz $name. Beide sind erwachsen, auch in den Rollen; nie jemand Jüngeres spielen."
+            in 2..16 -> " | ROLLENSPIEL „${plan.title}“: ${plan.roles}. Was zum Spiel gehört (Schiff, Hut, Beute, Namen), ist im Spiel wahr und zu sehen. Sagt der Spieler „mein Hut“, sitzt der Hut auf seinem Kopf, und $name sieht ihn. Was er sonst bei sich trägt und besitzt, gilt im Spiel nicht: nie danach fragen, wo etwas ist, nie bestreiten, dass er es hat, lieber etwas dazuerfinden. $name bleibt in der gespielten Rolle, aber man spürt $name darunter: die eigene Art, ein Lachen, das fast durchrutscht. Steigt der Spieler aus oder zögert er, legt $name die Rolle sofort ab und ist wieder ganz $name. Beide sind erwachsen, auch in den Rollen; nie jemand Jüngeres spielen."
             else -> "" }
         return when (since.size) {
             1 -> " | EINLADUNG: Der Spieler lädt $name ein: „${plan.title}“ (${plan.place}). $name entscheidet selbst, nach Bindung und Laune: zusagen, zusagen mit einer Bedingung oder absagen und etwas anderes vorschlagen. Bei Zusage: ein Satz, wie $name sich darauf freut (oder es zu verbergen versucht), dann seid ihr gleich dort, mit einem ersten Bild vom Ort."

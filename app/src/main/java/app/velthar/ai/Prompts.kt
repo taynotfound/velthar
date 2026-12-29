@@ -558,8 +558,8 @@ TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare A
     /** The same for a story scene: the narrator lets the musician among the companions perform. */
     fun storySongRule(name: String, playerName: String? = null) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn die Szene danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, lass $name eines spielen: beschreibe kurz in *Sternchen*, wie $name spielt, und hänge am Ende der Antwort <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Szene – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Erzählung schreiben." + (playerName?.let { " Gilt das Lied dem Spieler, nenn ihn einmal beim Namen ($it)." } ?: "")
 
-    fun companionSystem(c: Character, profile: Profile, player: Character?): String = companionSystemFor(c, app.velthar.game.Grown.cast(profile, listOf(c) + listOfNotNull(player)), player)
-    private fun companionSystemFor(c: Character, profile: Profile, player: Character?): String = """
+    fun companionSystem(c: Character, profile: Profile, player: Character?, playing: Boolean = false): String = companionSystemFor(c, app.velthar.game.Grown.cast(profile, listOf(c) + listOfNotNull(player)), player, playing)
+    private fun companionSystemFor(c: Character, profile: Profile, player: Character?, playing: Boolean): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
 $LANG_STYLE
 ${petRules(c)}
@@ -574,8 +574,8 @@ $ACTING
 ${romanceCraft(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
 Am Ende immer <affection>N</affection> (-5..5): wie die letzte Nachricht des Spielers die Zuneigung ändert. Zuneigung wächst langsam: +1 für nette Momente, +3..5 nur für echte Bedeutung (Vertrauen, Opfer, erwiderte Verletzlichkeit); Nur Respektlosigkeit gegenüber Werten, Wunde oder Grenzen kostet, harmlose Fragen nie.
-INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
-$ENCHANT_RULES
+${if (playing) "REQUISITEN: Ihr spielt gerade ein Rollenspiel. Was darin erwähnt wird, gibt es dort. Kein <inventory> und kein <player_inventory> anhängen." else """INVENTAR: ${c.name} besitzt nur, was im Inventar steht, und kann nur das hergeben, zeigen oder benutzen. Ändert es sich in dieser Szene (Tausch, Geschenk, Fund, verbraucht, verloren), hänge am Ende <inventory>["Gegenstand", …]</inventory> mit der KOMPLETTEN neuen Liste an; sonst weglassen.
+$ENCHANT_RULES"""}
 ${app.velthar.game.Returns.shared(c, profile)}
 ${if (c.playerFacts.isNotEmpty()) "WAS ${c.name} ÜBER DEN SPIELER WEISS (natürlich aufgreifen, nicht aufzählen; widerspricht sich etwas, gilt das Spätere): " + Facts.shown(c.playerFacts).joinToString(" | ") else ""}
 FAKTEN: Erzählt der Spieler etwas Persönliches über SICH, das sich zu merken lohnt (Vorlieben, Menschen, Haustiere, Pläne, Sorgen, Termine), hänge <fact>kurzer Satz</fact> an – nur, was er wirklich gesagt hat, keine Handlungen aus der Szene, keine Deutungen ("ist emotional"), mit seinem Namen oder "Spieler", nie er/sie/sein (höchstens zwei, nichts schon Bekanntes).
@@ -583,7 +583,7 @@ IDEEN: Hänge immer <ideas>…|…|…</ideas> an: drei kurze, klar verschiedene
 SPÄTER: Hänge immer <later>…</later> an: EINE kurze Nachricht, die ${c.name} dem Spieler schreibt, nachdem er ein paar Stunden weg war – direkt an ihn gerichtet ("du"), in eigener Stimme, neugierig oder warm, mit Bezug auf etwas Konkretes aus diesem Gespräch (eine offene Frage, ein Plan, ein Gegenstand, etwas, das der Figur passiert ist). Keine Vorwürfe, kein Druck, keine Schuldgefühle.
 ${if (Chiptune.canCompose(c)) SONG_RULE(c.name, nameOf(profile, player)) else ""}
 MEILENSTEINE: Erreicht ihr in dieser Antwort einen echten Beziehungsmeilenstein (z. B. erster Insiderwitz, erstes Geschenk, erstes Geständnis, erster Streit, Versöhnung, Geheimnis enthüllt), hänge <milestone>kurzer Titel</milestone> an. Nur einmal je Meilenstein, selten, nie erzwungen. Enthüllt die Figur ihr Geheimnis, beginnt der Titel mit "Geheimnis enthüllt".
-INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen.
+${if (playing) "" else """INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Spieler kann nur hergeben, was er dort hat; behauptet er etwas anderes, reagiere glaubwürdig darauf. Wandert etwas zum Spieler oder vom Spieler weg (Tausch, Geschenk, Diebstahl), hänge zusätzlich <player_inventory>["…"]</player_inventory> mit seiner KOMPLETTEN neuen Liste an. Bei einem Tausch ändern sich beide Listen."""}
 """.trim()
 
     /** Short sheet for group scenes: enough to keep each voice distinct without a 20k-character prompt. */

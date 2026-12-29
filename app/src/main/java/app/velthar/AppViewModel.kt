@@ -2028,7 +2028,7 @@ ${Prompts.contentRules(profile.filters)}
                 val all = history.answered(chatFor(charId).messages).let { h -> val i = h.indexOfLast { it.role == "user" }; if (nudge != null || i < 0) h else h.mapIndexed { k, m -> if (k == i) m.copy(mark = parsed.react) else m } } + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name,
                     gained = gained, lost = after?.let { Items.removed(had, it) }.orEmpty(),
                     fix = if (check != null) check.fix else parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
-                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill, place = Life.placeOf(scene), paper = parsed.paper)
+                    meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill, place = Life.placeOf(scene), paper = parsed.paper?.let { it.copy(text = Grown.noChild(history, profile, it.text)) })
                 drill?.let(::meet)
                 // Where items came from, so gifts carry their story.
                 val day = java.text.SimpleDateFormat("d.M.", java.util.Locale.GERMANY).format(java.util.Date())
@@ -2461,7 +2461,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(cur.messages, profile, parsed.text)), thinks(c, parsed.thoughts), c.name, paper = parsed.paper, quote = asked?.title), ideas = parsed.ideas))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(cur.messages, profile, parsed.text)), thinks(c, parsed.thoughts), c.name, paper = parsed.paper?.let { it.copy(text = Grown.noChild(cur.messages, profile, it.text)) }, quote = asked?.title), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
                     updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = parsed.later ?: it.nextNudge, tryst = app.velthar.game.Tryst.after(it.tryst, today(), hourNow()), plans = app.velthar.game.Plans.told(it.plans, today(), parsed.text)) else it }) }
                 }
@@ -2795,6 +2795,7 @@ ${Prompts.contentRules(profile.filters)}
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); var told = ""
             for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN, story = true).complete(Prompts.eyesSystem(c, s, world, limited(s, listOf(c)), playerCharacter), listOf(ChatMessage("user", tr("Wie hast du das erlebt?", "How was that for you?"))), "low", 1000, e.scene(s, i))), c, app.velthar.game.Eyes.LONGEST); if (!outOfCharacter(told)) break; told = "" }
             noteProvider(); val cur = story(storyId) ?: return@aiLaunch; val at = cur.messages.indexOfFirst { it.time == page.time && it.text == page.text }
+            told = Grown.noChild(cur.messages, profile, told)
             if (told.isBlank()) { error = tr("Der Blick verschwamm. Versuch es noch einmal.", "The view blurred. Try again."); return@aiLaunch }
             if (at < 0) return@aiLaunch   // the page was taken back meanwhile
             there = true; saveStory(app.velthar.game.Asides.added(cur, e.aside(c, at, told))); notifyReply(e.title(shortName(c)), told, storyId = storyId); sfx(Sfx.RECEIVE)

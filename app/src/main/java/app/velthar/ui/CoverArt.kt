@@ -28,6 +28,7 @@ class View(val room: Room, val night: Float, val weather: Weather, val world: St
 
 private val VIEWS: Map<String, Triple<Room, Float, Weather>> = mapOf(
     "koje" to Triple(Room.SHIP, 1f, Weather.FOG), "siegerin" to Triple(Room.CAMP, 1f, Weather.CLEAR), "dreizehnbriefe" to Triple(Room.GARDEN, 1f, Weather.CLEAR),
+    "aufzug" to Triple(Room.CORRIDOR, 1f, Weather.CLEAR), "zehnterherbst" to Triple(Room.CHAMBER, 0.8f, Weather.CLEAR), "verhoer" to Triple(Room.DUNGEON, 1f, Weather.CLEAR),
     "heissequellen" to Triple(Room.BATH, 1f, Weather.SNOW), "strophe" to Triple(Room.TAVERN, 1f, Weather.CLEAR), "rivalen" to Triple(Room.LIBRARY, 1f, Weather.CLEAR), "kleingedrucktes" to Triple(Room.COUNCIL, 1f, Weather.CLEAR), "niemandkrank" to Triple(Room.BATH, 0.6f, Weather.RAIN),
     "grenzwache" to Triple(Room.LOOKOUT, 1f, Weather.SNOW), "handschuh" to Triple(Room.CHAMBER, 0.9f, Weather.STORM),
     "eingeschneit" to Triple(Room.CHAMBER, 1f, Weather.SNOW), "tintennacht" to Triple(Room.LIBRARY, 1f, Weather.CLEAR), "siebtersalon" to Triple(Room.STAGE, 1f, Weather.CLEAR),

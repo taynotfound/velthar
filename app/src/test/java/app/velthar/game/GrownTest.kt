@@ -313,4 +313,12 @@ class GrownTest {
     @Test fun theOthersDontEndAKiss() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val t = listOf(ChatMessage("user", "*Ich küsse sie.*")) + listOf("Na, na.", "Holz ist alle.", "Pim hat einen Knopf.").map { ChatMessage("assistant", it) } + ChatMessage("user", "Was schaut ihr denn so?"); assertEquals(3, Embers.rounds(t).size); assertTrue("KNISTERN" in Embers.table(t, p))
         val sent = listOf(ChatMessage("user", "Bleib.")); val n = Embers.staying("N", "whisper+inside", null, "Vex"); val said = Embers.staged(sent, n, null, "Vex", "whisper+inside").last().text; assertTrue(said, "Wir flüstern" in said && "du gerade etwas denkst" in said)
         assertEquals("only what counts now", sent, Embers.staged(sent, Embers.staying("N", "whisper", "after", "Vex"), "after", "Vex", "whisper")); assertEquals(sent, Embers.staged(sent, Embers.staying("N", "slow", null, "Vex"), null, "Vex", "slow")) }
+
+    @Test fun aQuestionGetsAnAnswer() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val t = listOf(ChatMessage("user", "*Ich küsse dich.*"), ChatMessage("assistant", "*küsst dich zurück*")); val c = Character(name = "Vex", affection = 80)
+        assertTrue("BEANTWORTET" in Embers.note(t + ChatMessage("user", "*Ich halte dich fest.* Und morgen?"), p, c)); assertFalse("BEANTWORTET" in Embers.note(t + ChatMessage("user", "*Ich halte dich fest, ja?* Bleib."), p, c)) }
+
+    @Test fun nobodyIsLikeAChild() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val t = listOf(ChatMessage("user", "Ich küsse sie."))
+        assertEquals("Juna sieht dich an. Sie greift nach deiner Hand.", Grown.noChild(t, p, "Juna sieht dich an. Ihre Augen wirken nicht wie die einer Bardin, sondern wie die eines Kindes, das Angst hat. Sie greift nach deiner Hand."))
+        assertEquals("*lehnt sich an.* Bleib.", Grown.noChild(t, p, "*lehnt sich an. Kichert mädchenhaft.* Bleib.").replace(" *", "*")); assertEquals("„Bleib.“ Sie lacht.", Grown.noChild(t, p, "„Bleib.“ Sie lacht. Es klingt kindlich."))
+        val far = "Er weint wie ein Kind."; assertEquals("only when they are close", far, Grown.noChild(listOf(ChatMessage("user", "Was hat er?")), p, far)); val fine = "Sie küsst dich. Ein Kinderlied geht ihr durch den Kopf."; assertEquals(fine, Grown.noChild(t, p, fine)) }
 }

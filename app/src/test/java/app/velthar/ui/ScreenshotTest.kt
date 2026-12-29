@@ -1049,6 +1049,9 @@ open class ScreenshotTest {
         androidx.compose.material3.OutlinedTextField(d, {}, label = { androidx.compose.material3.Text(app.velthar.data.CLOSE_KEY) }); CloseDraft(c) {} } } })
     @Test fun ageNights() = screen("48o_nights", { vm -> ChronicleScreen(vm, vm.profile.characters.first { !it.isPlayer }.id, {}, {}) }) { vm -> settle(vm, "velthar"); val d = 1_700_000_000_000L; vm.updateProfile { p -> p.copy(grownUp = 1, filters = p.filters.copy(fsk = 18, romance = 3), characters = p.characters.map { if (it.isPlayer) it else it.copy(nights = listOf(app.velthar.data.Night(d, "auf dem Aussichtsturm", "Sag nichts Kluges. Das ist mein Teil."), app.velthar.data.Night(d + 5 * 86_400_000L, "in der Bibliothek", "Lass das Buch liegen. Es läuft nicht weg."))) }) } }
     @Test fun ageGuide() = screen("48p_guide", { vm -> androidx.compose.material3.Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { guide(4).forEach { (e, w, h) -> androidx.compose.material3.Text("$e  $w", style = androidx.compose.material3.MaterialTheme.typography.titleSmall); androidx.compose.material3.Text(h, Modifier.padding(bottom = 12.dp)) } } } })
+    @Test fun agePlayTasting() = ageDate("48s_play_tasting", 10, true)
+    @Test fun agePlayCourt() = ageDate("48t_play_court", 11, true)
+    @Test fun agePlayWhisper() = ageDate("48u_play_whisper", 12, true)
     @Test fun agePlayDare() = ageDate("48q_play_dare", 0, true)
     @Test fun ageLetter() = screen("48r_letter", { _ -> LetterDesk("Ysolde", "Tay", app.velthar.game.Embers.OPENINGS[1], {}, app.velthar.game.Embers.OPENINGS) {} })
     @Test fun agePlaySpouses() = ageDate("48m_play_spouses", 8, true)

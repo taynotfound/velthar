@@ -53,8 +53,22 @@ object Dates {
         Plan("spouses", "💍", 3, "Frisch verheiratet", "Newly wed", "in der Taverne", "in the tavern", "Unsere Tarnung: frisch verheiratet, ein Zimmer, ein Bett, und die Wirtin glaubt uns kein Wort. Überzeug sie. Und wenn die Tür zu ist, überzeug mich.", "Our cover: newly wed, one room, one bed, and the landlady doesn't believe a word of it. Convince her. And once the door is shut, convince me.",
             "Die Wirtin fragt, wie ihr euch kennengelernt habt, und die Figur antwortet mit etwas, das nicht erfunden ist", "zwei erwachsene Spione, die ein Ehepaar spielen; erst fürs Publikum übertrieben, hinter der Tür dann leiser und echter"),
         Plan("question", "🕯️", 3, "Das Verhör", "The interrogation", "im Kerker", "in the dungeon", "Du verhörst mich. Ich kenne das Geheimnis, und ich sage es nur jemandem, der sehr überzeugend ist. Fesseln nur, wenn ich ja sage. Fang an.", "You're interrogating me. I know the secret and I'll only tell someone very persuasive. Tied hands only if I say yes. Begin.",
-            "Die Rollen drehen sich: Plötzlich stellt der Spieler die Fragen, und die Figur merkt, dass sie gern antwortet", "die Figur verhört, der Spieler hält stand; Druck machen nur Blicke, Nähe und Geduld, nie Schmerz oder echte Angst, und vor jedem Schritt steht ein Ja"))
+            "Die Rollen drehen sich: Plötzlich stellt der Spieler die Fragen, und die Figur merkt, dass sie gern antwortet", "die Figur verhört, der Spieler hält stand; Druck machen nur Blicke, Nähe und Geduld, nie Schmerz oder echte Angst, und vor jedem Schritt steht ein Ja"),
+        Plan("tasting", "🍓", 3, "Mit verbundenen Augen", "Blindfolded", "in der Bäckerei", "in the bakery", "Augen zu, ich binde dir das Tuch um. Du rätst, was du schmeckst, riechst und spürst. Für jede richtige Antwort hast du etwas gut, für jede falsche ich.", "Eyes shut, I'll tie the scarf. You guess what you taste, smell and feel. For every right answer I owe you something, for every wrong one you owe me.",
+            "Die Figur rät absichtlich falsch, und beide wissen es", "die Figur trägt das Tuch und rät, der Spieler wählt aus, womit; das Tuch kommt nach einem Ja um und jederzeit wieder ab"),
+        Plan("court", "🌹", 3, "Um dich werben", "Courting you", "im Thronsaal", "in the throne room", "Du bist von hohem Rang und hast schon zwölf Bewerber fortgeschickt. Ich bin der dreizehnte, ohne Titel und ohne Geschenk. Du gibst mir drei Versuche.", "You are of high rank and have sent twelve suitors away. I'm the thirteenth, without a title and without a gift. You give me three tries.",
+            "Die Figur schickt den Hofstaat hinaus, weil ihr der dritte Versuch schon jetzt gefährlich wird", "der Spieler wirbt, die Figur hält Hof, spottet, prüft und will längst überzeugt werden"),
+        Plan("whisper", "🤫", 3, "Kein Laut", "Not a sound", "im Zelt", "in the tent", "Zeltwände aus Stoff, das ganze Lager schläft. Wer zuerst einen Laut macht, hat verloren. Nur Flüstern gilt nicht als Laut. Schaffst du das?", "Walls of cloth, the whole camp asleep. Whoever makes a sound first loses. Only whispering doesn't count. Can you do it?",
+            "Draußen bleibt jemand stehen und lauscht, und die Figur muss sich das Lachen verbeißen", "zwei erwachsene Reisende in einem Zelt; geredet wird nur geflüstert, und niemand wird gestört oder hineingezogen"))
     fun plays(p: Profile) = if (Grown.sensual(p)) PLAYS + p.plays.map(::own) else emptyList()
+
+    /** What each play is made of, in the words of [Embers.WISHES]. */
+    private val MADE = mapOf("strangers" to setOf("umworben werden", "Rollenspiel"), "thief" to setOf("fast ertappt werden", "Rollenspiel"), "painter" to setOf("langsames Necken"), "captains" to setOf("Kräftemessen", "freches Mundwerk", "Rollenspiel"), "masks" to setOf("langsames Necken", "Rollenspiel"),
+        "order" to setOf("geführt werden", "selbst führen"), "guard" to setOf("langsames Necken", "Rollenspiel"), "spouses" to setOf("Kosenamen", "Rollenspiel"), "question" to setOf("Fesselspiele", "Rollenspiel"), "tasting" to setOf("verbundene Augen", "langsames Necken"), "court" to setOf("umworben werden", "freches Mundwerk", "Rollenspiel"), "whisper" to setOf("Flüstern", "fast ertappt werden"))
+    /** How well a play suits the two of them: below zero when one of them never wants what it is made of. */
+    fun suits(plan: Plan, f: Filters, c: Character): Int { val m = MADE[plan.id].orEmpty(); return if (m.any { it in Embers.never(f, c) }) -1 else m.count { it in Embers.shared(f, c) } }
+    /** The ones that suit both first; what one of them never wants isn't offered. Their own plays stay: somebody wrote them on purpose. */
+    fun suited(plans: List<Plan>, f: Filters, c: Character) = plans.filter { suits(it, f, c) >= 0 }.sortedByDescending { suits(it, f, c) }
 
     /** Where the two of you can go. [p] already through [Grown.cast]. */
     fun open(p: Profile) = ALL.filter { it.from <= p.filters.romance && (it.from < 2 || Grown.up(p)) }
@@ -70,7 +84,7 @@ object Dates {
     /** Now and then they ask first: somebody close, whose way it is, and never twice in the same week. */
     fun theirs(p: Profile, c: Character, day: Long): Plan? { val f = Grown.cast(p, listOf(c)); if (f.filters.romance < 1 || c.kindOf != Kind.HUMAN || c.dead || c.affection < 60) return null
         val seed = Math.floorMod(day * 31 + c.id.hashCode(), 7L * 31).toInt(); val every = if ((c.traits["initiative"] ?: 0) >= 6) 4 else 7; if (Math.floorMod(day + c.id.hashCode(), every.toLong()) != 0L) return null
-        val no = f.filters.likes.filterValues { !it }.keys; val pool = open(f).filter { it.from >= minOf(2, f.filters.romance) } + if (c.affection >= 75 && "Rollenspiel" !in no) plays(f).filter { it.id != "order" || no.none { n -> n == "geführt werden" || n == "Fesselspiele" } } else emptyList()
+        val pool = open(f).filter { it.from >= minOf(2, f.filters.romance) } + if (c.affection >= 75 && "Rollenspiel" !in Embers.never(f.filters, c)) suited(plays(f), f.filters, c).filter { it.id != "order" || "Fesselspiele" !in Embers.never(f.filters, c) } else emptyList()
         return pool.ifEmpty { null }?.let { it[seed % it.size] } }
     fun theirNote(plan: Plan) = " Heute machst DU den ersten Schritt: Du lädst ihn ein, in deinen Worten und auf deine Art. Idee: „${plan.title}“" + (if (plan.roles.isBlank()) " (${plan.place})" else ", ein Rollenspiel (${plan.roles.substringBefore(';')}); wer welche Rolle spielt, schlägst du vor") + ". Ein echter Vorschlag, der ein Nein verträgt, kein Vortrag."
 

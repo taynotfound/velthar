@@ -32,8 +32,11 @@ object Grown {
 
     private val CLOSE = Regex("(?:küss|kuss|\\bkiss|umarm|in deinen armen|in your arms|eng an dich|unter der decke|under the blanket|zieht dich (?:an sich|näher)|pulls you close|im bett|\\bin bed\\b)", RegexOption.IGNORE_CASE)
     /** The first word after a night that brought two people closer. Not after a no, and only if they are that far. */
-    fun afterglow(p: Profile, c: Character, last: List<ChatMessage>): String { val t = last.filter { it.role != "image" }.takeLast(8)
-        if (cast(p, listOf(c)).filters.romance < 2 || !up(p) || c.affection < 50 || t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) > 0 } || t.count { CLOSE.containsMatchIn(it.text) } < 2) return ""
+    fun afterglow(p: Profile, c: Character, last: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val t = last.filter { it.role != "image" }.takeLast(8)
+        if (cast(p, listOf(c)).filters.romance < 2 || !up(p) || c.affection < 50 || t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) > 0 }) return ""
+        if (t.count { CLOSE.containsMatchIn(it.text) } < 2) { // It may have been on the road: this chat knows nothing of that yet.
+            val n = c.nights.lastOrNull()?.takeIf { now - it.at in 0..3 * 86_400_000L && t.none { m -> m.role == "user" && m.time > it.at } } ?: return ""
+            return " Neulich, unterwegs in eurem gemeinsamen Abenteuer" + (if (n.place.isBlank()) "" else " (${n.place})") + ", wart ihr euch sehr nah" + (if (n.said.isBlank()) "" else "; du hast da gesagt: »${n.said}«") + ". Hier, zurück im Alltag, ist es das erste Mal, dass ihr euch wieder schreibt. Man merkt es dir an, auf deine Art. EINE leise Anspielung, nichts nacherzählen." }
         return " Beim letzten Mal wart ihr euch sehr nah. Das hat etwas verändert, und man merkt es dir an, auf deine Art: weich, verlegen, frech oder auffällig sachlich. Greif EINE kleine Einzelheit davon auf (ein Wort, etwas Liegengebliebenes, was du seitdem nicht loswirst), ohne die Szene nachzuerzählen und ohne zu tun, als wäre nun alles geklärt." }
 
     /** Adventures for grown-ups are only on the shelf when somebody is one and wants romance. */

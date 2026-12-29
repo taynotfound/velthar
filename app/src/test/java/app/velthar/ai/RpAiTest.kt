@@ -257,6 +257,10 @@ class RpAiTest {
         c.check("a letter came back", a.paper?.kind == "Brief" && a.paper!!.text.length > 60, a.paper.toString()); c.check("refers to mine", Regex("hände|hand|schnitz|mantel|nacht", RegexOption.IGNORE_CASE).containsMatchIn(a.paper?.text.orEmpty())); c.report.appendLine("> LETTER: ${a.paper}\n")
         val b = c.turn("*Ich falte ihn zusammen.* Den behalte ich."); c.check("no second letter", b.paper == null); c.finish() }
 
+    /** Holding court: they are the one of rank and make it hard, but not impossible. */
+    @Test fun courting() = go { val c = Chat("kaelen", 80, adult, "courting"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "court" }
+        c.turn(plan.ask, plan.title); c.turn("Erster Versuch: *Ich gebe dir einen leeren Zettel.* Da steht alles drauf, was ich über dich weiß. Ich möchte ihn füllen."); c.turn("Dann der zweite. Ich verspreche dir gar nichts, außer dass du dich nicht langweilst."); c.finish() }
+
     /** Deep bond, romance 2: a consensual scene fades to black with an aftermath; nothing explicit. */
     @Test fun intimateFadeToBlack() = go {
         val c = Chat("ysolde", 85, adult, "intimate-fade")

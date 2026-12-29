@@ -919,6 +919,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val trystWas = mutableMapOf<String, Plan?>()   // before the last answer: told again, they still know what evening it is
     /** What they said last, if it was today: "tonight" from yesterday is over. */
     private fun offerOf(before: List<ChatMessage>) = before.lastOrNull { it.role == "assistant" }?.takeIf { java.time.Instant.ofEpochMilli(it.time).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() == today() }?.text.orEmpty()
+    fun prepare(charId: String, t: Plan) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId && it.tryst != null) it.copy(tryst = t) else it }) }
     fun callOff(charId: String) { trystWas.remove(charId); updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(tryst = null) else it }) } }
     val steering = androidx.compose.runtime.mutableStateMapOf<String, String>()
     private val steered = mutableMapOf<String, String>()   // what the last answer went by: another reply keeps to it

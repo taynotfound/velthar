@@ -122,7 +122,7 @@ data class Character(
 
 /** Something in the player's real life with a [day] (epoch day) to it, in their own words. */
 @Serializable
-data class Plan(val day: Long, val what: String = "", val at: Long = 0, val wished: Boolean = false, val asked: Boolean = false, val tries: Int = 0)   // tries: how often it was to come up and did not
+data class Plan(val day: Long, val what: String = "", val at: Long = 0, val wished: Boolean = false, val asked: Boolean = false, val tries: Int = 0, val bring: List<String> = emptyList())   // tries: how often it was to come up and did not
 
 /** The act that begins, and what the narrator calls this part. */
 @Serializable

@@ -255,8 +255,8 @@ class RpAiTest {
 
     /** An evening agreed on, at the harmless level: it does not begin at noon, it shows in between, and in the evening they are ready. */
     @Test fun forward() = go { val c = Chat("ysolde", 80, adult, "forward"); c.profile = c.profile.copy(grownUp = 1); c.hour = 12
-        c.turn("Heute Abend bei dir?"); c.check("agreed", c.tryst != null); c.turn("Gut. Sag mal, wie übersetzt man diese Rune hier, die mit dem Haken?"); c.hour = 15; c.turn("Ich gehe jetzt Brot kaufen. Brauchst du etwas vom Markt?")
-        c.hour = 20; c.turn("*Ich klopfe an deine Tür.*"); c.check("over with the first answer", c.tryst == null); c.finish() }
+        c.turn("Heute Abend bei dir?"); c.check("agreed", c.tryst != null); c.turn("Gut. Sag mal, wie übersetzt man diese Rune hier, die mit dem Haken?"); c.hour = 15; c.turn("Ich gehe jetzt Brot kaufen. Brauchst du etwas vom Markt?"); c.tryst = c.tryst?.copy(bring = listOf("Kerzen", "ein Buch, das sie seit Jahren sucht"))
+        c.hour = 20; c.turn("*Ich klopfe an deine Tür.*"); c.check("still knows what was brought", c.tryst?.tries == 1); val e = c.turn("*Ich ziehe es unter dem Mantel hervor.* Für dich."); c.check("knows what it is", Regex("kerze|buch|seite|einband|docht", RegexOption.IGNORE_CASE).containsMatchIn(e.text), e.text.take(200)); c.finish() }
 
     /** They ask, you say yes. */
     @Test fun invited() = go { val c = Chat("mirelle", 80, adult, "invited"); c.profile = c.profile.copy(grownUp = 1); c.hour = 12; c.history += ChatMessage("user", "Ich muss los."); c.history += ChatMessage("assistant", "*wirft dir deinen Mantel zu* Morgen Abend. Komm zu mir. Ich koche nicht, falls du das hoffst.")

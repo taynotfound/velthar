@@ -81,10 +81,17 @@ internal fun PlayBar(running: Dates.Plan?, over: Dates.Plan?, likes: Map<String,
     } else if (running != null) TextButton(onOver, Modifier.padding(horizontal = Gap.s)) { Text(tr("🎭 Maske ab: Spiel beenden und reden", "🎭 Masks off: end the game and talk")) }
 }
 
-/** The evening the two of you agreed on. */
+/** The evening the two of you agreed on. Until then you can get something ready; they don't know. */
 @Composable
-internal fun TrystBar(line: String, onOff: () -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-    Text("🌙 $line", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface); TextButton(onOff) { Text(tr("Absagen", "Call off")) } }
+internal fun TrystBar(line: String, t: app.velthar.data.Plan, preps: List<Pair<String, String>>, name: String, open: Boolean = false, onPrep: ((app.velthar.data.Plan) -> Unit)?, onOff: () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = Gap.m)) {
+    var on by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(open) }; var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; var no by remember { mutableStateOf(false) }; val cs = MaterialTheme.colorScheme; val names = preps.toMap()
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("🌙 $line", style = MaterialTheme.typography.labelLarge, color = cs.onSurface)
+        Row { if (onPrep != null) TextButton({ on = !on }) { Text(if (on) tr("Fertig", "Done") else if (t.bring.isEmpty()) tr("Vorbereiten", "Get ready") else tr("Vorbereitet: ${t.bring.size}", "Ready: ${t.bring.size}")) }; TextButton(onOff) { Text(tr("Absagen", "Call off")) } } }
+    if (on && onPrep != null) Column {
+        Text(tr("Bis zu ${app.velthar.game.Tryst.MOST} Dinge. $name weiß nichts davon, bis es so weit ist.", "Up to ${app.velthar.game.Tryst.MOST} things. $name won't know until it's time."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        FlowRow(Modifier.heightIn(max = 210.dp).verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { (t.bring.filter { it !in names } + preps.map { it.first }).forEach { k -> FilterChip(k in t.bring, { onPrep(app.velthar.game.Tryst.tapped(t, k)) }, label = { Text(names[k] ?: k) }, shape = MaterialTheme.shapes.medium, colors = FilterChipDefaults.filterChipColors(containerColor = cs.surfaceContainer, labelColor = cs.onSurface)) } }
+        OutlinedTextField(text, { text = it.take(80); no = false }, Modifier.fillMaxWidth(), label = { Text(tr("Etwas Eigenes", "Something of your own")) }, singleLine = true, shape = MaterialTheme.shapes.large, isError = no, supportingText = if (no) ({ Text(tr("Das geht nicht: Hier sind alle erwachsen.", "That won't do: everybody here is an adult.")) }) else null,
+            trailingIcon = { TextButton({ app.velthar.game.Tryst.own(t, text)?.let { onPrep(it); text = "" } ?: run { no = true } }, enabled = text.trim().length >= 2) { Text(tr("Dazu", "Add")) } }) } }
 
 /** Fills in closeness and limits from the sliders. What somebody wrote themselves is never written over: then there is no button. */
 @Composable

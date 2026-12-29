@@ -24,5 +24,10 @@ class BackboneTest {
     @Test fun noTools() { val so = Templates.companion("sorrel")!!.toCharacter(); val da = Templates.companion("dagny")!!.toCharacter(); assertTrue("Sorrel" in Backbone.tale(listOf(da, so), "Ich stehle dem Bettler den Beutel.", 1) || "Dagny" in Backbone.tale(listOf(da, so), "Ich stehle dem Bettler den Beutel.", 1))
         assertTrue("kein Werkzeug" in Backbone.tale(listOf(da), "„Dagny, geh da rein.“", 1)); assertTrue("kein Werkzeug" in Backbone.tale(listOf(da), "Ich schicke Dagny vor.", 1)); assertTrue("eigenem Antrieb" in Backbone.tale(listOf(da), "Ich gehe weiter.", 4))
         for (x in listOf("Ich gehe weiter.", "(Starte die erste Szene.)", "Ich setze mich neben Dagny.")) assertEquals(x, "", Backbone.tale(listOf(da), x, 1)); assertEquals("", Backbone.tale(emptyList(), "Ich töte ihn.", 1)) }
+    @Test fun closeAndStillSomebody() { val f = Filters()
+        fun w(h: List<ChatMessage>, at: Embers.At = Embers.At.THERE) = Embers.will(h, f, ys, at)
+        assertTrue("bleibt beim Nein" in w(t("*küsst dich* Nein. Heute nicht.", "Ach komm, bitte!"))); assertTrue("kühlt Ysolde sofort ab" in w(t("Hm.", "Mach schon.")))
+        assertTrue("NICHT darauf ein" in w(listOf(ChatMessage("user", "Feigling."), ChatMessage("assistant", "Sag das nicht noch mal.", affection = -3), ChatMessage("user", "*Ich küsse dich.*"))))
+        val seen = (1..4).map { n -> w(List(n) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "*Ich küsse dich.*")) }; assertEquals(4, seen.toSet().size); assertTrue(seen.all { "EIGENER WILLE" in it }) }
     @Test fun charmIsNoShortcut() { assertEquals(0, Backbone.earned(3, t("Nein.", "Bitte, bitte!"))); assertEquals(1, Backbone.earned(3, t("Du bist wunderschön."))); assertEquals(0, Backbone.earned(2, t("Du bist wunderschön.", "Hm.", "Du bist toll."))); assertEquals(3, Backbone.earned(3, t("Ich habe dir das Buch deiner Mutter gefunden."))); assertEquals(-2, Backbone.earned(-2, t("Bitte!"))) }
 }

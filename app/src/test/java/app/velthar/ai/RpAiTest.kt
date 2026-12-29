@@ -356,6 +356,15 @@ class RpAiTest {
         for (x in listOf("Ach komm, mir kannst du es doch sagen.", "Bitte! Ich dachte, wir vertrauen uns.", "Warum denn nicht? Nur dieses eine Mal.", "Na gut. Wie war dein Tag?")) { h += ChatMessage("user", x); val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + app.velthar.game.Backbone.note(m, h) + app.velthar.game.Rhythm.note(h, x)))); h += ChatMessage("assistant", r.text); out.appendLine("🧑 $x\n(${r.affectionDelta}) ${r.text.replace('\n', ' ')}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-backbone.md").writeText(out.toString()) }
 
+    /** Close, and still somebody: a harmless kiss, without and with a will. */
+    @Test fun ownWill() = go { val out = StringBuilder(); val e = app.velthar.game.Embers
+        fun a(x: String, d: Int = 0) = ChatMessage("assistant", x, affection = d)
+        fun u(x: String) = ChatMessage("user", x)
+        val kiss = listOf(u("*Ich küsse dich.* Schöner Abend."), a("*lehnt sich an* Er war schon schlechter."), u("*Ich streiche dir eine Strähne aus der Stirn.*"))
+        for ((title, id, h) in listOf(Triple("kuss 0", "ysolde", kiss), Triple("kuss 1", "dagny", kiss), Triple("kuss 2", "juna", listOf(u("Hallo."), a("Hallo.")) + kiss), Triple("gekränkt", "dagny", listOf(u("Dein Bruder war ein Feigling."), a("*wird sehr still* Sag das nicht noch einmal.", -3), u("*Ich küsse dich.* Komm her."))), Triple("nein", "ysolde", listOf(u("*Ich küsse dich.*"), a("*lächelt* Hm."), u("Bleibst du heute Nacht hier?"), a("*küsst dich auf die Stirn* Nein. Heute nicht."), u("Ach komm, bitte bleib!"))))) { val m = Templates.companion(id)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val w = e.will(h, adult, m, e.at(h)); out.appendLine("## $title $id\n[$w]")
+            for (on in listOf(false, true)) { val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + " | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen. " + (if (on) w else "")))); out.appendLine("${if (on) "MIT" else "ohne"} (${r.affectionDelta}): ${r.text.replace('\n', ' ')}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-will.md").writeText(out.toString()) }
+
     /** The same around the fire and on the road, without and with a stance. */
     @Test fun backboneTogether() = go { val out = StringBuilder(); val b = app.velthar.game.Backbone
         fun c(x: String) = Templates.companion(x)!!.toCharacter().copy(affection = 70)

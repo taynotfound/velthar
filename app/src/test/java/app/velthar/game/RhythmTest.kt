@@ -7,6 +7,8 @@ import org.junit.Test
 class RhythmTest {
     private fun talk(vararg t: String) = t.map { ChatMessage("assistant", it) }
     private val same = "*hebt eine Braue und legt die Feder weg* " + "Wort ".repeat(70) + "*tippt mit der Feder auf den Tisch*"
+    @Test fun theSwapIsSaidAgain() { val d = Dates.PLAYS.first { it.id == "mirror" }; val h = listOf(ChatMessage("user", d.ask, quote = d.title), ChatMessage("assistant", "Na gut."), ChatMessage("user", "Was machst du heute, Tay?"))
+        assertTrue("ALS Juna" in Dates.staged(h, Dates.note(h, "Juna"), "Juna").last().text); val o = Dates.PLAYS.first { it.id == "wall" }; val w = listOf(ChatMessage("user", o.ask, quote = o.title)); assertEquals(w, Dates.staged(w, Dates.note(w, "Juna"), "Juna")) }
     @Test fun gesturesKeepTheirForm() { fun u(t: String) = ChatMessage("user", t)
         val h = listOf(u("*Ich setze mich.* Guten Abend."))
         val t = Rhythm.staged(h, null, "Juna").last().text; assertTrue(t, t.startsWith(h[0].text) && "dritten Person" in t && "Was Juna tut" in t)

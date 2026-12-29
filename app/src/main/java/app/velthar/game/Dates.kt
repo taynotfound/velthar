@@ -186,9 +186,13 @@ object Dates {
     private val MORE = Regex("(?<!\\p{L})(?:mach weiter|spiel(?:en wir)? weiter|weiterspielen|noch nicht|nicht aufhören|hör nicht auf|don't stop|not yet|keep going|keep playing|go on)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** What the evening needs right now. [history] with the player's newest message last. */
     /** An ending is best told as something that has come, not asked for: said by the narrator after the player's last words, never in the chat itself. In the middle of a love scene the scene comes first. */
+    private val MIRROR by lazy { "ROLLENSPIEL „${PLAYS.first { it.id == "mirror" }.title}“" }
     fun staged(sent: List<ChatMessage>, note: String?, name: String): List<ChatMessage> { val at = sent.lastIndex; if (at < 0 || sent[at].role != "user" || STAY.containsMatchIn(sent[at].text) || MORE.containsMatchIn(sent[at].text) || Embers.at(sent) == Embers.At.THERE) return sent
         val told = when { "DAS SCHLUSSBILD" in note.orEmpty() -> "Damit ist das Spiel entschieden. Es gibt keine nächste Runde und keinen Zug mehr; $name lässt sinken, was $name in der Hand hat, und fällt aus der Rolle."
-            "GEHT ZU ENDE" in note.orEmpty() -> "Die Lichter gehen aus, der Abend ist vorbei. Ihr steht zum Abschied voreinander, jeder schon halb auf dem Heimweg."; else -> return sent }
+            "GEHT ZU ENDE" in note.orEmpty() -> "Die Lichter gehen aus, der Abend ist vorbei. Ihr steht zum Abschied voreinander, jeder schon halb auf dem Heimweg."
+            // Who is who gets lost after one answer unless it is said again every time.
+            MIRROR in note.orEmpty() -> return sent.dropLast(1) + sent[at].copy(text = sent[at].text + "\n\n(Regie: Der Tausch gilt weiter. Das eben sagte der Spieler ALS $name. Fällt darin der Name des Spielers, ist $name damit gemeint. $name antwortet ALS der Spieler, mit dessen Worten und Marotten, und redet den Spieler dabei mit »$name« an, als stünde dort das eigene Ebenbild. Höchstens ein kurzer Satz fällt aus der Rolle.)")
+            else -> return sent }
         return sent.dropLast(1) + sent[at].copy(text = sent[at].text + "\n\n*$told*") }
     private val STAY = Regex("(?<!\\p{L})(?:bleib(?:en|st)?|noch nicht (?:gehen|heim)|nicht gehen|stay|don't go)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private const val WORN = " Was der Spieler anhat, einsteckt oder hier kauft (Mantel, Münzen, Tüte), hat er wirklich dabei; nie bestreiten."

@@ -22,6 +22,19 @@ object Unguessed {
         // "Tay mag Lena und ihren Hund, sein Fell": by then it is somebody else's.
         return if (',' in x.take(m.range.first)) x else x.replaceRange(m.range, his) }
 
+    private const val WHO = "(?:mein (?:Lieber|Bester|Guter|Herr|Junge|Hübscher|Schöner|Süßer|Freund)|junger (?:Mann|Herr)|guter Mann|alter Junge|Bursche|Kerl|Kumpel|Meister|meine Dame|junge (?:Frau|Dame)|gnädige Frau|Fräulein|(?:my )?good (?:man|sir)|my (?:boy|lad|lady)|young (?:man|lady)|lad|laddie|lass|sir|madam)"
+    private val CALLED = Regex(", $WHO(?=\\s*[.!?,…»“”\"*—–])", RegexOption.IGNORE_CASE)
+    private val FIRST = Regex("(^|[»„“”\".!?…*]\\s*)$WHO, (\\p{L})", RegexOption.IGNORE_CASE)
+    private val LIKE_YOU = Regex("(?<!\\p{L})([Ee])in(en|em)? (?:\\p{Ll}+ )?(?:Mann|Kerl|Bursche|Frau) wie (?=(?:du|dich|dir|Sie|Ihnen)(?!\\p{L}))"); private val LIKE_YOU_EN = Regex("(?<!\\p{L})([Aa]) (?:man|guy|woman|lady) like you(?!\\p{L})")
+    private val YOU_ARE = Regex("((?<!\\p{L})(?:[Dd]u|[Ss]ie) [^.!?…„“”\"*]{0,50}?(?<!\\p{L}))(?:ein|der) (?:Mann|Kerl|Bursche), der(?!\\p{L})"); private val YOU_ARE_EN = Regex("((?<!\\p{L})[Yy]ou(?:'re)? [^.!?…„“”\"*]{0,50}?(?<!\\p{L}))(?:a|the) (?:man|guy) who(?!\\p{L})")
+    private val ONLY = Regex("((?<!\\p{L})(?:[Dd]u|[Ss]ie) (?:bist|sind) (?:\\p{Ll}+ )?)der Einzige, der(?!\\p{L})")
+    /** What is said to a player who never told: "mein Lieber" goes, "ein Mann wie du" is "jemand wie du". What the player called themselves ([own] words) stays. Only where just the two of them talk. */
+    fun spoken(t: String, gender: String, own: List<String> = emptyList()): String { if (gender == "m" || gender == "w") return t
+        fun mine(m: MatchResult) = m.value.trim(' ', ',', '„', '“', '"', '*', '.', '!', '?').substringBefore(',').let { w -> own.any { it.contains(w, true) } }
+        return t.replace(CALLED) { m -> if (mine(m)) m.value else "" }.replace(FIRST) { m -> if (mine(m)) m.value else m.groupValues[1] + m.groupValues[2].uppercase() }
+            .replace(LIKE_YOU) { m -> (if (m.groupValues[1] == "E") "J" else "j") + "emand" + m.groupValues[2] + " wie " }.replace(LIKE_YOU_EN) { m -> (if (m.groupValues[1] == "A") "S" else "s") + "omeone like you" }
+            .replace(YOU_ARE) { m -> m.groupValues[1] + "jemand, der" }.replace(ONLY) { m -> m.groupValues[1] + "der einzige Mensch, der" }.replace(YOU_ARE_EN) { m -> m.groupValues[1] + "someone who" } }
+
     /** [others]: everybody else who could be a "he" here (pets, companions, people of the town). */
     fun thoughts(t: String?, name: String?, gender: String, others: Collection<String> = emptyList()): String? {
         if (t == null || name.isNullOrBlank() || gender == "m" || gender == "w") return t

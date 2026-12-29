@@ -83,6 +83,7 @@ data class Figure(
     val does: String? = null,              // what they do meanwhile, in the words of the page; their body and face follow it
     val body: String? = null,              // whose body this is when the id is another here (the same person in the street and in a story)
     val badge: String? = null,             // a small sign over the head (a gift)
+    val bleeds: app.velthar.game.Wounds.Wound? = null,  // seen on them in 3D
     val beast: String? = null,             // an animal of a story, in the words of its register
 ) { enum class Kind { ME, FRIEND, PLAYER, COMPANION, FOLK } }
 /** The [Figure.place] of whoever walks beside you instead of standing somewhere. */

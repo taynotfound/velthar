@@ -103,7 +103,7 @@ private fun Shelf(title: String, content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: (String) -> Unit = {}, back: () -> Unit) {
+fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: (String) -> Unit = {}, share: (String) -> Unit = {}, back: () -> Unit) {
     val s = vm.story(id) ?: run { back(); return }
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
@@ -222,6 +222,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 if (app.velthar.game.Endings.may(s)) DropdownMenuItem({ Text(if (app.velthar.game.Dreams.isDream(s)) tr("Aufwachen", "Wake up") else tr("Zum Ende bringen", "Bring it to an end")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = { menu = false; vm.endStory(id) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 if (app.velthar.game.StoryBook.may(s)) DropdownMenuItem({ Text(tr("Als Buch (PDF)", "As a book (PDF)")) }, { menu = false; vm.makeBook(id, book) }, enabled = !vm.binding, leadingIcon = { Icon(Icons.Default.ImportContacts, null) })
+                if (app.velthar.game.Hub.may(s) || s.shared != null) DropdownMenuItem({ Column { Text(tr("Teilen & freigeben", "Share & release")); Text(if (s.shared == null) tr("Für andere Spieler oder das Velthar-Team", "For other players or the Velthar team") else tr("Ist freigegeben, hier änderbar", "Is released, change it here"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; share(id) }, leadingIcon = { Icon(Icons.Default.Public, null) })
                 DropdownMenuItem({ Text(tr("Spielstand exportieren", "Export save")) }, {
                     menu = false; clipboard.setText(AnnotatedString(vm.exportStory(s))); vm.error = tr("Spielstand in die Zwischenablage kopiert.", "Save copied to clipboard.")
                 }, leadingIcon = { Icon(Icons.Default.Share, null) })
@@ -257,7 +258,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     eared?.let { a -> val set = heardSet(s, a); if (set == null) eared = null else if (a.eyes) EyesFilm(vm, s, a, set) { eared = null } else HeardFilm(vm, s, a, set) { eared = null } }
     if (whole) FilmOfAll(vm, s, faces) { whole = false }
     if (within && ground != null && film == null && !whole && eared == null) { val page = visible.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val busy = vm.isWaiting("story:$id")
-        StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.myName, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() }, listen = if (!busy && app.velthar.game.Eavesdrop.may(s, vm.profile)) ({ aside = EARS }) else null,
+        StepIn(vm, s, ground, remember(s.state, vm.profile, page, faces) { sceneFigures(s.state, vm.playerCharacter, vm.myName, s.companionIds.mapNotNull { vm.character(it) }, page, faces, most = 5).bleeding(page, s.state.health, vm.profile) }.asKnownIn(trip), page, busy, seed = site?.let { (trip!!.id + it).hashCode() }, leave = if (direct) back else null, hands = { hands.tell() }, listen = if (!busy && app.velthar.game.Eavesdrop.may(s, vm.profile)) ({ aside = EARS }) else null,
             onFigure = { f -> when { f.kind == Figure.Kind.ME -> {}
                 busy || !app.velthar.game.Asides.between(s) -> {}
                 f.kind == Figure.Kind.COMPANION -> aside = f.id

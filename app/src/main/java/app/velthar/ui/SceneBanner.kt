@@ -154,6 +154,9 @@ internal fun sceneFigures(state: GameState, me: Character?, myName: String, comp
     listOf(Figure("me", myName, "", Figure.Kind.ME, character = me)) + companions.filter { !it.dead }.take(4).map { Figure(it.id, shortName(it), "", Figure.Kind.COMPANION, character = it, pet = it.kindOf == Kind.PET) } +
         presentIn(told, state.npcs.keys, companions.map { it.name } + myName, most).map { val animal = app.velthar.ui.street.Animals.inStory(it, state.npcs[it].orEmpty()); Figure("npc:$it", it.callName(), "", Figure.Kind.FOLK, pet = animal != null, beast = animal?.let { _ -> it + " " + state.npcs[it].orEmpty() }, face = faces[it] ?: animal?.sign.orEmpty(), about = tr("ist gerade in der Szene", "is in the scene right now")) }
 
+/** Whoever bleeds on this [page], as far as the player wants to see it (game/Wounds.kt). */
+internal fun List<Figure>.bleeding(page: String, health: String, p: app.velthar.data.Profile): List<Figure> = if (!p.filters.blood) this else map { f -> if (f.pet) f else f.copy(bleeds = app.velthar.game.Wounds.of(page, if (f.kind == Figure.Kind.ME) null else f.character?.name?.callName() ?: f.id.removePrefix("npc:"), if (f.kind == Figure.Kind.ME) health else "", p)) }
+
 @Composable
 fun SceneBanner(state: GameState, world: String, me: Character?, myName: String, companions: List<Character>, modifier: Modifier = Modifier, told: String = "", faces: Map<String, String> = emptyMap(), dream: Boolean = false, onEnter: (() -> Unit)? = null, onFigure: ((Figure) -> Unit)? = null) {
     val room = remember(state.location) { roomFor(state.location, world) } ?: return

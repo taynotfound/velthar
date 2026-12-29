@@ -10,7 +10,7 @@ object Regard {
     private const val MARK = " · ♥ "
     fun of(p: Profile, handle: String) = p.regard[handle.lowercase()] ?: 0
     fun set(p: Profile, handle: String, v: Int): Profile = p.copy(regard = if (v == 0) p.regard - handle.lowercase() else p.regard + (handle.lowercase() to v.coerceIn(-100, 100)))
-    fun face(v: Int) = when { v <= -70 -> "🔥"; v <= -35 -> "😠"; v < -5 -> "😒"; v <= 5 -> "😐"; v < 35 -> "🙂"; v < 70 -> "😊"; else -> "🫶" }
+    fun face(v: Int) = when { v <= -70 -> "🔥"; v <= -35 -> "😠"; v < -5 -> "😒"; v <= 5 -> "😐"; v < 35 -> "🙂"; v < 70 -> "😊"; else -> "💛" }
     fun word(v: Int) = when { v <= -70 -> tr("Erzfeind", "Arch enemy"); v <= -35 -> tr("Kann ich nicht leiden", "Can't stand them"); v < -5 -> tr("Eher nicht", "Not really"); v <= 5 -> tr("Neutral", "Neutral"); v < 35 -> tr("Ganz nett", "Quite nice"); v < 70 -> tr("Mag ich gern", "Like them a lot"); else -> tr("Durch dick und dünn", "Through thick and thin") }
 
     /** What goes along behind the hero's line when it is shown: "… · ♥ tay+60 david-30". Only for those who play along. */

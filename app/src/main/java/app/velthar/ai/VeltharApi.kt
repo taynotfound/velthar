@@ -140,6 +140,22 @@ object VeltharApi {
         o.getValue("id").jsonPrimitive.content to (o["status"]?.jsonPrimitive?.contentOrNull ?: "pending")
     }
 
+    // ---- the story hub (server/stories.js)
+    @Serializable data class Made(val kind: String = "", val url: String = "")
+    @Serializable
+    data class Tale(val id: String, val title: String = "", val genre: String = "", val hook: String = "", val summary: String = "", val tags: List<String> = emptyList(), val author: String = "", val likes: Int = 0, val plays: Int = 0,
+        val nsfw: Boolean = false, val made: List<Made> = emptyList(), val prompts: Map<String, String> = emptyMap(), val mine: Boolean = false, val liked: Boolean = false, val listed: Boolean = false, val release: Boolean = false)
+    @Serializable data class Tales(val total: Int = 0, val page: Int = 0, val items: List<Tale> = emptyList())
+    suspend fun tales(sort: String, query: String, page: Int, mature: Boolean): Tales = withContext(Dispatchers.IO) { json.decodeFromString(Tales.serializer(), request("GET", "$V1/stories?sort=$sort&q=${enc(query)}&page=$page&mature=${if (mature) 1 else 0}").decodeToString()) }
+    suspend fun tale(id: String): Tale = withContext(Dispatchers.IO) { json.decodeFromString(Tale.serializer(), request("GET", "$V1/stories/${enc(id)}").decodeToString()) }
+    /** like, play, report, consent. */
+    suspend fun taleDo(id: String, what: String, body: JsonObject = JsonObject(emptyMap())): JsonObject = withContext(Dispatchers.IO) { json.parseToJsonElement(request("POST", "$V1/stories/${enc(id)}/$what", body.toString()).decodeToString()).jsonObject }
+    suspend fun taleGone(id: String) = withContext(Dispatchers.IO) { request("DELETE", "$V1/stories/${enc(id)}") }
+    /** Only what stands on the form goes out: title, opening, summary, genre. Never the pages you played. */
+    suspend fun publishTale(title: String, genre: String, hook: String, summary: String, tags: List<String>, author: String, mature: Boolean, listed: Boolean, release: Boolean): Pair<String, String> = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("title", title); put("genre", genre); put("hook", hook); put("summary", summary); put("author", author); put("mature", mature); put("listed", listed); put("release", release); put("lang", if (app.velthar.data.Lang.en) "en" else "de"); putJsonArray("tags") { tags.forEach { add(it) } } }
+        val o = json.parseToJsonElement(request("POST", "$V1/stories", body.toString(), 60_000).decodeToString()).jsonObject; o.getValue("id").jsonPrimitive.content to (o["status"]?.jsonPrimitive?.contentOrNull ?: "pending") }
+
     fun jpegBase64(bmp: Bitmap, max: Int): String {
         val s = if (bmp.width > max) Bitmap.createScaledBitmap(bmp, max, bmp.height * max / bmp.width, true) else bmp
         val out = ByteArrayOutputStream()

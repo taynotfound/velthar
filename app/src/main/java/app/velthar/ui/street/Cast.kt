@@ -9,9 +9,9 @@ import androidx.compose.ui.graphics.lerp
  */
 internal object Cast {
     /** The meshes of one person: numbers of [Figures] parts, then [WORN]. */
-    private val EARS = Figures.COUNT; val MOUTH = EARS + Extra.entries.size; val BODICE = MOUTH + 1; val SKIRT = MOUTH + 2; val ANIMAL = MOUTH + 3; val MARK = ANIMAL + Animals.Kind.entries.size; val COUNT = MARK + Marks.COUNT
+    private val EARS = Figures.COUNT; val MOUTH = EARS + Extra.entries.size; val BODICE = MOUTH + 1; val SKIRT = MOUTH + 2; val ANIMAL = MOUTH + 3; val MARK = ANIMAL + Animals.Kind.entries.size; val BLOOD = MARK + Marks.COUNT; val COUNT = BLOOD + Blood.COUNT
     private val cache = HashMap<String, IntArray>()
-    fun mesh(i: Int): FloatArray = if (i >= MARK) Marks.mesh(i - MARK) else if (i >= ANIMAL) Animals.mesh(Animals.Kind.entries[i - ANIMAL]) else if (i == MOUTH) Figures.mouth else if (i == BODICE) Figures.mesh(Figures.part("mage:body")) else if (i == SKIRT) Gown.mesh else if (i >= EARS) worn(Extra.entries[i - EARS]) else Figures.mesh(i)
+    fun mesh(i: Int): FloatArray = if (i >= BLOOD) Blood.mesh(i - BLOOD) else if (i >= MARK) Marks.mesh(i - MARK) else if (i >= ANIMAL) Animals.mesh(Animals.Kind.entries[i - ANIMAL]) else if (i == MOUTH) Figures.mouth else if (i == BODICE) Figures.mesh(Figures.part("mage:body")) else if (i == SKIRT) Gown.mesh else if (i >= EARS) worn(Extra.entries[i - EARS]) else Figures.mesh(i)
     /** Null for a mesh whose corners are already in order. */
     fun index(i: Int): ShortArray? = if (i < Figures.COUNT) Figures.index(i) else if (i == BODICE) Gown.bodice else if (i in ANIMAL until MARK) Animals.index(Animals.Kind.entries[i - ANIMAL]) else null
 

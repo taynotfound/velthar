@@ -94,7 +94,7 @@ const mock = http.createServer((req, res) => {
       return res.end(JSON.stringify({ error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.' } }));
     }
     const sys = body.messages[0]?.content || '';
-    const content = sys.includes('You review user-made characters') ? moderation
+    const content = sys.includes('You review user-made characters') || sys.includes('You review a user-made adventure') ? moderation
       : sys.includes('You review a reported chat message') ? (/idiot|slurname/.test(last.split('line by').at(-1)) ? '{"ok":false,"reason":"harassment"}' : /unsure/.test(last) ? 'hmm' : '{"ok":true}')
       : 'Hallo aus dem Mock.';
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -450,6 +450,33 @@ test('reports hide, admin restores, owner deletes', async () => {
   assert.equal((await call('GET', '/v1/characters')).json.total, 1);
   assert.equal((await call('DELETE', '/v1/characters/' + id, null, DEV2)).status, 403);
   assert.equal((await call('DELETE', '/v1/characters/' + id)).status, 200);
+});
+
+test('story hub: two consents, five prompts, the staff side, and taking it back', async () => {
+  let n = 0; const hub = (m, p, body, h = DEV) => call(m, p, body, { ...h, 'X-Forwarded-For': '10.7.7.' + (n++ % 9) });
+  const admin = { ...DEV, Authorization: 'Bearer admintoken' }, S = '/v1/stories'; moderation = '{"ok":true}';
+  const tale = { title: 'Der Turm ohne Treppe', genre: 'Horror', hook: 'Nachts klopft es von innen an die Mauer des Turms.', summary: 'Wir fanden die Tür im Keller, verloren die Laterne und ließen das Klopfende am Ende frei. Es bedankte sich.', tags: ['Horror', 'Humor'], author: 'Mira' };
+  assert.equal((await hub('POST', S, tale)).status, 400, 'nothing leaves the phone without a choice');
+  assert.equal((await hub('POST', S, { ...tale, listed: true, summary: 'kurz' })).status, 400);
+  assert.equal((await hub('POST', S, { ...tale, listed: true, hook: 'Ein Kind klopft nachts an die Mauer des Turms.' })).status, 422);
+  const r = await hub('POST', S, { ...tale, release: true }); assert.equal(r.status, 201); assert.equal(r.json.status, 'live'); const id = r.json.id;
+  assert.equal((await hub('GET', S)).json.total, 0, 'released to the team only: not in the hub');
+  assert.equal((await hub('GET', `${S}/${id}`, null, DEV2)).status, 404); assert.equal((await hub('GET', `${S}/${id}`)).json.mine, true);
+  assert.equal((await hub('POST', `${S}/${id}/consent`, { listed: true }, DEV2)).status, 404);
+  assert.deepEqual((await hub('POST', `${S}/${id}/consent`, { listed: true })).json, { listed: true, release: true });
+  const seenBy = (await hub('GET', `${S}/${id}`, null, DEV2)).json; assert.equal(seenBy.mine, false); assert.equal(seenBy.owner, undefined);
+  assert.deepEqual(Object.keys(seenBy.prompts), ['song', 'film', 'comic', 'novel', 'story']); for (const p of Object.values(seenBy.prompts)) assert.ok(p.includes(tale.summary) && p.includes(tale.hook));
+  assert.equal((await hub('POST', `${S}/${id}/play`, {}, DEV2)).json.plays, 1); assert.equal((await hub('POST', `${S}/${id}/play`, {})).json.plays, 1, 'your own does not count');
+  assert.deepEqual((await hub('POST', `${S}/${id}/like`, {}, DEV2)).json, { likes: 1, liked: true });
+  assert.equal((await hub('GET', '/v1/admin/stories')).status, 403);
+  let row = (await hub('GET', '/v1/admin/stories', null, admin)).json.items.find(x => x.id === id); assert.ok(row.prompts.song); assert.equal(row.owner, undefined);
+  assert.equal((await hub('POST', `/v1/admin/stories/${id}`, { made: { kind: 'song', url: 'javascript:alert(1)' } }, admin)).status, 400);
+  assert.equal((await hub('POST', `/v1/admin/stories/${id}`, { made: { kind: 'song', url: 'https://example.org/lied' } }, admin)).json.stage, 'released');
+  assert.equal((await hub('GET', S, null, DEV2)).json.items[0].made[0].kind, 'song');
+  await hub('POST', `${S}/${id}/consent`, { release: false });
+  row = (await hub('GET', '/v1/admin/stories', null, admin)).json.items.find(x => x.id === id); assert.equal(row.prompts, null); assert.equal((await hub('POST', `/v1/admin/stories/${id}`, { stage: 'working' }, admin)).status, 409);
+  assert.equal((await hub('DELETE', `${S}/${id}`, null, DEV2)).status, 403); assert.equal((await hub('DELETE', `${S}/${id}`)).status, 200); assert.equal((await hub('GET', S)).json.total, 0);
+  moderation = '{"ok":false,"reason":"zu explizit"}'; assert.equal((await hub('POST', S, { ...tale, listed: true })).status, 422); moderation = '{"ok":true}';
 });
 
 test('app update: latest release and APK come through the server, token stays there', async () => {
@@ -970,4 +997,26 @@ test('the server paints pictures, nothing bare', async () => {
   assert.equal(r.status, 200); assert.equal(r.json.model, 'second');
   assert.ok(r.json.choices[0].message.images[0].image_url.url.startsWith('data:image/jpeg;base64,BwcH'));
   assert.equal((await ask('a naked knight')).status, 451);
+});
+
+test('market hall: ten days, one leader, one of each GIF, and nothing lost', async () => {
+  const { createMarket, next, DAYS } = require('../market'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'market-')); let t = 1e12, verdict = { ok: true };
+  const make = () => createMarket(dir, { clean: (s, n) => String(s ?? '').trim().slice(0, n), hardBlock: x => /verboten/.test(x) ? 'nein' : null, moderate: async () => verdict, allow: () => true, now: () => t });
+  let m = make(); const go = (method, p, me, body = {}) => m.route(method, p, new URL('http://x/?' + (body.q || '')), me, async () => body);
+  assert.equal((await go('POST', [], 'anna', { name: 'Laterne', start: 0 }))[0], 400); assert.equal((await go('POST', [], 'anna', { name: 'verboten', start: 5 }))[0], 422); assert.equal((await go('POST', [], 'anna', { name: 'Kauf www.x.de', start: 5 }))[0], 422);
+  verdict = { ok: false }; assert.equal((await go('POST', [], 'anna', { name: 'Laterne', start: 5 }))[0], 422); verdict = { ok: null };
+  const [st, lot] = await go('POST', [], 'anna', { name: 'Laterne', note: 'flackert', start: 20, seller: 'Anna' }); assert.equal(st, 201); assert.equal(lot.ends - t, DAYS * 86_400_000); assert.equal(lot.next, 20);
+  assert.equal((await go('POST', [lot.id, 'bid'], 'anna', { amount: 50 }))[0], 403); assert.equal((await go('POST', [lot.id, 'bid'], 'ben', { amount: 19 }))[0], 409);
+  assert.equal((await go('POST', [lot.id, 'bid'], 'ben', { amount: 40 }))[1].next, 42); assert.equal((await go('POST', [lot.id, 'bid'], 'cleo', { amount: 41 }))[0], 409);
+  assert.equal((await go('GET', ['mine'], 'ben'))[1].leading.length, 1); assert.equal((await go('POST', [lot.id, 'bid'], 'cleo', { amount: 42 }))[0], 200); assert.equal((await go('GET', ['mine'], 'ben'))[1].leading.length, 0, 'the coins are free again');
+  assert.equal((await go('DELETE', [lot.id], 'anna'))[0], 409, 'not with a bid on it');
+  t = lot.ends - 1000; const late = (await go('POST', [lot.id, 'bid'], 'ben', { amount: 60 }))[1]; assert.equal(late.ends, t + 300_000);
+  m = make(); t = late.ends; const won = (await go('GET', ['mine'], 'ben'))[1]; assert.equal(won.leading.length, 0); assert.deepEqual(won.mail.map(x => [x.what, x.name, x.coins]), [['won', 'Laterne', 60]]); assert.equal(won.mail[0].to, undefined);
+  const sold = (await go('GET', ['mine'], 'anna'))[1].mail; assert.deepEqual(sold.map(x => [x.what, x.coins]), [['sold', 60]]);
+  await go('POST', ['mail'], 'cleo', { ids: [sold[0].id] }); assert.equal((await go('GET', ['mine'], 'anna'))[1].mail.length, 1, 'only your own box'); await go('POST', ['mail'], 'anna', { ids: [sold[0].id] }); assert.equal((await go('GET', ['mine'], 'anna'))[1].mail.length, 0);
+  const g = (await go('POST', [], 'anna', { kind: 'gif', name: 'Eule Nr. 7', gif: '{"seed":123}', start: 5 }))[1]; assert.equal((await go('POST', [], 'ben', { kind: 'gif', name: 'Kopie', gif: '{"seed":123}', start: 5 }))[0], 409);
+  assert.equal((await go('DELETE', [g.id], 'ben'))[0], 403); assert.equal((await go('DELETE', [g.id], 'anna'))[0], 200); assert.equal((await go('GET', ['mine'], 'anna'))[1].mail[0].what, 'back');
+  const lone = (await go('POST', [], 'anna', { name: 'Stein', start: 5 }))[1]; for (const d of ['a', 'b', 'c']) await go('POST', [lone.id, 'report'], d); assert.equal((await go('GET', [], 'ben'))[1].total, 0); assert.equal(m.admin('GET', [], {}, () => {})[1].items[0].reports, 3);
+  m.admin('POST', [lone.id], { name: 'x' }, () => {}); assert.equal((await go('GET', [], 'ben'))[1].total, 1); t = lone.ends; assert.equal((await go('GET', ['mine'], 'anna'))[1].mail.length, 2); assert.equal(next({ bid: 0, start: 3 }), 3);
+  assert.equal((await call('GET', '/v1/market', null, { ...DEV, 'X-Forwarded-For': '10.7.8.1' })).json.total, 0); assert.equal((await call('GET', '/v1/admin/market', null, { ...DEV, 'X-Forwarded-For': '10.7.8.1' })).status, 403);
 });

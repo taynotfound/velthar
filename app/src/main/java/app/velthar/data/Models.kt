@@ -387,7 +387,12 @@ data class Story(
     val hunches: List<Hunch> = emptyList(),            // what the player thinks is behind it (game/Hunches.kt)
     val coup: Coup? = null,                            // this adventure is a big job (game/Coups.kt)
     val from: Branch? = null,                          // this is another path of an adventure
+    val shared: SharedTale? = null,                    // what of it lies in the story hub (game/Hub.kt)
 )
+
+/** A self-made adventure on the server: [listed] = others may play it, [release] = the Velthar team may make something out of it. */
+@Serializable
+data class SharedTale(val id: String = "", val listed: Boolean = false, val release: Boolean = false, val pending: Boolean = false)
 
 /** How a story stood when it was [at] messages long. */
 @Serializable
@@ -590,6 +595,7 @@ data class Filters(
     val violence: Int = 1,           // 0..3
     val blood: Boolean = false,
     val gore: Boolean = false,
+    val bloodLook: Int = 0,          // how bleeding looks in 3D: 0 = every time another, else game/Wounds.Look + 1
     val insults: Boolean = false,
     val freeText: Boolean = true,
     val crossover: Boolean = false,
@@ -605,6 +611,10 @@ data class Filters(
     val about: String = "",          // love scenes: how the player is made and what they call it, in their own words
 ) { companion object { const val SENSUAL = 3; const val EXPLICIT = 4 } }
 
+/** The invented cult ([id]) you belong to: your step 0..2, how many rites you did, and on which day the last one was. */
+@Serializable
+data class Membership(val id: Int = 0, val rank: Int = 0, val done: Int = 0, val day: Long = 0, val since: Long = 0)
+
 @Serializable
 data class Profile(
     val id: String = newId(),
@@ -612,6 +622,8 @@ data class Profile(
     val veiled: List<String> = emptyList(),   // summaries, facts and moments written down while explicit scenes were on: like ChatMessage.adult
     val jar: List<String> = emptyList(),      // wishes on slips of paper (game/Jar.kt)
     val plays: List<OwnPlay> = emptyList(),   // role plays of the player's own (game/Dates.kt)
+    val cults: Boolean = true,                 // some people have an odd fellowship for a hobby (game/Cults.kt)
+    val cult: Membership? = null,              // the one you joined
     val regard: Map<String, Int> = emptyMap(),           // other players by handle: how much the player likes them, -100..100 (game/Regard.kt)
     val regardNames: Map<String, String> = emptyMap(),   // what they are called
     val grownUp: Long = 0,           // game/Grown.kt: 0 = never asked, 1 = 18 or older, else minus the day they said how old they are (or no)

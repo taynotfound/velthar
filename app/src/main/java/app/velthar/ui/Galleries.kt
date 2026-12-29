@@ -290,6 +290,7 @@ fun StoriesScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?) {
             SectionHeader(tr("Neue Abenteuer", "New adventures"), tr("${shelf.size} Szenarien in ${worldNames.size} Welten", "${shelf.size} scenarios in ${worldNames.size} worlds"))
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip({ go(Screen.StoryHub) }, label = { Text(tr("📚 Von Spielern", "📚 By players")) }, shape = MaterialTheme.shapes.medium)
                 AssistChip({ go(Screen.Heist()) }, label = { Text(tr("🗝️ Der große Coup", "🗝️ The big job")) }, shape = MaterialTheme.shapes.medium)
                 AssistChip({ go(Screen.Tell()) }, label = { Text(tr("🖋️ Du erzählst", "🖋️ You tell")) }, shape = MaterialTheme.shapes.medium)
                 AssistChip({ preview = (shown.ifEmpty { shelf }).filter { t -> mine.none { it.title == t.title } }.ifEmpty { shelf }.random() }, label = { Text(tr("🎲 Überrasch mich", "🎲 Surprise me")) }, shape = MaterialTheme.shapes.medium)

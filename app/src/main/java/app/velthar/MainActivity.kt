@@ -56,6 +56,9 @@ sealed class Screen : java.io.Serializable {
     data class Tell(val with: List<String> = emptyList()) : Screen()   // you tell, they play (ui/TellScreen.kt)
     data class Mystery(val with: List<String> = emptyList()) : Screen()   // an evening of crime (ui/CaseScreen.kt)
     data class Court(val with: List<String> = emptyList()) : Screen()   // a trial (ui/TrialScreen.kt)
+    data object StoryHub : Screen()  // stories players made up (ui/StoryHub.kt)
+    data class ShareTale(val id: String) : Screen()
+    data object Cults : Screen()     // invented fellowships (ui/CultScreen.kt)
     data object Embassy : Screen()   // between two places (ui/EmbassyScreen.kt)
     data class Heist(val with: List<String> = emptyList()) : Screen()   // the big job (ui/CoupScreen.kt)
     data object AskAll : Screen()    // one question to everybody (ui/AskAllScreen.kt)
@@ -237,7 +240,7 @@ fun AppNav(vm: AppViewModel) {
                     is Screen.Chat -> ChatScreen(vm, s.id, back, go)
                     Screen.Stories -> if (cityUi) PushedRoot({ switchTab(Tab.START) }) { StoriesScreen(vm, go, null) } else StoriesScreen(vm, go, null)
                     Screen.NewStory -> NewStoryScreen(vm, back) { id -> back(); go(Screen.Play(id)) }
-                    is Screen.Play -> PlayScreen(vm, s.id, { go(Screen.Play(it)) }, { go(Screen.Chat(it)) }, back)
+                    is Screen.Play -> PlayScreen(vm, s.id, { go(Screen.Play(it)) }, { go(Screen.Chat(it)) }, { go(Screen.ShareTale(it)) }, back)
                     Screen.World -> PushedRoot(back) { WorldHubScreen(go) }
                     Screen.Villages -> VillagesScreen(vm, go, back)
                     is Screen.VillageDetail -> VillageDetailScreen(vm, s.id, back)
@@ -263,6 +266,9 @@ fun AppNav(vm: AppViewModel) {
                     is Screen.Tell -> TellScreen(vm, s.with, back, go)
                     is Screen.Mystery -> CaseScreen(vm, s.with, back)
                     is Screen.Court -> TrialScreen(vm, s.with, back)
+                    is Screen.StoryHub -> StoryHubScreen(vm, { id -> back(); go(Screen.Play(id)) }, back)
+                    is Screen.ShareTale -> ShareTaleScreen(vm, s.id, back)
+                    is Screen.Cults -> CultScreen(vm, { id -> back(); go(Screen.Play(id)) }, back)
                     is Screen.Embassy -> EmbassyScreen(vm, back)
                     is Screen.Heist -> CoupScreen(vm, s.with, back, go)
                     Screen.AskAll -> AskAllScreen(vm, back, go)

@@ -315,6 +315,8 @@ private fun SettingsPage(vm: AppViewModel, page: SetPage) {
             AgeAndRomance(vm, MaterialTheme.typography.labelMedium)
             LabeledSlider(tr("Gewalt", "Violence"), f.violence, 0, 3, tr("keine", "none") to tr("drastisch", "graphic")) { v -> filt { it.copy(violence = v) } }
             SwitchRow(tr("Blut", "Blood"), f.blood) { v -> filt { it.copy(blood = v) } }
+            if (f.blood) { Text(tr("So blutet es in 3D", "How it bleeds in 3D"), style = MaterialTheme.typography.labelMedium)
+                ChoiceGroup(listOf(0 to tr("Mal so, mal so", "Mixed")) + app.velthar.game.Wounds.Look.entries.map { it.ordinal + 1 to it.title }, f.bloodLook, { v -> filt { it.copy(bloodLook = v) } }) }
             SwitchRow(tr("Organe / Gore", "Organs / gore"), f.gore) { v -> filt { it.copy(gore = v) } }
             SwitchRow(tr("Beleidigungen", "Insults"), f.insults) { v -> filt { it.copy(insults = v) } }
             TriggerEditor(vm)

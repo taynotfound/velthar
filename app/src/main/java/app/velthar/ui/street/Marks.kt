@@ -80,7 +80,7 @@ internal object Marks {
 
     // ---- out of the bag
     private const val HIPS = 1f; private const val CHEST = 3f; private const val FORE_L = 5f
-    private class Made(val bone: Float) { val out = ArrayList<Float>()
+    internal class Made(val bone: Float) { val out = ArrayList<Float>()
         private fun put(p: FloatArray, n: FloatArray, c: FloatArray, mat: Float) { out += listOf(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], bone, 255f, mat) }
         /** A rod from [a] to [b], [r] thick at one end and [q] at the other; [flat] squeezes it into a blade across [side]. */
         fun rod(a: FloatArray, b: FloatArray, r: Float, q: Float, c: FloatArray, mat: Float, flat: Float = 1f, side: FloatArray = floatArrayOf(0f, 0f, 1f), n: Int = 8) { val d = unit(FloatArray(3) { b[it] - a[it] }); val u = unit(cross(d, side)); val v = cross(u, d)
@@ -91,7 +91,11 @@ internal object Marks {
             val back = FloatArray(3) { -n[it] }
             for (i in rim.indices) { val p = rim[i]; val q = rim[(i + 1) % rim.size]; put(off(mid, t + bulge), n, c, mat); put(off(p, t), unit(FloatArray(3) { n[it] + (p[it] - mid[it]) * bulge * 8 }), c, mat); put(off(q, t), unit(FloatArray(3) { n[it] + (q[it] - mid[it]) * bulge * 8 }), c, mat); put(off(mid, -t), back, c, mat); put(off(p, -t), back, c, mat); put(off(q, -t), back, c, mat)
                 val o = unit(FloatArray(3) { (p[it] + q[it]) / 2 - mid[it] }); for (g in listOf(off(p, t), off(q, t), off(q, -t), off(p, t), off(q, -t), off(p, -t))) put(g, o, c, mat) } } }
-    private fun unit(v: FloatArray): FloatArray { val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).coerceAtLeast(1e-6f); return FloatArray(3) { v[it] / l } }
+    /** A drawing on the skin of the face, for [Blood]. */
+    internal fun drawn(out: ArrayList<Float>, c: FloatArray, mat: Float, lift: Float, f: (Float, Float) -> Float) = cut("rogue:head", skin, out, c[0], c[1], c[2], mat, lift, front) { x, y, z -> if (z < 0.05f) 9f else f(x, y) }
+    /** How far the front of a [body] reaches at ([x], [y]). */
+    internal fun body(body: String, x: Float, y: Float): Float { val n = Figures.part("$body:body"); return hit(Figures.mesh(n), Figures.index(n), 2, x, y, false) }
+    internal fun unit(v: FloatArray): FloatArray { val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).coerceAtLeast(1e-6f); return FloatArray(3) { v[it] / l } }
     private fun cross(a: FloatArray, b: FloatArray) = floatArrayOf(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
     private fun p(x: Float, y: Float, z: Float) = floatArrayOf(x, y, z)
     private val STEEL = p(0.72f, 0.75f, 0.80f); private val BRASS = p(0.88f, 0.66f, 0.28f); private val HIDE = p(0.36f, 0.22f, 0.13f); private val WOOD = p(0.45f, 0.29f, 0.17f)

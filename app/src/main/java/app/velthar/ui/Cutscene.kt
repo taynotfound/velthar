@@ -92,7 +92,7 @@ internal fun Cutscene(vm: AppViewModel, s: Story, m: ChatMessage, room: Pair<Roo
     val then = m.place ?: Where(s.state.location, s.state.time, s.state.weather); val where = then.place.ifBlank { s.state.location }; val lines = remember(m) { RadioPlay.cast(app.velthar.game.Finds.aloud(m), vm.rolesOf(s)) }
     val mates = remember(s.companionIds) { s.companionIds.mapNotNull { vm.character(it) } }; val mine = vm.myName
     // Everybody the page names stands in the scene; a voice without a face gets one.
-    val figures = remember(m) { val all = sceneFigures(s.state, vm.playerCharacter, vm.myName, mates, m.text, faces, most = 5); val known = all.map { (it.character?.name ?: it.id.removePrefix("npc:")).lowercase() }.toSet()
+    val figures = remember(m) { val all = sceneFigures(s.state, vm.playerCharacter, vm.myName, mates, m.text, faces, most = 5).bleeding(m.text, "", vm.profile); val known = all.map { (it.character?.name ?: it.id.removePrefix("npc:")).lowercase() }.toSet()
         val more = lines.mapNotNull { it.role }.distinctBy { it.name }.filter { it.name.lowercase() !in known && !it.name.equals(mine, true) }.take(3).map { Figure("npc:${it.name}", it.name, "", Figure.Kind.FOLK) }
         val mate = all.firstOrNull { it.kind == Figure.Kind.COMPANION }?.id; (all + more).map { it.copy(place = if (it.id == mate) app.velthar.ui.WITH_ME else app.velthar.ui.NEAR, says = null, talks = null) } }
     val reel = remember(m) { val ids = figures.associate { (if (it.kind == Figure.Kind.ME) mine else it.character?.name ?: it.id.removePrefix("npc:")) to it.id }

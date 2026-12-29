@@ -689,6 +689,8 @@ function hardBlock(text) { return HARD.find(r => r.test(text)) ? 'Inhalt verstö
 const CHARACTER_RULES = 'You review user-made characters for an 18+ fantasy roleplay app. Reply with ONLY JSON {"ok":true} or {"ok":false,"reason":"short German reason"}. Reject if: any character is or seems under 18 or the setting is a school; it depicts a real, identifiable person (celebrity, politician, private person); it contains sexual content involving coercion; hate against real groups; instructions for real weapons/crime; spam/ads/links; personal data. Flirting, romance, dark fantasy, violence in fiction and morally grey characters are fine.';
 const CHAT_RULES = 'You review a reported chat message (or a new player name) between adult players of a fantasy roleplay app. Reply with ONLY JSON {"ok":true} or {"ok":false,"reason":"short English reason"}. Reject if it: harasses, threatens or bullies a real player; is hate against real groups; sexualises minors or anyone non-consenting; shares personal data (addresses, phone numbers, real names of others); is spam, scam or an ad/link; gives instructions for real weapons or crime; is a slur or obscene name. In-story violence, dark fantasy, flirting between consenting adults and rough banter inside the story are fine.';
 mp = require('./multiplayer').createMultiplayer(DATA, { clean, hardBlock, moderate: text => aiModeration(text, CHAT_RULES) });
+const market = require('./market').createMarket(DATA, { clean, hardBlock, moderate: aiModeration, allow: device => count('lot:' + device, 20), hideAfter: CFG.hideAfterReports });
+const stories = require('./stories').createStories(DATA, { clean, hardBlock, moderate: aiModeration, allow: device => count('story:' + device, CFG.dailyPublish), hideAfter: CFG.hideAfterReports });
 
 async function aiModeration(text, rules = CHARACTER_RULES) {
   if (!hasAi()) return { ok: null };
@@ -847,6 +849,8 @@ async function admin(req, res, url, parts) {
     return send(res, 200, { id: c.id, status: c.status });
   }
   if (parts[0] === 'library') return libraryAdmin(req, res, parts.slice(1));
+  if (parts[0] === 'market') { const [status, body] = market.admin(req.method, parts.slice(1), staff, (who, action, target) => mp.audit(who, action, target)); return send(res, status, body); }
+  if (parts[0] === 'stories') { const [status, body] = await stories.admin(req.method, parts.slice(1), url, () => readBody(req, 16 * 1024), staff, (who, action, target) => mp.audit(who, action, target)); return send(res, status, body); }
   if (parts[0] === 'mp') { const [status, body] = await mp.admin(req.method, parts.slice(1), url, () => readBody(req, 64 * 1024), staff); return send(res, status, body); }
   if (req.method === 'GET' && parts[0] === 'telegram') return send(res, 200, { active: !!bot, chats: bot ? bot.chats() : [] });
   err(res, 404, 'Unknown admin route');
@@ -1107,6 +1111,16 @@ const server = http.createServer(async (req, res) => {
       if (b && cc === 'portrait' && req.method === 'GET') return portrait(req, res, b);
       if (b && cc === 'like' && req.method === 'POST') return like(req, res, b);
       if (b && cc === 'report' && req.method === 'POST') return await report(req, res, b);
+    }
+    if (a === 'market') {
+      if (!perMinute('mk:' + clientIp(req))) return err(res, 429, 'Too many requests', 'rate_minute');
+      const [status, body] = await market.route(req.method, [b, cc], url, deviceOf(req), () => readBody(req, 8 * 1024));
+      return send(res, status, body);
+    }
+    if (a === 'stories') {
+      if (!perMinute('st:' + clientIp(req))) return err(res, 429, 'Too many requests', 'rate_minute');
+      const [status, body] = await stories.route(req.method, [b, cc], url, deviceOf(req), () => readBody(req, 32 * 1024));
+      return send(res, status, body);
     }
     if (a === 'feedback' && !b && req.method === 'POST') return await feedback(req, res);
     if (a === 'app' && b === 'latest' && req.method === 'GET') return await appLatest(req, res);

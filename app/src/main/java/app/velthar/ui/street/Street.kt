@@ -436,7 +436,7 @@ internal class Street(val town: Ground) {
         // Drawn people move in single pictures, those far away in every other one.
         val beat = when (skin) { Skin.PIXEL -> 8f; Skin.ANIME -> 12f; else -> 0f }; val now = if (beat > 0f) kotlin.math.floor(time * beat) / beat else time; odd = if (p === me) !odd else odd
         val bones = p.bones?.takeIf { far && odd } ?: Figures.bones(Figures.Move(now, p.phase, p.stride, p.now, p.into * p.into * (3f - 2f * p.into), p.mien, p.felt, p.speaks, p.seed, p.side, p.rise)).also { p.bones = it }
-        return figure(p, bones) }
+        return figure(p, bones, now) }
     private var odd = false
 
     /** Name tags for the last [frame]: people near by, and the places you can see. */
@@ -489,8 +489,10 @@ internal class Street(val town: Ground) {
 
     companion object {
         /** Somebody made of [Figures], in one posture. */
-        fun figure(p: Person, bones: FloatArray): List<Piece> { val s = p.tall * Figures.SIZE; val m = M4.place(p.x, 0.06f, p.z, p.yaw, s); for (i in listOf(0, 1, 2, 8, 9, 10)) m[i] *= p.wide
-            val anim = floatArrayOf(p.phase, p.stride, 2f, p.hat); val pose = FloatArray(4); val a = arr(p.cloth); val b = arr(p.hair); val c = arr(p.skin); return p.parts.map { Piece(FIGURE + it, m, anim, a, b, c, pose, bones) } }
+        fun figure(p: Person, bones: FloatArray, time: Float = 0f): List<Piece> { val s = p.tall * Figures.SIZE; val m = M4.place(p.x, 0.06f, p.z, p.yaw, s); for (i in listOf(0, 1, 2, 8, 9, 10)) m[i] *= p.wide
+            val anim = floatArrayOf(p.phase, p.stride, 2f, p.hat); val pose = FloatArray(4); val a = arr(p.cloth); val b = arr(p.hair); val c = arr(p.skin); val all = p.parts.map { Piece(FIGURE + it, m, anim, a, b, c, pose, bones) }; val w = p.figure?.bleeds ?: return all
+            // The blood: what is in the skin moves with them, the rest by itself ([Blood]).
+            return all + listOfNotNull(Piece(FIGURE + Cast.BLOOD + Blood.skin(w.look), m, anim, a, b, c, pose, bones).takeIf { p.parts.any { n -> n < Figures.COUNT && Figures.names[n].endsWith(":head") } }, Piece(FIGURE + Cast.BLOOD + Blood.free(w.look), m, anim, a, b, c, pose, Blood.bones(w, bones, time + p.seed, p.seed))) }
         /** How far a face is from the camera in a call. */
         /** How close they stand: in each other's arms and how far past each other, side by side, hand in hand. */
         private const val HUGS = 0.52f; private const val PAST = 0.42f; private const val BESIDE = 0.8f; private const val HANDS = 1.12f

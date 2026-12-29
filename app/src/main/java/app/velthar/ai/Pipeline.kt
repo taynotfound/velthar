@@ -281,6 +281,8 @@ object OutputParser {
         s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
         s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
+        s = s.replace(Regex("\\s*</?[a-z_]*\\s*$", RegexOption.IGNORE_CASE), "")   // a tag that broke off right after it began
+
         if (previous != null) { s = Told.story(s)
             // A field of the state that slipped into the tale ("Conflict: …"): out of the text, and into the state if it is still blank there.
             s = Told.FIELD.replace(s) { m -> val v = m.groupValues[2].trim().trim('*'); val st = state ?: previous; if (m.groupValues[1].lowercase().let { it == "conflict" || it == "konflikt" } && st.conflict.isBlank() && v.length > 8) state = st.copy(conflict = v); "" } }

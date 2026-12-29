@@ -155,9 +155,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val b = profile.built
         if (b !== builtSeen) { builtSeen = b; Life.built = app.velthar.game.Build.places(b) }
     }
-    init { syncTown() }
+    init { syncTown(); Grown.follow(data.profiles, profile) }
     private fun commit(asked: AppData) {
-        val d = asked.copy(profiles = asked.profiles.map(Grown::kept)); data = d
+        val d = asked.copy(profiles = asked.profiles.map(Grown::kept)); data = d; Grown.follow(d.profiles, profile)
         syncTown()
         saveJob?.cancel()
         saveJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(350); store.save(d) }
@@ -469,6 +469,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         var order = providerOrder
         if (skipLocal) order = order - "local"
         else if (localReady && role in localRoles) order = listOf("local") + (order - "local")
+        if (Grown.explicit(profile)) return ProviderRouter(order.filter(::allowsExplicit).mapNotNull { buildProvider(it, cheapClaude = role != Role.MAIN) }, data.settings.fallback, trusted = true,
+            none = tr("„Explizit“ ist an, aber kein KI-Anbieter, der das erlaubt. Richte unter System → KI-Anbieter einen ein oder stell die Romantik auf „Sinnlich“.", "“Explicit” is on, but no AI provider that allows it. Set one up under System → AI providers or turn romance back to “Sensual”."))
         return ProviderRouter(order.mapNotNull { buildProvider(it, cheapClaude = role != Role.MAIN, story = story) }, data.settings.fallback).also { r ->
             // A main reply on the phone is slow on most devices: say so instead of looking frozen.
             if (role == Role.MAIN) r.onTry = { p ->
@@ -476,6 +478,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+    fun allowsExplicit(id: String) = Grown.allows(id, if (id == "local") data.settings.localModel.orEmpty() else providerConfig(id).model.ifBlank { ProviderDefs.byId(id).defaultModel })
+    val explicitReady: Boolean get() = providerOrder.any { allowsExplicit(it) && buildProvider(it, false) != null && (it != "local" || localReady) }
     val anyProviderReady: Boolean get() = providerOrder.any { buildProvider(it, false) != null }
 
     var lastProvider by mutableStateOf<String?>(null)
@@ -1029,7 +1033,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun notifyReply(title: String, text: String, chatId: String? = null, storyId: String? = null) {
         if (!data.settings.notifyReplies || AppVisibility.foreground) return
         Notify.show(getApplication(), Notify.CH_REPLY, 4000 + ((chatId ?: storyId).hashCode() and 0xfff), title,
-            text.replace(Regex("\\*[^*]*\\*"), "").trim().take(160).ifBlank { tr("Neue Antwort", "New reply") }, chatId, storyId)
+            (if (Grown.sensual(profile)) "" else text).replace(Regex("\\*[^*]*\\*"), "").trim().take(160)   // a lock screen is read by others too
+                .ifBlank { tr("Neue Antwort", "New reply") }, chatId, storyId)
     }
 
     fun rescheduleNotifications() = Notify.schedule(getApplication(), data.settings.notifyHour)
@@ -2254,7 +2259,7 @@ ${Prompts.contentRules(profile.filters)}
         val words = (if (narrator) clean.replace("*", "") else Voice.spokenPart(clean)).ifBlank { return }
         val own = if (Lang.en) "en" else "de"
         val parts = if (l == null) listOf(words to own) else app.velthar.game.Course.voices(words, l.code, own, courseBook(l.code))
-        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), voicePlan(app.velthar.ai.OnlineVoice.style(c, clean, narrator)), onError, lines?.let { NaturalVoice.says(it, own) }) { viewModelScope.launch { phone() } }) {
+        if (data.settings.voiceEngine != "phone" && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), parts, NaturalVoice.speedFor(c), (if (Grown.clean(clean) != clean) voicePlan("", null) else voicePlan(app.velthar.ai.OnlineVoice.style(c, clean, narrator))), onError, lines?.let { NaturalVoice.says(it, own) }) { viewModelScope.launch { phone() } }) {
             Speech.current = text; Speech.solo = c?.name?.takeIf { !narrator }; return
         }
         if (data.settings.voiceEngine == "natural") { onError(tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound).")); return }
@@ -2293,7 +2298,7 @@ ${Prompts.contentRules(profile.filters)}
     var hello: Pair<Long, String>? = null
     private val autoReadTold = mutableSetOf<String>()
     /** Internet voices only when the player chose them: then the text leaves the phone. */
-    private fun voicePlan(style: String = "", online: String? = data.settings.voiceOnline.takeIf { data.settings.voiceEngine == "online" }) = NaturalVoice.Plan(
+    private fun voicePlan(style: String = "", online: String? = data.settings.voiceOnline.takeIf { data.settings.voiceEngine == "online" && !Grown.on }) = NaturalVoice.Plan(
         online?.let { app.velthar.ai.OnlineVoice.Order(it, listOf("gemini", "openrouter").associateWith { k -> data.settings.providers[k]?.apiKey.orEmpty() }) }, style, data.settings.voiceSize)
     fun stopSpeaking() = Speech.stop()
 

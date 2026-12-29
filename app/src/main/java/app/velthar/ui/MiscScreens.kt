@@ -222,7 +222,7 @@ private fun state(p: SetPage, vm: AppViewModel): String { val s = vm.data.settin
         SetPage.LOOK -> (if (Lang.en) "English" else "Deutsch") + " · " + when (s.themeMode) { "light" -> tr("Hell", "Light"); "dark" -> tr("Dunkel", "Dark"); else -> tr("wie das Handy", "same as the phone") }
         SetPage.SOUND -> (if (s.music) tr("Musik an", "Music on") else tr("Musik aus", "Music off")) + " · " + if (s.autoRead) tr("liest vor", "reads aloud") else tr("Stimmen und Geräusche", "voices and effects")
         SetPage.AI -> if (vm.anyProviderReady) tr("Bereit", "Ready") + " · " + app.velthar.ai.ProviderDefs.byId(vm.providerOrder.first()).label else tr("Noch nicht eingerichtet", "Not set up yet")
-        SetPage.FILTER -> "FSK ${f.fsk} · " + when (f.romance) { 0 -> tr("keine Romantik", "no romance"); 1 -> "Flirt"; 2 -> tr("Romantik", "Romance"); else -> tr("sinnlich", "sensual") }
+        SetPage.FILTER -> "FSK ${f.fsk} · " + when (f.romance) { 0 -> tr("keine Romantik", "no romance"); 1 -> "Flirt"; 2 -> tr("Romantik", "Romance"); app.velthar.data.Filters.SENSUAL -> tr("sinnlich", "sensual"); else -> tr("explizit", "explicit") }
         SetPage.NOTES -> tr("Wer dich wann anschreiben darf", "Who may write to you, and when")
         SetPage.SAFE -> if (s.pinHash != null) tr("Mit Code gesichert", "Protected with a code") else tr("Kein Code gesetzt", "No code set")
         SetPage.UPDATE -> vm.update?.let { tr("Neu: Version ${it.version}", "New: version ${it.version}") } ?: "Version ${vm.appVersion}" } }

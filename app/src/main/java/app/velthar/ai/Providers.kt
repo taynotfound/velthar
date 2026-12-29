@@ -253,6 +253,9 @@ fun normalizeTurns(history: List<ChatMessage>, dynamicContext: String?): List<Pa
 class ProviderRouter(
     private val providers: List<LlmProvider>,
     private val fallback: Boolean,
+    /** These providers may read what was written while explicit scenes were on; everybody else gets it blanked. */
+    private val trusted: Boolean = false,
+    private val none: String? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : LlmProvider {
     override val id = "router"
@@ -263,10 +266,11 @@ class ProviderRouter(
     var onTry: (LlmProvider) -> Unit = {}
 
     override suspend fun complete(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?): String =
-        attempt(system, history, effort, maxTokens, dynamicContext, retried = false)
+        app.velthar.game.Grown.let { g -> if (trusted) attempt(system, history, effort, maxTokens, dynamicContext, retried = false)
+            else attempt(g.clean(system), g.clean(history).map { m -> m.copy(text = g.clean(m.text)) }, effort, maxTokens, dynamicContext?.let(g::clean), retried = false) }
 
     private suspend fun attempt(system: String, history: List<ChatMessage>, effort: String, maxTokens: Long, dynamicContext: String?, retried: Boolean): String {
-        if (providers.isEmpty()) throw LlmException(tr("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).", "No AI provider set up. Open System → AI providers (free: OpenRouter or download a model to the phone)."))
+        if (providers.isEmpty()) throw LlmException(none ?: tr("Kein KI-Anbieter eingerichtet. System → KI-Anbieter öffnen (kostenlos: OpenRouter oder Modell aufs Handy laden).", "No AI provider set up. Open System → AI providers (free: OpenRouter or download a model to the phone)."))
         val now = clock()
         // Cooling-down providers go last instead of being dropped: one 503 from the main server must not leave
         // only a weak fallback (Pollinations: one reply per 45 s) for the next minutes.

@@ -208,6 +208,7 @@ data class ChatMessage(
     val thoughts: String? = null,   // inner thoughts of the character (shown collapsible)
     val speaker: String? = null,
     val time: Long = System.currentTimeMillis(),
+    val adult: Boolean = app.velthar.game.Grown.on,   // written while explicit scenes were on: no other provider ever gets to read it
     val image: String? = null,             // generated scene image (role = "image")
     val gained: List<String> = emptyList(), // items the character got in this reply
     val lost: List<String> = emptyList(),   // items the character gave away / used up
@@ -531,7 +532,7 @@ object Identity {
 @Serializable
 data class Filters(
     val fsk: Int = 16,
-    val romance: Int = 1,            // 0 = keine, 1 = Flirt, 2 = Romantik (Fade-to-black), 3 = sinnlich (ab 18, ausgespielt, nicht explizit)
+    val romance: Int = 1,            // 0 = keine, 1 = Flirt, 2 = Romantik (Fade-to-black), 3 = sinnlich (ab 18, ausgespielt, nicht explizit), 4 = explizit (nur mit Modellen, die es erlauben: game/Grown.kt)
     val violence: Int = 1,           // 0..3
     val blood: Boolean = false,
     val gore: Boolean = false,
@@ -541,7 +542,7 @@ data class Filters(
     val timeWindowYears: Int = 100,
     val triggers: List<String> = emptyList(),   // themes that must never appear (the player's personal triggers)
     val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
-) { companion object { const val SENSUAL = 3 } }
+) { companion object { const val SENSUAL = 3; const val EXPLICIT = 4 } }
 
 @Serializable
 data class Profile(

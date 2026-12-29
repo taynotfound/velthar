@@ -130,6 +130,7 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val s = data.settings
         val profile = data.profiles.firstOrNull { it.id == data.activeProfileId } ?: data.profiles.firstOrNull() ?: return Result.success()
         if (!profile.onboarded) return Result.success()
+        val quiet = app.velthar.game.Grown.sensual(profile)   // love scenes on: nothing from a chat or a story on the lock screen
         val today = app.velthar.data.localDay()
         val now = System.currentTimeMillis()
         val day = 86_400_000L
@@ -159,13 +160,13 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         if (preferStory && story != null) {
             val last = story.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
             Notify.show(applicationContext, Notify.CH_COMPANION, 3000 + (story.id.hashCode() and 0xfff), "📖 ${story.title}",
-                Notify.cliffhanger(last).ifBlank { tr("Deine Geschichte wartet auf deinen nächsten Zug.", "Your story is waiting for your next move.") }, storyId = story.id)
+                (if (quiet) "" else Notify.cliffhanger(last)).ifBlank { tr("Deine Geschichte wartet auf deinen nächsten Zug.", "Your story is waiting for your next move.") }, storyId = story.id)
         } else companion?.let { (c, _) ->
             // Where they are right now, so the ping reads like a moment from their own day ("🍺 Ysolde · in der Taverne").
             val w = app.velthar.game.Life.at(c)
             val title = if (w.asleep) c.name else "${w.place.emoji} ${c.name.callName()} · ${w.place.at}"
             Notify.write(applicationContext, 2000 + (c.id.hashCode() and 0xfff), title, c,
-                c.nextNudge.takeIf { it.isNotBlank() && !Notify.saidBefore(applicationContext, c) } ?: Notify.companionNudge(c, player, today))
+                c.nextNudge.takeIf { it.isNotBlank() && !quiet && !Notify.saidBefore(applicationContext, c) } ?: Notify.companionNudge(c, player, today))
         }
         return Result.success()
     }

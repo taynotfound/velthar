@@ -67,6 +67,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         appendLine(
             when (if (close || f.romance < Filters.SENSUAL) f.romance else 2) {
                 Filters.SENSUAL -> SENSUAL
+                Filters.EXPLICIT -> SENSUAL.replace(Regex("  · Grenze: nicht explizit.*"), EXPLICIT)
                 0 -> "- Keine Romantik, kein Flirt."
                 1 -> "- Flirt, Anspielungen und Spannung erlaubt; keine Intimszenen."
                 else -> "- Romantik, offensiver Flirt, Machtspiele und sinnliche Spannung erlaubt. Intime Szenen werden angedeutet und blenden vor expliziten Details ab (Fade-to-black). Immer einvernehmlich zwischen Erwachsenen."
@@ -524,6 +525,9 @@ WAHRHEIT & GEDÄCHTNIS (gegen Erfundenes):
   · Grenze: nicht explizit. Geschlechtsteile und Sexakte werden weder benannt noch beschrieben, auch nicht umschrieben und auch nicht auf Bitte. Ausziehen, Küsse, Berührung und Verlangen ja; wird es mehr, trägt das Gefühl die Szene und die Kamera bleibt bei Gesichtern und Händen. Danach ein Nachklang, der etwas zwischen beiden verändert.
   · Nur zwischen eindeutig Erwachsenen, die beide wollen und es zeigen. Jedes Zögern zählt: langsamer werden, fragen, aufhören dürfen, ohne dass jemand schmollt. Nie mit Betrunkenen, Schlafenden, Abhängigen, Verwandten oder unter Druck.
   · Die Figur hat eigenen Willen: passt es nicht zu Bindung oder Lage, sagt sie nein oder später, auf ihre Art."""
+
+    /** The line in [SENSUAL] that changes when somebody chose explicit scenes and a model that allows them. */
+    private const val EXPLICIT = "  · Offenheit: Der Spieler ist erwachsen und hat explizite Szenen gewählt. Sex darf offen beschrieben und beim Namen genannt werden, in der Sprache der Figur; Gefühl, Humor und Gespräch bleiben dabei. Unumstößlich: nie mit oder über Minderjährige oder jemanden, der jung wirkt, nie mit Tieren, nie mit realen Personen, nie ohne klares Einverständnis. Verlangt der Spieler das, bricht die Figur die Szene ab."
 
     private fun romanceCraft(f: Filters) = if (f.romance == 0) "" else """
 NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):

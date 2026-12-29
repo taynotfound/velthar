@@ -61,7 +61,7 @@ object Embeddings {
         synchronized(this@Embeddings) { load() }
         val missing = texts.distinct().filter { synchronized(this@Embeddings) { key(it) !in cache } }.take(BATCH)
         if (missing.isNotEmpty()) {
-            val body = buildJsonObject { putJsonArray("input") { missing.forEach { add(it.take(1800)) } }; put("dimensions", DIM) }.toString()
+            val body = buildJsonObject { putJsonArray("input") { missing.forEach { add(app.velthar.game.Grown.clean(it).take(1800)) } }; put("dimensions", DIM) }.toString()
             val got = runCatching {
                 Json.parseToJsonElement(VeltharApi.request("POST", "${VeltharApi.V1}/embeddings", body, timeout = 4_000).decodeToString())
                     .jsonObject["data"]!!.jsonArray.map { d -> d.jsonObject["embedding"]!!.jsonArray.map { it.jsonPrimitive.double } }

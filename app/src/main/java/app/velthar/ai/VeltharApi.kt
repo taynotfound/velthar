@@ -49,6 +49,8 @@ object VeltharApi {
     class ApiException(msg: String, val code: Int) : Exception(msg)
 
     fun request(method: String, url: String, body: String? = null, timeout: Int = 30_000, headers: Map<String, String> = emptyMap()): ByteArray {
+        // While explicit scenes are on, what is said stays between the phone and the model that was chosen for it.
+        if (app.velthar.game.Grown.on && (url.endsWith("/embeddings") || "/library/search" in url)) throw IOException("kept on the phone")
         val c = (app.velthar.ai.Net.open(URL(url)) as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = 15_000; readTimeout = timeout
             setRequestProperty("Content-Type", "application/json")

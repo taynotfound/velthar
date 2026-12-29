@@ -23,9 +23,16 @@ fun AgeAndRomance(vm: AppViewModel, heading: androidx.compose.ui.text.TextStyle)
     ChoiceGroup(listOfNotNull(12, 16, 18.takeIf { up }).map { it to "FSK $it" }, f.fsk, { a -> set { it.copy(fsk = a) } })
     FskHint()
     Text(tr("Romantik", "Romance"), Modifier.padding(top = Gap.m), style = heading)
-    ChoiceGroup(listOfNotNull(0 to tr("Keine", "None"), 1 to "Flirt", (2 to tr("Romantik", "Romance")).takeIf { up }, (Filters.SENSUAL to tr("Sinnlich", "Sensual")).takeIf { up }), f.romance, { r -> set { it.copy(romance = r) } })
+    ChoiceGroup(listOfNotNull(0 to tr("Keine", "None"), 1 to "Flirt", (2 to tr("Romantik", "Romance")).takeIf { up }, (Filters.SENSUAL to tr("Sinnlich", "Sensual")).takeIf { up }), f.romance.coerceAtMost(Filters.SENSUAL), { r -> set { it.copy(romance = r) } })
     Text(if (!Grown.up(vm.profile)) tr("FSK 18, „Romantik“ und „Sinnlich“ sind ab 18. Du hast angegeben, jünger zu sein.", "FSK 18, “Romance” and “Sensual” are for adults. You said you are younger.") else
         tr("Beides ab 18: „Romantik“ blendet bei Intimität ab, „Sinnlich“ spielt Liebesszenen aus wie ein guter Roman, ohne explizit zu werden. Stopp gilt immer: 🔴 oder dein Safeword. Mit Figuren, die nicht erwachsen sind, wird nie geflirtet.", "Both for adults: “Romance” fades to black at intimate moments, “Sensual” plays love scenes out like a good novel without getting explicit. Stop always counts: 🔴 or your safeword. Nobody ever flirts with characters who aren't grown up."), Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    if (up && f.romance >= Filters.SENSUAL) {
+        SwitchRow(tr("Explizite Szenen", "Explicit scenes"), f.romance >= Filters.EXPLICIT) { on -> set { it.copy(romance = if (on) Filters.EXPLICIT else Filters.SENSUAL) } }
+        val open = f.romance >= Filters.EXPLICIT
+        Text(if (open && !vm.explicitReady) tr("Es fehlt noch ein Modell, das das erlaubt. ", "A model that allows this is still missing. ") + Grown.which() else tr("Sex wird offen beschrieben. Das läuft nur über Modelle, die es erlauben, nie über den Velthar-Server, Claude oder Gemini. ", "Sex is described openly. This only runs on models that allow it, never on the Velthar server, Claude or Gemini. ") +
+            (if (open) tr("Was in dieser Zeit geschrieben wird, bekommen andere Anbieter auch später nicht zu lesen.", "What is written meanwhile is never shown to other providers, not even later.") else Grown.which()),
+            Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = if (open && !vm.explicitReady) cs.error else cs.onSurfaceVariant)
+    }
 }
 
 /** The question before everything else. No way round it: back leaves the app. */

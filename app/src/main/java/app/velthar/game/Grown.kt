@@ -25,5 +25,26 @@ object Grown {
     /** Reads as if they were not grown up. Better once too often: all it costs is the romance. */
     fun young(c: Character) = (listOf(c.name, c.tagline, c.look) + c.categories.values).any { YOUNG.containsMatchIn(it) }
     /** For a prompt with these people in it: as soon as one of them is not grown up, nobody flirts. */
-    fun cast(p: Profile, who: List<Character>): Profile = if (p.filters.romance > 0 && who.any { it.kindOf != Kind.PET && young(it) }) p.copy(filters = p.filters.copy(romance = 0)) else p
+    fun cast(p: Profile, who: List<Character>): Profile { val them = who.filter { !it.isPlayer }
+        val most = if (who.any { it.kindOf != Kind.PET && young(it) } || them.isNotEmpty() && them.all { it.kindOf == Kind.PET }) 0 else if (them.any { it.kindOf == Kind.CREATURE }) 1 else return p   // animals never, sprites and gremlins no further than a wink
+        return if (p.filters.romance > most) p.copy(filters = p.filters.copy(romance = most)) else p }
+
+    // ---- explicit: only with a model whose rules allow it, never through our own server
+    // Gemma 4 and Qwen 3 are Apache 2.0 without a list of forbidden uses (Gemma 3 has one that rules this out); Mistral's usage policy has no general ban.
+    private val PHONE = Regex("^(?:gemma-?4|qwen-?3)", RegexOption.IGNORE_CASE); private val ROUTED = Regex("^mistralai/", RegexOption.IGNORE_CASE)
+    /** Only models whose own rules leave this open; everything not on the list stays out. An own server is the player's own business. */
+    fun allows(provider: String, model: String) = when (provider) { "custom" -> true; "local" -> PHONE.containsMatchIn(model); "openrouter" -> ROUTED.containsMatchIn(model); else -> false }
+    fun which() = tr("Möglich sind: Gemma 4 oder Qwen 3 auf dem Handy, ein eigener Server (Ollama, LM Studio) oder OpenRouter mit eigenem Schlüssel und einem Mistral-Modell.", "Possible are: Gemma 4 or Qwen 3 on the phone, your own server (Ollama, LM Studio) or OpenRouter with your own key and a Mistral model.")
+    fun explicit(p: Profile) = up(p) && p.filters.romance >= Filters.EXPLICIT
+    /** Whether explicit scenes are on right now (set with every save, see AppViewModel.commit). */
+    @Volatile var on = false; private set
+    private var hidden: List<String> = emptyList(); private var seen: List<Profile>? = null
+    /** Keeps [on] and the sentences no other provider may read in step with what is stored. */
+    @Synchronized fun follow(all: List<Profile>, active: Profile) { on = explicit(active); if (all === seen) return; seen = all
+        hidden = all.flatMap { p -> p.chats.flatMap { it.messages } + p.stories.flatMap { it.messages } + p.groups.flatMap { it.messages } }.filter { it.adult }.takeLast(600)
+            .flatMap { m -> (listOf(m.text) + listOfNotNull(m.thoughts)).flatMap { it.split(CUT) } }.map { it.trim().trim('*', '"', '„', '“', '”') }.filter { it.length >= 16 }.distinct().sortedByDescending { it.length } }
+    private val CUT = Regex("(?<=[.!?…])\\s+|\\n+")
+    /** For everybody outside: what was written while explicit scenes were on is not in it. */
+    fun clean(s: String): String { var t = s; for (h in hidden) if (h in t) t = t.replace(h, "…"); return t }
+    fun clean(h: List<ChatMessage>) = h.map { if (it.adult) it.copy(text = if (it.role == "user") "(…)" else tr("(Eine vertraute Szene zwischen Erwachsenen; hier nicht wiedergegeben.)", "(A private scene between adults; not repeated here.)"), thoughts = null) else it }
 }

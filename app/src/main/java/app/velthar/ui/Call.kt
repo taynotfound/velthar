@@ -162,9 +162,11 @@ internal fun WakeCall(vm: AppViewModel) { val w = vm.waking ?: return; val c = w
         val side = sideways()
         Column((if (side) Modifier.align(Alignment.TopStart).fillMaxWidth(0.5f) else Modifier.align(Alignment.TopCenter)).statusBarsPadding().padding(top = if (side) 64.dp else Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(rememberNow().let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(it)) }, style = MaterialTheme.typography.displayLarge, color = OnImage)
-            Text(tr("Dein Wecker", "Your alarm"), style = MaterialTheme.typography.titleMedium, color = OnImageDim) }
+            Text(if (w.trial) tr("Probe, es klingelt noch nicht", "Just a try, nothing rings yet") else if (w.snoozed > 0) tr("Dein Wecker, zum ${w.snoozed + 1}. Mal", "Your alarm, call no. ${w.snoozed + 1}") else tr("Dein Wecker", "Your alarm"), style = MaterialTheme.typography.titleMedium, color = OnImageDim)
+            if (w.alarm.reason.isNotBlank()) Text(w.alarm.reason, Modifier.padding(horizontal = Gap.l, vertical = Gap.s), style = MaterialTheme.typography.titleLarge, color = OnImage, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         Ringing(c, shortName(c), if (side) Modifier.align(Alignment.TopEnd).fillMaxWidth(0.5f).statusBarsPadding().graphicsLayer { scaleX = 0.66f; scaleY = 0.66f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) } else Modifier.align(Alignment.Center), tr("ruft an, um dich zu wecken", "is calling to wake you"))
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Gap.page), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(app.velthar.notify.Alarms.plain(w.line), (if (side) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth()).padding(bottom = Gap.l), style = MaterialTheme.typography.titleMedium, color = OnImage, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 4)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Labelled(tr("Aus", "Stop")) { CallButton(Icons.Default.AlarmOff, tr("Wecker aus", "Stop the alarm"), Color(0xFFD5383A), Color.White, size = 68) { vm.wakeOff() } }
                 Labelled(tr("Schlummern", "Snooze")) { CallButton(Icons.Default.Snooze, tr("Schlummern", "Snooze"), Color.White.copy(alpha = 0.2f), OnImage, size = 68) { vm.snooze() } }

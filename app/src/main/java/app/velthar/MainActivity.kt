@@ -99,6 +99,11 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else @Suppress("DEPRECATION") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     }
+    private fun behindTheLock(open: Boolean) {
+        if (open && android.os.Build.VERSION.SDK_INT >= 26) getSystemService(android.app.KeyguardManager::class.java)?.takeIf { it.isKeyguardLocked }?.requestDismissKeyguard(this, null)
+        if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
+        else @Suppress("DEPRECATION") window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    }
     override fun onStart() { super.onStart(); app.velthar.notify.AppVisibility.foreground = true; vm.refreshNotificationPermission(); vm.onResume(); if (app.velthar.ai.SongPlayer.playing == null) app.velthar.ai.Music.resume() }
     override fun onStop() { app.velthar.notify.AppVisibility.foreground = false; vm.flush(); app.velthar.ai.Music.pause(); app.velthar.ai.SongPlayer.pause(); super.onStop() }
 
@@ -126,6 +131,8 @@ class MainActivity : ComponentActivity() {
                 if (vm.unlocked && vm.profile.onboarded && !app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.UpdateDialog(vm)
                 if (vm.unlocked && !app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.WhatsNewDialog(vm)
                 app.velthar.ui.WakeCall(vm)
+                // Only the alarm may stand over the lock screen, never the rest of the app; whoever answers unlocks first.
+                androidx.compose.runtime.LaunchedEffect(vm.waking) { if (vm.waking == null) behindTheLock(vm.answered != null) }
                 CelebrationToast(vm)
                 if (vm.unlocked) app.velthar.ui.FeedbackButton(vm)
                 vm.error?.let { msg ->

@@ -1042,7 +1042,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun handleIntent(intent: android.content.Intent?) {
         intent ?: return
-        intent.getStringExtra(Alarms.EXTRA_ALARM)?.let { wakeUp(it) }
+        intent.getStringExtra(Alarms.EXTRA_ALARM)?.let { wakeUp(it, intent.getIntExtra(Alarms.EXTRA_SNOOZED, 0)) }
         intent.removeExtra(Alarms.EXTRA_ALARM)
         intent.getStringExtra(Notify.EXTRA_CHAT)?.takeIf { waking == null }?.let { id -> if (character(id) != null) pendingNav = app.velthar.Screen.Chat(id) }
         intent.getStringExtra(Notify.EXTRA_STORY)?.let { id -> if (story(id) != null) pendingNav = app.velthar.Screen.Play(id) }
@@ -1062,9 +1062,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- wake-up alarms
     fun alarmsFor(charId: String) = data.settings.alarms.filter { it.characterId == charId }.sortedBy { it.hour * 60 + it.minute }
 
+    /** Everybody's alarms, the next to ring on top; those that are off come last. */
+    fun allAlarms(now: Long = System.currentTimeMillis()) = data.settings.alarms.sortedWith(compareBy({ Alarms.next(it, now) ?: Long.MAX_VALUE }, { it.hour * 60 + it.minute }))
     /** Adds or changes an alarm and sets it with Android's alarm clock; the character writes wake-up lines ahead. */
     fun saveAlarm(a: WakeAlarm) {
-        val fixed = if (a.days.isEmpty()) a.copy(onceAt = Alarms.onceAt(a.hour, a.minute, System.currentTimeMillis())) else a
+        val old = data.settings.alarms.firstOrNull { it.id == a.id }; val same = old != null && old.reason == a.reason && old.hour == a.hour && old.minute == a.minute && old.characterId == a.characterId
+        val fixed = (if (same) a else a.copy(lines = emptyList())).let { b -> if (b.days.isEmpty()) b.copy(onceAt = Alarms.onceAt(a.hour, a.minute, System.currentTimeMillis())) else b }
         updateSettings { st -> st.copy(alarms = st.alarms.filterNot { it.id == fixed.id } + fixed) }
         Alarms.createChannel(getApplication())
         if (fixed.enabled) Alarms.schedule(getApplication(), fixed) else Alarms.cancel(getApplication(), fixed.id)
@@ -1100,8 +1103,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val chat = chatFor(c.id)
-                val cue = "(SYSTEM: Du weckst den Spieler morgens um ${"%02d:%02d".format(a.hour, a.minute)} als Wecker. Schreibe GENAU 3 verschiedene Weck-Nachrichten, " +
-                    "jede in einer eigenen Zeile, die mit \"- \" beginnt. Jede 1–2 kurze Sätze (max. 25 Wörter), in deiner eigenen Stimme und passend zur Beziehungsstufe, " +
+                val cue = "(SYSTEM: Du weckst den Spieler morgens um ${"%02d:%02d".format(a.hour, a.minute)} als Wecker. Schreibe GENAU 3 verschiedene Weck-Nachrichten. " +
+                    (if (a.reason.isBlank()) "" else "Der Spieler steht auf für: »${a.reason}«; mindestens zwei davon erinnern daran. ") +
+                    "Sie stehen auf dem Sperrbildschirm, jeder kann mitlesen: nichts Intimes, nichts Anzügliches, keine Geheimnisse aus dem Chat. " +
+                    "Jede steht in einer eigenen Zeile, die mit \"- \" beginnt. Jede 1–2 kurze Sätze (max. 25 Wörter), in deiner eigenen Stimme und passend zur Beziehungsstufe, " +
                     "gern mit einer kleinen Handlung in *Sternchen* und einem Bezug auf etwas aus eurem Verlauf. Weck ihn wirklich auf – liebevoll, frech oder streng, wie es zu dir passt. Nichts anderes schreiben.)"
                 val sys = Prompts.companionSystem(c, profile, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, 6).filter { it.role != "image" }.map { it.told() } + ChatMessage("user", cue)
@@ -1114,22 +1119,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** An alarm rings and the app is open: whoever wakes you is calling. */
-    class Waking(val alarm: app.velthar.data.WakeAlarm, val who: Character, val line: String)
+    class Waking(val alarm: app.velthar.data.WakeAlarm, val who: Character, val line: String, val snoozed: Int = 0, /** Only to see what it will be like. */ val trial: Boolean = false)
     var waking by mutableStateOf<Waking?>(null)
     /** Answered: the chat opens as a call with these first words. */
     var answered by mutableStateOf<Pair<String, String>?>(null)
 
-    private fun wakeUp(alarmId: String) {
+    fun tryAlarm(a: WakeAlarm) { val (c, me) = Alarms.wakes(a, data); waking = Waking(a, c, Alarms.lineFor(a, c, me, app.velthar.data.localDay()), trial = true) }
+    private fun wakeUp(alarmId: String, snoozed: Int = 0) {
         val a = data.settings.alarms.firstOrNull { it.id == alarmId } ?: return
-        val c = character(a.characterId) ?: return
-        waking = Waking(a, c, Alarms.lineFor(a, c, playerName.orEmpty(), app.velthar.data.localDay()))
+        val (c, me) = Alarms.wakes(a, data)
+        waking = Waking(a, c, Alarms.lineFor(a, c, playerName ?: me, app.velthar.data.localDay(), snoozed), snoozed)
     }
-    private fun quiet(w: Waking) { waking = null; androidx.core.app.NotificationManagerCompat.from(getApplication()).cancel(Alarms.notificationId(w.alarm.id)) }
-    fun snooze() { val w = waking ?: return; quiet(w); Alarms.schedule(getApplication(), w.alarm, at = System.currentTimeMillis() + Alarms.SNOOZE_MIN * 60_000L)
-        celebrate("💤", tr("${w.who.name.callName()} meldet sich in ${Alarms.SNOOZE_MIN} Minuten wieder", "${w.who.name.callName()} will call again in ${Alarms.SNOOZE_MIN} minutes")) }
+    private fun quiet(w: Waking) { waking = null; if (!w.trial) androidx.core.app.NotificationManagerCompat.from(getApplication()).cancel(Alarms.notificationId(w.alarm.id)) }
+    fun snooze() { val w = waking ?: return; quiet(w); if (w.trial) return; Alarms.schedule(getApplication(), w.alarm, at = System.currentTimeMillis() + w.alarm.snooze * 60_000L, snoozed = w.snoozed + 1)
+        celebrate("💤", tr("${w.who.name.callName()} meldet sich in ${w.alarm.snooze} Minuten wieder", "${w.who.name.callName()} will call again in ${w.alarm.snooze} minutes")) }
     fun wakeOff() { waking?.let(::quiet) }
     /** The alarm was answered: the character's wake-up line lands in the chat, and they say it on the call. */
-    fun answerWake() { val w = waking ?: return; quiet(w); val c = w.who; val chat = chatFor(c.id)
+    fun answerWake() { val w = waking ?: return; quiet(w); if (w.trial) return; val c = character(w.who.id) ?: return; val chat = chatFor(c.id)
         // Same morning, same alarm: don't post the line twice (snooze, tapping again).
         val already = chat.messages.lastOrNull()?.let { it.role == "assistant" && it.text == w.line && System.currentTimeMillis() - it.time < 3 * 3_600_000L } == true
         if (!already) saveChat(chat.copy(messages = chat.messages + ChatMessage("assistant", w.line, speaker = c.name), greetedAt = System.currentTimeMillis()))
@@ -1211,7 +1217,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return s.id
     }
 
-    fun deleteCharacter(id: String) { cancelFor(id); dropDrafts(setOf(id)); takeBackBook(id); updateProfile { p -> p.copy(characters = app.velthar.game.OwnPets.left(id, p.characters, ::knows), chats = p.chats.filterNot { it.characterId == id }) } }
+    fun deleteCharacter(id: String) { alarmsFor(id).forEach { deleteAlarm(it.id) }; cancelFor(id); dropDrafts(setOf(id)); takeBackBook(id); updateProfile { p -> p.copy(characters = app.velthar.game.OwnPets.left(id, p.characters, ::knows), chats = p.chats.filterNot { it.characterId == id }) } }
     fun character(id: String) = profile.characters.firstOrNull { it.id == id }
     val playerCharacter: Character? get() = profile.characters.firstOrNull { it.isPlayer }
     /** What the player is called: their character's name, else the name they gave in the setup. */

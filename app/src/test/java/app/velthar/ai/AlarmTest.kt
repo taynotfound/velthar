@@ -34,6 +34,19 @@ class AlarmTest {
         assertTrue(Alarms.parseLines("Ich kann das nicht.").isEmpty())
     }
 
+    @Test fun theyComeBackMoreSternly() {
+        for (id in listOf("pim", "ysolde", "vex")) { val c = app.velthar.data.Templates.companion(id)!!.toCharacter(); assertEquals(3, (1..3).map { Alarms.again(c, "Tay", it) }.toSet().size); assertEquals(Alarms.again(c, "Tay", 3), Alarms.again(c, "Tay", 9))
+            assertEquals(Alarms.again(c, "Tay", 1), Alarms.lineFor(WakeAlarm(characterId = c.id, hour = 7, minute = 0, lines = listOf("eins")), c, "Tay", 0, 1)) }
+    }
+
+    @Test fun itRingsEvenWhenNobodyIsLeft() {
+        val a = WakeAlarm(characterId = "gone", hour = 7, minute = 0); val (c, me) = Alarms.wakes(a, app.velthar.data.AppData()); assertEquals("Velthar", c.name); assertEquals("", me); assertTrue(Alarms.lineFor(a, c, me, 0).isNotBlank())
+    }
+
+    @Test fun onlyWhatIsSaid() { assertEquals("Auf, Tay.", Alarms.plain("*klopft lauter* Auf, Tay.")); assertEquals("leckt dir übers Ohr", Alarms.plain("*leckt dir übers Ohr*")) }
+
+    @Test fun howLongUntilThen() { val m = 60_000L; assertEquals("in 7 Std. 20 Min.", Alarms.until(440 * m, 0)); assertEquals("in 1 Min.", Alarms.until(5_000, 0)); assertEquals("in 2 Tagen 1 Std.", Alarms.until((2 * 1440 + 65) * m, 0)) }
+
     @Test fun preparedLinesRotateAndFallbackExists() {
         val c = app.velthar.data.Templates.companion("pim")!!.toCharacter()
         val a = WakeAlarm(characterId = c.id, hour = 7, minute = 0, lines = listOf("eins", "zwei", "drei"))

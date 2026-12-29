@@ -737,6 +737,11 @@ data class WakeAlarm(
     val days: Set<Int> = emptySet(),
     val onceAt: Long = 0,
     val enabled: Boolean = true,
+    /** What the player gets up for ("Zahnarzt um neun"); whoever wakes them knows it. */
+    val reason: String = "",
+    val snooze: Int = 9,
+    /** Only shakes, for whoever does not sleep alone. */
+    val silent: Boolean = false,
     val lines: List<String> = emptyList(),   // wake-up lines written ahead in the character's voice (no internet needed at dawn)
 )
 

@@ -1073,6 +1073,12 @@ open class ScreenshotTest {
     @Test fun agePlayTasting() = ageDate("48s_play_tasting", 12, true)
     @Test fun agePlayCourt() = ageDate("48t_play_court", 13, true)
     @Test fun agePlayWhisper() = ageDate("48u_play_whisper", 14, true)
+    private fun ageMorning(name: String, asked: Boolean) { var id = ""; screen(name, { vm -> ChatScreen(vm, id, {}, {}) }) { vm -> settle(vm, "velthar"); val c = vm.profile.characters.first { !it.isPlayer }; id = c.id; val now = System.currentTimeMillis(); val d = app.velthar.game.Dreams
+        val s = d.story(c, "velthar", emptyList(), warm = true).copy(ending = app.velthar.data.Ending(tr("Wach", "Awake"), "…", time = now - 3_600_000L)); fun m(r: String, t: String, i: Int) = app.velthar.data.ChatMessage(r, t, speaker = if (r == "user") null else c.name, time = now - 60_000L * (10 - i))
+        val l = listOf(m("assistant", d.nudge(s), 1)) + if (asked) listOf(m("user", d.ask(), 2), m("assistant", tr("*Sie rührt sehr lange in ihrem Tee.* Alles ist ein großes Wort. Es kam ein Spiegel darin vor. Und du standst zu nah.", "*She stirs her tea for a very long time.* Everything is a big word. There was a mirror in it. And you stood too close."), 3)) else emptyList()
+        vm.updateProfile { p -> p.copy(grownUp = 1, filters = p.filters.copy(fsk = 18, romance = 3), stories = p.stories + s, characters = p.characters.map { if (it.id == c.id) it.copy(affection = 82, nextNudge = "") else it }, chats = p.chats.filter { it.characterId != c.id } + app.velthar.data.PrivateChat(c.id, l)) } } }
+    @Test fun ageMorningAsk() = ageMorning("48al_morning_ask", false)
+    @Test fun ageMorningOn() = ageMorning("48al_morning_on", true)
     @Test fun agePlayDance() = ageDate("48ak_dance", 19, true)
     @Test fun agePlayWager() = ageDate("48ak_wager", 20, true)
     @Test fun agePlayDiceOwn() = ageDate("48af_dice_own", 2, true)

@@ -31,8 +31,10 @@ internal fun VentureBar(vm: AppViewModel, c: Character, chat: PrivateChat, calm:
     val title: String; val line: String; val tap: () -> Unit
     if (running != null) { title = running.title; line = tr("Euer Abenteuer wartet", "Your adventure is waiting"); tap = { play(running.id) } }
     else if (Venture.calls(chat.messages)) { title = tr("Zusammen aufbrechen", "Set out together"); line = tr("Macht ein Abenteuer daraus · 1 Nachricht", "Turn it into an adventure · 1 message"); tap = { vm.startVenture(c.id) } }
-    else { val dream = Dreams.running(vm.profile, c.id)
+    else { val dream = Dreams.running(vm.profile, c.id); val woke = remember(chat.messages, vm.profile.stories, vm.profile.filters) { Dreams.lately(app.velthar.game.Grown.cast(vm.profile, listOf(c), chat.messages), c)?.let { s -> Dreams.morning(s, chat.messages)?.let { s to it } } }
         if (dream != null) Way(Icons.Default.Bedtime, dream.title, tr("Der Traum wartet auf dich", "The dream is waiting for you")) { play(dream.id) }
+        else if (woke != null && (woke.second == Dreams.Morning.SHY || woke.second == Dreams.Morning.ASKED)) { val asked = woke.second == Dreams.Morning.ASKED; val say = if (asked) Dreams.awake() else Dreams.ask()
+            Way(Icons.Default.Bedtime, if (asked) tr("Den Traum weiterträumen, wach", "Go on dreaming, awake") else tr("Nach dem Traum fragen", "Ask about the dream"), "»" + woke.first.title + "« · " + tr("1 Nachricht", "1 message")) { vm.sendToCompanion(c.id, say) } }
         else if (Dreams.may(c, vm.profile) && Dreams.calls(chat.messages)) Way(Icons.Default.Bedtime, app.velthar.game.Eyes.whose(shortName(c)).let { tr("In $it Traum gehen", "Step into $it dream") }, tr("Kurz und seltsam · 1 Nachricht", "Short and strange · 1 message")) { vm.startDream(c.id)?.let(play) }
         return }
     Way(Icons.Default.Explore, title, line, tap)

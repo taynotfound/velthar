@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
+import app.velthar.ai.Ear
 import app.velthar.ai.NaturalVoice
 import app.velthar.ai.OnlineVoice
 import app.velthar.ai.VoicePacks
@@ -32,6 +33,10 @@ fun VoiceSetup(vm: AppViewModel) {
     val have = remember(vm.voicesVersion) { VoicePacks.installed(ctx).map { it.id }.toSet() }   // re-read after downloads/deletes
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val own = if (Lang.en) "en" else "de"
+    Text(tr("Zuhören", "Listening"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+    val ear = remember(vm.voicesVersion, own) { VoicePacks.installed(ctx, Ear.pack()) }
+    Panel { PackRow(vm, Ear.pack(), ear, tr("Velthar hört selbst zu", "Velthar listens itself"), if (ear) tr("Anrufe, freihändig und das Mikrofon im Chat", "Calls, hands-free and the microphone in the chat") else tr("Bis dahin hört Android zu.", "Until then Android listens.")) }
+    Text(tr("Anrufe und Gespräche ohne Googles Diktierfenster. Was du sagst, wird auf deinem Handy verstanden und als Ton nirgendwohin geschickt.", "Calls and talks without Google's dictation window. What you say is understood on your phone, and the sound is sent nowhere."), style = MaterialTheme.typography.bodySmall, color = muted)
     Text(tr("Stimmen", "Voices"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
     ChoiceGroup(listOf("auto" to "Auto", "online" to "Online", "natural" to "Offline", "phone" to "Android"), s.voiceEngine, { e -> vm.stopSpeaking(); vm.updateSettings { it.copy(voiceEngine = e) } })
     Text(when (s.voiceEngine) {
@@ -85,8 +90,8 @@ fun VoiceSetup(vm: AppViewModel) {
         Text(tr("Tippe eine Stimme an, um sie zu hören. Begleiter bekommen automatisch eine passende, im Editor kannst du sie ändern.", "Tap a voice to hear it. Companions get a fitting one automatically, you can change it in the editor."), style = MaterialTheme.typography.bodySmall, color = muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { NaturalVoice.VOICES.forEach { v -> AssistChip({ vm.preview(v) }, label = { Text(v.name) }, leadingIcon = { Icon(Icons.Default.VolumeUp, null, Modifier.size(18.dp)) }) } }
     }
-    Text(tr("Pocket TTS von Kyutai (CC BY 4.0), für sherpa-onnx umgebaut. Stimmen: VCTK, CSTR Edinburgh (CC BY 4.0), und freiwillige Spenden (CC0). Leichtes Modell: Supertonic 3, Supertone Inc. (OpenRAIL-M).",
-        "Pocket TTS by Kyutai (CC BY 4.0), converted for sherpa-onnx. Voices: VCTK, CSTR Edinburgh (CC BY 4.0), and volunteers' donations (CC0). Light model: Supertonic 3, Supertone Inc. (OpenRAIL-M)."), style = MaterialTheme.typography.labelSmall, color = muted)
+    Text(tr("Pocket TTS von Kyutai (CC BY 4.0), für sherpa-onnx umgebaut. Stimmen: VCTK, CSTR Edinburgh (CC BY 4.0), und freiwillige Spenden (CC0). Leichtes Modell: Supertonic 3, Supertone Inc. (OpenRAIL-M). Zuhören: NVIDIA FastConformer (CC BY 4.0), Moonshine (MIT), Silero VAD (MIT).",
+        "Pocket TTS by Kyutai (CC BY 4.0), converted for sherpa-onnx. Voices: VCTK, CSTR Edinburgh (CC BY 4.0), and volunteers' donations (CC0). Light model: Supertonic 3, Supertone Inc. (OpenRAIL-M). Listening: NVIDIA FastConformer (CC BY 4.0), Moonshine (MIT), Silero VAD (MIT)."), style = MaterialTheme.typography.labelSmall, color = muted)
 }
 
 @Composable

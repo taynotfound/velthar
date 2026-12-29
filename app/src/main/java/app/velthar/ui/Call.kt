@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.velthar.AppViewModel
 import app.velthar.ai.Sfx
+import app.velthar.ai.Ear
 import app.velthar.ai.Speech
 import app.velthar.ai.Voice
 import app.velthar.data.Character
@@ -128,7 +129,8 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
             }
             Row(Modifier.padding(top = Gap.l), horizontalArrangement = Arrangement.spacedBy(Gap.xl), verticalAlignment = Alignment.CenterVertically) {
                 if (on) { CallButton(Icons.Default.Keyboard, tr("Schreiben", "Type"), Color.White.copy(alpha = 0.18f), OnImage, !busy) { h.end(); Speech.stop(); words = "" }
-                    CallButton(Icons.Default.Mic, if (h.at == HandsFree.At.SPEAK) tr("Unterbrechen und sprechen", "Interrupt and speak") else tr("Sprechen", "Speak"), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, !busy, 76) { Speech.stop(); h.listen() } }
+                    val hearing = h.at == HandsFree.At.LISTEN && Ear.open
+                    Box(Modifier.loud()) { CallButton(if (hearing) Icons.Default.Check else Icons.Default.Mic, if (hearing) tr("Fertig gesprochen", "I have finished") else if (h.at == HandsFree.At.SPEAK) tr("Unterbrechen und sprechen", "Interrupt and speak") else tr("Sprechen", "Speak"), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, !busy, 76) { if (hearing) Ear.finish() else { Speech.stop(); h.listen() } } } }
                 CallButton(Icons.Default.CallEnd, tr("Auflegen", "Hang up"), Color(0xFFD5383A), Color.White) { hangUp() }
             }
         }

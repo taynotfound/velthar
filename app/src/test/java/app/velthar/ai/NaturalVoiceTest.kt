@@ -151,6 +151,18 @@ class NaturalVoiceTest {
         OnlineVoice.open(NaturalVoice.voice("f3")!!, text, "flüstert", OnlineVoice.Order("gemini", emptyMap())).use { s -> save("app_gemini_f3", generateSequence { s.next() }.map { NaturalVoice.Sound(it, s.rate) }.toList()) }
     }
 
+    /** Velthar's own ear hears Velthar's own voice: both models downloaded by the app, through the real native interface. Opt-in like above. */
+    @Test fun theEarUnderstandsTheVoice() {
+        assumeTrue(System.getProperty("velthar.netTests") == "true"); val light = VoicePacks.pack(ctx, VoicePacks.LIGHT); runBlocking { VoicePacks.install(ctx, light) { } }
+        for ((en, line) in listOf(false to "Ich war heute den ganzen Tag arbeiten, aber jetzt will ich mit dir reden.", true to "Tell me what happened at the tavern last night.")) {
+            val p = Ear.pack(en); runBlocking { VoicePacks.install(ctx, p) { } }; assertTrue(VoicePacks.installed(ctx, p)); val s = NaturalVoice.sound(ctx, light, NaturalVoice.voice("f3")!!, line, if (en) "en" else "de", 1f)
+            val x = FloatArray((s.samples.size.toLong() * Ear.RATE / s.rate).toInt()) { i -> s.samples[(i.toLong() * s.rate / Ear.RATE).toInt().coerceAtMost(s.samples.size - 1)] }
+            val r = com.k2fsa.sherpa.onnx.OfflineRecognizer(null, Ear.config(VoicePacks.dir(ctx, p), en)); fun plain(t: String) = t.lowercase().filter { it.isLetter() || it == ' ' }
+            val said = plain(Ear.read(r, x)).split(' '); val words = plain(line).split(' '); assertTrue("$said", words.count { it in said } >= words.size * 0.85f); r.release()
+            val v = com.k2fsa.sherpa.onnx.Vad(null, com.k2fsa.sherpa.onnx.VadModelConfig(com.k2fsa.sherpa.onnx.SileroVadModelConfig(model = File("src/main/assets/silero_vad.onnx").absolutePath)))
+            fun most(a: FloatArray): Float { v.reset(); return (0 until a.size / Ear.WINDOW).maxOf { v.compute(a.copyOfRange(it * Ear.WINDOW, (it + 1) * Ear.WINDOW)) } }
+            assertTrue("speech", most(x) > 0.8f); assertTrue("silence", most(FloatArray(Ear.RATE * 2)) < 0.35f); v.release() } }
+
     @Test fun aModelForAnotherLanguageDoesNotReadGerman() {
         have("it-small")
         assertFalse(NaturalVoice.speak(ctx, NaturalVoice.voice("f3")!!, listOf("Guten Morgen." to "de"), 1f, NaturalVoice.Plan(), { fail(it) }))

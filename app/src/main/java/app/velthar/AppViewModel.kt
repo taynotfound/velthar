@@ -2377,9 +2377,9 @@ ${Prompts.contentRules(profile.filters)}
                 app.velthar.ai.VoicePacks.install(getApplication(), p) { f -> viewModelScope.launch { if (voiceInstall != null) voiceInstall = p.id to f } }
                 // Three sentences: the first warms the model up, the others show how fast this phone is.
                 val own = if (Lang.en) "en" else "de"
-                if (p.lang == null || p.lang == own) hear(NaturalVoice.voiceFor(null), tr("Hallo. Willkommen in Velthar, wo die Schönheit Zähne hat. Möchtest du wissen, was hinter dem Nebelwald liegt?", "Hello. Welcome to Velthar, where beauty has teeth. Would you like to know what lies behind the misty forest?"), own, null, if (p.big) "big" else "small") 
+                if (!app.velthar.ai.Ear.ours(p) && (p.lang == null || p.lang == own)) hear(NaturalVoice.voiceFor(null), tr("Hallo. Willkommen in Velthar, wo die Schönheit Zähne hat. Möchtest du wissen, was hinter dem Nebelwald liegt?", "Hello. Welcome to Velthar, where beauty has teeth. Would you like to know what lies behind the misty forest?"), own, null, if (p.big) "big" else "small") 
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { error = tr("Stimmen konnten nicht geladen werden: ", "Couldn't download the voices: ") + e.message + tr(" – beim nächsten Versuch geht es dort weiter.", " – the next try goes on from there.") }
+            catch (e: Exception) { error = (if (app.velthar.ai.Ear.ours(p)) tr("Das Zuhören konnte nicht geladen werden: ", "Couldn't download the listening: ") else tr("Stimmen konnten nicht geladen werden: ", "Couldn't download the voices: ")) + e.message + tr(" – beim nächsten Versuch geht es dort weiter.", " – the next try goes on from there.") }
             finally { voiceInstall = null; voicesVersion++ }
         }
     }
@@ -2395,7 +2395,7 @@ ${Prompts.contentRules(profile.filters)}
         Speech.current = text
         viewModelScope.launch { while (Speech.isReading(text)) kotlinx.coroutines.delay(500); voicesVersion++ }   // the pace is known now
     }
-    fun deleteVoices(p: app.velthar.ai.VoicePacks.Pack) { viewModelScope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.VoicePacks.delete(getApplication(), p) }; voicesVersion++ } }
+    fun deleteVoices(p: app.velthar.ai.VoicePacks.Pack) { viewModelScope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.velthar.ai.Ear.release(); app.velthar.ai.VoicePacks.delete(getApplication(), p) }; voicesVersion++ } }
 
     // ---------------------------------------------------------------- music
     /** Set the scene's mood; plays only if music is switched on. null = fade out. */

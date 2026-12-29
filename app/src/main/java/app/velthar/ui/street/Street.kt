@@ -11,6 +11,7 @@ import app.velthar.ui.Figure
 import app.velthar.ui.Look
 import app.velthar.ui.NEAR
 import app.velthar.ui.Site
+import app.velthar.data.kindOf
 import app.velthar.ui.WITH_ME
 import kotlin.math.PI
 import kotlin.math.abs
@@ -161,7 +162,7 @@ internal class Street(val town: Ground) {
         if (town.spots.isEmpty()) people.forEach { if (!it.pet) { it.act = idle(it.id); it.now = it.act; it.into = 1f } }
         people.forEach { p -> old[p.id]?.takeIf { p.moved && !p.seated && StreetTown.dist(Offset(it.x, it.z), Offset(p.x, p.z)) < 6f }?.let { p.x = it.x; p.z = it.z } }
         val known = pets.associateBy { it.first.id }
-        pets = if (call) emptyList() else (people + listOfNotNull(mate)).mapNotNull { o -> val pet = o.figure?.character?.takeIf { c -> !o.pet && people.none { it.figure?.character?.ownerId == c.id } }?.petOf ?: return@mapNotNull null; val kind = Animals.named(pet.species) ?: return@mapNotNull null
+        pets = if (call) emptyList() else (people + listOfNotNull(mate)).mapNotNull { o -> val pet = o.figure?.character?.takeIf { c -> (!o.pet || o.beast == Animals.Kind.WIGHT) && people.none { it.figure?.character?.ownerId == c.id } }?.petOf ?: return@mapNotNull null; val kind = Animals.named(pet.species) ?: return@mapNotNull null
             val id = "pet:" + o.id; val fur = dressOf(pet.species + " fell").hair ?: kind.fur; val was = known[id]?.first; val side = if (Math.floorMod(id.hashCode(), 2) == 0) 1f else -1f; val at = was?.let { Offset(it.x, it.z) } ?: heel(o, side)
             Person(id, at.x, at.y, was?.yaw ?: o.yaw, null, fur, fur, kind.under(fur), side, true, if (kind == Animals.Kind.BEAR || kind == Animals.Kind.DRAGON) 0.7f else 1f, beast = kind).also { if (was != null) { it.phase = was.phase; it.stride = was.stride; it.into = was.into; it.y = was.y } } to o }
         stroked = stroked?.let { old -> pets.firstOrNull { it.first.id == old.id }?.first ?: old }
@@ -187,7 +188,7 @@ internal class Street(val town: Ground) {
         val met = people.minByOrNull { hypot(it.x - x, it.z - z) }?.takeIf { hypot(it.x - x, it.z - z) < 3f }
         // Whoever you walk up to waves, one at a time and not every time.
         if (push > 0.1f && people.none { it.wave > 0f }) people.filter { !it.pet && it.figure != null && time - it.greeted > 45f && it.act != Act.SIT && hypot(it.x - x, it.z - z) in 2.6f..6.5f && (it.x - x) * sin(facing) + (it.z - z) * cos(facing) > 0f }.minByOrNull { hypot(it.x - x, it.z - z) }?.let { it.greeted = time; it.wave = 2.1f }
-        fun says(p: Person) = !p.pet && (if (voice != null) p.id == voice else p.talk > 0f)
+        fun says(p: Person) = (!p.pet || p.beast == Animals.Kind.WIGHT) && (if (voice != null) p.id == voice else p.talk > 0f)
         (people + listOfNotNull(me, mate)).forEach { it.talk -= dt; it.doing -= dt; it.speaks = says(it); if (photo && (it === me || it === mate)) it.feel(dt, if (pose == Act.WAVE || pose == Act.LAUGH || pose == Act.HIPS) Mien.GLAD else it.told.mien) else it.feel(dt) }
         mateSays = mate?.let { it.speaks || it.doing > 0f } == true; val listen = mateSays || voice != null || people.any(::says)   // one speaks, the others listen
         if (push > 0.1f || photo || mate == null || stars) face = null else if (mateSays && face == null && !mate!!.pet) face = listOf(0.72f, -0.72f, 0.1f).map { k -> Offset(x - sin(yaw) * 1.75f + cos(yaw) * k, z - cos(yaw) * 1.75f - sin(yaw) * k) }.firstOrNull { town.free(it, 0.4f) && people.none { p -> hypot(p.x - it.x, p.z - it.y) < 0.8f } }
@@ -431,7 +432,7 @@ internal class Street(val town: Ground) {
         if (skin == Skin.TOY && !p.pet) { val hat = when { Extra.HOOD in p.extras -> 1f; Extra.HAT in p.extras || Extra.POINTED in p.extras -> 2f; Extra.HELMET in p.extras || p.folk == Folk.GUARD -> 3f; Extra.LONG in p.extras || p.folk in setOf(Folk.WOMAN, Folk.COOK, Folk.CITY_WOMAN) -> 4f; p.folk == Folk.MAGE -> 1f; p.folk == Folk.FARMER || p.folk == Folk.NOBLE -> 2f; else -> 0f }
             return listOf(of(TOY).also { it.pose[2] = hat; it.pose[3] = 1f }) }
         p.beast?.let { k -> val beat = when (skin) { Skin.PIXEL -> 8f; Skin.ANIME -> 12f; else -> 0f }; val now = (if (beat > 0f) kotlin.math.floor(time * beat) / beat else time) + p.seed
-            return listOf(Piece(FIGURE + Cast.ANIMAL + k.ordinal, M4.place(p.x, 0.06f + p.y, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 2f, 0f), arr(p.cloth), arr(p.hair), arr(p.skin), FloatArray(4), Animals.bones(k, now, p.phase / k.tall / p.tall, p.stride))) }
+            return listOf(Piece(FIGURE + Cast.ANIMAL + k.ordinal, M4.place(p.x, 0.06f + p.y + if (p.speaks) 0.02f * kotlin.math.abs(sin(now * 8f)) else 0f, p.z, p.yaw, p.tall), floatArrayOf(p.phase, p.stride, 2f, 0f), arr(p.cloth), arr(p.hair), arr(p.skin), FloatArray(4), Animals.bones(k, now, p.phase / k.tall / p.tall, p.stride))) }
         // Drawn people move in single pictures, those far away in every other one.
         val beat = when (skin) { Skin.PIXEL -> 8f; Skin.ANIME -> 12f; else -> 0f }; val now = if (beat > 0f) kotlin.math.floor(time * beat) / beat else time; odd = if (p === me) !odd else odd
         val bones = p.bones?.takeIf { far && odd } ?: Figures.bones(Figures.Move(now, p.phase, p.stride, p.now, p.into * p.into * (3f - 2f * p.into), p.mien, p.felt, p.speaks, p.seed, p.side, p.rise)).also { p.bones = it }
@@ -473,6 +474,8 @@ internal class Street(val town: Ground) {
         val h = Math.floorMod((f?.body ?: f?.id ?: id).hashCode() * 31 + 7, 9973); val own = f != null && f.kind != Figure.Kind.FOLK; val d = f?.character?.let(::dressOf)
         if (f?.pet == true) { val wild = f.beast?.let { b -> Animals.named(b)?.let { k -> k to (dressOf(b + " fell").hair ?: k.fur) } }; if (wild != null) return Person(id, px, pz, look, f, wild.second, wild.second, wild.first.under(wild.second), -1f, true, if (wild.first == Animals.Kind.DRAGON) 1.7f else 1.15f, beast = wild.first)
             val kind = f.character?.let { Animals.named(dressWords(it)) } ?: listOf(Animals.Kind.CAT, Animals.Kind.DOG, Animals.Kind.FOX, Animals.Kind.RABBIT)[h % 4]; val fur = d?.hair ?: d?.cloth ?: kind.fur; return Person(id, px, pz, look, f, fur, fur, kind.under(fur), -1f, true, 1f, beast = kind) }
+        // Whoever is no human at all has a body of their own kind.
+        if (f?.character?.kindOf == app.velthar.data.Kind.CREATURE && Animals.named(dressWords(f.character)) == Animals.Kind.WIGHT) { val k = Animals.Kind.WIGHT; return Person(id, px, pz, look, f, k.fur, k.fur, k.light, -1f, true, 1.35f, beast = k) }
         val snout = d != null && (Extra.WOLF in d.marks || Extra.LIZARD in d.marks)
         val folk = (if (id == "me" && d == null) Folk.ROVER else folkOf(f, h, town.world)).let { if (snout && it in setOf(Folk.GUARD, Folk.MAGE, Folk.SMITH, Folk.ELDER, Folk.FARMER, Folk.NOBLE)) Folk.ROVER else it }   // no helmet fits over a snout
         val cloth = d?.cloth ?: if (id == "me") Color(0xFFE0A84A) else if (own) Color.hsv(Math.floorMod(f!!.id.hashCode(), 360).toFloat(), 0.5f, 0.68f) else CLOTHS[h % CLOTHS.size]

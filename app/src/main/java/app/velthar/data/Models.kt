@@ -779,6 +779,7 @@ data class AppSettings(
     val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | online | natural | phone
     val voiceCast: Boolean = true,                     // a page is read with parts: everybody in their own voice
     val voiceOnline: String = "auto",                  // OnlineVoice.CHOICES; only used with voiceEngine "online"
+    val earAsked: Boolean = false,                     // Velthar's own ear was offered once (ai/Ear.kt)
     val voiceSize: String = "auto",                    // auto (big model if the phone keeps up) | small | big
     val music: Boolean = true,                         // generative background music that follows the scene (menus too)
     val sfx: Boolean = true,                           // little sounds for sending, replies, hearts, coins, milestones

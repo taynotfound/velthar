@@ -28,7 +28,7 @@ object Paws {
     /** What an animal of this kind is good at; one nobody has heard of can still make a scene. */
     fun talents(species: String): List<Talent> = when (Animals.named(species)) {
         DOG -> listOf(Talent.TRACK, Talent.CALM); HUSKY, WOLF -> listOf(Talent.TRACK, Talent.SCARE); FOX -> listOf(Talent.TRACK, Talent.STEAL); CAT -> listOf(Talent.SLIP, Talent.CALM)
-        RAVEN, GULL -> listOf(Talent.SCOUT, Talent.STEAL); OWL -> listOf(Talent.SCOUT, Talent.SNIFF); PARROT -> listOf(Talent.SCOUT, Talent.ECHO); RAT, IMP -> listOf(Talent.SLIP, Talent.STEAL)
+        RAVEN, GULL -> listOf(Talent.SCOUT, Talent.STEAL); OWL -> listOf(Talent.SCOUT, Talent.SNIFF); PARROT -> listOf(Talent.SCOUT, Talent.ECHO); RAT, IMP, WIGHT -> listOf(Talent.SLIP, Talent.STEAL)
         BEETLE -> listOf(Talent.SLIP, Talent.SNIFF); HEDGEHOG, PIG -> listOf(Talent.SNIFF, Talent.LURE); SALAMANDER -> listOf(Talent.SLIP, Talent.SPARK); DRAGON -> listOf(Talent.SPARK, Talent.SCARE)
         BEAR, GOAT -> listOf(Talent.FORCE, Talent.SCARE); HORSE, COW, DONKEY -> listOf(Talent.FORCE, Talent.CALM); PEACOCK, CHICKEN, DUCK, FROG -> listOf(Talent.LURE, Talent.SNIFF); RABBIT, SHEEP, DEER -> listOf(Talent.CALM, Talent.LURE)
         null -> listOf(Talent.LURE, Talent.SNIFF) }

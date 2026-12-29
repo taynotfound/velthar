@@ -877,7 +877,9 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
 
     // ------------------------------------------------------------------------------------------ the rooms
 
-    fun paint(room: Room) {
+    /** A picture pressed flat has no unit to step by: the loops that lay planks and panes would never end. */
+    val flat = u < 1f
+    fun paint(room: Room) { if (flat) return;
         val dye = DYES[Math.floorMod(seed, DYES.size)]
         val other = DYES[Math.floorMod(seed / 7 + 2, DYES.size)]
         when (room) {
@@ -1140,7 +1142,7 @@ private fun grounded(land: Land, weather: Weather) = if (weather != Weather.SNOW
 /** The same picture without people and standing still: for covers. */
 @Composable
 fun ScenePainting(v: View, modifier: Modifier = Modifier) = Canvas(modifier.clipToBounds()) { paintView(v) }
-internal fun DrawScope.paintView(v: View) = Scene(this, v.night, 1.3f, v.seed, grounded(landOf(v.world), v.weather), v.weather == Weather.SNOW).run { if (!elsewhere(v.room, v.world)) paint(v.room); fall(v.weather); finish() }
+internal fun DrawScope.paintView(v: View) = if (size.height < 9f || size.width < 1f) Unit else Scene(this, v.night, 1.3f, v.seed, grounded(landOf(v.world), v.weather), v.weather == Weather.SNOW).run { if (!elsewhere(v.room, v.world)) paint(v.room); fall(v.weather); finish() }
 
 /**
  * The inside of a place with whoever is there. [seed] makes two rooms of the same kind differ

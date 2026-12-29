@@ -265,6 +265,10 @@ class RpAiTest {
     @Test fun onceMore() = go { val c = Chat("dagny", 85, adult, "onceMore"); c.profile = c.profile.copy(grownUp = 1); val n = app.velthar.data.Night(System.currentTimeMillis() - 9 * 86_400_000L, "auf dem Wachturm", "Lass die Stiefel an, falls was ist.", "Verabredet"); c.me = c.me.copy(nights = listOf(n))
         c.hour = 12; c.turn(app.velthar.game.Nights.again(n, 12)); c.check("agreed", c.tryst?.day == 100L, "${c.tryst}"); c.hour = 20; val a = c.turn("*Ich steige die letzte Leiter hinauf.* Da bin ich."); c.check("takes it up", Regex("stiefel|turm|damals|letzte[ns]? mal|diesmal", RegexOption.IGNORE_CASE).containsMatchIn(a.text), a.text.take(300)); c.finish() }
 
+    /** Swapped parts, at the harmless level: the thief is them now, and a pair of kings wins. */
+    @Test fun swapped() = go { for ((id, who, say) in listOf(Triple("thief", "mirelle", "Und die Ausrede?"), Triple("order", "dagny", "Ich mag es langsam, und Kitzeln ist tabu."), Triple("court", "aurel", "Erster Versuch. Ich höre."))) {
+        val c = Chat(who, 80, adult, "swapped-$id"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == id }.let { app.velthar.game.Dates.turned(it) ?: it }; c.turn(plan.ask, plan.title); c.turn(say); c.finish() } }
+
     /** The newer plays, at the harmless level: who is who, and does it begin. */
     @Test fun newPlays() = go { for ((id, who, say) in listOf(Triple("tailor", "brann", "*Ich hebe die Arme.* Fangen Sie an. Wo messen Sie zuerst?"), Triple("cards", "vex", "Ein Paar Könige. Und du?"), Triple("fortune", "juna", "*Ich halte dir die Hand hin.* Na dann."))) {
         val c = Chat(who, 80, adult, "newPlays-$id"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == id }; c.turn(plan.ask, plan.title); c.turn(say); c.finish() } }

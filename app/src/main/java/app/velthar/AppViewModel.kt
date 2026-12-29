@@ -1709,7 +1709,7 @@ ${Prompts.contentRules(profile.filters)}
     fun sendToCompanion(charId: String, text: String, photo: String? = null, quote: String? = null, letter: String? = null): Boolean {
         val c = character(charId) ?: return false
         // A plain yes to what they invited to is the invitation accepted: with its place and its parts.
-        if (quote == null && photo == null && letter == null && !isSafety(text) && app.velthar.game.Tryst.agrees(text)) offeredBy(charId)?.takeIf { !it.id.startsWith("own:") }?.let { return askOut(charId, it, text) }
+        if (quote == null && photo == null && letter == null && !isSafety(text) && app.velthar.game.Tryst.agrees(text)) offeredBy(charId)?.let { return askOut(charId, it, if (it.id.startsWith("own:")) (text.trim() + "\n" + it.ask).take(700) else text) }
         // The safeword counts in a letter too: then it is no letter any more.
         if (letter != null && isSafety(letter)) return sendToCompanion(charId, letter)
         if (!c.canDm || isWaiting(charId) || !(isSafety(text) || spendMessage(if (photo != null) PHOTO_MESSAGES else 1))) return false

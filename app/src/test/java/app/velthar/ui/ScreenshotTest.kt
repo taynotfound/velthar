@@ -358,7 +358,9 @@ open class ScreenshotTest {
     @Test fun meetSomeone() = lit(0f) { screen("65_meet", { vm -> val d = app.velthar.game.VillageTown.of(hamlet)
         Meet(vm, d, d.staysAt(System.currentTimeMillis()).first { it.who.wares.isNotEmpty() }) {} }) }
     private fun errandIn(vm: AppViewModel): Pair<app.velthar.game.Destination, app.velthar.game.Stay> { val d = app.velthar.game.VillageTown.of(hamlet)
-        return d to d.staysAt(System.currentTimeMillis()).first { !it.asleep && vm.errandOffer(d, it.who)?.kind == app.velthar.data.Errand.BRING } }
+        val now = System.currentTimeMillis()
+        // Not everybody is up at every hour: whoever has one is met when they are.
+        return d to (0L..23L).firstNotNullOf { h -> d.staysAt(now + h * 3_600_000L).firstOrNull { !it.asleep && vm.errandOffer(d, it.who)?.kind == app.velthar.data.Errand.BRING } } }
     @Test fun someoneNeedsAHand() = lit(0f) { screen("67_errand_offer", { vm -> val (d, s) = androidx.compose.runtime.remember { errandIn(vm) }; Meet(vm, d, s) {} }) }
     @Test fun errandOnTheMap() = lit(0f) { screen("68_errand_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { vm -> village(vm); errandIn(vm).let { (d, s) -> vm.takeErrand(vm.errandOffer(d, s.who)!!) } } }
     @Test fun whatATraderSellsYouCanBuy() {
@@ -1071,6 +1073,7 @@ open class ScreenshotTest {
     @Test fun agePlayWhisper() = ageDate("48u_play_whisper", 13, true)
     @Test fun agePlayJar() = ageDate("48y_play_jar", 1, true)
     @Test fun agePlayDare() = ageDate("48q_play_dare", 0, true)
+    @Test fun ageLetterBack() = screen("48ad_letter_back", { _ -> LetterDesk("Ysolde", "Tay", app.velthar.game.Embers.REPLIES[2], {}, app.velthar.game.Embers.REPLIES) {} })
     @Test fun ageLetter() = screen("48r_letter", { _ -> LetterDesk("Ysolde", "Tay", app.velthar.game.Embers.OPENINGS[1], {}, app.velthar.game.Embers.OPENINGS) {} })
     @Test fun agePlaySpouses() = ageDate("48m_play_spouses", 9, true)
     @Test fun agePlayOwnKept() = ageDate("48o_play_own_kept", app.velthar.game.Dates.PLAYS.size, true)

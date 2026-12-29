@@ -110,7 +110,7 @@ object Embers {
         val never = pick(listOf(tr("Tabu: Spott über etwas gerade Gestandenes.", "Off limits: mocking something just confessed."), tr("Tabu: gedrängt werden; Schweigen heißt Nein.", "Off limits: being pushed; silence means no."), tr("Tabu: danach so tun, als wäre nichts gewesen.", "Off limits: pretending afterwards that nothing happened."), tr("Tabu: von hinten überrascht werden, Schmerz.", "Off limits: being surprised from behind, pain."), tr("Tabu: Publikum, Vergleiche mit anderen.", "Off limits: an audience, comparisons with others.")), c.name.length)
         return "$first $lead $likes $never" }
 
-    private val LOVE = Regex("\\blieb(?:e|en|ste[rn]?)\\b|\\blove|sehn(?:e|sucht)|vermiss|\\bmiss you|\\blong(?:ing)? for|begehr|\\bdesire|\\bwill dich|\\bwant you|heute nacht|tonight|\\bherz|\\bheart|träum|\\bdream", RegexOption.IGNORE_CASE)
+    private val LOVE = Regex("\\blieb(?:e|en|ste[rn]?)\\b|\\blove|sehn(?:e|sucht)|vermiss|\\bmiss you|\\blong(?:ing)? for|begehr|\\bdesire|\\bwill dich|\\bwant you|heute nacht|tonight|\\bherz|\\bheart|träum|\\bdream|\\bkissen|\\bpillow|war mir warm|got warm|letzten satz: ja|last sentence: yes", RegexOption.IGNORE_CASE)
     /** A love letter gets one back, in the same tone; an ordinary letter is answered as always. */
     fun letter(m: ChatMessage?, p: Profile, who: Character): String { val t = m?.takeIf { it.role == "user" }?.paper?.text ?: return ""
         if (p.filters.romance < 2 || !Grown.up(p) || who.affection < 40 || Grown.youngWords(t) || !(NEAR.containsMatchIn(t) || LOVE.containsMatchIn(t)) || app.velthar.ai.Prompts.signal(t, p.filters.safeword) >= 2) return ""
@@ -122,6 +122,10 @@ object Embers {
     val OPENINGS get() = listOf(tr("Ich schreibe dir das, weil ich es dir nicht ins Gesicht sagen kann, ohne rot zu werden: ", "I'm writing this because I can't say it to your face without blushing: "), tr("Seit gestern Nacht denke ich an genau eine Sache. ", "Since last night I've been thinking about exactly one thing. "),
         tr("Wenn du das hier liest, bin ich schon auf dem Weg zu dir, und ich habe nicht vor, viel zu reden. ", "By the time you read this I'm on my way to you, and I don't plan to talk much. "), tr("Drei Dinge, die ich mit dir vorhabe, und du darfst jedes davon streichen. Erstens: ", "Three things I have in mind for us, and you may cross out any of them. First: "))
 
+    /** The first lines of an answer, when what they wrote is still lying there. */
+    val REPLIES get() = listOf(tr("Dein Zettel liegt jetzt unter meinem Kissen, damit ihn keiner findet. ", "Your note is under my pillow now, so that nobody finds it. "), tr("Zu deinem letzten Satz: ja. Und ich hätte da noch einen Zusatz: ", "To your last sentence: yes. And I'd like to add something: "), tr("Ich habe es zweimal gelesen. Beim zweiten Mal war mir warm. ", "I read it twice. The second time I got warm. "))
+    /** Something handwritten from them, and nothing said since: a letter or a note, not a contract or a sign. */
+    fun wrote(turns: List<ChatMessage>, who: Character) = turns.lastOrNull()?.takeIf { it.role == "assistant" }?.paper?.let { (it.by.isBlank() || who.name.contains(it.by.callName(), true)) && Finds.kindOf(it.kind) in setOf(Finds.Kind.LETTER, Finds.Kind.NOTE) } == true
     /** A word to the director for the next answer only: key, what the chip says, what the model is told. */
     class Cue(val key: String, private val de: String, private val en: String, val told: String) { val name get() = tr(de, en) }
     val CUES = listOf(

@@ -15,10 +15,24 @@ object Nights {
     /** The one companion a page is about; nobody if there are two or more in it. */
     fun withWhom(comps: List<Character>, page: String): Character? = comps.filter { it.kindOf == Kind.HUMAN && !it.dead && page.contains(it.name.callName(), true) }.singleOrNull()
     /** After an answer: is this a night to remember? One evening is one entry; its sentence may still get better. */
-    fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene): List<Night> {
+    fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene, why: String = ""): List<Night> {
         if (!Grown.sensual(p) || c.affection < 40 || Embers.at(turns, p.filters.safeword) != Embers.At.THERE) return c.nights
         val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull()
-        return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }) else (c.nights + Night(now, place.take(60), said)).takeLast(30) }
+        return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }) else (c.nights + Night(now, place.take(60), said, why.take(80))).takeLast(30) }
+
+    /** What tonight is: the game that is going on, or the evening the two had agreed on. */
+    fun why(turns: List<ChatMessage>, t: Plan?, today: Long, hour: Int, safeword: String = ""): String = Dates.running(turns, safeword, 1)?.title ?: t?.takeIf { Tryst.due(it, today, hour) == Tryst.Due.NOW }?.let { tr("Verabredet", "A date") }.orEmpty()
+
+    private val AGAIN = Regex("wei(?:ß|ss)t du noch|erinnerst du dich|denkst du (?:auch )?(?:noch|manchmal) an|do you remember|remember (?:when|that|the)|do you (?:still|ever) think (?:of|about)", RegexOption.IGNORE_CASE)
+    /** What the chronicle puts into the text field: one evening, by its own words. */
+    fun ask(n: Night): String { val where = n.place.trim(); val said = n.said.trim(); return tr("Weißt du noch, unser Abend", "Do you remember our evening") + (if (where.isEmpty()) "" else " ($where)") + "?" + (if (said.isEmpty()) "" else tr(" Da hast du gesagt: »$said«", " You said: “$said”")) }
+    /** Which of their evenings the player means; null when it is about something else. */
+    fun meant(c: Character, text: String): Night? { if (!AGAIN.containsMatchIn(text)) return null; val told = c.nights.asReversed()
+        return told.firstOrNull { it.said.isNotBlank() && it.said in text } ?: told.firstOrNull { it.place.length > 3 && text.contains(it.place, true) } ?: told.firstOrNull()?.takeIf { Regex("abend|nacht|\\bnight|evening", RegexOption.IGNORE_CASE).containsMatchIn(text) || Embers.near(text) } }
+    /** Remembering together: the same evening from their side, and what they kept to themselves then. [p] already through [Grown.cast]. */
+    fun recall(c: Character, text: String, p: Profile, now: Long = System.currentTimeMillis()): String { if (!Grown.up(p) || p.filters.romance < 2 || c.affection < 40) return ""; val n = meant(c, text)?.takeIf { now - it.at >= HOURS } ?: return ""; val name = c.name.callName(); val days = (now - n.at) / DAY
+        return " | WEISST DU NOCH: Der Spieler erinnert an einen eurer Abende (" + listOf(if (days < 1) "gestern" else if (days < 14) "vor $days Tagen" else "vor längerer Zeit", n.place, n.why).filter { it.isNotBlank() }.joinToString(", ") + (if (n.said.isBlank()) "" else "; $name sagte da: »${n.said}«") + "). $name erinnert sich genau und erzählt es von der eigenen Seite: EINE Einzelheit, die der Spieler nicht wissen kann (was $name in dem Augenblick dachte, fast gesagt hätte oder sich seitdem fragt), und was es heute noch auslöst. " +
+            "Steht etwas dazu im Gespräch, bleib dabei; sonst nichts behaupten, was der Spieler getan oder gesagt haben soll. Es ist Erinnern, keine neue Szene; $name fragt zurück, was ihm davon geblieben ist, und lässt offen, ob man es wiederholt. " + (if (p.filters.romance >= Filters.EXPLICIT) "" else "Andeuten, nicht ausmalen. ") }
 
     /** How far the two of them are. [turns]: the talk, for what was there before anybody kept count. */
     fun note(c: Character, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val before = c.nights.filter { now - it.at >= HOURS }; val name = c.name.callName(); val last = before.lastOrNull()

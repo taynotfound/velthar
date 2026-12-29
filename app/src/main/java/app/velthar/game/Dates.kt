@@ -68,7 +68,7 @@ object Dates {
     val OVER get() = tr("*Ich nehme die Maske ab.* Das Spiel ist vorbei, jetzt nur wir. Wie war es für dich?", "*I take the mask off.* The game is over, just us now. How was it for you?")
     private fun ends(t: String) = t.startsWith("*Ich nehme die Maske ab.*") || t.startsWith("*I take the mask off.*")
     /** The play that is on and has gone on long enough to talk about; null otherwise. */
-    fun running(history: List<ChatMessage>, safeword: String = ""): Plan? { val at = history.indexOfLast { of(it) != null }; if (at < 0 || !playing(history, safeword) && "WAHRHEIT ODER PFLICHT, läuft" !in note(history, "", safeword)) return null; return if (history.drop(at).count { it.role == "user" } >= 4) of(history[at]) else null }
+    fun running(history: List<ChatMessage>, safeword: String = "", least: Int = 4): Plan? { val at = history.indexOfLast { of(it) != null }; if (at < 0 || !playing(history, safeword) && "WAHRHEIT ODER PFLICHT, läuft" !in note(history, "", safeword)) return null; return if (history.drop(at).count { it.role == "user" } >= least) of(history[at]) else null }
     /** The play the two of them have just stepped out of, as long as they are still talking about it. */
     fun justOver(history: List<ChatMessage>): Plan? { val at = history.indexOfLast { of(it) != null }; if (at < 0) return null; val i = history.drop(at).indexOfFirst { it.role == "user" && ends(it.text) }; return if (i < 0 || history.drop(at + i).count { it.role == "user" } > 2) null else of(history[at]) }
     /** What it was made of, to be kept as gladly or never. */

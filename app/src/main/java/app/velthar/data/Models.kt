@@ -135,7 +135,7 @@ data class Promise(val what: String, val at: Long, val kept: Long = 0, val asked
 
 /** A time the player and a companion were close: when, where, and one thing they said. */
 @Serializable
-data class Night(val at: Long, val place: String = "", val said: String = "")
+data class Night(val at: Long, val place: String = "", val said: String = "", /** What it was: agreed on beforehand, a play; blank when it just happened. */ val why: String = "")
 
 /** A question for two: what the player said to it, and what the companion said. */
 @Serializable

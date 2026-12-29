@@ -86,7 +86,9 @@ object Dates {
         "masseur" to Turned("Leg dich hin, sagt das Badehaus, eine Stunde bei mir, und du vergisst deinen Namen. Wo tut es weh? Und wo hätte es gern jemand bemerkt?", "Lie down, says the bathhouse, an hour with me and you'll forget your own name. Where does it hurt? And where would it have liked to be noticed?", "Die Figur dreht sich um, sieht den Spieler an und bittet, dass er einfach weitermacht, ohne Vorwand", "die Figur ist Gast, der Spieler hat die Hände; sie sagt, was guttut, was kitzelt und wo er bleiben soll, erst knapp, dann ehrlicher, und auf halber Strecke darf getauscht werden"))
     private const val AROUND = "~"
     private val SWAPPED: Map<String, Plan> by lazy { PLAYS.mapNotNull { p -> TURNED[p.id]?.let { p.id to p.with(p.id + AROUND, it.de, it.en, it.turn, it.roles) } }.toMap() }
-    fun turned(plan: Plan): Plan? = SWAPPED[plan.id]
+    fun turned(plan: Plan): Plan? = SWAPPED[plan.id] ?: if (!plan.id.startsWith("own:")) null else cast(plan.ask).let { (me, you, scene) ->
+        // "You find me on the beach" would be told by the wrong one then: only a scene without I and you can be swapped.
+        if (me.isBlank() || you.isBlank() || WE.containsMatchIn(scene)) null else own(OwnPlay(plan.id.removePrefix("own:"), written(you, me, scene))) }
     fun plays(p: Profile) = if (Grown.sensual(p)) PLAYS + p.plays.map(::own) else emptyList()
 
     /** Said to leave a play: the masks come off, and the two of them talk about it as themselves. */
@@ -113,7 +115,13 @@ object Dates {
     private const val OWN = "🎭 "
     /** A role play the player wrote: everything about it is in the invitation itself. */
     fun own(o: OwnPlay) = Plan("own:" + o.title, "✍️", 3, OWN + o.title, OWN + o.title, "in meinem Zimmer", "in my room", o.ask, o.ask,
-        "Etwas, das in dieser Geschichte angelegt ist, kommt anders als gedacht und bringt euch näher", "was der Spieler sich ausgedacht hat und in der Einladung steht: ${o.ask.replace('\n', ' ').take(300)}")
+        "Etwas, das in dieser Geschichte angelegt ist, kommt anders als gedacht und bringt euch näher", cast(o.ask).let { (me, you, scene) -> (if (me.isBlank()) "" else "der SPIELER spielt: $me; ") + (if (you.isBlank()) "" else "die Figur spielt: $you; ") + "was der Spieler sich ausgedacht hat und in der Einladung steht: ${scene.replace('\n', ' ').take(300)}" })
+    /** An invitation of one's own: who plays whom on a line each, then the scene. */
+    fun written(me: String, you: String, scene: String) = listOf(me.trim().take(80).let { if (it.isEmpty()) "" else tr("Ich bin: ", "I am: ") + it }, you.trim().take(80).let { if (it.isEmpty()) "" else tr("Du bist: ", "You are: ") + it }, scene.trim().take(400)).filter { it.isNotEmpty() }.joinToString("\n")
+    private val ME = Regex("^(?:Ich bin|I am): *(.+)$", RegexOption.MULTILINE); private val YOU = Regex("^(?:Du bist|You are): *(.+)$", RegexOption.MULTILINE)
+    private val WE = Regex("(?<!\\p{L})(ich|mich|mir|mein\\p{L}*|du|dich|dir|dein\\p{L}*|i|me|my|mine|you|your|yours)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** Back out of the invitation: the player's part, the companion's, and the rest. */
+    private fun cast(ask: String) = Triple(ME.find(ask)?.groupValues?.get(1)?.trim().orEmpty(), YOU.find(ask)?.groupValues?.get(1)?.trim().orEmpty(), ask.replace(ME, "").replace(YOU, "").trim())
 
     /** What was last said when the two of them had this evening or this play before; null if it is the first time. [at]: where the new one begins. */
     fun before(history: List<ChatMessage>, plan: Plan, at: Int = history.size): String? { val i = history.take(at).indexOfLast { of(it)?.id == plan.id }; if (i < 0) return null

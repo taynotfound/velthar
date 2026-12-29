@@ -211,10 +211,17 @@ class GrownTest {
         fun a(t: String) = ChatMessage("assistant", t)
         val c = Character(name = "Dagny", affection = 80); fun p(about: String = "", pace: Int = 0) = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL, about = about, pace = pace))
         fun go(n: Int) = (1..n).flatMap { listOf(u("*Ich küsse dich.*"), a("*Dagny küsst dich zurück, Nummer $it.*")) } + u("*Ich küsse dich.*")
-        assertEquals(4, Embers.deep(go(4))); assertEquals(0, Embers.deep(go(4) + a("Der Regen hat aufgehört."))); assertTrue("welche Hand wo ist" in Embers.note(go(2), p(), c)); assertFalse("kippen" in Embers.note(go(2), p(), c)); assertTrue("kippen" in Embers.note(go(4), p(), c)); assertTrue("Höhepunkt" in Embers.note(go(7), p(), c)); assertFalse("Höhepunkt" in Embers.note(go(7), p(pace = 1), c))
+        assertEquals(4, Embers.deep(go(4))); assertEquals(0, Embers.deep(go(4) + a("Der Regen hat aufgehört."))); assertTrue("welche Hand wo ist" in Embers.note(go(2), p(), c)); assertFalse("kippen" in Embers.note(go(2), p(), c)); assertTrue("kippen, nämlich" in Embers.note(go(3), p(), c)); assertTrue("wirkt nach" in Embers.note(go(4), p(), c)); assertEquals("another evening, another turn", 8, (0..7).map { Embers.twist(it * 3, "Runa") }.toSet().size); assertTrue("Höhepunkt" in Embers.note(go(7), p(), c)); assertFalse("Höhepunkt" in Embers.note(go(7), p(pace = 1), c))
         assertTrue("»Narbe an der Hüfte«" in Embers.note(go(2), p(" Narbe an\nder Hüfte "), c)); assertFalse("Über den Spieler" in Embers.note(go(2), p(), c)); assertEquals("", Embers.note(listOf(u("Schönes Wetter.")), p("Narbe"), c))
         for (no in listOf("ich bin 16", "noch ein Kind", "17 Jahre alt")) { assertNull(no, Embers.aboutMe(no)); assertFalse("Über den Spieler" in Embers.note(go(2), p(no), c)) }
         assertEquals(Embers.ABOUT_MOST, Embers.aboutMe("a".repeat(400))!!.length) }
+    @Test fun anEveningLingers() { val now = System.currentTimeMillis(); val h = 3_600_000L; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
+        fun c(ago: Long, aff: Int = 80) = Character(name = "Dagny", affection = aff, nights = listOf(Night(now - ago * h, "Schmiede")))
+        fun t(say: String, d: Int = 0) = listOf(ChatMessage("user", "Hallo."), ChatMessage("assistant", "Na?", affection = d), ChatMessage("user", say))
+        val n = Nights.echo(c(26), t("Wie läuft die Arbeit?"), p, now); assertTrue(n, "NACHKLANG" in n && "Schmiede" in n && "einem Tag" in n && "keine neue Szene" in n); assertTrue("ganz leise" in Nights.echo(c(60), t("Na?"), p, now))
+        val sent = Embers.staged(t("Na?"), n, null, "Dagny"); assertTrue(sent.last().text, sent.last().text.startsWith("Na?") && "*Seit eurem Abend: " in sent.last().text && "»" !in sent.last().text); assertEquals("fades", t("Na?").last().text, Embers.staged(t("Na?"), Nights.echo(c(60), t("Na?"), p, now), null, "Dagny").last().text)
+        for ((who, talk) in listOf(c(2) to t("Na?"), c(24 * 6) to t("Na?"), c(26, 10) to t("Na?"), c(26) to t("Mir geht es schlecht."), c(26) to t("Na?", -3), c(26) to t("*Ich küsse dich.*"), c(26).copy(nights = emptyList()) to t("Na?"))) assertEquals("", Nights.echo(who, talk, p, now))
+        assertEquals("", Nights.echo(c(26), t("Na?"), p.copy(filters = p.filters.copy(romance = 2)), now)) }
     @Test fun everyEveningHasItsOwnMood() {
         val now = System.currentTimeMillis(); val c = Character(name = "Dagny", affection = 80); fun after(n: Int, h: Int = 24) = c.copy(nights = (1..n).map { Night(now - h * 3_600_000L * it) })
         val f = Filters(fsk = 18, romance = Filters.SENSUAL)

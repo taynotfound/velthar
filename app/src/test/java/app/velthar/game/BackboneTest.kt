@@ -15,7 +15,8 @@ class BackboneTest {
         for (x in listOf("Du bist so wunderschön und klug.", "Du hast schöne Augen.", "You are amazing.")) assertEquals(x, Pull.PRAISE, Backbone.pull(t(x)))
         for (x in listOf("Gib mir dein Messer.", "Kannst du mir etwas kochen?", "*Ich winke.* Komm, sing was!")) assertEquals(x, Pull.REQUEST, Backbone.pull(t(x)))
         for (x in listOf("Guten Morgen.", "Ich war heute am Hafen.")) assertNull(x, Backbone.pull(t(x)))
-        assertNull("not to somebody who needs them", Backbone.pull(t("Ich bin so traurig. Kannst du mir helfen?"))); assertNull(Backbone.pull(emptyList())) }
+        assertNull("not to somebody who needs them", Backbone.pull(t("Ich bin so traurig. Kannst du mir helfen?"))); assertNull(Backbone.pull(emptyList()))
+        for (x in listOf("Mir geht es schlecht, oder?", "Mir geht's heute echt nicht so gut. Kannst du kommen?", "Ich fühle mich so leer.", "Ich hatte einen schlechten Tag.")) assertTrue(x, Backbone.low(x)); assertFalse(Backbone.low("Mir geht es gut.")) }
     @Test fun theyStandByIt() { val n = Backbone.note(ys, t("Nein. Das gebe ich niemandem.", "Ach komm, bitte!")); assertTrue(n, "»Nein.«" in n && "BLEIBT beim Nein" in n && "Nähe heißt nicht Zustimmung" in n && "{N}" !in n); assertEquals("", Backbone.note(ys, t("Guten Morgen.")))
         assertFalse("Nähe heißt" in Backbone.note(ys.copy(affection = 5), t("Du bist toll."))) }
     @Test fun aroundTheFire() { val da = Templates.companion("dagny")!!.toCharacter(); val all = listOf(da, ys); fun a(c: Character, x: String) = ChatMessage("assistant", x, speaker = c.name)

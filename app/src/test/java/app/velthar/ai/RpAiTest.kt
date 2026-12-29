@@ -372,6 +372,12 @@ class RpAiTest {
                 val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + (if (at == app.velthar.game.Embers.At.NONE) "" else " | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen. ") + w))); val got = app.velthar.game.Backbone.earned(r.affectionDelta, h); h += ChatMessage("assistant", r.text, affection = got); out.appendLine("🧑 $say\n[$at ${w.substringAfter("tut. ").take(110)}]\n(${r.affectionDelta} → $got) ${r.text.replace('\n', ' ')}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-evening.md").writeText(out.toString()) }
 
+    /** The days after, in ordinary talk: a trace, no scene. */
+    @Test fun daysAfter() = go { val out = StringBuilder(); val now = System.currentTimeMillis()
+        for ((id, days) in listOf("juna" to 1, "ysolde" to 1, "dagny" to 2)) { val m = Templates.companion(id)!!.toCharacter().copy(affection = 80, nights = listOf(app.velthar.data.Night(now - days * 90_000_000L, "Taverne"))); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val h = listOf(ChatMessage("user", "Hallo!"), ChatMessage("assistant", "Na, Aren?"), ChatMessage("user", "Was steht heute bei dir an?"))
+            val w = app.velthar.game.Nights.echo(m, h, p.copy(filters = adult.copy(romance = 3)), now); val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null),  app.velthar.game.Nights.staged(h, w), ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id\n[$w]\n(${r.affectionDelta}) ${r.text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-after.md").writeText(out.toString()) }
+
     /** The same around the fire and on the road, without and with a stance. */
     @Test fun backboneTogether() = go { val out = StringBuilder(); val b = app.velthar.game.Backbone
         fun c(x: String) = Templates.companion(x)!!.toCharacter().copy(affection = 70)

@@ -42,6 +42,24 @@ object Nights {
         return " | WEISST DU NOCH: Der Spieler erinnert an einen eurer Abende (" + listOf(if (days < 1) "gestern" else if (days < 14) "vor $days Tagen" else "vor längerer Zeit", n.place, n.why).filter { it.isNotBlank() }.joinToString(", ") + (if (n.said.isBlank()) "" else "; $name sagte da: »${n.said}«") + "). $name erinnert sich genau und erzählt es von der eigenen Seite: EINE Einzelheit, die der Spieler nicht wissen kann (was $name in dem Augenblick dachte, fast gesagt hätte oder sich seitdem fragt), und was es heute noch auslöst. " +
             "Steht etwas dazu im Gespräch, bleib dabei; sonst nichts behaupten, was der Spieler getan oder gesagt haben soll. Es ist Erinnern, keine neue Szene; $name fragt zurück, was ihm davon geblieben ist, und lässt offen, ob man es wiederholt. " + (if (p.filters.romance >= Filters.EXPLICIT) "" else "Andeuten, nicht ausmalen. ") }
 
+    /** The days after: an evening like that isn't over when the door closes. One small thing a day, in ordinary talk, fading. [p] already through [Grown.cast]. */
+    fun echo(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): String { val n = c.nights.lastOrNull() ?: return ""; val past = now - n.at; val turn = turns.count { it.role == "assistant" }
+        if (!Grown.sensual(p) || c.affection < 40 || past < HOURS || past > 4 * DAY || turn % 3 != 1 || Embers.sore(turns, c.name) || Backbone.low(turns.lastOrNull { it.role == "user" }?.text.orEmpty()) || Embers.at(Embers.sitting(turns), p.filters.safeword) != Embers.At.NONE) return ""
+        fun v(k: String) = c.traits[k] ?: 0
+        val name = c.name.callName(); val day = (past / DAY).toInt()
+        val own = when { v("extro") <= -6 -> listOf("$name ist wortkarger als sonst und braucht Abstand, nicht aus Reue, sondern weil es viel war; das darf $name so sagen", "$name tut, als wäre nichts, und verrät sich an einer Kleinigkeit")
+            v("aggression") >= 4 || v("dominant") >= 5 -> listOf("$name ist schroffer als sonst, damit niemand denkt, es hätte sich etwas geändert", "$name besteht auf einer Sache, die nichts damit zu tun hat, und meint doch genau das")
+            v("humor") >= 4 -> listOf("$name macht einen Witz darüber, einen einzigen, und wird danach kurz still", "$name zieht den Spieler mit etwas auf, das nur ihr zwei versteht")
+            else -> listOf("$name ist gelöster als sonst und merkt es selbst", "$name fragt sich, ob es dem Spieler genauso geht, und fragt nicht") }
+        val all = own + listOf("Etwas vom Spieler ist bei $name liegen geblieben; $name erwähnt es und behauptet, noch nicht zum Wegräumen gekommen zu sein", "$name hat kaum geschlafen, sagt das auch und nennt dafür einen Grund, den niemand glaubt", "Ein Wort, das der Spieler ganz harmlos sagt, bringt $name aus dem Takt", "Jemand (oder das eigene Tier) hat $name heute angesehen, als wüsste er Bescheid, und das ärgert $name")
+        return " | NACHKLANG: Vor ${if (day < 1) "einer Nacht" else if (day == 1) "einem Tag" else "$day Tagen"} wart ihr euch nah" + (if (n.place.isBlank()) "" else " (${n.place})") + ". Seitdem: »${all[Math.floorMod((n.at / HOURS).toInt() + day * 3 + c.id.hashCode(), all.size)]}«. " +
+            (if (day >= 2) "Nur noch ganz leise, ein halber Satz. " else "Genau das kommt in dieser Antwort vor, in einem einzigen Satz, der es nicht erklärt; der Spieler soll es merken und schmunzeln. ") + "Das Gespräch geht um das, was der Spieler sagt; keine neue Szene, keine Einzelheiten, kein Anspruch auf eine Wiederholung. Geht er nicht darauf ein, lässt $name es dabei. " }
+
+    private val TRACE = Regex("NACHKLANG: [^»]*»([^«]+)«")
+    /** The same trace, told by the narrator at the end of what the AI is sent, never in the chat itself: what has happened isn't overlooked. */
+    fun staged(sent: List<ChatMessage>, note: String?): List<ChatMessage> { val t = TRACE.find(note.orEmpty())?.groupValues?.get(1) ?: return sent; if (sent.lastOrNull()?.role != "user" || "ganz leise" in note.orEmpty()) return sent
+        return sent.dropLast(1) + sent.last().let { it.copy(text = it.text + "\n\n*Seit eurem Abend: $t.*") } }
+
     /** How far the two of them are. [turns]: the talk, for what was there before anybody kept count. */
     fun note(c: Character, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val before = c.nights.filter { now - it.at >= HOURS }; val name = c.name.callName(); val last = before.lastOrNull()
         if (last == null) return if (turns.count { now - it.time > HOURS && Embers.near(it.text) } >= 3) "" else "Für euch beide ist es das erste Mal miteinander: $name ist aufmerksamer als sonst, fragt lieber einmal mehr, und etwas daran ist ungeschickt oder überraschend. "

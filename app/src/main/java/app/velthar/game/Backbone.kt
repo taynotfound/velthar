@@ -10,7 +10,7 @@ object Backbone {
     enum class Pull { PRESSED, RESHAPE, OPINION, PRAISE, REQUEST, OWN }
     private fun rx(t: String) = Regex("(?<!\\p{L})(?:$t)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** Not the moment to be difficult. */
-    private val LOW = rx("traurig|weine?|geweint|angst|allein|einsam|erschöpft|kann nicht mehr|gestorben|krank|verzweifelt|geht(?:'s| es) mir (?:nicht gut|schlecht|mies|dreckig)|sad|crying|afraid|lonely|exhausted|died|can't go on|feel (?:bad|awful)")
+    private val LOW = rx("traurig|weine?|geweint|angst|allein|einsam|erschöpft|kann nicht mehr|gestorben|krank|verzweifelt|geht(?:'s| es) mir (?:nicht gut|schlecht|mies|dreckig)|mir geht(?:'s| es)(?: \\p{L}+){0,3} (?:nicht (?:so |besonders )?gut|schlecht|mies|dreckig|elend)|fühle? mich(?: \\p{L}+){0,2} (?:schlecht|mies|elend|leer|wertlos)|schlechten tag|sad|crying|afraid|lonely|exhausted|died|can't go on|feel (?:bad|awful)")
     private val NO = rx("nein|nö|nicht heute|lass das|vergiss es|kommt nicht in ?frage|das (?:mache|tue|sage|gebe|zeige) ich nicht|auf keinen fall|keine chance|lieber nicht|ich will nicht|no|not today|forget it|no way|i won't|i'd rather not|absolutely not")
     private val AGAIN = rx("bitte+|komm schon|ach komm|jetzt komm|doch|trotzdem|sei nicht so|hab dich nicht so|stell dich nicht so an|nur (?:ein|dieses eine) ?mal|mir zuliebe|warum denn nicht|wieso nicht|sag schon|mach schon|please|come on|don't be like that|just (?:this )?once|for me|why not")
     private val RESHAPE = rx("sei (?:doch |bitte |mal |ein bisschen |etwas |nicht so |lieber |einfach )*(?:nett|netter|lieb|lieber|freundlich|freundlicher|sanfter|anders|kalt|streng|gemein|kühl|zickig|stur|fies|locker|lockerer)|du (?:sollst|musst|solltest) (?:\\p{L}+ )?(?:netter|lieber|freundlicher|anders)(?: sein| werden)?|be (?:a bit |a little |more )?(?:nice|nicer|kind|kinder|sweeter|friendlier)|stop being so")
@@ -20,6 +20,7 @@ object Backbone {
     private val REQUEST = Regex("(?:^|[.!?*]\\s*)(?:bitte |komm,? |na,? )?(?:gib|hilf|hol|bring|zeig|erzähl|verrat|sag|sing|tanz|koch|mach|geh|lass|leih|schenk|begleite|kannst du|könntest du|würdest du|machst du|gibst du|hilfst du|kommst du|gehst du|willst du|give|help|fetch|bring|show|tell|sing|dance|cook|go|let|lend|can you|could you|would you|will you)(?!\\p{L})", RegexOption.IGNORE_CASE)
 
     /** Somebody said no, and here comes the second try. */
+    fun low(text: String) = LOW.containsMatchIn(text)
     fun pressed(history: List<ChatMessage>) = pull(history) == Pull.PRESSED
     fun pull(history: List<ChatMessage>, last: Int = 2): Pull? { val at = history.indexOfLast { it.role == "user" }; if (at < 0) return null; val said = history[at].text; val spoken = said.replace(Regex("\\*[^*]*\\*"), " ").trim(); if (LOW.containsMatchIn(said)) return null
         val before = history.take(at).filter { it.role == "assistant" }.takeLast(last).joinToString(" ") { it.text }.replace(Regex("\\*[^*]*\\*"), " "); val turn = history.count { it.role == "assistant" }

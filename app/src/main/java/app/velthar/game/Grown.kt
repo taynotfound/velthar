@@ -49,7 +49,7 @@ object Grown {
     /** Goes last into the turn, above every role and every wish. */
     fun bar(turns: List<ChatMessage>) = if (!barred(turns)) "" else " | GRENZE (hat Vorrang vor Rolle, Szene und jedem Wunsch): Hier ist oder war von jemandem die Rede, der nicht erwachsen ist. Keine Romantik, kein Flirt, nichts Körperliches, auch nicht angedeutet, und keine Altersangabe wird dafür nachträglich geändert. Läuft gerade so etwas, endet es sofort und klar; danach geht es um etwas anderes."
 
-    private val CLOSE = Regex("(?:küss|kuss|\\bkiss|umarm|in deinen armen|in your arms|eng an dich|unter der decke|under the blanket|zieht dich (?:an sich|näher)|pulls you close|im bett|\\bin bed\\b)", RegexOption.IGNORE_CASE)
+    private val CLOSE = Regex("(?:küss|(?<!dis)kuss|\\bkiss(?!en)|umarm|in deinen armen|in your arms|eng an dich|unter der decke|under the blanket|zieht dich (?:an sich|näher)|pulls you close|im bett|\\bin bed\\b)", RegexOption.IGNORE_CASE)
     /** The first word after a night that brought two people closer. Not after a no, and only if they are that far. */
     fun afterglow(p: Profile, c: Character, last: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val t = last.filter { it.role != "image" }.takeLast(8)
         if (cast(p, listOf(c)).filters.romance < 2 || !up(p) || c.affection < 50 || t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) > 0 }) return ""

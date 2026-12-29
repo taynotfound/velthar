@@ -8,7 +8,7 @@ import app.velthar.data.*
  * wants something, every touch gets an answer, something is different at the end, and nobody counts arms and legs.
  */
 object Embers {
-    private val NEAR = Regex("küss|kuss|\\bkiss|umarm|\\bhug|streichel|streich(?:e|t|st)? .{0,24}(?:haar|wange|hals|nacken|rücken|schulter|haut)|caress|in deinen armen|in (?:your|my) arms|eng an (?:dich|mich)|an mich|zieh\\w* (?:dich|mich|sie|ihn) (?:an sich|näher)|" +
+    private val NEAR = Regex("küss|(?<!dis)kuss|\\bkiss(?!en)|umarm|\\bhug(?:s|ged|ging)?\\b|streichel|streich(?:e|t|st)? .{0,24}(?:haar|wange|hals|nacken|rücken|schulter|haut)|caress|in deinen armen|in (?:your|my) arms|eng an (?:dich|mich)|(?:dich|fest|enger|näher|hände?|gesicht|körper) an mich|zieh\\w* (?:dich|mich|sie|ihn) (?:an sich|näher)|" +
         "pull\\w* (?:you|me|her|him) close|unter der decke|under the blanket|im bett|\\bin bed\\b|auszieh|ausgezogen|knöpf\\w* .{0,20}auf|undress|unbutton|nackt|naked|auf (?:deiner|meiner) haut|on (?:your|my) skin|lippen|\\blips\\b|" +
         "\\bsex\\b|schlaf(?:en)? mit (?:mir|dir)|mit (?:mir|dir) schlafen|sleep with (?:me|you)|mak(?:e|ing) love|stöhn|\\bmoan|orgasm|erregt|\\baroused|schenkel|\\bthigh|brüste|\\bbreasts?\\b|(?:deinem|meinem|deinen|meinen) schoß", RegexOption.IGNORE_CASE)
     fun near(t: String) = NEAR.containsMatchIn(t)

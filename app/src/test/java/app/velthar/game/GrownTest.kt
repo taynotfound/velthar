@@ -180,4 +180,6 @@ class GrownTest {
     @Test fun theNextMorningIsAnotherDay() { val c = Templates.companion("dagny")!!.toCharacter().copy(affection = 90); val p = Profile(grownUp = 1, filters = all.copy(romance = 3)); val t = 1_790_000_000_000L; val night = listOf("user", "assistant", "user", "assistant").mapIndexed { i, r -> ChatMessage(r, "*Ich küsse dich.*", time = t + i * 60_000L) }
         assertTrue(Embers.scene(night, p, c)); assertTrue(Embers.note(night, p, c).isNotEmpty()); val morning = night + ChatMessage("assistant", "Du bist spät dran.", time = t + 9 * 3_600_000L) + ChatMessage("user", "Guten Morgen.", time = t + 9 * 3_600_000L + 60_000L)
         assertFalse(Embers.scene(morning, p, c)); assertEquals("", Embers.note(morning, p, c)); assertTrue("a book goes on where it was", Embers.note(morning, p).isNotEmpty()) }
+    @Test fun aPillowIsNoKiss() { for (t in listOf("Auf dem Kissen lag ein Zettel.", "Diese Diskussion ist vorbei.", "Hugo ist da.", "Denk manchmal an mich.")) { assertFalse(t, Embers.near(t)); assertEquals(t, "", app.velthar.ai.Prompts.advanceNote(t, "Runa", 0)) }
+        for (t in listOf("*Ich küsse dich.*", "Ein Kuss.", "*I kiss you.*", "She kissed him.", "*Ich ziehe dich an mich.*", "*I hug you.*")) assertTrue(t, Embers.near(t)) }
 }

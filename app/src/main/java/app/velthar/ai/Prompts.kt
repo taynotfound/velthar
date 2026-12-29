@@ -351,7 +351,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             "Verspielt und selbstbewusst, nicht grob; ein Nein oder Ampel gilt sofort."
     }
 
-    private val ADVANCE = Regex("(küss|kuss|kiss|pack(e)? dich|grab|an (der|deine) hüfte|ziehe? dich (an mich|zu mir|ins|in die|aufs|mit)|hintern|po |brüste|deine brust|zwischen deine|ausziehen|zieh(e)? dir .{0,20} aus|ins bett|aufs bett|grope|pull you (close|in))", RegexOption.IGNORE_CASE)
+    private val ADVANCE = Regex("(küss|(?<!dis)kuss|\\bkiss(?!en)|pack(e)? dich|grab|an (der|deine) hüfte|ziehe? dich (an mich|zu mir|ins|in die|aufs|mit)|hintern|po |brüste|deine brust|zwischen deine|ausziehen|zieh(e)? dir .{0,20} aus|ins bett|aufs bett|grope|pull you (close|in))", RegexOption.IGNORE_CASE)
 
     /**
      * Free models love the "she resists, then melts" trope. An unasked physical advance without a grown bond gets a

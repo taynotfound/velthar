@@ -77,7 +77,7 @@ const CFG = {
   claudeDailyUsd: +env('CLAUDE_DAILY_USD', '3'),            // per-day ceiling in $, so one busy day can't eat the budget
   // Free messages per player and day: worked out from what is left of the budget, real costs and the number of players (pace.js).
   freeMin: +env('FREE_MESSAGES_MIN', '40'),
-  freeMax: +env('FREE_MESSAGES_MAX', '100'),
+  freeMax: +env('FREE_MESSAGES_MAX', '1000'),           // the budget decides; the app takes no more than 1000
   claudeMain: env('CLAUDE_MAIN', '0') === '1',              // 1 = Claude writes the main replies, the free chain is its fallback
   backupHedgeMs: +env('BACKUP_HEDGE_MS', '4000'),           // how long Gemini (free) gets alone before Claude (paid) is asked too
   extraModels: env('ALLOWED_MODELS', '').split(',').map(s => s.trim()).filter(Boolean),
@@ -544,7 +544,7 @@ async function chat(req, res) {
   const textChars = body.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : JSON.stringify(m.content || '').length), 0);
   if (!wantsImage && textChars > 80_000) return err(res, 413, 'Prompt too long');
   // One message takes up to four requests (reply, style, summary, tags).
-  if (!test && !count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : Math.max(CFG.dailyChat, 4 * CFG.freeMax)))
+  if (!test && !count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : Math.max(CFG.dailyChat, 4 * pace.promised())))
     return err(res, 429, wantsImage ? 'Daily picture limit reached' : 'Daily AI limit reached', 'rate_day');
 
   // Only the fields the app needs are forwarded; the model is chosen here, not by the client.

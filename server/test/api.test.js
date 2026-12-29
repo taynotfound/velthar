@@ -878,6 +878,8 @@ test('free messages follow the credit, the real cost and the number of players',
   assert.ok(free(60, 1.2) < free(60, 0.4));                     // dearer replies, fewer messages
   assert.ok(free(30, 0.4, 20) < free(30, 0.4, 90));             // less credit, fewer messages
   assert.equal(free(5000, 0.4), 15); assert.equal(free(3, 0.4, 0), 15); assert.equal(dayBudget(-1, 3), 0);
+  // no lid at 100: few players get more, but only half of what lies above goes into messages, the rest stays for extras
+  { const day = { players: 4, replies: 1000, usd: 0.5 }, one = freeMessages({ budget: 3, days: [day], min: 40, max: 1000 }); assert.ok(one.free > 100 && one.free <= 1000); assert.ok(one.free * one.players * one.perReply * 2 < 3 * 0.75); assert.equal(freeMessages({ budget: 300, days: [day], min: 40, max: 1000 }).free, 1000); }
   // the credit renews on a day of the month, on the last one where the month is shorter, across the new year too
   const span = (dom, d) => { const c = cycle(dom, Date.parse(d)); return [c.from, c.to].map(t => new Date(t).toISOString().slice(0, 10)); };
   assert.deepEqual(span(14, '2026-12-27T12:00Z'), ['2026-12-14', '2027-01-14']); assert.deepEqual(span(31, '2027-02-10T00:00Z'), ['2027-01-31', '2027-02-28']);

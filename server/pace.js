@@ -7,6 +7,7 @@ const path = require('path');
 const HORIZON = 30;          // days the credit has to last while nobody has said on which day it renews
 const REPLIES = 2;           // paid replies one message can lead to (groups answer with several voices)
 const GUESS = { usd: 0.0005, replies: 200 };   // cost of a reply until enough have been measured (Haiku 5.5, ~4,500 tokens in)
+const PLENTY = 100;          // messages a day that come first; more than these share what is left with the extras, half and half
 const FEWEST_PLAYERS = 5;    // so a quiet day doesn't promise what a busy evening can't keep
 const DAY = 86_400_000;
 const WEEK = 7, KEPT = 35;   // days the calculation looks at · days kept for the statistics
@@ -26,7 +27,8 @@ function freeMessages({ budget, days, min, max }) {
   const sum = k => days.reduce((n, d) => n + (d[k] || 0), 0);
   const perReply = (sum('usd') - sum('extra') + GUESS.usd * GUESS.replies) / (sum('replies') + sum('testReplies') - sum('nicer') + GUESS.replies);
   const players = Math.max(FEWEST_PLAYERS, Math.ceil(1.25 * Math.max(0, ...days.map(d => d.unsure ? 0 : d.players || 0))));
-  const n = Math.floor(budget / (players * perReply * REPLIES) / 5) * 5;
+  const all = budget / (players * perReply * REPLIES);
+  const n = Math.floor((all > PLENTY ? PLENTY + (all - PLENTY) / 2 : all) / 5) * 5;
   return { free: Math.max(min, Math.min(max, n)), players, perReply };
 }
 
@@ -80,8 +82,11 @@ function createPace(dir, cfg, clock = Date.now) {
     today();
     const recent = days.filter(d => Date.parse(d.day) > clock() - WEEK * DAY);
     const f = freeMessages({ budget: budgetToday(), days: recent, min: cfg.min, max: cfg.max });
-    return !cfg.paid || spend.total >= cfg.budget ? { ...f, free: cfg.min } : f;
+    const now = !cfg.paid || spend.total >= cfg.budget ? { ...f, free: cfg.min } : f, d = today();
+    d.free = Math.max(d.free || 0, now.free); return now;
   }
+  /** The most anybody was promised today. */
+  const promised = () => Math.max(free().free, today().free);
   /** What today's share still has for extras once every player's free messages are set aside. */
   function extrasToday() { const f = free(), d = today(), whole = Math.max(0, budgetToday() - f.players * f.free * f.perReply * REPLIES); return { whole, left: Math.max(0, whole - (d.extra || 0) - ((d.testUsd || 0) - (d.testExtra || 0))) }; }
   const spare = () => extrasToday().left;
@@ -100,7 +105,7 @@ function createPace(dir, cfg, clock = Date.now) {
   }
   /** The credit renews on this day of the month (0 = unknown). What has been spent so far stays with the current credit. */
   function setResetDay(n) { if (!Number.isInteger(n) || n < 0 || n > 31) return false; spend.resetDay = n; spend.since = ''; today(); save(); return true; }
-  return { allowed, spent, asked, tested, answered, free, purse, extras: (test = false) => cfg.paid && allowed(test) && spare() > 0,
+  return { allowed, spent, asked, tested, answered, free, promised, purse, extras: (test = false) => cfg.paid && allowed(test) && spare() > 0,
     // Looking at a photo is paid for with free messages in the app, so it comes out of the same share.
     looks: () => cfg.paid && allowed(), photo, books, stats, setResetDay, flush };
 }

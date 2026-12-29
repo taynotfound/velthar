@@ -117,6 +117,7 @@ data class Character(
     val promises: List<Promise> = emptyList(),         // what the player gave them their word on (game/Promises.kt)
     val tryst: Plan? = null,                           // the evening the two of you agreed on (game/Tryst.kt)
     val nights: List<Night> = emptyList(),             // when the two of you were close (game/Nights.kt)
+    val love: LoveWay? = null,                         // how love scenes go with this one; null = as everywhere ([Filters])
     val shared: List<Shared> = emptyList(),            // questions you both answered (game/Both.kt)
     val vows: List<Promise> = emptyList(),             // … and what they gave the player theirs on
     val bonds: List<Bond> = emptyList(),               // friendships and rivalries with other companions (game/Bonds.kt)
@@ -135,6 +136,9 @@ data class ActOpening(val act: Int, val beat: String = "", /** A chapter of an a
 @Serializable
 data class Promise(val what: String, val at: Long, val kept: Long = 0, val asked: Long = 0, val told: Boolean = false)
 
+/** How love scenes go with one companion: the same four things as in [Filters]. */
+@Serializable
+data class LoveWay(val pace: Int = 0, val length: Int = 0, val mood: Int = 0, val words: Int = 0)
 /** A time the player and a companion were close: when, where, and one thing they said. */
 @Serializable
 data class Night(val at: Long, val place: String = "", val said: String = "", /** What it was: agreed on beforehand, a play; blank when it just happened. */ val why: String = "")

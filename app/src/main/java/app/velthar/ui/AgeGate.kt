@@ -52,7 +52,7 @@ internal fun guide(romance: Int): List<Triple<String, String, String>> = listOfN
     Triple("🌙", tr("Vorfreude", "Looking forward"), tr("Schreib „Heute Abend bei dir?“ oder „Morgen Abend gehörst du mir.“ Bis dahin lässt die Figur es durchblicken, und am Abend ist sie vorbereitet. Du auch, wenn du willst: Was du heimlich vorbereitest, holst du dann mit einem Tipp hervor.", "Write “Tonight, your place?” or “Tomorrow night you're mine.” Until then they let it show, and when the evening comes they are ready. So are you, if you like: what you got ready in secret you bring out with a tap.")),
     Triple("🎚️", tr("Regie", "Directing"), tr("Kommt ihr euch nah, stehen über dem Textfeld kleine Knöpfe: langsamer, näher, mehr reden … Zwei gehen zusammen, und mit „Eigene Regie“ sagst du es in deinen Worten. Sie gelten für die nächste Antwort und kosten nichts.", "When you get close, small buttons appear above the text field: slower, closer, more talk … Two go together, and with “Your own” you say it in your words. They count for the next answer and cost nothing.")).takeIf { romance >= Filters.SENSUAL },
     Triple("🎬", tr("Maske ab", "Masks off"), tr("Nach ein paar Zügen im Rollenspiel erscheint über dem Textfeld ein Knopf: aussteigen, darüber reden und merken, was dir gefallen hat.", "After a few turns of a role play a button appears above the text field: step out, talk about it and keep what you liked.")).takeIf { romance >= Filters.SENSUAL },
-    Triple("⏳", tr("Tempo, Länge, Stimmung, Wortwahl", "Pace, length, mood, words"), tr("Stellst du hier darüber ein, oder mitten in der Szene mit dem Regler links neben den Regie-Knöpfen. Es gilt ab der nächsten Antwort.", "You set them above, or in the middle of a scene with the sliders to the left of the directing buttons. They count from the next answer on.")).takeIf { romance >= Filters.SENSUAL },
+    Triple("⏳", tr("Tempo, Länge, Stimmung, Wortwahl", "Pace, length, mood, words"), tr("Stellst du hier darüber ein, oder mitten in der Szene mit dem Regler links neben den Regie-Knöpfen; dort auch nur für eine Figur. Es gilt ab der nächsten Antwort.", "You set them above, or in the middle of a scene with the sliders to the left of the directing buttons; there also for one companion alone. They count from the next answer on.")).takeIf { romance >= Filters.SENSUAL },
     Triple("💋", tr("Liebesbriefe", "Love letters"), tr("Auch beim +: „Brief schreiben“. Auf einen Liebesbrief kommt einer zurück. Nach einer Nacht liegt manchmal ein Zettel auf dem Kissen; „Zurückschreiben“ steht darunter. Alle liegen gesammelt in der Chronik der Figur.", "Also at the +: “Write a letter”. A love letter gets one back. After a night there is sometimes a note on the pillow, with “Write back” below it. All of them are kept in their chronicle.")),
     Triple("📖", tr("Abenteuer ab 18", "Adventures for adults"), tr("Sie stehen bei den anderen Abenteuern, sobald „Romantik“ an ist.", "They are among the other adventures as soon as “Romance” is on.")),
     Triple("🌶️", tr("Nähe & Grenzen", "Closeness & limits"), tr("Figur bearbeiten, dann „Kern“: was sie mag und was für sie tabu ist. Das wiegt schwerer als jeder Wunsch.", "Edit a companion, then “Core”: what they like and what is off limits. It outweighs any wish.")),
@@ -64,22 +64,27 @@ internal fun guide(romance: Int): List<Triple<String, String, String>> = listOfN
 
 /** The same settings from the middle of a scene: they count from the next answer on, and stay. */
 @Composable
-internal fun SceneWishes(vm: AppViewModel) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.l).navigationBarsPadding()) {
+internal fun SceneWishes(vm: AppViewModel, who: Character? = null) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.l).navigationBarsPadding()) {
     Text(tr("Wie es weitergeht", "How it goes on"), style = MaterialTheme.typography.headlineSmall)
     Text(tr("Gilt ab der nächsten Antwort und bleibt so, bis du es änderst. Die Szene läuft einfach weiter.", "Counts from the next answer on and stays until you change it. The scene simply goes on."), Modifier.padding(top = Gap.xs, bottom = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    WhatILike(vm, vm.profile.filters.romance >= Filters.EXPLICIT) }
+    WhatILike(vm, vm.profile.filters.romance >= Filters.EXPLICIT, who) }
 
 /** What somebody enjoys and what never happens: every scene keeps to it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WhatILike(vm: AppViewModel, open: Boolean) {
-    val f = vm.profile.filters; val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
+private fun WhatILike(vm: AppViewModel, open: Boolean, who: Character? = null) {
+    val c = who?.let { vm.character(it.id) }; val all = vm.profile.filters; val f = c?.love?.let { app.velthar.game.Grown.with(all, it) } ?: all
+    // Pace, length, mood and words: for everybody, or for this one alone.
+    fun way(n: Filters) { if (c?.love == null) vm.updateProfile { it.copy(filters = n) } else vm.loveWay(c.id, LoveWay(n.pace, n.length, n.mood, n.words)) }
+    if (c != null) { ChoiceGroup(listOf(false to tr("Bei allen", "With everybody"), true to tr("Nur mit ${shortName(c)}", "Only with ${shortName(c)}")), c.love != null, { own -> vm.loveWay(c.id, if (own) c.love ?: LoveWay(all.pace, all.length, all.mood, all.words) else null) })
+        Text(if (c.love != null) tr("Tempo, Länge, Stimmung und Wortwahl gelten jetzt nur für euch beide.", "Pace, length, mood and words now count for the two of you only.") else tr("Gilt für alle, für die du nichts Eigenes eingestellt hast.", "Counts for everybody you have not set something of their own for."), Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+     val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
     fun set(m: Map<String, Boolean>) = vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) }
-    Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(pace = x)) } })
-    Text(tr("Länge der Szenen im Chat", "Length of scenes in a chat"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.LENGTH_NAMES.mapIndexed { i, n -> i to n }, f.length, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(length = x)) } })
-    if (open) { Text(tr("Wortwahl", "Choice of words"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.WORD_NAMES.mapIndexed { i, n -> i to n }, f.words, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(words = x)) } }) }
+    Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> way(f.copy(pace = x)) })
+    Text(tr("Länge der Szenen im Chat", "Length of scenes in a chat"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.LENGTH_NAMES.mapIndexed { i, n -> i to n }, f.length, { x -> way(f.copy(length = x)) })
+    if (open) { Text(tr("Wortwahl", "Choice of words"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.WORD_NAMES.mapIndexed { i, n -> i to n }, f.words, { x -> way(f.copy(words = x)) }) }
     Text(tr("Stimmung", "Mood"), Modifier.padding(top = Gap.xs), style = type.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { e.MOOD_NAMES.forEachIndexed { i, n -> FilterChip(f.mood == i, { vm.updateProfile { it.copy(filters = it.filters.copy(mood = i)) } }, label = { Text(n) }, shape = MaterialTheme.shapes.medium) } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { e.MOOD_NAMES.forEachIndexed { i, n -> FilterChip(f.mood == i, { way(f.copy(mood = i)) }, label = { Text(n) }, shape = MaterialTheme.shapes.medium) } }
     Text(tr("Über dich", "About you"), Modifier.padding(top = Gap.m), style = type.titleSmall)
     Text(tr("Wie du bist und welche Wörter du dafür magst. Liebesszenen richten sich danach, sonst liest es keine Figur.", "How you are made and which words you like for it. Love scenes go by it; otherwise no companion reads it."), style = type.bodySmall, color = cs.onSurfaceVariant)
     var about by remember { mutableStateOf(f.about) }; val bad = e.aboutMe(about) == null

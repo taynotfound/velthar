@@ -2125,7 +2125,7 @@ ${Prompts.contentRules(profile.filters)}
             itemNotes = p.itemNotes - gifts,
             characters = p.characters.map { ch ->
                 if (ch.id == charId) ch.copy(
-                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), promises = emptyList(), vows = emptyList(), shared = emptyList(), nights = emptyList(), tryst = null, lifeLog = emptyList(), nextNudge = "", scene = "",
+                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), promises = emptyList(), vows = emptyList(), shared = emptyList(), nights = emptyList(), love = null, tryst = null, lifeLog = emptyList(), nextNudge = "", scene = "",
                     milestones = ch.milestones.filter { c.metIn != null && it.startsWith(tr("Kennengelernt", "Met in")) },
                     inventory = if (resetBag) null else ch.inventory, itemNotes = if (resetBag) emptyMap() else ch.itemNotes,
                 ) else ch.copy(lifeLog = ch.lifeLog.filterNot { it.by.equals(first, true) })
@@ -2464,6 +2464,8 @@ ${Prompts.contentRules(profile.filters)}
     /** Pins an emoji to something they said, or takes it off again. They see it with their next answer. */
     fun markMessage(charId: String, m: ChatMessage, emoji: String) { val chat = chatFor(charId); val off = m.mark == emoji
         saveChat(chat.copy(messages = chat.messages.map { if (it.time == m.time && it.role == m.role && it.text == m.text) it.copy(mark = emoji.takeUnless { off }, markedAt = System.currentTimeMillis()) else it })) }
+    /** How love scenes go with this one; null: as with everybody. */
+    fun loveWay(charId: String, w: app.velthar.data.LoveWay?) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(love = w) else it }) }
     fun forgetNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = c.nights.filter { it.at != at }) else c }) }
     fun toggleMoment(charId: String, m: ChatMessage) {
         val c = character(charId) ?: return

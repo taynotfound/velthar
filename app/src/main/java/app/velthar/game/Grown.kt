@@ -33,7 +33,10 @@ object Grown {
     /** Reads as if they were not grown up. Better once too often: all it costs is the romance. */
     fun young(c: Character) = (listOf(c.name, c.tagline, c.look) + c.categories.values).any { YOUNG.containsMatchIn(it) }
     /** For a prompt with these people in it: as soon as one of them is not grown up, nobody flirts. */
-    fun cast(p: Profile, who: List<Character>): Profile { val them = who.filter { !it.isPlayer }
+    fun cast(p: Profile, who: List<Character>): Profile = limited(p, who).let { q -> who.filter { !it.isPlayer && it.kindOf == Kind.HUMAN }.singleOrNull()?.love?.let { l -> q.copy(filters = with(q.filters, l)) } ?: q }
+    /** The player's settings with what is agreed on with one companion; how far it goes is never part of that. */
+    fun with(f: Filters, l: LoveWay) = f.copy(pace = l.pace, length = l.length, mood = l.mood, words = l.words)
+    private fun limited(p: Profile, who: List<Character>): Profile { val them = who.filter { !it.isPlayer }
         val most = if (who.any { it.kindOf != Kind.PET && young(it) } || them.isNotEmpty() && them.all { it.kindOf == Kind.PET }) 0 else if (them.any { it.kindOf == Kind.CREATURE }) 1 else return p   // animals never, sprites and gremlins no further than a wink
         return if (p.filters.romance > most) p.copy(filters = p.filters.copy(romance = most)) else p }
 

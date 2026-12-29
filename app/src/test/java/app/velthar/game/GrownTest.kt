@@ -222,4 +222,8 @@ class GrownTest {
         for (n in 0..11) { assertTrue(Embers.mood(f.copy(pace = 1), after(n)) != 3); assertTrue(Embers.mood(f, after(n).copy(affection = 45)) != 5) }
         val turns = listOf(ChatMessage("user", "*Ich küsse dich.*"), ChatMessage("assistant", "*Dagny küsst dich zurück.*"), ChatMessage("user", "*Ich küsse dich.*")); val p = Profile(grownUp = 1, filters = f.copy(mood = 5))
         assertTrue("Dagny weiß, was es anrichtet" in Embers.note(turns, p, c)); assertFalse("Stimmung dieses Abends" in Embers.note(turns, p.copy(filters = f))); assertFalse("Stimmung dieses Abends" in Embers.note(turns + ChatMessage("assistant", "*Ein Kuss.*") + ChatMessage("user", "Danach liegen wir da."), p, c)) }
+    @Test fun oneCompanionCanHaveTheirOwnWay() {
+        val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL, pace = 2, mood = 1, likes = mapOf("Lob" to false))); val a = Character(name = "Dagny", affection = 80, love = LoveWay(pace = 1, length = 2, mood = 5)); val b = Character(name = "Brann", affection = 80)
+        val f = Grown.cast(p, listOf(a)).filters; assertEquals(listOf(1, 2, 5, 0), listOf(f.pace, f.length, f.mood, f.words)); assertEquals("limits are the same for all", p.filters.likes, f.likes); assertEquals(p.filters.romance, f.romance)
+        assertEquals(p, Grown.cast(p, listOf(b))); assertEquals("two at once: what holds for everybody", p, Grown.cast(p, listOf(a, b))); assertEquals("never further than allowed", 0, Grown.cast(p, listOf(a.copy(tagline = "16 Jahre alt"))).filters.romance) }
 }

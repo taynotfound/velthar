@@ -30,4 +30,11 @@ class PromisesTest {
         val c = Character(id = "y", name = "Ysolde", promises = listOf(Promise("Ich bring dir den Knopf zurück.", now)))
         val p = Profile(characters = listOf(c), chats = listOf(PrivateChat("y", listOf(ChatMessage("user", "Ich habe Angst vor dem Meer.", time = now - day), ChatMessage("user", "Das ist schon viel zu lange her hier.", time = now - 40 * day)))))
         val t = Promises.forTale(c, p, now); assertTrue(t, "Angst vor dem Meer" in t && "Knopf" in t && "lange her" !in t); assertEquals("", Promises.forTale(Character(id = "z", name = "Z"), p, now)) }
+
+    @Test fun whatTheyMeantToDo() { val e = Intents
+        for (s in listOf("*lehnt sich an* Morgen werde ich die Rekruten am Nordwall antreiben. Komm mit.", "Morgen früh muss ich zum alten Pfad, bevor der Schnee kommt.", "Übermorgen will ich die Schlucht bei Rabenfurt durchqueren.", "Tomorrow I'll ride to the north ridge and look for tracks.")) assertTrue(s, e.read(s) != null)
+        for (s in listOf("Morgen ist ein anderes Leben, und wir haben noch Zeit.", "Guten Morgen, ich will erst einmal einen Tee trinken.", "Morgen werde ich das alles bereuen, das weißt du.", "Gehst du morgen mit mir zum Markt, was meinst du?", "Vielleicht gehe ich morgen zum Hafen, mal sehen.", "*Morgen werde ich ihm alles sagen, was ich weiß.* Ja.")) assertNull(s, e.read(s))
+        val said = e.after(emptyList(), "Morgen werde ich am Nordgrat die Wache führen.", false, now); assertEquals(1, said.size); assertTrue("VOR" in e.note(said, "Dagny", now) && !e.due(said, now))
+        val n = e.note(said, "Dagny", now + day); assertTrue(n, e.due(said, now + day) && "HEUTE" in n && "Gestern" in n); assertTrue("vorbei" in e.note(said, "Dagny", now + 2 * day)); assertEquals("", e.note(said, "Dagny", now + 9 * day))
+        assertEquals("told once", emptyList<Promise>(), e.after(said, "Kalt war es.", true, now + day)); assertEquals(said, e.after(said, "Hm.", false, now + day)); assertEquals(emptyList<Promise>(), e.unsaid(said, "Morgen werde ich am Nordgrat die Wache führen.")) }
 }

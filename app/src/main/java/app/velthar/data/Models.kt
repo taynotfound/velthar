@@ -120,6 +120,7 @@ data class Character(
     val love: LoveWay? = null,                         // how love scenes go with this one; null = as everywhere ([Filters])
     val shared: List<Shared> = emptyList(),            // questions you both answered (game/Both.kt)
     val vows: List<Promise> = emptyList(),             // … and what they gave the player theirs on
+    val intents: List<Promise> = emptyList(),          // what they said they would do tomorrow (game/Intents.kt)
     val bonds: List<Bond> = emptyList(),               // friendships and rivalries with other companions (game/Bonds.kt)
 )
 

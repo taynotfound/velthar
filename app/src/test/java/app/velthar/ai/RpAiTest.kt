@@ -387,6 +387,13 @@ class RpAiTest {
                 val q = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = t), Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null), e.staged(t, y, null, "die Figur", pin), ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state); out.appendLine("🧑 $say [${"SO BLEIBT" in y}]\n${q.text}\n"); t = t + ChatMessage("assistant", q.text) } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-pinnedroad.md").writeText(out.toString()) }
 
+    /** The day after they said what they would do. */
+    @Test fun theDayAfter() = go { val out = StringBuilder(); val now = System.currentTimeMillis(); val e = app.velthar.game.Intents
+        for ((id, plan) in listOf("dagny" to "Morgen werde ich die Rekruten am Nordwall antreiben, und ich will, dass du dabei bist.", "juna" to "Morgen werde ich in der Taverne am Hafen sitzen und die ersten Zeilen des Liedes aufschreiben.", "vex" to "Morgen werde ich das Siegel des Archivs von Oakhaven brechen.")) { val m = Templates.companion(id)!!.toCharacter().copy(affection = 70); val p = Profile(name = "Aren", onboarded = true, filters = adult, characters = listOf(m)); val was = now - 86_400_000L
+            val h = listOf(ChatMessage("user", "Und morgen?", time = was), ChatMessage("assistant", plan, time = was), ChatMessage("user", "Hallo! Na, wie geht es dir?", time = now)); val w = e.note(e.after(emptyList(), plan, false, was), m.name.callName(), now)
+            val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id [${w.isNotEmpty()}]\n${r.text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-dayafter.md").writeText(out.toString()) }
+
     /** A pinned wish holds for four answers, and doesn't get announced in each. */
     @Test fun pinnedStays() = go { val e = app.velthar.game.Embers; val out = StringBuilder(); val three = adult.copy(romance = 3)
         for ((id, pin) in listOf("dagny" to "whisper", "vex" to "slow+inside", "juna" to "inside+whisper")) { val m = Templates.companion(id)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val n = m.name.callName(); val h = mutableListOf(ChatMessage("user", "*Ich nehme deine Hand.*"), ChatMessage("assistant", "*lässt die Hand, wo sie ist* Kalt bist du."), ChatMessage("user", "*Ich küsse dich.*"), ChatMessage("assistant", "*küsst dich zurück, lächelt* Schon besser.")); out.appendLine("## $id 📌 $pin")

@@ -22,7 +22,7 @@ ${companions.joinToString("\n") { "BEGLEITER ${it.name}: ${it.tagline}" + if (it
 Antworte NUR mit JSON: {"title":"…","epilogue":"…","epithet":"…","memories":{${(companions.filter { !it.dead } + listOfNotNull(back)).joinToString(",") { "\"${it.name}\":\"…\"" }}},"next":"…"}
 title: Name dieses Endes, 2 bis 5 Wörter, kein Doppelpunkt.
 epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 oder 3 Absätzen. Löse den zentralen Konflikt so auf, wie es aus dem Erlebten folgt, gib auf jede Frage unter OFFENE FÄDEN eine klare Antwort, wenigstens in einem Halbsatz (höchstens eine darf für "next" offen bleiben), und zeig, was aus den Leuten wurde. Der letzte Satz bleibt hängen. Kein billiges Happy End, keine Moral, keine neuen Hauptfiguren.
-epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …"). Er muss aus einer Tat genau dieses Abenteuers kommen und darf für kein anderes passen.
+epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …", nicht "Der mit …"). Er muss aus einer Tat genau dieses Abenteuers kommen und darf für kein anderes passen.
 memories: jeden der Namen oben ausfüllen, je genau ein Satz, höchstens 25 Wörter, was er oder sie von diesem Abenteuer mit dem Spieler behält (der Spieler heißt darin "der Spieler" oder beim Namen, nie "der Mann" oder "die Frau").
 next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb.
 REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In der Hand oder im Gepäck hat der Spieler nur, was unter DER SPIELER TRÄGT BEI SICH steht; was dort fehlt, ist fort. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}${dreamer?.let(Dreams::ending).orEmpty()}${Coups.ending(s)}${Hunches.asked(s)}
@@ -48,7 +48,8 @@ REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In
     /** The model likes "Der Mann, der …". Nobody told it so: the byname says the deed, not the sex. */
     fun unguessed(epithet: String, gender: String): String { if (gender == "m" || gender == "w") return epithet
         Regex("^(?:Der (?:Mann|Junge|Kerl)|Die (?:Frau|Dame)|The (?:man|woman|boy|girl)),? (?:der|die|who|that) (.+)$", RegexOption.IGNORE_CASE).find(epithet)?.let { return (if (epithet.startsWith("The", true)) "Who " else "Wer ") + it.groupValues[1] }
-        return epithet.replace(Regex("^(?:Der (?:Mann|Junge|Kerl)|Die (?:Frau|Dame))(?!\\p{L})"), "Die Gestalt").replace(Regex("^The (?:man|woman|boy|girl)\\b", RegexOption.IGNORE_CASE), "The stranger") }
+        Regex("^(?:Der|Die), (?:der|die) (.+)$", RegexOption.IGNORE_CASE).find(epithet)?.let { return "Wer " + it.groupValues[1] }
+        return epithet.replace(Regex("^(?:Der|Die)(?= (?:mit|ohne|von|vom|aus|im|in|auf|unter|zwischen) )"), "Die Gestalt").replace(Regex("^(?:Der (?:Mann|Junge|Kerl)|Die (?:Frau|Dame))(?!\\p{L})"), "Die Gestalt").replace(Regex("^The (?:man|woman|boy|girl)\\b", RegexOption.IGNORE_CASE), "The stranger") }
 
     /** What the last page counts: moves, dice, and how the dice fell. */
     fun numbers(s: Story): List<Pair<String, String>> { val rolls = s.messages.mapNotNull { it.roll }; val ends = rolls.map { Checks.end(it) }

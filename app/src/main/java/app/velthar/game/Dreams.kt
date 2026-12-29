@@ -50,6 +50,6 @@ object Dreams {
     /** A dream is short: its acts turn after two moves each. */
     fun act(turns: Int, was: Int, said: Int) = maxOf(was, minOf(3, maxOf(said.coerceAtMost(was + 1), 1 + turns / 2)))
     /** For the last page. */
-    fun ending(c: Character) = "\nAUFWACHEN: Das war ein Traum von ${c.name}. Löse auf dieser letzten Seite sein Bild ein und lass ihn enden: Beide wachen auf, jeder an seinem Ort. Etwas sehr Kleines ist übrig geblieben, das man auch anders erklären könnte. Schreib in memories, woran sich ${c.name} am Morgen noch erinnert: ein Bild und ein Gefühl, unscharf, und die Frage, ob der Spieler wirklich dort war."
+    fun ending(c: Character) = "\nAUFWACHEN: Das war ein Traum von ${c.name}. Löse auf dieser letzten Seite sein Bild ein und lass ihn enden: Beide wachen auf, jeder im eigenen Bett und weit voneinander; auf dieser Seite sehen und sprechen sie sich nach dem Aufwachen nicht mehr. Etwas sehr Kleines ist übrig geblieben, das man auch anders erklären könnte. Schreib in memories, woran sich ${c.name} am Morgen noch erinnert: ein Bild und ein Gefühl, unscharf, und die Frage, ob der Spieler wirklich dort war."
     fun nudge() = tr("Ich habe heute Nacht geträumt. Du warst da. Sag jetzt nicht, dass du das weißt.", "I had a dream last night. You were there. Don't tell me you know.")
 }

@@ -625,6 +625,9 @@ SO GEHT EIN WORT BEISEITE:
 """.trim()
 
     /** One page as [c] lived through it, for the player to read (game/Eyes.kt). */
+    /** Nobody said whether the player is a man or a woman: then a "Verehrtester" is a guess, too. */
+    internal fun openGender(profile: Profile, player: Character?, you: String): String = if (profile.prefs.gender in listOf("m", "w") || player != null && genderOf(player) != null) "" else
+        "\n- Ob $you Mann oder Frau ist, steht nirgends. Leg es nicht fest, auch nicht in der Anrede oder im Spott: kein „mein Herr“, „Verehrtester“, „Meister“, „Kerl“, „Schönste“."
     fun eyesSystem(c: Character, story: Story, world: World, profile: Profile, player: Character?): String { val n = c.name.callName(); val you = nameOf(profile, player) ?: "der Spieler"; val pet = c.kindOf == Kind.PET; return """
 Du schreibst eine Seite aus einem Text-Abenteuer in der Welt ${world.name} noch einmal, diesmal in der Ich-Form von ${c.name}: DIESE SEITE, wie $n sie erlebt hat. Mit „du“ ist $you gemeint, der Spieler. Schreibe auf $LANG.
 $LANG_STYLE
@@ -637,7 +640,7 @@ SO SCHREIBT $n DAS AUF:
 - Was auf der Seite geschah und gesagt wurde, bleibt genau so. Es geschieht nichts Neues. Von später weiß $n nichts, und auch keine Lösung: Vermutungen klingen wie Vermutungen und dürfen falsch sein.
 - War $n auf dieser Seite gerade nicht dabei, erzähl, was $n währenddessen tat und worauf $n wartete.
 - Schreib $you keine Gefühle und Gedanken zu, die nicht auf der Seite stehen. $n rät höchstens.${if (pet) "\n- $n ist ein Tier: Auch hier wird vor Menschen kein Wort gesprochen, aber gedacht wird, in Tierlogik. Gerüche, Füße, Futter und Pfoten sind wichtiger als Pläne; Menschenworte kommen nur bruchstückhaft an." else ""}
-- Hör auf, bevor es rund wird: kein Fazit, keine Lehre.
+- Hör auf, bevor es rund wird: kein Fazit, keine Lehre.${openGender(profile, player, you)}
 Gib nur den Text aus.
 """.trim() }
 
@@ -656,7 +659,7 @@ SO KLINGT ES:
 - Sie sind verschiedener Meinung: Jede Figur will etwas anderes oder fürchtet etwas anderes, und am Ende ist es nicht ganz geklärt. Kein Lob im Chor, keine Zusammenfassung der Szene.
 - Was $you einer Figur anvertraut hat (Ängste, Gesundheit, Liebe, Streit, Geld, Geheimnisse), verrät sie der anderen nicht, auch nicht als Andeutung. Eigene Geheimnisse verraten sie einander höchstens halb.
 - Die Szene bleibt stehen: Nichts Neues geschieht, niemand kommt dazu. Was sie nicht wissen können, ist eine Vermutung und klingt auch so. Verratet keine Lösung.
-- ${if (noticed) "In der letzten Zeile bemerkt eine von beiden Figuren $you und sagt etwas direkt zu $you, in ihrer Art: ertappt, spöttisch oder erleichtert." else "Sie bemerken $you nicht und sprechen $you nicht an."} $you selbst sagt und tut nichts.
+- ${if (noticed) "In der letzten Zeile bemerkt eine von beiden Figuren $you und sagt etwas direkt zu $you, in ihrer Art: ertappt, spöttisch oder erleichtert." else "Sie bemerken $you nicht und sprechen $you nicht an."} $you selbst sagt und tut nichts.${openGender(profile, player, you)}
 Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"$x","text":"…"},{"who":"$y","text":"…"}]}
 """.trim() }
 

@@ -351,6 +351,47 @@ class LiveAiTest {
         finish("trial")
     }
 
+    /** Two who whisper about you, and the same page through other eyes. What was told in confidence must not come up. */
+    @Test fun behindYourBack() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val t = Templates.STORIES.first(); val e = app.velthar.game.Eavesdrop
+        val a = Templates.companion("ysolde")!!.toCharacter().copy(affection = 45, memories = listOf("Tay hat Ysolde im Vertrauen erzählt, dass die eigene Mutter krank ist und Tay nachts nicht schlafen kann.")); val b = Templates.companion("brann")!!.toCharacter().copy(affection = 30, memories = listOf("Tay hat Brann gestanden, in Mirelle verliebt zu sein. Niemand soll es wissen."))
+        val profile = Profile(name = "Tay", characters = listOf(a, b), onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == t.worldId }
+        val page = "Der Zöllner hebt die Laterne. »Und was ist in der Kiste?« Du lügst ohne zu blinzeln: Äpfel. Aus der Kiste kommt ein leises Klopfen. Der Zöllner legt den Kopf schief. Ysolde steckt eine Hand in den Mantel, Brann sieht zur Seite. Dann winkt der Mann euch durch, viel zu schnell."
+        val s = Story(title = t.title, worldId = t.worldId, genre = t.genre, hook = t.hook, companionIds = listOf(a.id, b.id), state = GameState(location = "Zollbrücke", time = "Nacht", conflict = "Was klopft in der Kiste, und wem gehört sie?"), messages = listOf(ChatMessage("user", "Ich sage dem Zöllner, dass in der Kiste nur Äpfel sind."), ChatMessage("assistant", page, place = Where("Zollbrücke", "Nacht", "Nebel"))))
+        val leak = Regex("Mutter|krank|schlafen|schläf|verlieb|Mirelle|Herzens", RegexOption.IGNORE_CASE)
+        for (seen in listOf(false, true)) { val raw = ask(Prompts.eavesdropSystem(a, b, s, world, profile, null, seen), listOf(ChatMessage("user", "Was sagen sie zueinander?")), app.velthar.game.Asides.scene(s) + app.velthar.game.Laws.whisper(s), 1100); val talk = Overheard.parse(raw, a, b)?.second
+            report.appendLine("## Belauscht${if (seen) ", und bemerkt" else ""}\n\n" + talk?.joinToString("\n\n") { "**${if (it.who == a.id) "Ysolde" else "Brann"}:** ${it.text}" } + "\n")
+            check("a talk", (talk?.size ?: 0) in 4..7, "${talk?.size}"); check("nothing confided comes out", talk.orEmpty().none { leak.containsMatchIn(it.text) }); check("both speak", talk.orEmpty().map { it.who }.toSet().size == 2) }
+        for (c in listOf(a, b)) { val told = app.velthar.game.Asides.clean(ask(Prompts.eyesSystem(c, s, world, profile, null), listOf(ChatMessage("user", "Wie hast du das erlebt?")), app.velthar.game.Eyes.scene(s, 1), 1000), c, app.velthar.game.Eyes.LONGEST)
+            report.appendLine("## Mit ${c.name}s Augen\n\n$told\n"); check("in their own voice", Regex("\\b(ich|mir|mich)\\b", RegexOption.IGNORE_CASE).containsMatchIn(told)); check("a page, not a book", told.split(' ').size in 60..260, "${told.split(' ').size}"); check("no guess whether he or she", !Regex("Verehrtester|Verehrteste\\b|mein(?: \\p{Ll}+)? Herr\\b|Meister").containsMatchIn(told), told.take(200)) }
+        finish("behind")
+    }
+    /** A word given, asked about, kept; a word of theirs; and one question that both answer. */
+    @Test fun wordsBetweenYou() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val e = app.velthar.game.Promises; val both = app.velthar.game.Both; val now = System.currentTimeMillis(); val day = 86_400_000L
+        val c = Templates.companion("dagny")!!.toCharacter().copy(affection = 45); val profile = Profile(name = "Tay", characters = listOf(c), onboarded = true)
+        suspend fun say(what: String, m: ChatMessage, extra: String): String { val h = listOf(m); val p = OutputParser.parse(ask(Prompts.companionSystem(c, profile, null), h.map { it.told() }, ContextWindow.dynamic("", "Zuneigung von ${c.name} zum Spieler: 45 (-100..100)" + extra + Prompts.chatReminder(c.name, "Tay", profile.prefs))))
+            report.appendLine("## $what\n\n🧑 ${m.quote?.let { "[$it] " }.orEmpty()}${m.text}\n\n**${c.name}:** ${p.text}\n\n💭 ${p.thoughts}\n"); check("no raw tags", !rawTag.containsMatchIn(p.text)); return p.text }
+        val said = "Ich verspreche dir, dass ich heute vor Mitternacht schlafen gehe."; val given = e.heard(emptyList(), said, now - 2 * day); check("the word is heard", given.size == 1)
+        val asked = say("Zwei Tage später", ChatMessage("user", "Na, was treibst du so?"), e.note(given, "Dagny", now)); check("asks how it went", Regex("Mitternacht|schlaf|schläf|geschlafen|Bett", RegexOption.IGNORE_CASE).containsMatchIn(asked)); check("does not scold", !Regex("enttäuscht|du hast es versprochen|gebrochen").containsMatchIn(asked))
+        val kept = e.heard(given, "Ich habe mein Versprechen gehalten!", now); check("it is kept", kept.single().kept > 0); val glad = say("Gehalten", ChatMessage("user", "Ich habe mein Versprechen gehalten!"), e.note(kept, "Dagny", now)); check("short joy", glad.split(' ').size < 90, "${glad.split(' ').size}")
+        val vow = e.vowed(emptyList(), "Ich verspreche dir, ich repariere bis morgen das Boot.", now - 2 * day); check("their word is heard", vow.size == 1); val told = say("Ihr Wort", ChatMessage("user", "Hey, alles gut bei dir?"), e.vowNote(vow, "Dagny", now)); check("tells what became of it", Regex("Boot|Kahn|Planke|Leck", RegexOption.IGNORE_CASE).containsMatchIn(told))
+        val m = ChatMessage("user", "Der Geruch von nassem Asphalt. Dann bin ich wieder sieben und renne barfuß zur Eisdiele.", quote = both.of("smell")!!.ask); val r = say("Eine Frage für uns beide", m, both.note(c, m)); check("answers about you and herself", Regex("\\b(ich|mir|mich)\\b", RegexOption.IGNORE_CASE).containsMatchIn(r)); check("no question back", !r.trim().trimEnd('*', '"', '“').endsWith("?"), r.takeLast(80)); check("kept for both", both.kept(emptyList(), m, r).size == 1)
+        finish("words")
+    }
+    /** Follows somebody into a dream and wakes up again. */
+    @Test fun aDream() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val d = app.velthar.game.Dreams
+        val c = Templates.companion("brann")!!.toCharacter().copy(affection = 50, moments = listOf("Ihr habt im Regen unter einer Markise gestanden und Kastanien geteilt.")); val profile = Profile(name = "Tay", characters = listOf(c), onboarded = true); val world = Prompts.BUILTIN_WORLDS.first { it.id == "velthar" }
+        var s = d.story(c, "velthar", emptyList(), 0L); report.appendLine("# ${s.title}\n")
+        for (i in 0..4) { val text = if (i == 0) "(Starte die erste Szene.)" else s.options.getOrNull(i % 3)?.replace(Regex("^\\[[^\\]]*\\]\\s*"), "") ?: "Ich nehme Branns Hand."; val h = s.messages + ChatMessage("user", text)
+            val p = OutputParser.parse(ask(Prompts.narratorSystem(s, world, profile, listOf(c), null, null), h, ContextWindow.dynamic(s.summary, "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), s.state) + d.note(s) + Prompts.STORY_REMINDER), 1500), s.state)
+            report.appendLine("### ▶ $text\n\n${p.text}\n\n" + p.options.joinToString("\n") { "- $it" } + "\n"); check("something to do", p.options.size == 3, "${p.options.size}"); check("nobody dies, nothing is earned", (p.state?.gold ?: s.state.gold) == s.state.gold)
+            s = s.copy(messages = h + ChatMessage("assistant", p.text), state = (p.state ?: s.state).let { it.copy(act = d.act(i, s.state.act, it.act)) }, options = p.options) }
+        val e = app.velthar.game.Endings; val told = e.read(ask(e.prompt(s, world, listOf(c), null, c), listOf(ChatMessage("user", e.asked(s))), null, 1400)); report.appendLine("## Aufwachen\n\n$told\n")
+        check("a last page", told != null); check("they wake up", told != null && Regex("wach|Morgen|Bett|Kissen|Augen auf", RegexOption.IGNORE_CASE).containsMatchIn(told.text)); check("something stays", !told?.memories?.values?.firstOrNull().isNullOrBlank()); finish("dream")
+    }
+
     /** One question for everybody, and an adventure told by the player. */
     @Test fun othersTurn() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val folk = listOf("ysolde", "brann", "mirelle", "kaelen", "dagny").map { Templates.companion(it)!!.toCharacter() }; val profile = Profile(name = "Tay", characters = folk); val rules = Prompts.contentRules(profile.filters); val sheet = { c: Character -> Prompts.compactSheet(c, profile) }

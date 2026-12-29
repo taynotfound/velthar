@@ -45,8 +45,8 @@ object Promises {
 
     /** The other way round: what [name] promised the player. They stand by it, and after a day they tell once what became of it. */
     fun vowNote(have: List<Promise>, name: String, now: Long = System.currentTimeMillis()): String { val open = have.filter { it.kept == 0L }.takeLast(2); if (open.isEmpty()) return ""
-        return " | $name HAT DEM SPIELER SEIN WORT GEGEBEN (Sätze von $name): " + open.joinToString(" ") { "»${it.what}« (${dayAgo(it, now)})." } + " $name weiß das, widerspricht dem nicht und verspricht es nicht noch einmal." +
-            (open.firstOrNull { now - it.at > DAY }?.let { " Wenn das Gespräch gerade nichts Ernstes hat, erzählt $name in dieser Antwort in einem Satz, was aus »${it.what.take(80)}« geworden ist, auch wenn es schiefging." } ?: "") }
+        return " | $name HAT DEM SPIELER SEIN WORT GEGEBEN (Sätze von $name): " + open.joinToString(" ") { "»${it.what}« (${dayAgo(it, now)})." } + " $name weiß das, widerspricht dem nicht und verspricht es nicht noch einmal." + then(open, now) +
+            (open.firstOrNull { now - it.at > DAY }?.let { " Wenn das Gespräch gerade nichts Ernstes hat, erzählt $name in dieser Antwort in einem Satz geradeheraus, was aus »${it.what.take(80)}« geworden ist: erledigt oder nicht, und was dabei passiert ist, auch wenn es schiefging. Nicht nur andeuten, nicht darauf warten, dass der Spieler fragt." } ?: "") }
     fun vowTold(have: List<Promise>, now: Long = System.currentTimeMillis()): List<Promise> { val ripe = have.filter { it.kept == 0L }.takeLast(2).firstOrNull { now - it.at > DAY } ?: return have; return have.map { if (it === ripe) it.copy(kept = now, told = true) else it } }
     /** A reply was taken back: the word in it is gone, too. */
     fun unsaid(have: List<Promise>, reply: String): List<Promise> = read(reply)?.let { r -> have.filterNot { it.kept == 0L && it.what == r } } ?: have
@@ -62,8 +62,10 @@ object Promises {
         have.lastOrNull { it.kept > 0 && !it.told }?.let { return " | WORT GEHALTEN: Der Spieler hat sein Versprechen an $name eingelöst: »${it.what}«. $name freut sich darüber auf die eigene Art, kurz und ehrlich, ohne Lobrede." }
         val open = have.filter { it.kept == 0L }.takeLast(3); if (open.isEmpty()) return ""
         val ripe = open.firstOrNull { now - it.at > DAY && now - it.asked > 3 * DAY }
-        return " | DAS WORT DES SPIELERS AN $name (die Sätze sagt der Spieler über sich): " + open.joinToString(" ") { "»${it.what}« (${dayAgo(it, now)})." } +
-            (ripe?.let { " Frag in dieser Antwort beiläufig und freundlich nach »${it.what.take(80)}«, wenn das Gespräch gerade nichts Ernstes hat." } ?: " Nicht von selbst danach fragen.") + " Nie mahnen, nie Schuldgefühle machen; ist nichts daraus geworden, ist das in Ordnung." }
+        return " | DAS WORT DES SPIELERS AN $name (die Sätze sagt der Spieler über sich): " + open.joinToString(" ") { "»${it.what}« (${dayAgo(it, now)})." } + then(open, now) +
+            (ripe?.let { " Die eine Frage dieser Antwort gilt »${it.what.take(80)}«: Hat es geklappt? Beiläufig, freundlich, in der Art von $name. Nur wenn das Gespräch gerade ernst ist, lass sie weg." } ?: " Nicht von selbst danach fragen.") + " Nie mahnen, nie Schuldgefühle machen; ist nichts daraus geworden, ist das in Ordnung." }
+    /** "Heute" in an old sentence is not today. */
+    private fun then(open: List<Promise>, now: Long) = if (open.any { localDay(now) > localDay(it.at) && Regex("(?<!\\p{L})(heute|morgen|today|tonight|tomorrow)(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(it.what) }) " »Heute« und »morgen« darin meinen die Tage von damals, sie sind vorbei." else ""
     private fun dayAgo(p: Promise, now: Long) = when (val d = localDay(now) - localDay(p.at)) { in Long.MIN_VALUE..0L -> "heute"; 1L -> "gestern"; else -> "vor $d Tagen" }
 
     /** After the reply: what it was told is not told again, and the one asked about has rest for some days. */

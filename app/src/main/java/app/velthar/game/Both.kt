@@ -45,7 +45,7 @@ object Both {
 
     /** For the reply. On the turn of a card: answer it too. Else: what they already know of each other this way. */
     fun note(c: Character, last: ChatMessage?): String { val name = c.name.callName(); val card = of(last)
-        if (card != null) return " | EINE FRAGE FÜR BEIDE: Ihr habt zusammen eine Karte gezogen, darauf steht: \"${card.ask}\" Der Spieler hat sie mit seiner letzten Nachricht für sich beantwortet. $name geht erst in einem Satz auf SEINE Antwort ein und beantwortet dann DIESELBE Frage ehrlich für sich selbst: eine einzige, greifbare Einzelheit aus dem eigenen Leben, die zu allem Bekannten passt, statt Allgemeinplätzen. Nicht dieselbe Antwort wie der Spieler, keine Gegenfrage am Ende."
+        if (card != null) return " | EINE FRAGE FÜR BEIDE: Ihr habt zusammen eine Karte gezogen, darauf steht: \"${card.ask}\" Der Spieler hat sie mit seiner letzten Nachricht für sich beantwortet. $name geht erst in einem Satz auf SEINE Antwort ein und beantwortet dann DIESELBE Frage ehrlich für sich selbst: eine einzige, greifbare Einzelheit aus dem eigenen Leben, die zu allem Bekannten passt, statt Allgemeinplätzen. Nicht dieselbe Antwort wie der Spieler. Damit endet die Antwort: Der letzte Satz ist eine Aussage über $name, keine Frage an den Spieler und kein »Jetzt du«."
         val known = c.shared.takeLast(3); if (known.isEmpty()) return ""
         return " | DAS HABT IHR EUCH SCHON ERZÄHLT (nur anspielen, wenn es passt; nie anders erzählen): " + known.mapNotNull { s -> of(s.card)?.let { "»${it.ask}« Spieler: ${short(s.mine, 90)} – $name: ${short(s.theirs, 110)}" } }.joinToString(" ") }
 

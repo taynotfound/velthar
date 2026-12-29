@@ -14,8 +14,8 @@ class PromisesTest {
     @Test fun itIsKeptAndToldOnce() {
         val one = Promises.heard(emptyList(), "Ich verspreche dir, dass ich heute früher schlafe.", now); assertEquals(1, one.size)
         assertEquals("the same again is not a second one", one, Promises.heard(one, "Ja, ich verspreche es, ich werde früher schlafen heute.", now + 5))
-        assertTrue("Nicht von selbst" in Promises.note(one, "Pim", now + 1000)); val ripe = Promises.note(one, "Pim", now + 2 * day); assertTrue(ripe, "beiläufig" in ripe && "vor 2 Tagen" in ripe)
-        assertFalse("asked once, then there is rest", "beiläufig" in Promises.note(Promises.told(one, now + 2 * day), "Pim", now + 3 * day))
+        assertTrue("Nicht von selbst" in Promises.note(one, "Pim", now + 1000)); val ripe = Promises.note(one, "Pim", now + 2 * day); assertTrue(ripe, "Hat es geklappt?" in ripe && "vor 2 Tagen" in ripe && "Tage von damals" in ripe)
+        assertFalse("asked once, then there is rest", "Hat es geklappt?" in Promises.note(Promises.told(one, now + 2 * day), "Pim", now + 3 * day))
         assertEquals(one, Promises.heard(one, "Ich habe mein Versprechen nicht gehalten.", now)); val kept = Promises.heard(one, "Ich hab mein Versprechen gehalten!", now + day); assertTrue(kept.single().kept > 0)
         assertTrue("WORT GEHALTEN" in Promises.note(kept, "Pim", now + day)); assertEquals("", Promises.note(Promises.told(kept, now + day), "Pim", now + day)) }
     @Test fun theChatShowsItAndTheFireKnowsForWhom() {

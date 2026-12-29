@@ -28,7 +28,10 @@ class SettledTest {
         assertTrue("AUFS ENDE ZU" in Dates.note(h(12), "Runa")); assertTrue("SCHLUSSBILD" in Dates.note(h(14), "Runa")); val over = Dates.note(h(15), "Runa"); assertTrue("NACH DEM SPIEL" in over); assertFalse(Dates.playing(h(15))); assertEquals("", Dates.note(h(16), "Runa"))
         assertFalse("whoever wants more gets more", "SCHLUSSBILD" in Dates.note(h(14, "Hör nicht auf!"), "Runa")); val d = Dates.ALL.first()
         fun e(n: Int) = listOf(ChatMessage("user", d.ask, quote = d.title)) + (2..n).flatMap { listOf(a("Gut."), u("Ha.")) }
-        assertTrue("GEHT ZU ENDE" in Dates.note(e(11), "Runa")); assertEquals("", Dates.note(e(12), "Runa")) }
+        assertTrue("GEHT ZU ENDE" in Dates.note(e(11), "Runa")); assertTrue("NACH DER VERABREDUNG" in Dates.note(e(12), "Runa")); assertEquals("", Dates.note(e(13), "Runa"))
+        fun told(l: List<ChatMessage>) = Dates.staged(l, Dates.note(l, "Runa"), "Runa")
+        assertTrue("Spiel entschieden" in told(h(14)).last().text); assertTrue("Abend ist vorbei" in told(e(11)).last().text); for (l in listOf(h(13), h(14, "Hör nicht auf!"))) assertEquals(l, told(l))
+        val stay = e(11).dropLast(1) + e(11).last().copy(text = "Bleib noch."); assertEquals(stay, told(stay)) }
     @Test fun theLastActEnds() { fun s(n: Int) = Story(title = "x", state = GameState(act = 3, conflict = "Wer hat den Ring?"), messages = listOf(ChatMessage("assistant", "Los.", opens = ActOpening(3))) + List(n) { u("Ich gehe.") })
         assertFalse("SCHLUSS" in Journey.pace(s(4))); assertTrue("SCHLUSS NAHT" in Journey.pace(s(5))); assertTrue("LETZTE SZENE" in Journey.pace(s(8)) && "KEIN Haken" in Journey.pace(s(8))) }
     @Test fun readOffAfterwards() { assertEquals(listOf("Harn ist tot, erschlagen in der Mühle", "Die Mühle ist abgebrannt"), Settled.answer("Gern:\n- **Harn ist tot**, erschlagen in der Mühle\n- Die Mühle ist abgebrannt\n- x")); val fresh = Story(id = "n", title = "Neu"); val old = mill.copy(state = GameState())

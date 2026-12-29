@@ -241,6 +241,9 @@ class GrownTest {
         val note = Nights.note(c(k), emptyList(), now)
         assertTrue(note, "GESTOPPT" in note && "Bleib noch" !in note)
         for (turns in 0..5) assertEquals("", Nights.echo(c(k), List(turns) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "Na?"), p, now))
+        fun t(vararg x: Pair<String, String>) = x.map { ChatMessage(it.first, it.second, time = now) }
+        val ask = Embers.note(t("user" to "*Ich umarme dich.*"), p, c(k)); assertTrue(ask, "ERST FRAGEN" in ask && "LIEBESSZENE" !in ask); assertTrue("ob ihm das gerade recht ist" in Embers.staged(t("user" to "*Ich umarme dich.*"), ask, null, "Dagny").last().text)
+        val then = Embers.note(t("user" to "*Ich umarme dich.*", "assistant" to "Ist dir das recht?", "user" to "Ja. *Ich küsse dich.*"), p, c(k)); assertTrue(then, "ERST FRAGEN" !in then && "GESTOPPT" in then)
         assertEquals("", Nights.like(c(k), "so wie damals")); assertTrue("GRENZE" in Nights.note(c(Night(0, next = "Nächstes Mal bitte ohne Augenbinde.")), emptyList(), now)); assertFalse("GRENZE" in Nights.note(c(Night(0, next = "Nächstes Mal ohne Eile, ja.")), emptyList(), now)) }
     @Test fun anEveningLingers() { val now = System.currentTimeMillis(); val h = 3_600_000L; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun c(ago: Long, aff: Int = 80) = Character(name = "Dagny", affection = aff, nights = listOf(Night(now - ago * h, "Schmiede")))

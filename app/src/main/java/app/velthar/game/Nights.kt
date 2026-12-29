@@ -33,6 +33,14 @@ object Nights {
     fun halted(nights: List<Night>, before: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull()?.takeIf { now - it.at < HOURS } ?: return nights
         return if (Embers.at(Embers.sitting(before.dropLastWhile { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) == 3 }), p.filters.safeword).let { it == Embers.At.THERE || it == Embers.At.NEARING }) nights.dropLast(1) + last.copy(stopped = true) else nights }
 
+    /** The first closeness after a stop, and nobody has asked yet. */
+    fun mustAsk(c: Character, turns: List<ChatMessage>, safeword: String = ""): Boolean { if (c.nights.lastOrNull()?.stopped != true) return false
+        val since = Embers.sitting(turns).let { t -> t.drop(t.indexOfLast { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } + 1) }; val first = since.indexOfFirst { it.role == "user" && Embers.near(it.text) }
+        return first >= 0 && since.drop(first).none { it.role == "assistant" } }
+    /** Instead of the whole scene: one honest question. */
+    fun question(c: Character): String { val n = c.name.callName(); return " | ERST FRAGEN: Beim letzten Mal hat der Spieler gestoppt, und das war sein gutes Recht. $n erwidert die Nähe von eben, geht aber KEINEN Schritt weiter, sondern fragt schon im ERSTEN gesprochenen Satz, warm und auf die eigene Art, ob ihm das gerade recht ist und was er heute möchte. Eine echte Frage, auf die auch ein Nein eine gute Antwort ist; danach endet die Antwort, nichts anderes wird angefangen. " +
+        "Kein Vorwurf, kein Spott, keine Prüfung und kein Wort darüber, dass er gegangen sei oder etwas verdorben habe. " }
+
     /** What tonight is: the game that is going on, or the evening the two had agreed on. */
     fun why(turns: List<ChatMessage>, t: Plan?, today: Long, hour: Int, safeword: String = ""): String = Dates.running(turns, safeword, 1)?.title ?: t?.takeIf { Tryst.due(it, today, hour) == Tryst.Due.NOW }?.let { tr("Verabredet", "A date") }.orEmpty()
 
@@ -80,7 +88,10 @@ object Nights {
 
     private val TRACE = Regex("(NACHKLANG|KNISTERN|SEHNSUCHT): [^»]*»([^«]+)«")
     /** The same trace, told by the narrator at the end of what the AI is sent, never in the chat itself: what has happened isn't overlooked. */
-    fun staged(sent: List<ChatMessage>, note: String?): List<ChatMessage> { val t = TRACE.find(note.orEmpty())?.groupValues ?: return sent; if (sent.lastOrNull()?.role != "user" || "ganz leise" in note.orEmpty()) return sent
+    fun staged(sent: List<ChatMessage>, note: String?, name: String = ""): List<ChatMessage> {
+        val stays = if (" | ERST FRAGEN:" in note.orEmpty()) "$name hält still, sieht den Spieler an und will zuerst wissen, ob ihm das gerade recht ist" else if ("sagt NICHT einfach zu" in note.orEmpty()) "$name sagt noch nicht zu. Was der Spieler vorhin gesagt hat, tut noch weh, und das kommt zuerst zur Sprache" else ""
+        if (stays.isNotEmpty() && name.isNotEmpty() && sent.lastOrNull()?.role == "user") return sent.dropLast(1) + sent.last().let { it.copy(text = it.text + "\n\n*$stays.*") }
+        val t = TRACE.find(note.orEmpty())?.groupValues ?: return sent; if (sent.lastOrNull()?.role != "user" || "ganz leise" in note.orEmpty()) return sent
         return sent.dropLast(1) + sent.last().let { it.copy(text = it.text + "\n\n*" + (if (t[1] == "NACHKLANG") "Seit eurem Abend: " else "") + t[2] + ".*") } }
 
     /** How far the two of them are. [turns]: the talk, for what was there before anybody kept count. */
@@ -89,7 +100,7 @@ object Nights {
         val away = (now - last.at) / DAY
         val wish = if (last.next.isBlank()) "" else if (WITHOUT.containsMatchIn(last.next)) "Der Spieler hat nach dem letzten Mal gesagt: »${last.next}«. Das ist eine GRENZE und gilt heute ohne Wenn und Aber; $name hält sich daran, ohne darüber zu reden oder es zu bedauern. "
             else "Der Spieler hat danach gesagt: »${last.next}«. $name hat sich das gemerkt und lässt es heute einfließen, ohne es anzukündigen, soweit $name es selbst auch will. "
-        if (last.stopped) return "BEIM LETZTEN MAL HAT DER SPIELER GESTOPPT. $name hat das nicht vergessen und macht kein Drama daraus: Bevor es heute weitergeht, fragt $name EINMAL kurz und auf die eigene Art, ob er das will und was diesmal anders sein soll, und wartet die Antwort ab. Ist das schon geschehen, nicht noch einmal fragen. Danach langsamer als sonst, näher am Gesicht des Spielers als an irgendetwas anderem; kein Vorwurf, keine Entschuldigungsrede, und was zuletzt vor dem Stopp geschah, kommt nicht wieder. " + wish
+        if (last.stopped) return "BEIM LETZTEN MAL HAT DER SPIELER GESTOPPT. $name hat heute schon gefragt und hält sich an die Antwort: langsamer als sonst, näher am Gesicht des Spielers als an irgendetwas anderem, und wird er still oder zögert er, wartet $name. Kein Vorwurf, keine Entschuldigungsrede, keine zweite Nachfrage nach damals; was zuletzt vor dem Stopp geschah, kommt nicht wieder. " + wish
         return (if (before.size <= 3) "Ihr wart euch schon nah, aber es ist noch neu: $name weiß inzwischen eine Kleinigkeit, die der Spieler mag, und traut sich etwas mehr. " else "Ihr kennt euch gut: ein Zeichen, das nur ihr versteht, Abkürzungen, Vertrautheit, über die man lachen kann. Gerade deshalb heute etwas, das ihr so noch nicht hattet. ") +
             (if (away >= 14) "Das letzte Mal ist lange her, und das merkt man $name an. " else "") +
             (if (last.said.isBlank() && last.place.isBlank()) "" else "Beim letzten Mal" + (if (last.place.isBlank()) "" else " (${last.place})") + (if (last.said.isBlank()) "" else " sagte $name: »${last.said}«") + ". Höchstens eine leise Anspielung darauf, nie wiederholen. ") +

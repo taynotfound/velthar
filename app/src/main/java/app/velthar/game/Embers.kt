@@ -276,7 +276,7 @@ object Embers {
             (if (wishes.isEmpty()) "" else "Der Spieler wünscht sich vom Erzähler: ${wishes.joinToString(" und ") { "»${it.replace("{N}", name)}«" }}. Genau das MUSS in dieser Antwort sichtbar geschehen, gleich in der ersten Handlung in *Sternchen*, noch vor dem ersten gesprochenen Wort, und die Szene geht danach damit weiter; sich nur anzulehnen oder davon zu reden genügt nicht. Beginne die Antwort also mit »*« und genau diesem Geschehen in deinen Worten. Es ist ein Wunsch, keine Tat und keine Rede von ihm: $name weiß nichts davon, es ergibt sich wie von selbst. Will $name etwas davon nicht, geschieht stattdessen etwas, das dem nahekommt.") }
 
     /** A new place is best told, not asked for: the narrator says it at the end of what the AI is sent, never in the chat itself. */
-    fun staged(sent: List<ChatMessage>, note: String?, key: String?, name: String): List<ChatMessage> { if (listOf("NACHKLANG:", " | KNISTERN:", "SEHNSUCHT:").any { it in note.orEmpty() }) return Nights.staged(sent, note)
+    fun staged(sent: List<ChatMessage>, note: String?, key: String?, name: String): List<ChatMessage> { if (listOf("NACHKLANG:", " | KNISTERN:", "SEHNSUCHT:", " | ERST FRAGEN:", "sagt NICHT einfach zu").any { it in note.orEmpty() }) return Nights.staged(sent, note, name)
         val told = chosen(key).let { k -> (PLACES + HOLDS).filter { it.key in k } }.mapNotNull { HAPPENS[it.key] }.joinToString(". ").replace("{N}", name).ifEmpty { return sent }
         val at = sent.indexOfLast { it.role == "user" }; if (at < 0 || at != sent.lastIndex || listOf("ORTSWECHSEL", "HALTUNG:").none { it in note.orEmpty() }) return sent
         return sent.dropLast(1) + sent[at].let { it.copy(text = it.text + "\n\n*$told.*") } }
@@ -329,6 +329,7 @@ object Embers {
     fun note(turns: List<ChatMessage>, p: Profile, who: Character? = null): String {
         if (!Grown.sensual(p) || who != null && who.affection < 40 || turns.lastOrNull { it.role == "user" }?.let { app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) >= 2 } == true) return ""
         val at = at(if (who == null) turns else sitting(turns), p.filters.safeword); if (at == At.NONE) return ""
+        if (who != null && at != At.AFTER && Nights.mustAsk(who, turns, p.filters.safeword)) return Nights.question(who)
         val open = p.filters.romance >= Filters.EXPLICIT; val name = who?.name?.callName() ?: "die Figur"; val turn = turns.count { it.role == "assistant" }
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
         val worn = Rhythm.worn(turns.filter { it.role == "assistant" }.map { it.text }, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), 2)

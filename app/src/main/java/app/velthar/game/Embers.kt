@@ -158,8 +158,10 @@ object Embers {
     fun undisturbed(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.THERE || it == At.AFTER }
 
     /** Around the fire others are watching: what happens there stays a hint, the rest belongs to the two of them alone. [p] already through [Grown.cast]. */
+    /** Everybody who spoke between two messages of the player counts as one answer: three jokes from the others don't end a kiss. */
+    fun rounds(turns: List<ChatMessage>): List<ChatMessage> = turns.filter { it.role != "image" }.fold(mutableListOf()) { l, m -> if (m.role == "assistant" && l.lastOrNull()?.role == "assistant") l[l.lastIndex] = l.last().let { it.copy(text = it.text + "\n" + m.text) } else l += m; l }
     fun table(turns: List<ChatMessage>, p: Profile): String { val said = turns.lastOrNull { it.role == "user" }?.text.orEmpty()
-        if (!Grown.sensual(p) || app.velthar.ai.Prompts.signal(said, p.filters.safeword) >= 2 || at(turns, p.filters.safeword) == At.NONE) return ""
+        if (!Grown.sensual(p) || app.velthar.ai.Prompts.signal(said, p.filters.safeword) >= 2 || at(rounds(turns), p.filters.safeword) == At.NONE) return ""
         return " | KNISTERN AM FEUER: Jemand kommt dem Spieler gerade näher, und die anderen merken es. Blicke, halbe Sätze, eine Hand, die einen Moment zu lange liegen bleibt; mehr geschieht vor den anderen nicht. Nur wer dem Spieler wirklich nahesteht, geht darauf ein, und niemand wird dazu gedrängt. Die Übrigen necken kurz, schauen weg oder gehen Holz holen, jeder auf seine Art; Eifersucht darf man sehen, niemand macht daraus ein Drama. Will der Spieler mehr, schlägt die Figur vor, zu zweit wegzugehen (dafür ist der Chat unter vier Augen da)." }
 
     /** A first draft of somebody's closeness and limits from their sliders; [n] turns to the next one. Made on the phone, nothing is asked of a model. */
@@ -294,7 +296,7 @@ object Embers {
     fun directed(k: String?, text: String): Pair<Boolean, String?> { val t = text.trim().replace(Regex("\\s+"), " ").take(OWN_MOST); return if (Grown.youngWords(t) || Grown.claimed(listOf(ChatMessage("user", t)))) false to k else true to joined(chosen(k), t) }
     /** What can stay for the whole scene: a way of telling it. A place or a thing happens once, so it can't. */
     private val STAY = mapOf("slow" to "Das Tempo bleibt langsam: Jeder Schritt bekommt seine Zeit, aber es geht weiter.", "soft" to "Es bleibt sanft: leichte Hände, Pausen dazwischen.", "firm" to "{N} bleibt entschlossen: fester Griff, klare Bewegungen, und merkt trotzdem jedes Zögern.",
-        "talk" to "Es wird weiter viel geredet: mindestens die Hälfte ist wörtliche Rede.", "whisper" to "Es bleibt leise: Alles Gesagte ist geflüstert.", "feel" to "Es bleibt mehr Gefühl als Handlung.", "inside" to "Man erfährt weiter, was {N} denkt, während es geschieht, jedes Mal etwas Neues.", "lead" to "{N} behält die Führung und gibt sie nur ab, wenn der Spieler sie will.")
+        "talk" to "Es wird weiter viel geredet: mindestens die Hälfte ist wörtliche Rede.", "whisper" to "Es bleibt leise: Alles Gesagte ist geflüstert, in kurzen Sätzen, die nur für ein Ohr bestimmt sind. Eine Handlung in *Sternchen* lässt das spüren, jedes Mal anders: Lippen am Ohr, Atem statt Stimme, ein Wort, das fast verloren geht.", "feel" to "Es bleibt mehr Gefühl als Handlung.", "inside" to "Der Blick bleibt in {N}: Zwei Sätze in *Sternchen* sind ein Gedanke in der Ich-Form, den {N} NICHT ausspricht (was {N} gerade fürchtet, will oder verschweigt), jedes Mal etwas Neues; dafür weniger Gesten. Diese zwei Sätze stehen sichtbar in der Antwort selbst, zusätzlich zu <thoughts>, und beginnen mit »Ich« oder »Wenn«.", "lead" to "{N} behält die Führung und gibt sie nur ab, wenn der Spieler sie will.")
     /** What of the choice can stay; "" = nothing. */
     fun lasting(k: String?) = chosen(k).filter { it in STAY }.joinToString("+")
     /** Pinned or not: at most two, and none that pull apart. */
@@ -303,7 +305,7 @@ object Embers {
     /** What stays, told as a habit rather than as an event; what was tapped just now goes first, and winding down ends it. */
     fun staying(note: String, stays: String?, now: String?, name: String): String { val new = chosen(now); if (note.isEmpty() || "after" in new) return note
         val l = chosen(stays).filter { s -> s !in new && new.none { n -> APART.any { s in it && n in it } } }.mapNotNull { STAY[it] }.ifEmpty { return note }
-        return note + " SO BLEIBT ES IN DIESER SZENE (Wunsch an den Erzähler; nicht erwähnen, nicht neu ankündigen; nie vor einem Nein, einem Tabu oder den Inhaltsregeln): " + l.joinToString(" ").replace("{N}", name) + " " }
+        return note + " SO BLEIBT ES IN DIESER SZENE (fester Wunsch an den Erzähler, muss in JEDER Antwort zu merken sein; nicht erwähnen; nie vor einem Nein, einem Tabu oder den Inhaltsregeln): " + l.joinToString(" ").replace("{N}", name) + " " }
     /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
     fun steered(note: String, key: String?, name: String): String { if (note.isEmpty()) return note
         val cues = chosen(key).mapNotNull { k -> ALL_CUES.firstOrNull { it.key == k } }; val own = ownCue(key).takeUnless { Grown.youngWords(it) }.orEmpty().replace("»", "").replace("«", "")
@@ -316,6 +318,11 @@ object Embers {
             held?.let { "HALTUNG: $it. Auch das ist schon geschehen und steht am Ende der letzten Nachricht. So bleibt ihr die ganze Antwort über; die ERSTE Handlung in *Sternchen* nennt genau diese Haltung beim Namen und was $name darin spürt. Niemand sitzt oder steht mehr woanders. Will $name das nicht, löst $name sich mit einem Satz daraus. " }.orEmpty() +
             (if (wishes.isEmpty()) "" else "Der Spieler wünscht sich vom Erzähler: ${wishes.joinToString(" und ") { "»${it.replace("{N}", name)}«" }}. Genau das MUSS in dieser Antwort sichtbar geschehen, gleich in der ersten Handlung in *Sternchen*, noch vor dem ersten gesprochenen Wort, und die Szene geht danach damit weiter; sich nur anzulehnen oder davon zu reden genügt nicht. Beginne die Antwort also mit »*« und genau diesem Geschehen in deinen Worten. Es ist ein Wunsch, keine Tat und keine Rede von ihm: $name weiß nichts davon, es ergibt sich wie von selbst. Will $name etwas davon nicht, geschieht stattdessen etwas, das dem nahekommt.") }
 
+    /** Two of the pinned wishes are overheard as long as they are only asked for: said as something that is so, they hold. */
+    private fun hushed(sent: List<ChatMessage>, note: String?, stays: String?, name: String): List<ChatMessage> { if ("SO BLEIBT ES IN DIESER SZENE" !in note.orEmpty() || sent.lastOrNull()?.role != "user") return sent
+        val l = chosen(stays).mapNotNull { mapOf("whisper" to ("geflüstert" to "Wir flüstern jetzt nur noch, dicht am Ohr, in ganz kurzen Sätzen"), "inside" to ("Blick bleibt in" to (if (name == "die Figur") "Ich sehe, dass da etwas unausgesprochen bleibt" else "Ich sehe dir an, dass du gerade etwas denkst, das du nicht aussprichst")))[it] }.filter { it.first in note.orEmpty().substringAfter("SO BLEIBT ES") }.map { it.second }.ifEmpty { return sent }
+        return sent.dropLast(1) + sent.last().let { it.copy(text = it.text + "\n\n*" + l.joinToString(". ") + ".*") } }
+    fun staged(sent: List<ChatMessage>, note: String?, key: String?, name: String, stays: String?) = hushed(staged(sent, note, key, name), note, stays, name)
     /** A new place is best told, not asked for: the narrator says it at the end of what the AI is sent, never in the chat itself. */
     fun staged(sent: List<ChatMessage>, note: String?, key: String?, name: String): List<ChatMessage> { if (listOf("NACHKLANG:", " | KNISTERN:", "SEHNSUCHT:", " | ERST FRAGEN:", "sagt NICHT einfach zu").any { it in note.orEmpty() }) return Nights.staged(sent, note, name)
         val told = chosen(key).let { k -> (PLACES + HOLDS).filter { it.key in k } }.mapNotNull { HAPPENS[it.key] }.joinToString(". ").replace("{N}", name).ifEmpty { return sent }

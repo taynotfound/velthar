@@ -309,4 +309,8 @@ class GrownTest {
     @Test fun aWishCanStay() { val e = Embers; assertEquals("slow+whisper", e.pinned(e.pinned(null, "slow"), "whisper")); assertEquals("firm", e.pinned("soft", "firm")); assertNull(e.pinned("slow", "slow")); assertNull("a place happens once", e.pinned(null, "tub")); assertEquals("slow", e.lasting("slow+tubown:X"))
         assertEquals("", e.staying("", "slow", null, "Vex")); val n = e.staying("N", "slow+whisper", null, "Vex"); assertTrue(n, "SO BLEIBT ES" in n && "langsam" in n && "geflüstert" in n && "{N}" !in n)
         assertFalse("closer wins this once", "langsam" in e.staying("N", "slow+whisper", "closer", "Vex")); assertEquals("N", e.staying("N", "slow", "after", "Vex")); assertEquals("N", e.staying("N", "slow", "slow", "Vex")) }
+
+    @Test fun theOthersDontEndAKiss() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val t = listOf(ChatMessage("user", "*Ich küsse sie.*")) + listOf("Na, na.", "Holz ist alle.", "Pim hat einen Knopf.").map { ChatMessage("assistant", it) } + ChatMessage("user", "Was schaut ihr denn so?"); assertEquals(3, Embers.rounds(t).size); assertTrue("KNISTERN" in Embers.table(t, p))
+        val sent = listOf(ChatMessage("user", "Bleib.")); val n = Embers.staying("N", "whisper+inside", null, "Vex"); val said = Embers.staged(sent, n, null, "Vex", "whisper+inside").last().text; assertTrue(said, "Wir flüstern" in said && "du gerade etwas denkst" in said)
+        assertEquals("only what counts now", sent, Embers.staged(sent, Embers.staying("N", "whisper", "after", "Vex"), "after", "Vex", "whisper")); assertEquals(sent, Embers.staged(sent, Embers.staying("N", "slow", null, "Vex"), null, "Vex", "slow")) }
 }

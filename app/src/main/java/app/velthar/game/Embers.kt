@@ -157,6 +157,9 @@ object Embers {
         Cue("slow", "Langsamer", "Slower", "Bleib an genau dieser Stelle und dehne sie: kein neuer Schritt, nur das, was schon da ist, deutlicher und länger."),
         Cue("closer", "Näher", "Closer", "Ein Schritt weiter als eben, wenn {N} es auch will: weniger Abstand, weniger Umwege."),
         Cue("tease", "Neck mich", "Tease me", "{N} neckt: verspricht etwas, zögert es hinaus, macht einen Rückzieher im schönsten Moment und lässt den Spieler dafür etwas tun oder sagen. Spielerisch, nie kränkend; am Ende ist es näher als vorher, aber noch nicht da."),
+        Cue("soft", "Sanfter", "Softer", "Alles wird leichter: weniger Druck, mehr Fingerspitzen, Pausen zwischen den Berührungen. {N} geht behutsam vor, aber nicht zögerlich, und merkt, was gerade das Leise auslöst."),
+        Cue("firm", "Fester", "Firmer", "{N} greift entschlossener zu: fester Halt, klare Bewegungen, weniger Zurückhaltung. Kräftig, nie verletzend, nie gegen ein Zeichen des Spielers; ein kurzer Blick oder ein Wort zeigt, dass es beide so wollen."),
+        Cue("ask", "Frag mich", "Ask me", "{N} hält kurz inne, ohne sich zu entfernen, und fragt leise, was der Spieler jetzt will: eine einzige genaue Frage zu diesem Augenblick, keine Liste und kein „Alles gut?“. Die Antwort endet mit ihr, und {N} wartet."),
         Cue("talk", "Mehr reden", "More talk", "Diesmal trägt die Stimme: mindestens die Hälfte ist wörtliche Rede, leise, frech oder ehrlich, und dazwischen nur, was sie auslöst."),
         Cue("feel", "Mehr Gefühl", "More feeling", "Weniger Handlung, mehr davon, was es {N} bedeutet und warum gerade jetzt; ein Geständnis darf dabei herausrutschen."),
         Cue("lead", "Führ du", "You lead", "{N} übernimmt jetzt: entscheidet, was als Nächstes geschieht, sagt es an und achtet dabei auf jedes Zeichen."),
@@ -173,7 +176,9 @@ object Embers {
     fun chosen(k: String?): List<String> = k.orEmpty().substringBefore(OWN).split('+').filter { it.isNotEmpty() }
     fun ownCue(k: String?): String = k.orEmpty().substringAfter(OWN, "")
     private fun joined(keys: List<String>, own: String) = (keys.joinToString("+") + if (own.isEmpty()) "" else OWN + own).ifEmpty { null }
-    private val APART = listOf(setOf("slow", "closer"), setOf("inside", "talk"))
+    private val APART = listOf(setOf("slow", "closer"), setOf("inside", "talk"), setOf("soft", "firm"), setOf("ask", "closer"))
+    /** The chips on offer: what one of the two never wants isn't there to tap. */
+    fun cues(f: Filters, who: Character?) = (if (who == null) f.likes.filterValues { !it }.keys else never(f, who)).let { no -> CUES.filterNot { it.key == "firm" && "Grobheit" in no } }
     /** One chip on or off. Two go together; what pulls in the other direction makes room, and winding down stands alone. */
     fun toggled(k: String?, key: String): String? { val now = chosen(k); val own = ownCue(k); if (key in now) return joined(now - key, own); if (key == "after") return joined(listOf(key), own)
         return joined((now.filterNot { o -> o == "after" || APART.any { o in it && key in it } }.takeLast(1)) + key, own) }

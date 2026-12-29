@@ -226,4 +226,9 @@ class GrownTest {
         val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL, pace = 2, mood = 1, likes = mapOf("Lob" to false))); val a = Character(name = "Dagny", affection = 80, love = LoveWay(pace = 1, length = 2, mood = 5)); val b = Character(name = "Brann", affection = 80)
         val f = Grown.cast(p, listOf(a)).filters; assertEquals(listOf(1, 2, 5, 0), listOf(f.pace, f.length, f.mood, f.words)); assertEquals("limits are the same for all", p.filters.likes, f.likes); assertEquals(p.filters.romance, f.romance)
         assertEquals(p, Grown.cast(p, listOf(b))); assertEquals("two at once: what holds for everybody", p, Grown.cast(p, listOf(a, b))); assertEquals("never further than allowed", 0, Grown.cast(p, listOf(a.copy(tagline = "16 Jahre alt"))).filters.romance) }
+    @Test fun softerFirmerOrAsk() {
+        val c = Character(name = "Dagny", affection = 80); val f = Filters(fsk = 18, romance = Filters.SENSUAL); val no = f.copy(likes = mapOf("Grobheit" to false))
+        assertEquals("firm", Embers.toggled("soft", "firm")); assertEquals("soft+talk", Embers.toggled("soft", "talk")); assertEquals("ask", Embers.toggled("closer", "ask"))
+        assertTrue(Embers.cues(f, null).any { it.key == "firm" }); for (w in listOf(c, null)) { assertFalse(Embers.cues(no, w).any { it.key == "firm" }); assertTrue(Embers.cues(no, w).any { it.key == "soft" }) }
+        assertTrue("Dagny hält kurz inne" in Embers.steered("x", "ask", "Dagny")) }
 }

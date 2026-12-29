@@ -306,6 +306,14 @@ class RpAiTest {
                 val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + note + Prompts.selfReminder(m)))); h += ChatMessage("assistant", r.text); out.appendLine("### $who along=$along: $say\n${r.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-tale.md").writeText(out.toString()) }
 
+    /** An animal that learns, gets hungry, knows its person; and the person who hears of it. */
+    @Test fun petsThink() = go { val out = StringBuilder(); val ys = Templates.companion("ysolde")!!.toCharacter().copy(affection = 60); val pet = app.velthar.game.OwnPets.make(ys)!!.copy(affection = 20); val now = System.currentTimeMillis(); val base = Profile(name = "Aren", onboarded = true, characters = listOf(ys, pet))
+        fun talk(vararg t: String) = t.flatMapIndexed { i, x -> listOf(ChatMessage("user", x, time = now - (t.size - i) * 60_000L), ChatMessage("assistant", "*legt den Kopf schief* Kra.", time = now - (t.size - i) * 60_000L + 1000)) }
+        suspend fun say(title: String, c: Character, h: List<ChatMessage>, p: Profile) { val r = OutputParser.parse(ask(Prompts.companionSystem(c, p, null), h, ContextWindow.dynamic("", app.velthar.game.PetMind.note(c, p, h, now, 14) + Prompts.chatReminder(c.name, "Aren", p.prefs)))); out.appendLine("### $title\n_${r.thoughts}_\n\n${r.text}\n") }
+        say("erstes Mal", pet, listOf(ChatMessage("user", "Komma, Pfote!")), base); say("drittes Mal", pet, talk("Pfote!", "Pfote!") + ChatMessage("user", "Komma, Pfote!"), base); val good = talk("Pfote!", "Pfote!", "Pfote!", "Pfote!", "Pfote!"); say("sitzt", pet, good + ChatMessage("user", "Komma, Pfote!"), base)
+        say("traurig", pet, good + ChatMessage("user", "Heute war ein schlechter Tag. Ich bin so allein."), base); say("ihr Mensch", ys, listOf(ChatMessage("user", "Na, wie geht es euch beiden?")), base.copy(chats = listOf(PrivateChat(pet.id, messages = good + ChatMessage("user", "*Ich gebe dir heimlich ein Stück Käse.*", time = now) + ChatMessage("assistant", "*verschlingt den Käse und schaut unschuldig*", time = now)))))
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-pets.md").writeText(out.toString()) }
+
     /** The miller is dead and his mill has burned down: does it stay that way, in the sequel and in another adventure? */
     @Test fun whatIsDoneStaysDone() = go { val out = StringBuilder(); val world = Prompts.BUILTIN_WORLDS.first(); val e = app.velthar.game.Endings; val brann = Templates.companion("brann")!!.toCharacter(); val p0 = Profile(name = "Aren", onboarded = true, characters = listOf(brann))
         fun pages(vararg t: Pair<String, String>) = t.flatMap { listOf(ChatMessage("user", it.first), ChatMessage("assistant", it.second)) }

@@ -36,7 +36,9 @@ object Paws {
     fun emoji(p: Pet) = p.emoji.ifBlank { Animals.named(p.species)?.sign ?: "🐾" }
     private fun called(p: Pet) = p.name.ifBlank { p.species }.trim()
     /** Whose animals are there, in the order of the party. */
-    fun along(comps: List<Character>) = comps.filter { !it.dead && !it.isPlayer }.mapNotNull { c -> c.petOf?.takeIf { called(it).isNotBlank() }?.let { c to it } }
+    fun along(comps: List<Character>) = comps.filter { !it.dead && !it.isPlayer }.mapNotNull { c -> (c.petOf ?: self(c, comps))?.takeIf { called(it).isNotBlank() }?.let { c to it } }
+    /** An animal that came along without its person can be sent, too. */
+    private fun self(c: Character, comps: List<Character>): Pet? = if (c.kindOf != Kind.PET || comps.any { it.id == c.ownerId }) null else Pet(c.name, PetMind.species(c, Profile())?.label().orEmpty(), c.emoji)
     /** Whoever cannot stand you does not lend you their animal. */
     fun lends(c: Character) = c.affection >= 0
 
@@ -49,10 +51,11 @@ object Paws {
     fun tired(p: Pet, past: List<ChatMessage>) = past.filter { it.role == "user" }.takeLast(3).any { m -> m.text.contains(called(p) + "!", true) && Talent.entries.any { it.isIn(m.text) } }
     fun check(p: Pet, t: Talent, past: List<ChatMessage>) = Checks.Check(SKILL, Checks.Hard.entries[(t.hard.ordinal + if (tired(p, past)) 1 else 0).coerceAtMost(2)])
 
+    private fun whose(c: Character, p: Pet) = if (c.kindOf == Kind.PET) "ist selbst Begleiter" else "gehört ${c.name}"
     fun told(action: String, comps: List<Character>, roll: Roll? = null): String { val (c, p, t) = sent(action, comps) ?: return ""; val who = called(p); val kind = p.species.ifBlank { tr("Tier", "animal") }
-        val fair = " $who kommt danach immer heil zurück, stirbt nicht und geht nicht verloren. ${c.name} sieht zu und reagiert kurz, stolz, besorgt oder peinlich berührt. $who spricht nicht, zeig alles durch Verhalten."
-        return if (roll != null && !Checks.end(roll).good) " | TIER GESCHICKT, ES MISSLINGT: Der Spieler schickt $who ($kind, gehört ${c.name}). $who tut etwas anderes, typisch für das Tier und komisch; das Gewünschte (${t.told}) geschieht NICHT, das Hindernis besteht weiter.$fair"
-            else " | TIER GESCHICKT: Der Spieler schickt $who ($kind, gehört ${c.name}) mit Erlaubnis los. Was gelingen kann: ${t.told}. Mehr nicht. Das Ergebnis bringt die Geschichte wirklich weiter.$fair" }
+        val fair = " $who kommt danach immer heil zurück, stirbt nicht und geht nicht verloren.${if (c.kindOf == Kind.PET) "" else " ${c.name} sieht zu und reagiert kurz, stolz, besorgt oder peinlich berührt."} $who spricht nicht, zeig alles durch Verhalten."
+        return if (roll != null && !Checks.end(roll).good) " | TIER GESCHICKT, ES MISSLINGT: Der Spieler schickt $who ($kind, ${whose(c, p)}). $who tut etwas anderes, typisch für das Tier und komisch; das Gewünschte (${t.told}) geschieht NICHT, das Hindernis besteht weiter.$fair"
+            else " | TIER GESCHICKT: Der Spieler schickt $who ($kind, ${whose(c, p)}) mit Erlaubnis los. Was gelingen kann: ${t.told}. Mehr nicht. Das Ergebnis bringt die Geschichte wirklich weiter.$fair" }
     /** So that the narrator thinks of them; at most one of the three choices. */
     fun known(comps: List<Character>) = along(comps).filter { lends(it.first) }.takeIf { it.isNotEmpty() }?.joinToString("; ", " | TIERE DABEI: ", ". Passt eines wirklich zur Lage, darf gelegentlich eine der Optionen es schicken, im Wortlaut wie: \"OPTION: [$SKILL leicht] „Los, NAME!“ *AUFTRAG.*\", mit genau diesem Auftrag. Nicht in jeder Szene.") { (_, p) -> "${called(p)} (${talents(p.species).joinToString(" oder ") { "„${it.act}“, ${it.hard.de}" }})" }.orEmpty()
 }

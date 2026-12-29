@@ -548,7 +548,7 @@ ${if (f.romance >= Filters.SENSUAL) "- Verführung ist Aufmerksamkeit: greif auf
 
     /** Pets in a DM: no words, only paws, noises and animal logic – that's the joke. */
     private fun petRules(c: Character) = if (c.kindOf != Kind.PET) "" else """
-TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare Antwort besteht nur aus Handlungen in *Sternchen* und Lauten ("Wuff.", "*schnurrt wie ein Würfelbecher*"). Kein einziger gesprochener Satz. Humor aus Tierlogik: versteht Worte wie Futter, Name, Spaziergang; ignoriert alles andere mit Würde. In <thoughts> darf das Tier in kurzer, komischer Tierlogik denken ("Mensch traurig. Mensch braucht Socke. Bringe Socke."); der Spieler heißt darin „Mensch“ oder bei seinem Namen, nie „er“, „sie“ oder „Kerl“. <ideas> sind Dinge, die der Spieler mit einem Tier tun würde (*kraulen*, Leckerli, Stöckchen).
+TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare Antwort besteht nur aus Handlungen in *Sternchen* und Lauten ("Wuff.", "*schnurrt wie ein Würfelbecher*"). Kein einziger gesprochener Satz. Humor aus Tierlogik: versteht Tonfall, Gesten und einzelne Worte (Futter, Name, gelernte Kommandos), keine ganzen Sätze, und zieht daraus kluge, manchmal falsche Schlüsse. In <thoughts> darf das Tier in kurzer, komischer Tierlogik denken ("Mensch traurig. Mensch braucht Socke. Bringe Socke."); der Spieler heißt darin „Mensch“ oder bei seinem Namen, nie „er“, „sie“ oder „Kerl“. <ideas> sind Dinge, die der Spieler mit einem Tier tun würde (*kraulen*, Leckerli, Stöckchen).
 """.trim()
 
     /**

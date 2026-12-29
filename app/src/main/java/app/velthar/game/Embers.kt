@@ -49,6 +49,13 @@ object Embers {
         val l = (pins + hearts).map { it.replace("*", "").replace(Regex("\\s+"), " ").trim().take(130) }.distinct().takeLast(3); return if (l.isEmpty()) "" else "Das ist beim Spieler gut angekommen (den Ton und die Art treffen, NIE den Wortlaut wiederholen): ${l.joinToString(" | ") { "»$it«" }}. " }
     private val HEARTS = setOf("❤️", "❤", "🔥", "😍", "🥰", "😘", "💛")
 
+    private const val TALE = "Der Erzähler lässt den beiden diesen Augenblick: kein Überfall, kein Auftrag, kein Bote, keine Probe, kein Ortswechsel, solange der Spieler bleibt. Andere Begleiter sind gerade nicht dabei oder ziehen sich zurück. Die drei OPTION-Zeilen gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht oder aufhört. Im <state> ändert sich dabei fast nichts."
+    private const val LATER = "<later> darf ein frecher oder zärtlicher Zettel sein, der auf diesen Moment anspielt, ohne ihn auszusprechen: Er könnte jemandem über die Schulter gelesen werden."
+    /** Between two people who are close, the note for later may tease now and then, also after quite ordinary talk. */
+    fun later(p: Profile, who: Character, turn: Int): String = if (!Grown.sensual(p) || who.affection < 60 || turn % 3 != 0) "" else " | $LATER".replace("diesen Moment", "euch beide")
+    /** In an adventure: while two of them are close, the tale leaves its surprises for another page. */
+    fun undisturbed(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.THERE || it == At.AFTER }
+
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
@@ -71,6 +78,6 @@ object Embers {
             wishes(p.filters) + pleased(turns, who, open) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
-            "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + "Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht."
+            "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + (if (who == null) TALE else "Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht. $LATER")
     }
 }

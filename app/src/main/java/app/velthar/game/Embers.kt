@@ -17,10 +17,11 @@ object Embers {
         "(?:(?:streich|f[aä]hr)\\w* (?:dir|ihr|ihm)|(?:streichs?t|fährs?t)(?: du| sie| er)? mir) .{0,30}(?:strähne|locke|haar)|(?:berühr|streif)\\w* .{0,20}(?:deine|ihre|seine|meine)[nr]? (?:wange|gesicht|hals|nacken|hüfte|taille)|hand (?:sanft )?(?:an|auf|in) (?:deine|ihre|seine|meine)[nr]? (?:wange|nacken|hüfte|taille|gesicht|brust)|" +
         "zieh\\w* (?:dir|mir|ihr|ihm|uns) .{0,30}$WEAR .{0,20}(?:aus|von|über|hoch)|öffne\\w* .{0,30}(?:knopf|knöpfe) (?:deine|ihre|seine|meine)[sr]|(?:drück|drang|dräng)\\w* $YOU (?:\\p{L}+ )?(?:gegen|an) die wand|leg\\w* mich (?:zu (?:dir|ihr|ihm)|neben (?:dich|sie|ihn))|unter die decke|(?:komm(?: mit| zu mir| endlich)?|(?:tr[aä]g|zieh|bring)\\w* (?:dich|mich|uns|sie|ihn)(?: \\p{L}+)?) (?:ins|aufs|zum) bett|" +
         "knabber\\w* an (?:deine|ihre|seine|meine)|(?<!\\p{L})(?:ich|ich will|wie sehr ich) (?:will )?dich(?: so| so sehr)?(?: will| begehre)?(?=\\s*(?:[.!…*]|$))(?<=will dich|dich will|dich begehre|will dich so|will dich so sehr)|begehr\\w* (?:dich|mich)|massier\\w* $YOU|(?:stirn|nase) (?:sanft )?an (?:deine|ihre|seine)|(?:dich|mich) (?:ganz )?(?:spüren|berühren)|" +
+        "lehn\\w* (?:mich|dich|sich) (?:\\p{L}+ )?(?:an|gegen) $YOU(?!\\p{L})|(?:leg|führ|drück|schmieg|zieh)\\w* (?:sie|(?:deine|seine|ihre|meine) hand) (?:\\p{L}+ )?an (?:deine|meine|seine|ihre) (?:wange|lippen|brust)|wärm\\w* (?:mir|dir|ihm|ihr) .{0,12}(?:schulter|rücken|hände|füße)|(?:mir|dir|ihm|ihr) die (?:schultern|hände|füße|rücken) wärm|decke über uns|lean(?:s|ing)? (?:back )?against (?:you|me|him|her)(?!\\p{L})|\\bto my cheek|blanket over us|" +
         "nehm\\w* deine hand und (?:lass\\w*|halt\\w*|küss\\w*|verschränk\\w*)|finger (?:mit deinen|ineinander)|" +
         "\\barms? around (?:you|me|her|him|your|my)\\b|\\b(?:cuddl|snuggl|nuzzl)|through (?:your|her|his|my) hair|(?:touch|stroke|cup)\\w* (?:your|her|his|my) (?:cheek|face|neck|hair)|forehead (?:against|to) (?:yours|hers|his|mine)|on (?:your|my) lap|(?:you|me|her|him) against the wall|(?:pull|take|slip|slide)s? (?:off )?(?:your|my|her|his) $WEAR|\\bI want you(?: so much| so badly| now)?(?=\\s*(?:[.!…*]|$))|come to bed|hold(?:s|ing)? (?:you|me) (?:tight|close)|nibbl\\w* (?:on |at )?(?:your|my)|hand and (?:don't|do not|won't) let go", RegexOption.IGNORE_CASE)
     fun near(t: String) = NEAR.containsMatchIn(t) || CLOSER.containsMatchIn(t)
-    private val AFTER = Regex("danach|hinterher|afterwards|schlaf(?:en|e)? (?:wir|ein)|einschlafen|fall asleep|am (?:nächsten )?morgen|next morning|außer atem|aufwachen|wake up", RegexOption.IGNORE_CASE)
+    private val AFTER = Regex("danach|hinterher|afterwards|schlaf(?:en|e)? (?:wir|ein)|einschlafen|fall asleep|am (?:nächsten )?morgen|next morning|außer atem|aufwachen|wake up|gute nacht|schlaf gut|good ?night|sleep well", RegexOption.IGNORE_CASE)
     private val POWER = Regex("fessel|gefesselt|seidenband|augenbinde|blindfold|\\btie[ds]? (?:me|you|up)|befiehl|befehl|gehorch|\\bobey|unterwerf|submi(?:t|ssive)|dominan|\\bknie(?: dich)? (?:nieder|hin)|kneel", RegexOption.IGNORE_CASE)
 
     /** One thing to look at per turn, so no two answers are built alike. */
@@ -154,6 +155,8 @@ object Embers {
     private const val LATER = "<later> darf ein frecher oder zärtlicher Zettel sein, der auf diesen Moment anspielt, ohne ihn auszusprechen: Er könnte jemandem über die Schulter gelesen werden."
     /** Between two people who are close, the note for later may tease now and then, also after quite ordinary talk. */
     fun later(p: Profile, who: Character, turn: Int): String = if (!Grown.sensual(p) || who.affection < 60 || turn % 3 != 0) "" else " | $LATER".replace("diesen Moment", "euch beide")
+    /** How close two of them are on this page; nothing for somebody who does not want such scenes. */
+    fun tender(turns: List<ChatMessage>, p: Profile): At = if (Grown.sensual(p)) at(turns, p.filters.safeword) else At.NONE
     /** In an adventure: while two of them are close, the tale leaves its surprises for another page. */
     fun undisturbed(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.THERE || it == At.AFTER }
 

@@ -32,4 +32,10 @@ class JourneyTest {
         org.junit.Assert.assertEquals(app.velthar.data.ActOpening(2, "Die Maske fällt"), o); org.junit.Assert.assertNull(Journey.opening(a, 1, "x")); org.junit.Assert.assertEquals("", Journey.opening(a, 2, "Der Zoll")!!.beat)
         org.junit.Assert.assertNull("not again after a turn back", Journey.opening(a.copy(messages = listOf(app.velthar.data.ChatMessage("assistant", "…", opens = o))), 2, "Neu")) }
     @org.junit.Test fun aTaleNeverGoesBackAnAct() { val a = app.velthar.data.Story(id = "a", title = "A", state = app.velthar.data.GameState(act = 3)); org.junit.Assert.assertEquals(3, Journey.act(a, 1)); org.junit.Assert.assertEquals(3, Journey.act(a, 2)); org.junit.Assert.assertEquals(2, Journey.act(a.copy(state = a.state.copy(act = 1)), 2)) }
+
+    @Test fun nobodyIsSentOnWhileTwoAreClose() { val steg = Story(title = "x", messages = (1..9).flatMap { listOf(ChatMessage("user", "Hm."), ChatMessage("assistant", "Es regnet.", place = Where("Hütte", "Tag 1"))) }, state = GameState(threads = List(5) { "Frage $it?" }))
+        assertTrue("AUFBRUCH" in Journey.pace(steg) && "WENDEPUNKT" in Journey.pace(steg)); val near = Journey.pace(steg, Embers.At.NEARING); org.junit.Assert.assertFalse(near, "AUFBRUCH" in near || "WENDEPUNKT" in near || "FÄDEN" in near); assertTrue("ZU ZWEIT" in near); assertTrue("Morgen" in Journey.pace(steg, Embers.At.AFTER))
+        for (t in listOf("*Ich lehne mich an ihn und schließe die Augen.*", "*Ich nehme seine Hand und lege sie an meine Wange.*", "Ich mag es, wenn du mir die Schultern wärmst.", "*Ich ziehe die Decke über uns beide.*", "*I lean against him.*")) assertTrue(t, Embers.near(t))
+        for (t in listOf("Ich lehne mich an die Wand.", "Ich lege sie auf den Tisch.", "Ich wärme mir die Suppe auf.", "Er lehnt die Leiter an die Mauer.")) org.junit.Assert.assertFalse(t, Embers.near(t)) }
+    @Test fun nobodyStaresStarely() { org.junit.Assert.assertEquals("Er starrt in die Glut, starr vor Kälte.", app.velthar.ai.OutputParser.tidy("Er starrt starr in die Glut, starr vor Kälte.")) }
 }

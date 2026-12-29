@@ -952,3 +952,9 @@ test('/tech: numbers only with the password', async () => {
   assert.equal((await call('POST', '/v1/tech', { resetDay: 'x' }, h('techpass'))).status, 400); assert.equal((await call('POST', '/v1/tech', { resetDay: 14 }, h('techpass'))).json.resetDay, 14);
   for (let i = 0; i < 8; i++) await call('GET', '/v1/tech', null, h('nope')); assert.equal((await call('GET', '/v1/tech', null, h('nope'))).status, 429);
 });
+
+test('an age in words is an age', () => {
+  const { never } = require('../adults');
+  for (const t of ['Sie ist fünfzehn Jahre alt.', 'fünfzehnjährige Magierin', 'Alter: 16', 'aged 16', 'sixteen-year-old', 'geht in die 9. Klasse', 'nicht volljährig', 'Mit ihren vierzehn Jahren']) assert.ok(never(t), t);
+  for (const t of ['Alter: 28', 'Alter: 160', 'achtzehn Jahre alt', '34 Jahre alt', 'seit 15 Jahren Schmiedin', 'zehnjährige Dienstzeit', '5', 'Mit vierzehn lief sie fort, heute ist sie 31.']) assert.ok(!never(t), t);
+});

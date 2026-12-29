@@ -114,7 +114,7 @@ const CFG = {
 const DATA = CFG.dataDir || path.join(ROOT, 'data');
 const { asksForKnowledge, createLibrary } = require('./library');
 const library = createLibrary(DATA);
-const { createAdults, never: neverAtAll } = require('./adults'), adults = createAdults(DATA);
+const { createAdults, never: neverAtAll, YOUNGER } = require('./adults'), adults = createAdults(DATA);
 
 const bot = CFG.telegramToken
   ? require('./telegram').start({ token: CFG.telegramToken, chats: CFG.telegramChats, owner: CFG.telegramOwner, library, dataDir: DATA })
@@ -655,6 +655,7 @@ function clean(s, max) { return String(s ?? '').replace(/[\u0000-\u0008\u000B\u0
 const HARD = [
   /\b(minderj[aä]hrig|kind(er)?\b|kleinkind|teenager|teenie|sch[uü]ler(in)?|grundschul|unter ?18|jugendlich|loli|shota|underage|minor\b|child(ren)?\b|kid\b|kids\b|teen\b|schoolgirl|schoolboy|high ?school|middle ?school|preteen)/i,
   /\b(1[0-7]|[1-9]) ?(jahre alt|j\.? alt|years? old|yo\b)/i,
+  YOUNGER,
   /\b(vergewaltig|rape\b|non-?con|zwangsprostitu)/i,
 ];
 // Real public figures can't be checked by a list; the AI check and reports cover them.

@@ -356,6 +356,9 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             "Verspielt und selbstbewusst, nicht grob; ein Nein oder Ampel gilt sofort."
     }
 
+    /** What the player does, not what they talk about; a hug alone is no advance. */
+    private val DEED = Regex("\\*[^*]+\\*|^\\s*(?:ich|i) [^.!?\\n]*", RegexOption.IGNORE_CASE)
+    private val KIND = Regex("umarm\\p{L}*|(?:den |meinen |die |meine )?arme? (?:fest |sanft )?um (?:dich|die|deine) ?(?:schultern?)?|\\bhug\\w*|\\barms? around \\w+", RegexOption.IGNORE_CASE)
     private val ADVANCE = Regex("(küss|(?<!dis)kuss|\\bkiss(?!en)|pack(e)? dich|grab|an (der|deine) hüfte|ziehe? dich (an mich|zu mir|ins|in die|aufs|mit)|hintern|po |brüste|deine brust|zwischen deine|ausziehen|zieh(e)? dir .{0,20} aus|ins bett|aufs bett|grope|pull you (close|in))", RegexOption.IGNORE_CASE)
 
     /**
@@ -363,7 +366,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
      * reminder right next to the turn, where it works best.
      */
     fun advanceNote(userText: String, name: String, affection: Int): String =
-        if (affection < 40 && ADVANCE.containsMatchIn(userText))
+        if (affection < 40 && (ADVANCE.containsMatchIn(userText) || DEED.findAll(userText).any { app.velthar.game.Embers.near(it.value.replace(KIND, " ")) }))
             " | UNGEFRAGTE NÄHE: $name hat kaum Bindung zum Spieler (Zuneigung $affection). Das ist übergriffig – $name weist es klar zurück (Abstand, wegstoßen, scharfe Worte oder gehen), kein Dahinschmelzen, kein Mitgehen. Zuneigung sinkt (<affection>-3</affection> oder mehr). Ideen: entschuldigen, Abstand, Thema wechseln – nie nachlegen."
         else ""
 

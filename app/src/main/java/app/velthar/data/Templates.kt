@@ -552,6 +552,18 @@ object Templates {
                 "In Carmesin the seventh salon opens one night a year, and only for couples. Aurel needs a confession there, and you need Aurel on your arm. House rule: every touch is asked for first, aloud and by name. You agreed it was all an act. After the third request he asks more quietly than he has to, and nobody is watching."),
             companions = listOf("aurel"), worldId = "carmesin", adult = true,
         ),
+        StoryTemplate(
+            "grenzwache", tr("Drei Nächte Grenzwache", "Three Nights on the Border"), "🛡️", "Romantik", tr("Rau · neckend · warm", "Rough · teasing · warm"), listOf("Romantik", "Flirt", "Abenteuer"),
+            tr("Der letzte Wachturm vor dem Eis, ein Ofen, ein Bett und Dagny, die behauptet, du hältst keine drei Nächte durch. Die Wette: Wer zuerst zugibt, was er will, kocht einen Monat lang. In der ersten Nacht gewinnt sie jedes Armdrücken. In der zweiten lässt sie deine Hand danach nicht los. Draußen antwortet etwas auf euer Lachen.",
+                "The last watchtower before the ice, one stove, one bed and Dagny, who claims you won't last three nights. The bet: whoever first admits what they want cooks for a month. On the first night she wins every arm wrestle. On the second she doesn't let go of your hand afterwards. Outside, something answers your laughter."),
+            companions = listOf("dagny"), adult = true,
+        ),
+        StoryTemplate(
+            "handschuh", tr("Der zweite Handschuh", "The Second Glove"), "🧤", "Intrige", tr("Knisternd · doppelbödig", "Crackling · double-edged"), listOf("Intrige", "Romantik", "Flirt"),
+            tr("Kaelen hat einen Handschuh in deinem Zimmer vergessen. Kaelen vergisst nichts. Darin steckt eine Uhrzeit, und als es klopft, trägt er den anderen noch. Er will etwas von dir: eine Lüge vor Gericht, morgen früh. Und er will noch etwas, das merkst du daran, dass er zum ersten Mal Du sagt. Bis zum Morgen musst du wissen, welches von beiden der Vorwand ist.",
+                "Kaelen has left a glove in your room. Kaelen never leaves anything. There is an hour written inside it, and when he knocks he is still wearing the other one. He wants something from you: a lie in court, tomorrow morning. And he wants something else; you can tell because for once he forgets to be formal. By dawn you have to know which of the two is the pretext."),
+            companions = listOf("kaelen"), adult = true,
+        ),
         // More ways in, by mood: pick horror, romance, humour, mystery … and start right there.
         StoryTemplate(
             "atmendes_haus", tr("Das Haus, das atmet", "The House That Breathes"), "🏚️", "Horror", tr("Beklemmend · langsam", "Oppressive · slow"), listOf("Horror", "Mystery"),

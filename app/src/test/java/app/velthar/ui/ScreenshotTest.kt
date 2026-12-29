@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import androidx.compose.foundation.verticalScroll
 import app.velthar.data.tr
 import app.velthar.data.canDm
 import android.app.Application
@@ -1039,7 +1040,8 @@ open class ScreenshotTest {
         g = e.answered(g, 0, app.velthar.data.CaseSaid(text = "Wo warst du um Mitternacht?"), "<fact/>", "*wischt sich die Hände ab* Da, wo ich immer bin. Und bevor du fragst: Ja, allein. Ich bin meistens allein, wenn etwas verschwindet. Das ist Pech, kein Beweis.")
         g = e.answered(g, 0, app.velthar.data.CaseSaid(text = "Und das hier?", clue = "t0"), "", "Hübsch. *schiebt es mit einem Finger zurück* Gehört mir nicht. Aber ich würde mir ansehen, wer heute so auffällig oft seine Hände versteckt."); g = e.answered(g, o[0], app.velthar.data.CaseSaid(clue = "o${o[0]}"), "", "Gut. Ja.")
         if (end) g = g.copy(accused = g.culprit).let { it.copy(scene = e.plain(it) + app.velthar.data.TalkLine(it.cast[o[0]].id, "Ich hätte ja auf das Pferd getippt.")) }; vm.updateProfile { it.copy(case = g) } }
-    @Test fun ageCovers() = screen("48d_covers", { vm -> androidx.compose.foundation.layout.Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { app.velthar.data.Templates.STORIES.filter { it.adult && it.id != "carmesin" }.forEach { SmallBook(it.id, viewOf(it), it.emoji, 110.dp) } } })
+    @Test fun ageLikes() = screen("48e_likes", { vm -> androidx.compose.material3.Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState(initial = 520))) { AgeAndRomance(vm, androidx.compose.material3.MaterialTheme.typography.titleMedium) } } }) { vm -> vm.updateProfile { it.copy(grownUp = 1, filters = it.filters.copy(fsk = 18, romance = 3, likes = mapOf("langsames Necken" to true, "Flüstern" to true, "Fesselspiele" to false, "Kitzeln" to false))) } }
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Test fun ageCovers() = screen("48d_covers", { vm -> androidx.compose.foundation.layout.FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { app.velthar.data.Templates.STORIES.filter { it.adult && it.id != "carmesin" }.forEach { SmallBook(it.id, viewOf(it), it.emoji, 110.dp) } } })
     @Test fun ageAsked() = screen("48a_age", { vm -> AgePopup(vm) }) { vm -> vm.updateProfile { it.copy(grownUp = 0) } }
     @Test fun ageLimits() = screen("48b_limits", { vm -> androidx.compose.material3.Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { AgeAndRomance(vm, androidx.compose.material3.MaterialTheme.typography.titleMedium) } } }) { vm -> vm.updateProfile { it.copy(grownUp = 1, filters = it.filters.copy(fsk = 18, romance = 3)) } }
     @Test fun ageExplicit() = screen("48c_explicit", { vm -> androidx.compose.material3.Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { AgeAndRomance(vm, androidx.compose.material3.MaterialTheme.typography.titleMedium) } } }) { vm -> vm.updateSettings { it.copy(pinHash = "x", adultCode = "K7Q2XM") }; vm.updateProfile { it.copy(grownUp = 1, filters = it.filters.copy(fsk = 18, romance = 4)) } }

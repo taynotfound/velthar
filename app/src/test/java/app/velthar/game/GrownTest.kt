@@ -42,4 +42,8 @@ class GrownTest {
         for (no in listOf(p.copy(grownUp = 0), p.copy(filters = all.copy(romance = 2)), Grown.cast(p, listOf(c.copy(tagline = "16 Jahre alt"))))) assertEquals("", Embers.note(there, no, c))
         assertEquals("", Embers.note(there, p, c.copy(affection = 10))); assertEquals("", Embers.note(there + u("rot"), p, c)); assertEquals("", Embers.note(there + u("gelb"), p, c)); assertEquals("", Embers.note(there + listOf(u("rot"), a("Alles gut?"), u("*Ich küsse dich.*")), p, c))
         val seen = (0..7).map { n -> Embers.note(List(n) { a("Ja.") } + u("*Ich küsse dich.*"), p, c).substringAfter("Diesmal im Blick: ").substringBefore(".") }; assertEquals(8, seen.distinct().size) }
+    @Test fun whatSomebodyLikes() { var m = Embers.tapped(emptyMap(), "Lob"); assertEquals(mapOf("Lob" to true), m); m = Embers.tapped(m, "Lob"); assertEquals(mapOf("Lob" to false), m); assertTrue(Embers.tapped(m, "Lob").isEmpty())
+        m = Embers.added(m, "Kitzeln, , mit Schülerin", true); assertEquals(setOf("Lob", "Kitzeln"), m.keys); m = Embers.added(m, "Federn", false) + ("Flüstern" to true); val f = all.copy(romance = Filters.SENSUAL, likes = m)
+        val w = Embers.wishes(f); assertTrue(w, "NIEMALS, auch nicht angedeutet oder als Vorschlag: Lob, Federn." in w && "mag: Flüstern." in w); assertTrue("Kitzeln" in Embers.wishes(f.copy(romance = Filters.EXPLICIT))); assertEquals("", Embers.wishes(Filters()))
+        assertTrue("NIEMALS" in Embers.note(listOf(ChatMessage("user", "*Ich küsse dich.*")), Profile(grownUp = 1, filters = f))) }
 }

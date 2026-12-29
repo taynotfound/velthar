@@ -22,6 +22,7 @@ object Grown {
     private val YOUNG = Regex("minderjährig|\\bteenager|\\bteenie|\\bunderage|\\bpreteen|\\bschoolgirl|\\bschoolboy|\\bschüler(?:in)?\\b|\\bkleine[rs]? (?:mädchen|junge)\\b|\\blittle (?:girl|boy)\\b|" +
         "\\bnoch ein kind\\b|\\bstill a child\\b|\\b(?:ist|is) (?:ein|a) (?:kind|child)\\b|kindliche[rsnm]? (?:körper|figur)|\\bchildlike body|" +
         "(?<![\\d.,])(?:[1-9]|1[0-7])(?: jahre alt|[- ]?jährige?[rnsm]?\\b| years? old|[- ]year[- ]old|\\s?yo\\b)", RegexOption.IGNORE_CASE)
+    fun youngWords(t: String) = YOUNG.containsMatchIn(t)
     /** Reads as if they were not grown up. Better once too often: all it costs is the romance. */
     fun young(c: Character) = (listOf(c.name, c.tagline, c.look) + c.categories.values).any { YOUNG.containsMatchIn(it) }
     /** For a prompt with these people in it: as soon as one of them is not grown up, nobody flirts. */

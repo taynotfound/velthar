@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +35,28 @@ fun AgeAndRomance(vm: AppViewModel, heading: androidx.compose.ui.text.TextStyle)
             (if (open) tr("Was in dieser Zeit geschrieben wird, bekommen andere Anbieter auch später nicht zu lesen.", "What is written meanwhile is never shown to other providers, not even later.") else Grown.which()),
             Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = if (open && !vm.explicitReady) cs.error else cs.onSurfaceVariant)
         if (open && !vm.explicitReady) ExplicitSetup(vm)
+        WhatILike(vm, open)
     }
+}
+
+/** What somebody enjoys and what never happens: every scene keeps to it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhatILike(vm: AppViewModel, open: Boolean) {
+    val f = vm.profile.filters; val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
+    fun set(m: Map<String, Boolean>) = vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) }
+    Text(tr("Was du magst, was nie", "What you like, what never"), style = type.titleSmall)
+    Text(tr("Einmal tippen: gern. Zweimal: nie. Jede Szene hält sich daran.", "Tap once: gladly. Twice: never. Every scene keeps to it."), style = type.bodySmall, color = cs.onSurfaceVariant)
+    val known = e.WISHES
+    FlowRow(Modifier.padding(vertical = Gap.xs), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        (known + f.likes.keys.filter { k -> known.none { it.first == k } }.map { it to it }).forEach { (key, shown) -> val v = f.likes[key]
+            FilterChip(v != null, { set(e.tapped(f.likes, key)) }, label = { Text(when (v) { true -> "♥ "; false -> "✕ "; null -> "" } + shown) }, shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.semantics { stateDescription = when (v) { true -> tr("gern", "gladly"); false -> tr("nie", "never"); null -> tr("nichts gesagt", "nothing said") } },
+                colors = if (v == false) FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer) else FilterChipDefaults.filterChipColors()) } }
+    OutlinedTextField(own, { own = it }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text(if (open) tr("Eigenes", "Your own") else tr("Eigenes Tabu", "Your own limit")) })
+    Row(Modifier.fillMaxWidth().padding(bottom = Gap.m), horizontalArrangement = Arrangement.End) {
+        TextButton({ set(e.added(f.likes, own, false)); own = "" }, enabled = own.isNotBlank()) { Text(tr("Nie", "Never")) }
+        if (open) TextButton({ set(e.added(f.likes, own, true)); own = "" }, enabled = own.isNotBlank()) { Text(tr("Gern", "Gladly")) } }
 }
 
 /** Straight from the switch to a model that may do it: a key for OpenRouter, or the model for the phone. */

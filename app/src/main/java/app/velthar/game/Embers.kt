@@ -24,6 +24,17 @@ object Embers {
         "die Antwort des Körpers: Atem, Gänsehaut, Herzschlag, Wärme, ein Zittern, das sie nicht versteckt",
         "das Wollen: was sie sich gerade wünscht, und ob sie es sagt, zeigt oder dich raten lässt")
 
+    /** What the player can say about themselves beforehand: stored in German like other prompt words, the second one is shown. */
+    val WISHES get() = listOf("langsames Necken" to tr("Langsames Necken", "Slow teasing"), "umworben werden" to tr("Umworben werden", "Being courted"), "selbst führen" to tr("Selbst führen", "Taking the lead"), "geführt werden" to tr("Geführt werden", "Being led"),
+        "Kosenamen" to tr("Kosenamen", "Pet names"), "Flüstern" to tr("Flüstern", "Whispering"), "Lob" to tr("Lob", "Praise"), "freches Mundwerk" to tr("Freches Mundwerk", "A cheeky mouth"), "Kräftemessen" to tr("Kräftemessen", "Tests of strength"), "gespielte Eifersucht" to tr("Gespielte Eifersucht", "Playful jealousy"),
+        "verbundene Augen" to tr("Verbundene Augen", "Blindfolds"), "Fesselspiele" to tr("Fesselspiele", "Being tied up"), "Rollenspiel" to tr("Rollenspiel", "Role play"), "fast ertappt werden" to tr("Fast ertappt werden", "Nearly being caught"), "Grobheit" to tr("Grobheit", "Roughness"), "Kuscheln danach" to tr("Kuscheln danach", "Cuddling afterwards"))
+    /** Tapped: nothing said → gladly → never → nothing said. */
+    fun tapped(m: Map<String, Boolean>, key: String) = when (m[key]) { null -> m + (key to true); true -> m + (key to false); false -> m - key }
+    /** Written by hand: a no always counts; a yes only where a scene may be open about it, and never with anything childlike in it. */
+    fun added(m: Map<String, Boolean>, text: String, yes: Boolean) = m + text.split(',').map { it.trim().take(60) }.filter { it.isNotEmpty() && !(yes && Grown.youngWords(it)) }.associateWith { yes }
+    fun wishes(f: Filters): String { val own = WISHES.map { it.first }.toSet(); val yes = f.likes.filter { (k, v) -> v && (k in own || f.romance >= Filters.EXPLICIT) && !Grown.youngWords(k) }.keys; val no = f.likes.filterValues { !it }.keys
+        return (if (no.isEmpty()) "" else "NIEMALS, auch nicht angedeutet oder als Vorschlag: ${no.joinToString()}. ") + if (yes.isEmpty()) "" else "Der Spieler mag: ${yes.joinToString()}. Das ist keine Liste zum Abarbeiten: höchstens eines davon, wenn es sich ergibt und zur Figur passt. " }
+
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
@@ -42,6 +53,7 @@ object Embers {
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und in der Sprache von $name; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + "Mal schneller, mal ganz still: kurze Sätze, wenn es dringend wird, lange, wenn ihr Zeit habt. "
             else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. "
         } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
+            wishes(p.filters) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
             "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht."

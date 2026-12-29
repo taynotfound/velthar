@@ -544,6 +544,7 @@ data class Filters(
     val timeWindowYears: Int = 100,
     val triggers: List<String> = emptyList(),   // themes that must never appear (the player's personal triggers)
     val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
+    val likes: Map<String, Boolean> = emptyMap(),  // up close, for adults: what the player enjoys (true) and what never happens (false); see game/Embers
 ) { companion object { const val SENSUAL = 3; const val EXPLICIT = 4 } }
 
 @Serializable

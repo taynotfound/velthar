@@ -24,7 +24,11 @@ object Embers {
         "das Ungeschickte: etwas klemmt, kitzelt oder geht schief, und das Lachen bringt beide näher",
         "das Eingeständnis: etwas, das sie noch nie jemandem gesagt oder gezeigt hat, klein und genau",
         "die Antwort des Körpers: Atem, Gänsehaut, Herzschlag, Wärme, ein Zittern, das sie nicht versteckt",
-        "das Wollen: was sie sich gerade wünscht, und ob sie es sagt, zeigt oder dich raten lässt")
+        "das Wollen: was sie sich gerade wünscht, und ob sie es sagt, zeigt oder dich raten lässt",
+        "der Geruch und der Geschmack: etwas, woran man genau diese Figur im Dunkeln erkennen würde",
+        "der Stoff: was sie trägt, wie es sich anfühlt, welcher Knopf sich wehrt, was sie anbehält",
+        "der Blick: wohin sie schaut, wann sie wegsieht, was sie sieht, wenn sie dich ansieht",
+        "das Necken: sie hält etwas zurück, das du willst, und genießt es, dass du es merkst")
 
     /** What the player can say about themselves beforehand: stored in German like other prompt words, the second one is shown. */
     val WISHES get() = listOf("langsames Necken" to tr("Langsames Necken", "Slow teasing"), "umworben werden" to tr("Umworben werden", "Being courted"), "selbst führen" to tr("Selbst führen", "Taking the lead"), "geführt werden" to tr("Geführt werden", "Being led"),
@@ -121,10 +125,12 @@ object Embers {
     val CUES = listOf(
         Cue("slow", "Langsamer", "Slower", "Bleib an genau dieser Stelle und dehne sie: kein neuer Schritt, nur das, was schon da ist, deutlicher und länger."),
         Cue("closer", "Näher", "Closer", "Ein Schritt weiter als eben, wenn {N} es auch will: weniger Abstand, weniger Umwege."),
+        Cue("tease", "Neck mich", "Tease me", "{N} neckt: verspricht etwas, zögert es hinaus, macht einen Rückzieher im schönsten Moment und lässt den Spieler dafür etwas tun oder sagen. Spielerisch, nie kränkend; am Ende ist es näher als vorher, aber noch nicht da."),
         Cue("talk", "Mehr reden", "More talk", "Diesmal trägt die Stimme: mindestens die Hälfte ist wörtliche Rede, leise, frech oder ehrlich, und dazwischen nur, was sie auslöst."),
         Cue("feel", "Mehr Gefühl", "More feeling", "Weniger Handlung, mehr davon, was es {N} bedeutet und warum gerade jetzt; ein Geständnis darf dabei herausrutschen."),
         Cue("lead", "Führ du", "You lead", "{N} übernimmt jetzt: entscheidet, was als Nächstes geschieht, sagt es an und achtet dabei auf jedes Zeichen."),
-        Cue("else", "Anders", "Different", "Etwas Unerwartetes, das zu euch passt: anderer Ort im Raum, andere Rollen, ein Einfall, über den man erst lachen muss. Nichts davon war in den letzten Antworten schon da."))
+        Cue("else", "Anders", "Different", "Etwas Unerwartetes, das zu euch passt: anderer Ort im Raum, andere Rollen, ein Einfall, über den man erst lachen muss. Nichts davon war in den letzten Antworten schon da."),
+        Cue("after", "Ausklingen", "Wind down", "Lass die Szene jetzt ausklingen, ohne Abbruch und ohne Zeitsprung: Es wird langsamer und still, {N} bleibt nah, sagt etwas Unwichtiges, das trotzdem etwas bedeutet, und kümmert sich."))
     /** In an adventure: something to direct, that is before and during, not after. */
     fun underway(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** Are the two of them in the middle of one, or about to be? [p] already through [Grown.cast]. */
@@ -150,7 +156,7 @@ object Embers {
             At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. " + (if (p.filters.pace == 2) "Der Spieler mag es ohne Umwege: Ist das Wollen auf beiden Seiten klar, darf es schnell gehen. " else "Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. ") + "Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)]
             else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. Geht einer von euch, darf $name wie nebenbei den nächsten Abend vorschlagen („Morgen Abend. Komm zu mir.“). "
-        } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
+        } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 5 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
             (if (p.filters.likes["selbst führen"] == true && p.filters.likes["geführt werden"] != true || p.filters.likes["geführt werden"] == false) "Hier führt der Spieler, auch wenn FÜHRUNG etwas anderes sagt: $name geht mit, fordert heraus, macht es ihm nicht leicht, übernimmt aber nicht. " else "") +
             wishes(p.filters) + (who?.let { taste(p.filters, it) } ?: "") + pleased(turns, who, open) + (if (who == null || at == At.AFTER) "" else Nights.note(who, turns)) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +

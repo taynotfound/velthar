@@ -390,6 +390,14 @@ class RpAiTest {
             val y = e.withTaste(e.note(t, three), three.filters, c, t); val q = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = t), Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null), e.staged(t, y, null, "die Figur"), ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state); out.appendLine("## Abenteuer mit $id ${"ERST FRAGEN" in y}\n${q.text}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-afterwards.md").writeText(out.toString()) }
 
+    /** Close together in the middle of an adventure, three pages in a row. */
+    @Test fun onTheRoad() = go { val out = StringBuilder(); val now = System.currentTimeMillis(); val e = app.velthar.game.Embers; val three = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.copy(romance = 3))
+        for (id in listOf("dagny", "juna")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 80, nights = listOf(app.velthar.data.Night(now - 400_000_000L))); val p = three.copy(filters = adult, characters = listOf(c)); val n = c.name.callName(); val s = app.velthar.data.Story(title = "Die Brücke von Rabenfurt", hook = "Ein Troll, der Zoll verlangt.", companionIds = listOf(c.id))
+            var t = listOf(ChatMessage("user", "Wir rasten."), ChatMessage("assistant", "Der Troll ist fort. Unter dem Brückenbogen knistert ein kleines Feuer, der Regen trommelt auf den Stein. $n lehnt sich an die Mauer und atmet aus.")); out.appendLine("# $id")
+            for (say in listOf("Ich setze mich neben $n und lege den Arm um sie. „Das war knapp.“", "Ich lehne meine Stirn an ihre und halte sie in den Armen.", "Danach sitzen wir einfach da und hören dem Regen zu.")) { t = t + ChatMessage("user", say); val y = e.withTaste(e.note(t, three), three.filters, c, t)
+                val q = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = t), Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null), e.staged(t, y, null, "die Figur"), ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state); out.appendLine("🧑 $say\n${q.text}\n"); t = t + ChatMessage("assistant", q.text) } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-road.md").writeText(out.toString()) }
+
     /** Before anything happened: something in the air, and nothing more. */
     @Test fun inTheAir() = go { val out = StringBuilder()
         for ((id, aff) in listOf("juna" to 55, "dagny" to 70, "ysolde" to 90)) { val m = Templates.companion(id)!!.toCharacter().copy(affection = aff); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val h = listOf(ChatMessage("user", "Hallo!"), ChatMessage("assistant", "Na, Aren?"), ChatMessage("assistant", "*rückt zur Seite*"), ChatMessage("user", "Ich habe Brot mitgebracht. Hast du heute schon gegessen?"))

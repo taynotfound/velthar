@@ -201,4 +201,6 @@ class GrownTest {
     @Test fun sidesOfYourOwn() { val own = OwnDice(Dice.with(emptyList(), " mit  einer · Feder ")!!, Dice.with(emptyList(), "hinter dem Knie")!!); assertEquals(listOf("mit einer Feder"), own.what); assertNull(Dice.with(emptyList(), "x")); assertEquals(own.what, Dice.with(own.what, "mit einer Feder")); assertEquals(Dice.MOST, (1..30).fold(emptyList<String>()) { l, i -> Dice.with(l, "Seite $i")!! }.size)
         val r = kotlin.random.Random(1); assertTrue((0..200).any { Dice.roll(r, 0, own = own).what == "mit einer Feder" }); assertTrue((0..200).none { Dice.roll(r, 0, own = own).where == "hinter dem Knie" }); assertTrue((0..200).any { Dice.roll(r, 4, own = own).where == "hinter dem Knie" }); assertTrue((0..200).none { Dice.roll(r, 4, listOf("Feder"), own).what == "mit einer Feder" })
         val plan = Dates.PLAYS.first { it.id == Dice.ID }; val f = all.copy(romance = 3, dice = own); val h = { t: Long -> listOf(ChatMessage("user", Dice.said(Dice.Throw("küssen", "Ohr")), quote = plan.title, time = t)) }; val c = Templates.companion("dagny")!!.toCharacter(); assertTrue((1L..60L).any { "mit einer Feder" in Dates.rolled(h(it * 1000), "Gut.", f, c) }) }
+    @Test fun theGuideOnlyShowsWhatIsThere() { fun has(r: Int) = app.velthar.ui.guide(r).any { it.second.startsWith("Träume") }
+        assertFalse(has(2)); assertTrue(has(3)) }
 }

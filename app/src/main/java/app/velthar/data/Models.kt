@@ -462,6 +462,14 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
     val case: String = "", val seed: Long = 0, val cast: List<CaseWho> = emptyList(), val culprit: Int = 0, val looked: List<Int> = emptyList(), val talk: Map<Int, List<CaseSaid>> = emptyMap(),
     val known: List<String> = emptyList(), val threads: Map<String, Int> = emptyMap(), val accused: Int = -1, val scene: List<TalkLine> = emptyList(),
 )
+/** Somebody who speaks for a place (game/Embassies.kt). [trust] 0 to 4; [open]: the most they ever trusted you with, for what is told stays told. */
+@Serializable data class Envoy(val place: String = "", val town: String = "", val name: String = "", val face: String = "", val job: String = "", val brief: String = "", val trust: Int = 0, val open: Int = 0)
+/** [room]: "a", "b" (alone with one of them) or "all"; [who]: "me", "a", "b", "mate", or "note" for what you found out. */
+@Serializable data class ParleySaid(val room: String = "", val who: String = "", val text: String = "")
+/** You between two places that have fallen out. [deal]: one entry a point, 0 their way for a, 1 split, 2 b's way, 3 the third way. */
+@Serializable data class Parley(val quarrel: String = "", val seed: Long = 0, val a: Envoy = Envoy(), val b: Envoy = Envoy(), val mate: String = "", val talks: Int = 0, val offers: Int = 0, val room: String = "a", val deal: List<Int> = listOf(1, 1, 1, 1), val said: List<ParleySaid> = emptyList(), val grade: Int? = null, val scene: List<TalkLine> = emptyList())
+/** What came of it, for the archives of both places. [grade]: 0 none, 1 a shaky peace, 2 a good one, 3 friendship. */
+@Serializable data class Treaty(val quarrel: String = "", val a: String = "", val aName: String = "", val b: String = "", val bName: String = "", val grade: Int = 0, val clauses: List<String> = emptyList(), val time: Long = 0)
 /** Something said in court; [who] "me" or an id. With a plea may come an exhibit, a witness, an objection. */
 @Serializable data class TrialSaid(val who: String = "", val text: String = "", val exhibit: Int? = null, val witness: String? = null, val objection: Boolean = false)
 /** A trial (game/Trials.kt). [moods]: how each of the jury leans, -4 against you to 4 for you. [known]: whose taste you have found out. [moved]: what your last plea did. */
@@ -580,6 +588,7 @@ data class Profile(
     val told: List<ToldTale> = emptyList(),      // adventures the player told (game/Telling.kt)
     val askedAll: List<AskedAll> = emptyList(),   // questions put to everybody, newest last (game/AskAll.kt)
     val case: CaseGame? = null, val casesDone: List<CaseDone> = emptyList(), val caseDay: Long = 0,   // the case you are on, and those behind you (game/Cases.kt)
+    val parley: Parley? = null, val treaties: List<Treaty> = emptyList(), val parleyDay: Long = 0,   // the talks you lead between two places (game/Embassies.kt)
     val trial: TrialGame? = null, val trialsDone: List<TrialDone> = emptyList(), val trialDay: Long = 0,   // the one you are pleading, and those behind you (game/Trials.kt)
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)

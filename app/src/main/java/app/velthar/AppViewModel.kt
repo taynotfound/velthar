@@ -2765,6 +2765,43 @@ ${Prompts.contentRules(profile.filters)}
     /** The talking is over. One message for the first scene. */
     fun startCoup(): String? { val e = app.velthar.game.Coups; val c = profile.coup ?: return null; val crew = c.crew.mapNotNull(::character).filter { !it.dead }; if (crew.isEmpty() || isWaiting(e.TABLE) || !spendMessage()) return null
         val s = e.story(c, crew, myName.callName(), profile.stories.map { it.title }); updateProfile { it.copy(coup = null) }; draft(e.TABLE, ""); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
+    // ---------------------------------------------------------------- Between two places (game/Embassies.kt)
+    val ENVOY = "envoy:"
+    private fun envoyFace(e: app.velthar.data.Envoy) = Character(id = ENVOY + e.name, name = e.name, tagline = e.job, emoji = e.face, look = e.face + " " + e.job, categories = mapOf("Kernkonzept" to e.brief))
+    /** Everywhere there is somebody who could write to you: the villages you found and the cities. */
+    fun parleyPlaces(): List<Destination> = app.velthar.game.Cities.ids(profile.filters.fsk).mapNotNull { app.velthar.game.Cities.of(it) } + profile.villages.takeLast(6).map { app.velthar.game.VillageTown.of(it) }
+    fun parleyLetters() = app.velthar.game.Embassies.letters(parleyPlaces(), today(), System.currentTimeMillis())
+    private fun parley(seed: Long, change: (app.velthar.data.Parley) -> app.velthar.data.Parley) = updateProfile { p -> p.copy(parley = p.parley?.let { if (it.seed == seed) change(it) else it }) }
+    fun openParley(l: app.velthar.game.Embassies.Letter, mate: String) { cancelFor(app.velthar.game.Embassies.KEY); draft(app.velthar.game.Embassies.KEY, ""); updateProfile { it.copy(parley = app.velthar.game.Embassies.open(l, mate)) }; sfx(Sfx.PAGE) }
+    fun closeParley() { cancelFor(app.velthar.game.Embassies.KEY); updateProfile { it.copy(parley = null) } }
+    fun parleyRoom(room: String) { val g = profile.parley ?: return; if (!isWaiting(app.velthar.game.Embassies.KEY) && g.room != room) parley(g.seed) { it.copy(room = room) } }
+    fun parleyDeal(point: Int, choice: Int) { val g = profile.parley ?: return; if (g.grade == null && !isWaiting(app.velthar.game.Embassies.KEY) && choice in app.velthar.game.Embassies.choices(g, point)) { parley(g.seed) { it.copy(deal = it.deal.mapIndexed { i, x -> if (i == point) choice else x }) }; sfx(Sfx.CHOICE) } }
+    /** Who sits there: "a", "b" and whoever came along, if they are still about. */
+    private fun parleyCast(g: app.velthar.data.Parley): Map<String, Character> = mapOf("a" to envoyFace(g.a), "b" to envoyFace(g.b)) + listOfNotNull(character(g.mate)?.takeIf { !it.dead }?.let { app.velthar.game.Embassies.MATE to it })
+    private fun parleySaid(raw: String, cast: Map<String, Character>) = if ("<say" !in raw) emptyList() else GroupParser.parse(raw, cast.values.map { it.name }, cast.values.first().name, myName).lines.mapNotNull { l -> cast.entries.firstOrNull { it.value.name == l.speaker }?.let { it.key to l.text } }.filter { !outOfCharacter(it.second) }
+    /** One thing you say to one of them or to both; one message, which comes back with the words when nobody answers. */
+    fun parleyTalk(text: String): Boolean { val e = app.velthar.game.Embassies; val g = profile.parley ?: return false; val said = text.trim().take(e.LONGEST); if (said.isEmpty() || !e.mayTalk(g) || isWaiting(e.KEY)) return false; val safe = isSafety(said); if (!(safe || spendMessage())) return false
+        sfx(Sfx.SEND)
+        aiLaunch(tr("Man überlegt …", "They are thinking …"), key = e.KEY, paid = if (safe) 0 else 1) { var there = false; try { val all = parleyCast(g); val cast = all.filterKeys { it == e.MATE || g.room == e.ALL || it == g.room }; val mate = all[e.MATE]; var raw = ""; var lines = emptyList<Pair<String, String>>()
+            val sys = e.system(g, myName.callName(), mate, { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, said, all.mapValues { it.value.name }), profile.filters.safeword)
+            for (again in 0..1) { raw = stripReasoning(router(Role.MAIN).complete(sys, talk, "low", 900)); lines = parleySaid(raw, cast).take(5); if (lines.any { it.first != e.MATE }) break; lines = emptyList() }
+            noteProvider(); if (lines.isEmpty()) { error = tr("Niemand hat geantwortet. Versuch es noch einmal.", "Nobody answered. Try again."); return@aiLaunch }
+            there = true; val answer = lines.map { app.velthar.data.ParleySaid(g.room, it.first, it.second) }
+            // Whoever stops the game for real is not negotiating.
+            parley(g.seed) { k -> if (safe) k.copy(said = k.said + app.velthar.data.ParleySaid(g.room, e.ME, said) + answer) else e.talked(k, e.mark(raw), said, answer) }; sfx(Sfx.RECEIVE)
+        } finally { if (!there) { if (!safe) giveBack(1); draft(e.KEY, said) } } }
+        return true }
+    /** You put the treaty on the table. Whether they sign is settled; one message for how it goes, and without one it is short. */
+    fun offerTreaty() { val e = app.velthar.game.Embassies; val was = profile.parley ?: return; if (was.grade != null || isWaiting(e.KEY)) return; val g = e.offered(was); val over = g.grade != null; val grade = g.grade ?: -1; val coins = if (grade <= 0 || profile.parleyDay == today()) 0 else grade * 20
+        updateProfile { p -> (if (over) gainXp(p, 6 + grade * 6) else p).let { q -> q.copy(parley = g, coins = q.coins + coins, parleyDay = if (coins > 0) today() else q.parleyDay, treaties = if (over) (q.treaties + e.done(g)).takeLast(40) else q.treaties,
+            characters = if (!over) q.characters else q.characters.map { c -> if (c.id != g.mate) c else c.copy(affection = (c.affection + 3).coerceAtMost(100), memories = c.memories + tr("Wir waren zusammen als Gesandte bei ${g.a.town} und ${g.b.town}. Ergebnis: ${e.gradeName(grade)}.", "We went as envoys to ${g.a.town} and ${g.b.town} together. Result: ${e.gradeName(grade)}.")) }) } }; sfx(Sfx.PAGE)
+        fun end(scene: List<app.velthar.data.TalkLine>) { parley(g.seed) { k -> if (over) k.copy(scene = scene) else k.copy(room = e.ALL, said = k.said + scene.map { app.velthar.data.ParleySaid(e.ALL, it.who, it.text) }) }
+            if (over) { celebrate(if (grade > 0) "📜" else "🕯️", e.gradeName(grade) + if (coins > 0) tr(" · +$coins Münzen", " · +$coins coins") else "", if (grade > 0) Sfx.LEVEL_UP else Sfx.COOLER, big = true); if (grade >= 2) keepMemory("treaty:${g.seed}", "📜", tr("Frieden zwischen ${g.a.town} und ${g.b.town}", "Peace between ${g.a.town} and ${g.b.town}"), app.velthar.stickers.Mood.PARTY) } }
+        if (!canSpend()) { end(e.plain(g)); return }
+        aiLaunch(tr("Sie lesen den Vertrag …", "They are reading the treaty …"), key = e.KEY) { var scene = e.plain(g); try { val cast = parleyCast(g)
+            val raw = try { stripReasoning(router(Role.MAIN).complete(e.reading(g, myName.callName(), cast[e.MATE], { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), listOf(ChatMessage("user", e.lays())), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
+            val lines = parleySaid(raw, cast).take(7).map { app.velthar.data.TalkLine(it.first, it.second) }; if (lines.size >= 3 && listOf("a", "b").all { id -> lines.any { it.who == id } }) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.lays())) + lines } } finally { end(scene) } } }
+
     // ---------------------------------------------------------------- In court (game/Trials.kt)
     /** Hands out the parts: your people first, whoever passes by for the rest. [accused]: one of yours, or "me". Costs nothing. */
     fun openTrial(charge: String, own: String, accused: String, defend: Boolean, seed: Long = System.currentTimeMillis()): Boolean { val e = app.velthar.game.Trials; val r = kotlin.random.Random(seed); val words = own.trim().take(e.OWN_LONGEST)
@@ -2975,7 +3012,7 @@ ${Prompts.contentRules(profile.filters)}
             else if (help && who.trouble.isNotEmpty()) tr("*Ich bin in ${d.name}, $at, und biete ${who.name} meine Hilfe an. Ich habe gehört: ${who.trouble}.*", "*I'm in ${d.name}, $at, and offer ${who.name} my help. I've heard: ${who.trouble}.*")
             else tr("*Ich bin in ${d.name}, $at, und spreche ${who.name} an.$today*", "*I'm in ${d.name}, $at, and walk up to ${who.name}.$today*")
         fun arrive(s: GameState) = s.copy(location = "${d.name} · $name", npcs = if (who == null) s.npcs else s.npcs - who.name + (who.name to who.brief + app.velthar.game.Errands.brief(profile.errand, who.id) + (if (helpedThisWeek(who.id)) "; der Spieler hat dieser Person gerade erst geholfen, sie ist ihm dankbar" else "") +
-            (if (help && who.trouble.isNotEmpty()) "; der Spieler hat Hilfe bei »${who.trouble}« angeboten: Mach daraus ein richtiges Abenteuer mit Spuren, Hindernissen und einem Ende" else "")))
+            app.velthar.game.Embassies.known(d.id, profile.treaties) + (if (help && who.trouble.isNotEmpty()) "; der Spieler hat Hilfe bei »${who.trouble}« angeboten: Mach daraus ein richtiges Abenteuer mit Spuren, Hindernissen und einem Ende" else "")))
         val mate = partner
         // Whoever came along last time and isn't here now is not in the scene either.
         fun Story.together(): Story { val was = tags.filter { it.startsWith(app.velthar.game.Partner.TAG) }.map { it.removePrefix(app.velthar.game.Partner.TAG) }
@@ -3065,7 +3102,7 @@ ${Prompts.contentRules(profile.filters)}
     val wolfBusy: Boolean get() = isWaiting("wolf")
     private fun wolf(change: (WolfGame) -> WolfGame) { val was = profile.wolf ?: return; val now = change(was); updateProfile { it.copy(wolf = now) }; if (now.phase == WolfPhase.OVER && !now.paid) wolfPaid() }
     /** Whoever sits there, also a stranger who is not one of your companions. */
-    fun wolfFace(id: String): Character? = if (id == app.velthar.game.Werewolf.ME) playerCharacter else if (id.startsWith("guest:")) app.velthar.data.Guests.of(id.removePrefix("guest:"))?.t?.toCharacter()?.copy(id = id) else character(id)
+    fun wolfFace(id: String): Character? = if (id == app.velthar.game.Werewolf.ME) playerCharacter else if (id.startsWith(ENVOY)) profile.parley?.let { app.velthar.game.Embassies.side(it, id.removePrefix(ENVOY)) }?.let(::envoyFace) else if (id.startsWith("guest:")) app.velthar.data.Guests.of(id.removePrefix("guest:"))?.t?.toCharacter()?.copy(id = id) else character(id)
     fun wolfFolk() = profile.characters.filter { !it.isPlayer && !it.dead && it.canDm && it.kindOf != Kind.PET }
     /** You ask around: they say yes or no, and whoever is passing by fills the round. */
     private fun tale(id: String, change: (ToldTale) -> ToldTale) = updateProfile { p -> p.copy(told = p.told.map { if (it.id == id) change(it) else it }) }

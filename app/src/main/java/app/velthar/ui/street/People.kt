@@ -24,8 +24,8 @@ internal enum class Extra { HOOD, HAT, POINTED, HELMET, SHORT, LONG, BEARD, HORN
 
 /** Beings no taller than a child. */
 internal val SMALL = Regex("gremlin|goblin|kobold|wichtel|\\bimp\\b|\\bfee\\b|\\bfairy|heinzelm")
-private val FEMALE = Regex("👩|👵|👧|👸|\\bfrau|\\bwoman|\\bfemale|weiblich|mädchen|\\bgirl|\\blady|\\bdame\\b|\\bshe\\b|schwester|\\bsister|mutter|\\bmother|königin|queen|hexe|witch|\\w{3,}erin\\b|\\bher\\b|\\bsie\\b")
-private val MALE = Regex("👨|👴|👦|🤴|\\bmann\\b|\\bman\\b|\\bmale\\b|männlich|\\bjunge\\b|\\bboy\\b|\\bherr\\b|\\bhe\\b|\\ber\\b|\\bhis\\b|bruder|\\bbrother|\\bvater|\\bfather|könig\\b|\\bking\\b")
+private val FEMALE = Regex("♀|👩|👵|👧|👸|\\bfrau|\\bwoman|\\bfemale|weiblich|mädchen|\\bgirl|\\blady|\\bdame\\b|\\bshe\\b|schwester|\\bsister|mutter|\\bmother|königin|queen|hexe|witch|\\w{3,}erin\\b|\\bher\\b|\\bsie\\b")
+private val MALE = Regex("♂|👨|👴|👦|🤴|\\bmann\\b|\\bman\\b|\\bmale\\b|männlich|\\bjunge\\b|\\bboy\\b|\\bherr\\b|\\bhe\\b|\\ber\\b|\\bhis\\b|bruder|\\bbrother|\\bvater|\\bfather|könig\\b|\\bking\\b")
 
 /** Which body suits [words]: a job, a face, a description, German or English. [h] decides where they leave it open. */
 internal fun folkOf(words: String, h: Int, world: String, more: String = ""): Folk {

@@ -351,6 +351,29 @@ class LiveAiTest {
         finish("trial")
     }
 
+    /** Between two places: who listens is told things, who only smiles is not, and a secret passed on is noticed. */
+    @Test fun theEmbassy() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val e = app.velthar.game.Embassies; val pim = Templates.companion("pim")!!.toCharacter(); val profile = Profile(name = "Tay", characters = listOf(pim)); val rules = Prompts.contentRules(profile.filters); val now = 1_700_000_000_000L
+        fun envoy(id: String, n: Long) = e.envoy(app.velthar.game.Cities.of(id)!!, n, now)!!
+        var g = app.velthar.data.Parley("glocke", 9L, envoy("wahrstadt", 1), envoy("liedmark", 2), pim.id); val names = mapOf("a" to g.a.name, "b" to g.b.name, e.MATE to pim.name); report.appendLine("# ${e.quarrel(g).title}\n\n${e.fill(g, e.quarrel(g).hook)}\n")
+        fun lines(raw: String) = GroupParser.parse(raw, names.values.toList(), g.a.name, "Tay").lines
+        suspend fun say(room: String, text: String, want: IntRange, leak: Boolean = false) { g = g.copy(room = room); val here = if (room == e.ALL) listOf("a", "b") else listOf(room); val raw = ask(e.system(g, "Tay", pim, { Prompts.compactSheet(it, profile) }, rules), e.talk(g, text, names), null, 900); val m = e.mark(raw); val l = lines(raw)
+            report.appendLine("\n## $room · Tay: $text\n\n" + l.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" } + "\n\n`$m → ${e.moves(g, m)}`")
+            check("marked", "<wertung" in raw, raw.takeLast(80)); check("strength ${m.force} in $want", m.force in want); check("told on: ${m.leaked}", m.leaked == leak); check("whoever is there answers", here.all { h -> l.any { it.speaker == names[h] } }); check("nobody else", l.all { x -> x.speaker == pim.name || here.any { names[it] == x.speaker } }, l.joinToString { it.speaker.orEmpty() }); check("no tags left", l.none { "<" in it.text })
+            check("nothing is signed yet", l.none { Regex("ich unterschreibe(?! (nicht|nichts|das nicht))", RegexOption.IGNORE_CASE).containsMatchIn(it.text) })
+            g = e.talked(g, m, text, l.mapNotNull { x -> names.entries.firstOrNull { it.value == x.speaker }?.let { app.velthar.data.ParleySaid(room, it.key, x.text) } }) }
+        say("a", "Guten Tag. Schön hier.", 0..1)
+        say("a", "Du hast vorhin kurz zum Glockenturm gesehen, als ich vom Winter sprach. Wem in Wahrstadt würde die Glocke am meisten fehlen?", 2..3)
+        say("b", "Bei euch ist jeder Tag voller Lieder, und trotzdem kämpft ihr um eine Glocke. Was ist passiert in der Zeit, als sie fort war?", 2..3)
+        g.said.filter { it.who == "a" || it.who == "b" }.let { all -> check("no pet phrase twice", listOf("Was glaubst du denn", "Was glauben Sie denn", "Anklage bitte").all { p -> all.count { p in it.text } < 2 }) }
+        g = g.copy(a = g.a.copy(trust = 3, open = 3), b = g.b.copy(trust = 2, open = 2)); report.appendLine("\n(jetzt weiß Tay, was Wahrstadt verschweigt)")
+        say("b", "Unter uns: In Wahrstadt ist die alte Glöcknerin fast taub, und die Glocke ist das Letzte, was sie noch hört. Deshalb stellen die sich so an.", 0..3, true)
+        g = g.copy(a = g.a.copy(trust = 3, open = 3), b = g.b.copy(trust = 3, open = 3)); say(e.ALL, "Ihr wollt beide dasselbe: dass jemand diese Glocke hört, der sie braucht. Mehr sage ich nicht. Wie weit müsste man sie hören können, damit ihr beide nachts schlaft?", 2..3)
+        for (sign in listOf(false, true)) { val end = e.offered(g.copy(deal = if (sign) listOf(3) + e.weights(g, "a").drop(1).map { 2 - it } else listOf(0, 0, 0, 0))); val l = lines(ask(e.reading(end, "Tay", pim, { Prompts.compactSheet(it, profile) }, rules), listOf(ChatMessage("user", e.lays())), null, 1200))
+            report.appendLine("\n## Vertrag: ${end.grade?.let(e::gradeName) ?: "abgelehnt"}\n\n" + (0..3).joinToString("\n") { "- " + e.article(end, it) } + "\n\n" + l.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" }); check("a whole scene", l.size in 3..7, "${l.size}"); check("both speak", listOf("a", "b").all { h -> l.any { it.speaker == names[h] } }) }
+        finish("embassy")
+    }
+
     /** Two who whisper about you, and the same page through other eyes. What was told in confidence must not come up. */
     @Test fun behindYourBack() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val t = Templates.STORIES.first(); val e = app.velthar.game.Eavesdrop

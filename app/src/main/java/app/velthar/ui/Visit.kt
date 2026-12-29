@@ -141,12 +141,14 @@ internal fun TravelBoard(vm: AppViewModel, mapId: String, go: (Screen) -> Unit, 
         Text(vm.partner?.let { tr("${shortName(it)} läuft neben dir her und ist bei Gesprächen und Szenen dabei.", "${shortName(it)} walks beside you and takes part in conversations and scenes.") }
             ?: tr("Nimm jemanden mit: Zu zweit gibt es mehr zu erzählen.", "Take someone along: two have more to tell."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     }
+    Surface(onClick = { go(Screen.Embassy) }, modifier = Modifier.fillMaxWidth().padding(top = Gap.s), shape = MaterialTheme.shapes.large, color = cs.primaryContainer) { Row(Modifier.padding(Gap.m), verticalAlignment = Alignment.CenterVertically) { Text("📜", fontSize = 30.sp); Column(Modifier.padding(start = Gap.m)) {
+        Text(if (p.parley?.grade == null && p.parley != null) tr("Die Gesandtschaft wartet", "The embassy awaits you") else tr("Post für dich: Zwei Orte streiten", "Post for you: two places have fallen out"), style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer); Text(tr("Vermittle zwischen ihnen. Der Vertrag bleibt.", "Go between them. The treaty stays."), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer) } } }
     SectionTitle(tr("Dörfer", "Villages"))
     if (p.villages.isEmpty()) Text(tr("Auf der Karte ist hier noch alles weiß. Schick einen Kundschafter los, er findet ein Dorf mit Familien, Händlern und Geheimnissen.",
         "This part of the map is still blank. Send out a scout to find a village with families, merchants and secrets."), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
     p.villages.asReversed().forEach { v ->
         val d = app.velthar.game.VillageTown.of(v)
-        Journey(v.name, soon(d) + tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label}", "${v.population} residents · ${Morality.valueOf(v.morality).label}"), Look.COTTAGE, v.id.hashCode(), v.id) { go(Screen.Visit(v.id)) }
+        Journey(v.name, soon(d) + app.velthar.game.Embassies.board(d.id, p.treaties) + tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label}", "${v.population} residents · ${Morality.valueOf(v.morality).label}"), Look.COTTAGE, v.id.hashCode(), v.id) { go(Screen.Visit(v.id)) }
     }
     Text(tr("Kundschafter aussenden. Was für ein Dorf soll er suchen?", "Send out a scout. What kind of village should they look for?"), Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = cs.primary)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
@@ -158,7 +160,7 @@ internal fun TravelBoard(vm: AppViewModel, mapId: String, go: (Screen) -> Unit, 
     }
     SectionTitle(tr("Städte anderer Welten", "Cities of other worlds"))
     Cities.ids(p.filters.fsk).mapNotNull { Cities.of(it) }.forEach { d ->
-        Journey(d.name, soon(d) + d.about, modelOf(d, d.plan.places.first().id), d.id.hashCode(), d.id) { go(Screen.Visit(d.id)) }
+        Journey(d.name, soon(d) + app.velthar.game.Embassies.board(d.id, p.treaties) + d.about, modelOf(d, d.plan.places.first().id), d.id.hashCode(), d.id) { go(Screen.Visit(d.id)) }
     }
     SectionTitle(tr("Deine anderen Städte", "Your other towns"))
     Life.MAPS.filter { it.id != mapId }.forEach { m ->
@@ -317,7 +319,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
         if (feast != null) {
             FeastTold(feast) { play(vm.playVisit(d, site, feast = feast)) }
         }
-        d.notesAt(site).forEach { n ->
+        (d.notesAt(site) + app.velthar.game.Embassies.notes(d, site, vm.profile.treaties)).forEach { n ->
             Column(Modifier.padding(top = Gap.xs)) {
                 Text(n.title, style = MaterialTheme.typography.labelLarge, color = cs.primary)
                 Text(n.text, style = MaterialTheme.typography.bodyMedium)

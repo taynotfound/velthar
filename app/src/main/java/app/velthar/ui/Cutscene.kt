@@ -146,6 +146,11 @@ internal fun CaseFilm(vm: AppViewModel, g: CaseGame, room: Pair<Room, String>, c
 internal fun TrialFilm(vm: AppViewModel, g: TrialGame, close: () -> Unit) { val e = app.velthar.game.Trials
     TalkFilm(vm, g.scene, listOf(g.judge, g.accused), 6, e.sentence(g).orEmpty(), Room.COURT to "velthar", tr("Gerichtssaal", "Courtroom"), Weather.CLEAR, tr("Das Urteil", "The verdict") to e.title(g), tr("Angeklagt: ${e.name(g, g.accused)}", "Accused: ${e.name(g, g.accused)}"), 0.35f, { courtSeat(g, it) }, close)
 }
+/** The treaty on the table (game/Embassies.kt). */
+@Composable
+internal fun TreatyFilm(vm: AppViewModel, g: Parley, close: () -> Unit) { val e = app.velthar.game.Embassies; fun id(w: String) = when (w) { "a", "b" -> vm.ENVOY + w; e.MATE -> g.mate; else -> w }
+    val scene = remember(g.scene) { g.scene.map { it.copy(who = id(it.who)) } }
+    TalkFilm(vm, scene, listOf(id("a"), id("b")), 3, if ((g.grade ?: 0) > 0) e.article(g, 0) + "." else "", Room.COUNCIL to "velthar", tr("Am runden Tisch", "At the table"), Weather.CLEAR, e.gradeName(g.grade ?: 0) to e.fill(g, e.quarrel(g).title), "${g.a.town} · ${g.b.town}", 0.35f, { parleySeat(it.removePrefix(vm.ENVOY)) }, close) }
 /** People talking, as a film: [first] are shown in any case, then whoever speaks, [most] in all. [after] is read by the narrator. */
 @Composable
 private fun TalkFilm(vm: AppViewModel, scene: List<TalkLine>, first: List<String>, most: Int, after: String, room: Pair<Room, String>, where: String, weather: Weather, title: Pair<String, String>, about: String, hour: Float = 1f, seat: (String) -> String = { NEAR }, close: () -> Unit) {

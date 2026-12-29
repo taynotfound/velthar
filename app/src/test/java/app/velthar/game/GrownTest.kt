@@ -196,4 +196,5 @@ class GrownTest {
         assertTrue("WIRKLICH gab" in Embers.letter(ChatMessage("user", "x", paper = Written("Brief", "", l[0])), p, c)); assertFalse("WIRKLICH gab" in Embers.letter(ChatMessage("user", "x", paper = Written("Brief", "", Embers.OPENINGS[0])), p, c))
         val not = p.copy(filters = p.filters.copy(likes = all16 + ("Flüstern" to false))); assertTrue((0L..60L).flatMap { Embers.starts(not, c, emptyList(), it) }.none { "Lies das hier leise" in it })
         assertEquals(Embers.OPENINGS, Embers.starts(p.copy(filters = p.filters.copy(romance = 2)), c, emptyList(), 1)); assertTrue(Embers.starts(p.copy(grownUp = 0), c, emptyList(), 1).isEmpty()); assertTrue(Embers.starts(p, c.copy(affection = 10), emptyList(), 1).isEmpty()) }
+    @Test fun aNoInTheMiddle() { val f = all.copy(romance = 3); val w = Embers.wishes(f.copy(likes = mapOf("Grobheit" to false))); assertTrue("hört es mit dieser Antwort auf" in w && "nur beim Namen" !in w); assertTrue("nur beim Namen" in Embers.wishes(f.copy(likes = mapOf("Kosenamen" to false)))); assertEquals("", Embers.wishes(f.copy(likes = emptyMap()))) }
 }

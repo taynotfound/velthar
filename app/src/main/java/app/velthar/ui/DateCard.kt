@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -79,9 +80,10 @@ private fun JarGlass(c: Character, own: List<String>, f: Filters, onOwn: ((List<
 
 /** In a love scene: what the next answer should do. It costs nothing, and it is gone after that answer. */
 @Composable
-internal fun CueBar(chosen: String?, onChoose: (String?) -> Unit) {
+internal fun CueBar(vm: app.velthar.AppViewModel, chosen: String?, onChoose: (String?) -> Unit) { var all by remember { mutableStateOf(false) }
+    if (all) ModalBottomSheet({ all = false }, sheetState = rememberModalBottomSheetState(true)) { SceneWishes(vm) }
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(6.dp)) { app.velthar.game.Embers.CUES.forEach { q -> FilterChip(chosen == q.key, { onChoose(if (chosen == q.key) null else q.key) }, label = { Text(q.name) }, shape = MaterialTheme.shapes.medium, colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, labelColor = MaterialTheme.colorScheme.onSurface)) } }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { FilledTonalIconButton({ all = true }) { Icon(androidx.compose.material.icons.Icons.Default.Tune, tr("Wie es weitergeht: Tempo, Länge, Grenzen", "How it goes on: pace, length, limits")) }; app.velthar.game.Embers.CUES.forEach { q -> FilterChip(chosen == q.key, { onChoose(if (chosen == q.key) null else q.key) }, label = { Text(q.name) }, shape = MaterialTheme.shapes.medium, colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, labelColor = MaterialTheme.colorScheme.onSurface)) } }
         if (chosen != null) Text(tr("Gilt für die nächste Antwort. Schreib einfach weiter.", "Counts for the next answer. Just go on writing."), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 

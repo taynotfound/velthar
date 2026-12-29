@@ -39,7 +39,7 @@ object Embers {
     /** Written by hand: a no always counts; a yes only where a scene may be open about it, and never with anything childlike in it. */
     fun added(m: Map<String, Boolean>, text: String, yes: Boolean) = m + text.split(',').map { it.trim().take(60) }.filter { it.isNotEmpty() && !(yes && Grown.youngWords(it)) }.associateWith { yes }
     fun wishes(f: Filters): String { val own = WISHES.map { it.first }.toSet(); val yes = f.likes.filter { (k, v) -> v && (k in own || f.romance >= Filters.EXPLICIT) && !Grown.youngWords(k) }.keys; val no = f.likes.filterValues { !it }.keys
-        return (if (no.isEmpty()) "" else "NIEMALS, auch nicht angedeutet oder als Vorschlag: ${no.joinToString()}. ") + if (yes.isEmpty()) "" else "Der Spieler mag: ${yes.joinToString()}. Das ist keine Liste zum Abarbeiten: höchstens eines davon, wenn es sich ergibt und zur Figur passt. " }
+        return (if (no.isEmpty()) "" else "NIEMALS, auch nicht angedeutet oder als Vorschlag: ${no.joinToString()}. Kam etwas davon eben noch vor, hört es mit dieser Antwort auf, beiläufig, ohne Nachfrage und ohne es zu erwähnen; das geht auch vor einer Angewohnheit der Figur. " + (if ("Kosenamen" in no) "Kosenamen sind auch gewohnte wie „Schatz“ oder „Kleiner“: Nenn den Spieler nur beim Namen. " else "")) + if (yes.isEmpty()) "" else "Der Spieler mag: ${yes.joinToString()}. Das ist keine Liste zum Abarbeiten: höchstens eines davon, wenn es sich ergibt und zur Figur passt. " }
 
     /** What somebody would say to the same list, read from their sliders: gladly, never, or nothing said. Their own words about closeness count more: what those touch is left to them. */
     fun hers(c: Character): Map<String, Boolean> {

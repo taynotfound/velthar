@@ -279,6 +279,12 @@ class RpAiTest {
     /** They invited, the player said yes: the play begins at once, with the parts they named. */
     @Test fun theirOffer() = go { val c = Chat("ysolde", 80, adult, "theirOffer"); c.profile = c.profile.copy(grownUp = 1); val d = app.velthar.game.Dates.PLAYS.first { it.id == "thief" }; c.history += ChatMessage("user", "Bis später."); c.history += ChatMessage("assistant", "Du bist wieder da. Ich hätte eine Idee für heute Abend: Du schleichst dich in meine Bibliothek, und ich erwische dich.", null, "Ysolde", quote = d.title); c.turn(app.velthar.game.Dates.yes(d), d.title); c.turn("*Ich schiebe das Buch tiefer unter den Mantel.* Welches Buch?"); c.finish() }
 
+    /** A "never" set in the middle of an evening: her pet name for the player has to go at once. */
+    @Test fun midway() = go { val out = StringBuilder(); for (who in listOf("mirelle", "vex")) { val m = Templates.companion(who)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val h = mutableListOf(ChatMessage("user", "*Ich küsse dich.* Schöner Abend."), ChatMessage("assistant", "Schätzchen, das kostet dich was. *lehnt sich an* Noch einen, Schätzchen?"))
+            for (say in listOf("*Ich küsse dich noch einmal.* Bleib noch.", "*Ich lege den Arm um dich.* Erzähl mir was.", "Und, bereust du es?")) { h += ChatMessage("user", say); val w = adult.copy(likes = mapOf("Kosenamen" to false))
+                val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + " | " + app.velthar.game.Embers.wishes(w)))); h += ChatMessage("assistant", r.text); out.appendLine("### $who: $say\n${r.text}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-midway.md").writeText(out.toString()) }
+
     /** Two dice, at the harmless level: they do what was rolled, then name their own throw. */
     @Test fun rolling() = go { val c = Chat("mirelle", 80, adult, "rolling"); c.profile = c.profile.copy(grownUp = 1); val d = app.velthar.game.Dates.PLAYS.first { it.id == "dice" }; val x = app.velthar.game.Dice; c.turn(d.ask + " " + x.said(app.velthar.game.Dice.Throw("warmer Atem", "Nacken")), d.title); c.turn("*Ich tue es, langsamer als nötig.* Zählt das?"); c.turn(x.said(app.velthar.game.Dice.Throw("küssen", "Handgelenk"))); c.finish() }
 

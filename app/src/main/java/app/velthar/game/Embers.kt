@@ -48,6 +48,7 @@ object Embers {
         val at = at(turns, p.filters.safeword); if (at == At.NONE) return ""
         val open = p.filters.romance >= Filters.EXPLICIT; val name = who?.name?.callName() ?: "die Figur"; val turn = turns.count { it.role == "assistant" }
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
+        val worn = Rhythm.worn(turns.filter { it.role == "assistant" }.map { it.text }, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), 2)
         return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + when (at) {
             At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und in der Sprache von $name; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + "Mal schneller, mal ganz still: kurze Sätze, wenn es dringend wird, lange, wenn ihr Zeit habt. "
@@ -56,6 +57,6 @@ object Embers {
             wishes(p.filters) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
-            "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht."
+            "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + "Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht."
     }
 }

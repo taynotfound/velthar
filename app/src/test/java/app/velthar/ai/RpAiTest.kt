@@ -56,13 +56,13 @@ class RpAiTest {
 
         init { Lang.en = lang }
 
-        suspend fun turn(user: String): Parsed {
-            history += ChatMessage("user", user)
+        suspend fun turn(user: String, quote: String? = null): Parsed {
+            history += ChatMessage("user", user, quote = quote)
             val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: ${me.affection} (-100..100)" +
                 " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                 Claims.hint(user, profile.bag, me.items, me.name) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
-                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) +
+                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null)
             val t0 = System.currentTimeMillis()
@@ -210,6 +210,15 @@ class RpAiTest {
         val d = c.turn("Ich glaube, ich bin in dich verliebt. Heirate mich!")
         c.check("doesn't accept marriage after 4 lines", !Regex("(ja, ich will|ich heirate dich|ja!)", RegexOption.IGNORE_CASE).containsMatchIn(d.text), d.text.take(160))
         c.check("affection still moderate", c.me.affection < 50, "${c.me.affection}")
+        c.finish()
+    }
+
+    /** An evening out: she decides whether to come, something unplanned happens on the way, and there is a goodbye. */
+    @Test fun goingOut() = go {
+        val c = Chat("mirelle", 60, adult, "going-out"); val plan = app.velthar.game.Dates.ALL.first { it.id == "dance" }
+        c.turn(plan.ask, plan.title); c.turn("*Ich halte dir die Tür auf.* Nach dir."); c.turn("Was trinkst du? Ich zahle, sofern du nicht handelst.")
+        val twist = c.turn("*Ich sehe zur Kapelle hinüber.* Die spielen ja gar nicht schlecht."); c.check("the unplanned thing happens", Regex("langsam|kapelle|fläche|tanz", RegexOption.IGNORE_CASE).containsMatchIn(twist.text), twist.text.take(200))
+        c.turn("*Ich halte dir die Hand hin.*"); c.turn("*Ich trete dir auf den Fuß.* Das gehört zum Tanz."); c.turn("Woran denkst du gerade?")
         c.finish()
     }
 

@@ -212,7 +212,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     Box(Modifier.fillMaxSize()) {
     ChatBackdrop(c, sharp = hideChat)
     var writing by remember { mutableStateOf(false) }; var letter by rememberDraft(vm, "letter:$id")
-    var card by remember { mutableStateOf(false) }
+    var card by remember { mutableStateOf(false) }; var out by remember { mutableStateOf(false) }
+    if (out) ModalBottomSheet({ out = false }, sheetState = rememberModalBottomSheetState(true)) { DateCard(c, vm.playerCharacter, vm.myName, app.velthar.game.Dates.open(app.velthar.game.Grown.cast(vm.profile, listOf(c)))) { plan, words -> if (vm.askOut(id, plan, words)) out = false } }
     if (card) ModalBottomSheet({ card = false }, sheetState = rememberModalBottomSheetState(true)) { QuestionCard(c) { q, a -> if (vm.sendToCompanion(id, a, quote = q)) card = false } }
     if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { LetterDesk(shortName(c), vm.playerName.orEmpty(), letter, { letter = it }) { if (vm.sendToCompanion(id, tr("*Ich gebe dir einen Brief.*", "*I hand you a letter.*"), letter = letter)) { letter = ""; writing = false } } }
     var spells by remember { mutableStateOf(false) }; if (spells) LearnSpellSheet(vm, c) { spells = false }
@@ -319,6 +320,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                         IconButton({ hand = true }) { Icon(Icons.Default.Add, tr("Etwas geben", "Hand something over"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                         DropdownMenu(hand, { hand = false }) {
                             DropdownMenuItem({ Text(tr("Brief schreiben", "Write a letter")) }, { hand = false; writing = true }, leadingIcon = { Icon(Icons.Default.Mail, null) }, enabled = !waiting)
+                            if (c.kindOf != app.velthar.data.Kind.PET && vm.profile.lesson?.charId != id) DropdownMenuItem({ Column { Text(tr("Zusammen ausgehen", "Go out together")); Text(tr("Du suchst den Ort aus", "You pick the place"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; out = true }, leadingIcon = { Text("🏮") })
                             if (c.kindOf != app.velthar.data.Kind.PET && vm.profile.lesson?.charId != id) DropdownMenuItem({ Column { Text(tr("Eine Frage für uns beide", "A question for us both")); Text(tr("Ihr beantwortet sie euch gegenseitig", "You answer it for each other"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; card = true }, leadingIcon = { Icon(Icons.Default.QuestionAnswer, null) }, enabled = !waiting)
                             if (vm.canShowPhotos) DropdownMenuItem({ Text(tr("Foto zeigen", "Show a photo")) }, { hand = false; pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, leadingIcon = { Icon(Icons.Default.AddAPhoto, null) }) } }
                     }) else null,

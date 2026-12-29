@@ -41,9 +41,15 @@ class GrownTest {
         assertTrue("Lehrbuch" in Embers.note(there, p.copy(filters = p.filters.copy(romance = Filters.EXPLICIT)), c)); assertTrue("abgemacht" in Embers.note(near.dropLast(1) + u("Küss mich und fessel mich."), p, c.copy(traits = emptyMap())))
         for (no in listOf(p.copy(grownUp = 0), p.copy(filters = all.copy(romance = 2)), Grown.cast(p, listOf(c.copy(tagline = "16 Jahre alt"))))) assertEquals("", Embers.note(there, no, c))
         assertEquals("", Embers.note(there, p, c.copy(affection = 10))); assertEquals("", Embers.note(there + u("rot"), p, c)); assertEquals("", Embers.note(there + u("gelb"), p, c)); assertEquals("", Embers.note(there + listOf(u("rot"), a("Alles gut?"), u("*Ich küsse dich.*")), p, c))
+        val tooth = a("*Der goldene Zahn blitzt.* Komm."); assertTrue("Verbraucht, lass es diesmal weg: Zahn" in Embers.note(listOf(tooth, u("*Ich küsse dich.*"), tooth, u("*Ich küsse dich.*")), p, c))
         val seen = (0..7).map { n -> Embers.note(List(n) { a("Ja.") } + u("*Ich küsse dich.*"), p, c).substringAfter("Diesmal im Blick: ").substringBefore(".") }; assertEquals(8, seen.distinct().size) }
     @Test fun whatSomebodyLikes() { var m = Embers.tapped(emptyMap(), "Lob"); assertEquals(mapOf("Lob" to true), m); m = Embers.tapped(m, "Lob"); assertEquals(mapOf("Lob" to false), m); assertTrue(Embers.tapped(m, "Lob").isEmpty())
         m = Embers.added(m, "Kitzeln, , mit Schülerin", true); assertEquals(setOf("Lob", "Kitzeln"), m.keys); m = Embers.added(m, "Federn", false) + ("Flüstern" to true); val f = all.copy(romance = Filters.SENSUAL, likes = m)
         val w = Embers.wishes(f); assertTrue(w, "NIEMALS, auch nicht angedeutet oder als Vorschlag: Lob, Federn." in w && "mag: Flüstern." in w); assertTrue("Kitzeln" in Embers.wishes(f.copy(romance = Filters.EXPLICIT))); assertEquals("", Embers.wishes(Filters()))
         assertTrue("NIEMALS" in Embers.note(listOf(ChatMessage("user", "*Ich küsse dich.*")), Profile(grownUp = 1, filters = f))) }
+    @Test fun goingOut() { val day = Profile(filters = Filters(romance = 0)); assertEquals(3, Dates.open(day).size); assertEquals(6, Dates.open(Profile(filters = Filters(romance = 3))).size); assertEquals(Dates.ALL.size, Dates.open(Profile(grownUp = 1, filters = all.copy(romance = 3))).size)
+        for (d in Dates.ALL) { assertNotNull(d.place, app.velthar.ui.roomFor(d.place)); val now = System.currentTimeMillis()
+            fun talk(n: Int) = listOf(ChatMessage("user", d.ask, quote = d.title, time = now)) + (2..n).flatMap { listOf(ChatMessage("assistant", "Gern."), ChatMessage("user", "Schau.")) }
+            assertTrue("EINLADUNG" in Dates.note(talk(1), "Runa")); assertTrue(d.turn in Dates.note(talk(4), "Runa")); assertTrue("ABSCHIED" in Dates.note(talk(10), "Runa")); assertEquals("", Dates.note(talk(12), "Runa")); assertEquals("", Dates.note(talk(4) + ChatMessage("user", "rot"), "Runa")) }
+        assertEquals("", Dates.note(listOf(ChatMessage("user", "Hallo")), "Runa")) }
 }

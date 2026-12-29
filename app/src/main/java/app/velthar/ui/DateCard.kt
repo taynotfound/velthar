@@ -47,6 +47,17 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
     }
 }
 
+/** Under a play: the way out of it, and afterwards what of it should be remembered. Nothing is kept without a tap. */
+@Composable
+internal fun PlayBar(running: Dates.Plan?, over: Dates.Plan?, likes: Map<String, Boolean>, onLikes: (Map<String, Boolean>) -> Unit, onOver: () -> Unit) {
+    if (over != null) { val names = app.velthar.game.Embers.WISHES.toMap(); val cs = MaterialTheme.colorScheme
+        Column(Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs)) { Text(tr("Fürs nächste Mal merken? Einmal tippen: gern. Zweimal: nie.", "Remember for next time? Tap once: gladly. Twice: never."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Dates.made(over).forEach { k -> val v = likes[k]
+                FilterChip(v != null, { onLikes(app.velthar.game.Embers.tapped(likes, k)) }, label = { Text(when (v) { true -> "♥ "; false -> "✕ "; null -> "" } + (names[k] ?: k)) }, shape = MaterialTheme.shapes.medium,
+                    colors = if (v == false) FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer) else FilterChipDefaults.filterChipColors()) } } }
+    } else if (running != null) TextButton(onOver, Modifier.padding(horizontal = Gap.s)) { Text(tr("🎭 Maske ab: Spiel beenden und reden", "🎭 Masks off: end the game and talk")) }
+}
+
 /** Fills in closeness and limits from the sliders. What somebody wrote themselves is never written over: then there is no button. */
 @Composable
 internal fun CloseDraft(c: Character, onDraft: (String) -> Unit) {

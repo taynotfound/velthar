@@ -27,7 +27,7 @@ import app.velthar.data.*
 class View(val room: Room, val night: Float, val weather: Weather, val world: String, val seed: Int, /** Nobody is awake there. */ val dream: Boolean = false)
 
 private val VIEWS: Map<String, Triple<Room, Float, Weather>> = mapOf(
-    "heissequellen" to Triple(Room.BATH, 1f, Weather.SNOW), "strophe" to Triple(Room.TAVERN, 1f, Weather.CLEAR),
+    "heissequellen" to Triple(Room.BATH, 1f, Weather.SNOW), "strophe" to Triple(Room.TAVERN, 1f, Weather.CLEAR), "rivalen" to Triple(Room.LIBRARY, 1f, Weather.CLEAR),
     "grenzwache" to Triple(Room.LOOKOUT, 1f, Weather.SNOW), "handschuh" to Triple(Room.CHAMBER, 0.9f, Weather.STORM),
     "eingeschneit" to Triple(Room.CHAMBER, 1f, Weather.SNOW), "tintennacht" to Triple(Room.LIBRARY, 1f, Weather.CLEAR), "siebtersalon" to Triple(Room.STAGE, 1f, Weather.CLEAR),
     "gasthaus" to Triple(Room.TAVERN, 1f, Weather.CLEAR), "krone" to Triple(Room.HARBOUR, 0.6f, Weather.FOG), "belagerung" to Triple(Room.GATEWAY, 0.5f, Weather.CLEAR),

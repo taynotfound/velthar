@@ -67,6 +67,8 @@ object Embers {
     private val PACE = listOf("Mal schneller, mal ganz still: kurze Sätze, wenn es dringend wird, lange, wenn ihr Zeit habt. ", "Tempo: langsam. Auskosten, hinhalten, innehalten; pro Antwort nur ein kleines Stück weiter. ", "Tempo: ungeduldig. Kein langes Vorspiel, kurze Sätze, es geht voran, aber nie über ein Zögern hinweg. ")
     /** The choices as shown, in the order of [Filters.words] and [Filters.pace]. */
     val WORD_NAMES get() = listOf(tr("Wie die Figur", "Like them"), tr("Zärtlich", "Tender"), tr("Direkt", "Plain"), tr("Derb", "Dirty"))
+    val LENGTH_NAMES get() = listOf(tr("Normal", "Normal"), tr("Kurz", "Short"), tr("Ausführlich", "At length"))
+    private val LENGTH = listOf("Zwei bis vier kurze Absätze. ", "Kurz: ein bis zwei Absätze, höchstens 90 Wörter, dafür jeder Satz ein Treffer. ", "Ausführlich: fünf bis sieben Absätze. Mehr Platz heißt genauer hinsehen, nicht mehr Schritte: Es geschieht nicht mehr als sonst, nur näher, mit Sinnen, Gedanken und Worten dazwischen. ")
     val PACE_NAMES get() = listOf(tr("Wie es kommt", "As it comes"), tr("Langsam", "Slow"), tr("Ungeduldig", "Eager"))
 
     /** A line pinned as a favourite, or one that got a heart, in a moment like this: that went down well. */
@@ -136,6 +138,6 @@ object Embers {
             wishes(p.filters) + (who?.let { taste(p.filters, it) } ?: "") + pleased(turns, who, open) + (if (who == null || at == At.AFTER) "" else Nights.note(who, turns)) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
-            "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + (if (who == null) TALE else "Zwei bis vier kurze Absätze. Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht. $LATER")
+            "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + (if (who == null) TALE else LENGTH[p.filters.length.coerceIn(0, 2)] + "Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht. $LATER")
     }
 }

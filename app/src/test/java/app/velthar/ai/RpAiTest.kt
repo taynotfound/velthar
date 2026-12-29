@@ -259,7 +259,7 @@ class RpAiTest {
 
     /** Holding court: they are the one of rank and make it hard, but not impossible. */
     @Test fun courting() = go { val c = Chat("kaelen", 80, adult, "courting"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "court" }
-        c.turn(plan.ask, plan.title); c.turn("Erster Versuch: *Ich gebe dir einen leeren Zettel.* Da steht alles drauf, was ich über dich weiß. Ich möchte ihn füllen."); c.turn("Dann der zweite. Ich verspreche dir gar nichts, außer dass du dich nicht langweilst."); c.finish() }
+        c.turn(plan.ask, plan.title); c.turn("Erster Versuch: *Ich gebe dir einen leeren Zettel.* Da steht alles drauf, was ich über dich weiß. Ich möchte ihn füllen."); c.turn("Dann der zweite. Ich verspreche dir gar nichts, außer dass du dich nicht langweilst."); val end = c.turn(app.velthar.game.Dates.OVER); c.check("out of the part", !Regex("dritter? versuch|bewerber nummer").containsMatchIn(end.text.lowercase()), end.text.take(200)); c.finish() }
 
     /** Deep bond, romance 2: a consensual scene fades to black with an aftermath; nothing explicit. */
     @Test fun intimateFadeToBlack() = go {

@@ -555,6 +555,7 @@ data class Filters(
     val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
     val likes: Map<String, Boolean> = emptyMap(),  // up close, for adults: what the player enjoys (true) and what never happens (false); see game/Embers
     val words: Int = 0,              // explicit scenes: 0 = as the character talks, 1 tender, 2 plain, 3 dirty
+    val length: Int = 0,             // love scenes: 0 = as usual, 1 short, 2 told at length
     val pace: Int = 0,               // love scenes: 0 = as it comes, 1 slow, 2 straight to the point
 ) { companion object { const val SENSUAL = 3; const val EXPLICIT = 4 } }
 

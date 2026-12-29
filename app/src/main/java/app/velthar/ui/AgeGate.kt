@@ -61,6 +61,7 @@ private fun WhatILike(vm: AppViewModel, open: Boolean) {
     val f = vm.profile.filters; val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
     fun set(m: Map<String, Boolean>) = vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) }
     Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(pace = x)) } })
+    Text(tr("Länge der Szenen im Chat", "Length of scenes in a chat"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.LENGTH_NAMES.mapIndexed { i, n -> i to n }, f.length, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(length = x)) } })
     if (open) { Text(tr("Wortwahl", "Choice of words"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.WORD_NAMES.mapIndexed { i, n -> i to n }, f.words, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(words = x)) } }) }
     Spacer(Modifier.height(Gap.m))
     Text(tr("Was du magst, was nie", "What you like, what never"), style = type.titleSmall)

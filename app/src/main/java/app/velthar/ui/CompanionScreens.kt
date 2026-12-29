@@ -309,6 +309,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 tr("*Ich setze mich zu dir.* Hi. Was machst du gerade?", "*I sit down next to you.* Hi. What are you up to?"),
                 tr("Erzähl mir was über dich, ${shortName(c)}.", "Tell me something about you, ${shortName(c)}."),
                 tr("*Ich winke dir von weitem zu.*", "*I wave at you from afar.*")) else emptyList() }
+            if (input.isBlank() && !waiting && app.velthar.game.Grown.sensual(vm.profile)) { val safe = vm.profile.filters.safeword; val on = remember(chat.messages, safe) { app.velthar.game.Dates.running(chat.messages, safe) }; val over = remember(chat.messages) { app.velthar.game.Dates.justOver(chat.messages) }
+                PlayBar(on, over, vm.profile.filters.likes, { m -> vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) } }) { vm.sendToCompanion(id, app.velthar.game.Dates.OVER) } }
             if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             // A photo to show: it waits above the line until it's sent, with a word on where it goes.
             quote?.let { q -> QuoteBar(if (q.role == "user") tr("Du", "You") else shortName(c), app.velthar.game.Reacts.quoteOf(q)) { quote = null } }

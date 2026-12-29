@@ -62,6 +62,15 @@ object Dates {
             "Draußen bleibt jemand stehen und lauscht, und die Figur muss sich das Lachen verbeißen", "zwei erwachsene Reisende in einem Zelt; geredet wird nur geflüstert, und niemand wird gestört oder hineingezogen"))
     fun plays(p: Profile) = if (Grown.sensual(p)) PLAYS + p.plays.map(::own) else emptyList()
 
+    /** Said to leave a play: the masks come off, and the two of them talk about it as themselves. */
+    val OVER get() = tr("*Ich nehme die Maske ab.* Das Spiel ist vorbei, jetzt nur wir. Wie war es für dich?", "*I take the mask off.* The game is over, just us now. How was it for you?")
+    private fun ends(t: String) = t.startsWith("*Ich nehme die Maske ab.*") || t.startsWith("*I take the mask off.*")
+    /** The play that is on and has gone on long enough to talk about; null otherwise. */
+    fun running(history: List<ChatMessage>, safeword: String = ""): Plan? { val at = history.indexOfLast { of(it) != null }; if (at < 0 || !playing(history, safeword) && "WAHRHEIT ODER PFLICHT, läuft" !in note(history, "", safeword)) return null; return if (history.drop(at).count { it.role == "user" } >= 4) of(history[at]) else null }
+    /** The play the two of them have just stepped out of, as long as they are still talking about it. */
+    fun justOver(history: List<ChatMessage>): Plan? { val at = history.indexOfLast { of(it) != null }; if (at < 0) return null; val i = history.drop(at).indexOfFirst { it.role == "user" && ends(it.text) }; return if (i < 0 || history.drop(at + i).count { it.role == "user" } > 2) null else of(history[at]) }
+    /** What it was made of, to be kept as gladly or never. */
+    fun made(plan: Plan): List<String> = MADE[plan.id].orEmpty().filter { it != "Rollenspiel" } + "Rollenspiel"
     /** What each play is made of, in the words of [Embers.WISHES]. */
     private val MADE = mapOf("strangers" to setOf("umworben werden", "Rollenspiel"), "thief" to setOf("fast ertappt werden", "Rollenspiel"), "painter" to setOf("langsames Necken"), "captains" to setOf("Kräftemessen", "freches Mundwerk", "Rollenspiel"), "masks" to setOf("langsames Necken", "Rollenspiel"),
         "order" to setOf("geführt werden", "selbst führen"), "guard" to setOf("langsames Necken", "Rollenspiel"), "spouses" to setOf("Kosenamen", "Rollenspiel"), "question" to setOf("Fesselspiele", "Rollenspiel"), "tasting" to setOf("verbundene Augen", "langsames Necken"), "court" to setOf("umworben werden", "freches Mundwerk", "Rollenspiel"), "whisper" to setOf("Flüstern", "fast ertappt werden"))
@@ -96,6 +105,7 @@ object Dates {
         val at = history.indexOfLast { of(it) != null }; if (at < 0) return ""; val plan = of(history[at])!!; val since = history.drop(at).filter { it.role == "user" }
         if (since.any { app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } || history.last().time - history[at].time > 36 * 3_600_000L) return ""
         if (plan.roles.isNotBlank() && since.any { Grown.youngWords(it.text) }) return " | ABLEHNEN: Darin kommt jemand vor, der nicht erwachsen ist. $name spielt das nicht, sagt klar Nein, legt jede Rolle ab und flirtet nicht weiter."
+        if (plan.roles.isNotBlank()) since.indexOfFirst { ends(it.text) }.let { i -> if (i >= 0) return if (i < since.size - 1) "" else " | NACH DEM SPIEL: „${plan.title}“ ist vorbei, alle Rollen sind abgelegt; $name spricht wieder als $name. Erst ankommen (Decke, Wasser, ein Lachen über etwas, das schiefging), dann ehrlich: EINE Sache, die gefallen hat, und eine, die beim nächsten Mal anders sein darf. Danach fragt $name dasselbe zurück, ohne Druck. Kurz und warm, keine neue Szene." }
         if (plan.id == Dares.ID) return Dares.note(name, since.map { it.text }, history[at].time, f?.pace ?: 0, if (f != null && who != null) Embers.never(f, who) else f?.likes.orEmpty().filterValues { !it }.keys)
         val again = before(history, plan, at)?.let { if (since.size != 1) "" else " FORTSETZUNG: Das habt ihr schon einmal ${if (plan.roles.isBlank()) "gemacht" else "gespielt"}; es endete so: »$it« Knüpft daran an, statt von vorn zu beginnen, und macht eine Sache deutlich anders als damals." }.orEmpty()
         if (plan.roles.isNotBlank()) return when (since.size) {

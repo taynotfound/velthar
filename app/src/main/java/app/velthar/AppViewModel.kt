@@ -916,6 +916,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What they said about a place, by place; one short line each, asked once a day. */
     /** What the player asked of the next answer in a love scene, per chat; used once. */
     val steering = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    private val steered = mutableMapOf<String, String>()   // what the last answer went by: another reply keeps to it
     private val remarks = androidx.compose.runtime.mutableStateMapOf<String, String>()
     private var remarkDay = 0L; private var remarked = 0
     private fun remarkKey(place: String, site: String?) = "${profile.partner}|$place|$site|${today()}"
@@ -1864,6 +1865,7 @@ ${Prompts.contentRules(profile.filters)}
         saveChat(chat.copy(messages = history, ideas = emptyList()))
         val undone = c.copy(affection = (c.affection - last.affection).coerceIn(-100, 100), vows = app.velthar.game.Promises.unsaid(c.vows, last.text))   // what was never said was never promised
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) undone else it }) }
+        if (charId !in steering) steered[charId]?.let { steering[charId] = it }
         replyAsCompanion(undone, history, history.lastOrNull { it.role == "user" }?.text.orEmpty())
     }
 
@@ -1969,7 +1971,7 @@ ${Prompts.contentRules(profile.filters)}
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 parsed = parsed.copy(text = said(parsed.text))
-                noteProvider(); if (nudge == null || goesOn) steering.remove(charId)
+                noteProvider(); if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
                 recordLived(c, pause, parsed.lived, pauseAt)
                 notifyReply(c.name, parsed.text, chatId = charId)
                 egg?.let(::foundEgg)

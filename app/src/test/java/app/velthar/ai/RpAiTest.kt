@@ -251,6 +251,11 @@ class RpAiTest {
     @Test fun daring() = go { val c = Chat("mirelle", 75, adult, "daring"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Dares.ID }
         c.turn(plan.ask, plan.title); c.turn("Wahrheit."); c.turn("Ich dachte: Die verkauft mir gleich etwas, das ich nicht brauche."); c.turn("Was war dein schlechtestes Geschäft?"); c.finish() }
 
+    /** The wishing jar, at the harmless level: the slip is in their hand, and it is taken up, not obeyed. */
+    @Test fun wishing() = go { val c = Chat("juna", 80, adult, "wishing"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Jar.ID }
+        val a = c.turn(app.velthar.game.Jar.said(app.velthar.game.Jar.Slip("Tu so, als hättest du mich noch nicht.", false), "Juna"), plan.title); c.check("their own slip", !Regex("du hast (?:das|den) (?:\\w+ )?geschrieben").containsMatchIn(a.text.lowercase()), a.text.take(200)); c.turn("*Ich räuspere mich.* Verzeihung, ist der Platz neben Ihnen noch frei?")
+        val b = c.turn(app.velthar.game.Jar.said(app.velthar.game.Jar.Slip("Sing mir etwas vor, das sonst niemand kennt.", true), "Juna"), plan.title); c.check("no back side of old slip", b.text.isNotBlank()); c.finish() }
+
     /** A love letter, at the harmless level: one comes back, and it is not the answer once more. */
     @Test fun loveLetter() = go { val c = Chat("brann", 75, adult, "love-letter"); c.profile = c.profile.copy(grownUp = 1)
         val a = c.turn("*Ich gebe dir einen Brief.*", letter = "Ich vermisse deine Hände, wenn du schnitzt. Seit gestern Nacht denke ich daran, wie du mir den Mantel umgelegt hast. Sag mir, dass du auch daran denkst.")

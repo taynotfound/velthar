@@ -113,4 +113,10 @@ class GrownTest {
     @Test fun howLong() { val h = List(5) { ChatMessage(if (it % 2 == 0) "user" else "assistant", "Ich küsse dich.") }; val c = Character(name = "Runa", affection = 80)
         fun n(l: Int) = Embers.note(h, Profile(grownUp = 1, filters = all.copy(romance = 3, length = l)), c)
         assertTrue("Zwei bis vier" in n(0)); assertTrue("90 Wörter" in n(1)); assertTrue("fünf bis sieben" in n(2)) }
+    @Test fun inTheMiddle() { val p = Profile(grownUp = 1, filters = all.copy(romance = 3)); val c = Character(name = "Runa", affection = 80); val h = List(4) { ChatMessage(if (it % 2 == 0) "user" else "assistant", "Ich küsse dich.") }
+        assertTrue(Embers.scene(h, p, c)); assertTrue("LIEBESSZENE" in Embers.note(h, p, c)); assertFalse(Embers.scene(h + ChatMessage("user", "rot"), p, c)); assertFalse(Embers.scene(h, p.copy(grownUp = 0), c)); assertFalse(Embers.scene(h, p, c.copy(affection = 10))); assertFalse(Embers.scene(listOf(ChatMessage("user", "Brot?")), p, c)) }
+    @Test fun directing() { assertEquals("", Embers.steered("", "slow", "Runa")); assertEquals("X", Embers.steered("X", null, "Runa")); assertEquals("X", Embers.steered("X", "gibtsnicht", "Runa")); for (q in Embers.CUES) assertTrue(Embers.steered("X", q.key, "Runa").let { "REGIE" in it && "{N}" !in it })
+        val h = List(5) { ChatMessage(if (it % 2 == 0) "user" else "assistant", "Ich küsse dich.") }; val c = Character(name = "Runa", affection = 80)
+        fun n(l: Map<String, Boolean>) = "Hier führt der Spieler" in Embers.note(h, Profile(grownUp = 1, filters = all.copy(romance = 3, likes = l)), c)
+        assertFalse(n(emptyMap())); assertTrue(n(mapOf("selbst führen" to true))); assertFalse(n(mapOf("selbst führen" to true, "geführt werden" to true))); assertTrue(n(mapOf("geführt werden" to false))) }
 }

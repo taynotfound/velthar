@@ -26,6 +26,7 @@ internal fun VentureBar(vm: AppViewModel, c: Character, chat: PrivateChat, calm:
         Way(Icons.Default.LocalFireDepartment, on?.title ?: tr("${shortName(c)} zurückholen", "Bring ${shortName(c)} back"), if (on != null) tr("Der Weg hinüber wartet", "The way across is waiting") else tr("Abenteuer bis auf die andere Seite · 1 Nachricht", "Adventure to the other side · 1 message")) { vm.startBeyond(c.id)?.let(play) }
         return }
     if (!c.canDm || vm.isWaiting(Venture.key(c.id)) || vm.isWaiting(c.id) || !calm) return   // while they pack, the busy line above says so
+    if (remember(chat.messages, vm.profile.filters, c.affection) { app.velthar.game.Embers.scene(chat.messages, app.velthar.game.Grown.cast(vm.profile, listOf(c)), c) }) return   // nobody is setting out right now
     val running = Venture.running(vm.profile, c.id)
     val title: String; val line: String; val tap: () -> Unit
     if (running != null) { title = running.title; line = tr("Euer Abenteuer wartet", "Your adventure is waiting"); tap = { play(running.id) } }

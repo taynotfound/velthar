@@ -311,6 +311,9 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 tr("*Ich winke dir von weitem zu.*", "*I wave at you from afar.*")) else emptyList() }
             if (input.isBlank() && !waiting && app.velthar.game.Grown.sensual(vm.profile)) { val safe = vm.profile.filters.safeword; val on = remember(chat.messages, safe) { app.velthar.game.Dates.running(chat.messages, safe) }; val over = remember(chat.messages) { app.velthar.game.Dates.justOver(chat.messages) }
                 PlayBar(on, over, vm.profile.filters.likes, { m -> vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) } }) { vm.sendToCompanion(id, app.velthar.game.Dates.OVER) } }
+            // Stays while something is being written: it belongs to the message that is on its way.
+            if (!waiting) { val f = app.velthar.game.Grown.cast(vm.profile, listOf(c)); val scene = remember(chat.messages, f.filters, c.affection) { app.velthar.game.Embers.scene(chat.messages, f, c) }
+                if (scene) CueBar(vm.steering[id]) { k -> if (k == null) vm.steering.remove(id) else vm.steering[id] = k } }
             if (input.isBlank() && !waiting) IdeaChips(ideas, enabled = !waiting, onSend = { vm.sendToCompanion(id, it) }, onEdit = { input = it })
             // A photo to show: it waits above the line until it's sent, with a word on where it goes.
             quote?.let { q -> QuoteBar(if (q.role == "user") tr("Du", "You") else shortName(c), app.velthar.game.Reacts.quoteOf(q)) { quote = null } }

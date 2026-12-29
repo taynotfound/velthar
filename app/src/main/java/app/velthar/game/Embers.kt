@@ -116,6 +116,20 @@ object Embers {
     val OPENINGS get() = listOf(tr("Ich schreibe dir das, weil ich es dir nicht ins Gesicht sagen kann, ohne rot zu werden: ", "I'm writing this because I can't say it to your face without blushing: "), tr("Seit gestern Nacht denke ich an genau eine Sache. ", "Since last night I've been thinking about exactly one thing. "),
         tr("Wenn du das hier liest, bin ich schon auf dem Weg zu dir, und ich habe nicht vor, viel zu reden. ", "By the time you read this I'm on my way to you, and I don't plan to talk much. "), tr("Drei Dinge, die ich mit dir vorhabe, und du darfst jedes davon streichen. Erstens: ", "Three things I have in mind for us, and you may cross out any of them. First: "))
 
+    /** A word to the director for the next answer only: key, what the chip says, what the model is told. */
+    class Cue(val key: String, private val de: String, private val en: String, val told: String) { val name get() = tr(de, en) }
+    val CUES = listOf(
+        Cue("slow", "Langsamer", "Slower", "Bleib an genau dieser Stelle und dehne sie: kein neuer Schritt, nur das, was schon da ist, deutlicher und länger."),
+        Cue("closer", "Näher", "Closer", "Ein Schritt weiter als eben, wenn {N} es auch will: weniger Abstand, weniger Umwege."),
+        Cue("talk", "Mehr reden", "More talk", "Diesmal trägt die Stimme: mindestens die Hälfte ist wörtliche Rede, leise, frech oder ehrlich, und dazwischen nur, was sie auslöst."),
+        Cue("feel", "Mehr Gefühl", "More feeling", "Weniger Handlung, mehr davon, was es {N} bedeutet und warum gerade jetzt; ein Geständnis darf dabei herausrutschen."),
+        Cue("lead", "Führ du", "You lead", "{N} übernimmt jetzt: entscheidet, was als Nächstes geschieht, sagt es an und achtet dabei auf jedes Zeichen."),
+        Cue("else", "Anders", "Different", "Etwas Unerwartetes, das zu euch passt: anderer Ort im Raum, andere Rollen, ein Einfall, über den man erst lachen muss. Nichts davon war in den letzten Antworten schon da."))
+    /** Are the two of them in the middle of one, or about to be? [p] already through [Grown.cast]. */
+    fun scene(turns: List<ChatMessage>, p: Profile, who: Character) = Grown.sensual(p) && who.affection >= 40 && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
+    /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
+    fun steered(note: String, key: String?, name: String): String = CUES.firstOrNull { it.key == key }?.takeIf { note.isNotEmpty() }?.let { note + " REGIE FÜR DIESE ANTWORT (geht vor Tempo, Länge und Blickpunkt, nie vor einem Nein, einem Tabu oder den Inhaltsregeln; nicht erwähnen): ${it.told.replace("{N}", name)}" } ?: note
+
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
@@ -135,6 +149,7 @@ object Embers {
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)]
             else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. "
         } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
+            (if (p.filters.likes["selbst führen"] == true && p.filters.likes["geführt werden"] != true || p.filters.likes["geführt werden"] == false) "Hier führt der Spieler, auch wenn FÜHRUNG etwas anderes sagt: $name geht mit, fordert heraus, macht es ihm nicht leicht, übernimmt aber nicht. " else "") +
             wishes(p.filters) + (who?.let { taste(p.filters, it) } ?: "") + pleased(turns, who, open) + (if (who == null || at == At.AFTER) "" else Nights.note(who, turns)) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +

@@ -2,6 +2,7 @@ package app.velthar.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -45,6 +46,14 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
         if (play && onKeep != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton({ writing = true }) { Text(tr("Eigenes schreiben", "Write your own")) }
             if (plan.id.startsWith("own:")) TextButton({ onDrop(plan.id.removePrefix("own:")); at = 0 }) { Text(tr("Löschen", "Delete"), color = cs.error) } }
     }
+}
+
+/** In a love scene: what the next answer should do. It costs nothing, and it is gone after that answer. */
+@Composable
+internal fun CueBar(chosen: String?, onChoose: (String?) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(6.dp)) { app.velthar.game.Embers.CUES.forEach { q -> FilterChip(chosen == q.key, { onChoose(if (chosen == q.key) null else q.key) }, label = { Text(q.name) }, shape = MaterialTheme.shapes.medium, colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, labelColor = MaterialTheme.colorScheme.onSurface)) } }
+        if (chosen != null) Text(tr("Gilt für die nächste Antwort. Schreib einfach weiter.", "Counts for the next answer. Just go on writing."), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 /** Under a play: the way out of it, and afterwards what of it should be remembered. Nothing is kept without a tap. */

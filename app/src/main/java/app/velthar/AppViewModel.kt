@@ -914,6 +914,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (id.isNotEmpty()) sfx(Sfx.CHOICE)
     }
     /** What they said about a place, by place; one short line each, asked once a day. */
+    /** What the player asked of the next answer in a love scene, per chat; used once. */
+    val steering = androidx.compose.runtime.mutableStateMapOf<String, String>()
     private val remarks = androidx.compose.runtime.mutableStateMapOf<String, String>()
     private var remarkDay = 0L; private var remarked = 0
     private fun remarkKey(place: String, site: String?) = "${profile.partner}|$place|$site|${today()}"
@@ -1614,7 +1616,8 @@ ${Prompts.contentRules(profile.filters)}
     fun continueCompanion(charId: String) {
         val c = character(charId) ?: return
         if (isWaiting(charId) || chatFor(charId).messages.isEmpty() || !spendMessage()) return
-        replyAsCompanion(c, chatFor(charId).messages, "", nudge = ChatMessage("user", "(Mach von dir aus weiter: erzähl weiter, tu etwas oder bring ein neues Thema auf – ohne auf eine Antwort zu warten.)"))
+        val near = app.velthar.game.Embers.scene(chatFor(charId).messages, Grown.cast(profile, listOf(c)), c)
+        replyAsCompanion(c, chatFor(charId).messages, "", goesOn = near, nudge = ChatMessage("user", if (near) "(Der Spieler lässt dich machen: Führ genau diesen Augenblick von dir aus weiter, ohne neues Thema und ohne etwas für ihn zu entscheiden.)" else "(Mach von dir aus weiter: erzähl weiter, tu etwas oder bring ein neues Thema auf – ohne auf eine Antwort zu warten.)"))
     }
 
     /** Whole save as one file (API keys and the PIN stay out). Images are separate files and not included. */
@@ -1921,7 +1924,7 @@ ${Prompts.contentRules(profile.filters)}
             c.lifeLog.map { app.velthar.ai.Recall.Doc("$first (${it.place}): ${it.text}", it.time) }
     }
 
-    private fun replyAsCompanion(c: Character, before: List<ChatMessage>, userText: String, nudge: ChatMessage? = null) {
+    private fun replyAsCompanion(c: Character, before: List<ChatMessage>, userText: String, nudge: ChatMessage? = null, /** Carried on in the middle of a love scene: what holds for the scene holds here, too. */ goesOn: Boolean = false) {
         val charId = c.id
         val chat = chatFor(charId)
         val egg = EasterEggs.forChat(c, userText, profile.unlocks)
@@ -1954,7 +1957,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.hint(userText, profile.bag, c.items, c.name)) + Prompts.recentOpenings(history) +
                     Prompts.chatReminder(c.name, playerName, profile.prefs) + (if (nudge == null) Prompts.factHint(userText) + (if (taught == null) app.velthar.game.Finds.chatNote(character(charId) ?: c, userText, before) + app.velthar.game.Finds.letterNote(before.lastOrNull { it.role != "image" }) + app.velthar.game.Embers.letter(before.lastOrNull { it.role != "image" }, Grown.cast(profile, listOf(c)), character(charId) ?: c) else "") else "") + Prompts.selfReminder(character(charId) ?: c) + (if (nudge == null) lentNote(charId, userText, before) else "") + (spell?.let { app.velthar.game.Spells.teachNote(c, it, userText) } ?: if (nudge == null) app.velthar.game.Spells.chatNote(userText, profile) else "") + (if (keepsBook(charId) && nudge == null) app.velthar.game.LifeBooks.keeperNote(c.name.callName()) + app.velthar.game.Goals.note(profile.lifeBook?.goals.orEmpty()) else "") + Prompts.safetyNote(userText, profile.filters.safeword) + Prompts.advanceNote(userText, c.name, (character(charId) ?: c).affection) + Prompts.learningHint(history, c.playerFacts) + Prompts.speechNote(userText, c.name.callName()) + (profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.note(it, profile.vocab, c.name.callName(), profile.filters) } ?: "") + pause.note + due + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + (if (ahead && taught == null) app.velthar.game.Fireside.remembered(c, profile) + (if (nudge == null) word + vow + app.velthar.game.AskAll.note(c, profile) + app.velthar.game.Dates.note(history, c.name.callName(), profile.filters.safeword, profile.filters, character(charId) ?: c) + (if (taught == null) app.velthar.game.Both.note(character(charId) ?: c, history.lastOrNull { it.role != "image" }) else "") else "") else "") + recall + drama + overheard + lib + (profile.lesson?.takeIf { it.charId == charId }?.let { courseNote(it.topic, planned, userText, check) } ?: "") + app.velthar.game.Reacts.note(history) + (if (onCall == charId) Prompts.callNote(c.name.callName(), app.velthar.ui.callPlace(c).at, hello?.takeIf { (at, _) -> history.none { it.role == "assistant" && it.time >= at } }?.second) else "") + (egg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     // Lessons, letters, calls and everything serious have their own measure.
-                    (if (nudge == null && egg == null && taught == null && spell == null && onCall != charId && c.kindOf != Kind.PET && c.kindOf != Kind.CREATURE && !app.velthar.game.Finds.wants(userText) && before.lastOrNull { it.role != "image" }?.paper == null && Prompts.safetyNote(userText, profile.filters.safeword).isEmpty()) app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(c)), character(charId) ?: c).ifEmpty { app.velthar.game.Rhythm.note(history, userText) + app.velthar.game.Embers.later(app.velthar.game.Grown.cast(profile, listOf(c)), character(charId) ?: c, history.count { it.role == "assistant" }) } else ""))
+                    (if ((nudge == null || goesOn) && egg == null && taught == null && spell == null && onCall != charId && c.kindOf != Kind.PET && c.kindOf != Kind.CREATURE && !app.velthar.game.Finds.wants(userText) && before.lastOrNull { it.role != "image" }?.paper == null && Prompts.safetyNote(userText, profile.filters.safeword).isEmpty()) app.velthar.game.Embers.steered(app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(c)), character(charId) ?: c), steering[charId], c.name.callName()).ifEmpty { if (goesOn) "" else app.velthar.game.Rhythm.note(history, userText) + app.velthar.game.Embers.later(app.velthar.game.Grown.cast(profile, listOf(c)), character(charId) ?: c, history.count { it.role == "assistant" }) } else ""))
                 // While a companion teaches, *stars* must not swallow what is said: neither in the reply nor in the chat the model copies itself from.
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
@@ -1966,7 +1969,7 @@ ${Prompts.contentRules(profile.filters)}
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 parsed = parsed.copy(text = said(parsed.text))
-                noteProvider()
+                noteProvider(); if (nudge == null || goesOn) steering.remove(charId)
                 recordLived(c, pause, parsed.lived, pauseAt)
                 notifyReply(c.name, parsed.text, chatId = charId)
                 egg?.let(::foundEgg)

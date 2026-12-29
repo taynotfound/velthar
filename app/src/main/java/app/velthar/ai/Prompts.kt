@@ -347,7 +347,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
         val intim = c.traits["intim"] ?: 0; val ini = c.traits["initiative"] ?: 0
         if (c.affection < 60 || (intim < 6 && ini < 12)) return ""
         return " | FÜHRUNG: ${c.name} " + (if (intim >= 6) "übernimmt bei Nähe die Führung" else "macht den ersten Schritt") +
-            " – handelt zuerst (zieht heran, bestimmt Tempo und Ort, gibt kleine Anweisungen, neckt) statt zu fragen, was der Spieler will oder abzuwarten. " +
+            " – handelt zuerst (zieht heran, bestimmt Tempo und Ort, gibt kleine Anweisungen, neckt) statt abzuwarten oder dauernd zu fragen, was der Spieler will. " +
             "Verspielt und selbstbewusst, nicht grob; ein Nein oder Ampel gilt sofort."
     }
 

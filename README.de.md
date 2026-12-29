@@ -48,6 +48,7 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Innere Gedanken** (💭, einklappbar), Inventar mit Tausch und Geschenken, Musik und Lieder der Figuren, Vorlesen mit eigener Stimme, Spracheingabe.
 - **Natürliche Stimmen**: Zehn Stimmen mit echter Satzmelodie laufen offline auf dem Handy ([Pocket TTS](https://github.com/kyutai-labs/pocket-tts), klein oder groß; Supertonic für Russisch und Japanisch). Auf Wunsch Online-Stimmen von Google Gemini, Fish Audio und HeyGen oder mit eigenem Gemini-Schlüssel, dazu ElevenLabs über deinen OpenRouter-Schlüssel.
 - **Community:** eigene Figuren teilen, fremde finden (angesagt, beliebt, neu). Jede Figur wird vor dem Veröffentlichen geprüft.
+- **Haustiere ziehen mit ein:** Hat eine Figur ein Tier, wird es gleich ein eigener Begleiter mit Chat und Herzen.
 
 ### Eigenleben & Karte
 - Jede Figur hat einen festen **Tagesablauf**: arbeiten, ausgehen, schlafen, Freunde treffen. Die **Karte** zeigt live, wo wer gerade ist. Es gibt drei Karten: Velthar (Grenzstadt), Halvern (Großstadt) und Aschezeit (Siedlung).
@@ -72,6 +73,8 @@ Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht
 - **Feste:** Jeder Ort mit einem Platz feiert einmal pro Woche, mit Girlanden, Musik, nachts Feuerwerk und einem Gerücht, aus dem ein Textabenteuer wird.
 - **Würfel in den Abenteuern:** Riskante Optionen zeigen, welche Fähigkeit gefragt ist und wie gut deine Chance steht. Die App würfelt mit einem W20, deine Fähigkeit zählt, und der Erzähler muss genau diesen Ausgang erzählen, vom Triumph bis zum Patzer. In Abenteuern mit Freunden sehen alle deinen Wurf. Im Menü abschaltbar.
 - **Abenteuer mit Ende:** Im letzten Akt bringst du eine Geschichte zum Schluss: mit Epilog, einem verdienten Beinamen, einem Sticker und Begleitern, die sich in euren Gesprächen daran erinnern. Eine Fortsetzung greift auf, was offen blieb.
+- **Der Fall:** ein Krimiabend. Fünf Verdächtige verhören, das Haus durchsuchen, rote Fäden spannen, anklagen; wer es war, wechselt.
+- **Der große Coup:** mit deinen Leuten über dem Grundriss einen Raubzug planen und durchziehen, bevor der Alarm losgeht.
 - **Fotomodus**: Mit deinem Begleiter in der 3D-Welt posieren und das Bild als Karte mit Ort und Datum behalten.
 - **Küche und Ziele im Lebensbuch:** Gerichte aus dem, was laut Bon noch da ist, streng bei Allergien und Ernährung, ein Einkaufszettel mit deinen letzten Preisen und Ziele, aus denen dein Begleiter kleine Schritte macht.
 - **Sticker:** Zufällige Sticker-Pakete mit deinen Begleitern, Eulen, Katzen, Drachen und Würfeln, auf dem Handy gezeichnet. Auf Wunsch wandert jeder Wurf von selbst in die Galerie oder öffnet sich gleich in WhatsApp oder Telegram. Was du erlebst – Stufen, Serien, neue Freundschaften, besuchte Orte – wird von selbst zum Sticker mit Datum in deinem Album.

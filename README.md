@@ -48,6 +48,7 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Inner thoughts** (💭, collapsible), an inventory with trading and gifts, music and the characters' own songs, read-aloud with their own voice, voice input.
 - **Natural voices**: ten voices with real intonation run offline on the phone ([Pocket TTS](https://github.com/kyutai-labs/pocket-tts), small or big; Supertonic for Russian and Japanese). Optional online voices by Google Gemini, Fish Audio and HeyGen, or with your own Gemini key, and ElevenLabs through your OpenRouter key.
 - **Community:** share your characters, find other people's (trending, popular, new). Every character is checked before it is published.
+- **Pets move in, too:** a character with an animal brings it along as a companion of its own, with a chat and a heart.
 
 ### A life of their own & the map
 - Every character has a fixed **daily routine**: work, going out, sleep, meeting friends. The **map** shows live where everyone is. There are three maps: Velthar (border town), Halvern (the city) and Aschezeit (settlement).
@@ -72,6 +73,8 @@ The UI is built around the picture of a town at dusk. Lantern amber marks everyt
 - **Feasts:** Every place with a square celebrates once a week, with garlands, music, fireworks at night and a rumour that turns into a text adventure.
 - **Dice in the adventures:** Risky choices show the skill they take and your chance. The app rolls a d20, your skill counts, and the narrator has to tell exactly that outcome, from triumph to fumble. In adventures with friends everyone sees your die fall. Can be switched off per menu.
 - **Adventures that end:** From the last act on you can bring a story to its end: an epilogue, a nickname earned, a sticker, and companions who remember it in your chats. A sequel picks up what stayed open.
+- **The case:** an evening of crime. Question five suspects, search the house, tie red threads and accuse; who did it changes.
+- **The big job:** plan a burglary over the blueprint with your crew and pull it off before the alarm goes.
 - **Photo mode**: strike a pose with your companion in the 3D world and keep the picture as a card with place and date.
 - **Kitchen and goals in the life book:** Dishes from what your receipts say is at home, strict about allergies and diet, a shopping list with your own last prices, and goals your companion turns into small steps.
 - **Stickers:** Random sticker packs with your companions, owls, cats, dragons and dice, drawn on the phone. If you like, every roll goes straight to the gallery or opens in WhatsApp or Telegram. What you live through – levels, streaks, new friendships, places visited – becomes a dated sticker in your album by itself.

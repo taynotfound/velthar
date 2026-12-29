@@ -2546,6 +2546,8 @@ ${Prompts.contentRules(profile.filters)}
         if (!action.startsWith("(")) sfx(if (roll != null && thrown == null) Sfx.DICE else Sfx.CHOICE)
         aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …"), key = "story:$storyId") {
             run {
+                // A new tale begins: what older ones of this world have changed for good is read off them once.
+                if (s.messages.isEmpty()) app.velthar.game.Settled.unread(s, profile).forEach { old -> val f = readSettled(old); if (f.isNotEmpty()) story(old.id)?.let { saveStory(it.copy(state = it.state.copy(settled = app.velthar.game.Settled.merged(it.state.settled, f)))) } }
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
                 val comps = s.companionIds.mapNotNull { character(it) }
                 val village = s.villageId?.let { vid -> profile.villages.firstOrNull { it.id == vid } }?.let { VillageGenerator.summarize(it) }
@@ -2562,7 +2564,8 @@ ${Prompts.contentRules(profile.filters)}
                     // Registers grow every session; the model only needs the recent ones each turn.
                     npcs = s.state.npcs.entries.toList().takeLast(12).associate { it.toPair() },
                     factions = s.state.factions.entries.toList().takeLast(6).associate { it.toPair() },
-                )) +
+                    settled = emptyList(),      // said in words of its own, right below
+                )) + app.velthar.game.Settled.note(s, profile, comps) +
                     " | BÖRSE: ${stateNow.gold} Gold | FÄHIGKEITEN: " + Skills.summary(profile.skills) +
                     (if (s.state.recentXp.isNotEmpty()) " | ZULETZT GEÜBT (lehrt kaum Neues): " + s.state.recentXp.takeLast(6).joinToString() else "") +
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
@@ -2627,7 +2630,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (parsed.options.isEmpty()) suggestOptions(storyId)
                 story(storyId)?.let { st ->
                     summarizeIfNeeded(st.messages, st.summary, st.summarizedCount, { story(storyId)?.messages.orEmpty() }) { sum, n ->
-                        story(storyId)?.let { saveStory(it.copy(summary = sum, summarizedCount = n)) }
+                        story(storyId)?.let { saveStory(it.copy(summary = sum, summarizedCount = n, state = it.state.copy(settled = app.velthar.game.Settled.merged(it.state.settled, app.velthar.game.Settled.harvest(sum))))) }
                     }
                 }
                 var skills = profile.skills
@@ -2679,7 +2682,11 @@ ${Prompts.contentRules(profile.filters)}
 
     /** What the player suspects; nobody in the tale hears of it (game/Hunches.kt). */
     fun addHunch(storyId: String, text: String) { story(storyId)?.let { saveStory(app.velthar.game.Hunches.add(it, text)) } }
+    /** The book had it wrong: it isn't final after all. */
+    fun unsettle(storyId: String, fact: String) { story(storyId)?.let { saveStory(it.copy(state = it.state.copy(settled = it.state.settled - fact))) } }
     fun dropHunch(storyId: String, h: app.velthar.data.Hunch) { story(storyId)?.let { saveStory(app.velthar.game.Hunches.drop(it, h)) } }
+    /** What is final after a tale (game/Settled.kt), read by a helper; nobody pays for it. */
+    private suspend fun readSettled(s: Story): List<String> = attempt { app.velthar.game.Settled.answer(stripReasoning(router(Role.HELPER).complete(app.velthar.game.Settled.question(), listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, emptyList()) + "\nLETZTE SEITE: " + s.ending?.text.orEmpty())), "low", 400))) }.orEmpty()
     /** The last page (game/Endings.kt). What the companions keep from it goes into their memory, so they can talk about it. */
     fun endStory(storyId: String) {
         val s = story(storyId) ?: return
@@ -2687,10 +2694,11 @@ ${Prompts.contentRules(profile.filters)}
         aiLaunch(tr("Der Erzähler schreibt die letzte Seite …", "The narrator is writing the last page …"), key = "story:$storyId", paid = 1) { var written = false; try {
             val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first(); val comps = s.companionIds.mapNotNull { character(it) }; val lost = app.velthar.game.Beyond.soughtIn(s)?.let { character(it) }?.takeIf { it.dead }
             val sys = app.velthar.game.Endings.prompt(s, world, comps.filter { it.id != lost?.id }, lost, app.velthar.game.Dreams.dreamer(s)?.let(::character)) + "\n" + Prompts.contentRules(limited(s, comps).filters); var told: app.velthar.game.Endings.Told? = null
-            for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", if (s.hunches.isEmpty()) 1400 else 1650)); told = app.velthar.game.Endings.read(raw)?.copy(verdicts = app.velthar.game.Hunches.read(raw, s)); if (told != null) break }
+            for (again in 0..1) { val raw = stripReasoning(router(Role.MAIN, story = true).complete(sys, listOf(ChatMessage("user", app.velthar.game.Endings.asked(s, profile.bag))), "low", if (s.hunches.isEmpty()) 1600 else 1850)); told = app.velthar.game.Endings.read(raw)?.copy(verdicts = app.velthar.game.Hunches.read(raw, s)); if (told != null) break }
             val e = told?.let { it.copy(epithet = app.velthar.game.Endings.unguessed(it.epithet, profile.prefs.gender)) } ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
+            val final = e.settled.ifEmpty { readSettled(s.copy(ending = app.velthar.data.Ending(e.title, e.text))) }
             val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended; val dream = app.velthar.game.Dreams.isDream(cur)
-            saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, if (dream) "" else e.epithet, e.next, verdicts = e.verdicts), ended = true, lastPlayed = System.currentTimeMillis())); written = true
+            saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, if (dream) "" else e.epithet, e.next, verdicts = e.verdicts), state = cur.state.copy(settled = app.velthar.game.Settled.merged(cur.state.settled, final)), ended = true, lastPlayed = System.currentTimeMillis())); written = true
             updateProfile { p -> p.copy(coins = p.coins + if (first) app.velthar.game.Endings.COINS + (if (cur.coup != null) app.velthar.game.Coups.haul(cur).coins else 0) else 0, characters = p.characters.map { ch -> if (ch.id !in cur.companionIds || ch.dead) ch else {
                 val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"; val paths = app.velthar.game.Paths.of(cur, p.stories).map { it.title }
                 ch.copy(memories = ch.memories.filterNot { m -> m.startsWith("$about mit dem Spieler zu Ende") || paths.any { m.startsWith("»$it« mit dem Spieler zu Ende") || m.startsWith("Saw \"$it\" through") } } + kept.trim()) } }) }

@@ -240,6 +240,7 @@ object Embers {
     /** How many answers in a row have been close: a scene that goes on has to go somewhere. */
     fun deep(turns: List<ChatMessage>) = turns.filter { it.role == "assistant" }.takeLast(12).asReversed().takeWhile { NEAR.containsMatchIn(it.text) }.size
     private fun arc(n: Int, pace: Int) = when { n < 3 -> ""; n < 6 -> "Ihr seid schon eine Weile dabei: Lass jetzt eine Sache kippen (Rhythmus, Haltung, wer führt, wo im Raum), aber nur eine, und zeig, was das auslöst. "
+        n >= (if (pace == 1) 12 else 9) -> "Diese Szene hat lange genug gedauert und findet jetzt von selbst ihr Ende: Führ sie in dieser oder der nächsten Antwort zu ihrem Höhepunkt oder zur Ruhe, danach kommt der Nachklang (Atem, Decke, ein Satz, der bleibt). Fang nichts Neues an, außer der Spieler sagt klar, dass er mehr will. "
         pace == 1 -> "Ihr lasst euch Zeit, und trotzdem tritt nichts auf der Stelle: Jede Antwort zeigt etwas, das eben noch nicht da war. "
         else -> "Tritt nicht auf der Stelle: Drängt der Spieler zum Höhepunkt, zögere ihn nicht künstlich hinaus; ist es genug, darf es still werden. " }
     val MOOD_NAMES get() = listOf(tr("Jedes Mal anders", "Different each time"), tr("Zärtlich", "Tender"), tr("Verspielt", "Playful"), tr("Stürmisch", "Stormy"), tr("Still und knisternd", "Quiet and charged"), tr("Verrucht", "Wicked"), tr("Sehnsüchtig", "Longing"))

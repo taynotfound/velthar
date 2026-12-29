@@ -47,6 +47,7 @@ object ContextWindow {
         "FAKTEN: Namen (exakt geschrieben), Orte, Gegenstände, wer was weiß.\n" +
         "VERSPRECHEN: Abmachungen, Schulden, Verabredungen – nur wirklich Zugesagtes; eine Absage (\"kann ich nicht\") bleibt eine Absage.\n" +
         "BEZIEHUNG: Stand, Spitznamen, Insiderwitze, Streit.\n" +
+        "ENDGÜLTIG: nur, wenn es das gab: wer gestorben ist, was zerstört ist, welches Problem gelöst ist, je mit Namen und Ort. Diese Zeile wird nie gekürzt.\n" +
         "OFFEN: ungelöste Fragen, Pläne, Gefahren.\n" +
         "ZULETZT: 1–2 Sätze, wo und wie die Szene gerade steht.\n" +
         "Übernimm alles noch Gültige aus der bisherigen Zusammenfassung; streiche nur Erledigtes oder Widerlegtes. Erfinde nichts. Keine Wertung, kein Stil."

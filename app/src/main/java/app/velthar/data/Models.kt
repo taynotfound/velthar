@@ -348,6 +348,7 @@ data class GameState(
     val npcs: Map<String, String> = emptyMap(),        // name -> first impression · want · tag
     val factions: Map<String, String> = emptyMap(),    // name -> agenda · clock (e.g. 2/6)
     val reputation: Map<String, Int> = emptyMap(),     // place/faction -> standing -100..100
+    val settled: List<String> = emptyList(),           // what is final: deaths, ruins, solved troubles (game/Settled.kt)
     val recentXp: List<String> = emptyList(),          // skills that earned XP in the last turns (diminishing returns)
 )
 

@@ -8,7 +8,7 @@ import kotlinx.serialization.json.*
 object Endings {
     /** Turns before a story may be closed, and before the page offers it in the last act. */
     const val LEAST = 6; const val COINS = 25
-    data class Told(val title: String, val text: String, val epithet: String, val next: String, val memories: Map<String, String>, val verdicts: List<Verdict> = emptyList())
+    data class Told(val title: String, val text: String, val epithet: String, val next: String, val memories: Map<String, String>, val verdicts: List<Verdict> = emptyList(), val settled: List<String> = emptyList())
 
     fun turns(s: Story) = s.messages.count { it.role == "user" && !it.text.startsWith("(") }
     /** The language adventures go on with their course and have no last page. */
@@ -19,18 +19,19 @@ object Endings {
     fun prompt(s: Story, world: World, companions: List<Character>, back: Character? = null, dreamer: Character? = null) = """
 Du schreibst die letzte Seite eines Text-Abenteuers in der Welt ${world.name}. Schreibe auf ${Prompts.LANG}.
 ${companions.joinToString("\n") { "BEGLEITER ${it.name}: ${it.tagline}" + if (it.dead) " (tot)" else "" }}
-Antworte NUR mit JSON: {"title":"…","epilogue":"…","epithet":"…","memories":{${(companions.filter { !it.dead } + listOfNotNull(back)).joinToString(",") { "\"${it.name}\":\"…\"" }}},"next":"…"}
+Antworte NUR mit JSON: {"title":"…","epilogue":"…","settled":["…","…"],"epithet":"…","memories":{${(companions.filter { !it.dead } + listOfNotNull(back)).joinToString(",") { "\"${it.name}\":\"…\"" }}},"next":"…"}
 title: Name dieses Endes, 2 bis 5 Wörter, kein Doppelpunkt.
 epilogue: 110 bis 170 Wörter, an den Spieler in der Du-Form, bildhaft, in 2 oder 3 Absätzen. Löse den zentralen Konflikt so auf, wie es aus dem Erlebten folgt, gib auf jede Frage unter OFFENE FÄDEN eine klare Antwort, wenigstens in einem Halbsatz (höchstens eine darf für "next" offen bleiben), und zeig, was aus den Leuten wurde. Der letzte Satz bleibt hängen. Kein billiges Happy End, keine Moral, keine neuen Hauptfiguren.
 epithet: Beiname, den die Leute dem Spieler nach diesen Taten geben, 2 bis 5 Wörter, gern augenzwinkernd, ohne Geschlecht (nicht "Der Mann, der …", nicht "Der mit …"). Er muss aus einer Tat genau dieses Abenteuers kommen und darf für kein anderes passen.
 memories: jeden der Namen oben ausfüllen, je genau ein Satz, höchstens 25 Wörter, was er oder sie von diesem Abenteuer mit dem Spieler behält (der Spieler heißt darin "der Spieler" oder beim Namen, nie "der Mann" oder "die Frau").
-next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb.
+next: ein Satz, höchstens 30 Wörter: der Funke für eine Fortsetzung aus dem, was offen blieb. Er weckt keine Toten und kein gelöstes Problem wieder auf.
+settled: 2 bis 6 kurze Sätze mit Namen und Ort, was nach diesem Ende für immer feststeht: wer tot ist, was zerstört wurde, welches Problem gelöst ist, wer jetzt wo das Sagen hat. Nur wirklich Geschehenes.
 REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In der Hand oder im Gepäck hat der Spieler nur, was unter DER SPIELER TRÄGT BEI SICH steht; was dort fehlt, ist fort. Keine Würfel, Zahlen oder Spielbegriffe.${back?.let(Beyond::ending).orEmpty()}${dreamer?.let(Dreams::ending).orEmpty()}${Coups.ending(s)}${Hunches.asked(s)}
 """.trim()
 
     /** [bag]: what the player carries. In the app that lies in the profile, not in the tale. */
     fun asked(s: Story, bag: List<String> = s.state.inventory): String = "TITEL: ${s.title}\nANFANG: ${s.hook}\nKONFLIKT: ${s.state.conflict}\nSTAND: Akt ${s.state.act}, ${s.state.beat}\nORT: ${s.state.location}\nOFFENE FÄDEN: ${s.state.threads.joinToString(" | ")}\nDER SPIELER TRÄGT BEI SICH: ${bag.takeLast(30).joinToString().ifBlank { "nichts" }}\nFIGUREN: " +
-        s.state.npcs.entries.toList().takeLast(8).joinToString(" | ") { "${it.key}: ${it.value}" } + "" + Echoes.all(s).takeLast(4).let { l -> if (l.isEmpty()) "" else "\nTATEN MIT FOLGEN: " + l.joinToString(" | ") { (_, e) -> "${e.did} → ${e.back}" } } + "\nBISHER: ${s.summary}\nZULETZT:\n" +
+        s.state.npcs.entries.toList().takeLast(8).joinToString(" | ") { "${it.key}: ${it.value}" } + "" + Echoes.all(s).takeLast(4).let { l -> if (l.isEmpty()) "" else "\nTATEN MIT FOLGEN: " + l.joinToString(" | ") { (_, e) -> "${e.did} → ${e.back}" } } + (if (s.state.settled.isEmpty()) "" else "\nSTEHT FEST: " + s.state.settled.joinToString(" | ")) + "\nBISHER: ${s.summary}\nZULETZT:\n" +
         s.messages.filter { it.role != "image" && !it.text.startsWith("(") }.takeLast(14).joinToString("\n") { (if (it.role == "user") "Spieler: " else "Erzähler: ") + it.text.take(700) }
 
     fun read(raw: String): Told? {
@@ -39,7 +40,7 @@ REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In
         val o = runCatching { Json { isLenient = true }.parseToJsonElement(raw.substring(a, z + 1)) as? JsonObject }.getOrNull() ?: return loose(raw)
         fun words(e: JsonElement?, most: Int, lines: Boolean = false) = (e as? JsonPrimitive)?.contentOrNull.orEmpty().replace(Regex("[<>*]"), "").let { t -> if (lines) t.replace(Regex("[ \\t]+"), " ").replace(Regex("\\s*\\n\\s*"), "\n\n") else t.replace(Regex("\\s+"), " ") }.trim().take(most)
         val text = words(o["epilogue"], 2400, lines = true); val title = words(o["title"], 60).trim('"', '„', '“', '.'); if (text.length < 120 || title.isEmpty()) return null
-        return Told(title, text, words(o["epithet"], 50).trim('"', '„', '“', '.'), words(o["next"], 300), (o["memories"] as? JsonObject).orEmpty().mapValues { words(it.value, 240) }.filterValues { it.length > 8 })
+        return Told(title, text, words(o["epithet"], 50).trim('"', '„', '“', '.'), words(o["next"], 300), (o["memories"] as? JsonObject).orEmpty().mapValues { words(it.value, 240) }.filterValues { it.length > 8 }, settled = (o["settled"] as? JsonArray).orEmpty().map { words(it, 160) }.filter { it.length >= 8 }.take(6))
     }
 
     /** A page whose JSON broke on a stray quote or was cut off: the fields one by one, as far as they came. */
@@ -64,8 +65,8 @@ REGELN: Nur, was wirklich geschah, steht fest; widersprich dem Verlauf nicht. In
     private val ROMAN = listOf("II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
     fun nextTitle(title: String): String { val last = title.substringAfterLast(' '); val i = ROMAN.indexOf(last); return if (i < 0) "$title II" else title.substringBeforeLast(' ') + " " + (ROMAN.getOrNull(i + 1) ?: "${i + 3}") }
     /** The next book: the same people and the same standing, a new conflict. */
-    fun sequel(s: Story): Story { val e = s.ending!!; return Story(title = nextTitle(s.title), worldId = s.worldId, genre = s.genre, companionIds = s.companionIds, villageId = s.villageId, tags = s.tags, sharedBag = true,
+    fun sequel(s: Story): Story { val e = s.ending!!; val now = Settled.carried(s); return Story(title = nextTitle(s.title), worldId = s.worldId, genre = s.genre, companionIds = s.companionIds, villageId = s.villageId, tags = s.tags, sharedBag = true,
         hook = e.next.ifBlank { tr("Einige Zeit später holt dich ein loser Faden von damals ein.", "Some time later a loose thread from back then catches up with you.") },
         summary = "FORTSETZUNG von »${s.title}«. So ging es aus (${e.title}): ${e.text}" + if (e.epithet.isBlank()) "" else " Seitdem nennt man den Spieler: ${e.epithet}.",
-        state = GameState(location = s.state.location, time = if (Dreams.isDream(s)) s.state.time else "", weather = if (Dreams.isDream(s)) s.state.weather else "", gold = s.state.gold, npcs = s.state.npcs, factions = s.state.factions, reputation = s.state.reputation, relations = s.state.relations, obligations = s.state.obligations, knowledge = s.state.knowledge)) }
+        state = GameState(location = s.state.location, time = if (Dreams.isDream(s)) s.state.time else "", weather = if (Dreams.isDream(s)) s.state.weather else "", gold = s.state.gold, settled = now.settled, npcs = now.npcs, factions = s.state.factions, reputation = s.state.reputation, relations = now.relations, obligations = s.state.obligations, knowledge = s.state.knowledge)) }
 }

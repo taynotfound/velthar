@@ -1127,6 +1127,8 @@ open class ScreenshotTest {
     @Test fun ageDialects() = screen("48an_dialects", { _ -> androidx.compose.foundation.layout.Column(Modifier.padding(16.dp).padding(top = 30.dp)) { DialectPicker(if (app.velthar.data.Lang.en) "scots" else "berlin", 1) { _, _ -> } } })
     @Test fun agePlayDance() = ageDate("48ak_dance", 19, true)
     @Test fun agePlayWager() = ageDate("48ak_wager", 20, true)
+    @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h900dp-night-xhdpi") fun journalSettled() = screen("21p_settled", { vm -> StoryJournal(vm, vm.story("s3")!!, {}, {}) {} }) { vm -> met(vm); vm.createStory(vm.story("s2")!!.copy(id = "s3", ending = null, ended = false, companionIds = emptyList(), state = app.velthar.data.GameState(location = "Graufurt, am Bach", time = "Tag 3, 09:10",
+        settled = listOf("Müller Harn ist tot, erschlagen in seiner Mühle", "Die Mühle am Bach ist abgebrannt", "Die drei entführten Kinder sind gerettet und wieder bei Schulzin Mera")))) }
     @Test fun agePlayVampire() = ageDate("48ao_vampire", 23, true)
     @Test fun agePlayPact() = ageDate("48ao_pact", 24, true)
     @Test fun agePlayWall() = ageDate("48ao_wall", 26, true)

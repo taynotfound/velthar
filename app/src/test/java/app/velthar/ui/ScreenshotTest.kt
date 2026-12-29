@@ -1159,6 +1159,8 @@ open class ScreenshotTest {
     @Test fun agePlayOwn() = ageDate("48l_play_own", -1, true)
     @Test fun ageDateMarket() = ageDate("48f_date_market", 0)
     @Test fun ageDateStars() = ageDate("48g_date_stars", 3)
+    @Test fun ageDateTrain() = ageDate("48am_date_train", app.velthar.game.Dates.ALL.indexOfFirst { it.id == "train" })
+    @Test fun ageDateSnowed() = ageDate("48an_date_snowed", app.velthar.game.Dates.ALL.indexOfFirst { it.id == "snowed" })
     @Test fun ageDateBath() = ageDate("48h_date_bath", 7)
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Test fun ageCovers() = screen("48d_covers", { vm -> androidx.compose.foundation.layout.FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { app.velthar.data.Templates.STORIES.filter { it.adult && it.id != "carmesin" }.forEach { SmallBook(it.title, viewOf(it), it.emoji, 110.dp) } } })
     @Test fun ageAsked() = screen("48a_age", { vm -> AgePopup(vm) }) { vm -> vm.updateProfile { it.copy(grownUp = 0) } }

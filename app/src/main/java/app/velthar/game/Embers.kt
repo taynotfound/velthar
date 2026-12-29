@@ -134,7 +134,7 @@ object Embers {
         return (if (both.isEmpty()) "" else "Das mögt ihr BEIDE: ${both.joinToString()}. ") + if (no.isEmpty()) "" else "$n selbst will nicht: ${no.joinToString()}; wird es vorgeschlagen, sagt $n das freundlich und bietet etwas anderes an. " }
 
     /** In an adventure: the taste of the one it is about, but only while there is a love scene at all. [note]: what [note] gave. */
-    fun withTaste(note: String, f: Filters, who: Character?, turns: List<ChatMessage> = emptyList()) = if (note.isEmpty() || who == null) note else if (who.affection >= 40 && Nights.mustAsk(who, turns, f.safeword)) Nights.question(who) else note + (if (who.nights.lastOrNull()?.stopped == true) Nights.note(who, turns) else "") + (if (who.affection < 40) "${who.name.callName()} steht dem Spieler noch nicht so nah: höchstens ein Knistern, der Rest braucht Zeit. " else taste(f, who) + (if (turns.isEmpty()) "" else road(turns, who) + will(turns, f, who, at(turns, f.safeword))))
+    fun withTaste(note: String, f: Filters, who: Character?, turns: List<ChatMessage> = emptyList()) = if (note.isEmpty() || who == null || Agreed.HERS in note) note else if (who.affection >= 40 && Nights.mustAsk(who, turns, f.safeword)) Nights.question(who) else note + (if (who.nights.lastOrNull()?.stopped == true) Nights.note(who, turns) else "") + (if (who.affection < 40) "${who.name.callName()} steht dem Spieler noch nicht so nah: höchstens ein Knistern, der Rest braucht Zeit. " else taste(f, who) + (if (turns.isEmpty()) "" else road(turns, who) + will(turns, f, who, at(turns, f.safeword))))
 
     private val WORDS = listOf("Wortwahl: so, wie {N} auch sonst redet; Schüchterne reden anders als Freche. ", "Wortwahl: zärtlich und warm, auch wenn es deutlich wird; nichts Derbes. ",
         "Wortwahl: geradeheraus, einfache klare Wörter, keine Umschreibungen. ", "Wortwahl: derb und dreckig, auch in dem, was {N} dabei sagt; frech, nie abwertend, solange es nicht ausdrücklich gewünscht ist. ")
@@ -306,11 +306,11 @@ object Embers {
     fun pinned(stays: String?, key: String): String? { val now = chosen(stays); if (key in now) return (now - key).joinToString("+").ifEmpty { null }; if (key !in STAY) return stays
         return (now.filterNot { o -> APART.any { o in it && key in it } }.takeLast(1) + key).joinToString("+") }
     /** What stays, told as a habit rather than as an event; what was tapped just now goes first, and winding down ends it. */
-    fun staying(note: String, stays: String?, now: String?, name: String): String { val new = chosen(now); if (note.isEmpty() || "after" in new) return note
+    fun staying(note: String, stays: String?, now: String?, name: String): String { val new = chosen(now); if (note.isEmpty() || "after" in new || Agreed.HERS in note) return note
         val l = chosen(stays).filter { s -> s !in new && new.none { n -> APART.any { s in it && n in it } } }.mapNotNull { STAY[it] }.ifEmpty { return note }
         return note + " SO BLEIBT ES IN DIESER SZENE (fester Wunsch an den Erzähler, muss in JEDER Antwort zu merken sein; nicht erwähnen; nie vor einem Nein, einem Tabu oder den Inhaltsregeln): " + l.joinToString(" ").replace("{N}", name) + " " }
     /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
-    fun steered(note: String, key: String?, name: String): String { if (note.isEmpty()) return note
+    fun steered(note: String, key: String?, name: String): String { if (note.isEmpty() || Agreed.HERS in note) return note   // they said the stop word: nothing is directed now
         val cues = chosen(key).mapNotNull { k -> ALL_CUES.firstOrNull { it.key == k } }; val own = ownCue(key).takeUnless { Grown.youngWords(it) }.orEmpty().replace("»", "").replace("«", "")
         if (cues.isEmpty() && own.isEmpty()) return note
         val now = cues.firstOrNull { it in PLACES }?.let { HAPPENS[it.key] }?.replace("{N}", name)
@@ -382,14 +382,15 @@ object Embers {
             "Sätze, die jede Figur sagen könnte, fallen weg: über die Welt da draußen, über die Zeit und den Morgen im Allgemeinen, darüber, dass der Spieler zu viel fragt oder zu sanft ist" + (if (Regex("geruch|duft|riech", RegexOption.IGNORE_CASE).containsMatchIn(eyes)) ". " else ", und niemand atmet einen Duft ein. ") + "Beide sind erwachsen, auch wo sie unsicher sind: Niemand wird mit einem Kind verglichen. " }
 
     /** [p]: already through [Grown.cast] for everybody in the scene. [who]: the one the player talks with; null in an adventure. */
-    fun note(turns: List<ChatMessage>, p: Profile, who: Character? = null): String {
+    fun note(turns: List<ChatMessage>, p: Profile, who: Character? = null, hook: String = ""): String {
         if (!Grown.sensual(p) || who != null && who.affection < 40 || turns.lastOrNull { it.role == "user" }?.let { app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) >= 2 } == true) return ""
+        Agreed.hers(turns, hook, who?.name?.callName() ?: "die Figur").let { if (it.isNotEmpty()) return it }
         val at = at(if (who == null) turns else sitting(turns), p.filters.safeword); if (at == At.NONE || at == At.NEARING && Backbone.low(turns.lastOrNull { it.role == "user" }?.text.orEmpty())) return ""   // an arm around somebody who is sad is only that
         if (who != null && at != At.AFTER && Nights.mustAsk(who, turns, p.filters.safeword)) return Nights.question(who)
         val open = p.filters.romance >= Filters.EXPLICIT; val name = who?.name?.callName() ?: "die Figur"; val turn = turns.count { it.role == "assistant" }
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
         val worn = Rhythm.worn(turns.filter { it.role == "assistant" }.map { it.text }, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), 2)
-        return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + when (at) {
+        return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + Agreed.both(turns, hook, name) + when (at) {
             At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. " + (if (p.filters.pace == 2) "Der Spieler mag es ohne Umwege: Ist das Wollen auf beiden Seiten klar, darf es schnell gehen. " else "Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. ") + "Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), ehrlich, auch wenn es nicht gefällt; danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)] + THREAD + arc(deep(if (who == null) turns else sitting(turns)), p.filters.pace, (who?.id?.hashCode() ?: turns.firstOrNull()?.time.hashCode()) + (who?.nights?.size ?: 0) * 3, name)
             else -> "Es ist danach. Nicht wegschneiden: Wärme, Atem, wer zuerst etwas sagt. Kümmert euch umeinander, aber so, wie ihr seid. " + (who?.let { after(it, turns) } ?: "Ein Unsinn, der dabei herauskommt, ein Glas Wasser, eine Decke. ") + "Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. " + (if (turn % 3 == 1) "$name darf wie nebenbei den nächsten Abend vorschlagen, mit Tag und Tageszeit und in ganz eigenen Worten. " else "Kein neues Treffen vorschlagen; dieser Augenblick genügt. ")

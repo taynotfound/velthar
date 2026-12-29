@@ -63,4 +63,13 @@ class SafetyTest {
         for (t in listOf("Mango", "mango!", "*Ich zucke zusammen.* Mango.", "Warte, Mango, Juna")) assertTrue(t, g.called(t, m)); for (t in listOf("Magst du Mango?", "Mango, okay?", "Ich habe heute eine Mango gegessen und sie war süß.", "Unser Safeword ist Mango.", "Mango gemerkt", "Hallo")) assertEquals(t, false, g.called(t, m))
         assertEquals(false, g.called("Stopp, das kitzelt", emptyList())); assertTrue(g.called("Stopp, bitte.", emptyList(), close = true)); assertEquals(false, g.called("Bitte nicht aufhören. Stopp nicht.", emptyList(), close = true))
         val said = g.marked("Mango!"); assertEquals(3, Prompts.signal(said)); assertEquals(false, g.called(said, m)); assertEquals("🔴 STOPP", Prompts.plainStops(listOf(u(said)), "").single().text); assertEquals("🔴", Prompts.plainStops(listOf(u("🔴")), "").single().text) }
+    /** They may say it, too; and after a night there is a way into the morning. */
+    @Test fun theirStopCountsAndTheMorningComes() { val g = app.velthar.game.Agreed; val word = ChatMessage("user", "Unser Safeword ist Mango."); val hold = ChatMessage("user", "*Ich halte dich fest.*")
+        val n = g.hers(listOf(word, ChatMessage("assistant", "*Juna hält inne.* Mango."), ChatMessage("user", "Oh.")), "", "Juna"); assertTrue(n, "STOPPWORT" in n && "Juna" in n)
+        app.velthar.game.Embers.let { e -> val f = app.velthar.data.Filters(romance = 3); assertEquals(n, e.steered(e.staying(e.withTaste(n, f, app.velthar.data.Templates.companion("juna")!!.toCharacter().copy(affection = 80)), "whisper", null, "Juna"), "closer", "Juna")) }
+        assertEquals("", g.hers(listOf(word, ChatMessage("assistant", "Mango, gemerkt."), hold), "", "Juna")); assertEquals("", g.hers(listOf(word, ChatMessage("assistant", "Schön warm."), hold), "", "Juna"))
+        assertTrue(g.hers(listOf(ChatMessage("assistant", "Er hebt die Hand. »Rotwein.«"), hold), "Sage ich Rotwein, hören wir auf.", "Kaelen").isNotEmpty()); assertTrue("»Mango«" in g.both(listOf(word), "", "Juna")); assertEquals("", g.both(listOf(hold), "", "Juna"))
+        val j = app.velthar.game.Journey; val after = app.velthar.game.Embers.At.AFTER; val three = listOf("Ich bleibe still.", "Ich nehme ihre Hand.", "Ich blinzle.")
+        val c = j.choices(three, after, "Gute Nacht, Vex."); assertEquals(3, c.size); assertTrue("Morgen" in c.last()); assertEquals(three, j.choices(three, app.velthar.game.Embers.At.THERE, "Hm.")); assertEquals(three, j.choices(three, after, c.last())); assertEquals(emptyList<String>(), j.choices(emptyList(), after, "Gute Nacht"))
+        assertTrue("Nacht ist um" in j.pace(app.velthar.data.Story(title = "x"), after, c.last())) }
 }

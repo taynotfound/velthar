@@ -78,6 +78,11 @@ private fun WhatILike(vm: AppViewModel, open: Boolean) {
     Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(pace = x)) } })
     Text(tr("Länge der Szenen im Chat", "Length of scenes in a chat"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.LENGTH_NAMES.mapIndexed { i, n -> i to n }, f.length, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(length = x)) } })
     if (open) { Text(tr("Wortwahl", "Choice of words"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.WORD_NAMES.mapIndexed { i, n -> i to n }, f.words, { x -> vm.updateProfile { it.copy(filters = it.filters.copy(words = x)) } }) }
+    Text(tr("Über dich", "About you"), Modifier.padding(top = Gap.m), style = type.titleSmall)
+    Text(tr("Wie du bist und welche Wörter du dafür magst. Liebesszenen richten sich danach, sonst liest es keine Figur.", "How you are made and which words you like for it. Love scenes go by it; otherwise no companion reads it."), style = type.bodySmall, color = cs.onSurfaceVariant)
+    var about by remember { mutableStateOf(f.about) }; val bad = e.aboutMe(about) == null
+    OutlinedTextField(about, { x -> about = x.take(e.ABOUT_MOST); e.aboutMe(about)?.let { a -> vm.updateProfile { it.copy(filters = it.filters.copy(about = a)) } } }, Modifier.fillMaxWidth().padding(top = Gap.xs), minLines = 2, maxLines = 4, shape = MaterialTheme.shapes.large, isError = bad,
+        placeholder = { Text(tr("Zum Beispiel: groß, breite Schultern, Narbe an der Hüfte. Kitzlig am Hals.", "For example: tall, broad shoulders, a scar on my hip. Ticklish at the neck.")) }, supportingText = if (bad) ({ Text(tr("Das wird nicht gespeichert: Hier sind alle erwachsen.", "This isn't saved: everybody here is an adult.")) }) else null)
     Spacer(Modifier.height(Gap.m))
     Text(tr("Was du magst, was nie", "What you like, what never"), style = type.titleSmall)
     Text(tr("Einmal tippen: gern. Zweimal: nie. Jede Szene hält sich daran.", "Tap once: gladly. Twice: never. Every scene keeps to it."), style = type.bodySmall, color = cs.onSurfaceVariant)

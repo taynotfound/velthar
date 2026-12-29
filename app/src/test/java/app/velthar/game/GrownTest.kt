@@ -206,4 +206,13 @@ class GrownTest {
     @Test fun twoAtOnceAndInYourOwnWords() { val e = Embers; var k = e.toggled(null, "slow"); assertEquals("slow", k); k = e.toggled(k, "talk"); assertEquals(listOf("slow", "talk"), e.chosen(k)); assertEquals(listOf("talk", "closer"), e.chosen(e.toggled(k, "closer"))); assertEquals(listOf("after"), e.chosen(e.toggled(k, "after"))); assertEquals(listOf("tease"), e.chosen(e.toggled("after", "tease"))); assertNull(e.toggled("slow", "slow"))
         val (ok, own) = e.directed(k, "  Das Licht: geht aus + keiner macht es an "); assertTrue(ok); assertEquals("Das Licht: geht aus + keiner macht es an", e.ownCue(own)); assertEquals(listOf("slow", "talk"), e.chosen(own)); assertEquals("own:X", e.directed(null, "X").second); assertNull(e.directed("own:X", " ").second); assertEquals("X", e.ownCue(e.toggled("own:X", "slow"))); assertFalse(e.directed(k, "Sie ist eine Schülerin").first)
         val s = e.steered("N", own, "Runa"); assertTrue("Das Licht: geht aus" in s && "Und zugleich" in s && "Runa weiß nichts davon" in s && "{N}" !in s); assertEquals("", e.steered("", own, "Runa")); assertEquals("N", e.steered("N", null, "Runa")); assertEquals("N", e.steered("N", "own:Schülerin", "Runa")) }
+    @Test fun aLongSceneGoesSomewhereAndKnowsWhoYouAre() {
+        fun u(t: String) = ChatMessage("user", t)
+        fun a(t: String) = ChatMessage("assistant", t)
+        val c = Character(name = "Dagny", affection = 80); fun p(about: String = "", pace: Int = 0) = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL, about = about, pace = pace))
+        fun go(n: Int) = (1..n).flatMap { listOf(u("*Ich küsse dich.*"), a("*Dagny küsst dich zurück, Nummer $it.*")) } + u("*Ich küsse dich.*")
+        assertEquals(4, Embers.deep(go(4))); assertEquals(0, Embers.deep(go(4) + a("Der Regen hat aufgehört."))); assertTrue("welche Hand wo ist" in Embers.note(go(2), p(), c)); assertFalse("kippen" in Embers.note(go(2), p(), c)); assertTrue("kippen" in Embers.note(go(4), p(), c)); assertTrue("Höhepunkt" in Embers.note(go(7), p(), c)); assertFalse("Höhepunkt" in Embers.note(go(7), p(pace = 1), c))
+        assertTrue("»Narbe an der Hüfte«" in Embers.note(go(2), p(" Narbe an\nder Hüfte "), c)); assertFalse("Über den Spieler" in Embers.note(go(2), p(), c)); assertEquals("", Embers.note(listOf(u("Schönes Wetter.")), p("Narbe"), c))
+        for (no in listOf("ich bin 16", "noch ein Kind", "17 Jahre alt")) { assertNull(no, Embers.aboutMe(no)); assertFalse("Über den Spieler" in Embers.note(go(2), p(no), c)) }
+        assertEquals(Embers.ABOUT_MOST, Embers.aboutMe("a".repeat(400))!!.length) }
 }

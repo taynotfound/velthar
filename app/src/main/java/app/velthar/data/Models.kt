@@ -570,6 +570,7 @@ data class Filters(
     val words: Int = 0,              // explicit scenes: 0 = as the character talks, 1 tender, 2 plain, 3 dirty
     val length: Int = 0,             // love scenes: 0 = as usual, 1 short, 2 told at length
     val pace: Int = 0,               // love scenes: 0 = as it comes, 1 slow, 2 straight to the point
+    val about: String = "",          // love scenes: how the player is made and what they call it, in their own words
 ) { companion object { const val SENSUAL = 3; const val EXPLICIT = 4 } }
 
 @Serializable

@@ -29,4 +29,7 @@ class FilmTest {
         val l = Film.talk(part, { if (it.role == "user") tay else hedda }) { "Hedda" }
         assertEquals(listOf("Nicke.", "Komm mit.", "Hedda lacht leise.", "Wohin denn?", "Hedda zeigt auf den See.", "Dahin?"), l.map { it.first.text }); assertEquals(listOf("Tay", "Tay", "Hedda", "Hedda", "Hedda", "Hedda"), l.map { it.second })
         val f = Film.of(l.map { it.first }, listOf("Hedda", "Tay"), does = { x -> l.first { it.first === x }.second }); assertEquals("Tay", f[1].seen); assertTrue(f.drop(1).dropLast(1).all { it.seen != null }) }
+
+    @Test fun wordsEndLikeASentence() { assertEquals("Then we swim.", RadioPlay.whole("Then we swim,")); assertEquals("“Then we swim.”", RadioPlay.whole("“Then we swim,”")); assertEquals("Na gut, dann eben", RadioPlay.whole("Na gut, dann eben"))
+        app.velthar.data.Lang.en = true; try { for (k in Skills.trees.values.flatten().map { it.name } + listOf("Geschick", "Kraft", "Heimlichkeit", "Wahrnehmung", "Mut", "Wissen")) assertNotEquals("no English for $k", k, app.velthar.data.label(k)) } finally { app.velthar.data.Lang.en = false } }
 }

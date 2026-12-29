@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.tr
 import app.velthar.data.canDm
 import android.app.Application
 import androidx.compose.ui.test.performScrollToKey
@@ -107,8 +108,8 @@ open class ScreenshotTest {
     /** Somebody made with a cat: the cat has moved in, and its first chat. */
     @Test fun petMovedIn() = appShot("11p_pet_moved_in", { ownWithCat(it) }, tabIndex = 2)
     @Test fun petChat() = screen("11q_pet_chat", { vm -> ChatScreen(vm, vm.petOf(vm.profile.characters.first { it.name == "Mara Voss" })!!.id, {}) {} }) { vm -> ownWithCat(vm) }
-    private fun ownWithCat(vm: AppViewModel) { vm.saveCharacter(app.velthar.data.Character(name = "Mara Voss", tagline = "Leuchtturmwärterin, die mit Geistern Karten spielt", emoji = "🕯️",
-        categories = mapOf("Backstory" to "Lebt seit zehn Jahren mit einem Kater namens Mimir im Leuchtturm."))); vm.adoptTemplate(app.velthar.data.Templates.companion("brann")!!) }
+    private fun ownWithCat(vm: AppViewModel) { vm.saveCharacter(app.velthar.data.Character(name = "Mara Voss", tagline = tr("Leuchtturmwärterin, die mit Geistern Karten spielt", "Lighthouse keeper who plays cards with ghosts"), emoji = "🕯️",
+        categories = mapOf("Backstory" to tr("Lebt seit zehn Jahren mit einem Kater namens Mimir im Leuchtturm.", "Has lived in the lighthouse for ten years with a cat named Mimir.")))); vm.adoptTemplate(app.velthar.data.Templates.companion("brann")!!) }
     @Test fun companions() = appShot("11_companions", { it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0]); it.adoptTemplate(app.velthar.data.Templates.COMPANIONS[4]) }, tabIndex = 2)
     @Test fun stories() = appShot("12_stories", tabIndex = 3)
     /** Every scenario's cover at once, and the sheet before it starts. */
@@ -200,7 +201,7 @@ open class ScreenshotTest {
     private fun duo(vm: AppViewModel) { val ids = settle(vm, "velthar"); village(vm); vm.travelWith(ids[1]); vm.remarked(app.velthar.game.VillageTown.of(hamlet), null, "Kesselsuppe, die seit vierzig Jahren nie leer wird. Ich frag lieber nicht.") }
     @Test fun travellingTogether() = lit(0f) { screen("69_together_map", { vm -> VisitScreen(vm, hamlet.id, {}, {}) }) { vm -> duo(vm) } }
     @Test fun travellingTogetherStreet() = street("91_together_street", 0.45f, { duo(it) }) { vm -> VisitScreen(vm, hamlet.id, {}, {}) }
-    private fun stroll(vm: AppViewModel) { val ids = settle(vm, "velthar"); vm.travelWith(ids[1]); vm.remarked("home:velthar", null, "Der Brunnen tropft wieder. Ich hab nichts angefasst."); vm.remarked("home:velthar", "me", "Hier könnte mal jemand lüften.") }
+    private fun stroll(vm: AppViewModel) { val ids = settle(vm, "velthar"); vm.travelWith(ids[1]); vm.remarked("home:velthar", null, tr("Der Brunnen tropft wieder. Ich hab nichts angefasst.", "The well is dripping again. I didn't touch a thing.")); vm.remarked("home:velthar", "me", tr("Hier könnte mal jemand lüften.", "Somebody could open a window in here.")) }
     @Test fun strollStreet() = street("98_stroll_street", 0.45f, { stroll(it) }) { vm -> HomeScreen(vm, {}) {} }
     @Test fun strollHouse() = street("99_stroll_house", 0f, { stroll(it) }) { vm -> InsideScreen(vm, "velthar", "me", {}, {}, {}) }
     /** Walk up to someone in town and talk right there; the page opens only when you ask for it. */
@@ -208,7 +209,7 @@ open class ScreenshotTest {
     private fun said(vm: AppViewModel, c: app.velthar.data.Character, q: String, a: String, ideas: List<String>) = vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", q), app.velthar.data.ChatMessage("assistant", a, speaker = c.name)), ideas = ideas))) }
     private fun talkingTo(shot: () -> Unit) { try { shot() } finally { talkAtOnce = null } }
     @Test fun talkInTheRoom() = talkingTo { street("99d_talk_room", 0f, { vm -> val c = inTheLibrary(vm); talkAtOnce = c.id
-        said(vm, c, "Was liest du da?", "*klappt das Buch zu, aber nicht schnell genug, und verschränkt die Arme* Ein Kochbuch. Von 1740. Darin steht, wie man einen Schwan so brät, dass er danach noch lebendig aussieht. Frag nicht, warum ich das wissen will.", listOf("Warum willst du das wissen?", "*Ich setze mich dazu.*")) }) { vm -> InsideScreen(vm, "velthar", "house:$talkAtOnce", {}, {}) {} } }
+        said(vm, c, tr("Was liest du da?", "What are you reading?"), tr("*klappt das Buch zu, aber nicht schnell genug, und verschränkt die Arme* Ein Kochbuch. Von 1740. Darin steht, wie man einen Schwan so brät, dass er danach noch lebendig aussieht. Frag nicht, warum ich das wissen will.", "*closes the book, but not fast enough, and folds her arms* A cookbook. From 1740. It says how to roast a swan so that it still looks alive afterwards. Don't ask why I want to know."), listOf(tr("Warum willst du das wissen?", "Why do you want to know?"), tr("*Ich setze mich dazu.*", "*I sit down with you.*"))) }) { vm -> InsideScreen(vm, "velthar", "house:$talkAtOnce", {}, {}) {} } }
     @Test fun talkInTheStreet() = talkingTo { street("99i_talk_street", 0f, { vm -> stroll(vm); val c = vm.partner!!; talkAtOnce = c.id
         said(vm, c, "Schöner Tag heute.", "*zeigt auf den Brunnen und grinst* Der tropft seit Dienstag. Ich hab nichts angefasst. Fast nichts.", listOf("Was hast du angefasst?", "*Ich lache.*")) }) { vm -> HomeScreen(vm, {}) {} } }
     @Test fun handsFreeInTheChat() { earStandIn = {}; try { screen("99j_hands_free", { vm -> androidx.compose.foundation.layout.Box { ChatScreen(vm, vm.profile.characters.first().id, {}, {}); val h = androidx.compose.runtime.remember { HandsFree().also { it.listen() } }; HandsFreeBar(vm, h, "Ysolde", false, null, {}) { true } } }) { atTheHarbour(it) } } finally { earStandIn = null } }
@@ -216,7 +217,7 @@ open class ScreenshotTest {
         try { street(shot, 0.2f, { vm -> val c = setup(vm); vm.updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == c.id) it.copy(scene = at, sceneAt = System.currentTimeMillis()) else it }) }; who = vm.character(c.id) }) { vm -> CallScreen(vm, who!!) {} } } finally { callAtOnce = false } }
     @Test fun aCall() = call("99k_call", "in der Bibliothek") { vm -> inTheLibrary(vm).also { c -> vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
         app.velthar.data.ChatMessage("user", "Störe ich?", time = Long.MAX_VALUE - 9), app.velthar.data.ChatMessage("assistant", "*lacht und hält ein Buch in die Kamera* Du? Immer. Aber schau mal, Seite 212 hat jemand abgeleckt.", speaker = c.name, time = Long.MAX_VALUE - 8))))) } } }
-    @Test fun aCallPickedUp() = call("99l_call_hello", "in der Taverne") { vm -> stroll(vm); vm.partner!! }
+    @Test fun aCallPickedUp() = call("99l_call_hello", tr("in der Taverne", "in the tavern")) { vm -> stroll(vm); vm.partner!! }
     @Test fun aCallRings() = screen("99m_call_ringing", { vm -> CallScreen(vm, vm.profile.characters.first()) {} }) { inTheLibrary(it) }
     private fun alarm(vm: AppViewModel): app.velthar.data.Character { val c = inTheLibrary(vm); vm.updateSettings { it.copy(alarms = listOf(app.velthar.data.WakeAlarm(id = "a", characterId = c.id, hour = 7, minute = 0, lines = listOf("*zieht den Vorhang auf* Aufstehen.")))) }
         vm.handleIntent(android.content.Intent().putExtra(app.velthar.notify.Alarms.EXTRA_ALARM, "a").putExtra(app.velthar.notify.Notify.EXTRA_CHAT, c.id)); return c }
@@ -496,7 +497,7 @@ open class ScreenshotTest {
         val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0])
         val then = System.currentTimeMillis() - 4 * 3_600_000L
         vm.updateProfile { p -> p.copy(chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
-            app.velthar.data.ChatMessage("user", "*Ich setze mich zu dir.* Was schreibst du da?", time = then - 60_000),
+            app.velthar.data.ChatMessage("user", tr("*Ich setze mich zu dir.* Was schreibst du da?", "*I sit down next to you.* What are you writing?"), time = then - 60_000),
             app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu* Eine Formel, die nicht zurückbeißt. Meistens.", null, c.name, time = then),
         ), greetedAt = System.currentTimeMillis()))) }   // greeting already done: shows the strip, not the typing bubble
         compose.mainClock.autoAdvance = false
@@ -633,21 +634,22 @@ open class ScreenshotTest {
     }
 
     /** The chat after this round of work: heart feedback, reroll, quick replies, typing, a celebration – light and dark. */
-    private fun aliveChat(name: String, mode: String) {
+    private fun aliveChat(name: String, mode: String, plain: Boolean = false) {
         val vm = vm()
         vm.updateProfile { it.copy(onboarded = true, name = "Tay") }
         val c = vm.adoptTemplate(app.velthar.data.Templates.COMPANIONS[0])
         vm.updateProfile { p -> p.copy(
-            characters = p.characters.map { if (it.id == c.id) it.copy(portrait = fakeImage(vm, 260f), affection = 12) else it },
+            characters = p.characters.map { if (it.id == c.id) (if (plain) it else it.copy(portrait = fakeImage(vm, 260f))).copy(affection = 12) else it },
             chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(
-                app.velthar.data.ChatMessage("user", "*Ich setze mich zu dir.* Was schreibst du da?"),
-                app.velthar.data.ChatMessage("assistant", "*klappt das Notizbuch zu, bevor du hineinsehen kannst* Eine Formel, die nicht zurückbeißt. Meistens. Und du – setzt du dich immer ungefragt zu Fremden?",
-                    "Neugierig. Zu neugierig, vielleicht.", c.name, affection = 2),
-                app.velthar.data.ChatMessage("user", "Nur zu den interessanten."),
-                app.velthar.data.ChatMessage("assistant", "*Die Mundwinkel zucken.* Schmeichler. Sag mir deinen Namen – richtig ausgesprochen.", "Er gefällt mir.", c.name, affection = 1),
-            ), ideas = listOf("Tay. Mit langem a.", "*Ich flüstere ihn ihr ins Ohr*", "Erst deiner, Runenmeisterin"))),
+                app.velthar.data.ChatMessage("user", tr("*Ich setze mich zu dir.* Was schreibst du da?", "*I sit down next to you.* What are you writing?")),
+                app.velthar.data.ChatMessage("assistant", tr("*klappt das Notizbuch zu, bevor du hineinsehen kannst* Eine Formel, die nicht zurückbeißt. Meistens. Und du – setzt du dich immer ungefragt zu Fremden?", "*snaps the notebook shut before you can look* A formula that doesn't bite back. Mostly. And you – do you always sit down with strangers unasked?"),
+                    tr("Neugierig. Zu neugierig, vielleicht.", "Curious. Too curious, perhaps."), c.name, affection = 2),
+                app.velthar.data.ChatMessage("user", tr("Nur zu den interessanten.", "Only with the interesting ones.")),
+                app.velthar.data.ChatMessage("assistant", tr("*Die Mundwinkel zucken.* Schmeichler. Sag mir deinen Namen – richtig ausgesprochen.", "*The corners of her mouth twitch.* Flattery. Tell me your name – pronounced properly."), tr("Er gefällt mir.", "I like this one."), c.name, affection = 1),
+            ), ideas = listOf(tr("Tay. Mit langem a.", "Tay. With a long a."), tr("*Ich flüstere ihn ihr ins Ohr*", "*I whisper it in her ear*"), tr("Erst deiner, Runenmeisterin", "Yours first, rune mistress")))),
         ) }
-        vm.toast = AppViewModel.Toast("🌱", "Ysolde und du: Vertraut", big = true)
+        vm.toast = null
+        if (!plain) vm.toast = AppViewModel.Toast("🌱", tr("Ysolde und du: Vertraut", "Ysolde and you: Familiar"), big = true)
         compose.mainClock.autoAdvance = false
         compose.setContent { VelTheme(vm.data.settings.copy(dynamicColor = false, themeMode = mode)) { AppSurface {
             androidx.compose.foundation.layout.Box { ChatScreen(vm, c.id, {}, {}); CelebrationToast(vm) }
@@ -655,6 +657,8 @@ open class ScreenshotTest {
         compose.mainClock.advanceTimeBy(1_200)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
+    /** The chat for the README: Ysolde as players see her, nothing in front of it. */
+    @Test fun chatPlain() = aliveChat("27p_chat", "dark", plain = true)
     @Test fun chatAliveDark() = aliveChat("27_chat_alive_dark", "dark")
     @Test fun chatAliveLight() = aliveChat("28_chat_alive_light", "light")
 
@@ -1020,11 +1024,11 @@ open class ScreenshotTest {
     @Test fun tellingBegins() = screen("43a_tell_new", { vm -> TellScreen(vm, emptyList(), {}) {} }) { vm -> settle(vm, "velthar") }
     @Test fun tellingGoesOn() = screen("43b_tell", { vm -> TellScreen(vm, emptyList(), {}) {} }) { vm -> telling(vm) }
     private fun table(vm: AppViewModel, target: String = "zoll"): List<app.velthar.data.Character> { settle(vm, "velthar"); val crew = app.velthar.game.AskAll.folk(vm.profile).filter { it.kind != app.velthar.data.Kind.PET }.take(3); val l = { i: Int, x: String -> app.velthar.data.TalkLine(crew[i % crew.size].id, x) }
-        vm.updateProfile { p -> p.copy(coup = app.velthar.data.Coup(target, crew.map { it.id }, app.velthar.game.Coups.cast(crew), listOf(app.velthar.data.TalkLine(app.velthar.game.Coups.ME, "*Ich rolle den Grundriss aus.* Also. Wie machen wir es?"),
-            l(0, "Der Festsaal ist das Problem. Vierzig Leute, und ich kenne mindestens drei davon. Einer schuldet mir noch eine Laterne."), l(1, "Dann gehst du als die, die du bist, und wir als die, die keiner ansieht. *legt eine Wurst auf den Plan* Für den Hund.")), listOf("Brann bringt dem Hund Wurst mit", "Zwei Pfiffe heißt: raus durchs Dach"))) }; return crew }
+        vm.updateProfile { p -> p.copy(coup = app.velthar.data.Coup(target, crew.map { it.id }, app.velthar.game.Coups.cast(crew), listOf(app.velthar.data.TalkLine(app.velthar.game.Coups.ME, tr("*Ich rolle den Grundriss aus.* Also. Wie machen wir es?", "*I roll out the floor plan.* So. How do we do it?")),
+            l(0, tr("Der Festsaal ist das Problem. Vierzig Leute, und ich kenne mindestens drei davon. Einer schuldet mir noch eine Laterne.", "The ballroom is the problem. Forty people, and I know at least three of them. One still owes me a lantern.")), l(1, tr("Dann gehst du als die, die du bist, und wir als die, die keiner ansieht. *legt eine Wurst auf den Plan* Für den Hund.", "Then you go as who you are, and we go as the ones nobody looks at. *puts a sausage on the plan* For the dog."))), listOf(tr("Brann bringt dem Hund Wurst mit", "Brann brings a sausage for the dog"), tr("Zwei Pfiffe heißt: raus durchs Dach", "Two whistles: out through the roof")))) }; return crew }
     private fun onTheJob(vm: AppViewModel) { val crew = table(vm); val s = app.velthar.game.Coups.story(vm.profile.coup!!, crew, "Tay", emptyList()); fun r(d: Int) = app.velthar.data.Roll("Wahrnehmung", d, 3, 12)
         vm.updateProfile { p -> p.copy(coup = null, stories = p.stories + s.copy(id = "sc", state = s.state.copy(location = s.coup.let { app.velthar.game.CoupTargets.of("zoll")!!.stages[2].place }, act = 2), messages = listOf(app.velthar.data.ChatMessage("user", "(Starte.)"), app.velthar.data.ChatMessage("assistant", "Der Kai riecht nach Teer."), app.velthar.data.ChatMessage("user", "Ich locke den Hund.", roll = r(8), time = 1000L), app.velthar.data.ChatMessage("assistant", "Der Hund nimmt die Wurst."), app.velthar.data.ChatMessage("user", "Ich gratuliere laut.", roll = r(7), time = 2000L),
-            app.velthar.data.ChatMessage("assistant", "Die Kapelle spielt einen Tusch, und vierzig Köpfe drehen sich zu euch um. Dann klatscht jemand. Ihr verbeugt euch und seid schon auf der Treppe.\n\nOben drei Schlösser. Das mittlere tickt.", time = 3000L)), options = listOf("[Geschick mittel] Ich halte das Licht, während wir das tickende Schloss zuerst nehmen.", "[Wissen leicht] Ich suche nach dem Schloss ohne Kratzer."))) } }
+            app.velthar.data.ChatMessage("assistant", tr("Die Kapelle spielt einen Tusch, und vierzig Köpfe drehen sich zu euch um. Dann klatscht jemand. Ihr verbeugt euch und seid schon auf der Treppe.\n\nOben drei Schlösser. Das mittlere tickt.", "The band strikes up a fanfare, and forty heads turn towards you. Then somebody claps. You take a bow and are already on the stairs.\n\nUp there, three locks. The one in the middle is ticking."), time = 3000L)), options = listOf(tr("[Geschick mittel] Ich halte das Licht, während wir das tickende Schloss zuerst nehmen.", "[Geschick mittel] I hold the light while we take the ticking lock first."), tr("[Wissen leicht] Ich suche nach dem Schloss ohne Kratzer.", "[Wissen leicht] I look for the lock without a scratch.")))) } }
     @Test fun coupJobs() = screen("44a_coups", { vm -> CoupScreen(vm, emptyList(), {}) {} }) { vm -> settle(vm, "velthar") }
     @Test fun coupTable() = screen("44b_coup_table", { vm -> CoupScreen(vm, emptyList(), {}) {} }) { vm -> table(vm) }
     @Test fun coupPlay() = screen("44c_coup_play", { vm -> PlayScreen(vm, "sc") {} }) { vm -> onTheJob(vm) }
@@ -1064,7 +1068,7 @@ open class ScreenshotTest {
         compose.onNodeWithText("Traum gehen", substring = true).assertExists(); Unit } finally { app.velthar.game.Dreams.hourAtOnce = null }
     @Test fun aQuietWord() = screen("21p_aside", { vm -> androidx.compose.foundation.layout.Column { androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(24.dp)); AsideTalk(vm, vm.story("s4")!!, "") } }) { vm -> whispered(vm) }
     /** A page as a film: the title, a face, two of them, the end. */
-    private fun film(name: String, shot: Int) = try { filmAt = shot; street(name, 0.5f, setup = { vm -> whispered(vm); val s = vm.story("s4")!!; vm.deleteStory("s4"); vm.createStory(s.copy(messages = listOf(app.velthar.data.ChatMessage("assistant", "Nebel liegt auf der Brücke, und die Gänse schweigen. Hedda verschränkt die Arme. „Zoll ist Zoll“, sagt Hedda. „Zwei Kupfer, oder du schwimmst.“ „Dann schwimmen wir eben“, sagt Ysolde und lacht. Niemand rührt sich.", opens = app.velthar.data.ActOpening(2, "Der Preis der Brücke"), place = app.velthar.data.Where("Brücke von Rabenfurt", "Abend", "Nebel"))))) }) { vm ->
+    private fun film(name: String, shot: Int) = try { filmAt = shot; street(name, 0.5f, setup = { vm -> whispered(vm); val s = vm.story("s4")!!; vm.deleteStory("s4"); vm.createStory(s.copy(messages = listOf(app.velthar.data.ChatMessage("assistant", tr("Nebel liegt auf der Brücke, und die Gänse schweigen. Hedda verschränkt die Arme. „Zoll ist Zoll“, sagt Hedda. „Zwei Kupfer, oder du schwimmst.“ „Dann schwimmen wir eben“, sagt Ysolde und lacht. Niemand rührt sich.", "Mist lies on the bridge, and the geese are silent. Hedda folds her arms. “A toll is a toll,” says Hedda. “Two coppers, or you swim.” “Then we swim,” says Ysolde and laughs. Nobody moves."), opens = app.velthar.data.ActOpening(2, tr("Der Preis der Brücke", "The price of the bridge")), place = app.velthar.data.Where("Brücke von Rabenfurt", "Abend", "Nebel"))))) }) { vm ->
         val s = vm.story("s4")!!; val m = s.messages.last(); Cutscene(vm, s, m, filmable(s, m)!!) {} } } finally { filmAt = null }
     @Test fun filmTitle() = film("99f_film0", 0)
     @Test fun filmFace() = film("99f_film3", 3)
@@ -1113,8 +1117,8 @@ open class ScreenshotTest {
         go(); compose.onNodeWithText("Überspringen").performClick(); go(); compose.onNodeWithText("Überspringen").assertDoesNotExist() } finally { app.velthar.ui.street.streetStandIn = null } }
     /** Inside the adventure, in third person. */
     private fun aboard(vm: AppViewModel) { met(vm); val old = vm.story("s2")!!; val two = listOf("ysolde", "harrik").map { t -> vm.profile.characters.firstOrNull { it.fromTemplate == t } ?: app.velthar.data.Templates.companion(t)!!.toCharacter().also(vm::saveCharacter) }
-        vm.createStory(old.copy(id = "s8", title = "Wache auf der Morgenröte", worldId = "sternfahrt", ending = null, ended = false, companionIds = two.map { it.id }, lastPlayed = System.currentTimeMillis(), options = listOf("Ich frage Tante nach dem Kurs des fremden Schiffs.", "Ich wecke die Wache im Wohnring.", "Ich frage Ysolde nach der Schleife am R."), state = app.velthar.data.GameState("Brücke der Morgenröte", "Tag 1, 03:07", "sternenklar", npcs = mapOf("Ilse" to "Zählerin, sehr höflich")),
-            messages = listOf(app.velthar.data.ChatMessage("assistant", "Draußen, dicht vor dem großen Fenster, hängt ein zweites Schiff. Es trägt euren Namen.\n\n»Da draußen ist nichts«, sagt Tante höflich.\n\nYsolde legt den Kopf schief. »Jemand hat die Lettern abgeschrieben, ohne die Schleife am R zu kennen«, sagt Ysolde.\n\nMeister Harrik klopft die Pfeife aus. »Als ich jung war, hat man Schiffe gegrüßt«, brummt Harrik. Ilse schreibt schweigend eine Zahl auf.")))) }
+        vm.createStory(old.copy(id = "s8", title = tr("Wache auf der Morgenröte", "Watch on the Dawn"), worldId = "sternfahrt", ending = null, ended = false, companionIds = two.map { it.id }, lastPlayed = System.currentTimeMillis(), options = listOf(tr("Ich frage Tante nach dem Kurs des fremden Schiffs.", "I ask Auntie for the other ship's course."), tr("Ich wecke die Wache im Wohnring.", "I wake the watch in the living ring."), tr("Ich frage Ysolde nach der Schleife am R.", "I ask Ysolde about the loop on the R.")), state = app.velthar.data.GameState(tr("Brücke der Morgenröte", "Bridge of the Dawn"), tr("Tag 1, 03:07", "Day 1, 03:07"), tr("sternenklar", "starry"), npcs = mapOf("Ilse" to "Zählerin, sehr höflich")),
+            messages = listOf(app.velthar.data.ChatMessage("assistant", tr("Draußen, dicht vor dem großen Fenster, hängt ein zweites Schiff. Es trägt euren Namen.\n\n»Da draußen ist nichts«, sagt Tante höflich.\n\nYsolde legt den Kopf schief. »Jemand hat die Lettern abgeschrieben, ohne die Schleife am R zu kennen«, sagt Ysolde.\n\nMeister Harrik klopft die Pfeife aus. »Als ich jung war, hat man Schiffe gegrüßt«, brummt Harrik. Ilse schreibt schweigend eine Zahl auf.", "Outside, close to the big window, hangs a second ship. It bears your name.\n\n“There is nothing out there,” says Auntie politely.\n\nYsolde tilts her head. “Somebody copied the letters without knowing the loop on the R,” says Ysolde.\n\nMaster Harrik knocks out his pipe. “When I was young, one greeted ships,” growls Harrik. Ilse writes down a number in silence."))))) }
     @Test fun insideTheAdventure() { withinAtOnce = true; try { street("98_story_inside", 1f, { aboard(it) }) { vm -> PlayScreen(vm, "s8") {} } } finally { withinAtOnce = false } }
     /** Animals of the register stand there as animals. */
     private fun amongWolves(vm: AppViewModel) { aboard(vm); val s = vm.story("s8")!!; vm.deleteStory("s8"); vm.createStory(s.copy(id = "s9", title = "Der Winterpass", worldId = "velthar", companionIds = s.companionIds.take(1), options = listOf("Ich lege das Brot langsam auf den Boden.", "Ich frage Ilse, wem der Wolf gehört.", "Ich gehe rückwärts, ohne zu rennen."), state = app.velthar.data.GameState("Wald am Winterpass", "Tag 2, Mittag", "klar", npcs = mapOf("Grauzahn" to "großer grauer Wolf mit einem Auge · Hunger · hinkt", "Ilse" to "Hirtin, barfuß · sucht ihre Ziege", "Mecker" to "störrische Ziege · will nach Hause · Glocke")),

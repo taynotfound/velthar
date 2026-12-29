@@ -36,7 +36,7 @@ object Film {
     fun of(lines: List<RadioPlay.Line>, there: List<String>, title: Float = 3.6f, does: (RadioPlay.Line) -> String? = { null }): List<Shot> {
         val out = mutableListOf(Shot(Cut.RISE, "", null, null, title, 1)); val sides = HashMap<String, Int>(); var last: String? = null; var wide = 0
         fun named(t: String) = there.map { n -> n to words(n).mapNotNull { w -> Regex("(?<!\\p{L})" + Regex.escape(w) + "s?(?!\\p{L})", RegexOption.IGNORE_CASE).find(t)?.range?.first }.let { it.minOrNull() ?: -1 } }.filter { it.second >= 0 }.minByOrNull { it.second }?.first
-        for (l in lines) pieces(l.text).forEachIndexed { i, p ->
+        for (l in lines) pieces(if (l.role != null) RadioPlay.whole(l.text) else l.text).forEachIndexed { i, p ->
             val who = l.role?.name?.let { n -> there.firstOrNull { it.equals(n, true) } ?: n }; val before = out.last()
             if (who != null && who in there) {
                 val side = sides.getOrPut(who) { if (sides.size % 2 == 0) 1 else -1 }

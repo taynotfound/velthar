@@ -14,11 +14,15 @@ Velthar is an Android app (Kotlin, Jetpack Compose, Material 3 Expressive). Its 
 
 The UI is built around the picture of a town at dusk. Lantern amber marks everything you can do, moss green means life on the map, and crimson is reserved for you and the hearts. Portraits are windows into the world, and stories look like book pages. Light and dark mode both work.
 
-| Home | Map | Companions | Chat |
+| Your town | Walk through it | Drop by | Feasts |
 |---|---|---|---|
-| <img src="docs/screenshots/en/home.png" width="200" alt="Home screen with companions out in town and the town map"> | <img src="docs/screenshots/en/map.png" width="200" alt="Map of Velthar showing where each companion is"> | <img src="docs/screenshots/en/companions.png" width="200" alt="Companion list with portrait and current whereabouts"> | <img src="docs/screenshots/en/chat.png" width="200" alt="Chat with Ysolde in front of her portrait"> |
-| **Character card** | **Stories** | **Story** | |
-| <img src="docs/screenshots/en/card.png" width="200" alt="Character card with portrait and relationship"> | <img src="docs/screenshots/en/stories.png" width="200" alt="Stories shown as book covers"> | <img src="docs/screenshots/en/story.png" width="200" alt="Story as a book page with three suggested actions"> | |
+| <img src="docs/screenshots/en/home.webp" width="200" alt="The home town from above: every companion has a house"> | <img src="docs/screenshots/en/street.webp" width="200" alt="The same town in 3D, walking beside Brann"> | <img src="docs/screenshots/en/room.webp" width="200" alt="Talking to Ysolde in her house in front of the fire"> | <img src="docs/screenshots/en/feast.webp" width="200" alt="A village at night with garlands, snow and fireworks"> |
+| **Chat** | **Video call** | **Companions & pets** | **Werewolf by the fire** |
+| <img src="docs/screenshots/en/chat.webp" width="200" alt="Chat with Ysolde"> | <img src="docs/screenshots/en/call.webp" width="200" alt="Brann picks up in the tavern"> | <img src="docs/screenshots/en/companions.webp" width="200" alt="List of companions, each followed by their pet"> | <img src="docs/screenshots/en/werewolf.webp" width="200" alt="The village argues about who the wolf is"> |
+| **Text adventures** | **Cutscenes** | **Step into the page** | **The big job** |
+| <img src="docs/screenshots/en/stories.webp" width="200" alt="Stories shown as book covers"> | <img src="docs/screenshots/en/film.webp" width="200" alt="A close-up of Ysolde with a subtitle"> | <img src="docs/screenshots/en/inside.webp" width="200" alt="The scene of the adventure in 3D, on the bridge of a starship"> | <img src="docs/screenshots/en/coup.webp" width="200" alt="A burglary under way: the page, dice odds and who helps"> |
+| **The case: suspects** | **The case: pinboard** | **Life book** | **Taverns** |
+| <img src="docs/screenshots/en/case-people.webp" width="200" alt="Five suspects of a crime evening"> | <img src="docs/screenshots/en/case-board.webp" width="200" alt="Red threads between clues and faces"> | <img src="docs/screenshots/en/lifebook.webp" width="200" alt="A month in the life book, with invented numbers"> | <img src="docs/screenshots/en/tavern.webp" width="200" alt="Inside a village tavern in 3D"> |
 
 ---
 

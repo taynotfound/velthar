@@ -56,7 +56,7 @@ internal fun spokenTo(who: String, words: String) = tr("Ich sage zu $who: ", "I 
 
 /** The last thing everyone says on a page, for the bubble over their head: name (as the page knows it) to words. */
 internal fun saidOn(page: String, roles: List<app.velthar.ai.RadioPlay.Role>): Map<String, String> =
-    app.velthar.ai.RadioPlay.cast(page, roles).mapNotNull { l -> l.role?.let { it.name to l.text.trim().trim('»', '«', '"', '„', '“', '”') } }.toMap()
+    app.velthar.ai.RadioPlay.cast(page, roles).mapNotNull { l -> l.role?.let { it.name to app.velthar.ai.RadioPlay.whole(l.text.trim().trim('»', '«', '"', '„', '“', '”')) } }.toMap()
 
 /**
  * The adventure from within: you stand where the page plays, with everyone who is there. The page lies at the top, the moves

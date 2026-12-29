@@ -19,7 +19,7 @@ fun quoted(t: String): String = tr("„$t“", "“$t”")
 fun label(key: String): String = if (Lang.en) KEY_EN[key] ?: key else key
 
 private val KEY_EN = mapOf(
-    "Zauberei" to "Magic", "Tiergespür" to "Animal sense",
+    "Zauberei" to "Magic", "Tiergespür" to "Animal sense", "Geschick" to "Agility", "Kraft" to "Strength", "Heimlichkeit" to "Stealth", "Wahrnehmung" to "Perception", "Mut" to "Courage", "Wissen" to "Knowledge",
     // character categories
     "Kernkonzept" to "Core concept", "Wunde & innerer Wunsch" to "Wound & inner need", "Geheimnis" to "Secret",
     "Marotten & Gesten" to "Quirks & gestures", "Laster & kleine Sünden" to "Vices & little sins", "Liebesstil & Bindung" to "Love style & attachment",

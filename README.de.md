@@ -14,11 +14,15 @@ Velthar ist eine Android-App (Kotlin, Jetpack Compose, Material 3 Expressive). I
 
 Die Oberfläche folgt dem Bild einer Stadt in der Abenddämmerung: Laternenlicht (Bernstein) für alles, was du tun kannst, Moosgrün für Leben auf der Karte, Karmesin nur für dich und die Herzen. Porträts sind Fenster in die Welt. Storys sehen aus wie Buchseiten. Hell- und Dunkelmodus funktionieren beide.
 
-| Start | Karte | Begleiter | Chat |
+| Deine Stadt | Hindurchlaufen | Vorbeischauen | Feste |
 |---|---|---|---|
-| <img src="docs/screenshots/start.png" width="200" alt="Startseite mit Begleitern in der Stadt und Stadtkarte"> | <img src="docs/screenshots/karte.png" width="200" alt="Karte von Velthar mit den Orten der Begleiter"> | <img src="docs/screenshots/begleiter.png" width="200" alt="Liste der Begleiter mit Porträt und aktuellem Ort"> | <img src="docs/screenshots/chat.png" width="200" alt="Chat mit Ysolde vor ihrem Porträt"> |
-| **Charakterkarte** | **Storys** | **Story** | |
-| <img src="docs/screenshots/charakterkarte.png" width="200" alt="Charakterkarte mit Porträt, Beziehung und Freundschaften"> | <img src="docs/screenshots/storys.png" width="200" alt="Storys als Buchumschläge"> | <img src="docs/screenshots/story-chat.png" width="200" alt="Story als Buchseite mit drei Antwortvorschlägen"> | |
+| <img src="docs/screenshots/de/home.webp" width="200" alt="Die eigene Stadt von oben: Jeder Begleiter hat ein Haus"> | <img src="docs/screenshots/de/street.webp" width="200" alt="Dieselbe Stadt in 3D, neben Brann unterwegs"> | <img src="docs/screenshots/de/room.webp" width="200" alt="Gespräch mit Ysolde in ihrem Haus am Kamin"> | <img src="docs/screenshots/de/feast.webp" width="200" alt="Ein Dorf bei Nacht mit Lichterketten, Schnee und Feuerwerk"> |
+| **Chat** | **Videoanruf** | **Begleiter & Haustiere** | **Werwolf am Feuer** |
+| <img src="docs/screenshots/de/chat.webp" width="200" alt="Chat mit Ysolde"> | <img src="docs/screenshots/de/call.webp" width="200" alt="Brann geht in der Taverne ran"> | <img src="docs/screenshots/de/companions.webp" width="200" alt="Liste der Begleiter, dahinter jeweils ihr Haustier"> | <img src="docs/screenshots/de/werewolf.webp" width="200" alt="Das Dorf streitet, wer der Wolf ist"> |
+| **Textabenteuer** | **Filmszenen** | **In die Szene steigen** | **Der große Coup** |
+| <img src="docs/screenshots/de/stories.webp" width="200" alt="Storys als Buchumschläge"> | <img src="docs/screenshots/de/film.webp" width="200" alt="Nahaufnahme von Ysolde mit Untertitel"> | <img src="docs/screenshots/de/inside.webp" width="200" alt="Die Szene des Abenteuers in 3D, auf der Brücke eines Sternenschiffs"> | <img src="docs/screenshots/de/coup.webp" width="200" alt="Ein Raubzug läuft: Buchseite, Würfelchancen und wer hilft"> |
+| **Der Fall: Verdächtige** | **Der Fall: Pinnwand** | **Lebensbuch** | **Tavernen** |
+| <img src="docs/screenshots/de/case-people.webp" width="200" alt="Die fünf Verdächtigen eines Krimiabends"> | <img src="docs/screenshots/de/case-board.webp" width="200" alt="Rote Fäden zwischen Spuren und Gesichtern"> | <img src="docs/screenshots/de/lifebook.webp" width="200" alt="Ein Monat im Lebensbuch, mit erfundenen Zahlen"> | <img src="docs/screenshots/de/tavern.webp" width="200" alt="In der Taverne eines Dorfs, in 3D"> |
 
 ---
 

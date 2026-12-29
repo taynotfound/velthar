@@ -90,7 +90,7 @@ object Nights {
     /** The same trace, told by the narrator at the end of what the AI is sent, never in the chat itself: what has happened isn't overlooked. */
     fun staged(sent: List<ChatMessage>, note: String?, name: String = ""): List<ChatMessage> {
         val stays = if (" | ERST FRAGEN:" in note.orEmpty()) "$name hält still, sieht den Spieler an und will zuerst wissen, ob ihm das gerade recht ist" else if ("sagt NICHT einfach zu" in note.orEmpty()) "$name sagt noch nicht zu. Was der Spieler vorhin gesagt hat, tut noch weh, und das kommt zuerst zur Sprache" else ""
-        if (stays.isNotEmpty() && name.isNotEmpty() && sent.lastOrNull()?.role == "user") return sent.dropLast(1) + sent.last().let { it.copy(text = it.text + "\n\n*$stays.*") }
+        if (stays.isNotEmpty() && name.isNotEmpty() && sent.lastOrNull()?.role == "user") return sent.dropLast(1) + sent.last().let { it.copy(text = it.text + "\n\n*${stays.replaceFirstChar(Char::uppercase)}.*") }
         val t = TRACE.find(note.orEmpty())?.groupValues ?: return sent; if (sent.lastOrNull()?.role != "user" || "ganz leise" in note.orEmpty()) return sent
         return sent.dropLast(1) + sent.last().let { it.copy(text = it.text + "\n\n*" + (if (t[1] == "NACHKLANG") "Seit eurem Abend: " else "") + t[2] + ".*") } }
 

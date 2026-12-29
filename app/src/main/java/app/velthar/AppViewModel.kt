@@ -1990,6 +1990,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
                 parsed = parsed.copy(text = said(Grown.eyeLevel(profile, parsed.text)), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
                 noteProvider(); if (nudge == null) trystWas[charId] = character(charId)?.tryst; if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
                 recordLived(c, pause, parsed.lived, pauseAt)
@@ -2259,6 +2260,7 @@ ${Prompts.contentRules(profile.filters)}
                 val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + app.velthar.game.Fireside.note(history) + (if (isSafety(text)) "" else app.velthar.game.Fireside.pause(g.messages)) + due + recall + (if (listening || isSafety(text)) "" else app.velthar.game.Tales.note(text, g.messages, profile, members)) + (if (isSafety(text)) "" else Grown.bar(history) + app.velthar.game.Embers.table(history, app.velthar.game.Grown.cast(profile, members, history)).let { warm -> warm + (if (listening || warm.isNotBlank() && app.velthar.game.Backbone.pull(history, members.size) != app.velthar.game.Backbone.Pull.PRESSED) "" else app.velthar.game.Backbone.table(members, history)) } + app.velthar.game.Rhythm.round(history, playerName?.callName()?.takeIf { profile.prefs.gender !in setOf("m", "w") }))).ifBlank { null }), transcript, maxTokens)
                 val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name, playerName)
                 noteProvider()
+                if (!listening && r.lines.none { it.text.isNotBlank() }) throw LlmException(tr("Es kam nur eine leere Antwort zurück.", "Only an empty answer came back."))
                 val now = System.currentTimeMillis()
                 val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", Grown.eyeLevel(profile, l.text), speaker = l.speaker, time = now + i) }
                 val cur = group(groupId) ?: return@aiLaunch
@@ -2589,6 +2591,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens + 300), stateNow)
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
                 parsed = parsed.copy(text = said(Grown.eyeLevel(profile, parsed.text)), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
                 noteProvider(); steering.remove(storyId)
                 notifyReply(s.title, parsed.text, storyId = storyId)
@@ -2632,6 +2635,7 @@ ${Prompts.contentRules(profile.filters)}
                 storyMoment(storyId, s.state.location)
                 // A night in an adventure counts too, if it is clear with whom.
                 if (!dreamt && !isSafety(action)) app.velthar.game.Nights.withWhom(comps, parsed.text)?.let { w -> updateProfile { p -> val f = Grown.cast(p, comps, story(storyId)?.messages.orEmpty()); p.copy(characters = p.characters.map { c -> if (c.id != w.id) c else c.copy(nights = app.velthar.game.Nights.kept(c, story(storyId)?.messages.orEmpty(), f, place = here?.place.orEmpty())) }) } }
+                if (!dreamt && Prompts.signal(action, profile.filters.safeword) == 3) app.velthar.game.Nights.withWhom(comps, history.filter { it.role == "assistant" }.takeLast(2).joinToString(" ") { it.text })?.let { w -> updateProfile { p -> val f = Grown.cast(p, comps, history); p.copy(characters = p.characters.map { c -> if (c.id != w.id) c else c.copy(nights = app.velthar.game.Nights.halted(c.nights, history, f)) }) } }
                 // The model forgot the choices (or ran out of tokens): ask a helper for three, in the background.
                 if (parsed.options.isEmpty()) suggestOptions(storyId)
                 story(storyId)?.let { st ->

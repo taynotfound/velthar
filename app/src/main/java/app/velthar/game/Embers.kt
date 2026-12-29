@@ -104,7 +104,7 @@ object Embers {
         return (if (both.isEmpty()) "" else "Das mögt ihr BEIDE: ${both.joinToString()}. ") + if (no.isEmpty()) "" else "$n selbst will nicht: ${no.joinToString()}; wird es vorgeschlagen, sagt $n das freundlich und bietet etwas anderes an. " }
 
     /** In an adventure: the taste of the one it is about, but only while there is a love scene at all. [note]: what [note] gave. */
-    fun withTaste(note: String, f: Filters, who: Character?, turns: List<ChatMessage> = emptyList()) = if (note.isEmpty() || who == null) note else note + (if (who.affection < 40) "${who.name.callName()} steht dem Spieler noch nicht so nah: höchstens ein Knistern, der Rest braucht Zeit. " else taste(f, who) + (if (turns.isEmpty()) "" else will(turns, f, who, at(turns, f.safeword))))
+    fun withTaste(note: String, f: Filters, who: Character?, turns: List<ChatMessage> = emptyList()) = if (note.isEmpty() || who == null) note else if (who.affection >= 40 && Nights.mustAsk(who, turns, f.safeword)) Nights.question(who) else note + (if (who.nights.lastOrNull()?.stopped == true) Nights.note(who, turns) else "") + (if (who.affection < 40) "${who.name.callName()} steht dem Spieler noch nicht so nah: höchstens ein Knistern, der Rest braucht Zeit. " else taste(f, who) + (if (turns.isEmpty()) "" else will(turns, f, who, at(turns, f.safeword))))
 
     private val WORDS = listOf("Wortwahl: so, wie {N} auch sonst redet; Schüchterne reden anders als Freche. ", "Wortwahl: zärtlich und warm, auch wenn es deutlich wird; nichts Derbes. ",
         "Wortwahl: geradeheraus, einfache klare Wörter, keine Umschreibungen. ", "Wortwahl: derb und dreckig, auch in dem, was {N} dabei sagt; frech, nie abwertend, solange es nicht ausdrücklich gewünscht ist. ")

@@ -2789,7 +2789,7 @@ ${Prompts.contentRules(profile.filters)}
         aiLaunch(tr("Alle versammeln sich …", "Everybody gathers …"), key = e.KEY) { var scene = e.plain(g); try { val names = cast.map { it.name }
             val raw = try { stripReasoning(router(Role.MAIN).complete(e.finale(g, cast, myName.callName(), { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), listOf(ChatMessage("user", e.last(g, myName))), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
             val lines = if ("<say" !in raw) emptyList() else GroupParser.parse(raw, names, names.first()).lines.mapNotNull { l -> cast.indexOfFirst { it.name == l.speaker }.takeIf { it >= 0 }?.let { app.velthar.data.TalkLine(g.cast[it].id, l.text) } }.filter { !outOfCharacter(it.text) }.take(7)
-            if (lines.size >= 2) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.last(g, myName))) + lines } } finally { end(scene) } } }
+            if (lines.size >= 2) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.last(g, myName))) + e.closed(g, lines) } } finally { end(scene) } } }
     fun reopenStory(storyId: String) { story(storyId)?.let { saveStory(it.copy(ending = null)) } }
     /** Another path from page [page] on; the old adventure stays as it is. */
     fun forkStory(storyId: String, page: Int): String? { val n = story(storyId)?.let { app.velthar.game.Paths.fork(it, page, profile.stories) } ?: return null

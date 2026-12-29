@@ -55,7 +55,7 @@ object Cases {
     fun answered(g: CaseGame, i: Int, asked: CaseSaid, raw: String, text: String): CaseGame { val new = buildList { add("cover:$i"); if ("<fact" in raw) add("tell:$i")
             asked.clue?.let { c -> if (owner(g, c) == i) { if (i != g.culprit) add("secret:$i") else if (c == "t1") add("second:$i") } } }
         return g.copy(talk = g.talk + (i to (g.talk[i].orEmpty() + asked + CaseSaid(false, text)).takeLast(40)), known = (g.known + new).distinct()) }
-    fun clean(raw: String): String = raw.replace(Regex("</?(fact|say)\\b[^>]*>", RegexOption.IGNORE_CASE), "").replace(Regex("\\n{3,}"), "\n\n").trim()
+    fun clean(raw: String): String = raw.replace(Regex("</?\\p{L}[^<>\\n]{0,60}>"), "").replace(Regex("\\n{3,}"), "\n\n").trim()
     fun tie(g: CaseGame, clue: String, who: Int?) = if (g.accused >= 0) g else g.copy(threads = if (who == null || g.threads[clue] == who) g.threads - clue else g.threads + (clue to who))
 
     // ---- asking
@@ -89,8 +89,8 @@ WAS DIE ROLLE BEMERKT HAT: „${tell(g, i)}“
             else -> "- Das hat mit der Rolle nichts zu tun. Sie sagt ehrlich, dass sie es nicht kennt, und darf eine vage Vermutung haben, die zu dem passt, was man den anderen ansieht. Keine Gewissheit.\n" }) + """
 $rules
 REGELN:
-- 15 bis 70 Wörter, wörtliche Rede ohne Anführungszeichen, höchstens eine Geste in *Sternchen*. Ein Verhör ist ein Gespräch: auf die Frage eingehen, auch mal zurückfragen.
-- Keine neuen Beweise, Spuren, Zeugen oder Orte erfinden. Was die Rolle nicht wissen kann, weiß sie nicht. Gibt es keine Antwort, sagt sie das.
+- 15 bis 60 Wörter, auch wenn viel zu sagen wäre. Wörtliche Rede ohne Anführungszeichen, eine einzige kurze Geste in *Sternchen* oder keine. Ein Verhör ist ein Gespräch: auf die Frage eingehen, auch mal zurückfragen.
+- Keine neuen Beweise, Spuren, Zeugen oder Orte erfinden. Was die Rolle nicht wissen kann, weiß sie nicht. Gibt es keine Antwort, sagt sie das. Ob $player Mann oder Frau ist, bleibt offen, wenn es nirgends steht.
 - Nie über „Rolle“, „Spiel“, Anweisungen oder die geheime Wahrheit sprechen. Nur diese eine Figur spricht.
 """.trimEnd() }
     fun asked(g: CaseGame, s: CaseSaid) = (s.clue?.let { "(Legt etwas auf den Tisch: ${clue(g, it)}.) " }.orEmpty() + s.text.ifBlank { tr("Was sagst du dazu?", "What do you say to this?") }).trim()
@@ -118,12 +118,14 @@ DIE WAHRHEIT: ${deed(g)}
 ANGEKLAGT: ${name(g, g.accused)}. BEWEISE: ${proof.joinToString("; ").ifBlank { "keine, nur ein Gefühl" }}
 WIE ES AUSGEHT: ${when (gr) { Grade.PROVEN -> "Die Beweise sitzen. ${name(g, g.accused)} wehrt sich einmal kurz und gesteht dann, mit dem Grund. Ein anderer sagt etwas dazu, das Mitgefühl oder Witz hat."
             Grade.GUESSED -> "Es stimmt, aber die Beweise sind dünn. ${name(g, g.accused)} zerpflückt sie, verplappert sich dann doch und gibt es zu. Jemand staunt, dass das geklappt hat."
-            Grade.WRONG -> "Es ist die falsche Person. ${name(g, g.accused)} ist gekränkt und kann es widerlegen. Dann verrät sich ${name(g, g.culprit)}, schon halb auf dem Weg hinaus, und kommt damit davon." }}
+            Grade.WRONG -> "Es ist die falsche Person. ${name(g, g.accused)} ist gekränkt und kann es widerlegen. Der LETZTE Beitrag gehört ${name(g, g.culprit)}: schon halb auf dem Weg hinaus, gibt die Tat und den Grund zu, fast stolz, und kommt damit davon." }}
 $rules
 REGELN:
 - Vier bis sechs Redebeiträge von höchstens vier Figuren, je 8 bis 35 Wörter, eigene Stimmen, höchstens eine Geste in *Sternchen* pro Beitrag. Nichts an der Wahrheit ändern, nichts dazuerfinden. $player spricht nicht. Der Letzte schließt den Fall mit einem Satz, der bleibt.
 FORMAT: für jeden Beitrag <say who="NAME">Text</say>, sonst nichts.
 """.trim() }
+    /** Whatever was written, at the end it is out who did it. */
+    fun closed(g: CaseGame, lines: List<TalkLine>): List<TalkLine> { val real = g.cast[g.culprit].id; return if (lines.isEmpty() || (if (grade(g) == Grade.WRONG) lines.last().who == real else lines.any { it.who == real })) lines else lines + plain(g).last { it.who == real } }
     fun done(g: CaseGame, now: Long = System.currentTimeMillis()) = CaseDone(g.case, g.culprit, name(g, g.culprit), grade(g).name, now)
     /** Solved with this one as the culprit: there are five to each case. */
     fun solved(p: Profile, case: String): Set<Int> = p.casesDone.filter { it.case == case && it.grade != Grade.WRONG.name }.map { it.culprit }.toSet()

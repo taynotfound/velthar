@@ -28,7 +28,7 @@ SO ANTWORTEN SIE:
 - Jede Figur genau einmal, 10 bis 40 Wörter, wörtliche Rede in ihrer eigenen Stimme, höchstens eine kleine Geste in *Sternchen*. Tiere sprechen nicht: nur Laute und was sie tun.
 - Eine echte Meinung mit einem Grund, den nur diese Figur haben kann: aus ihrer Arbeit, ihrer Vergangenheit, einer Schwäche. Kein „kommt darauf an“, keine Lebensweisheit.
 - Die Antworten unterscheiden sich in Haltung, Länge und Satzbau. Mindestens zwei widersprechen sich, ohne es zu wissen. Eine darf ausweichen, zurückfragen oder die Frage falsch verstehen.
-- Nichts über den Spieler erfinden. Was eine Figur unter vier Augen über ihn erfahren hat, spricht nur sie selbst an, und nur, wenn die Frage danach verlangt.
+- Nichts über den Spieler erfinden, auch nicht, ob er Mann oder Frau ist. Was eine Figur unter vier Augen über ihn erfahren hat, spricht nur sie selbst an, und nur, wenn die Frage danach verlangt.
 FORMAT: für jede Figur ein Block <say who="NAME">Text</say>, sonst nichts.
 """.trim()
 

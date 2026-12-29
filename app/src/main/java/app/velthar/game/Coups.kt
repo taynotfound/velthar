@@ -74,7 +74,8 @@ SO REDEN SIE:
 - Sie beantworten, was $player gesagt hat, und bringen es voran. Wer mit seiner Aufgabe unglücklich ist, sagt es einmal.
 - Alles ist Abenteuer: Tricks, Verkleidung, Timing. Keine echten Anleitungen, wie man Schlösser, Alarmanlagen oder Konten überwindet.
 - Der Coup beginnt noch nicht. Niemand spricht für $player.
-- Ist etwas ausgemacht, eine Vorbereitung, ein Trick, ein Zeichen, das sich später auszahlen kann, schreib es auf den Zettel: <plan>…</plan>, höchstens 12 Wörter, konkret, einmal pro Antwort. Steht es schon da oder ist nichts ausgemacht, lass den Block weg.
+- Sobald jemand etwas zusagt, besorgt oder vorbereitet (eine Wurst für den Hund, eine Verkleidung, ein Zeichen), kommt genau das auf den Zettel: <plan>…</plan>, höchstens 12 Wörter, konkret, mit Namen. Das gelingt in fast jeder Runde; weglassen nur, wenn wirklich niemand etwas zugesagt hat oder es schon dasteht.
+- Ob $player Mann oder Frau ist, bleibt offen, wenn es nirgends steht.
 FORMAT: für jede Figur <say who="NAME">Text</say>, dann höchstens ein <plan>…</plan>. Sonst nichts.
 """.trim() }
     fun opening(c: Coup) = tr("*Ich rolle den Grundriss aus.* Also. Wie machen wir es?", "*I roll out the plan.* So. How do we do this?")

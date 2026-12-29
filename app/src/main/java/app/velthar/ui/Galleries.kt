@@ -89,16 +89,17 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
             }
         }
         if (mine.count { !it.dead } >= 2) item {
-            // One row to swipe, so your people stay in sight: light a fire, play, and the rounds you already have.
+            // One row to swipe, so your people stay in sight: talk to several at once, play, ask around.
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton({ newFire = true }, shapes = ButtonDefaults.shapes()) { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) }
+                FilledTonalButton({ newFire = true }, shapes = ButtonDefaults.shapes()) { Text(tr("💬 Gruppenchat", "💬 Group chat")) }
                 FilledTonalButton({ go(Screen.Games()) }, shapes = ButtonDefaults.shapes()) { Text(tr("🎲 Spielen", "🎲 Play")) }
                 FilledTonalButton({ go(Screen.AskAll) }, shapes = ButtonDefaults.shapes()) { Text(tr("🙋 Rundfrage", "🙋 Ask around")) }
-                vm.profile.groups.forEach { g ->
-                    AssistChip({ go(Screen.Group(g.id)) }, label = { Text((if (g.auto) "💬 " else "🔥 ") + g.title, maxLines = 1) })
-                }
             }
         }
+        if (kind == null && vm.profile.groups.isNotEmpty()) item { var more by remember { mutableStateOf(false) }; val rounds = vm.profile.groups.sortedByDescending { it.messages.lastOrNull()?.time ?: it.created }
+            Column(Modifier.fillMaxWidth().padding(horizontal = Gap.page, vertical = Gap.xs), verticalArrangement = Arrangement.spacedBy(Gap.xs)) { Text(tr("Gruppenchats", "Group chats"), style = MaterialTheme.typography.titleSmall)
+                (if (more) rounds else rounds.take(2)).forEach { g -> GroupRow(vm, g) { go(Screen.Group(g.id)) } }
+                if (rounds.size > 2 && !more) TextButton({ more = true }) { Text(tr("Alle ${rounds.size} zeigen", "Show all ${rounds.size}")) } } }
         item { Spacer(Modifier.height(Gap.s)) }
         items(mine, key = { it.id }) { c -> CompanionRow(vm, c, now, { go(Screen.Chat(c.id)) }) { go(Screen.EditCharacter(c.id)) } }
         item {
@@ -146,7 +147,7 @@ fun CompanionsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: (() -> Unit)?
         onAdopt = { preview = null; val have = vm.profile.characters.firstOrNull { it.fromTemplate == t.id }
             if (have != null) go(Screen.Chat(have.id)) else origin = t },
         onCustomize = { preview = null; go(Screen.CompanionWizard(t.id)) }) }
-    if (newFire) NewCampfireDialog(vm, { newFire = false }) { id -> newFire = false; go(Screen.Group(id)) }
+    if (newFire) NewCampfireDialog(vm, onDismiss = { newFire = false }) { id -> newFire = false; go(Screen.Group(id)) }
 }
 
 /** Moods to browse scenarios by (German keys like the template tags; [label] translates). */
@@ -444,6 +445,14 @@ internal fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: (
 }
 
 /** One companion: their portrait as a window strip, where they are right now, the last line, the heart. */
+/** A round of several: who sits in it, and what was said last. */
+@Composable
+private fun GroupRow(vm: AppViewModel, g: app.velthar.data.GroupChat, open: () -> Unit) { val cs = MaterialTheme.colorScheme; val last = g.messages.lastOrNull { it.role != "image" && it.text.isNotBlank() }
+    Surface(open, Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) { Row(Modifier.padding(horizontal = Gap.m, vertical = Gap.s), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) { g.memberIds.mapNotNull(vm::character).take(4).forEach { CharacterAvatar(it, 40.dp) } }; Spacer(Modifier.width(Gap.m))
+        Column(Modifier.weight(1f)) { Text(g.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(last?.let { (if (it.role == "user") tr("Du", "You") else it.speaker.orEmpty().callName()) + ": " + it.text.replace("*", "").replace("\n", " ") } ?: tr("Noch hat niemand etwas gesagt", "Nobody has said anything yet"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } } } }
+
 @Composable
 private fun CompanionRow(vm: AppViewModel, c: Character, now: Long, onOpen: () -> Unit, onEdit: () -> Unit) {
     val cs = MaterialTheme.colorScheme

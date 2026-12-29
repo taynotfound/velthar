@@ -134,15 +134,15 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
 
 /** Pick 2–4 companions for a new campfire. */
 @Composable
-fun NewCampfireDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated: (String) -> Unit) {
+fun NewCampfireDialog(vm: AppViewModel, with: List<String> = emptyList(), onDismiss: () -> Unit, onCreated: (String) -> Unit) {
     val all = vm.profile.characters.filter { !it.isPlayer && !it.dead && it.canDm }
-    var picked by remember { mutableStateOf(setOf<String>()) }
+    var picked by remember { mutableStateOf(with.filter { id -> all.any { it.id == id } }.toSet()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("🔥 Lagerfeuer", "🔥 Campfire")) },
+        title = { Text(tr("💬 Gruppenchat", "💬 Group chat")) },
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Text(tr("Wer setzt sich mit ans Feuer? (2–4)", "Who joins you at the fire? (2–4)"), style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Wer ist dabei? Such 2 bis 4 aus. Ihr trefft euch am Lagerfeuer, und alle reden durcheinander.", "Who is in? Pick 2 to 4. You meet round the campfire, and everybody talks at once."), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 all.forEach { c ->
                     val on = c.id in picked
@@ -159,7 +159,7 @@ fun NewCampfireDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated: (Strin
                 if (all.size < 2) Text(tr("Du brauchst mindestens zwei Begleiter.", "You need at least two companions."), color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton({ onCreated(vm.createGroup(picked.toList())) }, enabled = picked.size >= 2) { Text(tr("Ans Feuer", "To the fire")) } },
+        confirmButton = { TextButton({ onCreated(vm.profile.groups.firstOrNull { !it.auto && it.memberIds.toSet() == picked }?.id ?: vm.createGroup(picked.toList())) }, enabled = picked.size >= 2) { Text(tr("Los geht’s", "Let’s go")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("Abbrechen", "Cancel")) } },
     )
 }

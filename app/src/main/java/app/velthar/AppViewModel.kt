@@ -3262,6 +3262,20 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { p -> gainXp(p, if (won) 8 else 4).let { q -> q.copy(coins = q.coins + coins, diceWon = q.diceWon + if (won) 1 else 0, diceDay = today(), characters = q.characters.map { c -> if (c.id !in there) c else c.copy(affection = (c.affection + 1).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
         celebrate("🎲", (if (won) tr("Du hast alle ausgeblufft!", "You out-bluffed everybody!") else tr("${g.seats.first { it.id == g.winner }.name} gewinnt.", "${g.seats.first { it.id == g.winner }.name} wins.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
 
+    // ---------------------------------------------------------------- Board games (game/Boards.kt)
+    val board: BoardGame? get() = profile.board
+    fun startBoard(kind: String, who: String, level: Int, first: Boolean, seed: Long = System.currentTimeMillis()) { val c = character(who) ?: return; val b = app.velthar.game.Boards; sfx(Sfx.CHOICE)
+        updateProfile { it.copy(board = b.start(kind, who, shortName(c), level, if (first) 0 else 1, seed).copy(line = b.hello(kind, kotlin.random.Random(seed)))) } }
+    fun playBoard(m: app.velthar.game.Draw) { val g = board ?: return; if (g.winner != null) return; val b = app.velthar.game.Boards; val n = b.put(g, m); setBoard(if (n.winner != null) n.copy(line = b.beaten(n.winner.takeIf { it == 2 }, kotlin.random.Random(n.seed + n.moves.size))) else n) }
+    /** They think away from the screen; if the game changed meanwhile, the thought is dropped. */
+    suspend fun boardAnswer() { val g = board ?: return; val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.velthar.game.Boards.answer(g) }; if (board == g && n != g) setBoard(n) }
+    fun boardBack() { val g = board ?: return; updateProfile { it.copy(board = app.velthar.game.Boards.back(g)) } }
+    fun quitBoard() = updateProfile { it.copy(board = null) }
+    private fun setBoard(g: BoardGame) { sfx(if (g.winner == null) Sfx.CHOICE else if (g.winner == g.mine) Sfx.LEVEL_UP else Sfx.COOLER); updateProfile { it.copy(board = g) }; if (g.winner != null) boardPaid(g) }
+    private fun boardPaid(g: BoardGame) { val b = app.velthar.game.Boards; val won = g.winner == g.mine; val coins = if (profile.boardDay == today()) 0 else if (won) b.WINNER else b.COINS; val told = b.memory(g)
+        updateProfile { p -> gainXp(p, if (won) 8 else 4).let { q -> q.copy(coins = q.coins + coins, boardsWon = q.boardsWon + if (won) 1 else 0, boardDay = today(), characters = q.characters.map { c -> if (c.id != g.who) c else c.copy(affection = (c.affection + 1).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
+        celebrate(b.emoji(g.kind), (if (won) tr("Gewonnen!", "You win!") else if (g.winner == 2) tr("Unentschieden.", "A draw.") else tr("${g.name} gewinnt.", "${g.name} wins.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
+
     // ---------------------------------------------------------------- Two truths and a lie (game/Truths.kt)
     val truths: TruthGame? get() = profile.truths
     val truthsBusy: Boolean get() = isWaiting("truths")

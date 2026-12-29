@@ -462,6 +462,11 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
     val line: String = "", val sign: Boolean = false, val loser: String? = null, val seen: Boolean = false, val winner: String? = null, val seed: Long = 0, val step: Int = 0, val round: Int = 1, val refused: List<String> = emptyList(),
 )
 
+// ---- Board games (game/Boards.kt)
+@Serializable data class BoardMove(val taps: List<Int> = emptyList(), val gone: List<Int> = emptyList())
+/** [mine]: the side you play, 0 begins. [winner]: 0 or 1, 2 for a draw. */
+@Serializable data class BoardGame(val kind: String = "chess", val who: String = "", val name: String = "", val level: Int = 1, val mine: Int = 0, val seed: Long = 0, val moves: List<BoardMove> = emptyList(), val line: String = "", val winner: Int? = null, val takenBack: Int = 0)
+
 // ---- Two truths and a lie (game/Truths.kt)
 @Serializable enum class TruthPhase { THINK, GUESS, SHOWN, TELL, GUESSED, OVER }
 /** Three things somebody says about themselves, [lie] is made up; [caught] and [fooled]: what they say when you find it, or not. */
@@ -619,6 +624,7 @@ data class Profile(
     val parley: Parley? = null, val treaties: List<Treaty> = emptyList(), val parleyDay: Long = 0,   // the talks you lead between two places (game/Embassies.kt)
     val trial: TrialGame? = null, val trialsDone: List<TrialDone> = emptyList(), val trialDay: Long = 0,   // the one you are pleading, and those behind you (game/Trials.kt)
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
+    val board: BoardGame? = null, val boardsWon: Int = 0, val boardDay: Long = 0,   // the board game that is on (game/Boards.kt)
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)
     val truths: TruthGame? = null, val truthsWon: Int = 0, val truthsDay: Long = 0,   // two truths and a lie (game/Truths.kt)
     val guess: GuessGame? = null, val guessWon: Int = 0, val guessDay: Long = 0,   // who is it? (game/Guess.kt)

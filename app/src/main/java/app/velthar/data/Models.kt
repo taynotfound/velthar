@@ -531,7 +531,7 @@ object Identity {
 @Serializable
 data class Filters(
     val fsk: Int = 16,
-    val romance: Int = 1,            // 0 = keine, 1 = Flirt, 2 = Romantik (Fade-to-black)
+    val romance: Int = 1,            // 0 = keine, 1 = Flirt, 2 = Romantik (Fade-to-black), 3 = sinnlich (ab 18, ausgespielt, nicht explizit)
     val violence: Int = 1,           // 0..3
     val blood: Boolean = false,
     val gore: Boolean = false,
@@ -541,12 +541,13 @@ data class Filters(
     val timeWindowYears: Int = 100,
     val triggers: List<String> = emptyList(),   // themes that must never appear (the player's personal triggers)
     val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
-)
+) { companion object { const val SENSUAL = 3 } }
 
 @Serializable
 data class Profile(
     val id: String = newId(),
     val name: String = "Spieler",
+    val grownUp: Long = 0,           // game/Grown.kt: 0 = never asked, 1 = 18 or older, else minus the day they said no
     val coins: Int = 100,
     val recommendedPaid: Map<String, Int> = emptyMap(),   // account → how many recommendations have been paid out
     val xp: Int = 0,

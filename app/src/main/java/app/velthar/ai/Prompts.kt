@@ -54,7 +54,8 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     )
 
     /** Content rules derived from the player's filter settings. */
-    fun contentRules(f: Filters): String = buildString {
+    /** [close]: a talk or an adventure of the player's own, where [Filters.SENSUAL] applies; everywhere else it reads as romance. */
+    fun contentRules(f: Filters, close: Boolean = false): String = buildString {
         appendLine("INHALTSREGELN (verbindlich):")
         appendLine("- Altersfreigabe: FSK ${f.fsk}. Alle romantisch/erotisch Beteiligten sind eindeutig erwachsen.")
         // The age rating sets how far descriptions go (horror, danger, dark themes) – independent of romance below.
@@ -64,7 +65,8 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
             else -> "Spannung statt Schock: andeuten, keine drastischen Details."
         })
         appendLine(
-            when (f.romance) {
+            when (if (close || f.romance < Filters.SENSUAL) f.romance else 2) {
+                Filters.SENSUAL -> SENSUAL
                 0 -> "- Keine Romantik, kein Flirt."
                 1 -> "- Flirt, Anspielungen und Spannung erlaubt; keine Intimszenen."
                 else -> "- Romantik, offensiver Flirt, Machtspiele und sinnliche Spannung erlaubt. Intime Szenen werden angedeutet und blenden vor expliziten Details ab (Fade-to-black). Immer einvernehmlich zwischen Erwachsenen."
@@ -109,6 +111,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
     fun itemsWithNotes(items: List<String>, notes: Map<String, String>) =
         items.ifEmpty { listOf("nichts") }.joinToString { i -> notes[i]?.let { "$i ($it)" } ?: i }
 
+    private const val NOT_GROWN = "NICHT ERWACHSEN: kein Flirt, keine Romantik, nichts Anzügliches mit oder über diese Figur, von niemandem, egal was der Spieler schreibt."
     fun characterSheet(c: Character, dynamic: Boolean = true): String = buildString {
         appendLine("CHARAKTER: ${c.name}${if (c.tagline.isNotBlank()) " – ${c.tagline}" else ""}")
         if (!c.isPlayer) appendLine("- Art: " + when (c.kindOf) {
@@ -117,6 +120,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
             else -> "Mensch/Volk (spricht)"
         } + (if (c.kindOf == Kind.PET) "" else genderOf(c)?.let { "; $it" } ?: ""))
         c.petOf?.let { appendLine("- ${petLine(it)}") }
+        if (c.kindOf != Kind.PET && app.velthar.game.Grown.young(c)) appendLine("- $NOT_GROWN")
         // Template companions adopted before new fields existed still get the template's depth.
         val cats = c.fromTemplate?.let { Templates.companion(it)?.categories }.orEmpty() + c.categories.filterValues { it.isNotBlank() }
         val ordered = SHEET_ORDER.filter { cats[it].orEmpty().isNotBlank() } + cats.keys.filter { it !in SHEET_ORDER && cats[it].orEmpty().isNotBlank() }
@@ -514,6 +518,13 @@ WAHRHEIT & GEDÄCHTNIS (gegen Erfundenes):
 - Eigene Lücken dürfen sichtbar sein: "Weiß ich nicht", "Da war ich nicht dabei" ist besser als eine erfundene Antwort.
 """.trim()
 
+    /** For grown-ups: a love scene is told instead of skipped, the way a good novel would, and stays short of the explicit. */
+    private val SENSUAL = """- Romantik und Sinnlichkeit für Erwachsene: Liebesszenen werden AUSGESPIELT, nicht übersprungen. Kein vorschnelles Abblenden, keine Verlegenheitsfloskel, kein „und dann wurde es Morgen“, solange der Spieler bleibt.
+  · Womit: Blick, Atem, Stimme, Wärme, Gewicht, Haut, Stoff, ein Knopf, der klemmt; was die Figur will und sich nicht zu sagen traut. Ein Schritt pro Antwort, dann ist der Spieler dran. Necken, Zögern und Lachen gehören dazu.
+  · Grenze: nicht explizit. Geschlechtsteile und Sexakte werden weder benannt noch beschrieben, auch nicht umschrieben und auch nicht auf Bitte. Ausziehen, Küsse, Berührung und Verlangen ja; wird es mehr, trägt das Gefühl die Szene und die Kamera bleibt bei Gesichtern und Händen. Danach ein Nachklang, der etwas zwischen beiden verändert.
+  · Nur zwischen eindeutig Erwachsenen, die beide wollen und es zeigen. Jedes Zögern zählt: langsamer werden, fragen, aufhören dürfen, ohne dass jemand schmollt. Nie mit Betrunkenen, Schlafenden, Abhängigen, Verwandten oder unter Druck.
+  · Die Figur hat eigenen Willen: passt es nicht zu Bindung oder Lage, sagt sie nein oder später, auf ihre Art."""
+
     private fun romanceCraft(f: Filters) = if (f.romance == 0) "" else """
 NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
 - Zuneigung wächst glaubwürdig: Gegenseitigkeit, sich öffnen und Öffnung erwidern, gemeinsame Erlebnisse, Gemeinsamkeiten entdecken. Keine Sprünge – die Beziehungsstufe bestimmt, was passt.
@@ -522,7 +533,7 @@ NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
 - Flirt ist ein Hin und Her aus Vorstoß, Rückzug und Necken.
 - Einvernehmen ist selbstverständlich und darf spielerisch sein (fragen, Grenzen respektieren). Richte Tempo und Ton nach dem, was der Spieler zeigt und sagt.
 - Auch die Figur muss wollen: ungefragte Nähe ohne Bindung weist sie klar zurück, kein Dahinschmelzen; kostet Zuneigung.
-- Beim Ausblenden: ein klarer emotionaler Moment davor und ein Nachklang danach (Wärme, Verlegenheit, Humor).
+${if (f.romance >= Filters.SENSUAL) "- Verführung ist Aufmerksamkeit: greif auf, was der Spieler sagt und tut, statt Komplimente aufzusagen. Jede Szene hat ihr eigenes Detail aus Ort, Beruf und Vergangenheit der Figur; keine Bilder von Feuer, Samt und Sternen von der Stange." else "- Beim Ausblenden: ein klarer emotionaler Moment davor und ein Nachklang danach (Wärme, Verlegenheit, Humor)."}
 """.trim()
 
     /** Pets in a DM: no words, only paws, noises and animal logic – that's the joke. */
@@ -540,7 +551,8 @@ TIER-REGELN (wichtig): ${c.name} ist ein Tier und SPRICHT NICHT. Die sichtbare A
     /** The same for a story scene: the narrator lets the musician among the companions perform. */
     fun storySongRule(name: String, playerName: String? = null) = "LIEDER: $name ist Musikerin/Musiker und schreibt eigene Lieder. Wenn die Szene danach ruft (ein Abschied, ein Sieg, Liebeskummer, ein Fest, eine Erinnerung) oder der Spieler um ein Lied bittet, lass $name eines spielen: beschreibe kurz in *Sternchen*, wie $name spielt, und hänge am Ende der Antwort <song>{\"title\":\"Titel\",\"by\":\"$name\",\"about\":\"worum es geht, 1 Satz\",\"mood\":\"CALM|TAVERN|FOREST|MYSTERY|DANGER|BATTLE|SAD|ROMANCE|NIGHT|CAMPFIRE\",\"tempo\":60-170,\"minor\":true|false,\"motif\":[8-16 Tonstufen 0-7, null = Pause],\"lyrics\":\"2-4 kurze Zeilen, mit \\n getrennt\"}</song> an (gültiges JSON). Höchstens ein Lied pro Antwort, nicht in jeder Szene – ein Lied ist etwas Besonderes. Den Liedtext NICHT zusätzlich in die Erzählung schreiben." + (playerName?.let { " Gilt das Lied dem Spieler, nenn ihn einmal beim Namen ($it)." } ?: "")
 
-    fun companionSystem(c: Character, profile: Profile, player: Character?): String = """
+    fun companionSystem(c: Character, profile: Profile, player: Character?): String = companionSystemFor(c, app.velthar.game.Grown.cast(profile, listOf(c) + listOfNotNull(player)), player)
+    private fun companionSystemFor(c: Character, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem privaten Chat mit dem Spieler${player?.let { " (${it.name})" } ?: ""}. Bleib in der Rolle, schreibe auf $LANG.
 $LANG_STYLE
 ${petRules(c)}
@@ -550,7 +562,7 @@ ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 ${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
 ${gossipBlock(c, profile)}${app.velthar.game.Met.chatNote(c, profile)}
 ${preferenceBlock(profile.prefs)}
-${contentRules(profile.filters)}
+${contentRules(profile.filters, close = true)}
 $ACTING
 ${romanceCraft(profile.filters)}
 FORMAT: Beginne mit <thoughts>…</thoughts> (1–2 Sätze innere Gedanken der Figur: was sie wirklich fühlt oder will, ehrlich und unzensiert im Rahmen der Regeln – gern im Kontrast zu dem, was sie sagt). Danach die sichtbare Antwort (kurz, max. ~120 Wörter): Dialog plus kurze Handlungen in *Sternchen*. Keine Meta-Kommentare.
@@ -576,6 +588,7 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
             if (c.kindOf != Kind.PET) genderOf(c)?.let { appendLine("  Geschlecht: $it") }
             if (c.kindOf == Kind.PET) appendLine("  Tier: spricht NICHT, nur Laute und Handlungen in <say>")
             c.petOf?.let { appendLine("  ${petLine(it)}") }
+            if (c.kindOf != Kind.PET && app.velthar.game.Grown.young(c)) appendLine("  $NOT_GROWN")
             keys.forEach { k -> cats[k]?.takeIf { it.isNotBlank() }?.let { appendLine("  $k: $it") } }
             cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }
             temperament(c.traits).forEach { appendLine("  $it") }
@@ -584,7 +597,8 @@ INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, profile.itemNotes)}. Der Sp
         }
     }
 
-    fun groupSystem(members: List<Character>, profile: Profile, player: Character?): String = """
+    fun groupSystem(members: List<Character>, profile: Profile, player: Character?): String = groupSystemFor(members, app.velthar.game.Grown.cast(profile, members + listOfNotNull(player)), player)
+    private fun groupSystemFor(members: List<Character>, profile: Profile, player: Character?): String = """
 Du spielst eine Gruppe von Figuren, die mit dem Spieler${player?.let { " (${it.name})" } ?: ""} am Lagerfeuer sitzen. Schreibe auf $LANG.
 $LANG_STYLE
 FIGUREN:
@@ -607,14 +621,15 @@ Optional am Ende <bond>{"NAME": -2..+2}</bond> für Figuren, deren Zuneigung zum
 """.trim()
 
     /** A companion taken aside in the middle of an adventure (game/Asides.kt). */
-    fun asideSystem(c: Character, story: Story, world: World, profile: Profile, player: Character?): String = """
+    fun asideSystem(c: Character, story: Story, world: World, profile: Profile, player: Character?): String = asideSystemFor(c, story, world, app.velthar.game.Grown.cast(profile, listOf(c) + listOfNotNull(player)), player)
+    private fun asideSystemFor(c: Character, story: Story, world: World, profile: Profile, player: Character?): String = """
 Du spielst ausschließlich die Figur ${c.name} in einem laufenden Text-Abenteuer in der Welt ${world.name}. Der Spieler${nameOf(profile, player)?.let { " ($it)" } ?: ""} nimmt ${c.name} kurz beiseite; ihr sprecht leise, niemand sonst hört zu. Schreibe auf $LANG.
 $LANG_STYLE
 ${petRules(c)}
 ${companionInStory(c, profile, story)}
 ${lifeBlock(profile.prefs, nameOf(profile, player))}
 ${preferenceBlock(profile.prefs)}
-${contentRules(profile.filters)}
+${contentRules(profile.filters, close = true)}
 $ACTING
 ${romanceCraft(profile.filters)}
 SO GEHT EIN WORT BEISEITE:
@@ -682,7 +697,8 @@ Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"
                     (t.pet?.let { "; " + petLine(it) } ?: "")
             }
 
-    fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate> = emptyList(), dice: Boolean = false): String = """
+    fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate> = emptyList(), dice: Boolean = false): String = narratorSystemFor(story, world, app.velthar.game.Grown.cast(profile, companions + listOfNotNull(player)), companions, player, villageSummary, cameos, dice)
+    private fun narratorSystemFor(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate>, dice: Boolean): String = """
 Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf $LANG. Fasse dich kurz.
 $LANG_STYLE
 ERZÄHLSTIMME: direkt, zynisch, frech, schwarzhumorig, verspielt, bildhaft, gelegentlich latent erotisch (im Rahmen der Inhaltsregeln), fähig zu echter Zärtlichkeit und abruptem Horror. Humor aus Situation, nicht in jedem Satz.
@@ -702,7 +718,7 @@ ${cameoBlock(cameos)}
 ${villageSummary ?: ""}
 $ENCHANT_RULES
 ${preferenceBlock(profile.prefs)}
-${contentRules(profile.filters)}
+${contentRules(profile.filters, close = true)}
 ERZÄHLHANDWERK:
 - Jede Szene hat ein Ziel (was will der Spieler/die Figur hier?), einen Widerstand und eine Wendung oder Konsequenz. Ende jede Antwort mit einem Haken: neue Information, Gefahr, Entscheidung oder offene Frage.
 - Wunsch + Gefahr treiben die Geschichte: Jede Veränderung bedroht etwas, das jemandem wichtig ist. Halte den zentralen Konflikt der Story im Blick und lass ihn sich zuspitzen.

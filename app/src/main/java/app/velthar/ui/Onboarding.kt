@@ -267,11 +267,7 @@ private fun buildPages(vm: AppViewModel): List<Page> {
     pages += Page("filters", Icons.Default.Tune, MaterialShapes.Arch, tr("Deine Grenzen", "Your limits"), tr("Kannst du jederzeit unter System ändern.", "You can change this any time under System.")) {
         val f = vm.profile.filters
         fun filt(t: (app.velthar.data.Filters) -> app.velthar.data.Filters) = vm.updateProfile { it.copy(filters = t(it.filters)) }
-        Text(tr("Altersfreigabe", "Age rating"), style = MaterialTheme.typography.titleMedium)
-        ChoiceGroup(listOf(12, 16, 18).map { it to "FSK $it" }, f.fsk, { a -> filt { it.copy(fsk = a) } })
-        FskHint()
-        Text(tr("Romantik", "Romance"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-        ChoiceGroup(listOf(0 to tr("Keine", "None"), 1 to "Flirt", 2 to tr("Romantik", "Romance")), f.romance, { i -> filt { it.copy(romance = i) } })
+        AgeAndRomance(vm, MaterialTheme.typography.titleMedium)
         LabeledSlider(tr("Gewalt", "Violence"), f.violence, 0, 3, tr("keine", "none") to tr("drastisch", "graphic")) { v -> filt { it.copy(violence = v) } }
         TriggerEditor(vm)
     }

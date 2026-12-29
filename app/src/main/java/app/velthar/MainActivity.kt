@@ -117,12 +117,13 @@ class MainActivity : ComponentActivity() {
             VelTheme(vm.data.settings) {
                 AppSurface {
                     if (!vm.unlocked) LockScreen(vm)
+                    else if (app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.AgePopup(vm)
                     else if (!vm.profile.onboarded) { vm.screenName = "Onboarding"; OnboardingScreen(vm) }
                     else AppNav(vm)
                 }
                 DownloadChoiceDialog(vm)
-                if (vm.unlocked && vm.profile.onboarded) app.velthar.ui.UpdateDialog(vm)
-                if (vm.unlocked) app.velthar.ui.WhatsNewDialog(vm)
+                if (vm.unlocked && vm.profile.onboarded && !app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.UpdateDialog(vm)
+                if (vm.unlocked && !app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.WhatsNewDialog(vm)
                 app.velthar.ui.WakeCall(vm)
                 CelebrationToast(vm)
                 if (vm.unlocked) app.velthar.ui.FeedbackButton(vm)

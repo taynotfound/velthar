@@ -814,7 +814,7 @@ open class ScreenshotTest {
     @Test fun whatsNew() = screen("54_whats_new", { vm -> WhatsNewDialog(vm) }) { it.showWhatsNew = true }
     @Test fun learn() = screen("55_learn", { vm -> LearnScreen(vm, {}) {} }) { vm ->
         val ids = settle(vm, "velthar")
-        vm.updateProfile { p -> p.copy(lesson = app.velthar.data.Lesson(ids[0], "Italienisch", "romantisch"), learnDay = app.velthar.data.localDay(), learnStreak = 3, learnWords = 2,
+        vm.updateProfile { p -> p.copy(lesson = app.velthar.data.Lesson(ids[0], "Italienisch", "romantisch"), learnDay = app.velthar.data.localDay(), learnStreak = 3, learnWords = 2, grownUp = 1,
             filters = p.filters.copy(fsk = 18, romance = 2), vocab = listOf(app.velthar.data.Vocab("Italienisch", "ciao", "hallo"), app.velthar.data.Vocab("Italienisch", "il vino", "der Wein"))) }
     }
     // ---- a language lesson lives in the chat
@@ -1039,6 +1039,8 @@ open class ScreenshotTest {
         g = e.answered(g, 0, app.velthar.data.CaseSaid(text = "Wo warst du um Mitternacht?"), "<fact/>", "*wischt sich die Hände ab* Da, wo ich immer bin. Und bevor du fragst: Ja, allein. Ich bin meistens allein, wenn etwas verschwindet. Das ist Pech, kein Beweis.")
         g = e.answered(g, 0, app.velthar.data.CaseSaid(text = "Und das hier?", clue = "t0"), "", "Hübsch. *schiebt es mit einem Finger zurück* Gehört mir nicht. Aber ich würde mir ansehen, wer heute so auffällig oft seine Hände versteckt."); g = e.answered(g, o[0], app.velthar.data.CaseSaid(clue = "o${o[0]}"), "", "Gut. Ja.")
         if (end) g = g.copy(accused = g.culprit).let { it.copy(scene = e.plain(it) + app.velthar.data.TalkLine(it.cast[o[0]].id, "Ich hätte ja auf das Pferd getippt.")) }; vm.updateProfile { it.copy(case = g) } }
+    @Test fun ageAsked() = screen("48a_age", { vm -> AgePopup(vm) }) { vm -> vm.updateProfile { it.copy(grownUp = 0) } }
+    @Test fun ageLimits() = screen("48b_limits", { vm -> androidx.compose.material3.Surface(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { AgeAndRomance(vm, androidx.compose.material3.MaterialTheme.typography.titleMedium) } } }) { vm -> vm.updateProfile { it.copy(grownUp = 1, filters = it.filters.copy(fsk = 18, romance = 3)) } }
     private fun parley(vm: AppViewModel, room: String = "all", end: Boolean = false) { settle(vm, "velthar"); val e = app.velthar.game.Embassies; val now = 1_700_000_000_000L; fun mark(n: Int) = app.velthar.game.Embassies.Mark(n, false)
         val mate = vm.wolfFolk().first { it.fromTemplate == "pim" }; val (x, y) = listOf("wahrstadt", "liedmark").map { app.velthar.game.Cities.of(it)!! }; vm.openParley(app.velthar.game.Embassies.Letter("glocke", e.envoy(x, 1, now)!!, e.envoy(y, 2, now)!!, 9L), mate.id); var g = vm.profile.parley!!
         fun s(who: String, text: String) = app.velthar.data.ParleySaid(g.room, who, text)

@@ -222,7 +222,7 @@ private fun state(p: SetPage, vm: AppViewModel): String { val s = vm.data.settin
         SetPage.LOOK -> (if (Lang.en) "English" else "Deutsch") + " · " + when (s.themeMode) { "light" -> tr("Hell", "Light"); "dark" -> tr("Dunkel", "Dark"); else -> tr("wie das Handy", "same as the phone") }
         SetPage.SOUND -> (if (s.music) tr("Musik an", "Music on") else tr("Musik aus", "Music off")) + " · " + if (s.autoRead) tr("liest vor", "reads aloud") else tr("Stimmen und Geräusche", "voices and effects")
         SetPage.AI -> if (vm.anyProviderReady) tr("Bereit", "Ready") + " · " + app.velthar.ai.ProviderDefs.byId(vm.providerOrder.first()).label else tr("Noch nicht eingerichtet", "Not set up yet")
-        SetPage.FILTER -> "FSK ${f.fsk} · " + when (f.romance) { 0 -> tr("keine Romantik", "no romance"); 1 -> "Flirt"; else -> tr("Romantik", "Romance") }
+        SetPage.FILTER -> "FSK ${f.fsk} · " + when (f.romance) { 0 -> tr("keine Romantik", "no romance"); 1 -> "Flirt"; 2 -> tr("Romantik", "Romance"); else -> tr("sinnlich", "sensual") }
         SetPage.NOTES -> tr("Wer dich wann anschreiben darf", "Who may write to you, and when")
         SetPage.SAFE -> if (s.pinHash != null) tr("Mit Code gesichert", "Protected with a code") else tr("Kein Code gesetzt", "No code set")
         SetPage.UPDATE -> vm.update?.let { tr("Neu: Version ${it.version}", "New: version ${it.version}") } ?: "Version ${vm.appVersion}" } }
@@ -312,12 +312,7 @@ private fun SettingsPage(vm: AppViewModel, page: SetPage) {
 
         }
         SetPage.FILTER -> {
-            Text(tr("Altersfreigabe", "Age rating"), style = MaterialTheme.typography.labelMedium)
-            ChoiceGroup(listOf(12, 16, 18).map { it to "FSK $it" }, f.fsk, { a -> filt { it.copy(fsk = a) } })
-            FskHint()
-            Text(tr("Romantik", "Romance"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelMedium)
-            ChoiceGroup(listOf(0 to tr("Keine", "None"), 1 to "Flirt", 2 to tr("Romantik", "Romance")), f.romance, { i -> filt { it.copy(romance = i) } })
-            Text(tr("Romantik blendet bei Intimität ab (Fade-to-black).", "Romance fades to black at intimate moments."), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AgeAndRomance(vm, MaterialTheme.typography.labelMedium)
             LabeledSlider(tr("Gewalt", "Violence"), f.violence, 0, 3, tr("keine", "none") to tr("drastisch", "graphic")) { v -> filt { it.copy(violence = v) } }
             SwitchRow(tr("Blut", "Blood"), f.blood) { v -> filt { it.copy(blood = v) } }
             SwitchRow(tr("Organe / Gore", "Organs / gore"), f.gore) { v -> filt { it.copy(gore = v) } }

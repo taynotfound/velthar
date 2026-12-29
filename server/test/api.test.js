@@ -313,6 +313,13 @@ test('extras: Sonnet for stories, Claude for the memory, photos described and ne
   assert.ok(!fs.readdirSync(process.env.DATA_DIR).some(f => /jpe?g|photo|look/.test(f)));
 });
 
+test('love scenes never reach Claude: not as a page, not as a summary, not as the backup', async () => {
+  const asked = () => seen.filter(s => s.url === '/claude').length, n = asked();
+  for (const model of ['velthar', 'velthar-story', 'velthar-helper']) for (const content of ['tell a story', 'slow gemini']) {
+    const r = await call('POST', '/v1/chat/completions', { model, no_claude: true, messages: [{ role: 'user', content }] }); assert.ok(!/Claude|Es war einmal/.test(r.text || JSON.stringify(r.json))); }
+  assert.equal(asked(), n); assert.ok(!seen.some(s => s.body && 'no_claude' in s.body), 'the flag stays here');
+});
+
 test('a purse that runs low: the best writer takes every third page, the small one thinks first, an empty one pays nobody', () => {
   const { storyWriter } = require('../server'), w = p => Array.from({ length: 6 }, () => storyWriter(p));
   assert.ok(w(0.9).every(x => x.model === 'claude-sonnet-5-6')); assert.equal(w(0.4).filter(x => x.model === 'claude-sonnet-5-6').length, 2);

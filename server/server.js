@@ -344,7 +344,7 @@ const CLAUDE_PRICE = { 'claude-haiku-5-5': { in: 0.10, out: 0.50, read: 0.1 }, '
 const pace = require('./pace').createPace(DATA, { paid: !!CFG.anthropicKey, resetDay: CFG.claudeResetDay, budget: CFG.claudeBudgetUsd, daily: CFG.claudeDailyUsd, min: CFG.freeMin, max: CFG.freeMax, price: CLAUDE_PRICE });
 
 /** Marks the body of a test run. A symbol: it goes along inside the server and never into a request. */
-const TEST = Symbol('test');
+const TEST = Symbol('test'), NO_CLAUDE = Symbol('no claude');
 
 /** One reply from Claude over the Messages API, handed back in the OpenAI shape the rest of the chain speaks. */
 async function claude(body, { model = CFG.claudeModel, extra = false, think = false, timeout = CFG.upstreamTimeoutMs } = {}) {
@@ -458,7 +458,8 @@ async function complete(body, main = false, story = false) {
   const t0 = Date.now();
   let r;
   // Extras: the better model for stories, Claude for the memory. A refusal, an error or an empty purse: on as usual.
-  const nice = main ? story && CFG.claudeStoryModel !== 'off' && storyWriter(pace.purse(body[TEST])) : CFG.claudeHelpers && pace.extras(body[TEST]) && { model: CFG.claudeModel };
+  const never = body[NO_CLAUDE];   // love scenes between adults: Anthropic's rules don't allow them, so Claude never sees them
+  const nice = never ? null : main ? story && CFG.claudeStoryModel !== 'off' && storyWriter(pace.purse(body[TEST])) : CFG.claudeHelpers && pace.extras(body[TEST]) && { model: CFG.claudeModel };
   const better = nice && nice.model;
   if (better && CFG.anthropicKey) {
     const c = await claude(body, { ...nice, extra: true, timeout: 45_000 }).catch(upstreamError);
@@ -469,7 +470,7 @@ async function complete(body, main = false, story = false) {
   }
   // CLAUDE_MAIN: Claude writes the main replies (chat, stories); the free chain is the fallback when Claude is
   // down or its budget is spent.
-  const claudeFirst = main && CFG.claudeMain && !!CFG.anthropicKey && pace.allowed(body[TEST]);
+  const claudeFirst = !never && main && CFG.claudeMain && !!CFG.anthropicKey && pace.allowed(body[TEST]);
   if (claudeFirst) {
     const c = await claude(body).catch(upstreamError);
     c.trace = [...(r?.trace || []), `claude=${c.status}/${modelOf(c)}/${Date.now() - t0}ms`];
@@ -478,7 +479,7 @@ async function complete(body, main = false, story = false) {
     r = c;
   }
   for (let i = 0; i <= CFG.quickRetries; i++) {
-    r = await completeOnce(body, r?.trace, claudeFirst);
+    r = await completeOnce(body, r?.trace, claudeFirst || never);
     if (r.status === 200 || ![429, 502, 503].includes(r.status) || Date.now() - t0 > 8000) break;
     await new Promise(res => setTimeout(res, 600 * (i + 1)));
   }
@@ -565,6 +566,7 @@ async function chat(req, res) {
     if (chain.length > 1) out.models = chain;
   }
   if (test) out[TEST] = true;
+  if (body.no_claude === true) out[NO_CLAUDE] = true;
   const helper = body.model === 'velthar-helper', t0 = Date.now(); if (!wantsImage && !test) pace.asked(device, helper);
   const r = wantsImage ? await openrouter(out) : await complete(out, !helper, body.model === 'velthar-story');
   if (test) { if (!wantsImage) pace.tested(!helper && goodReply(r) && !r.extra); } else if (!wantsImage) pace.answered(helper, goodReply(r), modelOf(r), Date.now() - t0, !!r.extra);

@@ -1,5 +1,6 @@
 package app.velthar
 
+import app.velthar.game.Grown
 import app.velthar.ui.BookPrint
 import app.velthar.game.Life
 
@@ -155,8 +156,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (b !== builtSeen) { builtSeen = b; Life.built = app.velthar.game.Build.places(b) }
     }
     init { syncTown() }
-    private fun commit(d: AppData) {
-        data = d
+    private fun commit(asked: AppData) {
+        val d = asked.copy(profiles = asked.profiles.map(Grown::kept)); data = d
         syncTown()
         saveJob?.cancel()
         saveJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(350); store.save(d) }
@@ -442,10 +443,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cfg = providerConfig(id)
         if (!cfg.enabled) return null
         return when (id) {
-            "anthropic" -> if (cfg.apiKey.isBlank()) null else ClaudeClient(cfg.apiKey, if (cheapClaude) ClaudeClient.CHEAP_MODEL else cfg.model)
+            "anthropic" -> if (cfg.apiKey.isBlank() || Grown.sensual(profile)) null else ClaudeClient(cfg.apiKey, if (cheapClaude) ClaudeClient.CHEAP_MODEL else cfg.model)
             "local" -> LocalProvider(getApplication(), data.settings.localModel, data.settings.localGpu)
             // Main replies use the server's main model, stories its best one; summaries, tags and helpers its cheaper one.
-            "velthar" -> OpenAiCompatProvider(ProviderDefs.VELTHAR, cfg.copy(model = if (story) "velthar-story" else if (cheapClaude) "velthar-helper" else "velthar"))
+            "velthar" -> OpenAiCompatProvider(ProviderDefs.VELTHAR, cfg.copy(model = if (story) "velthar-story" else if (cheapClaude) "velthar-helper" else "velthar"), noClaude = Grown.sensual(profile))
             else -> OpenAiCompatProvider(ProviderDefs.byId(id), cfg)
         }
     }
@@ -3504,6 +3505,7 @@ ${Prompts.contentRules(profile.filters)}
     }
 
     init {
+        if (data.profiles.any { Grown.kept(it) != it }) commit(data)   // saves from before the question was asked
         // Install id for the server (random, not personal).
         if (data.settings.deviceId.isBlank()) updateSettings { it.copy(deviceId = java.util.UUID.randomUUID().toString()) }
         VeltharApi.deviceId = data.settings.deviceId

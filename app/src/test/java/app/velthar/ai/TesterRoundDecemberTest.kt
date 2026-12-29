@@ -88,40 +88,40 @@ class TesterRoundDecemberTest {
         assertTrue("noch nichts" in Prompts.pipHelp(null))
     }
 
-    // ---- three Junas (26.12.2026)
+    // ---- three Liadans (26.12.2026)
 
-    private val juna = Character(id = "j", name = "Juna Weber"); private val brann = Character(id = "b", name = "Brann Eisen"); private val vex = Character(id = "v", name = "Vex")
+    private val juna = Character(id = "j", name = "Liadan Weber"); private val brann = Character(id = "b", name = "Brandt Eisen"); private val vex = Character(id = "v", name = "Berenike")
     private val people = listOf(juna, brann, vex)
     private val hour = 3_600_000L
     private val talk = app.velthar.data.Talk("j", "b", "Taverne", 10 * hour, "Der kaputte Krug", listOf(
-        app.velthar.data.TalkLine("j", "*lacht* Du hast den Krug fallen lassen!"), app.velthar.data.TalkLine("b", "Der Krug war vorher schon kaputt."), app.velthar.data.TalkLine("j", "Natürlich, Brann.")))
+        app.velthar.data.TalkLine("j", "*lacht* Du hast den Krug fallen lassen!"), app.velthar.data.TalkLine("b", "Der Krug war vorher schon kaputt."), app.velthar.data.TalkLine("j", "Natürlich, Brandt.")))
     private fun note(c: Character, vararg said: String, talks: List<app.velthar.data.Talk> = listOf(talk)) =
         Overheard.note(c, said.map { ChatMessage("user", it) }, talks, people, "Tay", 13 * hour)
-    private val paste = "Mitgehört · Juna & Brann\nJuna: lacht Du hast den Krug fallen lassen!\nBrann: Der Krug war vorher schon kaputt."
+    private val paste = "Mitgehört · Liadan & Brandt\nLiadan: lacht Du hast den Krug fallen lassen!\nBrandt: Der Krug war vorher schon kaputt."
 
     @Test fun aPastedTalkIsRememberedAndNobodyIsTakenForJuna() {
         val n = note(juna, paste)
-        assertTrue(n, "zwischen DIR und Brann (vor 3 Stunden, Taverne" in n && "DU (Juna): »*lacht* Du hast" in n && "Brann: »Der Krug war" in n)
-        assertTrue(n, "Spieler heißt Tay und ist KEINER der Sprecher" in n && "EINE Person namens Juna" in n)
+        assertTrue(n, "zwischen DIR und Brandt (vor 3 Stunden, Taverne" in n && "DU (Liadan): »*lacht* Du hast" in n && "Brandt: »Der Krug war" in n)
+        assertTrue(n, "Spieler heißt Tay und ist KEINER der Sprecher" in n && "EINE Person namens Liadan" in n)
         assertTrue(note(juna, paste, "Und was meintest du damit?").contains("BELAUSCHT"))   // still the subject one turn later
         assertTrue(note(vex, paste).contains("NICHT dabei"))
     }
 
     @Test fun aTalkNoLongerStoredIsReadFromItsLabels() {
         val n = note(juna, paste, talks = emptyList())
-        assertTrue(n, "DIR (Juna) und Brann" in n && "hast DU gesagt" in n)
-        assertEquals("", note(juna, "Einkaufen: Brot\nJuna: das bist du", talks = emptyList()))
+        assertTrue(n, "DIR (Liadan) und Brandt" in n && "hast DU gesagt" in n)
+        assertEquals("", note(juna, "Einkaufen: Brot\nLiadan: das bist du", talks = emptyList()))
     }
 
     @Test fun mentioningTheOtherOneBringsTheTalkBackAndSmallTalkDoesNot() {
-        assertTrue(note(juna, "Was hast du mit Brann besprochen?").contains("ERINNERST"))
+        assertTrue(note(juna, "Was hast du mit Brandt besprochen?").contains("ERINNERST"))
         assertEquals("", note(juna, "Wie war dein Tag?"))
-        assertEquals("", note(vex, "Wie geht es Brann?"))
+        assertEquals("", note(vex, "Wie geht es Brandt?"))
     }
 
     @Test fun onlyThePastedMessageIsFramed() {
         val names = people.map { it.name }
         assertTrue(Overheard.frame(ChatMessage("user", paste), listOf(talk), names).text.startsWith("[Der Spieler zeigt"))
-        for (m in listOf(ChatMessage("user", "Hallo Juna"), ChatMessage("assistant", paste))) assertEquals(m, Overheard.frame(m, listOf(talk), names))
+        for (m in listOf(ChatMessage("user", "Hallo Liadan"), ChatMessage("assistant", paste))) assertEquals(m, Overheard.frame(m, listOf(talk), names))
     }
 }

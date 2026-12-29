@@ -89,7 +89,7 @@ private suspend fun shareSong(ctx: android.content.Context, song: Song) {
         .putExtra(Intent.EXTRA_SUBJECT, song.title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), song.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** ⋮ → "Junas Lieder": every song a musician wrote for you – play, save, share, delete, or ask for a new one. */
+/** ⋮ → "Liadans Lieder": every song a musician wrote for you – play, save, share, delete, or ask for a new one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongsSheet(vm: AppViewModel, c: Character, onDismiss: () -> Unit) {

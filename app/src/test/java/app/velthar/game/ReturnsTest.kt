@@ -19,11 +19,11 @@ class ReturnsTest {
     @Test fun notTheDeadNorStrangers() { val s = now(5); fun who(o: Story) = Returns.due(s, with(s, o))?.name
         assertEquals("Torben", who(old.copy(ending = Ending("Aus", "Hedda ist tot.")))); assertNull(who(old.copy(ending = null))); assertNull(who(old.copy(worldId = "neonia"))); assertNull(who(old.copy(learn = "en"))); assertNull(who(old.copy(messages = emptyList(), state = old.state.copy(relations = emptyMap()))))
         val here = s.copy(state = s.state.copy(npcs = mapOf("Hedda" to "x"))); assertEquals("Torben", Returns.due(here, with(here, old))!!.name) }
-    @Test fun aCompanionRemembersWhatWasPlayedLast() { val c = Character(id = "y", name = "Ysolde"); fun tale(n: Int, played: Long) = Story(id = "t$n", title = "Tale $n", companionIds = listOf("y"), messages = listOf(say("Seite $n.")), lastPlayed = played)
+    @Test fun aCompanionRemembersWhatWasPlayedLast() { val c = Character(id = "y", name = "Erishti"); fun tale(n: Int, played: Long) = Story(id = "t$n", title = "Tale $n", companionIds = listOf("y"), messages = listOf(say("Seite $n.")), lastPlayed = played)
         val p = Profile(characters = listOf(c), stories = listOf(tale(1, 90), tale(2, 10), tale(3, 20), tale(4, 30), old.copy(companionIds = listOf("y"), lastPlayed = 80))); val t = Returns.shared(c, p)
         assertTrue(t, "Tale 1" in t && "Tale 4" in t && "Tale 2" !in t && "Tale 3" !in t && "VORBEI" in t && "gehört wieder dem Tal" in t && t.indexOf("Tale 1") > t.indexOf("Rabenfurt")); assertEquals("", Returns.shared(Character(id = "x", name = "X"), p))
-        val s = now(5).copy(companionIds = listOf("y")); assertTrue("Ysolde war damals dabei" in Returns.note(Returns.due(s, Profile(characters = listOf(c), stories = listOf(s, old.copy(companionIds = listOf("y"))))))) }
-    @Test fun atTheTableTheyKnowWhoWasThere() { val y = Character(id = "y", name = "Ysolde"); val u = Character(id = "u", name = "Ulf"); val p = Profile(characters = listOf(y, u), stories = listOf(old.copy(companionIds = listOf("y"), lastPlayed = 80)))
-        val t = Returns.atTheTable(listOf(y, u), p); assertTrue(t, "DABEI: Ysolde." in t && "VORBEI" in t); assertEquals("", Returns.atTheTable(listOf(u), p))
-        assertTrue("DABEI: Ysolde." in app.velthar.ai.Prompts.groupSystem(listOf(y, u), p, null)) }
+        val s = now(5).copy(companionIds = listOf("y")); assertTrue("Erishti war damals dabei" in Returns.note(Returns.due(s, Profile(characters = listOf(c), stories = listOf(s, old.copy(companionIds = listOf("y"))))))) }
+    @Test fun atTheTableTheyKnowWhoWasThere() { val y = Character(id = "y", name = "Erishti"); val u = Character(id = "u", name = "Ulf"); val p = Profile(characters = listOf(y, u), stories = listOf(old.copy(companionIds = listOf("y"), lastPlayed = 80)))
+        val t = Returns.atTheTable(listOf(y, u), p); assertTrue(t, "DABEI: Erishti." in t && "VORBEI" in t); assertEquals("", Returns.atTheTable(listOf(u), p))
+        assertTrue("DABEI: Erishti." in app.velthar.ai.Prompts.groupSystem(listOf(y, u), p, null)) }
 }

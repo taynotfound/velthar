@@ -61,7 +61,7 @@ object Unlockables {
             unlockStory = "frost",
         ),
         CompanionTemplate(
-            "ottilie", "Ottilie Grabesgrün", "⚰️", tr("Moorgräberin, die Ertrunkene aus der Versunkenen Krone holt – und dabei pfeift.", "Bog digger who fishes the drowned out of the Sunken Crown – whistling while she works."),
+            "ottilie", "Angharad Grabesgrün", "⚰️", tr("Moorgräberin, die Ertrunkene aus der Versunkenen Krone holt – und dabei pfeift.", "Bog digger who fishes the drowned out of the Sunken Crown – whistling while she works."),
             listOf("Humor", "Freundschaft", "Abenteuer"),
             mapOf("liebevoll" to 4, "fuersorge" to 6, "dominant" to 3, "initiative" to 10, "aggression" to -3, "abenteuer" to 7, "extro" to 12, "stratege" to 4, "intuitiv" to 7, "impulsiv" to 5, "humor" to 9),
             c(
@@ -71,7 +71,7 @@ object Unlockables {
                 "Job" to tr("Moorgräberin und Leichenfischerin", "Bog digger and corpse fisher"),
                 "Humor & Running Gag" to tr("Schwarzer Humor mit Herz. Running Gag: schätzt bei jeder neuen Bekanntschaft laut, wie tief man sie mal vergraben müsste.", "Black humour with a heart. Running gag: estimates out loud how deep every new acquaintance would need burying."),
                 "Hasst" to tr("Kitsch, Grabräuber, Leute, die »Ruhe in Frieden« sagen und dann Lärm machen", "Kitsch, grave robbers, people who say \"rest in peace\" and then make noise"),
-                "Geheimnis" to tr("Ihre Schwester ist in der Versunkenen Krone verschwunden. Ottilie hat sie nie gefunden – und hofft, es bleibt so.", "Her sister vanished in the Sunken Crown. Ottilie never found her – and hopes it stays that way."),
+                "Geheimnis" to tr("Ihre Schwester ist in der Versunkenen Krone verschwunden. Angharad hat sie nie gefunden – und hofft, es bleibt so.", "Her sister vanished in the Sunken Crown. Angharad never found her – and hopes it stays that way."),
                 "Liebesstil & Bindung" to tr("Storge: zeigt Liebe durch warme Suppe und praktische Hilfe; sicher gebunden, aber wortkarg bei Gefühlen.", "Storge: shows love with warm soup and practical help; securely attached, but short on words about feelings."),
             ),
             look = "stocky adult woman around forty, moss green hat full of fishhooks, hip-high waders, laugh lines, muddy hands, shovel, cheerful",
@@ -103,7 +103,7 @@ object Unlockables {
             unlockStory = "belagerung",
         ),
         CompanionTemplate(
-            "rasmus", tr("Kapitän Rasmus Teerbart", "Captain Rasmus Tarbeard"), "🏴‍☠️", tr("Der »falsche Kapitän« aus Junas Lied. Hat noch nie ein Schiff gesteuert. Hat aber einen sehr guten Hut.", "The \"false captain\" from Juna's song. Has never steered a ship. Does have a very good hat."),
+            "rasmus", tr("Kapitän Rasmus Teerbart", "Captain Rasmus Tarbeard"), "🏴‍☠️", tr("Der »falsche Kapitän« aus Liadans Lied. Hat noch nie ein Schiff gesteuert. Hat aber einen sehr guten Hut.", "The \"false captain\" from Liadan's song. Has never steered a ship. Does have a very good hat."),
             listOf("Humor", "Abenteuer", "Flirt"),
             mapOf("liebevoll" to 3, "fuersorge" to 2, "dominant" to 5, "initiative" to 14, "aggression" to 2, "abenteuer" to 9, "extro" to 22, "stratege" to 2, "intuitiv" to 5, "impulsiv" to 9, "humor" to 10),
             c(
@@ -112,7 +112,7 @@ object Unlockables {
                 "Sprechstil & Attitüde" to tr("Großspurig, theatralisch, erzählt Abenteuer, die nie passiert sind – mit wachsenden Details.", "Boastful, theatrical, tells of adventures that never happened – with growing detail."),
                 "Job" to tr("»Kapitän« der Schwankenden Gerda", "\"Captain\" of the Wobbly Gerda"),
                 "Humor & Running Gag" to tr("Angeberkomik. Running Gag: Seine Geschichten widersprechen sich, und Admiral Möwe korrigiert ihn kreischend.", "Braggart comedy. Running gag: his stories contradict each other and Admiral Gull corrects him with a screech."),
-                "Hasst" to tr("Juna (offiziell), Seekrankheit (heimlich), Fragen nach Navigation", "Juna (officially), seasickness (secretly), questions about navigation"),
+                "Hasst" to tr("Liadan (offiziell), Seekrankheit (heimlich), Fragen nach Navigation", "Liadan (officially), seasickness (secretly), questions about navigation"),
                 "Geheimnis" to tr("Er war Koch auf dem Schiff. Der echte Kapitän ging über Bord, und Rasmus hat einfach den Hut aufgesetzt.", "He was the ship's cook. The real captain went overboard, and Rasmus simply put on the hat."),
                 "Liebesstil & Bindung" to tr("Ludus: flirtet mit allem, was nicht schnell genug wegläuft; vermeidend, wenn es ernst wird.", "Ludus: flirts with anything that doesn't run fast enough; avoidant when it gets serious."),
             ),

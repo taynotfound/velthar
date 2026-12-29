@@ -130,17 +130,17 @@ object Templates {
 
     /** Every human has a pet with a will of its own (Pim, a creature, keeps a beetle). */
     private val PETS get() = mapOf(
-        "ysolde" to Pet("Komma", tr("Rabe", "Raven"), "🐦", tr("Krächzt bei falscher Aussprache. Stiehlt Kreide. Hat Ysolde einmal vor einem Fluch gewarnt und lässt sie das nie vergessen.", "Caws at bad pronunciation. Steals chalk. Once warned Ysolde about a curse and never lets her forget it.")),
+        "ysolde" to Pet("Komma", tr("Rabe", "Raven"), "🐦", tr("Krächzt bei falscher Aussprache. Stiehlt Kreide. Hat Erishti einmal vor einem Fluch gewarnt und lässt sie das nie vergessen.", "Caws at bad pronunciation. Steals chalk. Once warned Erishti about a curse and never lets her forget it.")),
         "brann" to Pet("Asche", tr("Wolfshund", "Wolfhound"), "🐕", tr("Riesig, furchtlos gegen Bären – panische Angst vor Eichhörnchen.", "Huge, fearless against bears – terrified of squirrels.")),
-        "mirelle" to Pet(tr("Kapitän Kreisch", "Captain Screech"), tr("Papagei", "Parrot"), "🦜", tr("Plappert Mirelles Geheimnisse im ungünstigsten Moment aus. Laut.", "Blurts out Mirelle's secrets at the worst moment. Loudly.")),
-        "kaelen" to Pet("Madame Neun", tr("Schwarze Katze", "Black cat"), "🐈", tr("Der bessere Spion von beiden. Bringt Kaelen Briefe, die er nicht gestohlen hat.", "The better spy of the two. Brings Kaelen letters he didn't steal.")),
+        "mirelle" to Pet(tr("Kapitän Kreisch", "Captain Screech"), tr("Papagei", "Parrot"), "🦜", tr("Plappert Mirlandes Geheimnisse im ungünstigsten Moment aus. Laut.", "Blurts out Mirlande's secrets at the worst moment. Loudly.")),
+        "kaelen" to Pet("Madame Neun", tr("Schwarze Katze", "Black cat"), "🐈", tr("Der bessere Spion von beiden. Bringt Cassius Briefe, die er nicht gestohlen hat.", "The better spy of the two. Brings Cassius letters he didn't steal.")),
         "pim" to Pet(tr("Herr Knopf", "Mr Button"), tr("Laufkäfer", "Ground beetle"), "🐞", tr("Pims Geschäftspartner. Hat bei jedem Tausch das letzte Wort (sagt Pim).", "Pim's business partner. Gets the last word in every trade (says Pim).")),
         "dagny" to Pet("Brunhild", tr("Kampfziege", "War goat"), "🐐", tr("Rammt alles, was nach Autorität aussieht. Frisst Banner.", "Rams anything that looks like authority. Eats banners.")),
-        "sorrel" to Pet(tr("Stachelkönig", "Prickle King"), tr("Igel", "Hedgehog"), "🦔", tr("Grantig, schnarcht, frisst nur Schnecken, die Sorrel vorher gesegnet hat.", "Grumpy, snores, only eats snails Sorrel has blessed first.")),
+        "sorrel" to Pet(tr("Stachelkönig", "Prickle King"), tr("Igel", "Hedgehog"), "🦔", tr("Grantig, schnarcht, frisst nur Schnecken, die Urpi vorher gesegnet hat.", "Grumpy, snores, only eats snails Urpi has blessed first.")),
         "aurel" to Pet(tr("Seine Exzellenz", "His Excellency"), tr("Pfau", "Peacock"), "🦚", tr("Hält sich für den eigentlichen Diplomaten. Schreit bei Verhandlungen genau im falschen Moment.", "Thinks he's the real diplomat. Screams at exactly the wrong moment in negotiations.")),
         "vex" to Pet(tr("Krümel", "Crumb"), tr("Mini-Imp (faustgroßer Dämon)", "Mini imp (fist-sized demon)"), "😈", tr("Zündet Dinge an, wenn er sich langweilt. Unterschreibt heimlich Verträge mit Fußabdrücken. Hat Angst vor Katzen.", "Sets things on fire when bored. Secretly signs contracts with his footprints. Scared of cats.")),
-        "juna" to Pet(tr("Falschton", "Off-Key"), tr("Kröte", "Toad"), "🐸", tr("Quakt immer einen Halbton daneben. Juna nennt ihn ihren Chor.", "Always croaks a semitone off. Juna calls him her choir.")),
-        "harrik" to Pet("Glut", tr("Feuersalamander", "Fire salamander"), "🦎", tr("Schläft in der Esse, klaut glühende Kohlen, zündet Harriks Pfeife an – meistens die Pfeife.", "Sleeps in the forge, steals glowing coals, lights Harrik's pipe – usually the pipe.")),
+        "juna" to Pet(tr("Falschton", "Off-Key"), tr("Kröte", "Toad"), "🐸", tr("Quakt immer einen Halbton daneben. Liadan nennt ihn ihren Chor.", "Always croaks a semitone off. Liadan calls him her choir.")),
+        "harrik" to Pet("Glut", tr("Feuersalamander", "Fire salamander"), "🦎", tr("Schläft in der Esse, klaut glühende Kohlen, zündet Merowechs Pfeife an – meistens die Pfeife.", "Sleeps in the forge, steals glowing coals, lights Merowech's pipe – usually the pipe.")),
     )
 
     /** What they love / fear on a quest (story tags). */
@@ -314,7 +314,7 @@ object Templates {
 
     private val BASE_COMPANIONS get() = listOf(
         CompanionTemplate(
-            "ysolde", "Ysolde Rabenhain", "🔮", tr("Runenmeisterin mit spitzer Zunge und zu viel Tinte an den Fingern", "Rune mistress with a sharp tongue and too much ink on her fingers"),
+            "ysolde", "Erishti Rabenhain", "🔮", tr("Runenmeisterin mit spitzer Zunge und zu viel Tinte an den Fingern", "Rune mistress with a sharp tongue and too much ink on her fingers"),
             listOf("Flirt", "Romantik", "Mentoring"),
             t("liebevoll" to 3, "fuersorge" to 2, "dominant" to 6, "unterwuerfig" to 1, "initiative" to 14, "aggression" to -2, "abenteuer" to 5, "extro" to 12, "stratege" to 8, "intuitiv" to 6, "impulsiv" to 3),
             mapOf(
@@ -331,7 +331,7 @@ object Templates {
             outfit = tr("Dunkelblauer Reisemantel mit Messingschließen, Tintenflecken an den Manschetten", "Dark blue travelling coat with brass clasps, ink stains on the cuffs"),
         ),
         CompanionTemplate(
-            "brann", "Brann Aschegrund", "🏹", tr("Grimmiger Jäger, der nicht über seine letzte Jagd redet", "Grim hunter who won't talk about his last hunt"),
+            "brann", "Brandt Aschegrund", "🏹", tr("Grimmiger Jäger, der nicht über seine letzte Jagd redet", "Grim hunter who won't talk about his last hunt"),
             listOf("Abenteuer", "Freundschaft", "Zuhören"),
             t("liebevoll" to -2, "fuersorge" to 6, "dominant" to 4, "unterwuerfig" to 0, "initiative" to -4, "aggression" to 2, "abenteuer" to 8, "extro" to -14, "stratege" to 6, "intuitiv" to 9, "impulsiv" to 2),
             mapOf(
@@ -348,7 +348,7 @@ object Templates {
             outfit = tr("Geflickter Lederwams, Wolfsfellkragen", "Patched leather jerkin, wolf-fur collar"),
         ),
         CompanionTemplate(
-            "mirelle", "Mirelle Salzfeder", "🧭", tr("Händlerin, Schmugglerin und Lügnerin mit Herz aus Gold – angeblich", "Merchant, smuggler and liar with a heart of gold – supposedly"),
+            "mirelle", "Mirlande Salzfeder", "🧭", tr("Händlerin, Schmugglerin und Lügnerin mit Herz aus Gold – angeblich", "Merchant, smuggler and liar with a heart of gold – supposedly"),
             listOf("Abenteuer", "Flirt", "Intrige"),
             t("liebevoll" to 4, "fuersorge" to 1, "dominant" to 3, "unterwuerfig" to 2, "initiative" to 10, "aggression" to -3, "abenteuer" to 9, "extro" to 18, "stratege" to 7, "intuitiv" to 5, "impulsiv" to 7),
             mapOf(
@@ -363,7 +363,7 @@ object Templates {
             ),
         ),
         CompanionTemplate(
-            "kaelen", "Kaelen Nebelwacht", "🎭", tr("Höflicher Fremder, der zu viele Fragen stellt", "Polite stranger who asks too many questions"),
+            "kaelen", "Cassius Nebelwacht", "🎭", tr("Höflicher Fremder, der zu viele Fragen stellt", "Polite stranger who asks too many questions"),
             listOf("Intrige", "Romantik", "Reden"),
             t("liebevoll" to 2, "fuersorge" to 3, "dominant" to 5, "unterwuerfig" to 3, "initiative" to 2, "aggression" to -6, "abenteuer" to 4, "extro" to 3, "stratege" to 10, "intuitiv" to 7, "impulsiv" to 0),
             mapOf(
@@ -408,7 +408,7 @@ object Templates {
             outfit = tr("Kettenhemd, Wolfspelzumhang, Runenarmreif", "Chainmail, wolf-fur cloak, rune bracelet"),
         ),
         CompanionTemplate(
-            "sorrel", "Sorrel", "🌿", tr("Kräuterkundige, die dich füttert, verarztet und gnadenlos ausschimpft", "Herbalist who feeds you, patches you up and scolds you mercilessly"),
+            "sorrel", "Urpi", "🌿", tr("Kräuterkundige, die dich füttert, verarztet und gnadenlos ausschimpft", "Herbalist who feeds you, patches you up and scolds you mercilessly"),
             listOf("Zuneigung", "Zuhören", "Mentoring"),
             t("liebevoll" to 9, "fuersorge" to 10, "dominant" to 5, "unterwuerfig" to 0, "initiative" to 6, "aggression" to -7, "abenteuer" to -3, "extro" to 4, "stratege" to 4, "intuitiv" to 10, "impulsiv" to 2),
             mapOf(
@@ -423,7 +423,7 @@ object Templates {
             ),
         ),
         CompanionTemplate(
-            "aurel", tr("Aurel von Glockenturm", "Aurel of Belltower"), "🔔", tr("Adeliger Diplomat, der beim Flirten Etikette unterrichtet", "Noble diplomat who teaches etiquette while flirting"),
+            "aurel", tr("Nedim von Glockenturm", "Nedim of Belltower"), "🔔", tr("Adeliger Diplomat, der beim Flirten Etikette unterrichtet", "Noble diplomat who teaches etiquette while flirting"),
             listOf("Romantik", "Intrige", "Mentoring"),
             t("liebevoll" to 5, "fuersorge" to 4, "dominant" to 7, "unterwuerfig" to 1, "initiative" to 8, "aggression" to -5, "abenteuer" to 2, "extro" to 8, "stratege" to 9, "intuitiv" to 5, "impulsiv" to 1),
             mapOf(
@@ -436,7 +436,7 @@ object Templates {
             ),
         ),
         CompanionTemplate(
-            "vex", "Vex", "🔥", tr("Vertragsdämonin mit perfekten Manieren und sehr kleinem Kleingedrucktem", "Contract demoness with perfect manners and very fine print"),
+            "vex", "Berenike", "🔥", tr("Vertragsdämonin mit perfekten Manieren und sehr kleinem Kleingedrucktem", "Contract demoness with perfect manners and very fine print"),
             listOf("Flirt", "Machtspiel (Dom/Sub)", "Horror"),
             t("liebevoll" to 0, "fuersorge" to -3, "dominant" to 8, "unterwuerfig" to 2, "initiative" to 16, "aggression" to 1, "abenteuer" to 6, "extro" to 14, "stratege" to 10, "intuitiv" to 6, "impulsiv" to 4),
             mapOf(
@@ -450,7 +450,7 @@ object Templates {
             ),
         ),
         CompanionTemplate(
-            "juna", "Juna Lerchensang", "🎻", tr("Bardin, beste Freundin, schlechte Ratgeberin", "Bard, best friend, terrible adviser"),
+            "juna", "Liadan Lerchensang", "🎻", tr("Bardin, beste Freundin, schlechte Ratgeberin", "Bard, best friend, terrible adviser"),
             listOf("Freundschaft", "Reden", "Abenteuer"),
             t("liebevoll" to 8, "fuersorge" to 6, "dominant" to 2, "unterwuerfig" to 2, "initiative" to 10, "aggression" to -6, "abenteuer" to 8, "extro" to 22, "stratege" to 2, "intuitiv" to 7, "impulsiv" to 9),
             mapOf(
@@ -463,7 +463,7 @@ object Templates {
             ),
         ),
         CompanionTemplate(
-            "harrik", tr("Meister Harrik", "Master Harrik"), "⚒️", tr("Alter Zwergenschmied, der dir alles beibringt – wenn du zuhörst", "Old dwarven smith who'll teach you everything – if you listen"),
+            "harrik", tr("Meister Merowech", "Master Merowech"), "⚒️", tr("Alter Zwergenschmied, der dir alles beibringt – wenn du zuhörst", "Old dwarven smith who'll teach you everything – if you listen"),
             listOf("Mentoring", "Freundschaft", "Zuhören"),
             t("liebevoll" to 4, "fuersorge" to 7, "dominant" to 6, "unterwuerfig" to 0, "initiative" to 2, "aggression" to -2, "abenteuer" to -2, "extro" to -5, "stratege" to 7, "intuitiv" to 6, "impulsiv" to 0),
             mapOf(
@@ -488,7 +488,7 @@ object Templates {
         ),
         StoryTemplate(
             "krone", tr("Die Versunkene Krone", "The Sunken Crown"), "🌊", "Abenteuer", tr("Feucht · gefährlich", "Damp · dangerous"), listOf("Abenteuer", "Erkundung"),
-            tr("Türme ragen aus dem Sumpf, Brücken enden im Schlamm. Mirelle hat eine Karte zu einer versunkenen Schatzkammer – und drei Leute, die sie dafür umbringen würden. Das Boot leckt, die Laterne flackert, und irgendetwas unter der Wasseroberfläche folgt euch.", "Towers rise from the swamp, bridges end in mud. Mirelle has a map to a sunken treasury – and three people who'd kill her for it. The boat leaks, the lantern flickers, and something beneath the water is following you."),
+            tr("Türme ragen aus dem Sumpf, Brücken enden im Schlamm. Mirlande hat eine Karte zu einer versunkenen Schatzkammer – und drei Leute, die sie dafür umbringen würden. Das Boot leckt, die Laterne flackert, und irgendetwas unter der Wasseroberfläche folgt euch.", "Towers rise from the swamp, bridges end in mud. Mirlande has a map to a sunken treasury – and three people who'd kill her for it. The boat leaks, the lantern flickers, and something beneath the water is following you."),
             companions = listOf("mirelle"),
         ),
         StoryTemplate(
@@ -498,32 +498,32 @@ object Templates {
         ),
         StoryTemplate(
             "maskenball", tr("Maskenball im Salzpalast", "Masquerade in the Salt Palace"), "🎭", tr("Intrige & Hof", "Intrigue & court"), tr("Elegant · doppeldeutig", "Elegant · ambiguous"), listOf("Intrige", "Romantik"),
-            tr("Kristallwände, die im Kerzenlicht glühen. Jeder trägt eine Maske, jeder hat ein Motiv. Aurel lädt dich zum Tanz und flüstert dir die Regeln ins Ohr – während Kaelen von der Galerie aus beobachtet, mit wem du sprichst. Um Mitternacht soll ein Vertrag unterschrieben werden. Jemand will das verhindern.", "Crystal walls glowing in candlelight. Everyone wears a mask, everyone has a motive. Aurel asks you to dance and whispers the rules in your ear – while Kaelen watches from the gallery to see who you talk to. A treaty is to be signed at midnight. Someone wants to stop it."),
+            tr("Kristallwände, die im Kerzenlicht glühen. Jeder trägt eine Maske, jeder hat ein Motiv. Nedim lädt dich zum Tanz und flüstert dir die Regeln ins Ohr – während Cassius von der Galerie aus beobachtet, mit wem du sprichst. Um Mitternacht soll ein Vertrag unterschrieben werden. Jemand will das verhindern.", "Crystal walls glowing in candlelight. Everyone wears a mask, everyone has a motive. Nedim asks you to dance and whispers the rules in your ear – while Cassius watches from the gallery to see who you talk to. A treaty is to be signed at midnight. Someone wants to stop it."),
             companions = listOf("aurel", "kaelen"),
         ),
         StoryTemplate(
             "frost", tr("Die Spur im Schnee", "Tracks in the Snow"), "❄️", "Horror", tr("Kalt · beklemmend", "Cold · oppressive"), listOf("Horror", "Survival"),
-            tr("Die Mondfrostmark, drei Tage von der nächsten Hütte entfernt. Die Spuren, denen ihr folgt, werden größer, je länger ihr ihnen folgt. Brann sagt, ihr solltet umkehren. Dann sagt er nichts mehr, weil irgendwo im Wald ein Schneeklößchen kichert.", "The Moonfrost March, three days from the nearest hut. The tracks you're following grow larger the longer you follow them. Brann says you should turn back. Then he says nothing at all, because somewhere in the forest a snow dumpling giggles."),
+            tr("Die Mondfrostmark, drei Tage von der nächsten Hütte entfernt. Die Spuren, denen ihr folgt, werden größer, je länger ihr ihnen folgt. Brandt sagt, ihr solltet umkehren. Dann sagt er nichts mehr, weil irgendwo im Wald ein Schneeklößchen kichert.", "The Moonfrost March, three days from the nearest hut. The tracks you're following grow larger the longer you follow them. Brandt says you should turn back. Then he says nothing at all, because somewhere in the forest a snow dumpling giggles."),
             companions = listOf("brann"),
         ),
         StoryTemplate(
             "jahrmarkt", tr("Der Jahrmarkt der Totenbeschwörer", "The Necromancers' Fair"), "🎪", tr("Schwarzer Humor", "Dark humour"), tr("Grotesk · bunt", "Grotesque · colourful"), listOf("Humor", "Horror", "Flirt"),
-            tr("Am Rand der Versunkenen Krone hat der Wanderjahrmarkt der Totenbeschwörer angelegt: dampfende Messingkarussells, die mit Totengeläut statt Musik fahren, und Gaukler, die für den Eintritt keine Münzen nehmen, sondern eine kleine Erinnerung. Ein Skelett jongliert mit Köpfen, die noch Ratschläge geben. Vex bietet dir einen Vertrag an: deine Zukunft – für einen 'kleinen Gefallen'. Und Pim hat etwas Glänzendes vom Wahrsagezelt getauscht. Mit niemandem.", "On the edge of the Sunken Crown the necromancers' travelling fair has moored: steaming brass carousels that turn to a death knell instead of music, and jugglers who don't take coins at the gate but a small memory. A skeleton juggles heads that still give advice. Vex offers you a contract: your future – for a 'small favour'. And Pim has traded something shiny from the fortune-teller's tent. With nobody."),
+            tr("Am Rand der Versunkenen Krone hat der Wanderjahrmarkt der Totenbeschwörer angelegt: dampfende Messingkarussells, die mit Totengeläut statt Musik fahren, und Gaukler, die für den Eintritt keine Münzen nehmen, sondern eine kleine Erinnerung. Ein Skelett jongliert mit Köpfen, die noch Ratschläge geben. Berenike bietet dir einen Vertrag an: deine Zukunft – für einen 'kleinen Gefallen'. Und Pim hat etwas Glänzendes vom Wahrsagezelt getauscht. Mit niemandem.", "On the edge of the Sunken Crown the necromancers' travelling fair has moored: steaming brass carousels that turn to a death knell instead of music, and jugglers who don't take coins at the gate but a small memory. A skeleton juggles heads that still give advice. Berenike offers you a contract: your future – for a 'small favour'. And Pim has traded something shiny from the fortune-teller's tent. With nobody."),
             companions = listOf("vex", "pim"), village = "SKRUPELLOS",
         ),
         StoryTemplate(
             "lehrjahre", tr("Lehrjahre in der Aschemark", "Apprenticeship in the Ash March"), "⚒️", "Slice of Life", tr("Warm · lehrreich", "Warm · educational"), listOf("Mentoring", "Gemütlich"),
-            tr("Meister Harrik nimmt dich als Lehrling. Die Schmiede ist heiß, das Steinbier kalt, die Lektionen hart. Und irgendwo in seinem Lager liegt ein halbfertiges Meisterstück, über das er nicht reden will.", "Master Harrik takes you on as an apprentice. The forge is hot, the stone beer cold, the lessons hard. And somewhere in his storeroom lies a half-finished masterpiece he won't talk about."),
+            tr("Meister Merowech nimmt dich als Lehrling. Die Schmiede ist heiß, das Steinbier kalt, die Lektionen hart. Und irgendwo in seinem Lager liegt ein halbfertiges Meisterstück, über das er nicht reden will.", "Master Merowech takes you on as an apprentice. The forge is hot, the stone beer cold, the lessons hard. And somewhere in his storeroom lies a half-finished masterpiece he won't talk about."),
             companions = listOf("harrik"), village = "SKRUPEL",
         ),
         StoryTemplate(
             "hafen", tr("Piratenhafen Schwarzwasser", "Blackwater Pirate Harbour"), "🏴‍☠️", "Abenteuer", tr("Laut · verwegen", "Loud · daring"), listOf("Abenteuer", "Humor"),
-            tr("Ein Hafen, in dem jeder jemandem Geld schuldet – meistens Mirelle. Juna hat ein Lied über den falschen Kapitän gesungen, und jetzt hängt ein Kopfgeld über euch beiden. Ein Schiff legt bei Sonnenaufgang ab.", "A harbour where everyone owes someone money – usually Mirelle. Juna sang a song about the wrong captain, and now there's a bounty on both of you. A ship leaves at sunrise."),
+            tr("Ein Hafen, in dem jeder jemandem Geld schuldet – meistens Mirlande. Liadan hat ein Lied über den falschen Kapitän gesungen, und jetzt hängt ein Kopfgeld über euch beiden. Ein Schiff legt bei Sonnenaufgang ab.", "A harbour where everyone owes someone money – usually Mirlande. Liadan sang a song about the wrong captain, and now there's a bounty on both of you. A ship leaves at sunrise."),
             companions = listOf("juna", "mirelle"), village = "SKRUPELLOS",
         ),
         StoryTemplate(
             "abend", tr("Ein ruhiger Abend", "A Quiet Evening"), "🍵", "Gemütlich", tr("Ruhig · nah", "Calm · close"), listOf("Gemütlich", "Zuneigung"),
-            tr("Regen auf dem Dach, Feuer im Ofen, Sorrel hat Tee aufgesetzt und weigert sich, dich gehen zu lassen, bevor du gegessen hast. Kein Abenteuer heute. Nur Gespräche – und vielleicht ein Geheimnis, das beim zweiten Becher herauskommt.", "Rain on the roof, a fire in the stove, Sorrel has put the tea on and refuses to let you leave before you've eaten. No adventure today. Just conversation – and maybe a secret that slips out over the second cup."),
+            tr("Regen auf dem Dach, Feuer im Ofen, Urpi hat Tee aufgesetzt und weigert sich, dich gehen zu lassen, bevor du gegessen hast. Kein Abenteuer heute. Nur Gespräche – und vielleicht ein Geheimnis, das beim zweiten Becher herauskommt.", "Rain on the roof, a fire in the stove, Urpi has put the tea on and refuses to let you leave before you've eaten. No adventure today. Just conversation – and maybe a secret that slips out over the second cup."),
             companions = listOf("sorrel"),
         ),
         StoryTemplate(
@@ -539,20 +539,20 @@ object Templates {
         ),
         StoryTemplate(
             "eingeschneit", tr("Eingeschneit mit der Rivalin", "Snowed In With the Rival"), "❄️", "Romantik", tr("Knisternd · streitlustig · langsam", "Crackling · quarrelsome · slow"), listOf("Romantik", "Flirt", "Reden"),
-            tr("Drei Tage Schneesturm, eine Berghütte, ein Kamin, und ausgerechnet Mirelle. Sie hat dir im Herbst den besten Handel des Jahres weggeschnappt und trägt jetzt deinen Mantel. Das Holz reicht für zwei Nächte, der Rum für eine. Sie schlägt ein Spiel vor: Wer lügt, legt ein Scheit nach. Wer die Wahrheit sagt, darf fragen, was er schon immer wissen wollte.",
-                "Three days of blizzard, a mountain hut, one fireplace, and Mirelle of all people. In autumn she snatched the best deal of the year from under your nose, and now she is wearing your coat. The wood will last two nights, the rum one. She suggests a game: whoever lies puts on a log. Whoever tells the truth may ask what they have always wanted to know."),
+            tr("Drei Tage Schneesturm, eine Berghütte, ein Kamin, und ausgerechnet Mirlande. Sie hat dir im Herbst den besten Handel des Jahres weggeschnappt und trägt jetzt deinen Mantel. Das Holz reicht für zwei Nächte, der Rum für eine. Sie schlägt ein Spiel vor: Wer lügt, legt ein Scheit nach. Wer die Wahrheit sagt, darf fragen, was er schon immer wissen wollte.",
+                "Three days of blizzard, a mountain hut, one fireplace, and Mirlande of all people. In autumn she snatched the best deal of the year from under your nose, and now she is wearing your coat. The wood will last two nights, the rum one. She suggests a game: whoever lies puts on a log. Whoever tells the truth may ask what they have always wanted to know."),
             companions = listOf("mirelle"), adult = true,
         ),
         StoryTemplate(
             "tintennacht", tr("Eine Nacht aus Tinte", "A Night of Ink"), "🖋️", "Romantik", tr("Sinnlich · klug · verboten", "Sensual · clever · forbidden"), listOf("Romantik", "Mystery", "Reden"),
-            tr("Ysolde braucht jemanden, der stillhält. Die Schutzrune wirkt nur, wenn sie von Hand auf die Haut geschrieben wird, Zeichen für Zeichen, bis zum Morgen. Mit Wahrtinte: Solange sie feucht ist, kann keiner von euch beiden lügen. Sie hat vorher an alles gedacht, nur daran nicht. »Eine rein fachliche Angelegenheit«, sagt sie. Die Tinte verfärbt sich.",
-                "Ysolde needs someone who can hold still. The protective rune only works when it is written on the skin by hand, sign by sign, until morning. In truth ink: as long as it is wet, neither of you can lie. She thought of everything beforehand except that. \"A purely professional matter,\" she says. The ink changes colour."),
+            tr("Erishti braucht jemanden, der stillhält. Die Schutzrune wirkt nur, wenn sie von Hand auf die Haut geschrieben wird, Zeichen für Zeichen, bis zum Morgen. Mit Wahrtinte: Solange sie feucht ist, kann keiner von euch beiden lügen. Sie hat vorher an alles gedacht, nur daran nicht. »Eine rein fachliche Angelegenheit«, sagt sie. Die Tinte verfärbt sich.",
+                "Erishti needs someone who can hold still. The protective rune only works when it is written on the skin by hand, sign by sign, until morning. In truth ink: as long as it is wet, neither of you can lie. She thought of everything beforehand except that. \"A purely professional matter,\" she says. The ink changes colour."),
             companions = listOf("ysolde"), adult = true,
         ),
         StoryTemplate(
             "siebtersalon", tr("Der siebte Salon", "The Seventh Salon"), "🎭", "Intrige", tr("Dekadent · prickelnd · gefährlich", "Decadent · tingling · dangerous"), listOf("Intrige", "Romantik", "Flirt"),
-            tr("In Carmesin öffnet der siebte Salon nur eine Nacht im Jahr, und nur für Paare. Aurel braucht dort ein Geständnis, du brauchst Aurel als Begleitung. Hausregel: Jede Berührung wird vorher erbeten, laut und mit Namen. Ihr habt das als Schauspiel verabredet. Nach der dritten Bitte fragt er leiser als nötig, und niemand sieht gerade zu.",
-                "In Carmesin the seventh salon opens one night a year, and only for couples. Aurel needs a confession there, and you need Aurel on your arm. House rule: every touch is asked for first, aloud and by name. You agreed it was all an act. After the third request he asks more quietly than he has to, and nobody is watching."),
+            tr("In Carmesin öffnet der siebte Salon nur eine Nacht im Jahr, und nur für Paare. Nedim braucht dort ein Geständnis, du brauchst Nedim als Begleitung. Hausregel: Jede Berührung wird vorher erbeten, laut und mit Namen. Ihr habt das als Schauspiel verabredet. Nach der dritten Bitte fragt er leiser als nötig, und niemand sieht gerade zu.",
+                "In Carmesin the seventh salon opens one night a year, and only for couples. Nedim needs a confession there, and you need Nedim on your arm. House rule: every touch is asked for first, aloud and by name. You agreed it was all an act. After the third request he asks more quietly than he has to, and nobody is watching."),
             companions = listOf("aurel"), worldId = "carmesin", adult = true,
         ),
         StoryTemplate(
@@ -563,44 +563,44 @@ object Templates {
         ),
         StoryTemplate(
             "handschuh", tr("Der zweite Handschuh", "The Second Glove"), "🧤", "Intrige", tr("Knisternd · doppelbödig", "Crackling · double-edged"), listOf("Intrige", "Romantik", "Flirt"),
-            tr("Kaelen hat einen Handschuh in deinem Zimmer vergessen. Kaelen vergisst nichts. Darin steckt eine Uhrzeit, und als es klopft, trägt er den anderen noch. Er will etwas von dir: eine Lüge vor Gericht, morgen früh. Und er will noch etwas, das merkst du daran, dass er zum ersten Mal Du sagt. Bis zum Morgen musst du wissen, welches von beiden der Vorwand ist.",
-                "Kaelen has left a glove in your room. Kaelen never leaves anything. There is an hour written inside it, and when he knocks he is still wearing the other one. He wants something from you: a lie in court, tomorrow morning. And he wants something else; you can tell because for once he forgets to be formal. By dawn you have to know which of the two is the pretext."),
+            tr("Cassius hat einen Handschuh in deinem Zimmer vergessen. Cassius vergisst nichts. Darin steckt eine Uhrzeit, und als es klopft, trägt er den anderen noch. Er will etwas von dir: eine Lüge vor Gericht, morgen früh. Und er will noch etwas, das merkst du daran, dass er zum ersten Mal Du sagt. Bis zum Morgen musst du wissen, welches von beiden der Vorwand ist.",
+                "Cassius has left a glove in your room. Cassius never leaves anything. There is an hour written inside it, and when he knocks he is still wearing the other one. He wants something from you: a lie in court, tomorrow morning. And he wants something else; you can tell because for once he forgets to be formal. By dawn you have to know which of the two is the pretext."),
             companions = listOf("kaelen"), adult = true,
         ),
         StoryTemplate(
             "heissequellen", tr("Unter dem Pass", "Below the Pass"), "♨️", "Romantik", tr("Wortkarg · dampfend", "Sparing with words · steaming"), listOf("Romantik", "Flirt", "Abenteuer"),
-            tr("Zwei Tage Schnee, ein verstauchter Knöchel, und unter dem Pass eine heiße Quelle, die auf keiner Karte steht. Brann kennt sie. Er war einmal mit jemandem hier und hat seither nie davon gesprochen. Er dreht sich höflich um, während du ins Wasser steigst. Dann sagt er ein einziges Wort, und es ist nicht »Gute Nacht«.",
-                "Two days of snow, a sprained ankle, and below the pass a hot spring that is on no map. Brann knows it. He was here with somebody once and has never spoken of it since. He politely turns his back while you get into the water. Then he says a single word, and it isn't “goodnight”."),
+            tr("Zwei Tage Schnee, ein verstauchter Knöchel, und unter dem Pass eine heiße Quelle, die auf keiner Karte steht. Brandt kennt sie. Er war einmal mit jemandem hier und hat seither nie davon gesprochen. Er dreht sich höflich um, während du ins Wasser steigst. Dann sagt er ein einziges Wort, und es ist nicht »Gute Nacht«.",
+                "Two days of snow, a sprained ankle, and below the pass a hot spring that is on no map. Brandt knows it. He was here with somebody once and has never spoken of it since. He politely turns his back while you get into the water. Then he says a single word, and it isn't “goodnight”."),
             companions = listOf("brann"), adult = true,
         ),
         StoryTemplate(
             "strophe", tr("Die verbotene Strophe", "The Forbidden Verse"), "🎶", "Humor", tr("Frech · verspielt", "Cheeky · playful"), listOf("Humor", "Romantik", "Flirt"),
-            tr("Juna hat gewettet, dass sie bis morgen früh das unanständigste Lied von Velthar schreibt. Ihr fehlt eine Strophe. Man könne sie nicht erfinden, behauptet sie, man müsse sie erleben, rein der Kunst wegen. Die Tür klemmt, der Wein ist gut, und zum ersten Mal, seit du sie kennst, reimt sich bei ihr gar nichts mehr.",
-                "Juna has bet that by morning she'll have written the most indecent song in Velthar. She is one verse short. You can't make it up, she claims, you have to live it, purely for the sake of art. The door sticks, the wine is good, and for the first time since you've known her nothing rhymes any more."),
+            tr("Liadan hat gewettet, dass sie bis morgen früh das unanständigste Lied von Velthar schreibt. Ihr fehlt eine Strophe. Man könne sie nicht erfinden, behauptet sie, man müsse sie erleben, rein der Kunst wegen. Die Tür klemmt, der Wein ist gut, und zum ersten Mal, seit du sie kennst, reimt sich bei ihr gar nichts mehr.",
+                "Liadan has bet that by morning she'll have written the most indecent song in Velthar. She is one verse short. You can't make it up, she claims, you have to live it, purely for the sake of art. The door sticks, the wine is good, and for the first time since you've known her nothing rhymes any more."),
             companions = listOf("juna"), adult = true,
         ),
         StoryTemplate(
             "rivalen", tr("Ein Stuhl für zwei", "One Chair for Two"), "📜", "Romantik", tr("Rivalität · langsam brennend", "Rivalry · slow burn"), listOf("Romantik", "Intrige", "Flirt"),
-            tr("Zwei gestandene Gelehrte mit zu viel Stolz: Seit zehn Jahren nehmen Ysolde und du euch gegenseitig jede Entdeckung weg. Jetzt ist in der Runenakademie ein einziger Lehrstuhl frei, und das Archiv schließt euch über Nacht ein: eine letzte Inschrift, wer sie löst, bekommt ihn. Du hast die eine Hälfte, sie die andere. Um Mitternacht rückt sie die Lampe zwischen euch weg und sagt, sie habe deine Arbeiten alle gelesen. Zweimal. Aus Verachtung, natürlich.",
-                "Two seasoned scholars with too much pride: for ten years Ysolde and you have been snatching discoveries from each other. Now there is a single chair vacant at the rune academy, and the archive locks you both in for the night: one last inscription, and whoever solves it gets the post. You have one half of it, she has the other. At midnight she moves the lamp from between you and says she has read all your work. Twice. Out of contempt, of course."),
+            tr("Zwei gestandene Gelehrte mit zu viel Stolz: Seit zehn Jahren nehmen Erishti und du euch gegenseitig jede Entdeckung weg. Jetzt ist in der Runenakademie ein einziger Lehrstuhl frei, und das Archiv schließt euch über Nacht ein: eine letzte Inschrift, wer sie löst, bekommt ihn. Du hast die eine Hälfte, sie die andere. Um Mitternacht rückt sie die Lampe zwischen euch weg und sagt, sie habe deine Arbeiten alle gelesen. Zweimal. Aus Verachtung, natürlich.",
+                "Two seasoned scholars with too much pride: for ten years Erishti and you have been snatching discoveries from each other. Now there is a single chair vacant at the rune academy, and the archive locks you both in for the night: one last inscription, and whoever solves it gets the post. You have one half of it, she has the other. At midnight she moves the lamp from between you and says she has read all your work. Twice. Out of contempt, of course."),
             companions = listOf("ysolde"), adult = true,
         ),
         StoryTemplate(
             "kleingedrucktes", tr("Das Kleingedruckte", "The Fine Print"), "✒️", "Romantik", tr("Verhandelt · verführerisch · ehrlich", "Negotiated · seductive · honest"), listOf("Romantik", "Flirt", "Machtspiel (Dom/Sub)"),
-            tr("Vex hat dir einen Vertrag über eine einzige Nacht vorgelegt, sieben Klauseln, sauber nummeriert. Jede sagt, was einer von euch darf, und bei jeder darfst du streichen, ergänzen oder unterschreiben. Sie liest sie dir selbst vor, langsam, und hält sich wörtlich an jedes Wort, auch an dein Nein. Bis Klausel sechs macht ihr das sichtlich Vergnügen. Klausel sieben ist leer. »Die«, sagt sie und sieht zum ersten Mal nicht dich an, sondern die Feder, »wollte ich eigentlich streichen.«",
-                "Vex has laid a contract for one single night before you, seven clauses, neatly numbered. Each says what one of you may do, and in each you may strike out, add or sign. She reads them to you herself, slowly, and keeps to every word to the letter, your no included. Up to clause six she visibly enjoys it. Clause seven is blank. “That one,” she says, and for the first time she looks not at you but at the quill, “I had actually meant to strike.”"),
+            tr("Berenike hat dir einen Vertrag über eine einzige Nacht vorgelegt, sieben Klauseln, sauber nummeriert. Jede sagt, was einer von euch darf, und bei jeder darfst du streichen, ergänzen oder unterschreiben. Sie liest sie dir selbst vor, langsam, und hält sich wörtlich an jedes Wort, auch an dein Nein. Bis Klausel sechs macht ihr das sichtlich Vergnügen. Klausel sieben ist leer. »Die«, sagt sie und sieht zum ersten Mal nicht dich an, sondern die Feder, »wollte ich eigentlich streichen.«",
+                "Berenike has laid a contract for one single night before you, seven clauses, neatly numbered. Each says what one of you may do, and in each you may strike out, add or sign. She reads them to you herself, slowly, and keeps to every word to the letter, your no included. Up to clause six she visibly enjoys it. Clause seven is blank. “That one,” she says, and for the first time she looks not at you but at the quill, “I had actually meant to strike.”"),
             companions = listOf("vex"), adult = true,
         ),
         StoryTemplate(
             "niemandkrank", tr("Heute ist niemand krank", "Nobody Is Ill Today"), "🌿", "Romantik", tr("Warm · erwachsen · zum Lachen", "Warm · grown-up · full of laughter"), listOf("Romantik", "Humor", "Reden"),
-            tr("Zum ersten Mal seit elf Jahren klopft den ganzen Tag niemand an Sorrels Tür. Kein Husten, kein Hufschlag, kein Splitter. Sie hat dreimal die Gläser sortiert und zweimal dich untersucht. Draußen regnet es warm, drinnen steht die Wanne, die sonst für Rheumakranke ist, und auf dem Ofen das Öl, das sie nur für sich gemischt und noch nie benutzt hat. »Also gut«, sagt sie und löst den ersten Zopf. »Dann kümmert sich heute eben mal jemand um mich. Du hast zwei gesunde Hände, ich habe nachgesehen. Ich sitze, du arbeitest. Und wehe, ich stehe zwischendurch auf und mache es selbst.«",
-                "For the first time in eleven years nobody has knocked on Sorrel's door all day. No cough, no hoof kick, no splinter. She has sorted the jars three times and examined you twice. Outside a warm rain is falling; inside there is the tub that is usually meant for rheumatics, and on the stove the oil she mixed just for herself and has never used. “Very well,” she says, undoing the first braid. “Then today somebody looks after me for once. You have two healthy hands, I checked. I sit, you work. And don't you let me get up and do it myself.”"),
+            tr("Zum ersten Mal seit elf Jahren klopft den ganzen Tag niemand an Urpis Tür. Kein Husten, kein Hufschlag, kein Splitter. Sie hat dreimal die Gläser sortiert und zweimal dich untersucht. Draußen regnet es warm, drinnen steht die Wanne, die sonst für Rheumakranke ist, und auf dem Ofen das Öl, das sie nur für sich gemischt und noch nie benutzt hat. »Also gut«, sagt sie und löst den ersten Zopf. »Dann kümmert sich heute eben mal jemand um mich. Du hast zwei gesunde Hände, ich habe nachgesehen. Ich sitze, du arbeitest. Und wehe, ich stehe zwischendurch auf und mache es selbst.«",
+                "For the first time in eleven years nobody has knocked on Urpi's door all day. No cough, no hoof kick, no splinter. She has sorted the jars three times and examined you twice. Outside a warm rain is falling; inside there is the tub that is usually meant for rheumatics, and on the stove the oil she mixed just for herself and has never used. “Very well,” she says, undoing the first braid. “Then today somebody looks after me for once. You have two healthy hands, I checked. I sit, you work. And don't you let me get up and do it myself.”"),
             companions = listOf("sorrel"), adult = true,
         ),
         StoryTemplate(
             "koje", tr("Eine Koje zu wenig", "One Bunk Too Few"), "⚓", "Romantik", tr("Frech · heimlich · eng", "Cheeky · secret · close"), listOf("Romantik", "Humor", "Flirt"),
-            tr("Vier Tage Überfahrt mit Mirelle, zwanzig Fässer unverzollter Wein und eine einzige Koje. Als der Zoll an Bord kommt, sagt sie, ihr wärt frisch verheiratet, und sieht dich dabei an wie eine Frage. Erst als du nickst, küsst sie dich, und sie nimmt es genauer als nötig. Der Zöllner glaubt euch kein Wort und bezieht die Kammer nebenan. Die Wand ist ein Brett mit Astlöchern. Er wird die ganze Nacht lauschen, ob sich da zwei Verliebte unterhalten oder zwei Schmuggler. »Dann müssen wir eben überzeugend sein«, flüstert Mirelle. »Oder sehr, sehr leise. Was kannst du besser?«",
-                "Four days at sea with Mirelle, twenty barrels of undeclared wine and one single bunk. When the customs come aboard she says you are newly wed, and looks at you like a question. Only when you nod does she kiss you, and she is more thorough about it than necessary. The officer doesn't believe a word and moves into the cabin next door. The wall is one plank with knotholes. All night he will listen for whether those are two lovers talking or two smugglers. “Then we'll have to be convincing,” Mirelle whispers. “Or very, very quiet. Which are you better at?”"),
+            tr("Vier Tage Überfahrt mit Mirlande, zwanzig Fässer unverzollter Wein und eine einzige Koje. Als der Zoll an Bord kommt, sagt sie, ihr wärt frisch verheiratet, und sieht dich dabei an wie eine Frage. Erst als du nickst, küsst sie dich, und sie nimmt es genauer als nötig. Der Zöllner glaubt euch kein Wort und bezieht die Kammer nebenan. Die Wand ist ein Brett mit Astlöchern. Er wird die ganze Nacht lauschen, ob sich da zwei Verliebte unterhalten oder zwei Schmuggler. »Dann müssen wir eben überzeugend sein«, flüstert Mirlande. »Oder sehr, sehr leise. Was kannst du besser?«",
+                "Four days at sea with Mirlande, twenty barrels of undeclared wine and one single bunk. When the customs come aboard she says you are newly wed, and looks at you like a question. Only when you nod does she kiss you, and she is more thorough about it than necessary. The officer doesn't believe a word and moves into the cabin next door. The wall is one plank with knotholes. All night he will listen for whether those are two lovers talking or two smugglers. “Then we'll have to be convincing,” Mirlande whispers. “Or very, very quiet. Which are you better at?”"),
             companions = listOf("mirelle"), adult = true,
         ),
         StoryTemplate(
@@ -611,39 +611,39 @@ object Templates {
         ),
         StoryTemplate(
             "dreizehnbriefe", tr("Dreizehn Briefe", "Thirteen Letters"), "💌", "Romantik", tr("Wehmütig · erwachsen · zweite Chance", "Wistful · grown-up · second chance"), listOf("Romantik", "Reden", "Mystery"),
-            tr("Vor sechs Jahren wart ihr ein Paar, Aurel und du, einen Sommer lang. Dann war er fort, ohne ein Wort. Heute steht er im Garten der Gesandtschaft vor dir, hat die ersten grauen Haare, die er zum ersten Mal nicht versteckt, und legt dir ein Bündel in die Hand: dreizehn Briefe, versiegelt, an dich, nie abgeschickt. »Ich lese sie dir vor«, sagt er, »einen nach dem anderen, und nach jedem darfst du gehen.« Die ersten sind höflich. Ab dem fünften wird er langsamer. Beim neunten legt er das Blatt hin, weil darin steht, was er in all den Nächten gewollt hätte. Er fragt, ob du es hören willst. Oder ob er es dir zeigen darf.",
-                "Six years ago you were a couple, Aurel and you, for one summer. Then he was gone, without a word. Tonight he stands before you in the garden of the embassy with his first grey hairs, which for once he isn't hiding, and puts a bundle into your hand: thirteen letters, sealed, addressed to you, never sent. “I'll read them to you,” he says, “one after the other, and after each of them you may leave.” The first ones are polite. From the fifth on he gets slower. At the ninth he puts the sheet down, because it says what he would have wanted in all those nights. He asks whether you want to hear it. Or whether he may show you."),
+            tr("Vor sechs Jahren wart ihr ein Paar, Nedim und du, einen Sommer lang. Dann war er fort, ohne ein Wort. Heute steht er im Garten der Gesandtschaft vor dir, hat die ersten grauen Haare, die er zum ersten Mal nicht versteckt, und legt dir ein Bündel in die Hand: dreizehn Briefe, versiegelt, an dich, nie abgeschickt. »Ich lese sie dir vor«, sagt er, »einen nach dem anderen, und nach jedem darfst du gehen.« Die ersten sind höflich. Ab dem fünften wird er langsamer. Beim neunten legt er das Blatt hin, weil darin steht, was er in all den Nächten gewollt hätte. Er fragt, ob du es hören willst. Oder ob er es dir zeigen darf.",
+                "Six years ago you were a couple, Nedim and you, for one summer. Then he was gone, without a word. Tonight he stands before you in the garden of the embassy with his first grey hairs, which for once he isn't hiding, and puts a bundle into your hand: thirteen letters, sealed, addressed to you, never sent. “I'll read them to you,” he says, “one after the other, and after each of them you may leave.” The first ones are polite. From the fifth on he gets slower. At the ninth he puts the sheet down, because it says what he would have wanted in all those nights. He asks whether you want to hear it. Or whether he may show you."),
             companions = listOf("aurel"), adult = true,
         ),
         StoryTemplate(
             "aufzug", tr("Zwischen elf und zwölf", "Between Eleven and Twelve"), "🛎️", "Romantik", tr("Modern · schlagfertig · geladen", "Modern · quick-witted · charged"), listOf("Romantik", "Flirt", "Reden"),
-            tr("Neun Stunden habt ihr verhandelt, du für die eine Seite, Vex für die andere, und keiner hat nachgegeben. Um Mitternacht steigt ihr in denselben Hotelaufzug, und zwischen dem elften und dem zwölften Stock bleibt er stehen. Der Techniker kommt in zwei Stunden. Sie zieht die Schuhe aus, setzt sich auf den Boden und lockert den Kragen. »Ab jetzt ist nichts mehr protokolliert«, sagt sie. »Eine Frage du, eine Frage ich. Und wer nicht antworten will, muss sagen, warum.« Ihre erste Frage hat nichts mit dem Vertrag zu tun. Sie hält ihre Zimmerkarte in der Hand und merkt es nicht.",
-                "You have been negotiating for nine hours, you for one side, Vex for the other, and nobody has given an inch. At midnight you get into the same hotel lift, and between the eleventh and the twelfth floor it stops. The engineer will be here in two hours. She takes off her shoes, sits down on the floor and loosens her collar. “From now on nothing is on the record,” she says. “One question from you, one from me. And whoever won't answer has to say why.” Her first question has nothing to do with the contract. She is holding her room key and doesn't notice."),
+            tr("Neun Stunden habt ihr verhandelt, du für die eine Seite, Berenike für die andere, und keiner hat nachgegeben. Um Mitternacht steigt ihr in denselben Hotelaufzug, und zwischen dem elften und dem zwölften Stock bleibt er stehen. Der Techniker kommt in zwei Stunden. Sie zieht die Schuhe aus, setzt sich auf den Boden und lockert den Kragen. »Ab jetzt ist nichts mehr protokolliert«, sagt sie. »Eine Frage du, eine Frage ich. Und wer nicht antworten will, muss sagen, warum.« Ihre erste Frage hat nichts mit dem Vertrag zu tun. Sie hält ihre Zimmerkarte in der Hand und merkt es nicht.",
+                "You have been negotiating for nine hours, you for one side, Berenike for the other, and nobody has given an inch. At midnight you get into the same hotel lift, and between the eleventh and the twelfth floor it stops. The engineer will be here in two hours. She takes off her shoes, sits down on the floor and loosens her collar. “From now on nothing is on the record,” she says. “One question from you, one from me. And whoever won't answer has to say why.” Her first question has nothing to do with the contract. She is holding her room key and doesn't notice."),
             companions = listOf("vex"), worldId = "halvern", adult = true,
         ),
         StoryTemplate(
             "zehnterherbst", tr("Der zehnte Herbst", "The Tenth Autumn"), "🍂", "Romantik", tr("Vertraut · leise · neu entdeckt", "Familiar · quiet · rediscovered"), listOf("Romantik", "Reden", "Gemütlich"),
-            tr("Zehn Jahre seid ihr zusammen, Brann und du. Ihr wisst, wer nachts die Decke stiehlt und wer morgens nicht redet. Seit dem Sommer habt ihr euch kaum gesehen: er im Wald, du auf der Straße, abends zu müde. Heute hat er die Fallen nicht ausgelegt, den Hund zur Nachbarin gebracht und zwei Becher auf den Tisch gestellt. Reden kann er nicht gut, das war nie anders. Also hat er aufgeschrieben, was er dich schon lange fragen wollte, sechs Zeilen auf Birkenrinde. »Lies laut«, sagt er und sieht ins Feuer. »Sonst nehme ich es zurück.« Die dritte Zeile fängt an mit: Ich weiß nicht mehr, was du magst.",
-                "You have been together for ten years, Brann and you. You know who steals the blanket at night and who doesn't talk in the morning. Since summer you have hardly seen each other: him in the woods, you on the road, too tired in the evenings. Today he hasn't set his traps, has taken the dog to the neighbour and put two cups on the table. He isn't good at talking, he never was. So he has written down what he has long wanted to ask you, six lines on birch bark. “Read it aloud,” he says, looking into the fire. “Or I'll take it back.” The third line begins: I no longer know what you like."),
+            tr("Zehn Jahre seid ihr zusammen, Brandt und du. Ihr wisst, wer nachts die Decke stiehlt und wer morgens nicht redet. Seit dem Sommer habt ihr euch kaum gesehen: er im Wald, du auf der Straße, abends zu müde. Heute hat er die Fallen nicht ausgelegt, den Hund zur Nachbarin gebracht und zwei Becher auf den Tisch gestellt. Reden kann er nicht gut, das war nie anders. Also hat er aufgeschrieben, was er dich schon lange fragen wollte, sechs Zeilen auf Birkenrinde. »Lies laut«, sagt er und sieht ins Feuer. »Sonst nehme ich es zurück.« Die dritte Zeile fängt an mit: Ich weiß nicht mehr, was du magst.",
+                "You have been together for ten years, Brandt and you. You know who steals the blanket at night and who doesn't talk in the morning. Since summer you have hardly seen each other: him in the woods, you on the road, too tired in the evenings. Today he hasn't set his traps, has taken the dog to the neighbour and put two cups on the table. He isn't good at talking, he never was. So he has written down what he has long wanted to ask you, six lines on birch bark. “Read it aloud,” he says, looking into the fire. “Or I'll take it back.” The third line begins: I no longer know what you like."),
             companions = listOf("brann"), adult = true,
         ),
         StoryTemplate(
             "verhoer", tr("Das Verhör", "The Interrogation"), "🗝️", "Intrige", tr("Spielerisch · gefährlich ehrlich", "Playful · dangerously honest"), listOf("Romantik", "Intrige", "Machtspiel (Dom/Sub)"),
-            tr("Kaelen kennt jede Art, jemanden zum Reden zu bringen, nur auf dem anderen Stuhl hat er noch nie gesessen. Morgen geht er unter falschem Namen über die Grenze, und du sollst mit ihm üben. Er rückt den Stuhl in die Mitte, legt die Handschuhe ab und dir den Schlüssel in die Hand. »Drei Regeln. Sage ich Rotwein, hören wir auf. Fragst du etwas zweimal, darf ich lügen. Und du bestimmst, wie weit es geht, nicht ich.« Er hat für alles eine Deckgeschichte. Bei der ersten Frage nach dir hat er keine.",
-                "Kaelen knows every way of making somebody talk, but he has never sat in the other chair. Tomorrow he crosses the border under a false name, and you are to practise with him. He moves the chair to the middle, takes off his gloves and puts the key into your hand. “Three rules. If I say claret, we stop. If you ask something twice, I may lie. And you decide how far this goes, not I.” He has a cover story for everything. For the first question about you he has none."),
+            tr("Cassius kennt jede Art, jemanden zum Reden zu bringen, nur auf dem anderen Stuhl hat er noch nie gesessen. Morgen geht er unter falschem Namen über die Grenze, und du sollst mit ihm üben. Er rückt den Stuhl in die Mitte, legt die Handschuhe ab und dir den Schlüssel in die Hand. »Drei Regeln. Sage ich Rotwein, hören wir auf. Fragst du etwas zweimal, darf ich lügen. Und du bestimmst, wie weit es geht, nicht ich.« Er hat für alles eine Deckgeschichte. Bei der ersten Frage nach dir hat er keine.",
+                "Cassius knows every way of making somebody talk, but he has never sat in the other chair. Tomorrow he crosses the border under a false name, and you are to practise with him. He moves the chair to the middle, takes off his gloves and puts the key into your hand. “Three rules. If I say claret, we stop. If you ask something twice, I may lie. And you decide how far this goes, not I.” He has a cover story for everything. For the first question about you he has none."),
             companions = listOf("kaelen"), adult = true,
         ),
         // More ways in, by mood: pick horror, romance, humour, mystery … and start right there.
         StoryTemplate(
             "atmendes_haus", tr("Das Haus, das atmet", "The House That Breathes"), "🏚️", "Horror", tr("Beklemmend · langsam", "Oppressive · slow"), listOf("Horror", "Mystery"),
-            tr("Ein Herrenhaus in den Hängenden Landen, das man dir vererbt hat. Die Wände sind warm. Nachts heben und senken sie sich. Im Keller steht ein gedeckter Tisch für sieben, und jemand hat schon gegessen. Ysolde sagt, das Haus kenne deinen Namen. Das wäre ein Problem.",
-                "A manor in the Hanging Lands that you've inherited. The walls are warm. At night they rise and fall. In the cellar a table is laid for seven, and someone has already eaten. Ysolde says the house knows your name. That would be a problem."),
+            tr("Ein Herrenhaus in den Hängenden Landen, das man dir vererbt hat. Die Wände sind warm. Nachts heben und senken sie sich. Im Keller steht ein gedeckter Tisch für sieben, und jemand hat schon gegessen. Erishti sagt, das Haus kenne deinen Namen. Das wäre ein Problem.",
+                "A manor in the Hanging Lands that you've inherited. The walls are warm. At night they rise and fall. In the cellar a table is laid for seven, and someone has already eaten. Erishti says the house knows your name. That would be a problem."),
             companions = listOf("ysolde"),
         ),
         StoryTemplate(
             "stille_glocke", tr("Die stille Glocke", "The Silent Bell"), "🔕", "Horror", tr("Unheimlich · leise", "Eerie · quiet"), listOf("Horror", "Mystery", "Survival"),
-            tr("Im Dorf Grauwasser hat die Glocke aufgehört zu läuten. Seitdem vergessen die Leute ihre Namen – erst die Kinder der Nachbarn, dann die eigenen. Einer hat schon seinen Schatten vergessen. Du hast drei Tage, bevor du deinen vergisst. Brann hat seinen Bogen gespannt, aber worauf schießt man hier?",
-                "In the village of Greywater the bell stopped ringing. Since then people forget their names – first their neighbours' children, then their own. One has already forgotten his shadow. You have three days before you forget yours. Brann has strung his bow, but what do you shoot at here?"),
+            tr("Im Dorf Grauwasser hat die Glocke aufgehört zu läuten. Seitdem vergessen die Leute ihre Namen – erst die Kinder der Nachbarn, dann die eigenen. Einer hat schon seinen Schatten vergessen. Du hast drei Tage, bevor du deinen vergisst. Brandt hat seinen Bogen gespannt, aber worauf schießt man hier?",
+                "In the village of Greywater the bell stopped ringing. Since then people forget their names – first their neighbours' children, then their own. One has already forgotten his shadow. You have three days before you forget yours. Brandt has strung his bow, but what do you shoot at here?"),
             companions = listOf("brann"), village = "NEUTRAL",
         ),
         StoryTemplate(
@@ -654,44 +654,44 @@ object Templates {
         ),
         StoryTemplate(
             "brief", tr("Der Brief ohne Absender", "The Letter Without a Sender"), "💌", "Romantik", tr("Sehnsüchtig · verspielt", "Longing · playful"), listOf("Romantik", "Flirt", "Mystery"),
-            tr("Jeden Morgen liegt ein neuer Liebesbrief unter deiner Tür. Er weiß Dinge, die nur drei Menschen wissen können. Juna schwört, sie war's nicht, und dichtet trotzdem schon eine Ballade darüber. Aurel bietet an, den Absender zu finden – sehr hilfsbereit. Verdächtig hilfsbereit.",
-                "Every morning a new love letter lies under your door. It knows things only three people could know. Juna swears it wasn't her and is already writing a ballad about it. Aurel offers to find the sender – very helpful. Suspiciously helpful."),
+            tr("Jeden Morgen liegt ein neuer Liebesbrief unter deiner Tür. Er weiß Dinge, die nur drei Menschen wissen können. Liadan schwört, sie war's nicht, und dichtet trotzdem schon eine Ballade darüber. Nedim bietet an, den Absender zu finden – sehr hilfsbereit. Verdächtig hilfsbereit.",
+                "Every morning a new love letter lies under your door. It knows things only three people could know. Liadan swears it wasn't her and is already writing a ballad about it. Nedim offers to find the sender – very helpful. Suspiciously helpful."),
             companions = listOf("juna", "aurel"),
         ),
         StoryTemplate(
             "verlobung", tr("Verlobt mit einem Spion", "Engaged to a Spy"), "💍", "Romantik", tr("Prickelnd · intrigant · komisch", "Sparkling · scheming · funny"), listOf("Romantik", "Intrige", "Humor"),
-            tr("Für eine Mission müsst ihr ein verliebtes Paar spielen: Kaelen und du, eine Woche lang, auf dem Landgut einer Gräfin, die Lügner riecht. Getrennte Betten gibt es nicht. Die Gräfin will euren ersten Kuss sehen. Kaelen sagt, er habe »alles im Griff«. Sein Handschuh zittert.",
-                "For a mission you have to play a couple in love: Kaelen and you, for a week, at the estate of a countess who can smell liars. There are no separate beds. The countess wants to see your first kiss. Kaelen says he has \"everything under control\". His glove is trembling."),
+            tr("Für eine Mission müsst ihr ein verliebtes Paar spielen: Cassius und du, eine Woche lang, auf dem Landgut einer Gräfin, die Lügner riecht. Getrennte Betten gibt es nicht. Die Gräfin will euren ersten Kuss sehen. Cassius sagt, er habe »alles im Griff«. Sein Handschuh zittert.",
+                "For a mission you have to play a couple in love: Cassius and you, for a week, at the estate of a countess who can smell liars. There are no separate beds. The countess wants to see your first kiss. Cassius says he has \"everything under control\". His glove is trembling."),
             companions = listOf("kaelen"),
         ),
         StoryTemplate(
             "schatten", tr("Wer hat meinen Schatten gesehen?", "Has Anyone Seen My Shadow?"), "👤", tr("Schwarzer Humor", "Dark humour"), tr("Absurd · chaotisch", "Absurd · chaotic"), listOf("Humor", "Abenteuer"),
-            tr("Du hast etwas unterschrieben. Vex sagt, es war »nur eine Formalität«. Seit heute früh fehlt dein Schatten – er feiert offenbar in jeder Taverne der Stadt, hat Schulden gemacht und sich verlobt. Krümel hat Feuer gelegt. Das hatte nichts damit zu tun, sagt Vex.",
-                "You signed something. Vex says it was \"just a formality\". Since this morning your shadow is missing – it's apparently partying in every tavern in town, has run up debts and got engaged. Krümel set something on fire. That's unrelated, says Vex."),
+            tr("Du hast etwas unterschrieben. Berenike sagt, es war »nur eine Formalität«. Seit heute früh fehlt dein Schatten – er feiert offenbar in jeder Taverne der Stadt, hat Schulden gemacht und sich verlobt. Krümel hat Feuer gelegt. Das hatte nichts damit zu tun, sagt Berenike.",
+                "You signed something. Berenike says it was \"just a formality\". Since this morning your shadow is missing – it's apparently partying in every tavern in town, has run up debts and got engaged. Krümel set something on fire. That's unrelated, says Berenike."),
             companions = listOf("vex"), village = "SKRUPELLOS",
         ),
         StoryTemplate(
             "wettkochen", tr("Das große Wettkochen", "The Great Cook-Off"), "🍲", tr("Humor", "Humour"), tr("Gemütlich · chaotisch", "Cosy · chaotic"), listOf("Humor", "Gemütlich", "Freundschaft"),
-            tr("Das Erntefest von Moosgrund, ein Kessel, ein Preis: ein Fass Steinbier. Sorrel kocht ihre ewigen Bohnen, Harrik schwört auf »Eintopf nach Schmiedeart« (es ist Eisen drin). Irgendwer sabotiert die Kessel – und Pim hat die Hauptzutat »getauscht«.",
-                "The harvest festival of Moosgrund, one cauldron, one prize: a barrel of stone beer. Sorrel cooks her eternal beans, Harrik swears by \"smith-style stew\" (there's iron in it). Someone is sabotaging the cauldrons – and Pim has \"traded\" the main ingredient."),
+            tr("Das Erntefest von Moosgrund, ein Kessel, ein Preis: ein Fass Steinbier. Urpi kocht ihre ewigen Bohnen, Merowech schwört auf »Eintopf nach Schmiedeart« (es ist Eisen drin). Irgendwer sabotiert die Kessel – und Pim hat die Hauptzutat »getauscht«.",
+                "The harvest festival of Moosgrund, one cauldron, one prize: a barrel of stone beer. Urpi cooks her eternal beans, Merowech swears by \"smith-style stew\" (there's iron in it). Someone is sabotaging the cauldrons – and Pim has \"traded\" the main ingredient."),
             companions = listOf("sorrel", "harrik", "pim"), village = "SKRUPEL",
         ),
         StoryTemplate(
             "bruecke", tr("Mord auf der Schlafenden Brücke", "Murder on the Sleeping Bridge"), "🌉", "Mystery", tr("Klassisch · kniffelig", "Classic · tricky"), listOf("Mystery", "Intrige"),
-            tr("Nebel hat die Schlafende Brücke von beiden Ufern abgeschnitten. Im Brückengasthaus: neun Reisende, ein Toter mit einem Lächeln im Gesicht und ein Brückengeist, der nur in Reimen aussagt. Kaelen hat schon drei Verdächtige. Du bist einer davon.",
-                "Fog has cut the Sleeping Bridge off from both banks. In the bridge inn: nine travellers, a dead man with a smile on his face and a bridge spirit who only testifies in rhyme. Kaelen already has three suspects. You're one of them."),
+            tr("Nebel hat die Schlafende Brücke von beiden Ufern abgeschnitten. Im Brückengasthaus: neun Reisende, ein Toter mit einem Lächeln im Gesicht und ein Brückengeist, der nur in Reimen aussagt. Cassius hat schon drei Verdächtige. Du bist einer davon.",
+                "Fog has cut the Sleeping Bridge off from both banks. In the bridge inn: nine travellers, a dead man with a smile on his face and a bridge spirit who only testifies in rhyme. Cassius already has three suspects. You're one of them."),
             companions = listOf("kaelen", "juna"),
         ),
         StoryTemplate(
             "glasheide", tr("Die Glasheide singt", "The Glass Heath Sings"), "🔭", tr("Abenteuer", "Adventure"), tr("Weit · staunend", "Vast · wondrous"), listOf("Abenteuer", "Erkundung", "Mystery"),
-            tr("Wenn der Wind über die Glasheiden streicht, singen die Halme. Seit einer Woche singen sie ein neues Lied – eine Wegbeschreibung. Mirelle will den Schatz am Ende. Ysolde will wissen, wer das Lied geschrieben hat. Die Glasheide will etwas ganz anderes.",
-                "When the wind sweeps the Glass Heaths, the blades of grass sing. For a week they've been singing a new song – directions. Mirelle wants the treasure at the end. Ysolde wants to know who wrote the song. The heath wants something else entirely."),
+            tr("Wenn der Wind über die Glasheiden streicht, singen die Halme. Seit einer Woche singen sie ein neues Lied – eine Wegbeschreibung. Mirlande will den Schatz am Ende. Erishti will wissen, wer das Lied geschrieben hat. Die Glasheide will etwas ganz anderes.",
+                "When the wind sweeps the Glass Heaths, the blades of grass sing. For a week they've been singing a new song – directions. Mirlande wants the treasure at the end. Erishti wants to know who wrote the song. The heath wants something else entirely."),
             companions = listOf("mirelle", "ysolde"),
         ),
         StoryTemplate(
             "markttag", tr("Markttag in Moosgrund", "Market Day in Moosgrund"), "🧺", "Gemütlich", tr("Warm · klein", "Warm · small"), listOf("Gemütlich", "Freundschaft", "Zuneigung"),
-            tr("Ein freier Tag, ein voller Markt, Honigkuchen in der Luft. Keine Monster, keine Verschwörung – nur Händler, die zu viel reden, ein verlorener Hund, der zu dir will, und Juna, die beschlossen hat, dass heute »euer« Tag ist.",
-                "A day off, a busy market, honey cake in the air. No monsters, no conspiracy – just traders who talk too much, a lost dog that wants to be yours, and Juna, who has decided today is \"your\" day."),
+            tr("Ein freier Tag, ein voller Markt, Honigkuchen in der Luft. Keine Monster, keine Verschwörung – nur Händler, die zu viel reden, ein verlorener Hund, der zu dir will, und Liadan, die beschlossen hat, dass heute »euer« Tag ist.",
+                "A day off, a busy market, honey cake in the air. No monsters, no conspiracy – just traders who talk too much, a lost dog that wants to be yours, and Liadan, who has decided today is \"your\" day."),
             companions = listOf("juna"), village = "SKRUPEL",
         ),
         // Other worlds: modern day, after the fall, and worlds with one strange rule.
@@ -715,50 +715,50 @@ object Templates {
         ),
         StoryTemplate(
             "karawane", tr("Die Karawane der Lieder", "The Caravan of Songs"), "🐛", tr("Abenteuer", "Adventure"), tr("Weit · rau · voller Geschichten", "Vast · rough · full of stories"), listOf("Abenteuer", "Erkundung", "Humor"),
-            tr("Eine Händlerkarawane mit Asselkäfern als Zugtieren nimmt dich mit – gegen Lieder, Arbeit und ein Geheimnis, das du später verraten musst. Mirelle handelt mit allem, Pim »tauscht« mit allem, und irgendwer verfolgt die Karawane seit drei Nächten in einem Bus, der eigentlich nicht mehr fahren dürfte.",
-                "A trading caravan pulled by giant woodlice takes you along – in exchange for songs, work, and a secret you'll have to tell later. Mirelle trades in everything, Pim \"trades\" with everything, and for three nights someone has been following the caravan in a bus that really shouldn't run any more."),
+            tr("Eine Händlerkarawane mit Asselkäfern als Zugtieren nimmt dich mit – gegen Lieder, Arbeit und ein Geheimnis, das du später verraten musst. Mirlande handelt mit allem, Pim »tauscht« mit allem, und irgendwer verfolgt die Karawane seit drei Nächten in einem Bus, der eigentlich nicht mehr fahren dürfte.",
+                "A trading caravan pulled by giant woodlice takes you along – in exchange for songs, work, and a secret you'll have to tell later. Mirlande trades in everything, Pim \"trades\" with everything, and for three nights someone has been following the caravan in a bus that really shouldn't run any more."),
             companions = listOf("mirelle", "pim"), worldId = "aschezeit",
         ),
         StoryTemplate(
             "wahrheit", tr("Ein Diplomat in Wahrstadt", "A Diplomat in Truthtown"), "🤥", tr("Humor", "Humour"), tr("Peinlich · scharf · komisch", "Awkward · sharp · funny"), listOf("Humor", "Intrige", "Romantik"),
-            tr("Du sollst in Wahrstadt einen Handelsvertrag aushandeln – in einer Stadt, in der niemand lügen kann, du inklusive. Aurel begleitet dich und hat zum ersten Mal im Leben Angst vor einem Gespräch. Beim Begrüßungsessen fragt die Bürgermeisterin: »Und, wie gefällt Ihnen mein Kleid?«",
-                "You're to negotiate a trade deal in Truthtown – a city where nobody can lie, you included. Aurel comes along and, for the first time in his life, is afraid of a conversation. At the welcome dinner the mayor asks: \"So, how do you like my dress?\""),
+            tr("Du sollst in Wahrstadt einen Handelsvertrag aushandeln – in einer Stadt, in der niemand lügen kann, du inklusive. Nedim begleitet dich und hat zum ersten Mal im Leben Angst vor einem Gespräch. Beim Begrüßungsessen fragt die Bürgermeisterin: »Und, wie gefällt Ihnen mein Kleid?«",
+                "You're to negotiate a trade deal in Truthtown – a city where nobody can lie, you included. Nedim comes along and, for the first time in his life, is afraid of a conversation. At the welcome dinner the mayor asks: \"So, how do you like my dress?\""),
             companions = listOf("aurel"), worldId = "wahrstadt",
         ),
         StoryTemplate(
             "sonntag", tr("Der ewige Sonntag", "The Endless Sunday"), "🔁", "Mystery", tr("Rätselhaft · verspielt · wehmütig", "Puzzling · playful · wistful"), listOf("Mystery", "Humor", "Zuneigung"),
-            tr("Du wachst auf, die Glocken läuten, ein Hund bellt dreimal. Gestern war auch Sonntag. Vorgestern auch. Um 23:58 passiert am Uhrturm etwas Schlimmes, und um Mitternacht fängt alles von vorn an. Ysolde sagt dir jeden Morgen zum ersten Mal Guten Morgen. Sie runzelt jedes Mal ein bisschen mehr die Stirn.",
-                "You wake up, the bells ring, a dog barks three times. Yesterday was Sunday too. And the day before. At 23:58 something terrible happens at the clock tower, and at midnight it all starts again. Every morning Ysolde says good morning to you for the first time. Every time she frowns a little more."),
+            tr("Du wachst auf, die Glocken läuten, ein Hund bellt dreimal. Gestern war auch Sonntag. Vorgestern auch. Um 23:58 passiert am Uhrturm etwas Schlimmes, und um Mitternacht fängt alles von vorn an. Erishti sagt dir jeden Morgen zum ersten Mal Guten Morgen. Sie runzelt jedes Mal ein bisschen mehr die Stirn.",
+                "You wake up, the bells ring, a dog barks three times. Yesterday was Sunday too. And the day before. At 23:58 something terrible happens at the clock tower, and at midnight it all starts again. Every morning Erishti says good morning to you for the first time. Every time she frowns a little more."),
             companions = listOf("ysolde"), worldId = "schleife",
         ),
         StoryTemplate(
             "kueche", tr("Expedition Küche", "Expedition: Kitchen"), "🐭", tr("Abenteuer", "Adventure"), tr("Winzig · gefährlich · albern", "Tiny · dangerous · silly"), listOf("Abenteuer", "Humor", "Erkundung"),
-            tr("Ihr seid daumenhoch. Brann schwört, er habe schon Bären gejagt – die Katze Mathilda ist größer. Euer Ziel: die Küche, wo angeblich der Grund für die Schrumpfung im Gewürzregal steht. Dazwischen liegen ein Teppich wie ein Dschungel, eine Treppe wie ein Gebirge und eine Mäusefamilie mit Zollgebühren.",
-                "You're thumb-high. Brann swears he has hunted bears – Mathilda the cat is bigger. Your goal: the kitchen, where the reason for the shrinking supposedly sits on the spice rack. In between: a rug like a jungle, stairs like a mountain range and a mouse family charging tolls."),
+            tr("Ihr seid daumenhoch. Brandt schwört, er habe schon Bären gejagt – die Katze Mathilda ist größer. Euer Ziel: die Küche, wo angeblich der Grund für die Schrumpfung im Gewürzregal steht. Dazwischen liegen ein Teppich wie ein Dschungel, eine Treppe wie ein Gebirge und eine Mäusefamilie mit Zollgebühren.",
+                "You're thumb-high. Brandt swears he has hunted bears – Mathilda the cat is bigger. Your goal: the kitchen, where the reason for the shrinking supposedly sits on the spice rack. In between: a rug like a jungle, stairs like a mountain range and a mouse family charging tolls."),
             companions = listOf("brann", "pim"), worldId = "winzig",
         ),
         StoryTemplate(
             "liedmark", tr("Bloß nichts fühlen", "Just Don't Feel Anything"), "🎶", tr("Humor", "Humour"), tr("Laut · peinlich · herzlich", "Loud · embarrassing · heartfelt"), listOf("Humor", "Romantik", "Freundschaft"),
-            tr("In Liedmark singt jeder, der zu viel fühlt. Du hast einen Auftrag, bei dem du sehr ruhig bleiben musst: ein gestohlenes Erbstück zurückholen, ohne dass jemand es merkt. Juna ist begeistert. Harrik hat seit vierzig Jahren nicht gesungen und will, dass es so bleibt. Der Dieb ist ziemlich attraktiv.",
-                "In Songmark anyone who feels too much starts to sing. Your job requires you to stay very calm: get back a stolen heirloom without anyone noticing. Juna is thrilled. Harrik hasn't sung in forty years and wants it to stay that way. The thief is rather attractive."),
+            tr("In Liedmark singt jeder, der zu viel fühlt. Du hast einen Auftrag, bei dem du sehr ruhig bleiben musst: ein gestohlenes Erbstück zurückholen, ohne dass jemand es merkt. Liadan ist begeistert. Merowech hat seit vierzig Jahren nicht gesungen und will, dass es so bleibt. Der Dieb ist ziemlich attraktiv.",
+                "In Songmark anyone who feels too much starts to sing. Your job requires you to stay very calm: get back a stolen heirloom without anyone noticing. Liadan is thrilled. Merowech hasn't sung in forty years and wants it to stay that way. The thief is rather attractive."),
             companions = listOf("juna", "harrik"), worldId = "liedmark",
         ),
         StoryTemplate(
             "gaesteliste", tr("Heute nicht", "Not Tonight"), "🚪", tr("Humor", "Humour"), tr("Laut · nachts · absurd", "Loud · late-night · absurd"), listOf("Humor", "Abenteuer", "Intrige"),
-            tr("Du stehst seit Wochen auf der Gästeliste von Bunker 9 – heute Nacht ist dein Name durchgestrichen. Türsteher Bertram sagt nur: »Heute nicht.« Irgendwer hat dich gestrichen, und bis zum Morgengrauen musst du herausfinden, wer. Juna kennt angeblich »jemanden, der jemanden kennt«. Pim hat schon einen Stempel. Woher, will er nicht sagen.",
-                "You've been on Bunker 9's guest list for weeks – tonight your name is crossed out. Bertram the bouncer just says: \"Not tonight.\" Someone struck you off, and you have until dawn to find out who. Juna supposedly knows \"someone who knows someone\". Pim already has a stamp. He won't say where from."),
+            tr("Du stehst seit Wochen auf der Gästeliste von Bunker 9 – heute Nacht ist dein Name durchgestrichen. Türsteher Bertram sagt nur: »Heute nicht.« Irgendwer hat dich gestrichen, und bis zum Morgengrauen musst du herausfinden, wer. Liadan kennt angeblich »jemanden, der jemanden kennt«. Pim hat schon einen Stempel. Woher, will er nicht sagen.",
+                "You've been on Bunker 9's guest list for weeks – tonight your name is crossed out. Bertram the bouncer just says: \"Not tonight.\" Someone struck you off, and you have until dawn to find out who. Liadan supposedly knows \"someone who knows someone\". Pim already has a stamp. He won't say where from."),
             companions = listOf("juna", "pim"), worldId = "neonia",
         ),
         StoryTemplate(
             "jacke", tr("Wo ist meine Jacke?", "Where's My Jacket?"), "🧥", "Mystery", tr("Verkatert · detektivisch · peinlich", "Hungover · sleuthing · embarrassing"), listOf("Mystery", "Humor"),
-            tr("5:12 Uhr, Imbiss »Zur Botschaft«. Deine Jacke ist weg – mit Schlüssel, Geldbörse und dem Garderobenzettel für jemand anderen. Auf deiner Hand: drei Stempel, eine Telefonnummer, das Wort »NIEMALS«. Mirelle sagt, sie war die ganze Nacht bei dir. Sie lügt. Rekonstruiere die Nacht, bevor die Sonne aufgeht.",
-                "5:12 am, the \"Embassy\" kebab shop. Your jacket is gone – with your keys, your wallet, and the cloakroom ticket for someone else. On your hand: three stamps, a phone number and the word \"NEVER\". Mirelle says she was with you all night. She's lying. Piece the night back together before the sun comes up."),
+            tr("5:12 Uhr, Imbiss »Zur Botschaft«. Deine Jacke ist weg – mit Schlüssel, Geldbörse und dem Garderobenzettel für jemand anderen. Auf deiner Hand: drei Stempel, eine Telefonnummer, das Wort »NIEMALS«. Mirlande sagt, sie war die ganze Nacht bei dir. Sie lügt. Rekonstruiere die Nacht, bevor die Sonne aufgeht.",
+                "5:12 am, the \"Embassy\" kebab shop. Your jacket is gone – with your keys, your wallet, and the cloakroom ticket for someone else. On your hand: three stamps, a phone number and the word \"NEVER\". Mirlande says she was with you all night. She's lying. Piece the night back together before the sun comes up."),
             companions = listOf("mirelle"), worldId = "neonia",
         ),
         StoryTemplate(
             "karaoke", tr("Duell in der Karaoke-Kathedrale", "Duel at the Karaoke Cathedral"), "🎤", "Romantik", tr("Peinlich · funkelnd · herzklopfend", "Cringe · sparkling · heart-pounding"), listOf("Romantik", "Flirt", "Humor"),
-            tr("Wer in der Karaoke-Kathedrale das Duell um Mitternacht gewinnt, bekommt das letzte Lied des Abends – und eine Widmung. Aurel hat dich herausgefordert, öffentlich, mit Rose im Mund. Er singt erstaunlich gut. Du nicht. Das Publikum liebt euch beide, und irgendwann ist das Duell kein Duell mehr.",
-                "Whoever wins the midnight duel at the Karaoke Cathedral gets the night's last song – and a dedication. Aurel challenged you, publicly, rose between his teeth. He sings surprisingly well. You don't. The crowd loves you both, and at some point the duel stops being a duel."),
+            tr("Wer in der Karaoke-Kathedrale das Duell um Mitternacht gewinnt, bekommt das letzte Lied des Abends – und eine Widmung. Nedim hat dich herausgefordert, öffentlich, mit Rose im Mund. Er singt erstaunlich gut. Du nicht. Das Publikum liebt euch beide, und irgendwann ist das Duell kein Duell mehr.",
+                "Whoever wins the midnight duel at the Karaoke Cathedral gets the night's last song – and a dedication. Nedim challenged you, publicly, rose between his teeth. He sings surprisingly well. You don't. The crowd loves you both, and at some point the duel stops being a duel."),
             companions = listOf("aurel"), worldId = "neonia",
         ),
         StoryTemplate(
@@ -775,8 +775,8 @@ object Templates {
         ),
         StoryTemplate(
             "nachtzug", tr("Nachtzug ohne Halt", "Night Train, No Stops"), "🚆", "Mystery", tr("Regnerisch · spannend · elegant", "Rainy · tense · elegant"), listOf("Mystery", "Intrige", "Abenteuer"),
-            tr("Gleis 9, 23:41 Uhr. Im letzten Moment springst du in den Nachtzug nach Süden. In deinem Abteil sitzt Kaelen und sagt, ohne aufzusehen: »Sie sitzen auf meinem Alibi.« Kurz darauf fehlt ein Fahrgast, sein Koffer spielt leise Musik, und der Schaffner behauptet, Wagen 7 habe es nie gegeben. Bis zum ersten Halt sind es sechs Stunden.",
-                "Platform 9, 23:41. At the last moment you jump onto the night train south. In your compartment sits Kaelen, who says without looking up: \"You're sitting on my alibi.\" Soon a passenger is missing, his suitcase is softly playing music, and the conductor claims carriage 7 never existed. The first stop is six hours away."),
+            tr("Gleis 9, 23:41 Uhr. Im letzten Moment springst du in den Nachtzug nach Süden. In deinem Abteil sitzt Cassius und sagt, ohne aufzusehen: »Sie sitzen auf meinem Alibi.« Kurz darauf fehlt ein Fahrgast, sein Koffer spielt leise Musik, und der Schaffner behauptet, Wagen 7 habe es nie gegeben. Bis zum ersten Halt sind es sechs Stunden.",
+                "Platform 9, 23:41. At the last moment you jump onto the night train south. In your compartment sits Cassius, who says without looking up: \"You're sitting on my alibi.\" Soon a passenger is missing, his suitcase is softly playing music, and the conductor claims carriage 7 never existed. The first stop is six hours away."),
             companions = listOf("kaelen"), worldId = "halvern",
         ),
         StoryTemplate(
@@ -787,14 +787,14 @@ object Templates {
         ),
         StoryTemplate(
             "klassentreffen", tr("Zwanzig Jahre später", "Twenty Years Later"), "🎒", "Romantik", tr("Wehmütig · lustig · knisternd", "Wistful · funny · sparks"), listOf("Romantik", "Humor", "Mystery"),
-            tr("Klassentreffen nach zwanzig Jahren, im alten Klassenzimmer, mit Namensschildern und lauwarmer Bowle. An der Tafel steht in frischer Kreide ein Satz, den damals nur zwei Leute kannten: du und Aurel. Er hat ihn nicht geschrieben. Du auch nicht. Und unter deinem alten Tisch klebt ein Brief mit deinem Namen, ungeöffnet seit dem letzten Schultag.",
-                "A class reunion after twenty years, in the old classroom, with name tags and lukewarm punch. On the board, in fresh chalk, is a sentence only two people knew back then: you and Aurel. He didn't write it. Neither did you. And under your old desk is a letter with your name on it, unopened since the last day of school."),
+            tr("Klassentreffen nach zwanzig Jahren, im alten Klassenzimmer, mit Namensschildern und lauwarmer Bowle. An der Tafel steht in frischer Kreide ein Satz, den damals nur zwei Leute kannten: du und Nedim. Er hat ihn nicht geschrieben. Du auch nicht. Und unter deinem alten Tisch klebt ein Brief mit deinem Namen, ungeöffnet seit dem letzten Schultag.",
+                "A class reunion after twenty years, in the old classroom, with name tags and lukewarm punch. On the board, in fresh chalk, is a sentence only two people knew back then: you and Nedim. He didn't write it. Neither did you. And under your old desk is a letter with your name on it, unopened since the last day of school."),
             companions = listOf("aurel"), worldId = "halvern",
         ),
         StoryTemplate(
             "station_drei", tr("Nachtdienst auf Station 3", "Night Shift on Ward 3"), "🩺", "Mystery", tr("Leise · warm · rätselhaft", "Quiet · warm · puzzling"), listOf("Mystery", "Gemütlich", "Zuneigung"),
-            tr("Dein erster Nachtdienst im alten Stadtkrankenhaus. Sorrel zeigt dir alles: Teeküche, Notknopf, das Bett am Fenster, in dem nie jemand liegt. Um zwei Uhr klingelt genau dort die Glocke. Auf dem Kissen liegt ein Zettel: »Bitte sagen Sie Zimmer 12, dass ich ihr verziehen habe.« In Zimmer 12 wartet eine alte Dame seit drei Nächten auf Post.",
-                "Your first night shift at the old city hospital. Sorrel shows you around: tea kitchen, emergency button, the bed by the window that nobody ever lies in. At two o'clock, that's exactly where the bell rings. On the pillow is a note: \"Please tell room 12 that I've forgiven her.\" In room 12 an old lady has been waiting for a letter for three nights."),
+            tr("Dein erster Nachtdienst im alten Stadtkrankenhaus. Urpi zeigt dir alles: Teeküche, Notknopf, das Bett am Fenster, in dem nie jemand liegt. Um zwei Uhr klingelt genau dort die Glocke. Auf dem Kissen liegt ein Zettel: »Bitte sagen Sie Zimmer 12, dass ich ihr verziehen habe.« In Zimmer 12 wartet eine alte Dame seit drei Nächten auf Post.",
+                "Your first night shift at the old city hospital. Urpi shows you around: tea kitchen, emergency button, the bed by the window that nobody ever lies in. At two o'clock, that's exactly where the bell rings. On the pillow is a note: \"Please tell room 12 that I've forgiven her.\" In room 12 an old lady has been waiting for a letter for three nights."),
             companions = listOf("sorrel"), worldId = "halvern",
         ),
     )

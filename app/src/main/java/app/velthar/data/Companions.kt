@@ -47,7 +47,7 @@ val Character.canDm: Boolean get() = !dmLocked || kindOf != Kind.HUMAN
 
 /**
  * Who wants to come on which quest. Three things count: what the companion loves, what they fear,
- * and how well they know you – a deep bond drags even Sorrel into a haunted forest (complaining).
+ * and how well they know you – a deep bond drags even Urpi into a haunted forest (complaining).
  */
 object Willingness {
     enum class Level { GLAD, HESITANT, REFUSES }

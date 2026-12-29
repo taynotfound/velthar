@@ -59,6 +59,7 @@ sealed class Screen : java.io.Serializable {
     data object Embassy : Screen()   // between two places (ui/EmbassyScreen.kt)
     data class Heist(val with: List<String> = emptyList()) : Screen()   // the big job (ui/CoupScreen.kt)
     data object AskAll : Screen()    // one question to everybody (ui/AskAllScreen.kt)
+    data class Gaps(val with: List<String> = emptyList()) : Screen()
     data class Dice(val with: List<String> = emptyList()) : Screen()
     data class Board(val with: List<String> = emptyList()) : Screen()   // chess and the like (ui/Boards.kt)
     data class WhoIsIt(val with: List<String> = emptyList()) : Screen()
@@ -130,6 +131,7 @@ class MainActivity : ComponentActivity() {
                 DownloadChoiceDialog(vm)
                 if (vm.unlocked && vm.profile.onboarded && !app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.UpdateDialog(vm)
                 if (vm.unlocked && !app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.WhatsNewDialog(vm)
+                if (vm.unlocked && vm.profile.onboarded && !vm.whatsNewPending && !vm.showWhatsNew && !app.velthar.game.Grown.ask(vm.profile)) app.velthar.ui.NewNamesDialog(vm)
                 app.velthar.ui.WakeCall(vm)
                 // Only the alarm may stand over the lock screen, never the rest of the app; whoever answers unlocks first.
                 androidx.compose.runtime.LaunchedEffect(vm.waking) { if (vm.waking == null) behindTheLock(vm.answered != null) }
@@ -262,6 +264,7 @@ fun AppNav(vm: AppViewModel) {
                     is Screen.Embassy -> EmbassyScreen(vm, back)
                     is Screen.Heist -> CoupScreen(vm, s.with, back, go)
                     Screen.AskAll -> AskAllScreen(vm, back, go)
+                    is Screen.Gaps -> GapsScreen(vm, s.with, back, go)
                     is Screen.Dice -> DiceScreen(vm, s.with, back, go)
                     is Screen.Board -> BoardScreen(vm, s.with, back, go)
                     is Screen.WhoIsIt -> GuessScreen(vm, s.with, back, go)

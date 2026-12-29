@@ -29,7 +29,7 @@ class ResetTest {
                 when (it.id) {
                     y.id -> it.copy(affection = 55, memories = listOf("m"), milestones = listOf("Erster Kuss"), playerFacts = listOf("Tay mag Katzen"),
                         lifeLog = listOf(LifeEntry(1, "🍺 Taverne", "x", yFirst)), inventory = listOf("Nichts mehr"), nextNudge = "Na?")
-                    b.id -> it.copy(lifeLog = listOf(LifeEntry(1, "🍺 Taverne", "von Ysolde erzählt", yFirst), LifeEntry(2, "🌲 Wald", "eigenes", b.name.substringBefore(' '))))
+                    b.id -> it.copy(lifeLog = listOf(LifeEntry(1, "🍺 Taverne", "von Erishti erzählt", yFirst), LifeEntry(2, "🌲 Wald", "eigenes", b.name.substringBefore(' '))))
                     else -> it
                 }
             },
@@ -41,7 +41,7 @@ class ResetTest {
         assertTrue(r.memories.isEmpty() && r.milestones.isEmpty() && r.playerFacts.isEmpty() && r.lifeLog.isEmpty() && r.nextNudge.isEmpty())
         assertEquals(Templates.COMPANIONS[0].inventory, r.items)              // starting items again
         assertFalse(vm.profile.bag.contains("Rabenfeder"))                   // her gift left your bag
-        assertEquals(listOf("eigenes"), vm.character(b.id)!!.lifeLog.map { it.text })   // Brann forgets what she told, keeps his own
+        assertEquals(listOf("eigenes"), vm.character(b.id)!!.lifeLog.map { it.text })   // Brandt forgets what she told, keeps his own
         assertEquals(y.name, r.name)                                          // she herself stays
     }
 

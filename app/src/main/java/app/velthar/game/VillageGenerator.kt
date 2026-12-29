@@ -1,5 +1,6 @@
 package app.velthar.game
 
+import app.velthar.data.PeopleNames
 import app.velthar.data.Lang
 import app.velthar.data.label
 import app.velthar.data.tr
@@ -73,10 +74,6 @@ data class Village(
 
 object VillageGenerator {
 
-    private val syllA = listOf("Thor", "Ei", "Hal", "Sig", "Ra", "Vel", "Ul", "Bryn", "As", "Fre", "Gun", "Hil", "Ing", "Kjell", "Lif", "Mor", "Run", "Sva", "Tyr", "Yr", "Ost", "Wal", "Ger", "Bal")
-    private val syllB = listOf("vald", "dis", "mar", "rid", "gar", "hild", "bert", "wyn", "rik", "a", "e", "lind", "mund", "ulf", "trud", "helm", "frid", "run", "gard", "is")
-    private val syllC = listOf("Ma", "Lo", "Ed", "Ni", "Ja", "Wen", "Os", "Ka", "Mer", "Pe", "Sel", "Ten", "Ari", "Bo", "Cle", "Da", "Fi", "Gre", "Ho", "Li")
-    private val syllD = listOf("rin", "dor", "wina", "lo", "the", "mir", "ka", "lian", "sa", "vik", "nea", "bold", "ette", "win", "ra", "mo", "dred", "lina")
     private val surA = listOf("Moos", "Asch", "Frost", "Wurzel", "Glocken", "Salz", "Nebel", "Eisen", "Krähen", "Birken", "Torf", "Laternen",
         "Kupfer", "Distel", "Honig", "Rost", "Hasel", "Mühl", "Schwarz", "Linden", "Fass", "Zinn", "Rauch", "Wachs", "Bitter", "Kessel", "Brack", "Dachs")
     private val surB = listOf("hand", "bach", "heim", "schmied", "mann", "furt", "sang", "bruch", "hauer", "weber", "stein", "tal",
@@ -321,10 +318,12 @@ object VillageGenerator {
         val npcs = mutableListOf<Npc>()
         var idx = 0
         val usedNames = mutableSetOf<String>()
-        fun name(): String {
+        // Most families have been here for generations, some have come from afar.
+        val roots = PeopleNames.POOLS.indices.shuffled(r).take(4)
+        fun name(gender: String): String {
             while (true) {
-                val first = if (r.nextBoolean()) syllA[r.nextInt(syllA.size)] + syllB[r.nextInt(syllB.size)]
-                    else syllC[r.nextInt(syllC.size)] + syllD[r.nextInt(syllD.size)]
+                val from = PeopleNames.POOLS[if (r.nextInt(5) == 0) r.nextInt(PeopleNames.POOLS.size) else roots[r.nextInt(roots.size)]]
+                val first = (if (gender == "weiblich" || gender == "divers" && r.nextBoolean()) from.first else from.second).let { it[r.nextInt(it.size)] }
                 var n = first + " " + surA[r.nextInt(surA.size)] + surB[r.nextInt(surB.size)]
                 if (r.nextInt(12) == 0) n += " „" + nicknames[r.nextInt(nicknames.size)].let { tr(it.first, it.second) } + "“"
                 if (usedNames.add(n)) return n
@@ -346,7 +345,7 @@ object VillageGenerator {
                 }
                 npcs += Npc(
                     id = "n${idx++}",
-                    name = name(),
+                    name = name(gender),
                     gender = gender,
                     sexuality = sexuality,
                     age = if (role == "Bewohner" && r.nextInt(5) == 0) r.nextInt(6, 17) else r.nextInt(18, 75),

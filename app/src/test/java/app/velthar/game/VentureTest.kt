@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VentureTest {
-    private val c = Character(id = "y", name = "Ysolde Rabenhain", affection = 20, traits = mapOf("abenteuer" to -9))
+    private val c = Character(id = "y", name = "Erishti Rabenhain", affection = 20, traits = mapOf("abenteuer" to -9))
     private fun u(t: String) = ChatMessage("user", t); private fun a(t: String) = ChatMessage("assistant", t)
     private val talk = listOf(u("Was ist das für eine Karte?"), a("*faltet sie auf* Eine Schatzkarte. Vielleicht."), u("Dann lass uns zur Ruine!"), a("Zur Ruine? Bei dem Regen?"))
     private val hook = "Ihr folgt der Karte zur Ruine am Fluss, solange das Wasser noch niedrig steht. Jemand war vor euch da."

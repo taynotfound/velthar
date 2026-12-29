@@ -8,7 +8,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Juna's songs in 8 bit: a tiny composer and a NES-style sound chip in pure Kotlin.
+ * Liadan's songs in 8 bit: a tiny composer and a NES-style sound chip in pure Kotlin.
  *
  * The AI only picks title, mood, tempo, major/minor, an 8-note motif and the lyrics; the composer turns that
  * into a whole song (intro, verse, chorus, verse, chorus, bridge, last chorus a step higher, outro – about two
@@ -239,7 +239,7 @@ object Chiptune {
         return b.array()
     }
 
-    /** Musicians compose: Juna, and anyone whose job or hobby is music. */
+    /** Musicians compose: Liadan, and anyone whose job or hobby is music. */
     fun canCompose(c: app.velthar.data.Character): Boolean {
         if (c.fromTemplate == "juna") return true
         val cats = app.velthar.data.Templates.companion(c.fromTemplate)?.categories.orEmpty() + c.categories.filterValues { it.isNotBlank() }

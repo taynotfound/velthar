@@ -21,13 +21,13 @@ class PromisesTest {
     @Test fun theChatShowsItAndTheFireKnowsForWhom() {
         val said = "Ich verspreche dir, dass ich heute früher schlafe."; val w = Promise(said, now)
         assertEquals(mapOf(1 to w), Promises.lines(listOf(ChatMessage("user", "Hallo."), ChatMessage("user", said), ChatMessage("assistant", said)), listOf(w)))
-        val a = Character(id = "a", name = "Ysolde"); val b = Character(id = "b", name = "Kasimir"); val talk = listOf(ChatMessage("assistant", "Na?", speaker = "Ysolde"))
+        val a = Character(id = "a", name = "Erishti"); val b = Character(id = "b", name = "Kasimir"); val talk = listOf(ChatMessage("assistant", "Na?", speaker = "Erishti"))
         assertEquals("a", Promises.whom(said, listOf(a, b), talk)?.id); assertEquals("b", Promises.whom("Kasimir, $said", listOf(a, b), talk)?.id); assertNull(Promises.whom(said, listOf(a, b), emptyList())); assertNull(Promises.whom("Gute Nacht.", listOf(a, b), talk)) }
     @Test fun theyGiveTheirsToo() { val v = Promises.vowed(emptyList(), "*hebt zwei Finger* Ich verspreche dir, dass ich den Kater füttere. Und du?", now); assertEquals("Ich verspreche dir, dass ich den Kater füttere.", v.single().what)
         assertEquals(v, Promises.vowed(v, "Ja, ich verspreche es: Ich werde den Kater füttern.", now)); assertTrue("geworden ist" !in Promises.vowNote(v, "Pim", now) && "Kater" in Promises.vowNote(v, "Pim", now)); assertTrue("geworden ist" in Promises.vowNote(v, "Pim", now + 2 * day))
         assertEquals(emptyList<Promise>(), Promises.unsaid(v, "Ich verspreche dir, dass ich den Kater füttere.")); assertEquals(v, Promises.unsaid(v, "Nein.")); assertEquals(v, Promises.vowTold(v, now)); assertEquals("", Promises.vowNote(Promises.vowTold(v, now + 2 * day), "Pim", now + 2 * day)); assertEquals(emptyList<Promise>(), Promises.vowed(emptyList(), "Versprichst du mir das?", now)) }
     @Test fun theTaleKnowsWhatWasSaidLately() {
-        val c = Character(id = "y", name = "Ysolde", promises = listOf(Promise("Ich bring dir den Knopf zurück.", now)))
+        val c = Character(id = "y", name = "Erishti", promises = listOf(Promise("Ich bring dir den Knopf zurück.", now)))
         val p = Profile(characters = listOf(c), chats = listOf(PrivateChat("y", listOf(ChatMessage("user", "Ich habe Angst vor dem Meer.", time = now - day), ChatMessage("user", "Das ist schon viel zu lange her hier.", time = now - 40 * day)))))
         val t = Promises.forTale(c, p, now); assertTrue(t, "Angst vor dem Meer" in t && "Knopf" in t && "lange her" !in t); assertEquals("", Promises.forTale(Character(id = "z", name = "Z"), p, now)) }
 
@@ -41,7 +41,7 @@ class PromisesTest {
     @Test fun aTaleKeepsItsBeginningAndItsPlans() { val s = Story(title = "Herbst", hook = "Der Hund ist heute bei der Nachbarin."); val h = listOf(ChatMessage("user", "Hallo"))
         assertTrue("Nachbarin" in Premise.note(s, h)); assertEquals("", Premise.note(s, List(9) { h[0] })); assertEquals("", Premise.note(s.copy(hook = ""), h)); assertTrue("SPIELER" in Premise.deed("*Ich lese vor.*")); assertEquals("", Premise.deed("(Weiter)"))
         fun page(text: String, day: Int) = ChatMessage("assistant", text, place = Where("Hütte", "Tag $day, 08:00", ""))
-        val plan = page("Brann sieht auf. »Morgen werde ich die Fallen am Bach einholen.« Das Feuer knackt.", 1)
+        val plan = page("Brandt sieht auf. »Morgen werde ich die Fallen am Bach einholen.« Das Feuer knackt.", 1)
         val at = { m: List<ChatMessage> -> Intents.tale(s.copy(messages = m), "Und jetzt?") }
         assertEquals("", at(listOf(plan))); assertEquals("same day", "", at(listOf(plan, page("Es wird spät.", 1)))); val n = at(listOf(plan, page("Der Morgen ist grau.", 2))); assertTrue(n, "Fallen am Bach" in n && "heute" in n && "Tag 1" in n)
         assertEquals("only once", "", at(listOf(plan, page("Der Morgen ist grau.", 2), page("Mittag.", 2)))); assertEquals("not told by the narrator", "", at(listOf(page("Morgen werde ich die Fallen am Bach einholen.", 1), page("Grau.", 2)))) }

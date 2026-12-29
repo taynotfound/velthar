@@ -49,7 +49,7 @@ class MusicTest {
     }
 
     @Test fun moodFromScene() {
-        assertEquals(Mood.BATTLE, MusicSynth.moodOf("Der Troll greift an, Brann zieht das Schwert.", "Gasthaus"))
+        assertEquals(Mood.BATTLE, MusicSynth.moodOf("Der Troll greift an, Brandt zieht das Schwert.", "Gasthaus"))
         assertEquals(Mood.TAVERN, MusicSynth.moodOf("Die Wirtin stellt dir einen Krug hin.", "Gasthaus zum Eber"))
         assertEquals(Mood.FOREST, MusicSynth.moodOf("Pim summt.", "Flüsterwald, Lichtung"))
         assertEquals(Mood.MYSTERY, MusicSynth.moodOf("Die Rune unter dem Moos glüht.", ""))

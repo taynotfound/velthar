@@ -42,7 +42,7 @@ class ImagePromptTest {
         assertTrue(l.toString(), "moss green fur" in l)
         assertTrue("no humans" in l)
         assertTrue("amber" in l)
-        val h = ImagePrompt.fallbackLook("Juna", "Kurze kupferrote Haare, Laute auf dem Rücken")
+        val h = ImagePrompt.fallbackLook("Liadan", "Kurze kupferrote Haare, Laute auf dem Rücken")
         assertTrue(h.toString(), h.first() == "adult fantasy character" && h.any { "hair" in it })
     }
 

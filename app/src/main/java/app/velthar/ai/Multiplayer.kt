@@ -130,7 +130,7 @@ object Multiplayer {
         return (listOf(open) + kept).joinToString("\n")
     }
 
-    /** A hero's line can bring a companion along: "Tarek, Kartograf · ⁂ Ysolde Rabenhain, Runenmeisterin". Only name and tagline leave the phone. */
+    /** A hero's line can bring a companion along: "Tarek, Kartograf · ⁂ Erishti Rabenhain, Runenmeisterin". Only name and tagline leave the phone. */
     private const val ALONG = " · ⁂ "
     fun heroLine(hero: String, companion: app.velthar.data.Character?): String { val c = companion?.let { ALONG + it.name.take(40) + it.tagline.take(80).let { t -> if (t.isBlank()) "" else ", $t" } }.orEmpty(); return hero.replace("⁂", "").trim().take(300 - c.length) + c }
     /** The hero alone, and who walks along (name, then what they are), or null. */

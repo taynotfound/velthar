@@ -3,17 +3,28 @@ package app.velthar.game
 import app.velthar.data.*
 
 /**
- * Who may see what is meant for adults. The app asks once, when it starts, whether somebody is 18 or older. It is their word, not
+ * Who may see what. The app asks once, when it starts, how old somebody is, and follows that: tone, danger, romance. It is their word, not
  * a proof; that is why nothing here opens more than a novel would.
  */
 object Grown {
     const val YES = 1L; private const val YEAR = 365
     fun up(p: Profile) = p.grownUp == YES
-    /** Never asked, or a no that is a year old: until then a no stays a no. */
+    /** Never asked, or not grown up when asked a year ago: until then the answer stays. */
     fun ask(p: Profile, today: Long = localDay()) = p.grownUp == 0L || p.grownUp < 0 && today + p.grownUp >= YEAR
-    fun told(p: Profile, yes: Boolean, today: Long = localDay()): Profile = if (!ask(p, today)) p else p.copy(grownUp = if (yes) YES else -today)
+    val AGES = 5..120
+    /** The highest rating for an age; 0 (a no from before the age was asked) counts as sixteen. */
+    fun top(age: Int) = when { age == 0 -> 16; age < 12 -> 6; age < 16 -> 12; age < 18 -> 16; else -> 18 }
+    fun top(p: Profile) = if (up(p)) 18 else top(p.age.coerceAtMost(17))
+    fun told(p: Profile, age: Int, today: Long = localDay()): Profile = if (!ask(p, today) || age !in AGES) p else {
+        val older = p.age in 1..17 && top(age) > top(p.age)
+        kept(p.copy(grownUp = if (age >= 18) YES else -today, age = age).let { q -> if (older && p.filters.fsk == top(p.age)) q.copy(filters = q.filters.copy(fsk = top(age).coerceAtMost(16))) else q }.let { q -> val f = q.filters
+            // The game goes by the age: for adults nothing is faded out, unless they have already chosen for themselves. Love scenes stay a choice of their own.
+            if (age >= 18 && f.fsk == 16 && f.violence == 1 && !f.blood && !f.gore) q.copy(filters = f.copy(fsk = 18, violence = 3, blood = true, gore = true)) else q }) }
     /** Whatever is stored, chosen or restored from a backup: without the question answered it goes no further than this. */
-    fun kept(p: Profile): Profile = if (up(p) || p.filters.fsk < 18 && p.filters.romance < 2) p else p.copy(filters = p.filters.copy(fsk = p.filters.fsk.coerceAtMost(16), romance = p.filters.romance.coerceAtMost(1)))
+    fun kept(p: Profile): Profile { if (up(p)) return p; val top = top(p); val f = p.filters
+        // Before the question is answered nothing is taken away but what is for adults; a minor plays without romance.
+        val g = f.copy(fsk = f.fsk.coerceAtMost(top), romance = f.romance.coerceAtMost(if (p.grownUp == 0L) 1 else 0), violence = f.violence.coerceAtMost(when { top >= 16 -> 3; top >= 12 -> 1; else -> 0 }), blood = f.blood && top >= 16, gore = f.gore && top >= 16)
+        return if (g == f) p else p.copy(filters = g) }
 
     /** Whether this save asks for love scenes: those stay away from providers who don't allow them. */
     fun sensual(p: Profile) = up(p) && p.filters.romance >= Filters.SENSUAL

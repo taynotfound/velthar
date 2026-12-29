@@ -29,7 +29,7 @@ import kotlin.random.Random
 class StickerTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val drawn = Motif.entries.toSet() - Motif.PORTRAIT
-    private val cast = listOf(Cast("Ysolde", 0xFF4A78B8.toInt(), 0xFFB5462E.toInt(), 0xFFF6D3B8.toInt(), true, "a.png"), Cast("Brann", null, null, null, null, null))
+    private val cast = listOf(Cast("Erishti", 0xFF4A78B8.toInt(), 0xFFB5462E.toInt(), 0xFFF6D3B8.toInt(), true, "a.png"), Cast("Brandt", null, null, null, null, null))
     private fun pack(n: Int, seed: Int = 4, now: Long = 1000L) = StickerPacks.save(ctx, "Velthar 1", StickerArt.roll(n, Random(seed), drawn, cast).map { StickerArt.paint(it, cast) to it }, "me", now)
     private lateinit var provider: ContentProvider
     @Before fun up() { File(ctx.filesDir, "stickers").deleteRecursively(); provider = Robolectric.buildContentProvider(StickerProvider::class.java).create(StickerProvider.authority(ctx)).get() }
@@ -41,13 +41,13 @@ class StickerTest {
         assertNotEquals(r, StickerArt.roll(30, Random(2), drawn, cast)); assertEquals(r, StickerArt.roll(30, Random(1), drawn, cast))
     }
     @Test fun portraitsOnlyOfPeopleWhoHaveOne() {
-        val r = StickerArt.roll(9, Random(1), setOf(Motif.PORTRAIT), cast); assertTrue(r.all { it.motif == Motif.PORTRAIT && it.who == "Ysolde" })
+        val r = StickerArt.roll(9, Random(1), setOf(Motif.PORTRAIT), cast); assertTrue(r.all { it.motif == Motif.PORTRAIT && it.who == "Erishti" })
         assertTrue(StickerArt.roll(9, Random(1), setOf(Motif.PORTRAIT), cast.drop(1)).none { it.motif == Motif.PORTRAIT })
     }
     @Test fun everyStickerIsCutOutAndTouchesNoEdge() {
         val dir = File("build/outputs/stickers").apply { mkdirs() }; val face = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF80A0C0.toInt()) }
         for (m in Motif.entries) for (mood in Mood.entries) {
-            val r = Recipe(m, mood, mood.words.maxBy { it.length }, m.ordinal * 31 + mood.ordinal, "Ysolde"); val b = StickerArt.paint(r, cast, face); val px = IntArray(512 * 512); b.getPixels(px, 0, 512, 0, 0, 512, 512)
+            val r = Recipe(m, mood, mood.words.maxBy { it.length }, m.ordinal * 31 + mood.ordinal, "Erishti"); val b = StickerArt.paint(r, cast, face); val px = IntArray(512 * 512); b.getPixels(px, 0, 512, 0, 0, 512, 512)
             assertEquals(512, b.width); assertEquals(512, b.height); assertTrue("$r is empty", px.count { Color.alpha(it) == 255 } > 60_000)
             for (i in 0 until 512) for (at in intArrayOf(i, 511 * 512 + i, i * 512, i * 512 + 511)) assertEquals("$r touches the edge at ${at % 512},${at / 512}", 0, Color.alpha(px[at]))
             File(dir, "%02d-%02d.png".format(m.ordinal, mood.ordinal)).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -80,7 +80,7 @@ class StickerTest {
     }
     /** What you live through goes into one album: every event once, and messengers only hear of it once there are three. */
     @Test fun memoriesFillAnAlbum() {
-        fun keep(key: String, now: Long = 50L, owner: String = "me") = Recipe(Motif.FIGURE, Mood.PARTY, "Stufe 5!", 3, "Ysolde", "⭐", "27.12.2026").let { r -> StickerPacks.remember(ctx, owner, key, { StickerArt.paint(r, cast) }, r, now) }
+        fun keep(key: String, now: Long = 50L, owner: String = "me") = Recipe(Motif.FIGURE, Mood.PARTY, "Stufe 5!", 3, "Erishti", "⭐", "27.12.2026").let { r -> StickerPacks.remember(ctx, owner, key, { StickerArt.paint(r, cast) }, r, now) }
         assertEquals(1, keep("level:5")!!.stickers.size); assertNull("twice the same", keep("level:5")); assertEquals(1, StickerPacks.kept(ctx).size); assertTrue(StickerPacks.all(ctx).isEmpty())
         keep("level:6"); keep("visit:x"); val a = StickerPacks.all(ctx).single(); assertTrue(a.album); assertEquals(listOf("level:5", "level:6", "visit:x"), a.stickers.map { it.key })
         provider.query(uri("metadata"), null, null, null, null)!!.use { it.moveToFirst(); assertEquals("a grown album is a new version for WhatsApp", "3", it.getString(it.getColumnIndexOrThrow("image_data_version"))) }

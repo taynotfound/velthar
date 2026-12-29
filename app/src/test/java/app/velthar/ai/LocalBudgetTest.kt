@@ -18,8 +18,8 @@ class LocalBudgetTest {
 
     @Test fun smallPromptsStayWhole() {
         val turns = listOf("user" to "Hallo", "assistant" to "Na?", "user" to "Morgen!")
-        val (sys, kept) = LocalBudget.fit("Du bist Ysolde.", turns, LocalBudget.maxOut(300))
-        assertEquals("Du bist Ysolde.", sys)
+        val (sys, kept) = LocalBudget.fit("Du bist Erishti.", turns, LocalBudget.maxOut(300))
+        assertEquals("Du bist Erishti.", sys)
         assertEquals(turns, kept)
         assertEquals(listOf("user" to "Morgen!"), LocalBudget.lastTurns(turns, 2))
     }

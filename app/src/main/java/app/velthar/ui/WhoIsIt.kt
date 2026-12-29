@@ -38,14 +38,14 @@ import app.velthar.ui.street.Gesture
 import app.velthar.ui.street.RoomStreet
 import app.velthar.ui.street.Skin
 
-/** Who is it? Ten faces on the table, and you ask your way to the right one (game/Guess.kt). */
+/** Ten Faces Ten faces on the table, and you ask your way to the right one (game/Guess.kt). */
 @Composable
 fun GuessScreen(vm: AppViewModel, with: List<String>, back: () -> Unit, go: (Screen) -> Unit) { val g = vm.guess; if (g == null) AskWhom(vm, with, back) else AtTheBoard(vm, g, back, go) }
 
 @Composable
 private fun AskWhom(vm: AppViewModel, with: List<String>, back: () -> Unit) { val type = MaterialTheme.typography; val folk = remember(vm.profile.characters) { vm.wolfFolk().sortedByDescending { it.affection } }
     var who by rememberSaveable { mutableStateOf((with.filter { id -> folk.any { it.id == id } }.ifEmpty { folk.map { it.id } }).take(1)) }
-    Scaffolded(tr("Wer ist es?", "Who is it?"), back, bottom = { Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gap.page, vertical = Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+    Scaffolded(tr("Zehn Gesichter", "Ten Faces"), back, bottom = { Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gap.page, vertical = Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
         Button({ who.firstOrNull()?.let { vm.startGuess(it) } }, Modifier.weight(1f).heightIn(min = 56.dp), enabled = who.isNotEmpty()) { Text(tr("Ich rate", "I guess")) }
         FilledTonalButton({ who.firstOrNull()?.let { vm.startGuess(it, mine = true) } }, Modifier.weight(1f).heightIn(min = 56.dp), enabled = who.isNotEmpty()) { Text(tr("Ich denke mir wen", "I think of one")) } } }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page), verticalArrangement = Arrangement.spacedBy(Gap.m)) {
@@ -74,7 +74,7 @@ private fun AtTheBoard(vm: AppViewModel, g: GuessGame, back: () -> Unit, go: (Sc
             } else if (c != null) PortraitFill(c, Modifier.fillMaxSize())
             Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))).statusBarsPadding().padding(start = Gap.xs, end = Gap.xs, top = Gap.xs, bottom = Gap.l), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Zurück, das Spiel wartet", "Back, the game waits"), tint = OnImage) }
-                Column(Modifier.weight(1f)) { Text(tr("Wer ist es?", "Who is it?"), style = type.titleMedium, color = OnImage)
+                Column(Modifier.weight(1f)) { Text(tr("Zehn Gesichter", "Ten Faces"), style = type.titleMedium, color = OnImage)
                     Text(if (g.mine && !g.over) (if (g.secret.isBlank()) tr("Du denkst dir jemanden", "You think of somebody") else tr("${g.name} hat noch $left Fragen", "${g.name} has $left questions left")) else if (left == 1 && !g.over) tr("Noch eine Frage", "One question left") else if (g.over) (if (g.asked.size == 1) tr("Nach einer Frage", "After one question") else tr("Nach ${g.asked.size} Fragen", "After ${g.asked.size} questions")) else tr("Noch $left Fragen", "$left questions left"), style = type.bodyMedium, color = OnImageDim) }
                 IconButton({ quit = true }) { Icon(Icons.Default.Close, tr("Aufhören", "Stop"), tint = OnImage) } }
             if (line.isNotBlank()) Text(renderEmphasis(line, OnImageDim), Modifier.align(Alignment.BottomCenter).padding(Gap.m).background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(16.dp)).padding(horizontal = Gap.m, vertical = Gap.s).semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = OnImage, textAlign = TextAlign.Center) }
@@ -94,7 +94,7 @@ private fun AtTheBoard(vm: AppViewModel, g: GuessGame, back: () -> Unit, go: (Sc
                     else { if (g.missed.isNotEmpty()) Text(tr("Falsch! ${vm.face(g.missed.last())?.name.orEmpty()} ist es nicht.", "Wrong! It isn't ${vm.face(g.missed.last())?.name.orEmpty()}."), Modifier.fillMaxWidth(), style = type.titleMedium, textAlign = TextAlign.Center)
                         Button({ vm.theirGuess() }, Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text(tr("Weiter, ${g.name}", "Go on, ${g.name}")) } } }
                 else if (naming || left <= 0) { LaunchedEffect(Unit) { naming = true }; val who = chosen?.let(vm::face)
-                    Button({ chosen?.let(vm::nameGuess) }, Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = who != null && !busy, colors = tellingButton()) { Text(if (who == null) tr("Wer ist es?", "Who is it?") else tr("Es ist ${who.name.callName()}!", "It is ${who.name.callName()}!")) }
+                    Button({ chosen?.let(vm::nameGuess) }, Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = who != null && !busy, colors = tellingButton()) { Text(if (who == null) tr("Tipp jemanden an", "Tap somebody") else tr("Es ist ${who.name.callName()}!", "It is ${who.name.callName()}!")) }
                     if (left > 0) TextButton({ naming = false }, Modifier.fillMaxWidth()) { Text(tr("Doch noch eine Frage", "One more question")) } }
                 else { if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     OutlinedTextField(text, { text = it.take(Guess.LONG) }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Hat die Person …?", "Does the person …?")) }, shape = RoundedCornerShape(24.dp), maxLines = 3, enabled = !busy, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { ask(text) }),

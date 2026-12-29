@@ -316,7 +316,7 @@ object OutputParser {
                 else -> { header = false; true }
             }
         }
-        // No OPTION lines, but the reply ends with a numbered list of choices ("1. **Ysolde** – …"): those are the options.
+        // No OPTION lines, but the reply ends with a numbered list of choices ("1. **Erishti** – …"): those are the options.
         if (options.isEmpty() && previous != null) {
             val numbered = Regex("^\\s*(\\d)[.)]\\s+(.+)$")
             val tail = lines.dropLastWhile { it.isBlank() || numbered.find(it) == null && it.trim().endsWith("?") }
@@ -333,7 +333,7 @@ object OutputParser {
 /**
  * The model stepped out of the fiction ("Entschuldige, das ist nicht möglich", "As an AI …") instead of
  * letting the impossible fail inside the story. Worth one quiet retry. Only the plain start counts:
- * a reply that opens with dialogue ("„Tut mir leid", murmelt Brann") or an *action* is fiction.
+ * a reply that opens with dialogue ("„Tut mir leid", murmelt Brandt") or an *action* is fiction.
  * An empty reply (the model stopped inside <thoughts>) gets the same retry: the player would see a blank bubble.
  */
 fun outOfCharacter(text: String): Boolean = text.isBlank() || Regex(

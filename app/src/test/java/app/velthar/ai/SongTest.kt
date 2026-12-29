@@ -9,7 +9,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SongTest {
-    private val reply = "*Juna greift zur Laute und spielt leise.*\n" +
+    private val reply = "*Liadan greift zur Laute und spielt leise.*\n" +
         "<song>{\"title\":\"Lied vom Hafen\",\"about\":\"unser Abschied am Hafen\",\"mood\":\"SAD\",\"tempo\":82,\"minor\":true," +
         "\"motif\":[0,2,4,null,4,2,1,0],\"lyrics\":\"Die Segel gehn\\nund du bleibst hier\"}</song>\n<ideas>Danke|Noch eins|*klatscht*</ideas>"
 
@@ -52,18 +52,18 @@ class SongTest {
     }
 
     @Test fun onlyMusiciansCompose() {
-        assertTrue(Chiptune.canCompose(Character(name = "Juna", fromTemplate = "juna")))
+        assertTrue(Chiptune.canCompose(Character(name = "Liadan", fromTemplate = "juna")))
         assertTrue(Chiptune.canCompose(Character(name = "Lio", tagline = "Straßenmusiker mit Gitarre")))
         assertTrue(Chiptune.canCompose(Character(name = "Tine", categories = mapOf("Job" to "Musiklehrerin"))))
-        assertFalse(Chiptune.canCompose(Character(name = "Brann", tagline = "Schmied")))
+        assertFalse(Chiptune.canCompose(Character(name = "Brandt", tagline = "Schmied")))
     }
 
     /** The prompt used to say a literal "$name" instead of the character: models then often wrote no song. */
     @Test fun songRuleNamesTheMusician() {
-        val rule = Prompts.SONG_RULE("Juna")
-        assertTrue(rule, rule.contains("Juna ist Musikerin"))
+        val rule = Prompts.SONG_RULE("Liadan")
+        assertTrue(rule, rule.contains("Liadan ist Musikerin"))
         assertFalse(rule, rule.contains("\$name"))
-        assertTrue(rule, rule.contains("\"by\":\"Juna\""))
+        assertTrue(rule, rule.contains("\"by\":\"Liadan\""))
     }
 
     @Test fun theNarratorLetsTheMusicianInThePartyPlay() {
@@ -76,8 +76,8 @@ class SongTest {
     }
 
     @Test fun theSongSaysWhoPlaysIt() {
-        val p = OutputParser.parse("*streicht über die Saiten*\n<song>{\"title\":\"Am Tor\",\"by\":\"Juna\",\"mood\":\"SAD\"}</song>")
-        assertEquals("Juna", p.song!!.byName)
+        val p = OutputParser.parse("*streicht über die Saiten*\n<song>{\"title\":\"Am Tor\",\"by\":\"Liadan\",\"mood\":\"SAD\"}</song>")
+        assertEquals("Liadan", p.song!!.byName)
         assertFalse(p.text.contains("song"))
     }
 }

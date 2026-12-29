@@ -11,7 +11,7 @@ class FeedbackFixesTest {
     private val ysolde = listOf("Tintenfass mit Rabenfeder", "Notizbuch voller halber Formeln")
 
     @Test fun aDotDoesNotEmptyThePlayersBag() {
-        // Reply to "." where the model copied the whole player bag into Ysolde's list and emptied the player's.
+        // Reply to "." where the model copied the whole player bag into Erishti's list and emptied the player's.
         val (theirs, mine) = Items.reconcile(ysolde, ysolde + bag, bag, emptyList(), ".", "*Sie blättert in ihrem Notizbuch.* Ein Spitzname ist ein Schlüssel.")
         assertEquals(ysolde, theirs)
         assertEquals(bag.toSet(), mine!!.toSet())
@@ -31,7 +31,7 @@ class FeedbackFixesTest {
     }
 
     @Test fun bareOptionHeaderWithAListBecomesOptions() {
-        val raw = "Pim summt.\n\nOPTION:\n- Ich tausche die Kräuter.\n- Juna singt eine Ballade.\n- Ich beobachte Pim.\n<state>{}</state>"
+        val raw = "Pim summt.\n\nOPTION:\n- Ich tausche die Kräuter.\n- Liadan singt eine Ballade.\n- Ich beobachte Pim.\n<state>{}</state>"
         val p = OutputParser.parse(raw, GameState())
         assertEquals(3, p.options.size)
         assertFalse(p.text.contains("OPTION"))
@@ -44,8 +44,8 @@ class FeedbackFixesTest {
     }
 
     @Test fun numberedOptionVariants() {
-        val p = OutputParser.parse("Szene.\n**Option 1:** Ich kaufe die Kräuter.\nOption 2: Ich gehe.\nOPTION: Ich rede mit Juna.", GameState())
-        assertEquals(listOf("Ich kaufe die Kräuter.", "Ich gehe.", "Ich rede mit Juna."), p.options)
+        val p = OutputParser.parse("Szene.\n**Option 1:** Ich kaufe die Kräuter.\nOption 2: Ich gehe.\nOPTION: Ich rede mit Liadan.", GameState())
+        assertEquals(listOf("Ich kaufe die Kräuter.", "Ich gehe.", "Ich rede mit Liadan."), p.options)
     }
 
     @Test fun whatThePlayerBuysGoesToThePlayer() {
@@ -64,7 +64,7 @@ class FeedbackFixesTest {
 /** Tester round 12.12.2026: pinned favourite moments reach the character's prompt. */
 class MomentsTest {
     @Test fun pinnedMomentsReachThePromptNewestFive() {
-        val c = app.velthar.data.Character(name = "Ysolde Rabenhain", moments = (1..7).map { "Spieler: Moment $it" })
+        val c = app.velthar.data.Character(name = "Erishti Rabenhain", moments = (1..7).map { "Spieler: Moment $it" })
         val sheet = Prompts.characterSheet(c)
         assertTrue(sheet.contains("Lieblingsmomente"))
         assertTrue(sheet.contains("Moment 7") && sheet.contains("Moment 3"))

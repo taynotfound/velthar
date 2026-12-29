@@ -43,10 +43,10 @@ class BoardsTest {
         val c = IntArray(42); c[35] = 1; c[36] = 1; c[37] = 1; for (l in 1..2) assertEquals("blocks at $l", 38, Boards.think(Four, Pos(c, 1), l, Random(3))!!.taps[0]); for (l in 0..2) assertEquals("wins at $l", 38, Boards.think(Four, Pos(c, 0), l, Random(3))!!.taps[0])
     }
     /** Whole games against somebody who moves at random: they end, every move is allowed, and the ambitious one wins. */
-    @Test fun wholeGames() { for (kind in Boards.KINDS) { var won = 0; repeat(3) { n -> val rnd = Random(n + 5L); var g = Boards.start(kind, "x", "Vex", 1, 0, n.toLong()); val r = Boards.rules(kind)
+    @Test fun wholeGames() { for (kind in Boards.KINDS) { var won = 0; repeat(3) { n -> val rnd = Random(n + 5L); var g = Boards.start(kind, "x", "Berenike", 1, 0, n.toLong()); val r = Boards.rules(kind)
         while (g.winner == null && g.moves.size < 2500) { val p = Boards.at(g); val all = r.moves(p); g = if (p.turn == 0) Boards.put(g, all.random(rnd)) else Boards.answer(g).also { a -> assertEquals(kind, g.moves.size + 1, a.moves.size); assertTrue(all.any { it.taps == a.moves.last().taps }) } }
         assertNotNull("$kind ends", g.winner); if (g.winner == 1) won++; println("whole $kind ${g.moves.size} moves, won by ${g.winner}") }; assertTrue("$kind won $won", won >= if (kind == "ludo") 1 else 2) } }
-    @Test fun takingBack() { var g = Boards.start("chess", "x", "Vex", 0, 0, 1); assertEquals(g, Boards.back(g)); g = Boards.put(g, Chess.moves(Chess.start())[0]); g = Boards.answer(g); assertEquals(2, g.moves.size); assertEquals(0, Boards.back(g).moves.size) }
+    @Test fun takingBack() { var g = Boards.start("chess", "x", "Berenike", 0, 0, 1); assertEquals(g, Boards.back(g)); g = Boards.put(g, Chess.moves(Chess.start())[0]); g = Boards.answer(g); assertEquals(2, g.moves.size); assertEquals(0, Boards.back(g).moves.size) }
     /** The strongest one must not keep you waiting. */
     @Test fun thinkingIsQuick() { for (kind in Boards.KINDS) { val r = Boards.rules(kind); var p = r.start(); repeat(8) { p = r.play(p, Boards.think(r, p, 0, Random(it))!!) }; val t = System.nanoTime(); Boards.think(r, p, 2, Random(1)); val ms = (System.nanoTime() - t) / 1_000_000; println("\nthinks $kind $ms ms"); assertTrue("$kind $ms ms", ms < 6000) } }
     @Test fun halmaStepsAndJumps() {
@@ -76,6 +76,6 @@ class BoardsTest {
         val end = IntArray(28); end[0] = 1; end[26] = 14; end[5] = -3; end[27] = -12; val w = b.play(with(end, 5, 2), b.moves(with(end, 5, 2))[0]); assertEquals(0, b.over(w, emptyList()))
     }
     /** All fifteen men and all sixteen pieces stay in the game, and it plays the same again. */
-    @Test fun nothingGetsLost() { var g = Boards.start("backgammon", "x", "Vex", 1, 1, 9); val rnd = Random(2); repeat(120) { if (g.winner == null) { val p = Boards.at(g); assertEquals(15, p.c.filter { it > 0 }.sum()); assertEquals(-15, p.c.filter { it < 0 }.sum()); g = if (p.turn == 0) Boards.put(g, Backgammon.moves(p).random(rnd)) else Boards.answer(g) } }; assertEquals(Boards.at(g).key, Boards.at(g).key)
-        var l = Boards.start("ludo", "x", "Vex", 1, 0, 9, listOf(DiceSeat("y", "Juna"), DiceSeat("z", "Brann"))); repeat(200) { if (l.winner == null) { val p = Boards.at(l); assertEquals(16, p.c.count { it != 0 }); l = if (p.turn == 0) Boards.put(l, Ludo.moves(p).random(rnd)) else Boards.answer(l) } }; assertEquals("Brann", Boards.seat(l, 3)?.name); assertNull(Boards.seat(l, 0)) }
+    @Test fun nothingGetsLost() { var g = Boards.start("backgammon", "x", "Berenike", 1, 1, 9); val rnd = Random(2); repeat(120) { if (g.winner == null) { val p = Boards.at(g); assertEquals(15, p.c.filter { it > 0 }.sum()); assertEquals(-15, p.c.filter { it < 0 }.sum()); g = if (p.turn == 0) Boards.put(g, Backgammon.moves(p).random(rnd)) else Boards.answer(g) } }; assertEquals(Boards.at(g).key, Boards.at(g).key)
+        var l = Boards.start("ludo", "x", "Berenike", 1, 0, 9, listOf(DiceSeat("y", "Liadan"), DiceSeat("z", "Brandt"))); repeat(200) { if (l.winner == null) { val p = Boards.at(l); assertEquals(16, p.c.count { it != 0 }); l = if (p.turn == 0) Boards.put(l, Ludo.moves(p).random(rnd)) else Boards.answer(l) } }; assertEquals("Brandt", Boards.seat(l, 3)?.name); assertNull(Boards.seat(l, 0)) }
 }

@@ -36,7 +36,7 @@ class NotationTest {
     }
 
     @Test fun theBookShowsVerseAndChorusOfTheSongItself() {
-        val song = Chiptune.normalize(Song(title = "Am Tor", byName = "Juna", mood = "TAVERN"))
+        val song = Chiptune.normalize(Song(title = "Am Tor", byName = "Liadan", mood = "TAVERN"))
         val phrases = Notation.phrases(song)
         assertEquals(listOf(Chiptune.Part.VERSE, Chiptune.Part.CHORUS), phrases.map { it.part })
         phrases.forEach { p ->

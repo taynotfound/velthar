@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 import app.velthar.data.Song
 
 /**
- * Plays one of Juna's songs. The background music steps aside while a song plays and comes back after;
+ * Plays one of Liadan's songs. The background music steps aside while a song plays and comes back after;
  * reading aloud stops (one voice at a time). Renders on its own thread – a song is ready in well under a second.
  */
 object SongPlayer {

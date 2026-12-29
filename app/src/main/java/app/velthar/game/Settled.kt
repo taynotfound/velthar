@@ -20,15 +20,28 @@ object Settled {
             all.removeAll { w.containsAll(words(it)) }; all += n }
         return all.takeLast(MOST) }
     fun dead(about: String) = about.split(Regex("[·;,.(|–]")).any { DEAD.containsMatchIn(it.trim()) }
-    fun gone(st: GameState): Set<String> = st.npcs.filterValues(::dead).keys
+    fun gone(st: GameState): Set<String> = st.npcs.filterValues(::dead).keys.filterNot { n -> guarded(st.settled).any { same(it, n) } }.toSet()
+
+    // ---- the one exception: a soul protected beforehand is born again
+    private val SOUL = Regex("^(?:die |the )?(?:seele von|soul of) (.+?) (?:ist|is) (?:\\p{L}+ )?(?:geschützt|protected)", RegexOption.IGNORE_CASE)
+    private fun same(a: String, b: String) = a.equals(b, true) || Met.named(a, b) || Met.named(b, a)
+    private fun soul(line: String) = SOUL.find(line)?.groupValues?.get(1)?.trim()
+    /** Whose soul is protected. */
+    fun guarded(settled: List<String>): List<String> = settled.mapNotNull(::soul)
+    private val DIED = Regex("(?<!\\p{L})(?:tot|gestorben|getötet|erschlagen|ermordet|hingerichtet|dead|died|killed|slain)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private fun diedLine(line: String, n: String) = soul(line) == null && DIED.containsMatchIn(line) && (line.startsWith(n, true) || line.startsWith(n.callName(), true))
+    /** Those who died under that protection. It holds once. */
+    fun reborn(st: GameState): List<String> = guarded(st.settled).filter { n -> st.settled.any { diedLine(it, n) } || st.npcs.any { (k, v) -> dead(v) && same(k, n) } }
+    private fun rebornLine(n: String) = tr("$n starb mit geschützter Seele und wird neu geboren: anderer Körper, dieselbe Seele. Der Schutz ist verbraucht", "$n passed on with a protected soul and is born again: another body, the same soul. The protection is used up")
+    private fun risen(st: GameState): List<String> { val back = reborn(st); return if (back.isEmpty()) st.settled else st.settled.filterNot { l -> back.any { n -> soul(l) == n || diedLine(l, n) } } + back.map(::rebornLine) }
 
     /** Everything that is final in [s]. Tales from before this was written down: what their last page says of it. */
-    fun of(s: Story): List<String> { val told = gone(s.state).filter { n -> s.state.settled.none { Met.named(it, n) } }.map { tr("$it ist tot", "$it is dead") }
+    fun of(s: Story): List<String> { val told = gone(s.state).filter { n -> s.state.settled.none { Met.named(it, n) } }.map { tr("$it ist tot", "$it is dead") }; val held = risen(s.state)
         val old = if (s.state.settled.isNotEmpty()) emptyList() else s.ending?.text.orEmpty().split(Regex("(?<=[.!?…])\\s+")).filter { FINAL.containsMatchIn(it) }.take(3)
-        return merged(s.state.settled, told + old) }
+        return merged(held, told + old) }
 
     /** How things stand when the sequel begins: the dead are no longer among those one can meet. */
-    fun carried(s: Story): GameState = s.state.copy(npcs = s.state.npcs - gone(s.state), relations = s.state.relations.filterKeys { k -> gone(s.state).none { it.equals(k, true) } }, settled = of(s))
+    fun carried(s: Story): GameState = s.state.copy(npcs = (s.state.npcs - gone(s.state)).mapValues { (_, v) -> if (dead(v)) tr("wiedergeboren · anderer Körper, dieselbe Seele · früher: ", "born again · another body, the same soul · before: ") + v.split(Regex("[·;]")).filterNot { dead(it) }.joinToString("·").trim() else v }, relations = s.state.relations.filterKeys { k -> gone(s.state).none { it.equals(k, true) } }, settled = of(s))
 
     /** What other adventures of this world have left behind; a second try at the same tale starts afresh. */
     fun elsewhere(s: Story, p: Profile): List<String> { if (Dreams.isDream(s) || s.learn.isNotBlank() || GROUP_TAG in s.tags) return emptyList(); val mine = of(s)
@@ -52,7 +65,7 @@ object Settled {
     private fun missed(s: Story): String { val page = s.messages.lastOrNull { it.role == "assistant" }?.text ?: return ""; val before = s.marks.lastOrNull()?.state?.settled ?: return ""
         return if (before != s.state.settled || !FINAL.containsMatchIn(page)) "" else " | NACHTRAGEN: Ist auf der letzten Seite jemand gestorben, etwas zerstört oder ein Problem endgültig gelöst worden? Dann schreib es jetzt in <state> unter \"settled\"; sonst nicht." }
 
-    const val RULE = "- Endgültiges: Stirbt jemand, brennt oder stürzt etwas ein, ist ein Problem gelöst oder eine Entscheidung gefallen, schreib es sofort in \"settled\" (nur das Neue, je ein kurzer Satz mit Namen und Ort: \"Müller Harn ist tot, erschlagen in der Mühle\", \"Der Brunnen von Graufurt ist wieder sauber\"). Wer stirbt, bekommt in \"npcs\" einen Eintrag, der mit \"tot\" beginnt. Was unter STEHT FEST oder SCHON GESCHEHEN steht, kommt nie zurück, auch nicht unter anderem Namen."
+    val RULE get() = "- Endgültiges: Stirbt jemand, brennt oder stürzt etwas ein, ist ein Problem gelöst oder eine Entscheidung gefallen, schreib es sofort in \"settled\" (nur das Neue, je ein kurzer Satz mit Namen und Ort: \"Müller Harn ist tot, erschlagen in der Mühle\", \"Der Brunnen von Graufurt ist wieder sauber\"). Wer stirbt, bekommt in \"npcs\" einen Eintrag, der mit \"tot\" beginnt. Was unter STEHT FEST oder SCHON GESCHEHEN steht, kommt nie zurück, auch nicht unter anderem Namen.\n- Ausnahme Seelenschutz: Wer seine Seele VOR dem Tod schützen lässt (Ritual, Pakt, Talisman, Schutzgeist; es kostet etwas Spürbares und muss in der Szene geschehen), wird nach dem Tod neu geboren. Das gilt für den Spieler, Begleiter und NPCs. Schreib es sofort in \"settled\", genau so: \"${tr("Die Seele von NAME ist geschützt", "The soul of NAME is protected")}: wodurch\". Stirbt so jemand, erzähl den Tod ganz und die Wiedergeburt später (anderer Körper, dieselbe Seele, Erinnerungen in Bruchstücken); der Spieler macht als Wiedergeborener weiter. Der Schutz hält einmal. Nachträglich hilft er niemandem."
 
     /** A helper reads it off the whole tale, when the last page came without it or is older than this. */
     fun question() = "Du liest das Ende eines Text-Abenteuers und hältst fest, was danach in dieser Welt für immer gilt. Schreibe auf ${app.velthar.ai.Prompts.LANG}. Antworte NUR mit 2 bis 6 Zeilen, jede beginnend mit \"- \", je höchstens 14 Wörter, immer mit Namen und Ort: " +

@@ -12,7 +12,7 @@ import org.junit.Test
 /** Live lessons after Birkenbihl, new topics, the wardrobe – and the changelog that announces them. */
 class LessonsTest {
     @Test fun aReplyReportsItsNewWordsAndTheTagsStayOutOfTheText() {
-        val p = OutputParser.parse("*Mirelle hebt den Becher.* »Salute!« (Gesundheit!)\n<word>salute = Gesundheit, Prost</word>\n<word>il vino = der Wein</word>")
+        val p = OutputParser.parse("*Mirlande hebt den Becher.* »Salute!« (Gesundheit!)\n<word>salute = Gesundheit, Prost</word>\n<word>il vino = der Wein</word>")
         assertEquals(listOf("salute" to "Gesundheit, Prost", "il vino" to "der Wein"), p.words)
         assertFalse("<word>" in p.text || "il vino" in p.text)
         assertNull(Lessons.parseWord("kein Gleichheitszeichen"))
@@ -59,12 +59,12 @@ class LessonsTest {
 
     @Test fun aLanguageIsTaughtWordForWordAndKnownWordsReplaceGermanOnes() {
         val vocab = listOf(Vocab("Italienisch", "ciao", "hallo"), Vocab("Kochen", "blanchieren", "kurz kochen"))
-        val note = Lessons.note(Lesson("c1", "Italienisch", Lessons.EROTIC), vocab, "Mirelle", Filters(fsk = 16, romance = 1))
+        val note = Lessons.note(Lesson("c1", "Italienisch", Lessons.EROTIC), vocab, "Mirlande", Filters(fsk = 16, romance = 1))
         assertTrue("ciao (hallo)" in note && "<word>" in note)
         assertFalse("blanchieren" in note)                       // another topic's words stay out
         assertTrue("TON: freundschaftlich" in note)               // the filters don't allow the mood that was asked for
-        assertTrue("TON: erotisch" in Lessons.note(Lesson("c1", "Italienisch", Lessons.EROTIC), vocab, "Mirelle", Filters(fsk = 18, romance = 2)))
-        val cooking = Lessons.note(Lesson("c1", "Kochen"), vocab, "Brann", Filters())
+        assertTrue("TON: erotisch" in Lessons.note(Lesson("c1", "Italienisch", Lessons.EROTIC), vocab, "Mirlande", Filters(fsk = 18, romance = 2)))
+        val cooking = Lessons.note(Lesson("c1", "Kochen"), vocab, "Brandt", Filters())
         assertFalse("DE-KODIEREN" in cooking); assertTrue("blanchieren" in cooking)
         assertEquals("Sprachkenntnisse", Lessons.skillFor("Italian – vocabulary")); assertEquals("Allgemeinwissen", Lessons.skillFor("Statik"))
         assertTrue("SPRACHABENTEUER" in Lessons.storyNote("Spanisch", emptyList()))
@@ -87,9 +87,9 @@ class LessonsTest {
         assertTrue(Changelog.entry("0.27.0")!!.sections.size >= 4)
         assertNull(Changelog.entry("0.1.0"))
         // Whoever skipped a version reads about it too; whoever is up to date reads nothing twice.
-        assertEquals(listOf("0.31.0", "0.30.0", "0.29.0", "0.28.2", "0.28.1", "0.28.0", "0.27.1", "0.27.0"), Changelog.since("0.26.5").map { it.version })
-        assertEquals(listOf("0.31.0", "0.30.0", "0.29.0", "0.28.2", "0.28.1", "0.28.0", "0.27.1"), Changelog.since("v0.27.0").map { it.version })
+        assertEquals(listOf("0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.2", "0.28.1", "0.28.0", "0.27.1", "0.27.0"), Changelog.since("0.26.5").map { it.version })
+        assertEquals(listOf("0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.2", "0.28.1", "0.28.0", "0.27.1"), Changelog.since("v0.27.0").map { it.version })
         assertEquals(Changelog.ENTRIES.size, Changelog.since("").size)
-        assertTrue(Changelog.since("0.31.0").isEmpty() && Changelog.since("0.31.10").isEmpty())
+        assertTrue(Changelog.since("0.32.0").isEmpty() && Changelog.since("0.32.10").isEmpty())
     }
 }

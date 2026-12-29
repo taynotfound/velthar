@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrialsTest {
-    private val names = mapOf("a" to "Pim", "j" to "Ysolde", "o" to "Brann", "x" to "Mirelle", "y" to "Kaelen", "z" to "Dagny")
+    private val names = mapOf("a" to "Pim", "j" to "Erishti", "o" to "Brandt", "x" to "Mirlande", "y" to "Cassius", "z" to "Dagny")
     private fun game(seed: Long = 5, defend: Boolean = true, charge: String = "torte") = TrialGame(charge, "", seed, defend, "a", "j", "o", listOf("x", "y", "z"), names)
     private val plea = TrialSaid("me", "Hohes Gericht!")
     @Test fun everyChargeIsWhole() { for (en in listOf(false, true)) { Lang.en = en; try { for (c in Charges.ALL) { assertEquals(c.id, 7 to 7, c.sizes); assertEquals(3, c.exhibits.distinct().size); assertTrue("{A}" in c.hook); val g = game(charge = c.id); assertFalse("{A}" in Trials.hook(g)); assertFalse("{A}" in Trials.sentence(g.copy(won = true))!!); assertFalse("{A}" in Trials.sentence(g.copy(won = false))!!) } } finally { Lang.en = false } }

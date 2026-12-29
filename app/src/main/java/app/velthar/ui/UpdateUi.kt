@@ -140,3 +140,16 @@ fun WhatsNewDialog(vm: AppViewModel) {
         confirmButton = { Button({ vm.whatsNewSeen() }, shapes = ButtonDefaults.shapes()) { Text(tr("Los geht's", "Let's go")) } },
     )
 }
+
+/** Once, for whoever already has some of Velthar's own people: their new names, or the old ones for good. */
+@Composable
+fun NewNamesDialog(vm: AppViewModel) {
+    if (vm.data.settings.namesAsked) return
+    val due = remember(vm.profile.characters) { app.velthar.data.NewNames.due(vm.profile) }; if (due.isEmpty()) return
+    fun answer(take: Boolean) { if (take) vm.updateProfile { app.velthar.data.NewNames.take(it) }; vm.updateSettings { it.copy(namesAsked = true) } }
+    AlertDialog({ }, icon = { Text(shown("🪶"), style = MaterialTheme.typography.displaySmall) }, title = { Text(tr("Neue Namen", "New names")) }, text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+        Text(tr("Velthars Figuren tragen jetzt Namen, die es wirklich gibt oder gab, aus aller Welt. Sollen deine auch so heißen?", "Velthar's characters now bear names that people really have or had, from all over the world. Should yours, too?"))
+        due.forEach { (was, now) -> Row(Modifier.padding(top = 8.dp)) { Text(was, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant); Text("→", Modifier.padding(horizontal = 12.dp)); Text(now, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium) } }
+        Text(tr("Sie bleiben, wer sie sind. Die neuen Namen stehen dann auch in euren alten Chats und Geschichten.", "They stay who they are. The new names then also appear in your old chats and stories."), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall) } },
+        confirmButton = { Button({ answer(true) }) { Text(tr("Neue Namen", "New names")) } }, dismissButton = { TextButton({ answer(false) }) { Text(tr("Alte behalten", "Keep the old")) } })
+}

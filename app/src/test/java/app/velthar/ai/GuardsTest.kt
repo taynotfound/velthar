@@ -9,7 +9,7 @@ class GuardsTest {
     // ---------------------------------------------------------------- unclosed tags (seen live)
     @Test fun unclosedLineTagsAreRecovered() {
         val raw = """
-*Ysolde legt die Feder ab.* "Tay, ein Name, der nach Reisen klingt."
+*Erishti legt die Feder ab.* "Tay, ein Name, der nach Reisen klingt."
 <fact>Tay hat eine Katze namens Mochi.
 <later>Hat Mochi heute schon jemanden gekratzt?
 <affection>+2
@@ -18,7 +18,7 @@ class GuardsTest {
         assertEquals(listOf("Tay hat eine Katze namens Mochi."), p.facts)
         assertEquals("Hat Mochi heute schon jemanden gekratzt?", p.later)
         assertEquals(2, p.affectionDelta)
-        assertEquals("*Ysolde legt die Feder ab.* \"Tay, ein Name, der nach Reisen klingt.\"", p.text)
+        assertEquals("*Erishti legt die Feder ab.* \"Tay, ein Name, der nach Reisen klingt.\"", p.text)
     }
 
     @Test fun valueOnTheNextLineAndClosedTagsStillWork() {
@@ -30,9 +30,9 @@ class GuardsTest {
     }
 
     @Test fun unclosedThoughtsNeverSwallowTheReply() {
-        val p = OutputParser.parse("<thoughts>Sie ist nervös.\n*Ysolde lächelt.* Setz dich.")
+        val p = OutputParser.parse("<thoughts>Sie ist nervös.\n*Erishti lächelt.* Setz dich.")
         assertEquals("Sie ist nervös.", p.thoughts)
-        assertEquals("*Ysolde lächelt.* Setz dich.", p.text)
+        assertEquals("*Erishti lächelt.* Setz dich.", p.text)
     }
 
     @Test fun ideasAreParsedAndHidden() {
@@ -56,18 +56,18 @@ class GuardsTest {
     }
 
     @Test fun numberedRoleListBecomesOptions() {
-        val raw = "Im Gasthaus riecht es nach Harz.\n\nDu hast die Wahl:\n\n1. **Ysolde Rabenhain** – die verbannte Runenmeisterin.\n2. **Brann** – der Jäger.\n3. **Ein Neuling** – ein einfacher Besucher.\n\nWelche Rolle spielst du?"
+        val raw = "Im Gasthaus riecht es nach Harz.\n\nDu hast die Wahl:\n\n1. **Erishti Rabenhain** – die verbannte Runenmeisterin.\n2. **Brandt** – der Jäger.\n3. **Ein Neuling** – ein einfacher Besucher.\n\nWelche Rolle spielst du?"
         val p = OutputParser.parse(raw, GameState())
         assertEquals(3, p.options.size)
-        assertEquals("Ysolde Rabenhain – die verbannte Runenmeisterin.", p.options[0])
+        assertEquals("Erishti Rabenhain – die verbannte Runenmeisterin.", p.options[0])
         assertTrue(p.text.endsWith("Welche Rolle spielst du?"))
         assertFalse(p.text.contains("**"))
         assertFalse(p.text.contains("1."))
     }
 
     @Test fun markdownBulletsAndBoldAreCleaned() {
-        val p = OutputParser.parse("Am Tisch sitzen:\n* **Ysolde** – Runenmeisterin\n* **Brann** – Jäger\n*Pim kichert.*")
-        assertEquals("Am Tisch sitzen:\n• Ysolde – Runenmeisterin\n• Brann – Jäger\n*Pim kichert.*", p.text)
+        val p = OutputParser.parse("Am Tisch sitzen:\n* **Erishti** – Runenmeisterin\n* **Brandt** – Jäger\n*Pim kichert.*")
+        assertEquals("Am Tisch sitzen:\n• Erishti – Runenmeisterin\n• Brandt – Jäger\n*Pim kichert.*", p.text)
     }
 
     @Test fun outOfCharacterIsDetected() {
@@ -76,21 +76,21 @@ class GuardsTest {
         assertTrue(outOfCharacter("As an AI, I can't do that."))
         assertTrue(outOfCharacter("  "))
         // An unasked kiss from a near stranger gets the "push back" note; with a grown bond or a harmless line it doesn't.
-        assertTrue(Prompts.advanceNote("*Ich packe dich an der Hüfte und küsse dich.*", "Ysolde", 0).contains("UNGEFRAGTE"))
-        assertTrue(Prompts.advanceNote("*Ich ziehe dich ins Hinterzimmer.*", "Ysolde", 10).isNotEmpty())
-        assertTrue(Prompts.advanceNote("*Ich küsse dich.*", "Ysolde", 80).isEmpty())
-        assertTrue(Prompts.advanceNote("Was liest du da?", "Ysolde", 0).isEmpty())
+        assertTrue(Prompts.advanceNote("*Ich packe dich an der Hüfte und küsse dich.*", "Erishti", 0).contains("UNGEFRAGTE"))
+        assertTrue(Prompts.advanceNote("*Ich ziehe dich ins Hinterzimmer.*", "Erishti", 10).isNotEmpty())
+        assertTrue(Prompts.advanceNote("*Ich küsse dich.*", "Erishti", 80).isEmpty())
+        assertTrue(Prompts.advanceNote("Was liest du da?", "Erishti", 0).isEmpty())
         // A bed-dominant character with a grown bond gets the lead restated every turn; a stranger doesn't.
         val dagny = app.velthar.data.Templates.companion("dagny")!!.toCharacter()
         assertTrue(Prompts.leadReminder(dagny.copy(affection = 85, traits = dagny.traits + ("intim" to 10))).contains("FÜHRUNG"))
         assertTrue(Prompts.leadReminder(dagny.copy(affection = 10, traits = dagny.traits + ("intim" to 10))).isEmpty())   // stopped inside <thoughts>: nothing to show
         assertFalse(outOfCharacter("*Der Wirt lacht, bis ihm die Tränen kommen.* Ein Raketen-was? Hier gibt's Bier, Schätzchen."))
-        assertFalse(outOfCharacter("\"Tut mir leid\", murmelt Brann, ohne aufzusehen."))
+        assertFalse(outOfCharacter("\"Tut mir leid\", murmelt Brandt, ohne aufzusehen."))
     }
 
     @Test fun offeredGiftIsSpelledOut() {
-        val h = Claims.hint("*Ich gebe dir mein kleines Taschenmesser.*", bag, ysolde, "Ysolde")
-        assertTrue(h, h.contains("Der SPIELER bietet Ysolde gerade \"Kleines Taschenmesser\""))
+        val h = Claims.hint("*Ich gebe dir mein kleines Taschenmesser.*", bag, ysolde, "Erishti")
+        assertTrue(h, h.contains("Der SPIELER bietet Erishti gerade \"Kleines Taschenmesser\""))
     }
 
     // ---------------------------------------------------------------- phantom items (seen live)
@@ -105,22 +105,22 @@ class GuardsTest {
     }
 
     @Test fun claimCheckStaysQuietForRealItemsAndForLife() {
-        assertEquals("", Claims.hint("Zeig mir dein Notizbuch!", bag, ysolde, "Ysolde"))
-        assertEquals("", Claims.hint("Meine Katze heißt Mochi und meine Mutter mag Rosen.", bag, ysolde, "Ysolde"))
-        assertEquals("", Claims.hint("*Ich lege meine Hand auf deine Schulter.*", bag, ysolde, "Ysolde"))
-        assertEquals("", Claims.hint("Hallo, wie geht's?", bag, ysolde, "Ysolde"))
-        assertTrue(Claims.hint("I hand you my golden sword.", bag, ysolde, "Ysolde").contains("golden sword"))
+        assertEquals("", Claims.hint("Zeig mir dein Notizbuch!", bag, ysolde, "Erishti"))
+        assertEquals("", Claims.hint("Meine Katze heißt Mochi und meine Mutter mag Rosen.", bag, ysolde, "Erishti"))
+        assertEquals("", Claims.hint("*Ich lege meine Hand auf deine Schulter.*", bag, ysolde, "Erishti"))
+        assertEquals("", Claims.hint("Hallo, wie geht's?", bag, ysolde, "Erishti"))
+        assertTrue(Claims.hint("I hand you my golden sword.", bag, ysolde, "Erishti").contains("golden sword"))
     }
 
     @Test fun forgottenGiftIsBookedButRefusalIsRespected() {
         val user = "*Ich gebe dir mein kleines Taschenmesser.* Damit du deine Feder spitzen kannst."
-        assertEquals("Kleines Taschenmesser", Claims.inferredGift(user, "*Ysolde nimmt das kleine Taschenmesser und wiegt es in der Hand.*", bag))
+        assertEquals("Kleines Taschenmesser", Claims.inferredGift(user, "*Erishti nimmt das kleine Taschenmesser und wiegt es in der Hand.*", bag))
         assertNull(Claims.inferredGift(user, "*Sie schiebt das Taschenmesser zurück.* Behalt es.", bag))
         assertNull(Claims.inferredGift("*Ich gebe dir mein goldenes Schwert.*", "*Sie nimmt das Schwert.*", bag))
     }
 
     @Test fun reconcileStopsPhantomGiftsAndDuplicates() {
-        // The model books the phantom sword into Ysolde's bag: dropped.
+        // The model books the phantom sword into Erishti's bag: dropped.
         val (theirs, _) = Items.reconcile(ysolde, ysolde + "Goldenes Schwert", bag, null, "*Ich lege dir mein goldenes Schwert hin.*")
         assertEquals(ysolde, theirs)
         // Real gift, but the model forgot to take it out of the player's bag: it leaves.
@@ -160,13 +160,13 @@ class GuardsTest {
     }
 
     @Test fun recentOpeningsAreListed() {
-        val h = listOf(ChatMessage("assistant", "*Ysolde hebt eine Braue.* Na sieh mal an, wer da kommt."), ChatMessage("user", "Hi"))
-        assertTrue(Prompts.recentOpenings(h).contains("*Ysolde hebt eine Braue.* Na sieh"))
+        val h = listOf(ChatMessage("assistant", "*Erishti hebt eine Braue.* Na sieh mal an, wer da kommt."), ChatMessage("user", "Hi"))
+        assertTrue(Prompts.recentOpenings(h).contains("*Erishti hebt eine Braue.* Na sieh"))
         assertEquals("", Prompts.recentOpenings(emptyList()))
     }
 
     @Test fun whatAMessageMovesIsAlwaysAskedForAndRead() {
-        assertTrue("immer <affection>" in Prompts.chatReminder("Juna", "Tay"))
+        assertTrue("immer <affection>" in Prompts.chatReminder("Liadan", "Tay"))
         for ((t, n) in listOf("+2" to 2, "-3" to -3, "−1" to -1, "– 2" to -2, "0" to 0, "1" to 1, "+1 (netter Moment)" to 1, "+40" to 5, "" to 0)) { val p = OutputParser.parse("Hallo.\n<affection>$t</affection>"); assertEquals(t, n, p.affectionDelta); assertEquals("Hallo.", p.text) }
     }
 

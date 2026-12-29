@@ -8,7 +8,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WerewolfTest {
-    private val names = listOf("Tay", "Ysolde", "Brom", "Nova", "Pim", "Mira", "Kael", "Odo", "Liv")
+    private val names = listOf("Tay", "Erishti", "Brom", "Nova", "Pim", "Mira", "Kael", "Odo", "Liv")
     private fun deal(n: Int, seed: Long) = Werewolf.deal("CAMP", names.take(n).mapIndexed { i, x -> WolfSeat(if (i == 0) Werewolf.ME else "c$i", x) }, seed)
     /** A whole game in which you play along without much sense. */
     private fun play(n: Int, seed: Long, check: (WolfGame) -> Unit = {}): WolfGame { var g = deal(n, seed); val r = kotlin.random.Random(seed); var turns = 0

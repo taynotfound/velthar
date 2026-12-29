@@ -31,7 +31,7 @@ class LifeAndTrimTest {
         assertTrue(t.endsWith(" …"))
     }
 
-    private val ysolde = Character(id = "y1", name = "Ysolde Rabenhain", fromTemplate = "ysolde", traits = mapOf("extro" to 12, "stratege" to 8, "intuitiv" to 6))
+    private val ysolde = Character(id = "y1", name = "Erishti Rabenhain", fromTemplate = "ysolde", traits = mapOf("extro" to 12, "stratege" to 8, "intuitiv" to 6))
     private val utc = TimeZone.getTimeZone("UTC")
     private val day = 1_765_000_000_000L - 1_765_000_000_000L % 86_400_000L   // a midnight, UTC
 
@@ -61,7 +61,7 @@ class LifeAndTrimTest {
         assertEquals("", Life.gapNote(ysolde, t - 60_000L, t, utc))
         assertTrue(Life.gapNote(ysolde, t - 10 * 60_000L, t, utc).contains("nicht eingefroren"))
         val long = Life.gapNote(ysolde, t - 4 * 3_600_000L, t, utc)
-        assertTrue(long, long.contains("4 Stunden") && long.contains("Gerade ist Ysolde"))
+        assertTrue(long, long.contains("4 Stunden") && long.contains("Gerade ist Erishti"))
     }
 
     // ---------------------------------------------------------------- worlds, work, meetings, life log
@@ -116,21 +116,21 @@ class LifeAndTrimTest {
     }
 
     @Test fun livedTagIsParsedAndHidden() {
-        val p = OutputParser.parse("*winkt* Da bist du ja! Ich war in der Taverne.\n<lived>Ysolde hat in der Taverne Brann beim Kartenspiel drei Geheimnisse abgenommen.</lived>\n<ideas>a|b|c</ideas>")
-        assertEquals("Ysolde hat in der Taverne Brann beim Kartenspiel drei Geheimnisse abgenommen.", p.lived)
+        val p = OutputParser.parse("*winkt* Da bist du ja! Ich war in der Taverne.\n<lived>Erishti hat in der Taverne Brandt beim Kartenspiel drei Geheimnisse abgenommen.</lived>\n<ideas>a|b|c</ideas>")
+        assertEquals("Erishti hat in der Taverne Brandt beim Kartenspiel drei Geheimnisse abgenommen.", p.lived)
         assertFalse(p.text, p.text.contains("lived") || p.text.contains("Geheimnisse abgenommen"))
     }
 
     @Test fun recentLifeGoesIntoThePrompt() {
         val now = day + 20 * hour
         val c = ysolde.copy(lifeLog = listOf(
-            app.velthar.data.LifeEntry(now - 3 * hour, "🍺 Taverne", "Ysolde hat Brann beim Kartenspiel geschlagen.", "Ysolde", listOf("Brann Aschegrund")),
-            app.velthar.data.LifeEntry(now - 30 * 24 * hour, "📚 Bibliothek", "Uralt.", "Ysolde"),
+            app.velthar.data.LifeEntry(now - 3 * hour, "🍺 Taverne", "Erishti hat Brandt beim Kartenspiel geschlagen.", "Erishti", listOf("Brandt Aschegrund")),
+            app.velthar.data.LifeEntry(now - 30 * 24 * hour, "📚 Bibliothek", "Uralt.", "Erishti"),
         ))
         val r = Life.recent(c, now)
         assertTrue(r, r.contains("Kartenspiel") && r.contains("vor 3 Stunden"))
         assertFalse(r, r.contains("Uralt"))   // older than a week
-        val told = Character(id = "br", name = "Brann Aschegrund", lifeLog = listOf(app.velthar.data.LifeEntry(now - hour / 2, "🍺 Taverne", "Ysolde hat Brann geschlagen.", "Ysolde", listOf("Ysolde Rabenhain"))))
-        assertTrue(Life.recent(told, now).contains("(laut Ysolde)"))
+        val told = Character(id = "br", name = "Brandt Aschegrund", lifeLog = listOf(app.velthar.data.LifeEntry(now - hour / 2, "🍺 Taverne", "Erishti hat Brandt geschlagen.", "Erishti", listOf("Erishti Rabenhain"))))
+        assertTrue(Life.recent(told, now).contains("(laut Erishti)"))
     }
 }

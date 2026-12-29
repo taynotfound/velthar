@@ -48,7 +48,7 @@ class CompanionsTest {
 
     @Test fun onlyStoryMetHumansAreLockedForTexting() {
         assertTrue(tpl("ysolde").canDm)
-        assertFalse(Character(name = "Ottilie", kind = Kind.HUMAN, dmLocked = true).canDm)
+        assertFalse(Character(name = "Angharad", kind = Kind.HUMAN, dmLocked = true).canDm)
         assertTrue(Character(name = "Brösel", kind = Kind.PET, dmLocked = true).canDm)
     }
 

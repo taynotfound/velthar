@@ -20,14 +20,14 @@ class BackboneTest {
     @Test fun theyStandByIt() { val n = Backbone.note(ys, t("Nein. Das gebe ich niemandem.", "Ach komm, bitte!")); assertTrue(n, "»Nein.«" in n && "BLEIBT beim Nein" in n && "Nähe heißt nicht Zustimmung" in n && "{N}" !in n); assertEquals("", Backbone.note(ys, t("Guten Morgen.")))
         assertFalse("Nähe heißt" in Backbone.note(ys.copy(affection = 5), t("Du bist toll."))) }
     @Test fun aroundTheFire() { val da = Templates.companion("dagny")!!.toCharacter(); val all = listOf(da, ys); fun a(c: Character, x: String) = ChatMessage("assistant", x, speaker = c.name)
-        val n = Backbone.table(all, listOf(ChatMessage("user", "Erzähl!"), a(ys, "Nein."), a(da, "Tee?"), ChatMessage("user", "Ach komm, bitte!"))); assertTrue(n, "Ysolde hat Nein gesagt" in n && "Dagny findet" in n)
+        val n = Backbone.table(all, listOf(ChatMessage("user", "Erzähl!"), a(ys, "Nein."), a(da, "Tee?"), ChatMessage("user", "Ach komm, bitte!"))); assertTrue(n, "Erishti hat Nein gesagt" in n && "Dagny findet" in n)
         assertTrue("Dagny sieht es ANDERS" in Backbone.table(all, t("Dagny, das war gut, oder?"))); assertEquals("", Backbone.table(all, t("Guten Abend."))); assertEquals("", Backbone.table(emptyList(), t("Gut, oder?"))) }
-    @Test fun noTools() { val so = Templates.companion("sorrel")!!.toCharacter(); val da = Templates.companion("dagny")!!.toCharacter(); assertTrue("Sorrel" in Backbone.tale(listOf(da, so), "Ich stehle dem Bettler den Beutel.", 1) || "Dagny" in Backbone.tale(listOf(da, so), "Ich stehle dem Bettler den Beutel.", 1))
+    @Test fun noTools() { val so = Templates.companion("sorrel")!!.toCharacter(); val da = Templates.companion("dagny")!!.toCharacter(); assertTrue("Urpi" in Backbone.tale(listOf(da, so), "Ich stehle dem Bettler den Beutel.", 1) || "Dagny" in Backbone.tale(listOf(da, so), "Ich stehle dem Bettler den Beutel.", 1))
         assertTrue("kein Werkzeug" in Backbone.tale(listOf(da), "„Dagny, geh da rein.“", 1)); assertTrue("kein Werkzeug" in Backbone.tale(listOf(da), "Ich schicke Dagny vor.", 1)); assertTrue("eigenem Antrieb" in Backbone.tale(listOf(da), "Ich gehe weiter.", 4))
         for (x in listOf("Ich gehe weiter.", "(Starte die erste Szene.)", "Ich setze mich neben Dagny.")) assertEquals(x, "", Backbone.tale(listOf(da), x, 1)); assertEquals("", Backbone.tale(emptyList(), "Ich töte ihn.", 1)) }
     @Test fun closeAndStillSomebody() { val f = Filters()
         fun w(h: List<ChatMessage>, at: Embers.At = Embers.At.THERE) = Embers.will(h, f, ys, at)
-        assertTrue("bleibt beim Nein" in w(t("*küsst dich* Nein. Heute nicht.", "Ach komm, bitte!"))); assertTrue("kühlt Ysolde sofort ab" in w(t("Hm.", "Mach schon.")))
+        assertTrue("bleibt beim Nein" in w(t("*küsst dich* Nein. Heute nicht.", "Ach komm, bitte!"))); assertTrue("kühlt Erishti sofort ab" in w(t("Hm.", "Mach schon.")))
         assertTrue("NICHT darauf ein" in w(listOf(ChatMessage("user", "Feigling."), ChatMessage("assistant", "Sag das nicht noch mal.", affection = -3), ChatMessage("user", "*Ich küsse dich.*"))))
         val seen = (1..4).map { n -> w(List(n) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "*Ich küsse dich.*"), Embers.At.NEARING) }; assertEquals("", w(List(5) { ChatMessage("assistant", "Hm.") } + ChatMessage("user", "*Ich küsse dich.*"))); assertEquals(4, seen.toSet().size); assertTrue(seen.all { "EIGENER WILLE" in it }) }
     @Test fun oneEveningIsOneEvening() {

@@ -75,7 +75,7 @@ private fun explain(t: PipTopic): Explain = when (t) {
     )
     PipTopic.HEARTS -> Explain(
         tr("♥ Herzen – eure Bindung", "♥ Hearts – your bond"),
-        tr("»Herzen kann man nicht kaufen. Glaub mir, Vex hat es versucht.«", "“You can't buy hearts. Believe me, Vex tried.”"),
+        tr("»Herzen kann man nicht kaufen. Glaub mir, Berenike hat es versucht.«", "“You can't buy hearts. Believe me, Berenike tried.”"),
         listOf(
             tr("Der Balken zeigt, wie nah dir eine Figur steht (von −100 bis 100). Nette Momente bringen wenig, echte Bedeutung viel; Respektlosigkeit kostet.", "The bar shows how close a character is to you (−100 to 100). Nice moments bring a little, real meaning a lot; disrespect costs."),
             tr("Stufen: 🧊 Misstrauisch · 🌫️ Fremd · 🌱 Vertraut (ab 10) · 🔥 Eng (ab 40) · 💞 Tief verbunden (ab 70).", "Stages: 🧊 Wary · 🌫️ Strangers · 🌱 Familiar (from 10) · 🔥 Close (from 40) · 💞 Deeply bonded (from 70)."),

@@ -69,7 +69,7 @@ fun CelebrationToast(vm: AppViewModel) {
     }
 }
 
-/** "Ysolde schreibt …" with three breathing dots – the reply feels like it comes from someone. */
+/** "Erishti schreibt …" with three breathing dots – the reply feels like it comes from someone. */
 @Composable
 fun TypingBubble(c: Character?, label: String) {
     val cs = MaterialTheme.colorScheme

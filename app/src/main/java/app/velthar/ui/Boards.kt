@@ -147,9 +147,9 @@ private fun DrawScope.drawBoard(kind: String, p: Pos, turned: Boolean, last: Lis
     val order = (0 until fields(kind)).filter { p.c[it] != 0 }.sortedBy { it == moved }
     when (kind) {
         "halma" -> star(p, last, taps, open, w, order, ::at, ::place); "ludo" -> ludo(p, last, taps, open, w, order, ::at, ::place); "backgammon" -> points(p, last, taps, open, w, from, t)
-        "four" -> { val r = w / 14; val h = w * 6 / 7; drawRoundRect(Color(0xFF14100D), size = Size(w, h), cornerRadius = CornerRadius(w * 0.04f)); order.forEach { disc(place(it), r * 0.86f, if (p.c[it] > 0) Color(0xFFE8B33C) else Color(0xFFC23B3F)) }
+        "four" -> { val r = w / 14; val h = w * 6 / 7; drawRoundRect(Color(0xFF14100D), size = Size(w, h), cornerRadius = CornerRadius(w * 0.04f)); order.forEach { disc(place(it), r * 0.86f, if (p.c[it] > 0) Ivory else Color(0xFF2C8A80)) }
             val front = Path().apply { fillType = PathFillType.EvenOdd; addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, CornerRadius(w * 0.04f))); for (i in 0..41) addOval(Rect(at(i), r * 0.78f)) }
-            drawPath(front, Brush.verticalGradient(listOf(Color(0xFF3D6FB0), Color(0xFF274C80)), 0f, h)); for (i in 0..41) drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.78f, at(i), style = Stroke(w * 0.006f))
+            drawPath(front, Brush.verticalGradient(listOf(Color(0xFFB07A45), Color(0xFF7D4F28)), 0f, h)); for (i in 0..41) drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.78f, at(i), style = Stroke(w * 0.006f))
             Four.row(p.c)?.forEach { drawCircle(Color.White, r * 0.6f, at(it), style = Stroke(w * 0.012f)) }; open.forEach { drawCircle(Glow.copy(alpha = 0.55f), r * 0.2f, at(it)) } }
         "mill" -> { wood(w); val line = Color(0xFF3B2412); Mill.LINES.forEach { l -> drawLine(line, at(l[0]), at(l[2]), w * 0.009f) }; for (i in 0..23) drawCircle(line, w * 0.016f, at(i))
             open.forEach { if (takes) drawCircle(Color(0xFFD8453B), w * 0.062f, at(it), style = Stroke(w * 0.014f)) else if (p.c[it] == 0) drawCircle(Glow, w * 0.024f, at(it)) }
@@ -191,8 +191,8 @@ private fun DrawScope.star(p: Pos, last: List<Int>, taps: List<Int>, open: List<
     open.forEach { if (taps.isNotEmpty()) drawCircle(Glow, r * 0.66f, at(it)) }; order.forEach { disc(place(it), r, if (p.c[it] > 0) Ivory else Color(0xFF7E2E33)) }; taps.forEach { drawCircle(Glow, r * 1.2f, at(it), style = Stroke(w * 0.01f)) } }
 
 private val WoodLight = Color(0xFFB98149)
-private val Four4 = listOf(Color(0xFFE5B13A), Color(0xFF3C8F5A), Color(0xFFC8433F), Color(0xFF3B6FB6))
-private fun DrawScope.ludo(p: Pos, last: List<Int>, taps: List<Int>, open: List<Int>, w: Float, order: List<Int>, at: (Int) -> Offset, place: (Int) -> Offset) { val r = w * 0.036f; drawRoundRect(Color(0xFFF1DFB8), size = Size(w, w), cornerRadius = CornerRadius(w * 0.03f)); drawRoundRect(Color(0xFF8F5D31), size = Size(w, w), cornerRadius = CornerRadius(w * 0.03f), style = Stroke(w * 0.02f))
+private val Four4 = listOf(Color(0xFFF0C24B), Color(0xFF5E9A3C), Color(0xFF9E2F4F), Color(0xFF2C7F8F))
+private fun DrawScope.ludo(p: Pos, last: List<Int>, taps: List<Int>, open: List<Int>, w: Float, order: List<Int>, at: (Int) -> Offset, place: (Int) -> Offset) { val r = w * 0.036f; wood(w); drawRoundRect(Color(0xFF5A3420), size = Size(w, w), cornerRadius = CornerRadius(w * 0.03f), style = Stroke(w * 0.02f))
     for (i in 0..39) drawLine(Color(0xFF3B2412), at(i), at((i + 1) % 40), w * 0.005f)
     for (i in 0..71) { val c = if (i < 40) (if (i % 10 == 0) Four4[i / 10] else Color(0xFFFFFAEE)) else lerp(Four4[(i - 40) / 4 % 4], Color.White, 0.45f); drawCircle(if (i in last && taps.isEmpty()) lerp(c, Glow, 0.6f) else c, r, at(i)); drawCircle(Color(0xFF3B2412), r, at(i), style = Stroke(w * 0.005f)) }
     order.forEach { pawn(place(it), r * 1.28f, Four4[p.c[it] - 1]) }; open.forEach { if (it !in taps) drawCircle(Color(0xFF22130C), r * 1.32f, at(it), style = Stroke(w * 0.011f)) } }

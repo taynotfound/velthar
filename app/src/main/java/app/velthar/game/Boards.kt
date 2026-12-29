@@ -33,7 +33,7 @@ object Boards {
     val KINDS = listOf("chess", "draughts", "ludo", "backgammon", "mill", "halma", "four")
     fun rules(kind: String): Rules = when (kind) { "draughts" -> Draughts; "mill" -> Mill; "four" -> Four; "halma" -> Halma; "ludo" -> Ludo; "backgammon" -> Backgammon; else -> Chess }
     fun emoji(kind: String) = when (kind) { "draughts" -> "⛀"; "mill" -> "⚪"; "four" -> "🔴"; "halma" -> "⭐"; "ludo", "backgammon" -> "🎲"; else -> "♞" }
-    fun name(kind: String) = when (kind) { "draughts" -> tr("Dame", "Draughts"); "mill" -> tr("Mühle", "Nine men’s morris"); "four" -> tr("Vier gewinnt", "Four in a row"); "halma" -> tr("Halma", "Star halma"); "ludo" -> tr("Mensch ärgere dich nicht", "Ludo"); "backgammon" -> "Backgammon"; else -> tr("Schach", "Chess") }
+    fun name(kind: String) = when (kind) { "draughts" -> tr("Dame", "Draughts"); "mill" -> tr("Mühle", "Nine men’s morris"); "four" -> tr("Vier in einer Reihe", "Four in a row"); "halma" -> tr("Sternhalma", "Star halma"); "ludo" -> tr("Raus mit dir", "Ludo"); "backgammon" -> "Backgammon"; else -> tr("Schach", "Chess") }
     fun how(kind: String) = when (kind) {
         "draughts" -> tr("Steine ziehen schräg nach vorn und schlagen nach vorn, auch mehrere hintereinander. Wer schlagen kann, muss. Am anderen Ende wird ein Stein zur Dame: Die zieht schräg so weit sie will, in alle Richtungen, und landet beim Schlagen direkt hinter dem Stein.", "Men move and capture diagonally forward, several in a row if they can. If you can capture, you must. At the far end a man becomes a king: it moves diagonally as far as it likes, any way, and lands right behind what it captures.")
         "mill" -> tr("Erst setzt jeder neun Steine, dann wird entlang der Linien gezogen. Drei in einer Reihe sind eine Mühle, und du nimmst einen Stein weg, der in keiner Mühle steht. Mit nur noch drei Steinen darfst du springen. Wer weniger hat oder nicht mehr ziehen kann, verliert.", "First each side places nine men, then they move along the lines. Three in a row are a mill, and you take a man that is in no mill itself. With only three left you may jump. Whoever has fewer, or cannot move, loses.")
@@ -232,7 +232,7 @@ object Halma : Rules {
     override fun worth(p: Pos): Int { var v = 0; for (i in 0..120) { if (p.c[i] == 0) continue; val s = if (p.c[i] > 0) 0 else 1; val f = FAR[s][i]; val w = f * 24 + f * f + abs(SPOT[i].second) * 2; if (s == 0) v -= w else v += w }; return v }
 }
 
-/** Mensch ärgere dich nicht for two to four. Fields: 0..39 round the board, 40..55 the goals, 56..71 where they wait. x: throw, tries left, players, row of numbers. */
+/** Raus mit dir for two to four. Fields: 0..39 round the board, 40..55 the goals, 56..71 where they wait. x: throw, tries left, players, row of numbers. */
 object Ludo : Thrown {
     private fun turned(at: Pair<Int, Int>, q: Int): Pair<Int, Int> { var a = at; repeat(q) { a = 10 - a.second to a.first }; return a }
     private val ARM = listOf(4 to 10, 4 to 9, 4 to 8, 4 to 7, 4 to 6, 3 to 6, 2 to 6, 1 to 6, 0 to 6, 0 to 5)

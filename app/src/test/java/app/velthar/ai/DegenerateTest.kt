@@ -5,7 +5,7 @@ import org.junit.Test
 
 class DegenerateTest {
     // The real broken reply a tester got (shortened).
-    private val broken = "*Ysolde beobachtet Svelator mit demütigem Blick. Sie lehnt sich leicht vor, ihre Haltung offen, eine Mischung aus herausfordernder Geduld und Neugier. Sie zieht eine Braue hoch und blickt ihn mit einem fast spielerischen Schimmer an.*\n\n" +
+    private val broken = "*Erishti beobachtet Svelator mit demütigem Blick. Sie lehnt sich leicht vor, ihre Haltung offen, eine Mischung aus herausfordernder Geduld und Neugier. Sie zieht eine Braue hoch und blickt ihn mit einem fast spielerischen Schimmer an.*\n\n" +
         "\"Russisch,\" *schnar du suchst* eeinen Weg zur e e*Verflechtung*, *aber du*verstehst kaum, wie Russ isteeee ee eee eee e e ee e eee ee eee ee eee ee e ee e eee ee ee e ee eee ee eeeee eee e ee eeeeee eee ee eee e eee eeeee eee"
 
     private val fine = listOf(
@@ -21,7 +21,7 @@ class DegenerateTest {
 
     @Test fun salvagesTheCleanStart() {
         val s = Degenerate.salvage(broken)!!
-        assertTrue(s, s.startsWith("*Ysolde beobachtet"))
+        assertTrue(s, s.startsWith("*Erishti beobachtet"))
         assertFalse(s, s.contains("eee"))
         assertEquals(0, s.count { it == '*' } % 2)
     }

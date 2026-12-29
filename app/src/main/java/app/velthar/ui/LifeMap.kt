@@ -52,7 +52,7 @@ fun AppViewModel.spotOf(c: Character, now: Long = System.currentTimeMillis()): S
 
 private fun firstName(c: Character) = c.name.callName()
 
-/** "📚 in der Bibliothek · liest … · mit Brann" */
+/** "📚 in der Bibliothek · liest … · mit Brandt" */
 fun Spot.line(): String = (place?.let { "${it.emoji} ${it.at} · " } ?: "💬 ") + doing +
     (company.takeIf { it.isNotEmpty() }?.joinToString(", ", tr(" · mit ", " · with ")) { firstName(it) } ?: "")
 

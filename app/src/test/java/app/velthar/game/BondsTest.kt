@@ -26,10 +26,10 @@ class BondsTest {
     }
 
     @Test fun dramaFollowsTheBond() {
-        val brann = c("brann", 0).copy(bonds = listOf(app.velthar.data.Bond("juna", "Juna Weber", score = 40), app.velthar.data.Bond("vex", "Vex", score = -40)))
-        assertTrue(Bonds.drama(brann, "Juna ist echt nervig", emptyMap()).contains("in Schutz"))
-        assertTrue(Bonds.drama(brann, "Was hältst du von Vex?", emptyMap()).contains("Rivalen"))
-        assertTrue(Bonds.drama(brann, "Hallo", mapOf("vex" to 9)).contains("viel Zeit mit Vex"))
+        val brann = c("brann", 0).copy(bonds = listOf(app.velthar.data.Bond("juna", "Liadan Weber", score = 40), app.velthar.data.Bond("vex", "Berenike", score = -40)))
+        assertTrue(Bonds.drama(brann, "Liadan ist echt nervig", emptyMap()).contains("in Schutz"))
+        assertTrue(Bonds.drama(brann, "Was hältst du von Berenike?", emptyMap()).contains("Rivalen"))
+        assertTrue(Bonds.drama(brann, "Hallo", mapOf("vex" to 9)).contains("viel Zeit mit Berenike"))
         assertEquals("", Bonds.drama(brann, "Hallo", mapOf("vex" to 2)))
     }
 
@@ -42,10 +42,10 @@ class BondsTest {
 
     @Test fun overheardNeedsTwoVoices() {
         val a = c("juna", 5); val b = c("brann", 5)
-        val ok = app.velthar.ai.Overheard.parse("""{"topic":"Schiffe","lines":[{"who":"Juna","text":"Hallo."},{"who":"Brann","text":"Na?"},{"who":"Juna","text":"*grinst* Nichts."}]}""", a, b)
+        val ok = app.velthar.ai.Overheard.parse("""{"topic":"Schiffe","lines":[{"who":"juna","text":"Hallo."},{"who":"brann","text":"Na?"},{"who":"juna","text":"*grinst* Nichts."}]}""", a, b)
         assertEquals(3, ok!!.second.size)
         assertEquals("brann", ok.second[1].who)
-        assertNull(app.velthar.ai.Overheard.parse("""{"lines":[{"who":"Juna","text":"a b"},{"who":"Juna","text":"c d"},{"who":"Juna","text":"e f"}]}""", a, b))
+        assertNull(app.velthar.ai.Overheard.parse("""{"lines":[{"who":"juna","text":"a b"},{"who":"juna","text":"c d"},{"who":"juna","text":"e f"}]}""", a, b))
     }
 
     @Test fun gazettePrintsTheWeek() {
@@ -56,8 +56,8 @@ class BondsTest {
         val items = Gazette.week(listOf(a, b), listOf(talk), now)
         assertTrue(items.joinToString { it.title }, items.any { it.emoji == "🤝" } && items.any { it.emoji == "👂" } && items.any { it.emoji == "🗞️" })
         assertTrue(Gazette.week(listOf(a, b), emptyList(), now + 30 * 86_400_000L).none { it.emoji == "🤝" })   // old news is not printed
-        val p = Gazette.parse("## „Brann und Juna versöhnt“\n\n" + "Man sah sie *wieder* in der Taverne. ".repeat(4) + "\nMehr nächste Woche.", 7)!!
-        assertEquals("Brann und Juna versöhnt", p.title); assertTrue('*' !in p.text && p.text.endsWith("\n\nMehr nächste Woche."))
+        val p = Gazette.parse("## „Brandt und Liadan versöhnt“\n\n" + "Man sah sie *wieder* in der Taverne. ".repeat(4) + "\nMehr nächste Woche.", 7)!!
+        assertEquals("Brandt und Liadan versöhnt", p.title); assertTrue('*' !in p.text && p.text.endsWith("\n\nMehr nächste Woche."))
         assertNull(Gazette.parse("Entschuldigung, das geht nicht.", 7))
         assertTrue(Gazette.notes(items).lines().size == items.size + 1)
     }

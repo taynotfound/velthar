@@ -7,8 +7,8 @@ import org.junit.Test
 
 /** Away for days: companions go adventuring (max three), may dislike you, and don't forget what they wear or who they are. */
 class AwayTest {
-    private val juna = Character(id = "j", name = "Juna Kessel", tagline = "Bardin, eine junge Frau mit Laute")
-    private val brann = Character(id = "b", name = "Brann", tagline = "Jäger, ein wortkarger Mann")
+    private val juna = Character(id = "j", name = "Liadan Kessel", tagline = "Bardin, eine junge Frau mit Laute")
+    private val brann = Character(id = "b", name = "Brandt", tagline = "Jäger, ein wortkarger Mann")
 
     @Test fun adventuresGrowWithTheDaysButStopAtThree() {
         assertEquals(0, Away.adventuresFor(1))
@@ -19,13 +19,13 @@ class AwayTest {
     }
 
     @Test fun parserMatchesNamesAndKeepsTheCap() {
-        val raw = """Klar! [{"who":"Juna","text":"Hat im Rathaus ein Spottlied gesungen und wurde rausgeworfen.","with":["Brann"],"item":"Ein Bürgermeisterhut"},
-            {"who":"Juna","text":"Hat eine Wette um ein Schwein verloren.","with":[]},
-            {"who":"Juna","text":"Ein drittes Mal, zu viel.","item":null},
+        val raw = """Klar! [{"who":"Liadan","text":"Hat im Rathaus ein Spottlied gesungen und wurde rausgeworfen.","with":["Brandt"],"item":"Ein Bürgermeisterhut"},
+            {"who":"Liadan","text":"Hat eine Wette um ein Schwein verloren.","with":[]},
+            {"who":"Liadan","text":"Ein drittes Mal, zu viel.","item":null},
             {"who":"Niemand","text":"Gibt es nicht und zählt nicht."}]"""
         val a = Away.parse(raw, listOf(juna, brann), 2)
         assertEquals(2, a.size)
-        assertEquals(listOf("Brann"), a.first().with)
+        assertEquals(listOf("Brandt"), a.first().with)
         assertEquals("Ein Bürgermeisterhut", a.first().item)
         assertNull(a[1].item)
         assertTrue(Away.parse("kein json", listOf(juna), 1).isEmpty())
@@ -50,6 +50,6 @@ class AwayTest {
 
     @Test fun companionsMayOpenlyDislikeYou() {
         assertTrue(Prompts.relationshipStage(-80, 1).startsWith("ABNEIGUNG"))
-        assertTrue(Prompts.chatReminder("Juna", null).contains("nicht gefallen"))
+        assertTrue(Prompts.chatReminder("Liadan", null).contains("nicht gefallen"))
     }
 }

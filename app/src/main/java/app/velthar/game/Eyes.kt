@@ -28,7 +28,7 @@ object Eyes {
     private val YOU = Regex("(?<!\\p{L})(du|dich|dir|dein\\p{L}*|you|your\\p{L}*)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** A sentence about the player: the camera looks at them. What is quoted was said to somebody. */
     fun ofYou(t: String) = YOU.containsMatchIn(t.replace(Regex("[„“»\"][^“”«\"]*[“”«\"]"), ""))
-    /** "Ysoldes", "Jonas’". */
+    /** "Erishtis", "Jonas’". */
     fun whose(name: String) = if (Lang.en) "$name's" else if (name.lastOrNull()?.lowercaseChar() in listOf('s', 'x', 'z', 'ß')) "$name’" else "${name}s"
     fun title(name: String) = tr("Mit ${whose(name)} Augen", "Through ${whose(name)} eyes")
 }

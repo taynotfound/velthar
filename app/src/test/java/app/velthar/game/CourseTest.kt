@@ -207,11 +207,11 @@ class CourseTest {
         assertTrue("»${b.items[0].t}«" in meet && "genau einmal" in meet)
         assertTrue("NICHT hin" in Course.chatNote(Profile(memory = mapOf(k to Memo(1, 5))), it, b, Drill("it", k, Drill.BUILD)))
         assertTrue("Gespräch weiter" in Course.chatNote(Profile(), it, b, null))
-        val note = Lessons.note(Lesson("c", "Italienisch"), emptyList(), "Mirelle", Filters())
+        val note = Lessons.note(Lesson("c", "Italienisch"), emptyList(), "Mirlande", Filters())
         assertTrue("<fix>" !in note && "Aussprache" in note && "1–2 neue" !in note)
         assertTrue("unchecked, the model reports mistakes itself", "<fix>was" in meet); assertFalse("<fix>was" in Course.chatNote(Profile(), it, b, null, "Ciao", Course.Checked(null)))
-        assertTrue("a language without a plan is taught as before", "1–2 neue" in Lessons.note(Lesson("c", "Türkisch"), emptyList(), "Mirelle", Filters()))
-        assertFalse("<fix>" in Lessons.note(Lesson("c", "Kochen"), emptyList(), "Mirelle", Filters()))
+        assertTrue("a language without a plan is taught as before", "1–2 neue" in Lessons.note(Lesson("c", "Türkisch"), emptyList(), "Mirlande", Filters()))
+        assertFalse("<fix>" in Lessons.note(Lesson("c", "Kochen"), emptyList(), "Mirlande", Filters()))
     }
 
     /** Real replies: what a companion does stays an action, what it says is said (and read aloud). */
@@ -330,5 +330,5 @@ class CourseTest {
         "zupft an der Laute, die falsch quakt",
         "zupft grinsend an der Laute, ohne den Blick von dir zu nehmen",
         "zwinkert",
-        "nickt", "seufzt leise", "leise, fast zärtlich", "ein kurzes Grinsen", "Schweigt eine Weile.", "Brann hebt den Kopf.", "Sie lehnt sich zurück.")
+        "nickt", "seufzt leise", "leise, fast zärtlich", "ein kurzes Grinsen", "Schweigt eine Weile.", "Brandt hebt den Kopf.", "Sie lehnt sich zurück.")
 }

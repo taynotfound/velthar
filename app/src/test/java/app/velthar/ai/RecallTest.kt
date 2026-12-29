@@ -20,27 +20,27 @@ class RecallTest {
     )
 
     @Test fun findsTheOldTurnByInflectedWords() {
-        val docs = Recall.turns(history, history.size, { if (it.role == "user") "Spieler" else "Ysolde" })
+        val docs = Recall.turns(history, history.size, { if (it.role == "user") "Spieler" else "Erishti" })
         val hit = Recall.best("Morgen fahren wir mit dem Schiff los.", docs)
         assertTrue(hit.isNotEmpty())
         assertTrue(hit.first().text, hit.first().text.contains("Bruder ertrunken"))   // "Schiff" finds "Schiffen"
-        assertTrue(hit.first().text.contains("Ysolde antwortete"))                               // the answer travels with it
+        assertTrue(hit.first().text.contains("Erishti antwortete"))                               // the answer travels with it
     }
 
     @Test fun stopWordsAloneFindNothing() {
-        val docs = Recall.turns(history, history.size, { "Ysolde" })
+        val docs = Recall.turns(history, history.size, { "Erishti" })
         assertTrue(Recall.best("und du ich wir was ist das", docs).isEmpty())
         assertEquals("", Recall.note("ja und?", docs, now))
     }
 
     @Test fun onlyMessagesBeforeTheWindowAreSearched() {
-        val docs = Recall.turns(history, 4, { "Ysolde" })   // the rest is sent verbatim anyway
+        val docs = Recall.turns(history, 4, { "Erishti" })   // the rest is sent verbatim anyway
         assertEquals(2, docs.size)
         assertTrue(Recall.best("Honigkuchen", docs).isEmpty())
     }
 
     @Test fun noteNamesWhenItHappened() {
-        val docs = Recall.turns(history, history.size, { if (it.role == "user") "Spieler" else "Ysolde" })
+        val docs = Recall.turns(history, history.size, { if (it.role == "user") "Spieler" else "Erishti" })
         val note = Recall.note("Spielst du auch Flöte wie Tamo?", docs, now)
         assertTrue(note, note.contains("FRÜHER ZWISCHEN EUCH") && note.contains("Tamo") && note.contains("Wochen"))
         assertFalse(note.contains("Honigkuchen"))
@@ -50,7 +50,7 @@ class RecallTest {
         val long = (0 until 400).map { i -> ChatMessage(if (i % 2 == 0) "user" else "assistant",
             if (i % 4 < 2) "In der Taverne ist es laut heute, Runde $i." else "Der Regen hört nicht auf, Tag $i.", time = now - (400 - i) * 3_600_000L) } +
             chat("Mein Vater hat mir das Messer aus Sturmstahl geschenkt.", "Ein schönes Erbstück.")
-        val docs = Recall.turns(long, long.size, { "Brann" })
+        val docs = Recall.turns(long, long.size, { "Brandt" })
         assertTrue(Recall.best("Gehen wir in die Taverne?", docs).isEmpty())
         assertTrue(Recall.best("Wo ist eigentlich mein Messer?", docs).single().text.contains("Sturmstahl"))
     }

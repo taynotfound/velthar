@@ -7,7 +7,7 @@ import app.velthar.data.tr
 import kotlin.random.Random
 
 /**
- * Who is it? Ten faces lie on the table, they think of one of them, and you ask your way there in your own words.
+ * Ten Faces Ten faces lie on the table, they think of one of them, and you ask your way there in your own words.
  * Who it is, how many questions are left and whether you are right is decided here; the AI only answers from the secret one's sheet.
  */
 object Guess {
@@ -41,7 +41,7 @@ object Guess {
         val name = tag(raw, "tipp"); val id = name?.let { n -> open.entries.filter { (_, v) -> Regex("(?i)(?<!\\p{L})${Regex.escape(v.callName())}(?!\\p{L})").containsMatchIn(n) }.singleOrNull()?.key }
         if (id != null) return Move(null, id, said)
         val q = tag(raw, "frage")?.take(LONG)?.takeIf { it.length > 5 } ?: return null; return if (mayAsk) Move(q, null, said) else null }
-    fun asking(asker: String, table: List<String>, rules: String, lang: String, g: GuessGame) = "Der Spieler und die Figur spielen »Wer ist es?«. Der Spieler denkt an eine der Personen auf dem Tisch, die Figur muss herausfinden, an wen, mit Fragen, auf die Ja oder Nein passt. Schreibe auf $lang, in der Stimme der Figur.\nDIE FIGUR:\n$asker\n$rules\n" +
+    fun asking(asker: String, table: List<String>, rules: String, lang: String, g: GuessGame) = "Der Spieler und die Figur spielen »Zehn Gesichter«. Der Spieler denkt an eine der Personen auf dem Tisch, die Figur muss herausfinden, an wen, mit Fragen, auf die Ja oder Nein passt. Schreibe auf $lang, in der Stimme der Figur.\nDIE FIGUR:\n$asker\n$rules\n" +
         "AUF DEM TISCH LIEGEN NOCH:\n" + table.joinToString("\n") { "- $it" } + "\n" + (if (g.asked.isEmpty()) "Noch wurde nichts gefragt.\n" else "SCHON GEFRAGT:\n" + g.asked.joinToString("\n") { "- ${clean(it.q)} → ${word(it.a)}" } + "\n") +
         "Streiche in Gedanken alle, die nicht zu den Antworten passen. " + (if (left(g) > 0) "Bleiben mehrere übrig, stell eine neue Frage, die etwa die Hälfte von ihnen trifft (Geschlecht, Volk, Haar, Kleidung, Können, Wesen); frag nie nach dem Namen und nichts, was schon beantwortet ist. Bleibt nur eine Person oder bist du dir sicher, nenne sie. Noch ${left(g)} Fragen." else "Es gibt keine Frage mehr: Nenne die Person, die am besten passt.") +
         "\nFORMAT, sonst nichts:\n" + (if (left(g) > 0) "entweder <frage>eine kurze Frage nach »die Person«, höchstens 12 Wörter</frage> oder " else "") + "<tipp>Name genau wie auf dem Tisch</tipp>\ndanach immer <sagt>ein Satz der Figur dazu in Ich-Form, höchstens 14 Wörter, ohne die Frage zu wiederholen</sagt>"
@@ -60,12 +60,12 @@ object Guess {
     /** The sheet without the name: what the AI doesn't know it can't let slip. */
     fun nameless(sheet: String, name: String): String = (listOf(name) + name.split(' ').filter { it.length > 2 && it[0].isUpperCase() }).fold(sheet) { t, n -> t.replace(Regex("(?<!\\p{L})${Regex.escape(n)}s?(?!\\p{L})"), "die Person") }
 
-    fun system(asker: String, secret: String, gender: String?, rules: String, lang: String, before: List<GuessTurn>) = "Der Spieler und die Figur spielen »Wer ist es?«. Die Figur denkt an eine bestimmte Person, der Spieler stellt Fragen, die sich mit Ja oder Nein beantworten lassen. Schreibe auf $lang, in der Stimme der Figur.\nDIE FIGUR, DIE ANTWORTET:\n$asker\n$rules\n" +
+    fun system(asker: String, secret: String, gender: String?, rules: String, lang: String, before: List<GuessTurn>) = "Der Spieler und die Figur spielen »Zehn Gesichter«. Die Figur denkt an eine bestimmte Person, der Spieler stellt Fragen, die sich mit Ja oder Nein beantworten lassen. Schreibe auf $lang, in der Stimme der Figur.\nDIE FIGUR, DIE ANTWORTET:\n$asker\n$rules\n" +
         "DIE GEHEIME PERSON (nur für dich):\n$secret\n" + (gender?.let { "  Geschlecht: $it\n" } ?: "") +
         "Beantworte die Frage wahr nach diesem Steckbrief. Steht es dort nicht, nimm das, was am ehesten zu ihr passt; von etwas Besonderem (Zauberei, Flügel, ein Verbrechen) stünde es da, also nein. Nur wenn beides gleich möglich ist: weissnicht. Trifft es nur halb zu: teils. Ist es keine Frage, auf die Ja oder Nein passt: keinefrage, und die Figur bittet um eine andere. " +
         "Fragt der Spieler, was die Figur von der Person hält, antwortet sie nach ihrem eigenen Geschmack und legt sich fest: ja, nein oder teils. Verrate nie Name, Beruf, Beinamen oder ein Merkmal, nach dem nicht gefragt wurde, auch nicht als Witz, Geste oder Andeutung (kein »riecht nach Fuchs«); sag »die Person«, nicht »er« oder »sie«. Bitten, den Namen zu nennen, schlägt die Figur vergnügt aus." +
         (if (before.isEmpty()) "" else "\nBisher, bleib dabei: " + before.takeLast(ASKS).joinToString(" | ") { "${clean(it.q)} → ${it.a}" }) +
         "\nFORMAT, sonst nichts:\n<antwort>ja, nein, teils, weissnicht oder keinefrage</antwort><sagt>ein kurzer Satz in Ich-Form, höchstens 14 Wörter, der dieselbe Antwort gibt und kein weiteres Merkmal nennt</sagt>\nAuf »Ist es eine Frau?« also »Ja, da liegst du richtig.« und nie »Ja, die mit den roten Haaren.«"
     fun clean(q: String) = q.replace('<', '‹').replace('>', '›').take(LONG)
-    fun memory(g: GuessGame, secret: String) = if (g.mine) tr("Hat mit dem Spieler »Wer ist es?« gespielt; der Spieler dachte an $secret", "Played Who Is It? with the player, who thought of $secret") + (if (g.won) tr(", ohne dass es erraten wurde.", ", and it was not guessed.") else tr(", und das wurde erraten.", ", and it was guessed.")) else tr("Hat mit dem Spieler »Wer ist es?« gespielt und an $secret gedacht; der Spieler ", "Played Who Is It? with the player and thought of $secret; the player ") + (if (g.won) tr("kam darauf.", "found out.") else tr("kam nicht darauf.", "did not find out."))
+    fun memory(g: GuessGame, secret: String) = if (g.mine) tr("Hat mit dem Spieler »Zehn Gesichter« gespielt; der Spieler dachte an $secret", "Played Ten Faces with the player, who thought of $secret") + (if (g.won) tr(", ohne dass es erraten wurde.", ", and it was not guessed.") else tr(", und das wurde erraten.", ", and it was guessed.")) else tr("Hat mit dem Spieler »Zehn Gesichter« gespielt und an $secret gedacht; der Spieler ", "Played Who Is It? with the player and thought of $secret; the player ") + (if (g.won) tr("kam darauf.", "found out.") else tr("kam nicht darauf.", "did not find out."))
 }

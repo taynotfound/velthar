@@ -67,7 +67,7 @@ object Recall {
     }
 
     /**
-     * Old turns of a chat as searchable units: the player's line with the answer to it ("Spieler: … / Ysolde: …"),
+     * Old turns of a chat as searchable units: the player's line with the answer to it ("Spieler: … / Erishti: …"),
      * so a hit carries both sides. [upTo] = how many messages from the start count as old (the rest is sent anyway).
      */
     fun turns(messages: List<ChatMessage>, upTo: Int, nameOf: (ChatMessage) -> String): List<Doc> {

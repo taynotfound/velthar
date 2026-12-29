@@ -21,7 +21,7 @@ class EavesdropTest {
     @Test fun itIsNoWhisperToYou() { val t = heard(s); assertTrue(Asides.with(t, ys.id).isEmpty()); assertEquals(1, Asides.talk(t, ys, "Na?").size)
         val n = Asides.note(t, listOf(ys, br)); assertTrue(n, "gelauscht" in n && "ahnen nichts" in n && "Mutig war es" in n); assertTrue("gemerkt" in Asides.note(heard(s, seen = true), listOf(ys, br)))
         assertTrue("weiß nicht, dass" in Eavesdrop.recall(t, br)); assertTrue("Ihr habt gemerkt" in Eavesdrop.recall(heard(s, seen = true), br)); assertEquals("", Eavesdrop.recall(t, va)) }
-    @Test fun whatTheySayIsReadAndTheirSecretsStayTheirs() { val raw = "{\"topic\":\"Der Korb\",\"lines\":[{\"who\":\"${ys.name}\",\"text\":\"Leise.\"},{\"who\":\"Brann\",\"text\":\"Ich bin leise.\"},{\"who\":\"Ysolde\",\"text\":\"Bist du nie.\"}]}"
+    @Test fun whatTheySayIsReadAndTheirSecretsStayTheirs() { val raw = "{\"topic\":\"Der Korb\",\"lines\":[{\"who\":\"${ys.name}\",\"text\":\"Leise.\"},{\"who\":\"Brandt\",\"text\":\"Ich bin leise.\"},{\"who\":\"Erishti\",\"text\":\"Bist du nie.\"}]}"
         assertEquals(listOf(ys.id, br.id, ys.id), Overheard.parse(raw, ys, br)!!.second.map { it.who })
         val w = Prompts.BUILTIN_WORLDS.first(); val sys = Prompts.eavesdropSystem(ys, br, s, w, p, null, false); assertTrue("verrät sie der anderen nicht" in sys && "bemerken" in sys && "JSON" in sys); assertTrue("direkt zu" in Prompts.eavesdropSystem(ys, br, s, w, p, null, true)) }
     @Test fun youCanOwnUpToIt() { assertTrue(Asides.openers(heard(s), ys).first().startsWith("Ich habe euch")); assertFalse(Asides.openers(heard(s), va).any { it.startsWith("Ich habe euch") }); assertFalse(Asides.openers(s, ys).any { it.startsWith("Ich habe euch") }) }

@@ -460,6 +460,11 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
 )
 
 // ---- Mäxchen (game/Liars.kt)
+/** Lückenbüßer (game/Gaps.kt). [human]: somebody at this phone. [taste]: what makes them laugh. */
+@Serializable enum class GapPhase { LAY, JUDGE, SHOWN, OVER }
+@Serializable data class GapSeat(val id: String = "", val name: String = "", val human: Boolean = false, val points: Int = 0, val taste: List<Float> = emptyList())
+@Serializable data class GapGame(val seats: List<GapSeat> = emptyList(), val hands: Map<String, List<Int>> = emptyMap(), val level: Int = 1, val seed: Long = 0, val round: Int = 1, val judge: String = "", val gap: Int = 0, val gaps: List<Int> = emptyList(), val pile: List<Int> = emptyList(),
+    val laid: Map<String, Int> = emptyMap(), val phase: GapPhase = GapPhase.LAY, val best: String? = null, val line: String = "", val passed: Boolean = false, val refused: List<String> = emptyList())
 @Serializable enum class DicePhase { ROLL, SAY, JUDGE, SHOWN, OVER }
 @Serializable data class DiceSeat(val id: String = "", val name: String = "", val lives: Int = 3)
 /** [turn]: whose move it is. [dice]: what lies under the cup, [claim] what [by] said lies there, [before] what had to be beaten. */
@@ -511,7 +516,7 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
 @Serializable data class TrialDone(val charge: String = "", val own: String = "", val name: String = "", val defended: Boolean = true, val won: Boolean = false, val time: Long = 0)
 @Serializable data class CaseDone(val case: String = "", val culprit: Int = 0, val name: String = "", val grade: String = "", val time: Long = 0)
 
-// ---- Who is it? (game/Guess.kt)
+// ---- Ten Faces (game/Guess.kt)
 /** A question and what they answered; [a] is one of the words below, [says] how they put it. */
 @Serializable data class GuessTurn(val q: String = "", val a: String = UNSURE, val says: String = "") { val counts get() = a != NONE
     companion object { const val YES = "ja"; const val NO = "nein"; const val PARTLY = "teils"; const val UNSURE = "weissnicht"; const val NONE = "keinefrage" } }
@@ -560,7 +565,7 @@ object Identity {
 
 @Serializable
 data class Filters(
-    val fsk: Int = 16,
+    val fsk: Int = 16,               // 6, 12, 16, 18
     val romance: Int = 1,            // 0 = keine, 1 = Flirt, 2 = Romantik (Fade-to-black), 3 = sinnlich (ab 18, ausgespielt, nicht explizit), 4 = explizit (nur mit Modellen, die es erlauben: game/Grown.kt)
     val violence: Int = 1,           // 0..3
     val blood: Boolean = false,
@@ -587,7 +592,8 @@ data class Profile(
     val veiled: List<String> = emptyList(),   // summaries, facts and moments written down while explicit scenes were on: like ChatMessage.adult
     val jar: List<String> = emptyList(),      // wishes on slips of paper (game/Jar.kt)
     val plays: List<OwnPlay> = emptyList(),   // role plays of the player's own (game/Dates.kt)
-    val grownUp: Long = 0,           // game/Grown.kt: 0 = never asked, 1 = 18 or older, else minus the day they said no
+    val grownUp: Long = 0,           // game/Grown.kt: 0 = never asked, 1 = 18 or older, else minus the day they said how old they are (or no)
+    val age: Int = 0,                // game/Grown.kt: as told that day; 0 = asked before 0.32, when it was only "18 or older?". Never leaves the phone
     val coins: Int = 100,
     val recommendedPaid: Map<String, Int> = emptyMap(),   // account → how many recommendations have been paid out
     val xp: Int = 0,
@@ -635,6 +641,7 @@ data class Profile(
     val board: BoardGame? = null, val boardsWon: Int = 0, val boardDay: Long = 0,   // the board game that is on (game/Boards.kt)
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)
     val truths: TruthGame? = null, val truthsWon: Int = 0, val truthsDay: Long = 0,   // two truths and a lie (game/Truths.kt)
+    val gaps: GapGame? = null, val gapsWon: Int = 0, val gapsDay: Long = 0,   // Lückenbüßer (game/Gaps.kt)
     val guess: GuessGame? = null, val guessWon: Int = 0, val guessDay: Long = 0,   // who is it? (game/Guess.kt)
     val wolfPlayed: Int = 0, val wolfWon: Int = 0, val wolfDay: Long = 0,   // rounds, victories, and the day coins were last given for one
     val practice: Practice? = null,          // the spell somebody is teaching you right now
@@ -779,6 +786,7 @@ data class AppSettings(
     val voiceEngine: String = "auto",                  // auto (natural if installed, else phone) | online | natural | phone
     val voiceCast: Boolean = true,                     // a page is read with parts: everybody in their own voice
     val voiceOnline: String = "auto",                  // OnlineVoice.CHOICES; only used with voiceEngine "online"
+    val namesAsked: Boolean = false,                   // the new names of 0.32 were offered (data/PeopleNames.kt)
     val earAsked: Boolean = false,                     // Velthar's own ear was offered once (ai/Ear.kt)
     val voiceSize: String = "auto",                    // auto (big model if the phone keeps up) | small | big
     val music: Boolean = true,                         // generative background music that follows the scene (menus too)

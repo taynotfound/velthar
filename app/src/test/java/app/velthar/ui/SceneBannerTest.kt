@@ -7,7 +7,7 @@ class SceneBannerTest {
     @Test fun placesFindTheirRoom() {
         assertEquals("the first word decides", Room.TAVERN, roomFor("Taverne am Hafen"))
         assertEquals(Room.HARBOUR, roomFor("Hafen von Graufurt")); assertEquals(Room.WOODS, roomFor("Flüsterwald")); assertEquals(Room.LIBRARY, roomFor("The old library"))
-        assertEquals(Room.MARKET, roomFor("Marktplatz")); assertEquals(Room.LOOKOUT, roomFor("Glockenturm")); assertEquals(Room.CHAMBER, roomFor("Ysoldes Haus"))
+        assertEquals(Room.MARKET, roomFor("Marktplatz")); assertEquals(Room.LOOKOUT, roomFor("Glockenturm")); assertEquals(Room.CHAMBER, roomFor("Erishtis Haus"))
         assertEquals(Room.BRIDGE, roomFor("Brücke von Rabenfurt")); assertNull("a town by a ford is still a town", roomFor("Rabenfurt")); assertNull(roomFor("")); assertNull(roomFor("Irgendwo im Nichts"))
     }
     @Test fun farPlacesHaveTheirOwnPictures() {
@@ -24,9 +24,9 @@ class SceneBannerTest {
     @Test fun theLastRoundIsWhatFollowedYourWords() { fun m(r: String, t: String) = app.velthar.data.ChatMessage(r, t)
         assertEquals(listOf("b", "c"), lastRound(listOf(m("assistant", "a"), m("user", "x"), m("assistant", "b"), m("assistant", "c"))).map { it.text }); assertTrue(lastRound(listOf(m("user", "x"))).isEmpty()) }
     @Test fun wordsAreAddressed() = assertEquals("Ich sage zu Hedda: »Was ist im Korb?«", spokenTo("Hedda", " „Was ist im Korb?“ "))
-    @Test fun wordsHangOverTheirSpeaker() { val said = saidOn("»Da ist nichts«, sagt Ysolde. Der Wind dreht. »Oder doch«, sagt Ysolde.", listOf(app.velthar.ai.RadioPlay.Role("Ysolde", app.velthar.ai.NaturalVoice.voiceFor(app.velthar.data.Character(name = "Ysolde"))))); assertEquals(mapOf("Ysolde" to "Oder doch"), said) }
+    @Test fun wordsHangOverTheirSpeaker() { val said = saidOn("»Da ist nichts«, sagt Erishti. Der Wind dreht. »Oder doch«, sagt Erishti.", listOf(app.velthar.ai.RadioPlay.Role("Erishti", app.velthar.ai.NaturalVoice.voiceFor(app.velthar.data.Character(name = "Erishti"))))); assertEquals(mapOf("Erishti" to "Oder doch"), said) }
     @Test fun behindTheInnIsOutside() { for ((place, room) in listOf("Hinter dem Gasthaus" to Room.PLAZA, "Anleger hinter dem Gasthaus" to Room.HARBOUR, "Vor der Höhle" to Room.WOODS, "Hinterzimmer des Pfandleihers" to Room.CHAMBER, "vor dem Kamin in der Taverne" to Room.TAVERN, "hinter dem Tresen" to Room.TAVERN, "Behind the old library" to Room.PLAZA, "Hafen, vor der letzten Laterne" to Room.HARBOUR)) assertEquals(place, room, roomFor(place)) }
-    @Test fun aTalkHasAPlaceOnceItWentSomewhere() { val c = app.velthar.data.Character(name = "Ysolde", scene = "am alten Hafen", sceneAt = 1_000L)
+    @Test fun aTalkHasAPlaceOnceItWentSomewhere() { val c = app.velthar.data.Character(name = "Erishti", scene = "am alten Hafen", sceneAt = 1_000L)
         assertEquals(Room.HARBOUR, meetingPlace(c, 2_000L)); assertNull("half a day later she is home", meetingPlace(c, 1_000L + 13 * 3_600_000L)); assertNull(meetingPlace(c.copy(scene = ""), 2_000L)); assertNull("that is the story's own", meetingPlace(c.copy(scene = "in »Der Hafen«"), 2_000L))
     }
     @Test fun hoursAndWeather() {

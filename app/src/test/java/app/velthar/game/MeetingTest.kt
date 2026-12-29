@@ -4,13 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MeetingTest {
-    @Test fun whereYouAreAfterAReply() { val now = 1_790_000_000_000L; val h = 3_600_000L; fun c(s: String, ago: Long = 1) = app.velthar.data.Character(name = "Ysolde", scene = s, sceneAt = now - ago * h)
+    @Test fun whereYouAreAfterAReply() { val now = 1_790_000_000_000L; val h = 3_600_000L; fun c(s: String, ago: Long = 1) = app.velthar.data.Character(name = "Erishti", scene = s, sceneAt = now - ago * h)
         fun after(c: app.velthar.data.Character, said: String, where: String? = null, nudge: Boolean = false) = Life.sceneAfter(c, said, where, nudge, now)
         assertEquals("am Hafen", after(c("am Hafen"), "Schön hier.")); assertEquals("an old scene is over", "", after(c("am Hafen", 50), "Na, wie geht's?")); assertEquals("auf dem Schiff", after(c("am Hafen"), "Komm mit.", "auf dem Schiff"))
         assertEquals("", after(c("am Hafen"), "Tschüss.", "Getrennt")); assertEquals("", after(c("am Hafen"), "Ich muss jetzt nach Hause. Bis morgen!")); assertEquals("am Hafen", after(c("am Hafen"), "", nudge = true)); assertEquals("in der Taverne", after(c(""), "*Wir sitzen zusammen in der Taverne.*"))
         assertEquals("the adventure goes on", "in »X« · Wald", after(c("in »X« · Wald"), "Bis morgen!")); assertNull(Life.placeOf("in »X« · Wald", now)); assertNull(Life.placeOf("", now)); assertEquals("am Hafen", Life.placeOf("am Hafen", now)?.place) }
     @Test fun thePlacesYouShared() { fun a(p: String?, t: Long) = app.velthar.data.ChatMessage("assistant", "…", time = t, place = p?.let { app.velthar.data.Where(it) })
-        val c = app.velthar.data.Character(id = "y", name = "Ysolde")
+        val c = app.velthar.data.Character(id = "y", name = "Erishti")
         val chat = listOf(a(null, 1), a("am Hafen", 2), a("am Hafen", 3), a(null, 4), a("am Hafen", 5), a("im Wald", 6)); val met = Journey.meetings(chat); assertEquals(listOf(2L, 5L, 6L), chat.filter { it in met.keys }.filter { met[it] != null }.map { it.time })
         val s = app.velthar.data.Story(id = "s", title = "Die Brücke", companionIds = listOf("y"), messages = listOf(a("Höhle", 7), a("Wald", 8))); val all = Journey.together(c, chat, listOf(s, s.copy(id = "o", companionIds = emptyList())))
         assertEquals(listOf("Wald" to "s", "Höhle" to "s", "am Hafen" to "y"), all.map { it.where.place to it.id }); assertEquals(4, all.last().at) }

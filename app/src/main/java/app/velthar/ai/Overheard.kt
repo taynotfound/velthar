@@ -85,13 +85,13 @@ Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"
             .filter { it.second > 0 }.maxWithOrNull(compareBy({ it.second }, { it.first.time }))?.first
     }
 
-    /** First names that speak in [text] written as a dialogue ("Juna: …" / "Brann: …"), or nothing if it isn't one. */
+    /** First names that speak in [text] written as a dialogue ("Liadan: …" / "Brandt: …"), or nothing if it isn't one. */
     fun speakers(text: String, names: List<String>): List<String> {
         val said = text.lines().mapNotNull { l -> LABEL.find(l)?.groupValues?.get(1)?.let { w -> names.map(::first).firstOrNull { it.equals(w, true) } } }
         return said.distinct().takeIf { it.size >= 2 }.orEmpty()
     }
 
-    /** Marks a pasted talk in the chat the model reads: without it, "Juna: …" from the player looks like a player called Juna. */
+    /** Marks a pasted talk in the chat the model reads: without it, "Liadan: …" from the player looks like a player called Liadan. */
     fun frame(m: ChatMessage, talks: List<Talk>, names: List<String>): ChatMessage =
         if (m.role != "user" || (pasted(m.text, talks) == null && speakers(m.text, names).isEmpty())) m
         else m.copy(text = "[Der Spieler zeigt dir ein Gespräch zwischen Begleitern, das er belauscht hat. Er ist keiner der Sprecher darin:]\n${m.text}")
@@ -126,7 +126,7 @@ Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"
             return " | BELAUSCHT: Der Spieler zeigt dir ein Gespräch zwischen ${said.joinToString(" und ") { if (it.equals(me, true)) "DIR ($me)" else it }}. " +
                 (if (mine) "Die Zeilen mit »$me:« hast DU gesagt, du erinnerst dich daran; die übrigen hat dein Gegenüber zu dir gesagt." else "Du warst nicht dabei.") + who
         }
-        // Not copied, only mentioned: "Was hast du mit Brann besprochen?"
+        // Not copied, only mentioned: "Was hast du mit Brandt besprochen?"
         val text = texts.firstOrNull() ?: return ""
         val words = text.split(Regex("[^\\p{L}'’-]+")).filter { it.isNotEmpty() }
         val talk = talks.filter { c.id == it.a || c.id == it.b }.sortedByDescending { it.time }.firstOrNull { t ->

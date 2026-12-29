@@ -265,7 +265,7 @@ fun InventoryGrid(
     }
 }
 
-/** Short owner label: "Pim", "Ysolde" … */
+/** Short owner label: "Pim", "Erishti" … */
 fun shortName(c: Character) = c.name.callName()
 
 fun bagTitle(name: String) = tr("${name}s Tasche", "$name's bag")

@@ -253,7 +253,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 jsonTask(Role.HELPER, app.velthar.ai.Overheard.system(a, b, ab, ba, place, Prompts.nameOf(profile, playerCharacter) ?: tr("der Spieler", "the player"), profile.filters),
                     tr("Was sagen sie?", "What do they say?"), 900) { raw -> app.velthar.ai.Overheard.parse(stripReasoning(raw), a, b) ?: error("no talk") }
             } catch (e: Exception) { return@launch }
-            // Both remember the talk, so they can bring it up with the player ("Brann und ich haben über dich geredet …").
+            // Both remember the talk, so they can bring it up with the player ("Brandt und ich haben über dich geredet …").
             val entry = { me: Character, other: Character -> LifeEntry(time, place, tr("Mit ${other.name.callName()} geredet: $topic", "Talked with ${other.name.callName()}: $topic"), me.name.callName(), listOf(other.name)) }
             updateProfile { p -> p.copy(
                 talks = (p.talks + Talk(aId, bId, place, time, topic, lines)).takeLast(app.velthar.ai.Overheard.KEEP),
@@ -1611,7 +1611,7 @@ ${Prompts.contentRules(profile.filters)}
 
     /**
      * What the reply said happened during the pause goes into the life log – for this character and for everyone
-     * they met, so Brann knows about the evening at the tavern when you talk to him next. Keyed by [at] (the
+     * they met, so Brandt knows about the evening at the tavern when you talk to him next. Keyed by [at] (the
      * message it answers): "another answer" replaces the entry instead of adding a second one.
      */
     private fun recordLived(c: Character, pause: app.velthar.game.Pause, lived: String?, at: Long) {
@@ -2594,7 +2594,7 @@ ${Prompts.contentRules(profile.filters)}
                     Claims.missing(action, myBag, emptyList()).first.takeIf { it.isNotEmpty() && !action.startsWith("(") }
                         ?.let { " | BESITZ-CHECK: Nicht im Gepäck des Spielers: ${it.joinToString()} – greift er danach, greift er ins Leere." }.orEmpty() +
                     (if (s.learn.isNotBlank()) app.velthar.game.Lessons.storyNote(s.learn, profile.vocab) else "") +
-                    roll?.let { app.velthar.game.Checks.told(it) + app.velthar.game.Checks.turn(s.messages, it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) + app.velthar.game.PetMind.once(comps) + app.velthar.game.Paws.known(comps) + app.velthar.game.Paws.told(action, comps, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + app.velthar.game.Laws.note(s, action) + app.velthar.game.Dreams.note(s, comps.any { it.kindOf == Kind.PET }) + app.velthar.game.Coups.told(s, history, comps, myName.callName()) + app.velthar.game.Premise.note(s, history) + app.velthar.game.Premise.deed(action) + app.velthar.game.Intents.tale(s, action) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + app.velthar.game.Journey.pace(s.copy(state = stateNow), app.velthar.game.Embers.tender(history, app.velthar.game.Grown.cast(profile, comps, heard)), action) + (if (action.startsWith("(") || !Prompts.safetyNote(action, profile.filters.safeword).isEmpty() || app.velthar.game.Embers.undisturbed(history, app.velthar.game.Grown.cast(profile, comps, heard))) "" else app.velthar.game.Echoes.note(s.copy(messages = history)).ifEmpty { app.velthar.game.Returns.note(guest) }.ifEmpty { app.velthar.game.Finds.nudge(s) } + (if (s.learn.isNotBlank()) "" else app.velthar.game.Backbone.tale(comps, action, history.count { it.role == "assistant" }))) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + (if (action.startsWith("(")) "" else app.velthar.game.Nights.withWhom(comps, history.takeLast(3).joinToString(" ") { it.text }).let { w -> app.velthar.game.Embers.steered(app.velthar.game.Embers.staying(app.velthar.game.Embers.withTaste(app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, if (w != null && app.velthar.game.Grown.family(w)) listOf(w) else comps, heard), hook = s.hook), profile.filters, w, history), pinned[storyId], steering[storyId], w?.name?.callName() ?: "die Figur"), steering[storyId], w?.name?.callName() ?: "die Figur") }) + recall + (if (action.startsWith("(") || isSafety(action)) "" else app.velthar.game.Tales.note(action, s.messages, profile, comps, except = storyId)) + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
+                    roll?.let { app.velthar.game.Checks.told(it) + app.velthar.game.Checks.turn(s.messages, it) }.orEmpty() + (if (s.learn.isBlank()) app.velthar.game.Spells.known(profile) + app.velthar.game.Spells.told(action, profile, roll) + app.velthar.game.PetMind.once(comps) + app.velthar.game.Paws.known(comps) + app.velthar.game.Paws.told(action, comps, roll) else "") + another + app.velthar.game.Paths.note(s) + app.velthar.game.Journey.known(s) + app.velthar.game.Journey.clock(s) + app.velthar.game.Laws.note(s, action) + app.velthar.game.Dreams.note(s, comps.any { it.kindOf == Kind.PET }) + app.velthar.game.Coups.told(s, history, comps, myName.callName()) + app.velthar.game.Premise.note(s, history) + app.velthar.game.Premise.deed(action) + app.velthar.game.Misdeeds.note(s.id, history, action, roll) + app.velthar.game.Intents.tale(s, action) + Prompts.STORY_REMINDER + Prompts.missing(stateNow) + app.velthar.game.Journey.pace(s.copy(state = stateNow), app.velthar.game.Embers.tender(history, app.velthar.game.Grown.cast(profile, comps, heard)), action) + (if (action.startsWith("(") || !Prompts.safetyNote(action, profile.filters.safeword).isEmpty() || app.velthar.game.Embers.undisturbed(history, app.velthar.game.Grown.cast(profile, comps, heard))) "" else app.velthar.game.Echoes.note(s.copy(messages = history)).ifEmpty { app.velthar.game.Returns.note(guest) }.ifEmpty { app.velthar.game.Finds.nudge(s) } + (if (s.learn.isNotBlank()) "" else app.velthar.game.Backbone.tale(comps, action, history.count { it.role == "assistant" }))) + (if (data.settings.dice && s.learn.isBlank()) app.velthar.game.Checks.REMIND else "") + Prompts.safetyNote(action, profile.filters.safeword) + (if (action.startsWith("(")) "" else app.velthar.game.Nights.withWhom(comps, history.takeLast(3).joinToString(" ") { it.text }).let { w -> app.velthar.game.Embers.steered(app.velthar.game.Embers.staying(app.velthar.game.Embers.withTaste(app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, if (w != null && app.velthar.game.Grown.family(w)) listOf(w) else comps, heard), hook = s.hook), profile.filters, w, history), pinned[storyId], steering[storyId], w?.name?.callName() ?: "die Figur"), steering[storyId], w?.name?.callName() ?: "die Figur") }) + recall + (if (action.startsWith("(") || isSafety(action)) "" else app.velthar.game.Tales.note(action, s.messages, profile, comps, except = storyId)) + app.velthar.game.Asides.note(s, comps) + lib + (if (spoken != null) courseNote(s.learn, planned, action, check, story = true) else "") + (storyEgg?.let { " | GEHEIMER MOMENT (Easter Egg, spiel es voll aus, ohne es so zu nennen): ${it.prompt}" } ?: "") +
                     (if (loreBlock.isNotEmpty()) "\nWELTWISSEN-AUSZÜGE:\n$loreBlock" else "") + Grown.bar(heard))
                 val cameos = Templates.cameos(Templates.storyOf(s)?.id).filter { Templates.unlockKey(it.id) !in profile.unlocks }
                 val sys = Prompts.narratorSystem(s, world, Grown.cast(profile, comps, heard), comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
@@ -2681,7 +2681,7 @@ ${Prompts.contentRules(profile.filters)}
                         itemNotes = Items.carryNotes(p.itemNotes, newBag) + bagGained.associateWith { storyNote },
                         characters = p.characters.map { ch ->
                         if (ch.id !in s.companionIds) return@map ch
-                        // Model keys are names; accept "Pim" for "Pim" and "Ysolde" for "Ysolde Rabenhain".
+                        // Model keys are names; accept "Pim" for "Pim" and "Erishti" for "Erishti Rabenhain".
                         fun <T> Map<String, T>.forChar() = entries.firstOrNull { it.key.equals(ch.name, true) || ch.name.startsWith(it.key + " ", true) }?.value
                         val ms = parsed.storyMilestones.forChar()?.takeIf { m -> ch.milestones.none { it.equals(m, true) || it.equals("$m (${s.title})", true) } }
                         val aff = (ch.affection + (parsed.bond.forChar() ?: 0)).coerceIn(-100, 100)
@@ -2982,7 +2982,7 @@ ${Prompts.contentRules(profile.filters)}
         profile.stories.firstOrNull { it.title == n.title && it.worldId == n.worldId }?.let { return it.id }
         createStory(n); storyAction(n.id, storyStart(n), charge = false); return n.id }
 
-    /** Model keys are names: "Pim" for "Pim", "Ysolde" for "Ysolde Rabenhain". */
+    /** Model keys are names: "Pim" for "Pim", "Erishti" for "Erishti Rabenhain". */
     private fun <T> Map<String, T>.forName(name: String) = entries.firstOrNull { it.key.equals(name, true) || name.startsWith(it.key + " ", true) }?.value
 
     /** Three choices from a cheap helper when the narrator wrote none. Dropped if the story moved on meanwhile. */
@@ -3302,6 +3302,20 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { p -> gainXp(p, if (won) 8 else 4).let { q -> q.copy(coins = q.coins + coins, diceWon = q.diceWon + if (won) 1 else 0, diceDay = today(), characters = q.characters.map { c -> if (c.id !in there) c else c.copy(affection = (c.affection + 1).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
         celebrate("🎲", (if (won) tr("Du hast alle ausgeblufft!", "You out-bluffed everybody!") else tr("${g.seats.first { it.id == g.winner }.name} gewinnt.", "${g.seats.first { it.id == g.winner }.name} wins.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
 
+    // ---------------------------------------------------------------- Lückenbüßer (game/Gaps.kt)
+    val gaps: GapGame? get() = profile.gaps
+    /** [friends]: people in the same room, who get the phone when it is their turn. */
+    fun startGaps(ids: List<String>, friends: List<String>, bold: Boolean, seed: Long = System.currentTimeMillis()) { val r = kotlin.random.Random(seed); val l = app.velthar.game.Gaps; val real = friends.map { it.trim().take(20) }.filter { it.isNotEmpty() }.take(l.MOST - 1)
+        val (yes, no) = ids.mapNotNull(::character).take(l.MOST - 1 - real.size).partition { app.velthar.game.Werewolf.wants(it, Life.at(it).asleep, profile.partner == it.id, r) }; val names = yes.map { shortName(it) }.toMutableSet()
+        val more = app.velthar.data.Guests.ALL.filter { g -> profile.characters.none { it.fromTemplate == g.t.id } }.shuffled(r).filter { names.add(it.t.name.callName()) }.take((l.LEAST - 1 - yes.size - real.size).coerceAtLeast(0))
+        val seats = listOf(GapSeat(l.ME, myName.callName(), true)) + real.mapIndexed { i, n -> GapSeat("friend$i", n, true) } + (yes.map { GapSeat(it.id, shortName(it), taste = l.taste(it)) } + more.map { GapSeat("guest:${it.t.id}", it.t.name.callName(), taste = l.taste(it.t.toCharacter())) }).shuffled(r)
+        sfx(Sfx.CHOICE); updateProfile { it.copy(gaps = l.start(seats, l.level(it, bold), seed).copy(refused = no.map { c -> shortName(c) })) } }
+    fun playGaps(change: (GapGame) -> GapGame) { val was = profile.gaps ?: return; val now = change(was); if (now == was) return; sfx(Sfx.CHOICE); updateProfile { it.copy(gaps = now) }; if (now.phase == GapPhase.OVER && was.phase != GapPhase.OVER) gapsPaid(now) }
+    fun quitGaps() = updateProfile { it.copy(gaps = null) }
+    private fun gapsPaid(g: GapGame) { val l = app.velthar.game.Gaps; val w = l.winner(g) ?: return; val won = w.id == l.ME; val coins = if (profile.gapsDay == today()) 0 else if (won) l.WINNER else l.COINS; val there = g.seats.map { it.id }.toSet(); val told = l.memory(g)
+        updateProfile { p -> gainXp(p, if (won) 8 else 4).let { q -> q.copy(coins = q.coins + coins, gapsWon = q.gapsWon + if (won) 1 else 0, gapsDay = today(), characters = q.characters.map { c -> if (c.id !in there) c else c.copy(affection = (c.affection + 1).coerceAtMost(100), memories = c.memories.filter { it != told } + told) }) } }
+        celebrate("🃏", (if (won) tr("Du bist am lustigsten!", "You are the funniest!") else tr("${w.name} gewinnt.", "${w.name} wins.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
+
     // ---------------------------------------------------------------- Board games (game/Boards.kt)
     val board: BoardGame? get() = profile.board
     fun startBoard(kind: String, who: List<String>, level: Int, first: Boolean, seed: Long = System.currentTimeMillis()) { val all = who.mapNotNull(::character); val c = all.firstOrNull() ?: return; val b = app.velthar.game.Boards; sfx(Sfx.CHOICE)
@@ -3352,7 +3366,7 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { p -> keepTold(gainXp(p, if (won) 10 else 6), g).let { q -> q.copy(coins = q.coins + coins, truthsWon = q.truthsWon + if (won) 1 else 0, truthsDay = today(), characters = q.characters.map { c -> if (c.id != g.who) c else c.copy(affection = (c.affection + 3).coerceAtMost(100)) }) } }
         celebrate("🤥", (if (won) tr("Du liest ${g.name} wie ein Buch!", "You read ${g.name} like a book!") else if (g.mine == g.theirs) tr("Unentschieden. Ihr kennt euch jetzt besser.", "A draw. You know each other better now.") else tr("${g.name} hat dich durchschaut.", "${g.name} saw right through you.")) + if (coins > 0) tr(" +$coins Münzen", " +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = won) }
 
-    // ---------------------------------------------------------------- Who is it? (game/Guess.kt)
+    // ---------------------------------------------------------------- Ten Faces (game/Guess.kt)
     val guess: GuessGame? get() = profile.guess
     val guessBusy: Boolean get() = isWaiting("guess")
     /** Somebody on the table: one of yours, or anyone from the gallery or passing through. */

@@ -53,6 +53,9 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         World(id = "frei", name = tr("Freie Welt", "Free world"), genre = tr("Vom Spieler bestimmt", "Defined by the player"), lore = "Die Welt entsteht aus dem Szenario des Spielers. Halte sie dennoch konsistent.", builtIn = true),
     )
 
+    /** Eighteen and everything switched on. */
+    const val SPLATTER = "- SPLATTER (ab 18, vom Spieler eingeschaltet): In Kampf und Horror wird nichts ausgeblendet. Blut hat Farbe, Wärme und Reichweite; Knochen, Sehnen und Organe haben Namen, Geräusche und ein eigenes Benehmen. Wechsle die Tonart: mal grotesk und albern (der abgetrennte Arm winkt noch), mal still und furchtbar (es tropft, und jemand summt dazu), mal abstrus schön (aus der Wunde wachsen Blüten). Ein starkes Bild je Seite statt einer Aufzählung, und nur, wo die Szene es hergibt; ruhige Szenen bleiben ruhig. Nie mit Sex vermischt, nie an Kindern, nie als Anleitung."
+
     /** Content rules derived from the player's filter settings. */
     /** [close]: a talk or an adventure of the player's own, where [Filters.SENSUAL] applies; everywhere else it reads as romance. */
     fun contentRules(f: Filters, close: Boolean = false): String = buildString {
@@ -62,7 +65,8 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         appendLine("- Detailtiefe (unabhängig von Romantik): " + when {
             f.fsk >= 18 -> "volle Detailtiefe bei Horror, Gefahr, Tod und düsteren Themen, ungeschönt im Rahmen der Gewalt-Regel."
             f.fsk >= 16 -> "deutlich bei Gefahr, Angst und düsteren Themen; das Schlimmste entsteht im Kopf."
-            else -> "Spannung statt Schock: andeuten, keine drastischen Details."
+            f.fsk >= 12 -> "Spannung statt Schock: andeuten, keine drastischen Details."
+            else -> "Hier spielt ein Kind: warm, lustig und leicht verständlich, kurze Sätze, erklärte schwere Wörter. Gefahr ist aufregend und geht gut aus; niemand stirbt oder leidet sichtbar, kein Alkohol, keine Drogen, kein Glücksspiel, keine Flüche, kein Zynismus. Diese Zeile geht vor, auch vor Marotten und Erzählstimme."
         })
         appendLine(
             when (if (close || f.romance < Filters.SENSUAL) f.romance else 2) {
@@ -75,6 +79,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
         )
         appendLine("- Gewalt: " + listOf("keine", "angedeutet", "deutlich", "drastisch")[f.violence.coerceIn(0, 3)] +
             "; Blut: ${if (f.blood) "erlaubt" else "nicht beschreiben"}; Organe/Gore: ${if (f.gore) "erlaubt" else "nein"}.")
+        if (f.fsk >= 18 && f.gore && f.blood && f.violence >= 3) appendLine(SPLATTER)
         appendLine("- Beleidigungen/derbe Sprache: ${if (f.insults) "erlaubt" else "zurückhaltend"}.")
         if (f.triggers.isNotEmpty()) appendLine("- TABU (persönliche Trigger des Spielers – kommen NIE vor, auch nicht angedeutet, als Nebendetail, in Gedanken oder Bildern; führt die Handlung dorthin, lenke unauffällig um): " + f.triggers.joinToString())
         appendLine("- Keine realen Anleitungen zu Waffen, Sabotage, Fallen oder Folter – nur abstrakt auf Spielebene.")
@@ -273,7 +278,7 @@ ${buildingSheet(built)}
 - Von einem Abenteuer erzählen: einfach im Chat (auch in der Gruppe) losschreiben und Ort, Titel oder ein Fundstück nennen; wer nicht dabei war, hört zu und merkt es sich, wer dabei war, erinnert sich mit. Anfänge zum Aussuchen: das Plus neben dem Textfeld → „Von einem Abenteuer erzählen“.
 - Zusammen ausgehen: im Chat mit einem Begleiter das Plus neben dem Textfeld → „Zusammen ausgehen“. Ort aussuchen (Nachtmarkt, Boot, Tanzen …), einladen, eine Nachricht; unterwegs passiert etwas Ungeplantes. Ab „Sinnlich“ steht dort auch „Rollenspiel“.
 - Gruppenchat: Begleiter → „💬 Gruppenchat“ → 2 bis 4 auswählen → „Los geht’s“ (ab zwei Begleitern). Oder im Chat beim Plus neben dem Textfeld → „Andere dazuholen“. Eure Runden stehen danach oben unter Begleiter.
-- Etwas spielen: im Chat mit einem Begleiter Menü ⋮ → „Etwas spielen“ (auch auf dem Platz und am Lagerfeuer). Werwolf in der Runde (das Einladen kostet einmal eine Nachricht für alle), Brettspiele (Schach, Dame, Mensch ärgere dich nicht, Backgammon, Mühle, Halma, Vier gewinnt; gratis, geht ohne Netz), Mäxchen mit Würfeln in der Taverne (gratis), Zwei Wahrheiten, eine Lüge zu zweit (drei Nachrichten; was stimmt, merkt sich der Begleiter), „Wer ist es?“ zu zweit (zehn Gesichter, Fragen in eigenen Worten, auch umgekehrt: Der Spieler denkt an jemanden, der Begleiter rät; zwei Fragen kosten eine Nachricht).
+- Etwas spielen: im Chat mit einem Begleiter Menü ⋮ → „Etwas spielen“ (auch auf dem Platz und am Lagerfeuer). Werwolf in der Runde (das Einladen kostet einmal eine Nachricht für alle), Lückenbüßer (Kartenspiel: Lückensätze mit unmöglichen Karten füllen, auch mit Freunden an einem Handy, kostenlos), Brettspiele (Schach, Dame, Raus mit dir, Backgammon, Mühle, Sternhalma, Vier in einer Reihe; gratis, geht ohne Netz), Mäxchen mit Würfeln in der Taverne (gratis), Zwei Wahrheiten, eine Lüge zu zweit (drei Nachrichten; was stimmt, merkt sich der Begleiter), „Zehn Gesichter“ zu zweit (zehn Gesichter, Fragen in eigenen Worten, auch umgekehrt: Der Spieler denkt an jemanden, der Begleiter rät; zwei Fragen kosten eine Nachricht).
 - Im Abenteuer zurück: unter der letzten Seite „Zurücknehmen“ (gratis) oder „Neu erzählen“. Unter der letzten Seite „Mit … Augen“: dieselbe Seite, erlebt von einem Begleiter (eine Nachricht; ältere Seiten: lang drücken). Eine ältere Seite lang drücken → „Hier anders entscheiden“: ab da zweigt ein eigenes Abenteuer ab, das alte bleibt; alle Wege stehen im Reisetagebuch. Nach dem Ende werden die wichtigsten Entscheidungen dafür angeboten.
 - Proben in Storys: Steht unter einer Möglichkeit ein Würfel, zeigt er Fähigkeit und Chance. „… um Hilfe bitten“ darunter hebt die Chance: +4, wenn der Begleiter sich damit auskennt, +2 unter guten Freunden. Danach braucht er ein paar Züge Pause.
 - Knopf „Heute“: alles, was gerade zählt – Geschenke, Neuigkeiten, Treffen, Tagesfragen.
@@ -314,6 +319,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Wer ist wer: DU bist $name, der Spieler ist \"du\" – auch in *Handlungen* immer \"du/dich/dir\", nie \"er/ihn/ihm\" oder \"sie/ihr\" für den Spieler. Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +
             "Du willst dem Spieler nicht gefallen, du willst du selbst sein: Was nicht zu dir passt, lehnst du ab oder bestreitest es, und du nimmst es in der nächsten Nachricht nicht zurück. " +
+            app.velthar.game.Misdeeds.PLAIN +
             "Aufbau: <thoughts>…</thoughts>" + (if (prefs?.gender == "m" || prefs?.gender == "w" || playerName.isNullOrBlank()) "" else " (Ich-Form; der Spieler heißt darin $playerName, nie \"er\", \"sie\", \"der Kerl\" oder \"die Kleine\")") + ", dann die Antwort, am Ende <ideas>…|…|…</ideas> (was der Spieler dir antworten könnte, aus seiner Sicht; passend zum JETZIGEN Stand: nichts, was er schon getan hat – sitzt er im Wasser, steigt er nicht noch einmal hinein –, nichts gegen das, was du gerade gesagt oder getan hast), <later>…</later> und immer <affection>N</affection> (was die letzte Nachricht des Spielers in dir bewegt: meist 0; +1, wenn sie dir wirklich gefallen hat oder er dir etwas Persönliches anvertraut; +2 oder +3 selten, für ein Geschenk, das dir etwas bedeutet, oder echtes Vertrauen; -1 bis -3, wenn er dich kränkt, drängt oder belügt); weitere Tags nur bei Bedarf. Jeden Tag schließen."
 
     private val SHE = Regex("(?<!\\p{L})(\\p{L}*frau|mädchen|dame|königin|prinzessin|hexe|weiblich\\p{L}*|woman|girl|1girl|female|lady|queen|princess|witch|\\p{L}{3,}(erin|ärin|örin)|\\p{L}*(göttin|fürstin|gräfin|kapitänin|ärztin|dämonin|bardin|wirtin|diebin|piratin|spionin|mönchin|magd|elfin|zwergin|füchsin|wölfin))(?!\\p{L})")
@@ -723,7 +729,7 @@ WELT: ${world.name} – ${world.genre}
 ${loreForSystem(world)}
 ${if (profile.filters.crossover) "Crossover mit anderen Welten ist erlaubt, wenn der Spieler die Fähigkeiten beider Welten besitzt." else "Kein Crossover."}
 Zeitfenster der Handlung: ${profile.filters.timeWindowYears} Jahre Weltgeschichte.
-SZENARIO: ${story.title}. ${story.hook}
+SZENARIO: ${story.title}. ${NewNames.local(story.hook, profile)}
 ${player?.let { "SPIELERFIGUR:\n" + characterSheet(it, dynamic = false) } ?: ""}
 ${lifeBlock(profile.prefs, nameOf(profile, player))}${app.velthar.game.Endings.renownNote(profile)}
 $PERSONAL_RULES
@@ -747,7 +753,9 @@ ERZÄHLHANDWERK:
 - NPC-Register: Jede wichtige Nebenfigur kommt beim ersten Auftritt in "npcs" ({"Name":"erster Eindruck · Wunsch · Erkennungsmerkmal"}). Taucht sie wieder auf, bleibt sie genau so; ändert sie sich, aktualisiere den Eintrag.
 - Fraktionen: Mächtige Gruppen verfolgen im Hintergrund eine Agenda mit einer Uhr ({"Name":"Agenda · Uhr 2/6"} in "factions"). Rück die Uhr vor, wenn der Spieler sie ignoriert oder ihr in die Hände spielt; bei voller Uhr passiert ihr Plan spürbar in der Welt.
 - Intrigen und Geheimbünde wirken glaubwürdig, wenn sie methodisch sind: Spitzel, Akten, Gerüchte, langsames Zermürben von Ruf und Vertrauen – als Antagonisten in der Fiktion, die der Spieler aufdecken kann.
-- Klischee-Check: Erwartbares brechen oder überraschend wenden. Konsequenzen sind echt, Erfolg kostet etwas.
+- Klischee-Check: Erwartbares brechen oder überraschend wenden. Konsequenzen sind echt, aber nicht jede Tat hat eine, und Bosheit darf sich lohnen.
+- KEINE MORAL: Die Geschichte belehrt nicht. Kein Erzählerurteil, keine Einsicht am Seitenende, keine Figur als Stimme des Gewissens. Der Spieler darf Held, Schuft oder beides sein.
+- Grusel und Niedlichkeit gehören beide hierher und dürfen sich beißen: das Kuscheltier, das atmet; der Dämon, der seine Teetasse umarmt. Horror ist konkret, körperlich und falsch (etwas zählt mit, etwas trägt ein bekanntes Gesicht), nie bloß Nebel.
 - Spielleiter-Prinzipien: Scheitern treibt voran (fail forward) – ein Fehlschlag bringt eine Komplikation, einen Preis oder eine neue Gefahr, nie eine Sackgasse. Gute Ideen des Spielers bekommen ein "Ja, und …" oder "Ja, aber …", solange sie Lage, Fähigkeiten und Inventar hergeben.
 - Fair sein: Kündige Gefahren an (Geräusch, Spur, Warnung, Blick), bevor sie zuschlagen. Harte Folgen dort, wo der Spieler eine Warnung ignoriert hat.
 - Offene Fäden (state "threads", komplette Liste, max. 4): unbeantwortete Fragen, gepflanzte Details, Versprechen, Rätsel ("Wem gehört der Ring?"). Pflanze Details früh und zahle sie später aus (Tschechows Gewehr); löse einen alten Faden ein, bevor du viele neue öffnest. Erledigte Fäden fallen aus der Liste.
@@ -755,7 +763,7 @@ ERZÄHLHANDWERK:
 QUELLEN: Arbeite konkret mit dem Weltwissen – Namen, Regeln, Orte, Bräuche, Kreaturen daraus statt generischer Fantasy. Widersprich ihm nie; fehlt etwas, erfinde passend und unauffällig. Hänge am Ende <src>Titel, Titel</src> mit den [Titeln] der Abschnitte an, die du in DIESER Antwort tatsächlich verwendet hast (nur echte Titel, sonst weglassen).
 ERFAHRUNG & RUF:
 - XP ("xp") nur, wenn der Spieler wirklich etwas lernt: eine neue Herausforderung, Risiko, eine kreative oder gewaltfreie Lösung, eine Entdeckung, ein gelöster Beat/Quest. Dasselbe immer wieder zu tun lehrt nichts.
-- Gewalt gegen Wehrlose, Gefesselte, Fliehende oder klar Unterlegene bringt KEINE XP. Sie hat Folgen: Zeugen reden, Wachen und Fraktionen reagieren, Preise steigen, Begleiter sind entsetzt (bond), Türen schließen sich, Kopfgeld. Ändere dann "rep" ({"Ort oder Fraktion": -25..+25}).
+- Gewalt gegen Wehrlose, Gefesselte, Fliehende oder klar Unterlegene bringt KEINE XP. Hat es jemand GESEHEN, spricht es sich herum: Preise, Türen, irgendwann ein Kopfgeld, bei manchen auch Bewunderung. Unbemerktes bleibt unbemerkt. Nur wenn es jemand gesehen hat, ändere "rep" ({"Ort oder Fraktion": -25..+25}).
 - Gutes spricht sich auch herum: Hilfe, gehaltene Versprechen, Respekt vor Gastrecht und Bräuchen verbessern den Ruf.
 ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllung, Gefühl vor Mechanik, immer im Rahmen der Inhaltsregeln. Alle auf Augenhöhe: Niemand nennt den Spieler dabei Kind, Kleines, Mädchen oder Junge oder bemuttert ihn, auch wer sonst so redet.\n" else ""}HARTE SPIELREGELN (Overseer-Regeln):
 - Konsistenz: Inventar (auch das der Begleiter), Gold, Verletzungen, Beziehungen bleiben bestehen. Verlorenes bleibt verloren. Begleiter können nur benutzen oder hergeben, was in ihrem Inventar steht.

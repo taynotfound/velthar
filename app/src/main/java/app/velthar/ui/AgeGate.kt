@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.velthar.AppViewModel
 import app.velthar.data.*
 import app.velthar.game.Grown
@@ -22,11 +23,11 @@ fun AgeAndRomance(vm: AppViewModel, heading: androidx.compose.ui.text.TextStyle)
     val f = vm.profile.filters; val up = Grown.up(vm.profile); val cs = MaterialTheme.colorScheme
     fun set(change: (Filters) -> Filters) = vm.updateProfile { it.copy(filters = change(it.filters)) }
     Text(tr("Altersfreigabe", "Age rating"), style = heading)
-    ChoiceGroup(listOfNotNull(12, 16, 18.takeIf { up }).map { it to "FSK $it" }, f.fsk, { a -> set { it.copy(fsk = a) } })
+    ChoiceGroup(listOf(6, 12, 16, 18).filter { it <= Grown.top(vm.profile) }.map { it to "FSK $it" }, f.fsk, { a -> set { it.copy(fsk = a) } })
     FskHint()
     Text(tr("Romantik", "Romance"), Modifier.padding(top = Gap.m), style = heading)
-    ChoiceGroup(listOfNotNull(0 to tr("Keine", "None"), 1 to "Flirt", (2 to tr("Romantik", "Romance")).takeIf { up }, (Filters.SENSUAL to tr("Sinnlich", "Sensual")).takeIf { up }), f.romance.coerceAtMost(Filters.SENSUAL), { r -> set { it.copy(romance = r) } })
-    Text(if (!Grown.up(vm.profile)) tr("FSK 18, „Romantik“ und „Sinnlich“ sind ab 18. Du hast angegeben, jünger zu sein.", "FSK 18, “Romance” and “Sensual” are for adults. You said you are younger.") else
+    ChoiceGroup(listOfNotNull(0 to tr("Keine", "None"), (1 to "Flirt").takeIf { up }, (2 to tr("Romantik", "Romance")).takeIf { up }, (Filters.SENSUAL to tr("Sinnlich", "Sensual")).takeIf { up }), f.romance.coerceAtMost(Filters.SENSUAL), { r -> set { it.copy(romance = r) } })
+    Text(if (!Grown.up(vm.profile)) tr("Velthar richtet sich nach deinem Alter. Romantik und FSK 18 gibt es erst ab 18.", "Velthar follows your age. Romance and FSK 18 are for adults.") else
         tr("Beides ab 18: „Romantik“ blendet bei Intimität ab, „Sinnlich“ spielt Liebesszenen aus wie ein guter Roman, ohne explizit zu werden. Stopp gilt immer: 🔴 oder dein Safeword. Mit Figuren, die nicht erwachsen sind, wird nie geflirtet.", "Both for adults: “Romance” fades to black at intimate moments, “Sensual” plays love scenes out like a good novel without getting explicit. Stop always counts: 🔴 or your safeword. Nobody ever flirts with characters who aren't grown up."), Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     if (up && f.romance >= Filters.SENSUAL) {
         SwitchRow(tr("Explizite Szenen", "Explicit scenes"), f.romance >= Filters.EXPLICIT) { on -> set { it.copy(romance = if (on) Filters.EXPLICIT else Filters.SENSUAL) } }
@@ -141,13 +142,15 @@ private fun ExplicitSetup(vm: AppViewModel) {
 fun AgePopup(vm: AppViewModel) {
     if (!Grown.ask(vm.profile)) return
     val leave = androidx.activity.compose.LocalActivity.current; val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography
-    fun say(yes: Boolean) = vm.updateProfile { Grown.told(it, yes) }
+    var typed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; val age = typed.toIntOrNull(); val fine = age != null && age in Grown.AGES
+    fun say() { if (fine) vm.updateProfile { Grown.told(it, age!!) } }
     Surface(Modifier.fillMaxSize(), color = cs.surface) { BackHandler { leave?.finish() }
-        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Gap.xl), Arrangement.Center, Alignment.CenterHorizontally) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = cs.errorContainer) { Text("18+", Modifier.padding(horizontal = Gap.xl, vertical = Gap.m), style = type.displayMedium, color = cs.onErrorContainer) }
-            Text(tr("Bist du 18 oder älter?", "Are you 18 or older?"), Modifier.padding(top = Gap.xl), style = type.headlineMedium, textAlign = TextAlign.Center)
-            Text(tr("Velthar hat Inhalte nur für Erwachsene: Liebesszenen, die ausgespielt werden, und düstere Themen in voller Härte. Bist du jünger, bleiben sie zu. Alles andere kannst du ganz normal spielen.", "Velthar has content for adults only: love scenes that are played out, and dark themes at full strength. If you are younger, that stays closed. Everything else is yours to play."), Modifier.padding(top = Gap.m, bottom = Gap.xl).widthIn(max = 480.dp), style = type.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
-            Button({ say(true) }, Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = 60.dp)) { Text(tr("Ja, ich bin 18 oder älter", "Yes, I am 18 or older"), textAlign = TextAlign.Center) }
-            Spacer(Modifier.height(Gap.m))
-            OutlinedButton({ say(false) }, Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = 60.dp)) { Text(tr("Nein, ich bin jünger", "No, I am younger"), textAlign = TextAlign.Center) }
-            Text(tr("Deine Antwort bleibt auf diesem Handy.", "Your answer stays on this phone."), Modifier.padding(top = Gap.l), style = type.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(Gap.xl), Arrangement.Center, Alignment.CenterHorizontally) {
+            Text(shown("🎂"), fontSize = 64.sp)
+            Text(tr("Wie alt bist du?", "How old are you?"), Modifier.padding(top = Gap.l), style = type.headlineMedium, textAlign = TextAlign.Center)
+            Text(tr("Velthar richtet sich nach deinem Alter: wie die Leute mit dir reden, wie gefährlich die Abenteuer werden und welche Themen vorkommen.", "Velthar follows your age: how people talk to you, how dangerous the adventures get and which themes appear."), Modifier.widthIn(max = 480.dp).padding(top = Gap.m), style = type.bodyLarge, textAlign = TextAlign.Center)
+            OutlinedTextField(typed, { t -> typed = t.filter { it in '0'..'9' }.take(3) }, Modifier.padding(vertical = Gap.xl).width(160.dp), textStyle = type.displaySmall.copy(textAlign = TextAlign.Center), singleLine = true, shape = MaterialTheme.shapes.extraLarge,
+                label = { Text(tr("Jahre", "Years")) }, isError = typed.length > 1 && !fine, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { say() }))
+            Button({ say() }, Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = 60.dp), enabled = fine) { Text(tr("Weiter", "Continue")) }
+            Text(tr("Dein Alter bleibt auf diesem Handy.", "Your age stays on this phone."), Modifier.padding(top = Gap.l), style = type.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }

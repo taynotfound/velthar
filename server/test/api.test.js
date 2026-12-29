@@ -12,7 +12,7 @@ let flaky = 0;
 let moderation = '{"ok":true}';
 const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
-    const body = (req.headers['content-type'] || '').startsWith('multipart/') ? { raw: b } : JSON.parse(b); seen.push({ body, auth: req.headers.authorization, url: req.url });
+    const body = (req.headers['content-type'] || '').startsWith('multipart/') ? { raw: b } : JSON.parse(b || '{}'); seen.push({ body, auth: req.headers.authorization, url: req.url });
     if (req.url === '/say-gemini') {
       const said = body.input[0].content[0].text;
       if (said === 'gemini full' || (said === 'lite only' && body.model === 'gem-tts')) { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"quota"}}'); }
@@ -25,6 +25,11 @@ const mock = http.createServer((req, res) => {
     if (req.url === '/say-openrouter') {
       if (body.model === 'fish-audio/a:free') { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"free limit"}}'); }
       res.writeHead(200, { 'Content-Type': 'audio/pcm;rate=44100;channels=1' }); return res.end(Buffer.alloc(40, 9));
+    }
+    if (body.model === 'img/model:free' && body.messages.at(-1).content !== 'paint') { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{}'); }
+    if (req.url.startsWith('/paint/')) {
+      if (req.url.includes('model=first')) { res.writeHead(502, { 'Content-Type': 'application/json' }); return res.end('{}'); }
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(Buffer.alloc(3000, 7));
     }
     if (req.url === '/discord') { res.writeHead(204); return res.end(); }
     if (req.url === '/embed') {
@@ -125,7 +130,7 @@ test.before(async () => {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', TECH_PASSWORD: 'techpass', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
-    POLLINATIONS_API_KEY: 'pk-test', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
+    POLLINATIONS_API_KEY: 'pk-test', PAINT_URL: `http://127.0.0.1:${mock.address().port}/paint/`, PAINT_MODELS: 'first,second', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
     ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '6', BACKUP_HEDGE_MS: '250', GEMINI_TIMEOUT_MS: '900', GEMINI_FALLBACK_MODEL: 'gemini-lite-test', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
     FEEDBACK_WEBHOOK: `http://127.0.0.1:${mock.address().port}/discord`, DAILY_FEEDBACK_LIMIT: '2',
@@ -957,4 +962,12 @@ test('an age in words is an age', () => {
   const { never } = require('../adults');
   for (const t of ['Sie ist fünfzehn Jahre alt.', 'fünfzehnjährige Magierin', 'Alter: 16', 'aged 16', 'sixteen-year-old', 'geht in die 9. Klasse', 'nicht volljährig', 'Mit ihren vierzehn Jahren']) assert.ok(never(t), t);
   for (const t of ['Alter: 28', 'Alter: 160', 'achtzehn Jahre alt', '34 Jahre alt', 'seit 15 Jahren Schmiedin', 'zehnjährige Dienstzeit', '5', 'Mit vierzehn lief sie fort, heute ist sie 31.']) assert.ok(!never(t), t);
+});
+
+test('the server paints pictures, nothing bare', async () => {
+  const ask = content => call('POST', '/v1/chat/completions', { modalities: ['image', 'text'], messages: [{ role: 'user', content }] });
+  const r = await ask('An owl on a tower');
+  assert.equal(r.status, 200); assert.equal(r.json.model, 'second');
+  assert.ok(r.json.choices[0].message.images[0].image_url.url.startsWith('data:image/jpeg;base64,BwcH'));
+  assert.equal((await ask('a naked knight')).status, 451);
 });

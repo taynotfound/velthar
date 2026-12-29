@@ -36,7 +36,7 @@ object Finds {
     /** Where in [page] the thing lies: right behind its paragraph, or at the end. */
     fun cut(page: String, p: Written?): Int { if (p == null || p.at <= 0) return page.length; var n = 0; val start = page.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0); for (g in GAP.findAll(page, start)) if (++n == p.at) return g.range.first; return page.length }
     fun split(page: String, p: Written?): Pair<String, String> = cut(page, p).let { page.take(it).trim() to page.drop(it).trim() }
-    /** "Y." under a letter that Ysolde has signed anyway. */
+    /** "E." under a letter that Erishti has signed anyway. */
     private fun unsigned(text: String, by: String): String { val lines = text.trimEnd().lines(); if (by.isBlank() || lines.size < 2) return text; val last = lines.last().trim(' ', '—', '–', '-', '.', ','); return if (last.isNotEmpty() && last.length <= by.length && by.startsWith(last, true)) lines.dropLast(1).joinToString("\n").trimEnd() else text }
     /** For the narrator and for every summary: the wording in the form it was given, so that nobody tells it differently later. */
     fun told(p: Written) = "<doc kind=\"${p.kind}\" title=\"${p.title}\"${if (p.by.isBlank()) "" else " by=\"${p.by}\""}>${p.text}</doc>"

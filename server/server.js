@@ -65,6 +65,9 @@ const CFG = {
   pollinationsModel: env('POLLINATIONS_MODEL', 'deepseek/deepseek-v4.1-flash'),
   pollinationsUrl: env('POLLINATIONS_URL', 'https://gen.pollinations.ai/v1/chat/completions'),
   // Claude as the paid backup after the free ones: the cheapest model, no thinking, a hard spend cap.
+  // Pictures: painted at Pollinations, cheapest model first (about $0.002 each); [dailyPaintings] is for all players together.
+  paintModels: env('PAINT_MODELS', 'openmoss/moss-image,tongyi-mai/z-image-turbo').split(',').map(s => s.trim()).filter(Boolean),
+  paintUrl: env('PAINT_URL', 'https://gen.pollinations.ai/image/'), dailyPaintings: +env('DAILY_PAINTINGS', '150'),
   anthropicKey: env('ANTHROPIC_API_KEY', ''),
   claudeModel: env('CLAUDE_MODEL', 'claude-haiku-5-5'),
   // Extras, paid from what the free messages leave over of the day's budget (pace.js); after that everything goes on as before.
@@ -561,6 +564,7 @@ async function chat(req, res) {
   if (!test && !count((wantsImage ? 'img:' : 'chat:') + device, wantsImage ? CFG.dailyImages : Math.max(CFG.dailyChat, 4 * pace.promised())))
     return err(res, 429, wantsImage ? 'Daily picture limit reached' : 'Daily AI limit reached', 'rate_day');
 
+  if (wantsImage && !(CFG.openrouterKey && pickModel(body.model, true)) && CFG.pollinationsKey) return await paint(res, body, test);
   // Only the fields the app needs are forwarded; the model is chosen here, not by the client.
   const model = pickModel(body.model, wantsImage);
   if (!model || (wantsImage && !CFG.openrouterKey)) return err(res, 503, 'No free picture model on this server', 'no_image');
@@ -582,12 +586,33 @@ async function chat(req, res) {
   if (test) out[TEST] = true;
   if (body.no_claude === true) out[NO_CLAUDE] = true;
   const helper = body.model === 'velthar-helper', t0 = Date.now(); if (!wantsImage && !test) pace.asked(device, helper);
-  const r = wantsImage ? await openrouter(out) : await complete(out, !helper, body.model === 'velthar-story');
+  const r = wantsImage ? await openrouter(out).catch(upstreamError) : await complete(out, !helper, body.model === 'velthar-story');
+  if (wantsImage && r.status >= 400 && CFG.pollinationsKey) return await paint(res, body, test);
   if (test) { if (!wantsImage) pace.tested(!helper && goodReply(r) && !r.extra); } else if (!wantsImage) pace.answered(helper, goodReply(r), modelOf(r), Date.now() - t0, !!r.extra);
   const drew = test || helper || wantsImage || !goodReply(r) ? null : drewOnBooks(out.messages, contentOf(r)); if (drew !== null) pace.books(drew);
   // Which upstream answered and how long each took: no content, only for tuning the speed settings.
   res.writeHead(r.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(r.trace ? { 'X-Velthar-Trace': r.trace.join(' ') } : {}) });
   res.end(r.text);
+}
+
+const BARE = /\b(nude|naked|nsfw|topless|nipples?|genitals?|porn\w*|hentai|erotic|sex(ual)?|lingerie|nackt\w*|sexy|sexuell\w*|erotisch\w*)\b/i;
+/** A picture from words, in the shape the app knows from OpenRouter. Nothing bare is painted, for anybody. */
+async function paint(res, body, test) {
+  const text = body.messages.filter(m => m.role !== 'system').map(m => typeof m.content === 'string' ? m.content : (Array.isArray(m.content) ? m.content.map(p => p?.text || '').join(' ') : '')).join(' ').replace(/\s+/g, ' ').trim().slice(0, 1200);
+  if (!text) return err(res, 400, 'A description is required');
+  if (BARE.test(text) || neverAtAll(text)) return err(res, 451, 'Such pictures are not painted here', 'never');
+  if (!test && !count('paint:all', CFG.dailyPaintings)) return err(res, 503, 'No more pictures today', 'no_image');
+  const seed = Number.isInteger(body.seed) ? Math.abs(body.seed) % 2147483647 : crypto.randomInt(2147483647); let last = 0;
+  for (const model of CFG.paintModels) {
+    try {
+      const r = await fetch(CFG.paintUrl + encodeURIComponent(text) + '?' + new URLSearchParams({ model, width: 1024, height: 1024, seed }), { headers: { Authorization: 'Bearer ' + CFG.pollinationsKey }, signal: AbortSignal.timeout(90_000) });
+      const type = r.headers.get('content-type') || ''; last = r.status;
+      if (!r.ok || !/^image\/(jpeg|png|webp)/.test(type)) { console.warn('[paint]', model, r.status, (await r.text()).slice(0, 160)); continue; }
+      const buf = Buffer.from(await r.arrayBuffer()); if (buf.length < 2000 || buf.length > 8 * 1024 * 1024) continue;
+      return send(res, 200, { model, choices: [{ message: { role: 'assistant', content: '', images: [{ type: 'image_url', image_url: { url: `data:${type.split(';')[0]};base64,` + buf.toString('base64') } }] } }] });
+    } catch (e) { console.warn('[paint]', model, e.name); last = 504; }
+  }
+  return err(res, 503, 'No picture model answers right now (' + last + ')', 'no_image');
 }
 
 let explicitSpent = { day: '', usd: 0 };

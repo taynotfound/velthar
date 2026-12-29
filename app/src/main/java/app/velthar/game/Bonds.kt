@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 /**
  * Companions have a life with each other, not only with the player: every time their days cross on the map
  * (Life.meetings), their bond moves – closer for similar, warm people, cooler for opposites. Friends talk, so
- * what one knows about the player can reach the other ("Juna hat mir erzählt, dass …"), and the prompt tells
+ * what one knows about the player can reach the other ("Liadan hat mir erzählt, dass …"), and the prompt tells
  * each of them who their friends and rivals are.
  *
  * shortcut: no AI call per meeting – bonds and gossip are rule-based; generate real dialogue for a meeting

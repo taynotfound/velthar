@@ -177,7 +177,14 @@ object OutputParser {
         val open = s.count { it == '„' }; val shut = s.count { it == '“' || it == '”' }; if (open == 0 && shut == 1 && '"' !in s) s = s.filterNot { it == '“' || it == '”' } else if (open == 1 && shut == 0 && '"' !in s) s = s.replace("„", "")
         return s }
 
-    fun parse(raw: String, previous: GameState? = null): Parsed {
+    fun parse(raw: String, previous: GameState? = null): Parsed { val p = read(raw, previous); if (p.text.isNotBlank()) return p
+        // The whole answer sat inside a tag ("<thoughts>*smiles* Good to see you …"): from the first gesture or quotation on it is meant for the player.
+        for (m in HOLDS_REPLY.findAll(closeTags(raw))) { val body = m.groupValues[2]; val at = SPOKEN.find(body)?.range?.first ?: continue; val told = body.substring(at).trim(); if (told.count { it == ' ' } < 3) continue
+            val again = read(raw.replace(HOLDS_REPLY, "") + "\n\n" + told, previous); if (again.text.isNotBlank()) return again.copy(text = read(told).text.ifBlank { again.text }, thoughts = if (m.groupValues[1].equals("thoughts", true)) body.take(at).trim().ifEmpty { null } else p.thoughts, affectionDelta = p.affectionDelta) }
+        return p }
+    private val HOLDS_REPLY = Regex("<(thoughts|outfit|later|fact|affection|song)>(.*?)</\\1>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val SPOKEN = Regex("\\*[^*\\n]{3,}\\*|[„“\"»][^„“”\"»«\\n]{8,}[“”\"«]")
+    private fun read(raw: String, previous: GameState? = null): Parsed {
         val (told, echo) = app.velthar.game.Echoes.take(raw)
         val (bare, paper) = app.velthar.game.Finds.take(told)
         var s = closeTags(bare)
@@ -279,7 +286,7 @@ object OutputParser {
         // Cut off by the token limit or sloppy small models: never show raw tags.
         s = s.replace(Regex("<thoughts>", RegexOption.IGNORE_CASE), "")                     // unclosed thoughts: keep the reply
         s = s.replace(Regex("<(affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where)>.*$", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "")
-        s = s.replace(Regex("<(mood|emotion|scene|reply|answer|response|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
+        s = s.replace(Regex("<(mood|emotion|scene|action)>[^<]{0,200}</\\1>", RegexOption.IGNORE_CASE), "")  // tags small models invent
         s = s.replace(Regex("</?(thoughts|affection|inventory|player_inventory|milestone|fact|later|state|src|ideas|lived|song|outfit|where|reply|answer|response)>", RegexOption.IGNORE_CASE), "")  // stray known tags
 
         s = s.replace(Regex("\\s*</?[a-z_]*\\s*$", RegexOption.IGNORE_CASE), "")   // a tag that broke off right after it began

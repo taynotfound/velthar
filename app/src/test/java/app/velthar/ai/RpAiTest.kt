@@ -30,7 +30,7 @@ class RpAiTest {
     private suspend fun ask(system: String, history: List<ChatMessage>, dyn: String?): String {
         var last: Exception? = null
         repeat(4) { attempt ->
-            try { return provider.complete(system, history, "low", 800, dyn) } catch (e: Exception) { last = e; delay(5_000L * (attempt + 1)) }
+            try { return provider.complete(system, history, "low", 800, dyn).also { raw -> if (OutputParser.parse(raw).text.isBlank()) File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "empty.txt").appendText("=====\n$raw\n") } } catch (e: Exception) { last = e; delay(5_000L * (attempt + 1)) }
         }
         throw last!!
     }

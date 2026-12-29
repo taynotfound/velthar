@@ -169,4 +169,9 @@ class GuardsTest {
         assertTrue("immer <affection>" in Prompts.chatReminder("Juna", "Tay"))
         for ((t, n) in listOf("+2" to 2, "-3" to -3, "−1" to -1, "– 2" to -2, "0" to 0, "1" to 1, "+1 (netter Moment)" to 1, "+40" to 5, "" to 0)) { val p = OutputParser.parse("Hallo.\n<affection>$t</affection>"); assertEquals(t, n, p.affectionDelta); assertEquals("Hallo.", p.text) }
     }
+
+    @Test fun anAnswerInsideATagIsStillAnAnswer() { val body = "*lächelt* Schön, dass du da bist, Aren. Bleib noch."; val tail = "\n<ideas>Bleiben|Gehen|Lachen</ideas>\n<affection>2</affection>"
+        for (raw in listOf("<thoughts>$body</thoughts>$tail", "<thoughts>Nett.</thoughts>\n<reply>$body</reply>$tail", "<thoughts>Nett.</thoughts><answer>$body</answer>$tail", "<affection>2</affection><ideas>Bleiben|Gehen|Lachen</ideas><thoughts>Nett. $body", "<later>Morgen\n$body</later>$tail", "<fact>mag Brot $body$tail", "<song>$body$tail")) {
+            val p = OutputParser.parse(raw); assertEquals(raw, body, p.text); assertEquals(raw, 2, p.affectionDelta); assertEquals(raw, 3, p.ideas.size) }
+        assertEquals("only a thought stays a secret", "", OutputParser.parse("<thoughts>Ich mag ihn mehr, als ich zugeben will.</thoughts>$tail").text) }
 }

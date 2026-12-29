@@ -305,4 +305,8 @@ class GrownTest {
     @Test fun newPlaceIsTold() { val sent = listOf(ChatMessage("assistant", "a"), ChatMessage("user", "b")); val note = Embers.steered("x", "tub+oil", "Dagny")
         val told = Embers.staged(sent, note, "tub+oil", "Dagny"); assertEquals(2, told.size); assertTrue(told.last().text.startsWith("b\n\n*") && "Wasser" in told.last().text)
         assertEquals("nothing directed", sent, Embers.staged(sent, note, "oil", "Dagny")); assertEquals("no love scene, no change", sent, Embers.staged(sent, "", "tub", "Dagny")); assertEquals(sent.take(1), Embers.staged(sent.take(1), note, "tub", "Dagny")) }
+
+    @Test fun aWishCanStay() { val e = Embers; assertEquals("slow+whisper", e.pinned(e.pinned(null, "slow"), "whisper")); assertEquals("firm", e.pinned("soft", "firm")); assertNull(e.pinned("slow", "slow")); assertNull("a place happens once", e.pinned(null, "tub")); assertEquals("slow", e.lasting("slow+tubown:X"))
+        assertEquals("", e.staying("", "slow", null, "Vex")); val n = e.staying("N", "slow+whisper", null, "Vex"); assertTrue(n, "SO BLEIBT ES" in n && "langsam" in n && "geflüstert" in n && "{N}" !in n)
+        assertFalse("closer wins this once", "langsam" in e.staying("N", "slow+whisper", "closer", "Vex")); assertEquals("N", e.staying("N", "slow", "after", "Vex")); assertEquals("N", e.staying("N", "slow", "slow", "Vex")) }
 }

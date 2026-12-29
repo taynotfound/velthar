@@ -292,6 +292,18 @@ object Embers {
         return joined((now.filterNot { o -> o == "after" || APART.any { o in it && key in it } }.takeLast(1)) + key, own) }
     /** The player's own words for the director; null if they can't be taken. Empty takes them back. */
     fun directed(k: String?, text: String): Pair<Boolean, String?> { val t = text.trim().replace(Regex("\\s+"), " ").take(OWN_MOST); return if (Grown.youngWords(t) || Grown.claimed(listOf(ChatMessage("user", t)))) false to k else true to joined(chosen(k), t) }
+    /** What can stay for the whole scene: a way of telling it. A place or a thing happens once, so it can't. */
+    private val STAY = mapOf("slow" to "Das Tempo bleibt langsam: Jeder Schritt bekommt seine Zeit, aber es geht weiter.", "soft" to "Es bleibt sanft: leichte Hände, Pausen dazwischen.", "firm" to "{N} bleibt entschlossen: fester Griff, klare Bewegungen, und merkt trotzdem jedes Zögern.",
+        "talk" to "Es wird weiter viel geredet: mindestens die Hälfte ist wörtliche Rede.", "whisper" to "Es bleibt leise: Alles Gesagte ist geflüstert.", "feel" to "Es bleibt mehr Gefühl als Handlung.", "inside" to "Man erfährt weiter, was {N} denkt, während es geschieht, jedes Mal etwas Neues.", "lead" to "{N} behält die Führung und gibt sie nur ab, wenn der Spieler sie will.")
+    /** What of the choice can stay; "" = nothing. */
+    fun lasting(k: String?) = chosen(k).filter { it in STAY }.joinToString("+")
+    /** Pinned or not: at most two, and none that pull apart. */
+    fun pinned(stays: String?, key: String): String? { val now = chosen(stays); if (key in now) return (now - key).joinToString("+").ifEmpty { null }; if (key !in STAY) return stays
+        return (now.filterNot { o -> APART.any { o in it && key in it } }.takeLast(1) + key).joinToString("+") }
+    /** What stays, told as a habit rather than as an event; what was tapped just now goes first, and winding down ends it. */
+    fun staying(note: String, stays: String?, now: String?, name: String): String { val new = chosen(now); if (note.isEmpty() || "after" in new) return note
+        val l = chosen(stays).filter { s -> s !in new && new.none { n -> APART.any { s in it && n in it } } }.mapNotNull { STAY[it] }.ifEmpty { return note }
+        return note + " SO BLEIBT ES IN DIESER SZENE (Wunsch an den Erzähler; nicht erwähnen, nicht neu ankündigen; nie vor einem Nein, einem Tabu oder den Inhaltsregeln): " + l.joinToString(" ").replace("{N}", name) + " " }
     /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
     fun steered(note: String, key: String?, name: String): String { if (note.isEmpty()) return note
         val cues = chosen(key).mapNotNull { k -> ALL_CUES.firstOrNull { it.key == k } }; val own = ownCue(key).takeUnless { Grown.youngWords(it) }.orEmpty().replace("»", "").replace("«", "")

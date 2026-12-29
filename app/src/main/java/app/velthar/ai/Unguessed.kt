@@ -13,6 +13,8 @@ object Unguessed {
     /** "Der Mann – Tay – lügt": the guess stands right beside the name it is about. */
     private fun beside(name: String) = Regex("(?<!\\p{L})(?:[Dd](?:er|en|em)|[Dd]iese[rmn]|[Tt]h(?:e|is)) (?:\\p{Ll}+ )?(?:Mann|Kerl|Junge|Jungen|Bursche|Burschen|Typ|Herr|Herrn|man|guy|boy|fellow|lad)(\\s*[–—,-]) ?" + Regex.escape(name) + "(?:\\s*[–—,-](?!\\p{L})|(?=[.!?…]))")
 
+    /** "Mal sehen, ob der Kerl was dabeihat": nobody else has come up, so it is the player. "Der Kerl am Tor" is somebody else. */
+    private val FELLOW = Regex("(?<![\\p{L}])(?<!, )(?:[Dd]er|[Dd]ieser|[Dd]en|[Dd]iesen|[Dd]em|[Dd]iesem) (?:Kerl|Typ|Bursche|Burschen)(?!\\p{L})(?!,? (?:am|an|auf|aus|bei|beim|da|der|den|dem|die|dort|hinter|im|in|mit|neben|unter|vom|von|vor|mein\\p{L}*|sein\\p{L}*)(?!\\p{L}))")
     private val HIS = Regex("(?<!(?<!\\p{L})[Ee]in\\p{L}{0,2} )(?<!\\p{L})(?:sein(?:e[rnms]?)?(?= (?:\\p{Ll}+ )?\\p{Lu})|his(?= \\p{Ll}))")
     /** A line kept about the player: "Tay fährt zu seiner Schwester" becomes "Tay fährt zu Tays Schwester". Only where the name itself leads and nobody else has come up. */
     fun fact(x: String, name: String?, gender: String): String { if (name.isNullOrBlank() || gender == "m" || gender == "w" || !Regex("^" + Regex.escape(name) + " ").containsMatchIn(x)) return x
@@ -25,7 +27,7 @@ object Unguessed {
         if (t == null || name.isNullOrBlank() || gender == "m" || gender == "w") return t
         val out = StringBuilder(); var nobody = true
         // Sentence by sentence: once somebody else has come up, "er" may well be them.
-        for (s in beside(name).replace(t, Regex.escapeReplacement(name)).split(Regex("(?<=[.!?…])(?=\\s)"))) { val somebody = OTHER_DE.find(s)?.range?.first ?: OTHER_EN.find(s)?.range?.first; val named = others.filter { it.length > 2 && !it.equals(name, true) }.mapNotNull { n -> Regex("(?<!\\p{L})" + Regex.escape(n) + "(?!\\p{L})").find(s)?.range?.first }.minOrNull()
+        for (line in beside(name).replace(t, Regex.escapeReplacement(name)).split(Regex("(?<=[.!?…])(?=\\s)"))) { val s = if (nobody && others.none { it.length > 2 && it in line }) FELLOW.replace(line) { m -> if (OTHER_DE.containsMatchIn(line.take(m.range.first))) m.value else name } else line; val somebody = OTHER_DE.find(s)?.range?.first ?: OTHER_EN.find(s)?.range?.first; val named = others.filter { it.length > 2 && !it.equals(name, true) }.mapNotNull { n -> Regex("(?<!\\p{L})" + Regex.escape(n) + "(?!\\p{L})").find(s)?.range?.first }.minOrNull()
             val until = if (!nobody) 0 else listOfNotNull(somebody, named).minOrNull() ?: s.length
             fun put(r: Regex, x: String) = r.replace(x) { m -> if (m.range.first < until) name else m.value }
             out.append(put(HE_EN, put(HE_DE, s))); if (somebody != null || named != null) nobody = false }

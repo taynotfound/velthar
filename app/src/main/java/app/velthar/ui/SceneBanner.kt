@@ -52,7 +52,7 @@ private val PLACES: List<Pair<Regex, Room>> = listOf(
     "bibliothek|archiv|library|archive|skriptorium|studierzimmer|lesesaal|akademie|academy|buchladen|bookshop" to Room.LIBRARY,
     "schmiede|werkstatt|\\bforge\\b|smithy|workshop|labor\\b|laborator|\\blab\\b|maschinenraum|engine room|fabrik|factory|manufaktur" to Room.WORKSHOP,
     "tempel|kirche|kapelle|kathedrale|kloster|schrein|krypta|gruft|temple|church\\b|chapel|cathedral|shrine|crypt|tomb|monastery|abbey|ossuary" to Room.TEMPLE,
-    "rathaus|ratssaal|town hall|council" to Room.COUNCIL,
+    "gerichtssaal|gerichtshof|vor gericht|courtroom|court of law|tribunal" to Room.COURT, "rathaus|ratssaal|town hall|council" to Room.COUNCIL,
     "bäckerei|bakery|küche|kitchen" to Room.BAKERY,
     "sternwarte|observator" to Room.OBSERVATORY,
     "stall\\b|ställe|scheune|\\bstable|\\bbarn\\b" to Room.STABLE,

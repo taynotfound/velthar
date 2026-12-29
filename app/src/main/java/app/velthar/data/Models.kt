@@ -462,6 +462,15 @@ data class Roll(val skill: String = "", val die: Int = 10, val bonus: Int = 0, v
     val case: String = "", val seed: Long = 0, val cast: List<CaseWho> = emptyList(), val culprit: Int = 0, val looked: List<Int> = emptyList(), val talk: Map<Int, List<CaseSaid>> = emptyMap(),
     val known: List<String> = emptyList(), val threads: Map<String, Int> = emptyMap(), val accused: Int = -1, val scene: List<TalkLine> = emptyList(),
 )
+/** Something said in court; [who] "me" or an id. With a plea may come an exhibit, a witness, an objection. */
+@Serializable data class TrialSaid(val who: String = "", val text: String = "", val exhibit: Int? = null, val witness: String? = null, val objection: Boolean = false)
+/** A trial (game/Trials.kt). [moods]: how each of the jury leans, -4 against you to 4 for you. [known]: whose taste you have found out. [moved]: what your last plea did. */
+@Serializable data class TrialGame(
+    val charge: String = "", val own: String = "", val seed: Long = 0, val defend: Boolean = true, val accused: String = "", val judge: String = "", val other: String = "", val jury: List<String> = emptyList(), val names: Map<String, String> = emptyMap(),
+    val round: Int = 1, val moods: List<Int> = listOf(0, 0, 0), val moved: List<Int> = emptyList(), val known: List<Int> = emptyList(), val last: String = "", val shown: List<Int> = emptyList(), val heard: List<String> = emptyList(), val objected: Boolean = false,
+    val said: List<TrialSaid> = emptyList(), val won: Boolean? = null, val scene: List<TalkLine> = emptyList(),
+)
+@Serializable data class TrialDone(val charge: String = "", val own: String = "", val name: String = "", val defended: Boolean = true, val won: Boolean = false, val time: Long = 0)
 @Serializable data class CaseDone(val case: String = "", val culprit: Int = 0, val name: String = "", val grade: String = "", val time: Long = 0)
 
 // ---- Who is it? (game/Guess.kt)
@@ -571,6 +580,7 @@ data class Profile(
     val told: List<ToldTale> = emptyList(),      // adventures the player told (game/Telling.kt)
     val askedAll: List<AskedAll> = emptyList(),   // questions put to everybody, newest last (game/AskAll.kt)
     val case: CaseGame? = null, val casesDone: List<CaseDone> = emptyList(), val caseDay: Long = 0,   // the case you are on, and those behind you (game/Cases.kt)
+    val trial: TrialGame? = null, val trialsDone: List<TrialDone> = emptyList(), val trialDay: Long = 0,   // the one you are pleading, and those behind you (game/Trials.kt)
     val wolf: WolfGame? = null,              // the round of Werewolf that is on (game/Werewolf.kt)
     val dice: DiceGame? = null, val diceWon: Int = 0, val diceDay: Long = 0,   // the game of Mäxchen that is on (game/Liars.kt)
     val truths: TruthGame? = null, val truthsWon: Int = 0, val truthsDay: Long = 0,   // two truths and a lie (game/Truths.kt)

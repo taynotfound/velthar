@@ -15,7 +15,7 @@ object Gazette {
 
     data class Item(val emoji: String, val title: String, val text: String)
 
-    fun week(people: List<Character>, talks: List<Talk>, now: Long = System.currentTimeMillis(), stories: List<app.velthar.data.Story> = emptyList(), cases: List<app.velthar.data.CaseDone> = emptyList()): List<Item> {
+    fun week(people: List<Character>, talks: List<Talk>, now: Long = System.currentTimeMillis(), stories: List<app.velthar.data.Story> = emptyList(), cases: List<app.velthar.data.CaseDone> = emptyList(), trials: List<app.velthar.data.TrialDone> = emptyList()): List<Item> {
         val from = now - WEEK_MS
         val byId = people.associateBy { it.id }
         fun n(id: String) = byId[id]?.name?.callName() ?: "?"
@@ -23,6 +23,7 @@ object Gazette {
         val out = mutableListOf<Item>()
         stories.filter { it.coup != null && (it.ending?.time ?: 0) >= from }.sortedByDescending { it.ending!!.time }.take(2).mapNotNull(Coups::headline).let { out += it }
         cases.filter { it.time >= from }.takeLast(2).reversed().mapNotNull(Cases::headline).let { out += it }
+        trials.filter { it.time >= from }.takeLast(2).reversed().mapNotNull(Trials::headline).let { out += it }
         pairs.filter { it.second.friendsSince >= from }.forEach { (a, b) ->
             out += Item("🤝", tr("Neue Freundschaft: ${n(a.id)} & ${n(b.id)}", "New friendship: ${n(a.id)} & ${n(b.id)}"),
                 tr("Zuletzt zusammen gesehen: ${b.place}.", "Last seen together: ${b.place}."))

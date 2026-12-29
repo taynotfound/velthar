@@ -57,7 +57,7 @@ import kotlin.random.Random
 
 /** What a place looks like from within. The ones after [MARKET] are under the open sky. */
 enum class Room {
-    HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER, COUNCIL,
+    HALL, CHAMBER, TAVERN, LIBRARY, WORKSHOP, TEMPLE, RAVENRY, THEATRE, SHOP, BAKERY, BATH, OBSERVATORY, STABLE, OFFICE, BUNKER, COURT, COUNCIL,
     MARKET, WOODS, WATERSIDE, GARDEN, GATEWAY, PLAZA, CAMP, RUINS, STAGE, LOOKOUT,
     CAVE, SHIP, DESERT, PASS, HARBOUR, BRIDGE, ALLEY, GRAVEYARD, DUNGEON,   // only adventures lead here
     STARSHIP, CORRIDOR, NEON, CLASSROOM, WARD, STORE, PLATFORM, COMPARTMENT,             // … and into other times (ModernRooms.kt)
@@ -1011,6 +1011,18 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
                 round(w * 0.745f, fl - u * 2.95f, w * 0.19f, u * 0.36f, u * 0.1f, dye); round(w * 0.745f, fl - u * 1.55f, w * 0.19f, u * 0.36f, u * 0.1f, other)
                 rect(w * 0.74f, fl - u * 2.9f, u * 0.12f, u * 2.9f, IRON); rect(w * 0.94f - u * 0.12f, fl - u * 2.9f, u * 0.12f, u * 2.9f, IRON)
                 lantern(w * 0.3f, u * 1.6f); crate(w * 0.3f, fl + u * 1.3f); crate(w * 0.4f, fl + u * 1.6f, u * 0.36f)
+            }
+            Room.COURT -> {
+                walls(PLASTER, OAK)
+                window(w * 0.14f, u * 1.1f, u * 1.5f, u * 3f); window(w * 0.86f, u * 1.1f, u * 1.5f, u * 3f)
+                // The scales over the judge's chair, and the high bench below them.
+                val cx = w * 0.5f; rect(cx - u * 2f, u * 0.5f, u * 4f, u * 3.6f, DYES[0]); rect(cx - u * 2f, u * 0.5f, u * 4f, u * 0.14f, STRAW)
+                line(cx, u * 1f, cx, u * 3.2f, u * 0.14f, STRAW); line(cx - u * 1.2f, u * 1.4f, cx + u * 1.2f, u * 1.4f, u * 0.12f, STRAW); line(cx - u * 0.6f, u * 3.2f, cx + u * 0.6f, u * 3.2f, u * 0.16f, STRAW); dot(cx, u * 1f, u * 0.16f, STRAW)
+                for (s in listOf(-1f, 1f)) { val x = cx + s * u * 1.2f; line(x, u * 1.4f, x - u * 0.45f, u * 2.4f, u * 0.05f, STRAW); line(x, u * 1.4f, x + u * 0.45f, u * 2.4f, u * 0.05f, STRAW); line(x - u * 0.55f, u * 2.4f, x + u * 0.55f, u * 2.4f, u * 0.16f, STRAW) }
+                rect(cx - u * 2.9f, fl - u * 1.9f, u * 5.8f, u * 2.2f, OAK); rect(cx - u * 3.1f, fl - u * 2.05f, u * 6.2f, u * 0.24f, PLANKS); for (i in 0..3) rect(cx - u * 2.6f + i * u * 1.35f, fl - u * 1.5f, u * 1.05f, u * 1.4f, sh(OAK, 0.2f))
+                rect(cx + u * 1.5f, fl - u * 2.2f, u * 0.6f, u * 0.14f, sh(OAK, 0.3f)); line(cx + u * 1.8f, fl - u * 2.35f, cx + u * 2.3f, fl - u * 2.65f, u * 0.08f, OAK); book(cx - u * 1.9f, fl - u * 2.05f)
+                for (s in listOf(-1f, 1f)) { val x = cx + s * w * 0.36f; rect(x - u * 1.5f, fl + u * 0.1f, u * 3f, u * 1.3f, PLANKS); rect(x - u * 1.6f, fl - u * 0.02f, u * 3.2f, u * 0.18f, PLANKS) }
+                rug(w * 0.5f, fl + u * 1.9f, w * 0.3f, DYES[0])
             }
             Room.COUNCIL -> {
                 walls(PLASTER, FLAGSTONE)

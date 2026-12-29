@@ -2765,6 +2765,47 @@ ${Prompts.contentRules(profile.filters)}
     /** The talking is over. One message for the first scene. */
     fun startCoup(): String? { val e = app.velthar.game.Coups; val c = profile.coup ?: return null; val crew = c.crew.mapNotNull(::character).filter { !it.dead }; if (crew.isEmpty() || isWaiting(e.TABLE) || !spendMessage()) return null
         val s = e.story(c, crew, myName.callName(), profile.stories.map { it.title }); updateProfile { it.copy(coup = null) }; draft(e.TABLE, ""); createStory(s); storyAction(s.id, storyStart(s), charge = false); return s.id }
+    // ---------------------------------------------------------------- In court (game/Trials.kt)
+    /** Hands out the parts: your people first, whoever passes by for the rest. [accused]: one of yours, or "me". Costs nothing. */
+    fun openTrial(charge: String, own: String, accused: String, defend: Boolean, seed: Long = System.currentTimeMillis()): Boolean { val e = app.velthar.game.Trials; val r = kotlin.random.Random(seed); val words = own.trim().take(e.OWN_LONGEST)
+        if (app.velthar.game.Charges.of(charge) == null && words.length < 8) return false; val a = if (accused == e.ME) null else character(accused) ?: return false
+        val need = 2 + e.JURY; val names = mutableSetOf(a?.let { shortName(it) } ?: myName.callName(), myName.callName()); val mine = wolfFolk().filter { it.id != accused }.shuffled(r).filter { names.add(shortName(it)) }.take(need)
+        // Somebody of yours should be left to be called as a witness.
+        val cast = if (wolfFolk().size - (if (a != null) 1 else 0) > need) mine else mine.dropLast(if (mine.size > 3) 1 else 0); names.removeAll((mine - cast.toSet()).map { shortName(it) }.toSet())
+        val more = app.velthar.data.Guests.ALL.filter { g -> profile.characters.none { it.fromTemplate == g.t.id } && Templates.companion(g.t.id)?.kind != Kind.PET }.shuffled(r).filter { names.add(it.t.name.callName()) }.take(need - cast.size)
+        val all = (cast.map { it.id to shortName(it) } + more.map { "guest:${it.t.id}" to it.t.name.callName() }).shuffled(r); if (all.size < need) return false
+        cancelFor(e.KEY); draft(e.KEY, ""); updateProfile { it.copy(trial = app.velthar.data.TrialGame(charge, if (app.velthar.game.Charges.of(charge) == null) words else "", seed, defend || a == null, accused, all[0].first, all[1].first, all.drop(2).map { x -> x.first }, all.toMap() + (accused to (a?.let { x -> shortName(x) } ?: myName.callName())))) }; sfx(Sfx.PAGE); return true }
+    private fun trial(seed: Long, change: (app.velthar.data.TrialGame) -> app.velthar.data.TrialGame) = updateProfile { p -> p.copy(trial = p.trial?.let { if (it.seed == seed) change(it) else it }) }
+    fun closeTrial() { cancelFor(app.velthar.game.Trials.KEY); updateProfile { it.copy(trial = null) } }
+    private fun inCourt(g: app.velthar.data.TrialGame) = (listOf(g.judge, g.other) + g.jury + g.accused).filter { it != app.velthar.game.Trials.ME }.mapNotNull { id -> wolfFace(id)?.let { id to it } }.toMap()
+    /** What was said, each line with who said it. */
+    private fun heardIn(raw: String, cast: Map<String, Character>) = if ("<say" !in raw) emptyList() else GroupParser.parse(raw, cast.values.map { it.name }, cast.values.first().name, myName).lines.mapNotNull { l -> cast.entries.firstOrNull { it.value.name == l.speaker }?.let { it.key to l.text } }.filter { !outOfCharacter(it.second) }
+    /** One plea, one message; it comes back with the words when the court stays silent. */
+    fun plead(text: String, exhibit: Int? = null, witness: String? = null, objection: Boolean = false): Boolean { val e = app.velthar.game.Trials; val g = profile.trial ?: return false; val said = text.trim().take(e.LONGEST); val w = witness?.let { id -> e.witnesses(g, profile.characters.filter { !it.isPlayer && !it.dead }).firstOrNull { it.id == id } ?: return false }
+        if (said.isEmpty() || g.won != null || e.ready(g) || isWaiting(e.KEY) || exhibit != null && !e.mayShow(g, exhibit) || objection && !e.mayObject(g)) return false; val safe = isSafety(said); if (!(safe || spendMessage())) return false
+        val mine = app.velthar.data.TrialSaid(e.ME, said, exhibit, witness, objection); sfx(if (objection) Sfx.CHOICE else Sfx.SEND)
+        aiLaunch(tr("Der Saal hört zu …", "The court is listening …"), key = e.KEY, paid = if (safe) 0 else 1) { var there = false; try { val cast = inCourt(g) + listOfNotNull(w?.let { it.id to it }); var raw = ""; var lines = emptyList<Pair<String, String>>()
+            val sys = e.system(g, cast, myName.callName(), mine, w, { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)) + Prompts.safetyNote(said, profile.filters.safeword); val talk = Prompts.plainStops(e.talk(g, mine, w?.let { shortName(it) }), profile.filters.safeword)
+            for (again in 0..1) { raw = stripReasoning(router(Role.MAIN).complete(sys, talk, "low", 1000)); lines = heardIn(raw, cast).take(6); if (lines.isNotEmpty()) break }
+            noteProvider(); if (lines.isEmpty()) { error = tr("Im Saal hat niemand etwas verstanden. Versuch es noch einmal.", "Nobody in court caught that. Try again."); return@aiLaunch }
+            there = true; val answer = lines.map { app.velthar.data.TrialSaid(it.first, it.second) }
+            // Whoever stops the game for real is not pleading: nothing counts, nothing moves.
+            trial(g.seed) { k -> if (safe) k.copy(said = k.said + mine + answer) else e.pleaded(k, e.mark(raw), mine, answer).let { n -> if (w == null) n else n.copy(names = n.names + (w.id to shortName(w))) } }; sfx(Sfx.RECEIVE)
+        } finally { if (!there) { if (!safe) giveBack(1); draft(e.KEY, said) } } }
+        return true }
+    /** The jury votes. How it goes is settled by then; one message for the scene, and without one it is a short one. */
+    fun hearVerdict() { val e = app.velthar.game.Trials; val was = profile.trial ?: return; if (was.won != null || !e.ready(was) || isWaiting(e.KEY)) return
+        val won = e.wins(was); val g = was.copy(won = won); val coins = if (profile.trialDay == today()) 0 else if (won) 40 else 10; val out = e.convicted(g); val cast = inCourt(g); val who = if (g.accused == e.ME) myName.callName() else e.name(g, g.accused)
+        val told = tr("Wir standen zusammen vor Gericht: „${e.title(g)}“. ${myName.callName()} hat ${if (g.defend) "verteidigt" else "angeklagt"}, und $who wurde ${e.result(g)}.", "We were in court together: \"${e.title(g)}\". ${myName.callName()} ${if (g.defend) "defended" else "accused"}, and $who was found ${e.result(g)}.")
+        fun end(scene: List<app.velthar.data.TalkLine>) { trial(g.seed) { it.copy(scene = scene) }; celebrate("⚖️", (if (won) tr("Prozess gewonnen", "Case won") else tr("Prozess verloren", "Case lost")) + if (coins > 0) tr(" · +$coins Münzen", " · +$coins coins") else "", if (won) Sfx.LEVEL_UP else Sfx.COOLER, big = true) }
+        updateProfile { p -> gainXp(p, if (won) 15 else 8).let { q -> q.copy(trial = g, coins = q.coins + coins, trialDay = today(), trialsDone = (q.trialsDone + e.done(g)).takeLast(60), characters = q.characters.map { c -> if (c.id !in cast) c else c.copy(affection = (c.affection + if (c.id == g.accused) (if (out) 0 else 4) else 2).coerceAtMost(100), memories = c.memories + told) }) } }; sfx(Sfx.SECRET)
+        if (won) keepMemory("trial:${g.seed}", "⚖️", tr("Vor Gericht gewonnen: ${e.title(g)}", "Won in court: ${e.title(g)}"), app.velthar.stickers.Mood.PARTY)
+        if (!canSpend()) { end(e.plain(g)); return }
+        aiLaunch(tr("Die Geschworenen beraten …", "The jury is out …"), key = e.KEY) { var scene = e.plain(g); try {
+            val raw = try { stripReasoning(router(Role.MAIN).complete(e.verdict(g, cast, myName.callName(), { Prompts.compactSheet(it, profile) }, Prompts.contentRules(profile.filters)), e.talk(g.copy(said = g.said.takeLast(12)), app.velthar.data.TrialSaid(e.ME, e.last(g)), null), "low", 1200)) } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (_: Exception) { "" }
+            val lines = heardIn(raw, cast).take(7).map { app.velthar.data.TalkLine(it.first, it.second) }
+            if (lines.size >= 3 && lines.any { it.who == g.judge }) { spendMessage(); scene = listOf(app.velthar.data.TalkLine(e.ME, e.last(g))) + lines } } finally { end(scene) } } }
+
     // ---------------------------------------------------------------- A case (game/Cases.kt)
     /** Your people take the parts; if there are fewer than five, somebody passing by plays along. Costs nothing. */
     fun openCase(id: String, ids: List<String>, seed: Long = System.currentTimeMillis()): Boolean { val e = app.velthar.game.Cases; if (app.velthar.game.CaseFiles.of(id) == null) return false; val r = kotlin.random.Random(seed)

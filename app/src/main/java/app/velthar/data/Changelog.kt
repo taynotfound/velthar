@@ -10,6 +10,15 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.31.0", tr("Vor Gericht", "In court"),
+            tr("Diesmal zählt, was du sagst und wie du es sagst.", "This time it counts what you say and how you say it."),
+            listOf(Section(tr("⚖️ Neu", "⚖️ New"), listOf(
+                tr("Vor Gericht: Wer hat die Festtorte gegessen? Verteidige oder klag an, in deinen eigenen Worten, mit Beweisstücken, Zeugen und einem Einspruch. Drei Geschworene wollen überzeugt werden. Eigene Anklagen gehen auch.", "In court: who ate the festival cake? Defend or accuse, in your own words, with exhibits, witnesses and an objection. Three jurors want to be convinced. Charges of your own work, too."),
+                tr("Das Urteil gibt es als Filmszene, und die Zeitung schreibt darüber.", "The verdict plays as a film, and the paper writes about it.")))),
+            listOf(tr("Haustiere denken jetzt wirklich wie Tiere, und in Gedanken wird aus dir kein fremder Kerl mehr.", "Pets now really think like animals, and nobody's thoughts turn you into some stranger any more."),
+                tr("Namensschilder verdecken keine Gesichter mehr.", "Name tags no longer cover faces.")),
+        ),
+        Entry(
             "0.30.0", tr("Film ab", "Lights, camera"),
             tr("Das größte Update bisher: Deine Abenteuer haben Filmszenen, die Leute haben Gesichter, und du kannst mit allen noch viel mehr anstellen.", "The biggest update so far: your adventures have cutscenes, people have faces, and there is a lot more to do with all of them."),
             listOf(

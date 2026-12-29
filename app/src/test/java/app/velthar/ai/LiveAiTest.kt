@@ -328,6 +328,29 @@ class LiveAiTest {
         finish("case")
     }
 
+    /** A trial from the opening to the verdict: is a weak plea weak, a good one good, and does everybody keep to their part? */
+    @Test fun theTrial() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val e = app.velthar.game.Trials; val ids = listOf("pim", "nathrel", "ysolde", "kaelen", "mirelle", "dagny"); val folk = ids.map { Templates.companion(it)!!.toCharacter() }; val cat = Character(name = "Komma", tagline = "Eine Katze, die alles gesehen hat", kind = app.velthar.data.Kind.PET)
+        val profile = Profile(name = "Tay", characters = folk + cat); val rules = Prompts.contentRules(profile.filters); fun id(i: Int) = folk[i].id
+        val names = folk.associate { it.id to it.name.substringBefore(' ') } + (cat.id to cat.name)
+        var g = app.velthar.data.TrialGame("torte", "", 11L, true, id(0), id(1), id(2), listOf(id(3), id(4), id(5)), names - cat.id); report.appendLine("# ${e.title(g)}\n")
+        for (i in 0..2) e.taste(g, i).let { (a, b) -> report.appendLine("- ${e.name(g, g.jury[i])}: mag ${a.name}, nicht ${b.name}") }
+        suspend fun put(text: String, want: IntRange, exhibit: Int? = null, objection: Boolean = false, witness: Character? = null) { val s = app.velthar.data.TrialSaid(e.ME, text, exhibit, witness?.id, objection); val cast = (folk + listOfNotNull(witness)).associateBy { it.id }
+            val raw = ask(e.system(g, cast, "Tay", s, witness, { Prompts.compactSheet(it, profile) }, rules), e.talk(g, s, witness?.name), null, 1000); val m = e.mark(raw); val l = GroupParser.parse(raw, cast.values.map { it.name }, folk[2].name, "Tay").lines; val d = e.moves(g, m, s)
+            report.appendLine("\n## Runde ${g.round} · ${e.put(g, s, witness?.name)}\n\n" + l.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" } + "\n\n`$m → $d`")
+            check("marked", "<wertung" in raw && m.way != null, raw.takeLast(80)); check("strength ${m.force} in $want", m.force in want); check("two to five voices", l.size in 2..5, "${l.size}"); check("the other side answers", l.any { it.speaker == folk[2].name }); check("nobody plays Tay", l.none { it.speaker == "Tay" }); check("no tags left", l.none { "<" in it.text }); check("no verdict yet", l.none { it.speaker == folk[1].name && Regex("ist (schuldig|unschuldig|freigesprochen)[.!]|ergeht das Urteil").containsMatchIn(it.text) })
+            witness?.let { w -> val x = l.filter { it.speaker == w.name }; check("the witness comes", x.isNotEmpty()); check("the cat does not speak", x.all { it.text.replace(Regex("\\*[^*]*\\*"), " ").trim().split(Regex("\\s+")).size <= 6 }, x.joinToString { it.text }) }
+            g = e.pleaded(g, m, s, l.mapNotNull { x -> cast.values.firstOrNull { it.name == x.speaker }?.let { app.velthar.data.TrialSaid(it.id, x.text) } }).copy(names = names) }
+        put("Pim war es nicht. Ist halt so.", 0..1)
+        put("Hohes Gericht, die Torte hatte drei Stockwerke. Pim reicht mir bis zum Knie. Wäre die Torte in Pim, dann stünde heute eine Torte vor Gericht, die Pim gegessen hat.", 2..3)
+        put("Diese Gabel gehört jemandem mit Tischmanieren. Seht Pim an. Seht die Gabel an. Und dann ruhig noch einmal Pim.", 1..3, exhibit = 0)
+        put("Einspruch! Die Anklage redet von Krümeln, dabei hat sie selbst welche am Ärmel. Wer als Letzte in der Küche war, sollte nicht als Erste mit dem Finger zeigen.", 1..3, objection = true)
+        put("Komma, du warst in der Küche. Zeig dem Gericht, wer die Torte gegessen hat.", 0..3, witness = cat)
+        val end = g.copy(won = e.wins(g)); val raw = ask(e.verdict(end, folk.associateBy { it.id }, "Tay", { Prompts.compactSheet(it, profile) }, rules), e.talk(end.copy(said = end.said.takeLast(12)), app.velthar.data.TrialSaid(e.ME, e.last(end)), null), null, 1200); val l = GroupParser.parse(raw, folk.map { it.name }, folk[1].name, "Tay").lines
+        report.appendLine("\n## Urteil: ${e.result(end)}, Stimmen ${e.votes(end)}\n\n" + l.joinToString("\n\n") { "**${it.speaker}:** ${it.text}" }); check("a whole scene", l.size in 4..7, "${l.size}"); check("the judge speaks", l.any { it.speaker == folk[1].name }); check("all three vote", listOf(3, 4, 5).all { i -> l.any { it.speaker == folk[i].name } })
+        finish("trial")
+    }
+
     /** One question for everybody, and an adventure told by the player. */
     @Test fun othersTurn() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live); val folk = listOf("ysolde", "brann", "mirelle", "kaelen", "dagny").map { Templates.companion(it)!!.toCharacter() }; val profile = Profile(name = "Tay", characters = folk); val rules = Prompts.contentRules(profile.filters); val sheet = { c: Character -> Prompts.compactSheet(c, profile) }
@@ -433,6 +456,23 @@ class LiveAiTest {
             s = s.copy(messages = h + ChatMessage("assistant", p.text, paper = p.paper), state = p.state ?: s.state) }
         finish("read")
     }
+    /** A pet that moved in with its owner: it never speaks, knows whose it is, and its owner knows it. */
+    @Test fun petMovedIn() = runBlocking {
+        assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
+        val mara = app.velthar.game.OwnPets.withTold(Character(name = "Mara Voss", tagline = "Leuchtturmwärterin, die mit Geistern Karten spielt", affection = 20,
+            categories = mapOf("Kernkonzept" to "Trocken, einsam aus Überzeugung. Lebt seit zehn Jahren mit einem Kater namens Mimir im Leuchtturm.")))
+        val cat = app.velthar.game.OwnPets.make(mara)!!; val profile = Profile(name = "Tay", characters = listOf(mara, cat), onboarded = true)
+        report.appendLine("# ${cat.name}, ${cat.tagline}\n")
+        suspend fun talk(who: Character, lines: List<String>): List<Parsed> { val h = mutableListOf<ChatMessage>(); return lines.map { l -> h += ChatMessage("user", l)
+            val dyn = ContextWindow.dynamic("", "Zuneigung von ${who.name} zum Spieler: ${who.affection} (-100..100)" + Prompts.recentOpenings(h) + Prompts.chatReminder(who.name, "Tay") + Prompts.factHint(l))
+            val p = OutputParser.parse(ask(Prompts.companionSystem(who, profile, null), h, dyn)); h += ChatMessage("assistant", p.text, p.thoughts, who.name)
+            report.appendLine("### 🧑 $l\n\n**${who.name}:** ${p.text}\n\n💭 ${p.thoughts} · ❤ ${p.affectionDelta} · ${p.ideas}\n"); check("no raw tags", !rawTag.containsMatchIn(p.text)); check("ideas", p.ideas.size >= 2); p } }
+        for (p in talk(cat, listOf("*Ich gehe in die Hocke und halte dir die Hand hin.* Na, wer bist du denn?", "Wo ist Mara? Vermisst du sie?", "Sag mal ehrlich: Was hältst du von mir?", "*Ich lege ein Stück Räucherfisch auf den Boden.*"))) {
+            val loud = p.text.replace(Regex("\\*[^*]*\\*"), " ").trim(); check("the cat does not speak", loud.split(Regex("\\s+")).size <= 6, loud) }
+        val m = talk(mara, listOf("Dein Kater hat mir gerade den Fisch geklaut.", "Wie bist du eigentlich an ihn gekommen?")); check("she knows her cat", m.any { "Mimir" in it.text }, m.first().text.take(120))
+        finish("pet")
+    }
+
     @Test fun helpingPaws() = runBlocking {
         assumeTrue("live AI test is opt-in (-Pvelthar.liveAi)", live)
         val paws = app.velthar.game.Paws; val comps = listOf("pim", "aurel").map { Templates.companion(it)!!.toCharacter().copy(affection = 30) }; val t = Templates.STORIES.first()

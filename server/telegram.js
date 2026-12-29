@@ -9,6 +9,7 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 
 const MAX_BYTES = 19 * 1024 * 1024;        // Telegram's own bot download limit is 20 MB
+const LINK_BYTES = 60 * 1024 * 1024;       // what the bot fetches by itself, from a link
 const MAX_TEXT = 400_000;
 const MAX_URLS = 60;                       // per message (Telegram caps a message at 4096 characters)
 const MAX_QUEUE = 200;                     // imports waiting at once, all chats together
@@ -389,7 +390,7 @@ function linksOf(msg) {
 }
 
 function start({ token, chats = [], owner = '', library, dataDir, log = console.log, apiBase = API, archiveBase = 'https://archive.org',
-  maxRssMb = +(process.env.BOT_MAX_RSS_MB || 820), allowPrivate = false, gutendexBase = 'https://gutendex.com' }) {
+  maxRssMb = +(process.env.BOT_MAX_RSS_MB || 820), allowPrivate = false, gutendexBase = 'https://gutendex.com', wikiBase = '' }) {
   const STATE = path.join(dataDir, 'telegram.json');
   const ids = v => (Array.isArray(v) ? v : String(v || '').split(',')).map(s => +String(s).trim()).filter(Boolean);
   // Chats from .env are always allowed (and are owners); everything else is approved at runtime and survives restarts.
@@ -613,6 +614,46 @@ function start({ token, chats = [], owner = '', library, dataDir, log = console.
     return [...await gb, ...await ia];
   }
 
+  /** Is this message nothing but the name of a person (or a subject) to look into? */
+  const looksLikeName = t => t.length > 2 && t.length <= 80 && !/[\n?!:;/@#]/.test(t) && t.split(/\s+/).length <= 7 && /\p{L}{2}/u.test(t);
+
+  /** Everything free by and about a person: what they wrote, what was written about them, and who they were. Only works old enough to be free: what uploads say about their licence is often wrong. */
+  async function research(name, signal) {
+    const q = String(name).replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!q) return { by: [], about: [], gb: [], bio: null };
+    const words = q.split(' ').filter(w => !/^(and|or|not|to)$/i.test(w)).join(' AND ');
+    const ia = (field, rows) => getJson(`${archiveBase}/advancedsearch.php?q=${encodeURIComponent(`${field} AND mediatype:texts AND date:[1000-01-01 TO 1929-12-31] AND NOT collection:inlibrary AND NOT collection:printdisabled AND NOT collection:lendinglibrary`)}` +
+      `&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=year&rows=${rows}&output=json&sort[]=downloads+desc`, signal)
+      .then(j => (j.response?.docs || []).map(d => ({ kind: 'ia', id: d.identifier, title: String([].concat(d.title || d.identifier)[0]).slice(0, 80), author: String([].concat(d.creator || [])[0] || '').slice(0, 40), year: d.year || '' }))).catch(() => []);
+    const wiki = async lang => {
+      const j = await getJson(`${wikiBase || `https://${lang}.wikipedia.org`}/w/api.php?action=query&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(q)}&prop=extracts&exintro=1&explaintext=1&exsentences=3&format=json`, signal, 12_000);
+      const p = Object.values(j.query?.pages || {})[0];
+      return p?.extract ? { title: p.title, text: p.extract.slice(0, 500), url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}` } : null;
+    };
+    const [by, about, gb, bio] = await Promise.all([ia(`creator:(${words})`, 6), ia(`(subject:(${words}) OR title:(${words}))`, 6),
+      getJson(`${gutendexBase}/books/?search=${encodeURIComponent(q)}`, signal, 15_000).then(j => (j.results || []).filter(b => b.copyright === false).slice(0, 4)
+        .map(b => ({ kind: 'gb', id: b.id, title: String(b.title).slice(0, 80), author: String(b.authors?.[0]?.name || '').slice(0, 40), year: '' }))).catch(() => []),
+      wiki('de').catch(() => null).then(b => b || wiki('en').catch(() => null))]);
+    const seen = new Set(); const fresh = l => l.filter(a => { const k = a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 40); return !seen.has(k) && seen.add(k); });
+    return { gb: fresh(gb), by: fresh(by), about: fresh(about), bio };
+  }
+
+  const editionUrl = a => a.kind === 'gb' ? `https://www.gutenberg.org/ebooks/${a.id}` : `${archiveBase}/details/${a.id}`;
+
+  async function showResearch(chat, name) {
+    quiet(api('sendChatAction', { chat_id: chat, action: 'typing' }));
+    const r = await research(name);
+    const all = [...r.gb, ...r.by, ...r.about].slice(0, 12);
+    if (!all.length && !r.bio) return send(chat, `Zu „${h(name)}" habe ich nichts Freies gefunden. Anders geschrieben, oder nur der Nachname?`);
+    const urls = [...(r.bio ? [r.bio.url] : []), ...all.map(editionUrl)];
+    const mark = a => r.gb.includes(a) ? '📗' : r.by.includes(a) ? '✍️' : '📘';
+    const rows = all.map(a => [button(`${mark(a)} ${a.title}${a.year ? ` (${a.year})` : ''}`.slice(0, 60), { kind: 'import', url: editionUrl(a) })]);
+    if (r.bio) rows.unshift([button(`🌐 Wikipedia: ${r.bio.title}`.slice(0, 60), { kind: 'import', url: r.bio.url })]);
+    if (urls.length > 1) rows.push([button(`⬇️ Alle ${urls.length} holen`, { kind: 'import', urls, tag: String(name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 30) })]);
+    return send(chat, [`🔎 <b>${h(name)}</b>`, ...(r.bio ? ['', h(r.bio.text)] : []), '',
+      '<i>📗 Gutenberg · ✍️ von der Person · 📘 über sie (archive.org, vor 1930 und damit gemeinfrei)</i>', all.length ? 'Antippen, und ich hole es selbst – auch große Dateien.' : 'Bücher habe ich keine freien gefunden.'].join('\n'), { reply_markup: { inline_keyboard: rows } });
+  }
+
   /**
    * archive.org /details/<id>. Free texts: the OCR text (or an EPUB/TXT/text PDF). Lending items ("Ausleihen") are
    * copy-protected on purpose – the bot does not copy them; it looks for a free edition of the same work instead.
@@ -639,11 +680,11 @@ function start({ token, chats = [], owner = '', library, dataDir, log = console.
     const pick = files.filter(f => /_djvu\.txt$/.test(f.name)).sort((a, b) => (+b.size || 0) - (+a.size || 0))[0]
       || files.find(f => /\.epub$/i.test(f.name))
       || files.find(f => /\.txt$/i.test(f.name))
-      || files.filter(f => /\.pdf$/i.test(f.name) && (+f.size || 0) <= MAX_BYTES).sort((a, b) => (+a.size || 0) - (+b.size || 0))[0];
+      || files.filter(f => /\.pdf$/i.test(f.name) && (+f.size || 0) <= LINK_BYTES).sort((a, b) => (+a.size || 0) - (+b.size || 0))[0];
     if (!pick) throw new Error('archive.org: kein Text vorhanden (nur Scan-Bilder)');
     const url = `${archiveBase}/download/${encodeURIComponent(id)}/${encodeURIComponent(pick.name)}`;
     stage(`archive.org: ${downloadText(pick.name, 0, +pick.size || 0)}`);
-    const { buf, type } = await fetchBuf(url, MAX_BYTES, (got, total) => stage(`archive.org: ${downloadText(pick.name, got, total || +pick.size || 0)}`), signal);
+    const { buf, type } = await fetchBuf(url, LINK_BYTES, (got, total) => stage(`archive.org: ${downloadText(pick.name, got, total || +pick.size || 0)}`), signal);
     stage(`archive.org: lese ${mb(buf.length)} …`);
     const text = /_djvu\.txt$|\.txt$/i.test(pick.name) ? tidy(buf.toString('utf8')) : await extract(buf, type, pick.name, stage);
     const lic = md.licenseurl ? String(md.licenseurl).slice(0, 160) : 'archive.org-Upload – Rechte ungeklärt';
@@ -711,7 +752,7 @@ function start({ token, chats = [], owner = '', library, dataDir, log = console.
     const have = shelved(url);
     if (have) return { skipped: true, book: have };
     stage(`verbinde mit ${host} …`);
-    const { buf, type, url: final, disposition } = await fetchBuf(url, MAX_BYTES, (got, total) => stage(downloadText(host, got, total)), signal);
+    const { buf, type, url: final, disposition } = await fetchBuf(url, LINK_BYTES, (got, total) => stage(downloadText(host, got, total)), signal);
     const name = (disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i) || [])[1] || final;
     stage(`lese ${mb(buf.length)} ${type.split(';')[0] || 'Text'} …`);
     const text = await extract(buf, type, name, stage);
@@ -826,7 +867,7 @@ function start({ token, chats = [], owner = '', library, dataDir, log = console.
     }
     if (act.kind === 'import') {
       await answer('Wird geholt …');
-      return importRequest(chat, cb.message.message_id, [act.url], [], null, []);
+      return importRequest(chat, cb.message.message_id, act.urls || [act.url], [], null, act.tag ? [act.tag] : []);
     }
     return answer();
   }
@@ -859,7 +900,9 @@ function start({ token, chats = [], owner = '', library, dataDir, log = console.
       '• archive.org, Open Library, Gutenberg, Wikipedia, jede Webseite oder Datei-URL',
       '• Nur-Ausleihen-Bücher von archive.org sind kopiergeschützt – dafür suche ich freie Ausgaben',
       '• #hashtags im Text werden Tags: #massage #geschichte', '',
+      '• Nur ein Name (z. B. <i>Hildegard von Bingen</i>): ich suche alles Freie von und über die Person', '',
       '<b>Befehle</b>',
+      '/person &lt;Name&gt; – dasselbe in Gruppen',
       '/finde &lt;Titel&gt; – freie Bücher online suchen (Gutenberg, archive.org)',
       '/suche &lt;Wörter&gt; – im Regal suchen',
       '/neu – zuletzt hinzugefügt · /status – Regal & Warteschlange',
@@ -918,6 +961,7 @@ function start({ token, chats = [], owner = '', library, dataDir, log = console.
       if (!hits.length) return send(chat, `Nichts zu „${h(arg)}" im Regal. /finde ${h(arg)} sucht online.`);
       return send(chat, [`🔎 <b>${h(arg)}</b>`, ...hits.map(r => `• <b>${h(r.title)}</b> · Abs. ${r.passage + 1} · /buch_${r.book}\n  <i>${h(r.text.slice(0, 160))}…</i>`)].join('\n'));
     }
+    if (name === 'person') return arg ? showResearch(chat, arg) : send(chat, 'Wen soll ich suchen? /person Hildegard von Bingen');
     if (name === 'finde') {
       if (!arg) return send(chat, 'Welches Buch? /finde Grimms Märchen');
       const alts = await freeEditions(arg);
@@ -946,7 +990,8 @@ function start({ token, chats = [], owner = '', library, dataDir, log = console.
     const links = linksOf(msg).slice(0, MAX_URLS);
     if (!links.length && !doc) {
       if (msg.photo) return send(chat, 'Fotos kann ich nicht lesen – schick Text als PDF, EPUB oder Link.');
-      return send(chat, 'Schick mir einen Link oder eine Datei. /help zeigt alles.');
+      if (msg.chat.type === 'private' && looksLikeName(text)) return showResearch(chat, text);
+      return send(chat, 'Schick mir einen Namen, einen Link oder eine Datei. /help zeigt alles.');
     }
     const extra = linksOf(msg).length - links.length;
     if (extra > 0) send(chat, `Nur die ersten ${MAX_URLS} Links – ${extra} bitte in einer zweiten Nachricht.`);

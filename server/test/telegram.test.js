@@ -44,6 +44,8 @@ function fakeWorld() {
       if (u.pathname === '/metadata/lentbook') return json({ metadata: { title: 'Geliehenes Buch', creator: 'Autor', 'access-restricted-item': 'true' }, files: [{ name: 'lentbook_djvu.txt', private: 'true' }] });
       if (u.pathname === '/download/freebook/freebook_djvu.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(para(40)); }
       if (u.pathname === '/books/') return json({ results: [] });
+      if (u.pathname === '/w/api.php') return json({ query: { pages: { 1: { title: 'Hildegard von Bingen', extract: 'Hildegard war eine Äbtissin.' } } } });
+      if (u.pathname === '/advancedsearch.php' && /creator:\(Hildegard/.test(u.searchParams.get('q'))) { assert.match(u.searchParams.get('q'), /1929-12-31/); return json({ response: { docs: [{ identifier: 'freebook', title: 'Physica', creator: 'Hildegard', year: 1533 }] } }); }
       if (u.pathname === '/advancedsearch.php') return json({ response: { docs: [{ identifier: 'freeedition', title: 'Geliehenes Buch (frei)', creator: 'Autor' }] } });
       res.writeHead(404); res.end();
     });
@@ -65,7 +67,7 @@ test('telegram bot: link flood, album, lending item, stop button', async () => {
   const library = createLibrary(dir);
   const logs = [];
   const site = base;     // the bot refuses internal addresses unless allowPrivate (only here)
-  const bot = start({ token: 'TOKEN', chats: '42', library, dataDir: dir, apiBase: base, archiveBase: base, gutendexBase: base, allowPrivate: true, log: l => logs.push(l) });
+  const bot = start({ token: 'TOKEN', chats: '42', library, dataDir: dir, apiBase: base, archiveBase: base, gutendexBase: base, wikiBase: base, allowPrivate: true, log: l => logs.push(l) });
   try {
     // 1. Twelve links in one message, one of them hidden behind text, one broken, one a duplicate.
     const links = Array.from({ length: 10 }, (_, i) => `${site}/page/${i}`);
@@ -95,6 +97,14 @@ test('telegram bot: link flood, album, lending item, stop button', async () => {
     const offer = w.sent.find(m => /nur ausleihbar/.test(m.text));
     assert.ok(offer.reply_markup.inline_keyboard.some(r => /Geliehenes Buch \(frei\)/.test(r[0].text)));
     assert.ok(!library.list().some(b => b.title === 'Geliehenes Buch'));
+
+    // A bare name: who that was, and what is free by and about them, all of it with one tap. A sentence is not a name.
+    w.push({ text: 'Hildegard von Bingen' });
+    const found = await until(() => w.sent.find(m => /Äbtissin/.test(m.text)));
+    const keys = found.reply_markup.inline_keyboard.map(r => r[0].text);
+    assert.ok(keys.some(k => /✍️ Physica \(1533\)/.test(k)), keys.join()); assert.match(keys.at(-1), /Alle 3 holen/);
+    w.push({ text: 'Kannst du mir bitte sagen, wie das hier alles funktioniert?' });
+    await until(() => w.sent.some(m => /einen Namen, einen Link/.test(m.text)));
 
     // 5. Stop button: pressing it during a long batch stops what is still waiting.
     const many = Array.from({ length: 20 }, (_, i) => `${site}/page/s${i}`).join(' ');

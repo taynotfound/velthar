@@ -169,6 +169,7 @@ internal class Builder(val m: Mesh, val sprite: (kind: Float, x: Float, y: Float
         val s = sizeOf(look); val w = s[0]; val d = s[1]; val roof = TILE[Math.floorMod(seed, TILE.size)]; val LIME = tone.walls[Math.floorMod(seed / 2, tone.walls.size)]
         if (tone.modern && look in FLATS) { flats(w, d, s[2], LIME, lit, seed); return }
         if (tone.scrap) { if (look == Look.SPIRE || look == Look.TOWER) { waterTower(); return }; if (look in FLATS || look == Look.TOWNHALL) { shack(w, d, s[2], lit, seed); return } }
+        tone.way?.let { if (folk(it, look, w, d, seed, lit)) return }
         when (look) {
             Look.COTTAGE -> { house(w, d, 1, LIME, Mat.PLASTER, roof, Mat.TILES, lit, seed, true, 1.05f, doorColor = dark(DYE[seed and 3], 0.3f)); bush(w / 2 - 0.4f, d / 2 + 0.6f, 0.6f, seed) }
             Look.STONE -> { house(w, d, 2, pale(ASHLAR, 0.2f), if (seed % 2 == 0) Mat.PLASTER else Mat.STONE, roof, Mat.TILES, lit, seed, seed % 3 == 0, 0.95f); bush(-w / 2 + 0.2f, d / 2 + 0.6f, 0.55f, seed) }

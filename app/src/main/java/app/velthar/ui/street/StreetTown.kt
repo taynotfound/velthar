@@ -192,25 +192,38 @@ internal class StreetTown(sites: List<Site>, roads: List<Pair<Offset, Offset>>, 
     /** Every building looks onto its street and stands beside it, never on it; of sixteen ways to stand, the best. */
     private fun layout(sites: List<Site>) {
         val at = sites.map { metres(Offset(it.x, it.y)) }
-        sites.forEachIndexed { i, s ->
+        // Squares and halls choose first, then the homes; houses nobody asks for take what is left.
+        val placed = arrayOfNulls<Stand>(sites.size)
+        for (i in sites.indices.sortedBy { n -> val s = sites[n]; when { sizeOf(s.look)[0] == 0f || s.look == Look.GATE -> 0; s.look.wide && s.name.isNotBlank() -> 1; s.name.isNotBlank() -> 2; else -> 3 } }) { val s = sites[i]
             val o = at[i]; val size = sizeOf(s.look); val open = size[0] == 0f
-            if (s.look == Look.GATE) { stands += Stand(s, o.x, o.y, 0f, o + Offset(0f, -4f), 9f, true); return@forEachIndexed }
-            if (open) { stands += Stand(s, o.x, o.y, 0f, o + Offset(0f, 4.4f), 3.4f, true); return@forEachIndexed }
+            if (s.look == Look.GATE) { placed[i] = Stand(s, o.x, o.y, 0f, o + Offset(0f, -4f), 9f, true); continue }
+            if (open) { placed[i] = Stand(s, o.x, o.y, 0f, o + Offset(0f, 4.4f), 3.4f, true); continue }
             val hw = size[0] / 2; val hd = size[1] / 2; val r = hypot(hw, hd) * 0.86f
             val onStreet = ways.any { toWay(o, it) < hd + 1.5f }
             var best = Float.MAX_VALUE; var stand: Stand? = null
-            for (k in 0 until 16) for (push in if (onStreet) listOf(hd + 2.9f, hd + 4.6f, hd + 7f, hd + 10f, hd + 13f) else listOf(0f, 2.5f)) {
+            for (k in 0 until 16) for (push in if (onStreet) listOf(hd + 2.9f, hd + 4.6f, hd + 7f, hd + 10f, hd + 13f) else listOf(0f, 2.5f, 5f, 8f)) {
                 val yaw = k * Mesh.TAU / 16; val dir = Offset(sin(yaw), cos(yaw)); val c = o - dir * push
                 var cost = (1f - dir.y) * 1.1f + push * 0.08f
                 for (w in ways) { val gap = boxToWay(c, yaw, hw + 0.4f, hd + 0.4f, w); if (gap < 2.4f) cost += (2.4f - gap) * 9f }
-                sites.forEachIndexed { j, t -> if (j != i) { val other = stands.getOrNull(j); val p = other?.let { Offset(it.x, it.z) } ?: at[j]; val z = sizeOf(t.look); val q = if (z[0] == 0f) openRadius(t.look) else hypot(z[0], z[1]) / 2 * 0.86f; val gap = dist(c, p) - r - q; if (gap < 1f) cost += (1f - gap) * (if (other != null) 4f else 1.6f) } }
+                sites.forEachIndexed { j, t -> if (j != i) { val other = placed[j]; val p = other?.let { Offset(it.x, it.z) } ?: at[j]; val z = sizeOf(t.look); val q = if (z[0] == 0f) openRadius(t.look) else hypot(z[0], z[1]) / 2 * 0.86f; val gap = dist(c, p) - r - q; if (gap < 1f) cost += (1f - gap) * (if (other == null) 1.6f else if (gap < 0f) 9f else 4f) } }
                 if (!onStreet) { val near = ways.minByOrNull { toWay(c, it) }; if (near != null) { val f = foot(c, near); val v = f - c; val l = v.getDistance(); if (l > 0.1f) cost += (1f - (v.x * dir.x + v.y * dir.y) / l) * 2.2f } }
                 if (abs(c.x) > HX || abs(c.y) > HZ) cost += 12f
+                // Nobody builds in front of a door, neither the neighbour's nor their own.
+                val door = c + dir * (hd + 1.9f)
+                for (t in placed) if (t != null && !t.open) { val z = sizeOf(t.site.look); if (inside(door, Offset(t.x, t.z), t.yaw, z[0] / 2 + 0.7f, z[1] / 2 + 0.7f) || inside(t.front, c, yaw, hw + 0.7f, hd + 0.7f)) cost += 9f
+                    if (touch(c, yaw, hw, hd, Offset(t.x, t.z), t.yaw, z[0] / 2, z[1] / 2)) cost += 25f }
                 if (cost < best) { best = cost; stand = Stand(s, c.x, c.y, yaw, c + dir * (hd + 1.9f), size[2], false) }
             }
-            stands += stand!!
+            placed[i] = stand!!
         }
+        placed.forEach { stands += it!! }
     }
+    private fun inside(p: Offset, at: Offset, yaw: Float, hw: Float, hd: Float): Boolean { val v = p - at; return abs(v.x * cos(yaw) - v.y * sin(yaw)) < hw && abs(v.x * sin(yaw) + v.y * cos(yaw)) < hd }
+    /** Do two boxes, each turned its own way, stand in each other? */
+    private fun touch(a: Offset, ya: Float, wa: Float, da: Float, b: Offset, yb: Float, wb: Float, db: Float): Boolean { val v = b - a
+        for (y in listOf(ya, ya + 1.5708f, yb, yb + 1.5708f)) { val ax = cos(y); val az = -sin(y); fun half(t: Float, w: Float, d: Float) = abs(cos(t) * ax - sin(t) * az) * w + abs(sin(t) * ax + cos(t) * az) * d
+            if (abs(v.x * ax + v.y * az) > half(ya, wa, da) + half(yb, wb, db)) return false }
+        return true }
     private fun openRadius(l: Look) = when (l) { Look.FOUNTAIN, Look.STALLS, Look.GROVE, Look.WATERSIDE -> 8f; Look.CRATER, Look.FIELD, Look.GARDEN, Look.TENTS -> 6.4f; else -> 4f }
 
     private fun block(s: Stand) {

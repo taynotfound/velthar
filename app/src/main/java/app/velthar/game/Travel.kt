@@ -39,6 +39,8 @@ class Destination(
     private val notes: (String) -> List<Note>,
     private val stays: (Long) -> List<Stay>,
 ) {
+    /** The world as it is drawn: a village brings its own way of building. */
+    val look: String get() = villageId?.let(Folkways::world) ?: id
     fun kind(site: String) = kinds[site] ?: site
     fun notesAt(site: String) = notes(site)
     /** Where the feasts are held; null where there is no square or market under the open sky. */
@@ -118,7 +120,7 @@ object VillageTown {
 
         val places = mutableListOf<Place>(); val kinds = mutableMapOf<String, String>()
         fun add(id: String, kind: String, de: String, en: String, emoji: String, atDe: String, atEn: String, x: Float, y: Float, vararg acts: Pair<String, String>) {
-            places += Place(id, de, en, emoji, atDe, atEn, if (flip) 1f - x else x, y, acts = acts.toList()); kinds[id] = kind
+            val (px, py) = Folkways.place(v.id, id, x, y); places += Place(id, de, en, emoji, atDe, atEn, if (flip) 1f - px else px, py, acts = acts.toList()); kinds[id] = kind
         }
         val inn = INNS[seed / 7 % INNS.size]; val inn2 = INNS[(seed / 7 + 1) % INNS.size]
         add("square", "square", "Dorfplatz", "Village square", "⛲", "auf dem Dorfplatz", "on the village square", 0.50f, 0.53f,
@@ -150,7 +152,7 @@ object VillageTown {
 
         val ids = places.map { it.id }.toSet()
         val roads = listOf("gate" to "square", "square" to "market", "square" to "tavern", "square" to "townhall", "townhall" to "magic", "townhall" to "guild", "townhall" to "manor",
-            "market" to "show", "market" to "magic", "tavern" to "guild", "tavern" to "tavern2", "tavern" to "den", "townhall" to "landmark", "gate" to "forest").filter { (a, b) -> a in ids && b in ids }
+            "market" to "show", "market" to "magic", "tavern" to "guild", "tavern" to "tavern2", "tavern" to "den", "townhall" to "landmark", "gate" to "forest").filter { (a, b) -> a in ids && b in ids }.let { Folkways.roads(v.id, it, ids) }
         val plan = LifeMap(v.id, v.name, v.name, places, roads)
 
         // Families get the houses, the village head first, then those with the most children.
@@ -239,7 +241,7 @@ object VillageTown {
                 else -> emptyList()
             }
         }
-        val about = tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label}", "${v.population} residents · ${Morality.valueOf(v.morality).label}")
+        val about = tr("${v.population} Einwohner · ${Morality.valueOf(v.morality).label}", "${v.population} residents · ${Morality.valueOf(v.morality).label}") + " · " + Folkways.of(v.id).label
         return Destination(v.id, v.name, about, "velthar", v.id, plan, homes, kinds, notes, stays)
     }
 

@@ -29,7 +29,7 @@ internal fun writeFrame(dir: File, name: String, town: Ground, f: Frame, aspect:
 class StreetTest {
     private val places = listOf(VillageTown.of(VillageGenerator.generate(42, Morality.NEUTRAL, populationOverride = 280))) + listOf("neonia", "wahrstadt", "schleife", "liedmark", "carmesin").mapNotNull { Cities.of(it) }
     private fun street(i: Int): Street {
-        val d = places[i]; val stays = d.staysAt(1_790_000_000_000L); val s = Street(StreetTown(visitSites(d, stays), roadsOf(d.plan), d.id, wallsOf(d)))
+        val d = places[i]; val stays = d.staysAt(1_790_000_000_000L); val s = Street(StreetTown(visitSites(d, stays), roadsOf(d.plan), d.look, wallsOf(d)))
         val g = s.town.stand("gate")!!; s.enter(Offset(g.x, g.z - 5f), 0f)
         s.populate(stays.filter { !it.asleep }.groupBy { it.site }.flatMap { it.value.take(4) }.map { Figure(it.who.id, it.who.name, it.site, Figure.Kind.FOLK) }); return s
     }
@@ -44,6 +44,16 @@ class StreetTest {
         for (st in t.stands) if (!st.open) for (w in t.ways) assertTrue("${places[i].name}: ${st.site.id} stands in the street", StreetTown.boxToWay(Offset(st.x, st.z), st.yaw, sizeOf(st.site.look)[0] / 2, sizeOf(st.site.look)[1] / 2, w) > 0.4f)
         for (p in s.people) assertTrue("${p.id} stands in a wall", t.free(Offset(p.x, p.z), 0.2f))
     }
+    /** Every people builds its own way, and in every such town the streets are free and the doors can be reached. */
+    @Test fun everyPeopleBuildsItsWay() { val dir = System.getenv("VELTHAR_STREET")?.let(::File); val looks = mutableSetOf<Int>(); val bad = mutableSetOf<String>()
+        for (way in app.velthar.game.Folkways.Way.entries) { val seed = (1L..999L).first { app.velthar.game.Folkways.of("v$it") == way }
+            val d = VillageTown.of(VillageGenerator.generate(seed, Morality.NEUTRAL, populationOverride = 280)); val t = StreetTown(visitSites(d, d.staysAt(1_790_000_000_000L)), roadsOf(d.plan), d.look, wallsOf(d)); val m = t.mesh; val n = m.size / Mesh.STRIDE
+            assertTrue("$way: $n corners", n in 60_000..900_000); assertTrue("$way", m.all { it.isFinite() }); looks += n; assertEquals(way.label, d.about.substringAfterLast(" · "))
+            for (st in t.stands) if (!st.open) { for (w in t.ways) if (!(StreetTown.boxToWay(Offset(st.x, st.z), st.yaw, sizeOf(st.site.look)[0] / 2, sizeOf(st.site.look)[1] / 2, w) > 0.4f)) bad += "$way: ${st.site.id} stands in the street"; if (!(st.site.name.isBlank() || t.free(st.front, 0.2f))) bad += "$way: the door of ${st.site.id} ${st.front} ${t.stands.filter { it !== st && StreetTown.dist(Offset(it.x, it.z), st.front) < 12f }.map { listOf(it.site.id, it.x, it.z, it.yaw) }}" }
+            if (dir != null) { val s = Street(t); s.populate(emptyList()); for ((id, back) in listOf("townhall" to 13f, "tavern" to 10f, d.homes.first().id to 7f)) { val st = t.stand(id)!!; val b = (listOf(back, back * 0.8f, back * 0.6f, 3f, 0f)).first { k -> k == 0f || t.free(st.front + Offset(kotlin.math.sin(st.yaw), kotlin.math.cos(st.yaw)) * k, 0.3f) }
+                    s.enter(st.front + Offset(kotlin.math.sin(st.yaw), kotlin.math.cos(st.yaw)) * b, st.yaw); s.zoom = 6f; s.pitch = 0.12f; repeat(30) { s.step(0.05f, Offset.Zero) }; writeFrame(dir, "way_${way.name}_${id.substringBefore(':')}", t, s.frame(1.3f, 0.2f), 1.3f) }
+                s.enter(Offset(0f, 8f), 0.6f); s.pitch = 0.95f; s.zoom = 60f; repeat(200) { s.step(0.05f, Offset.Zero) }; writeFrame(dir, "way_${way.name}_above", t, s.frame(1.3f, 0f), 1.3f) } }
+        assertEquals(emptySet<String>(), bad); assertTrue(looks.size > 9) }
     /** Everything that lands in the picture belongs to a tile that is drawn, and most of the town is not. */
     @Test fun onlyWhatYouSeeIsDrawn() {
         val s = street(0); val t = s.town; assertEquals(t.mesh.size / Mesh.STRIDE, t.tiles.sumOf { it.count }); repeat(5) { s.step(0.05f, Offset.Zero) }

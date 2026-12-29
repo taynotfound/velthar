@@ -246,7 +246,7 @@ fun VisitScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> 
         key(d.id) {
             val gate = d.plan.byId("gate")
             val onSite = { it: Site -> go(Screen.VisitInside(d.id, it.id)) }; val onFigure = { it: Figure -> if (it.id == talk.id) talk.to(it) else if (it.kind != Figure.Kind.ME) { talk.end(); meet = it.id } }
-            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures.talking(vm, talk), d.id, walker, wallsOf(d), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, onSite, d.name, onFigure)
+            if (street) app.velthar.ui.street.StreetScreen(sites, roads, figures.talking(vm, talk), d.look, walker, wallsOf(d), Modifier.fillMaxSize(), Skin.of(vm.profile.skin), vm.data.settings.sfx, onSite, d.name, onFigure)
             else PanZoom(DpSize(Build.W.dp, Build.H.dp), vm.visitCam(d.id), Offset(gate.x, gate.y), Modifier.fillMaxSize(), jump, top = 110.dp, bottom = 130.dp, walker = walker) {
                 TownScene(sites, roads, figures, Modifier.fillMaxSize(), d.id, meet, framed = false, scale = 1.3f, walker = walker, greet = true, walls = wallsOf(d),
 
@@ -336,7 +336,7 @@ fun VisitInsideScreen(vm: AppViewModel, id: String, site: String, back: () -> Un
     }
     var sheet by remember { mutableStateOf(false) }
     val room = roomAt(d, site)
-    if (vm.streetView) Box { RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.id, figures,
+    if (vm.streetView) Box { RoomPage(vm, d.nameOf(site) ?: d.name, d.name, back, room, (d.id + site).hashCode(), d.look, figures,
         remember(d.villageId, site, app.velthar.data.Lang.en) { if (d.villageId != null && site == "townhall") mapOf(RoomTown.BOOKS to tr("Einwohnerregister", "Residents' register")) else emptyMap() },
         sheet, { sheet = it }, onThing = { d.villageId?.let { v -> go(Screen.VillageDetail(v)) } }, onFigure = { if (it.id == talk.id) talk.to(it) else { talk.end(); meet = it.id } }, feast = feast != null, talk = talk, go = go, more = rest)
         if (talk.id == null) ErrandBar(vm, d, now, Modifier.padding(horizontal = Gap.page).padding(top = 84.dp)) { if (it != site) back() } }

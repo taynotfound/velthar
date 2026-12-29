@@ -13,7 +13,8 @@ import kotlin.math.sin
 internal class Tone(val walls: List<Color> = listOf(LIME), val roofs: List<Color> = TILE, val beam: Color = OAK, val stone: Color = ASHLAR, val cloth: List<Color> = DYE,
                     /** Half-timbered houses; without beams the walls are plain. */ val timber: Boolean = true, /** Mended with whatever lay about. */ val scrap: Boolean = false, /** Blocks of flats with shops instead of tubes of light. */ val modern: Boolean = false,
                     /** Its timber indoors, if it is not the usual. */ val wood: Color? = null,
-                    /** What stands in the middle of its squares, on a plinth of the given height. */ val mark: (Builder.(Float) -> Unit)? = null) {
+                    /** What stands in the middle of its squares, on a plinth of the given height. */ val mark: (Builder.(Float) -> Unit)? = null,
+                    /** Whose houses these are, if not the usual ones (Ways.kt). */ val way: app.velthar.game.Folkways.Way? = null) {
     /** As many as there are usual ones, so that every number finds its colour. */
     val tiles = List(TILE.size) { roofs[it % roofs.size] }
     companion object {
@@ -26,7 +27,7 @@ internal class Tone(val walls: List<Color> = listOf(LIME), val roofs: List<Color
             "aschezeit" to Tone(of(0xFF9A7B5E, 0xFF8A8478, 0xFFA86E4A, 0xFF7E7466), of(0xFF7A4A33, 0xFF6C6259, 0xFF8C5A38), Color(0xFF4A3A2E), Color(0xFF9C9080), of(0xFF9A4A34, 0xFF5E7480, 0xFFB08A48, 0xFF6E7A56), timber = false, scrap = true, wood = Color(0xFF6A5648)),
             "carmesin" to Tone(of(0xFFE8C9B8, 0xFFB65A5C, 0xFFD9A68E), of(0xFF7A1F33, 0xFF5A2140, 0xFF8E3036), Color(0xFF3A1E26), Color(0xFFCDB4A8), of(0xFFA31F3C, 0xFFD8AE4C, 0xFF5E2348, 0xFFC4574E), wood = Color(0xFF54262C), mark = { mask(it) }),
             "halvern" to Tone(of(0xFFB5684E, 0xFFD6CBB8, 0xFF8F9AA5, 0xFFC98D62), of(0xFF55606C, 0xFF6B6F78), Color(0xFF4A5058), Color(0xFFC9C7C2), of(0xFF3F78A8, 0xFFB6483C, 0xFF3E8A66, 0xFFE0A93C), timber = false, modern = true, wood = Color(0xFF8C8378), mark = { statue(it) }))
-        fun of(world: String) = ALL[world] ?: PLAIN
+        fun of(world: String) = ALL[world] ?: app.velthar.game.Folkways.inWorld(world)?.let { WAYS[it] } ?: PLAIN
     }
 }
 

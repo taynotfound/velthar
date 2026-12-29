@@ -319,7 +319,7 @@ object VillageGenerator {
         var idx = 0
         val usedNames = mutableSetOf<String>()
         // Most families have been here for generations, some have come from afar.
-        val roots = PeopleNames.POOLS.indices.shuffled(r).take(4)
+        val roots = PeopleNames.POOLS.indices.shuffled(r).take(4).let { it.take(2) + app.velthar.game.Folkways.of("v$seed").pools.shuffled(r).take(2) }
         fun name(gender: String): String {
             while (true) {
                 val from = PeopleNames.POOLS[if (r.nextInt(5) == 0) r.nextInt(PeopleNames.POOLS.size) else roots[r.nextInt(roots.size)]]

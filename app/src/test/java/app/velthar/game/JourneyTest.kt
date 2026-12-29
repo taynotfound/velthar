@@ -37,5 +37,6 @@ class JourneyTest {
         assertTrue("AUFBRUCH" in Journey.pace(steg) && "WENDEPUNKT" in Journey.pace(steg)); val near = Journey.pace(steg, Embers.At.NEARING); org.junit.Assert.assertFalse(near, "AUFBRUCH" in near || "WENDEPUNKT" in near || "FÄDEN" in near); assertTrue("ZU ZWEIT" in near); assertTrue("Morgen" in Journey.pace(steg, Embers.At.AFTER))
         for (t in listOf("*Ich lehne mich an ihn und schließe die Augen.*", "*Ich nehme seine Hand und lege sie an meine Wange.*", "Ich mag es, wenn du mir die Schultern wärmst.", "*Ich ziehe die Decke über uns beide.*", "*I lean against him.*")) assertTrue(t, Embers.near(t))
         for (t in listOf("Ich lehne mich an die Wand.", "Ich lege sie auf den Tisch.", "Ich wärme mir die Suppe auf.", "Er lehnt die Leiter an die Mauer.")) org.junit.Assert.assertFalse(t, Embers.near(t)) }
-    @Test fun nobodyStaresStarely() { org.junit.Assert.assertEquals("Er starrt in die Glut, starr vor Kälte.", app.velthar.ai.OutputParser.tidy("Er starrt starr in die Glut, starr vor Kälte.")) }
+    @Test fun nobodyStaresStarely() { org.junit.Assert.assertEquals("*lächelt*", app.velthar.ai.OutputParser.tidy("*lächelt*  ||"))
+        org.junit.Assert.assertEquals("Er starrt in die Glut, starr vor Kälte.", app.velthar.ai.OutputParser.tidy("Er starrt starr in die Glut, starr vor Kälte.")) }
 }

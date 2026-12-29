@@ -107,7 +107,7 @@ object OutputParser {
             .replace(Regex("(?<!\\p{L})(starr(?:t|te|en|ten)) starr(?!\\p{L})"), "$1")          // "starrt starr in die Glut": every model's stutter
             .replace(Regex("(?m)^#{1,4}\\s*"), "")                               // headings
             .lines().map { it.trimEnd() }.filterNot { it.trim() in setOf("*", "**", "_") }.joinToString("\n")
-            .replace(Regex("\n{3,}"), "\n\n").trim()
+            .replace(Regex("\n{3,}"), "\n\n").trim().replace(Regex("\\s*\\|+$"), "")   // a stray "||" from the notes
         t = trimDangling(t)
         // An action that lost its closing star (it sat on a removed tag line) gets it back.
         if (t.count { it == '*' } % 2 == 1) t = if (t.endsWith("*")) t.dropLast(1).trimEnd() else "$t*"

@@ -72,4 +72,11 @@ class SafetyTest {
         val j = app.velthar.game.Journey; val after = app.velthar.game.Embers.At.AFTER; val three = listOf("Ich bleibe still.", "Ich nehme ihre Hand.", "Ich blinzle.")
         val c = j.choices(three, after, "Gute Nacht, Vex."); assertEquals(3, c.size); assertTrue("Morgen" in c.last()); assertEquals(three, j.choices(three, app.velthar.game.Embers.At.THERE, "Hm.")); assertEquals(three, j.choices(three, after, c.last())); assertEquals(emptyList<String>(), j.choices(emptyList(), after, "Gute Nacht"))
         assertTrue("Nacht ist um" in j.pace(app.velthar.data.Story(title = "x"), after, c.last())) }
+    /** Their own stop is kept with the evening; an evening from an adventure knows its title. */
+    @Test fun theirStopIsRemembered() { val e = app.velthar.game.Nights; val now = System.currentTimeMillis(); val day = 86_400_000L; val p = app.velthar.data.Profile(name = "Aren", grownUp = 1, filters = app.velthar.data.Filters(fsk = 18, romance = 3)); val juna = app.velthar.data.Templates.companion("juna")!!.toCharacter().copy(affection = 80)
+        val tonight = listOf(app.velthar.data.Night(now - 60_000)); val turns = listOf(ChatMessage("user", "Unser Safeword ist Mango."), ChatMessage("assistant", "Gut."), ChatMessage("user", "*Ich küsse dich.*"), ChatMessage("assistant", "*hält inne* Mango."))
+        assertTrue(app.velthar.game.Grown.sensual(p)); assertTrue(e.quit(tonight, turns, p).single().quit); assertEquals(tonight, e.quit(tonight, turns.dropLast(1) + ChatMessage("assistant", "Komm."), p)); assertEquals(tonight, e.quit(tonight, turns + ChatMessage("user", "Oh."), p))
+        val then = juna.copy(nights = listOf(app.velthar.data.Night(now - 2 * day, quit = true))); assertTrue("SELBST GESTOPPT" in e.note(then, emptyList(), now))
+        val said = listOf(ChatMessage("user", "Hallo"), ChatMessage("assistant", "Na?"), ChatMessage("user", "Wie war dein Tag?")); assertEquals("", e.echo(then, said, p, now))
+        assertTrue("Der siebte Salon" in e.echo(juna.copy(nights = listOf(app.velthar.data.Night(now - day, "Salon", why = "»Der siebte Salon«"))), said, p, now)) }
 }

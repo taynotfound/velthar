@@ -215,4 +215,11 @@ class GrownTest {
         assertTrue("»Narbe an der Hüfte«" in Embers.note(go(2), p(" Narbe an\nder Hüfte "), c)); assertFalse("Über den Spieler" in Embers.note(go(2), p(), c)); assertEquals("", Embers.note(listOf(u("Schönes Wetter.")), p("Narbe"), c))
         for (no in listOf("ich bin 16", "noch ein Kind", "17 Jahre alt")) { assertNull(no, Embers.aboutMe(no)); assertFalse("Über den Spieler" in Embers.note(go(2), p(no), c)) }
         assertEquals(Embers.ABOUT_MOST, Embers.aboutMe("a".repeat(400))!!.length) }
+    @Test fun everyEveningHasItsOwnMood() {
+        val now = System.currentTimeMillis(); val c = Character(name = "Dagny", affection = 80); fun after(n: Int, h: Int = 24) = c.copy(nights = (1..n).map { Night(now - h * 3_600_000L * it) })
+        val f = Filters(fsk = 18, romance = Filters.SENSUAL)
+        val seen = (0..5).map { Embers.mood(f, after(it)) }; assertEquals("six evenings, six moods", 6, seen.toSet().size); assertEquals("tonight counts only tomorrow", Embers.mood(f, c), Embers.mood(f, after(1, 1))); assertEquals(4, Embers.mood(f.copy(mood = 4), after(3))); assertEquals(0, Embers.mood(f, null)); assertEquals(Embers.MOOD_NAMES.size, 7)
+        for (n in 0..11) { assertTrue(Embers.mood(f.copy(pace = 1), after(n)) != 3); assertTrue(Embers.mood(f, after(n).copy(affection = 45)) != 5) }
+        val turns = listOf(ChatMessage("user", "*Ich küsse dich.*"), ChatMessage("assistant", "*Dagny küsst dich zurück.*"), ChatMessage("user", "*Ich küsse dich.*")); val p = Profile(grownUp = 1, filters = f.copy(mood = 5))
+        assertTrue("Dagny weiß, was es anrichtet" in Embers.note(turns, p, c)); assertFalse("Stimmung dieses Abends" in Embers.note(turns, p.copy(filters = f))); assertFalse("Stimmung dieses Abends" in Embers.note(turns + ChatMessage("assistant", "*Ein Kuss.*") + ChatMessage("user", "Danach liegen wir da."), p, c)) }
 }

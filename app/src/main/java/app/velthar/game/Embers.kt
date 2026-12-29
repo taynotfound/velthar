@@ -193,6 +193,17 @@ object Embers {
     private fun arc(n: Int, pace: Int) = when { n < 3 -> ""; n < 6 -> "Ihr seid schon eine Weile dabei: Lass jetzt eine Sache kippen (Rhythmus, Haltung, wer führt, wo im Raum), aber nur eine, und zeig, was das auslöst. "
         pace == 1 -> "Ihr lasst euch Zeit, und trotzdem tritt nichts auf der Stelle: Jede Antwort zeigt etwas, das eben noch nicht da war. "
         else -> "Tritt nicht auf der Stelle: Drängt der Spieler zum Höhepunkt, zögere ihn nicht künstlich hinaus; ist es genug, darf es still werden. " }
+    val MOOD_NAMES get() = listOf(tr("Jedes Mal anders", "Different each time"), tr("Zärtlich", "Tender"), tr("Verspielt", "Playful"), tr("Stürmisch", "Stormy"), tr("Still und knisternd", "Quiet and charged"), tr("Verrucht", "Wicked"), tr("Sehnsüchtig", "Longing"))
+    private val MOODS = listOf("zärtlich. Viel Zeit, viel Wärme, kleine Sätze; was sonst nebenbei geschieht, wird hier wichtig genommen",
+        "verspielt. Ein Spiel mit Einsatz, eine Wette, ein Lachen im falschen Moment; Ernst gibt es nur für einen Herzschlag, und der sitzt",
+        "stürmisch. Zu lange gewartet: Worte brechen ab, etwas fällt um, keiner räumt es weg; dazwischen ein einziger stiller Blick, der fragt und die Antwort bekommt",
+        "still und knisternd. Kaum ein Wort, dafür zählt jedes; Abstand, Blicke, Geräusche, eine Bewegung, die sehr lange dauert",
+        "verrucht. Ein Geheimnis, eine Frechheit, etwas, das sich eigentlich nicht gehört und das beide genau deshalb wollen; {N} weiß, was es anrichtet",
+        "sehnsüchtig. Etwas hat euch lange getrennt oder wird es bald; festhalten, sich alles merken wollen, und ein Satz, der fast zu viel verrät")
+    /** The mood of tonight, 1 to 6: the one that was chosen, else a different one than last time that suits the two. It holds all evening. */
+    fun mood(f: Filters, who: Character?, now: Long = System.currentTimeMillis()): Int { if (f.mood in 1..MOODS.size) return f.mood; if (who == null) return 0
+        val may = (1..MOODS.size).filterNot { it == 3 && f.pace == 1 || it == 5 && who.affection < 60 }; return may[Math.floorMod(who.nights.count { now - it.at >= 10 * 3_600_000L } + who.id.hashCode(), may.size)] }
+    private fun tone(f: Filters, who: Character?, name: String) = mood(f, who).let { m -> if (m == 0) "" else "Stimmung dieses Abends: ${MOODS[m - 1].replace("{N}", name)}. Sie färbt alles, wird aber nie ausgesprochen; bringt der Spieler eine andere mit, geht seine vor. " }
     private const val THREAD = "Behalte im Kopf, was die letzten Antworten festgelegt haben: wo ihr seid, wer sitzt, steht oder liegt, welche Hand wo ist, was schon ausgezogen ist. Nichts geschieht zweimal, nichts springt; wechselt die Haltung, sag in einem halben Satz, wie. "
 
     enum class At { NONE, NEARING, THERE, AFTER }
@@ -215,7 +226,7 @@ object Embers {
             At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. " + (if (p.filters.pace == 2) "Der Spieler mag es ohne Umwege: Ist das Wollen auf beiden Seiten klar, darf es schnell gehen. " else "Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. ") + "Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
             At.THERE -> "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)] + THREAD + arc(deep(if (who == null) turns else sitting(turns)), p.filters.pace)
             else -> "Es ist danach. Nicht wegschneiden: Wärme, wer zuerst etwas sagt, was für ein Unsinn dabei herauskommt, ein Glas Wasser, eine Decke. Kümmert euch umeinander. Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. Geht einer von euch, darf $name wie nebenbei den nächsten Abend vorschlagen („Morgen Abend. Komm zu mir.“). "
-        } + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 5 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
+        } + (if (at == At.AFTER) "" else tone(p.filters, who, name)) + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 5 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
             (if (p.filters.likes["selbst führen"] == true && p.filters.likes["geführt werden"] != true || p.filters.likes["geführt werden"] == false) "Hier führt der Spieler, auch wenn FÜHRUNG etwas anderes sagt: $name geht mit, fordert heraus, macht es ihm nicht leicht, übernimmt aber nicht. " else "") +
             body(p.filters) + wishes(p.filters) + (who?.let { taste(p.filters, it) } ?: "") + pleased(turns, who, open) + (if (who == null || at == At.AFTER) "" else Nights.note(who, turns)) +
             "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " +

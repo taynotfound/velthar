@@ -5,6 +5,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettledTest {
+    @Test fun sharedTalesRememberToo() { val pages = listOf("Der alte Müller Harn ist tot. Regen setzt ein.", "Die Mühle ist abgebrannt! „Der Vogt ist tot“, lügt jemand.", "Beinahe wäre die Brücke eingestürzt. Ist Mera tot?")
+        assertEquals(listOf("Der alte Müller Harn ist tot.", "Die Mühle ist abgebrannt!"), Settled.together(pages)); assertTrue("Harn" in Settled.togetherNote(pages)); assertEquals("", Settled.togetherNote(listOf("Ihr geht weiter."))) }
     private fun u(t: String) = ChatMessage("user", t); private fun a(t: String) = ChatMessage("assistant", t)
     private val mill = Story(id = "mill", title = "Die Mühle", messages = listOf(u("Ich schlage zu."), a("Harn fällt.")), state = GameState(npcs = mapOf("Harn" to "tot · der Müller, erschlagen", "Lene" to "Witwe, ihr Mann ist tot · will weg · hustet", "Osk" to "wurde gestern getötet"),
         relations = mapOf("Harn" to "Feind", "Lene" to "dankbar"), settled = listOf("Die Mühle am Bach ist abgebrannt")), ending = Ending("Asche", "Es ist vorbei.", next = "Rauch steigt auf."))

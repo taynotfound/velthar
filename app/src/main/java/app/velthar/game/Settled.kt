@@ -35,6 +35,12 @@ object Settled {
         return Paths.lived(p.stories).filter { it.id != s.id && it.worldId == s.worldId && Returns.tale(it) && Paths.root(it) != Paths.root(s) && (it.templateId == null || it.templateId != s.templateId) && it.messages.isNotEmpty() }
             .sortedByDescending { it.lastPlayed }.take(TALES).reversed().flatMap { t -> of(t).takeLast(EACH).filter { f -> mine.none { words(it).containsAll(words(f)) } }.map { "$it (»${t.title}«)" } } }
 
+    /** In a shared adventure nobody keeps a list: every phone reads the same one out of the pages. The first word for who or what it was has to be a name or a thing, not "he". */
+    fun together(pages: List<String>): List<String> = merged(emptyList(), pages.flatMap { it.replace(Regex("\\s+"), " ").split(Regex("(?<=[.!?…])\\s+")) }.filter { t -> t.length in 12..220 && !t.trimEnd().endsWith("?") && !SAID.containsMatchIn(t) && FINAL.containsMatchIn(t) && !PERHAPS.containsMatchIn(t) }).takeLast(12)
+    private val SAID = Regex("[„“”\"»«]")
+    private val PERHAPS = Regex("(?<!\\p{L})(fast|beinahe|wäre|würde|könnte|vielleicht|droht|drohen|nicht|noch nie|kein\\w*|wenn|falls|als ob|almost|nearly|would|could|might|perhaps|not|never|if|unless|as if)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    fun togetherNote(pages: List<String>) = together(pages).let { if (it.isEmpty()) "" else "\nSETTLED (it happened in this story and stays so; if two contradict each other, the later one counts): " + it.joinToString(" | ") + "\nThe dead do not turn up alive, what was destroyed stays a ruin, what was solved is no trouble any more." }
+
     /** Somebody at your side who came back is not dead, whatever was written once. */
     private fun outdated(f: String, comps: List<Character>) = comps.any { !it.dead && f.startsWith(it.name.callName(), true) && Regex("ist tot|gestorben|is dead|died", RegexOption.IGNORE_CASE).containsMatchIn(f) }
 

@@ -1978,7 +1978,7 @@ ${Prompts.contentRules(profile.filters)}
                 val teaches = profile.lesson?.takeIf { it.charId == charId } != null || Prompts.learningHint(history, c.playerFacts).isNotEmpty()
                 fun said(t: String) = if (teaches) app.velthar.game.Course.unstar(t, taught?.code, taught?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, chat.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() }, profile.filters.safeword)
-                    .map { if (it.role == "assistant") it.copy(text = said(it.text)) else app.velthar.ai.Overheard.frame(it, profile.talks, names) } + listOfNotNull(nudge)
+                    .map { if (it.role == "assistant") it.copy(text = said(it.text)) else app.velthar.ai.Overheard.frame(it, profile.talks, names) }.plus(listOfNotNull(nudge)).let { app.velthar.game.Embers.staged(it, dyn, steering[charId], c.name.callName()) }
                 var parsed = OutputParser.parse(pipeline().run(sys, dyn, window, maxTokens + (if (profile.filters.length == 2 && "LIEBESSZENE" in dyn.orEmpty()) 500 else 0)))
                 // Stepped out of the role ("Als KI …"): one quiet retry before the player sees it.
                 if (outOfCharacter(parsed.text)) attempt {
@@ -2574,7 +2574,7 @@ ${Prompts.contentRules(profile.filters)}
                 val sys = Prompts.narratorSystem(s, world, Grown.cast(profile, comps, heard), comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank())
                 fun said(t: String) = if (s.learn.isNotBlank()) app.velthar.game.Course.unstar(t, spoken?.code, spoken?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
-                    .map { if (it.role == "assistant") it.copy(text = said(it.text)).told() else it }
+                    .map { if (it.role == "assistant") it.copy(text = said(it.text)).told() else it }.let { app.velthar.game.Embers.staged(it, dyn, steering[storyId], "die Figur") }
                 var parsed = OutputParser.parse(pipeline(story = true).run(sys, dyn, window, maxTokens + 300), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {

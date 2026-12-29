@@ -242,5 +242,8 @@ class GrownTest {
     @Test fun whereAndWithWhat() { val f = Filters(fsk = 18, romance = Filters.SENSUAL); val all = Embers.cues(f, null); assertEquals(Embers.CUES.size + 10, all.size); assertEquals(all.size, all.map { it.key }.toSet().size); assertEquals(all.map { it.key }.toSet(), Embers.sorted(all).flatMap { it.second }.map { it.key }.toSet())
         assertEquals("tub", Embers.toggled("window", "tub")); assertEquals("tub+oil", Embers.toggled("tub", "oil")); assertEquals("one place, one thing", "ice", Embers.toggled("silk", "ice")); assertEquals("mirror", Embers.toggled("dark", "mirror"))
         for (no in listOf("Fesselspiele", "verbundene Augen")) assertTrue(Embers.cues(f.copy(likes = mapOf(no to false)), null).none { it.key == "silk" })
-        for (q in all) { val t = Embers.steered("x", q.key, "Dagny"); assertTrue(q.key, "REGIE" in t && "{N}" !in t); assertEquals(q.key, q in Embers.PLACES + Embers.THINGS, "Es geschieht: »" in t); assertFalse(Grown.youngWords(q.told)) } }
+        for (q in all) { val t = Embers.steered("x", q.key, "Dagny"); assertTrue(q.key, "REGIE" in t && "{N}" !in t); assertEquals(q.key, q !in Embers.PLACES, "vom Erzähler: »" in t); assertEquals(q.key, q in Embers.PLACES, "ORTSWECHSEL" in t); assertFalse(Grown.youngWords(q.told)) } }
+    @Test fun newPlaceIsTold() { val sent = listOf(ChatMessage("assistant", "a"), ChatMessage("user", "b")); val note = Embers.steered("x", "tub+oil", "Dagny")
+        val told = Embers.staged(sent, note, "tub+oil", "Dagny"); assertEquals(2, told.size); assertTrue(told.last().text.startsWith("b\n\n*") && "Wasser" in told.last().text)
+        assertEquals("nothing directed", sent, Embers.staged(sent, note, "oil", "Dagny")); assertEquals("no love scene, no change", sent, Embers.staged(sent, "", "tub", "Dagny")); assertEquals(sent.take(1), Embers.staged(sent.take(1), note, "tub", "Dagny")) }
 }

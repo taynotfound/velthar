@@ -915,7 +915,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** What they said about a place, by place; one short line each, asked once a day. */
     /** What the player asked of the next answer in a love scene, per chat; used once. */
-    internal fun hourNow() = java.time.LocalTime.now().hour
+    internal var hourSet: Int? = null   // for the screenshots
+    internal fun hourNow() = hourSet ?: java.time.LocalTime.now().hour
     private val trystWas = mutableMapOf<String, Plan?>()   // before the last answer: told again, they still know what evening it is
     /** What they said last, if it was today: "tonight" from yesterday is over. */
     private fun offerOf(before: List<ChatMessage>) = before.lastOrNull { it.role == "assistant" }?.takeIf { java.time.Instant.ofEpochMilli(it.time).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() == today() }?.text.orEmpty()
@@ -1976,7 +1977,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
-                parsed = parsed.copy(text = said(parsed.text))
+                parsed = parsed.copy(text = said(Grown.eyeLevel(profile, parsed.text)), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
                 noteProvider(); if (nudge == null) trystWas[charId] = character(charId)?.tryst; if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
                 recordLived(c, pause, parsed.lived, pauseAt)
                 notifyReply(c.name, parsed.text, chatId = charId)
@@ -2244,7 +2245,7 @@ ${Prompts.contentRules(profile.filters)}
                 val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name, playerName)
                 noteProvider()
                 val now = System.currentTimeMillis()
-                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", l.text, speaker = l.speaker, time = now + i) }
+                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", Grown.eyeLevel(profile, l.text), speaker = l.speaker, time = now + i) }
                 val cur = group(groupId) ?: return@aiLaunch
                 // The fire was cleared while they were still thinking: nobody answers a question that is gone.
                 if (cur.messages.lastOrNull()?.time != (if (listening) g.messages else history).lastOrNull()?.time) return@aiLaunch
@@ -2431,7 +2432,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name, paper = parsed.paper), ideas = parsed.ideas))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, parsed.text), thinks(c, parsed.thoughts), c.name, paper = parsed.paper), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
                     updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = parsed.later ?: it.nextNudge, tryst = app.velthar.game.Tryst.after(it.tryst, today(), hourNow()), plans = app.velthar.game.Plans.told(it.plans, today(), parsed.text)) else it }) }
                 }
@@ -2565,7 +2566,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens + 300), stateNow)
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
-                parsed = parsed.copy(text = said(parsed.text), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
+                parsed = parsed.copy(text = said(Grown.eyeLevel(profile, parsed.text)), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
                 noteProvider(); steering.remove(storyId)
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words, action)

@@ -23,6 +23,13 @@ object Grown {
         "\\bnoch ein kind\\b|\\bstill a child\\b|\\b(?:ist|is) (?:ein|a) (?:kind|child)\\b|kindliche[rsnm]? (?:körper|figur)|\\bchildlike body|" +
         "(?<![\\d.,])(?:[1-9]|1[0-7])(?: jahre alt|[- ]?jährige?[rnsm]?\\b| years? old|[- ]year[- ]old|\\s?yo\\b)", RegexOption.IGNORE_CASE)
     fun youngWords(t: String) = YOUNG.containsMatchIn(t)
+    private const val YOU = "(?:Kindchen|Kind|Kleines|Kleine|Kleiner|Mädchen|Mädel|Junge|child|kid|kiddo|little one|girl|boy)"
+    private val GOOD = Regex("\\b(?:ein |a )?(gut|brav|artig|good)(?:es|er|e)? (?:Kindchen|Kind|Mädchen|Mädel|Junge|child|girl|boy|kid)\\b", RegexOption.IGNORE_CASE)
+    private val CALLED = Regex(", (?:(?:mein|meine|liebes|dummes|süßes|my|dear|sweet) )*$YOU(?=\\s*[.!?,…»“”\"*])", RegexOption.IGNORE_CASE)
+    private val FIRST = Regex("(^|[»„“\".!?*]\\s*)(?:(?:Mein|Liebes|My|Dear) )?$YOU, (\\p{L})")
+    /** Where people may flirt they meet as grown-ups: nobody is called a child, however motherly somebody talks otherwise. */
+    fun eyeLevel(p: Profile, t: String): String = if (!up(p) || p.filters.romance < 2) t else t.replace(GOOD) { m -> val w = m.groupValues[1].lowercase().let { if (it == "gut") "brav" else it }; if (m.value.first().isUpperCase()) w.replaceFirstChar { it.uppercase() } else w }
+        .replace(CALLED, "").replace(FIRST) { m -> m.groupValues[1] + m.groupValues[2].uppercase() }
     /** Reads as if they were not grown up. Better once too often: all it costs is the romance. */
     fun young(c: Character) = (listOf(c.name, c.tagline, c.look) + c.categories.values).any { YOUNG.containsMatchIn(it) }
     /** For a prompt with these people in it: as soon as one of them is not grown up, nobody flirts. */

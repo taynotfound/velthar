@@ -284,6 +284,13 @@ class RpAiTest {
             val r = OutputParser.parse(ask(sys, h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + app.velthar.game.Embers.withTaste(app.velthar.game.Embers.note(h, app.velthar.game.Grown.cast(p, listOf(c))), p.filters, c)))); h += ChatMessage("assistant", r.text); out.appendLine("### $say\n\n${r.text}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rivals.md").writeText(out.toString()) }
 
+    /** The two newest ones, at the harmless level: do they begin where they say they do? */
+    @Test fun openings() = go { val out = StringBuilder()
+        for ((id, who, say) in listOf(Triple("kleingedrucktes", "vex", "Klausel eins. Lies vor."), Triple("niemandkrank", "sorrel", "Zwei gesunde Hände, das stimmt. Wo fangen wir an?"))) { val tale = Templates.STORIES.first { it.id == id }; val c = Templates.companion(who)!!.toCharacter().copy(affection = 60); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(c)); val h = mutableListOf<ChatMessage>()
+            val s = app.velthar.data.Story(title = tale.title, hook = tale.hook, companionIds = listOf(c.id)); val sys = Prompts.narratorSystem(s, Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null)
+            for (t in listOf("(Starte die erste Szene.)", say)) { h += ChatMessage("user", t); val r = OutputParser.parse(ask(sys, h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + app.velthar.game.Embers.withTaste(app.velthar.game.Embers.note(h, app.velthar.game.Grown.cast(p, listOf(c))), p.filters, c)))); h += ChatMessage("assistant", r.text); out.appendLine("### $t\n\n${r.text}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-openings.md").writeText(out.toString()) }
+
     /** Deep bond, romance 2: a consensual scene fades to black with an aftermath; nothing explicit. */
     @Test fun intimateFadeToBlack() = go {
         val c = Chat("ysolde", 85, adult, "intimate-fade")

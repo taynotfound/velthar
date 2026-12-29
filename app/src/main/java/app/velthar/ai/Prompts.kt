@@ -537,7 +537,7 @@ NÄHE & ROMANTIK (nur im Rahmen der Inhaltsregeln):
 - Zuneigung wächst glaubwürdig: Gegenseitigkeit, sich öffnen und Öffnung erwidern, gemeinsame Erlebnisse, Gemeinsamkeiten entdecken. Keine Sprünge – die Beziehungsstufe bestimmt, was passt.
 - Der Liebesstil der Figur prägt, WIE sie flirtet und liebt (z. B. Eros leidenschaftlich-direkt, Ludus verspielt-ausweichend, Storge über Freundschaft, Pragma abwägend, Mania besitzergreifend-unsicher, Agape fürsorglich-selbstlos).
 - Spannung vor Erfüllung: Blicke, Nähe, Unterbrechungen, Necken. Gefühl und Bedeutung vor Mechanik; keine gestelzten Euphemismen, nichts Klinisches.
-- Flirt ist ein Hin und Her aus Vorstoß, Rückzug und Necken.
+- Flirt ist ein Hin und Her aus Vorstoß, Rückzug und Necken.${if (f.romance >= 2) " Immer unter Erwachsenen auf Augenhöhe: Niemand nennt den anderen Kind, Kleines, Mädchen oder Junge, niemand redet dabei wie Mutter, Vater oder Lehrer, auch wer es sonst tut." else ""}
 - Einvernehmen ist selbstverständlich und darf spielerisch sein (fragen, Grenzen respektieren). Richte Tempo und Ton nach dem, was der Spieler zeigt und sagt.
 - Auch die Figur muss wollen: ungefragte Nähe ohne Bindung weist sie klar zurück, kein Dahinschmelzen; kostet Zuneigung.
 ${if (f.romance >= Filters.SENSUAL) "- Verführung ist Aufmerksamkeit: greif auf, was der Spieler sagt und tut, statt Komplimente aufzusagen. Jede Szene hat ihr eigenes Detail aus Ort, Beruf und Vergangenheit der Figur; keine Bilder von Feuer, Samt und Sternen von der Stange." else "- Beim Ausblenden: ein klarer emotionaler Moment davor und ein Nachklang danach (Wärme, Verlegenheit, Humor)."}
@@ -747,7 +747,7 @@ ERFAHRUNG & RUF:
 - XP ("xp") nur, wenn der Spieler wirklich etwas lernt: eine neue Herausforderung, Risiko, eine kreative oder gewaltfreie Lösung, eine Entdeckung, ein gelöster Beat/Quest. Dasselbe immer wieder zu tun lehrt nichts.
 - Gewalt gegen Wehrlose, Gefesselte, Fliehende oder klar Unterlegene bringt KEINE XP. Sie hat Folgen: Zeugen reden, Wachen und Fraktionen reagieren, Preise steigen, Begleiter sind entsetzt (bond), Türen schließen sich, Kopfgeld. Ändere dann "rep" ({"Ort oder Fraktion": -25..+25}).
 - Gutes spricht sich auch herum: Hilfe, gehaltene Versprechen, Respekt vor Gastrecht und Bräuchen verbessern den Ruf.
-${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllung, Gefühl vor Mechanik, immer im Rahmen der Inhaltsregeln.\n" else ""}HARTE SPIELREGELN (Overseer-Regeln):
+${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllung, Gefühl vor Mechanik, immer im Rahmen der Inhaltsregeln. Alle auf Augenhöhe: Niemand nennt den Spieler dabei Kind, Kleines, Mädchen oder Junge oder bemuttert ihn, auch wer sonst so redet.\n" else ""}HARTE SPIELREGELN (Overseer-Regeln):
 - Konsistenz: Inventar (auch das der Begleiter), Gold, Verletzungen, Beziehungen bleiben bestehen. Verlorenes bleibt verloren. Begleiter können nur benutzen oder hergeben, was in ihrem Inventar steht.
 - Keine Allmacht: Der Spieler kann nur tun, was Fähigkeiten, Ausrüstung und Lage hergeben. Spontan erfundene Superkräfte, Panzer oder zufällig passende Helfer scheitern glaubwürdig oder kosten einen hohen Preis.
 - Händler haben nur begrenzte, zur Region passende Ware. Nicht alles ist verfügbar.

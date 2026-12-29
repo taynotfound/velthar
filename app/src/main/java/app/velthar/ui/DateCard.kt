@@ -95,12 +95,23 @@ private fun JarGlass(c: Character, own: List<String>, f: Filters, onOwn: ((List<
 
 /** In a love scene: what the next answer should do. It costs nothing, and it is gone after that answer. */
 @Composable
-internal fun CueBar(vm: app.velthar.AppViewModel, chosen: String?, onChoose: (String?) -> Unit) { var all by remember { mutableStateOf(false) }
+internal fun CueBar(vm: app.velthar.AppViewModel, chosen: String?, onChoose: (String?) -> Unit) { var all by remember { mutableStateOf(false) }; var writing by remember { mutableStateOf(false) }; val e = app.velthar.game.Embers; val on = e.chosen(chosen); val own = e.ownCue(chosen)
+    if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { OwnCue(own) { t -> val (ok, k) = e.directed(chosen, t); if (ok) { onChoose(k); writing = false }; ok } }
     if (all) ModalBottomSheet({ all = false }, sheetState = rememberModalBottomSheetState(true)) { SceneWishes(vm) }
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { FilledTonalIconButton({ all = true }) { Icon(androidx.compose.material.icons.Icons.Default.Tune, tr("Wie es weitergeht: Tempo, Länge, Grenzen", "How it goes on: pace, length, limits")) }; app.velthar.game.Embers.CUES.forEach { q -> FilterChip(chosen == q.key, { onChoose(if (chosen == q.key) null else q.key) }, label = { Text(q.name) }, shape = MaterialTheme.shapes.medium, colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, labelColor = MaterialTheme.colorScheme.onSurface)) } }
-        if (chosen != null) Text(tr("Gilt für die nächste Antwort. Schreib einfach weiter.", "Counts for the next answer. Just go on writing."), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { FilledTonalIconButton({ all = true }) { Icon(androidx.compose.material.icons.Icons.Default.Tune, tr("Wie es weitergeht: Tempo, Länge, Grenzen", "How it goes on: pace, length, limits")) }; FilterChip(own.isNotEmpty(), { writing = true }, label = { Text(if (own.isEmpty()) tr("✍️ Eigene Regie", "✍️ Your own") else "✍️ " + (if (own.length > 24) own.take(23).trimEnd() + "…" else own)) }, shape = MaterialTheme.shapes.medium, colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, labelColor = MaterialTheme.colorScheme.onSurface))
+            e.CUES.forEach { q -> FilterChip(q.key in on, { onChoose(e.toggled(chosen, q.key)) }, label = { Text(q.name) }, shape = MaterialTheme.shapes.medium, colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, labelColor = MaterialTheme.colorScheme.onSurface)) } }
+        if (chosen != null) Text(if (on.size == 1 && "after" !in on) tr("Gilt für die nächste Antwort. Eins geht noch dazu.", "Counts for the next answer. You can add one more.") else tr("Gilt für die nächste Antwort. Schreib einfach weiter.", "Counts for the next answer. Just go on writing."), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
+
+/** What should happen next, in the player's own words: for whoever tells it, not for the companion. */
+@Composable
+internal fun OwnCue(was: String, take: (String) -> Boolean) = Column(Modifier.fillMaxWidth().padding(horizontal = Gap.l).padding(bottom = Gap.l).imePadding().navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Gap.m)) { var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(was) }; var no by remember { mutableStateOf(false) }
+    Text(tr("Was soll als Nächstes passieren?", "What should happen next?"), style = MaterialTheme.typography.titleLarge)
+    OutlinedTextField(text, { text = it.take(app.velthar.game.Embers.OWN_MOST); no = false }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 5, shape = MaterialTheme.shapes.large, isError = no,
+        placeholder = { Text(tr("Das Licht geht aus, und keiner macht es wieder an", "The light goes out, and nobody turns it on again")) },
+        supportingText = { Text(if (no) tr("Das geht nicht: Hier sind alle erwachsen.", "That won't do: everybody here is an adult.") else tr("Nur für die nächste Antwort. Die Figur erfährt nichts davon, und ihr Nein gilt weiter.", "Only for the next answer. They never learn of it, and their no still counts.")) })
+    Button({ if (!take(text)) no = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes(), enabled = text.isNotBlank() || was.isNotEmpty()) { FitText(if (text.isBlank()) tr("Weglassen", "Leave it out") else tr("So machen", "Do it"), LocalTextStyle.current) } }
 
 /** Under a play: the way out of it, and afterwards what of it should be remembered. Nothing is kept without a tap. */
 @Composable

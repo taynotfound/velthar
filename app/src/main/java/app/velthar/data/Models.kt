@@ -99,6 +99,8 @@ data class Character(
     val plans: List<Plan> = emptyList(),               // what the player has ahead, with its day (game/Plans.kt)
     val nextNudge: String = "",
     val voice: String? = null,                         // natural voice id (NaturalVoice.VOICES; null = automatic)
+    val speech: String = "",                           // dialect or accent, by key or "own:…" (game/Dialects.kt)
+    val speechHow: Int = 1,                            // 0 a touch, 1 clear, 2 strong
     val portraitSource: String? = null,                // preset | generated | upload (own photos are never shared)
     val fromCommunity: String? = null,                 // community id it was downloaded from (doesn't count as own creation)
     val sharedAs: String? = null,                      // community id after sharing

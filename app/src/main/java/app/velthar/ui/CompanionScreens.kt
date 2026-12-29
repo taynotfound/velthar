@@ -105,6 +105,7 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             }
             ExpandableSection(tr("Stimme", "Voice"), tr("Wie sie klingt, Dialogproben, Interview", "How they sound, sample dialogue, interview")) {
                 if (!player) CharacterVoicePicker(vm, c) { v -> c = c.copy(voice = v) }
+                if (!player && c.kindOf != Kind.PET) DialectPicker(c.speech, c.speechHow) { s, how -> c = c.copy(speech = s, speechHow = how) }
                 voice.forEach { field(it, 4) }
             }
             ExpandableSection(tr("Persönlichkeit", "Personality"), tr("${TRAITS.size} Regler", "${TRAITS.size} sliders")) {

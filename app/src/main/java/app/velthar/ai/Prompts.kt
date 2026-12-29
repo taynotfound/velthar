@@ -137,6 +137,7 @@ Familien, Kirchen und Handelshäuser des Festlands schicken Spione, Briefe und G
                 else -> "- $k: $v"
             })
         }
+        app.velthar.game.Dialects.sheet(c).takeIf { it.isNotEmpty() }?.let { appendLine("- $it") }
         val traits = TRAITS.mapNotNull { t -> c.traits[t.key]?.let { "${t.de} $it (${t.min}..${t.max})" } }
         if (traits.isNotEmpty()) appendLine("- Wesenszüge: " + traits.joinToString("; "))
         temperament(c.traits).forEach { appendLine("- $it") }
@@ -335,7 +336,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
             // A scene the player simply starts somewhere ("we're on the ship") never "went" anywhere: the map kept the day plan.
             else "Spielt ihr an einem bestimmten Ort (auch wenn der Spieler die Szene dort einfach beginnt), hänge einmal <where>Ort, kurz</where> an. ") +
             "Geht ihr gemeinsam woanders hin, hänge <where>Ort, kurz</where> an; trennt ihr euch, <where>getrennt</where>. " +
-            "Den Spieler sprichst du immer mit »du« an, nie »er/ihm«. " +
+            "Den Spieler sprichst du immer mit »du« an, nie »er/ihm«. " + app.velthar.game.Dialects.reminder(c) +
             "Kleine alltägliche Sünden machen ${c.name} menschlich – ab und zu beiläufig zeigen (naschen, flunkern, lästern, trödeln, ein Blick zu viel), passend zur Figur." +
             leadReminder(c)
 
@@ -597,6 +598,7 @@ ${if (playing) "" else """INVENTAR DES SPIELERS: ${itemsWithNotes(profile.bag, p
             c.petOf?.let { appendLine("  ${petLine(it)}") }
             if (c.kindOf != Kind.PET && app.velthar.game.Grown.young(c)) appendLine("  $NOT_GROWN")
             keys.forEach { k -> cats[k]?.takeIf { it.isNotBlank() }?.let { appendLine("  $k: $it") } }
+            app.velthar.game.Dialects.sheet(c).takeIf { it.isNotEmpty() }?.let { appendLine("  $it") }
             cats["Beispieldialoge"]?.lineSequence()?.take(2)?.joinToString(" / ")?.takeIf { it.isNotBlank() }?.let { appendLine("  Stimmprobe (nicht wiederholen): $it") }
             temperament(c.traits).forEach { appendLine("  $it") }
             appendLine("  Bindung zum Spieler: ${relationshipStage(c.affection, profile.filters.romance)}")

@@ -160,14 +160,29 @@ object Embers {
         Cue("talk", "Mehr reden", "More talk", "Diesmal trägt die Stimme: mindestens die Hälfte ist wörtliche Rede, leise, frech oder ehrlich, und dazwischen nur, was sie auslöst."),
         Cue("feel", "Mehr Gefühl", "More feeling", "Weniger Handlung, mehr davon, was es {N} bedeutet und warum gerade jetzt; ein Geständnis darf dabei herausrutschen."),
         Cue("lead", "Führ du", "You lead", "{N} übernimmt jetzt: entscheidet, was als Nächstes geschieht, sagt es an und achtet dabei auf jedes Zeichen."),
+        Cue("whisper", "Flüstern", "Whisper", "Ab jetzt nur leise: Was gesagt wird, wird geflüstert, dicht am Ohr, in kurzen Sätzen; zwischen den Worten hört man Atem, Stoff, das Haus. {N} sagt dabei etwas, das laut nie über die Lippen käme."),
+        Cue("inside", "In den Kopf", "Inside", "Diesmal liegt der Blick in {N}: was durch den Kopf geht, während die Hände etwas anderes tun, was {N} gern sagen würde und verschluckt. Nach außen geschieht wenig, innen viel; das Unausgesprochene bleibt für den Spieler lesbar."),
         Cue("else", "Anders", "Different", "Etwas Unerwartetes, das zu euch passt: anderer Ort im Raum, andere Rollen, ein Einfall, über den man erst lachen muss. Nichts davon war in den letzten Antworten schon da."),
         Cue("after", "Ausklingen", "Wind down", "Lass die Szene jetzt ausklingen, ohne Abbruch und ohne Zeitsprung: Es wird langsamer und still, {N} bleibt nah, sagt etwas Unwichtiges, das trotzdem etwas bedeutet, und kümmert sich."))
     /** In an adventure: something to direct, that is before and during, not after. */
     fun underway(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** Are the two of them in the middle of one, or about to be? [p] already through [Grown.cast]. */
     fun scene(turns: List<ChatMessage>, p: Profile, who: Character) = Grown.sensual(p) && who.affection >= 40 && at(sitting(turns), p.filters.safeword).let { it == At.NEARING || it == At.THERE }
+    private const val OWN = "own:"; const val OWN_MOST = 140
+    /** What was chosen for the next answer: the chips, and the player's own words. Kept as one string. */
+    fun chosen(k: String?): List<String> = k.orEmpty().substringBefore(OWN).split('+').filter { it.isNotEmpty() }
+    fun ownCue(k: String?): String = k.orEmpty().substringAfter(OWN, "")
+    private fun joined(keys: List<String>, own: String) = (keys.joinToString("+") + if (own.isEmpty()) "" else OWN + own).ifEmpty { null }
+    private val APART = listOf(setOf("slow", "closer"), setOf("inside", "talk"))
+    /** One chip on or off. Two go together; what pulls in the other direction makes room, and winding down stands alone. */
+    fun toggled(k: String?, key: String): String? { val now = chosen(k); val own = ownCue(k); if (key in now) return joined(now - key, own); if (key == "after") return joined(listOf(key), own)
+        return joined((now.filterNot { o -> o == "after" || APART.any { o in it && key in it } }.takeLast(1)) + key, own) }
+    /** The player's own words for the director; null if they can't be taken. Empty takes them back. */
+    fun directed(k: String?, text: String): Pair<Boolean, String?> { val t = text.trim().replace(Regex("\\s+"), " ").take(OWN_MOST); return if (Grown.youngWords(t) || Grown.claimed(listOf(ChatMessage("user", t)))) false to k else true to joined(chosen(k), t) }
     /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
-    fun steered(note: String, key: String?, name: String): String = CUES.firstOrNull { it.key == key }?.takeIf { note.isNotEmpty() }?.let { note + " REGIE FÜR DIESE ANTWORT (geht vor Führung, Tempo, Länge, Schrittzahl und Blickpunkt, nie vor einem Nein, einem Tabu oder den Inhaltsregeln; nicht erwähnen): ${it.told.replace("{N}", name)}" } ?: note
+    fun steered(note: String, key: String?, name: String): String { if (note.isEmpty()) return note; val told = chosen(key).mapNotNull { k -> CUES.firstOrNull { it.key == k }?.told?.replace("{N}", name) }; val own = ownCue(key).takeUnless { Grown.youngWords(it) }.orEmpty()
+        return if (told.isEmpty() && own.isEmpty()) note else note + " REGIE FÜR DIESE ANTWORT (geht vor Führung, Tempo, Länge, Schrittzahl und Blickpunkt, nie vor einem Nein, einem Tabu oder den Inhaltsregeln; nicht erwähnen): " + told.joinToString(" Und zugleich: ") +
+            (if (own.isEmpty()) "" else (if (told.isEmpty()) "" else " ") + "Der Spieler wünscht sich vom Erzähler: »${own.replace("»", "").replace("«", "")}«. Genau das MUSS in dieser Antwort sichtbar geschehen, gleich im ersten oder zweiten Satz, und die Szene geht danach damit weiter. Es ist ein Wunsch, keine Tat und keine Rede von ihm: $name weiß nichts davon, es ergibt sich wie von selbst. Will $name etwas davon nicht, geschieht stattdessen etwas, das dem nahekommt.") }
 
     enum class At { NONE, NEARING, THERE, AFTER }
     /** A chat goes by the clock: after some hours apart it is another day, not the middle of last night. (A book is opened where it was closed.) */

@@ -13,4 +13,11 @@ class RhythmTest {
         assertFalse("unless you ask for it", "Feder" in Rhythm.worn(listOf(same, same, same), but = "Leih mir deine Feder!")); assertEquals(emptyList<String>(), Rhythm.worn(listOf("Na gut.", "*nickt* Ja."))) }
     @Test fun aTalkThatJustBeganIsLeftAlone() = assertEquals("", Rhythm.note(talk(same), "ok"))
     @Test fun aRoundHasItsOwn() { val h = List(6) { ChatMessage("assistant", "*zupft an der Laute* Oh ja!", speaker = if (it % 2 == 0) "Juna" else "Brann") }; val n = Rhythm.round(h + ChatMessage("user", "Na?")); assertTrue(n, "Juna: Laute" in n); assertTrue("KEINE Handlungen" in n); assertFalse("Verbraucht" in Rhythm.round(emptyList())); assertTrue("EINE Figur" in Rhythm.round(emptyList())) }
+
+    @Test fun aRefrainIsNoticed() { val r = Rhythm.refrain(listOf("*lacht* Nicht so stürmisch, Aren! Ich bin keine Laute.", "Schöner Abend, Aren.", "Ich bin keine Bardin für Decken, Aren. Bleib."))
+        assertTrue(r.toString(), "»ich bin keine …«" in r && "»Aren« als Anrede" in r); assertTrue("»bleib«" in Rhythm.refrain(List(4) { "Bleib. Satz ${"abcd"[it]} hier." }))
+        assertEquals(emptyList<String>(), Rhythm.refrain(listOf("Der Mond steht hoch.", "Ich habe Hunger, du auch?", "Morgen regnet es."))); assertEquals("", Rhythm.unsaid(listOf("Hm."))) }
+    @Test fun theSameAnswerTwiceIsNoticed() { val old = "*zieht dich näher, bis unsere Schultern sich berühren* Aber du bist hier. Und du bleibst, wenn ich dich bitte. Das ist keine Wette."
+        assertTrue(Rhythm.copied("*lehnt den Kopf an* Aber du bist hier! Und du bleibst, wenn ich dich bitte. Das ist keine Wette.", listOf(old, "Hm.")) >= Rhythm.TOO_MUCH)
+        assertTrue(Rhythm.copied("Heute hat mich ein Händler um drei Münzen betrogen, und ich habe es erst am Tor gemerkt. Das ist keine Wette.", listOf(old)) < Rhythm.TOO_MUCH); assertTrue("a short yes may come twice", Rhythm.copied("Ja, mach das ruhig.", listOf("Ja, mach das ruhig.")) == 0.0) }
 }

@@ -1990,6 +1990,9 @@ ${Prompts.contentRules(profile.filters)}
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Antworte als ${c.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.", window, maxTokens))
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                // The same answer as some turns ago: one quiet retry, and the fresher of the two stays.
+                history.filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
+                    if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Das hast du fast wörtlich schon einmal geschrieben. Antworte neu, nur auf das, was der Spieler zuletzt schrieb.", window, maxTokens)) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }
                 if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
                 parsed = parsed.copy(text = said(Grown.eyeLevel(profile, parsed.text)), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
                 noteProvider(); if (nudge == null) trystWas[charId] = character(charId)?.tryst; if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
@@ -2591,6 +2594,9 @@ ${Prompts.contentRules(profile.filters)}
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens + 300), stateNow)
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
+                // The same answer as some turns ago: one quiet retry, and the fresher of the two stays.
+                history.filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
+                    if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Das stand fast wörtlich schon auf einer früheren Seite. Erzähl, was JETZT als Nächstes geschieht, in neuen Sätzen.", window, maxTokens + 300), stateNow) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }
                 if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
                 parsed = parsed.copy(text = said(Grown.eyeLevel(profile, parsed.text)), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
                 noteProvider(); steering.remove(storyId)

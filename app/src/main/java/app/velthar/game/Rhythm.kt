@@ -22,6 +22,22 @@ object Rhythm {
         val moves = again({ t -> t.lowercase().split(Regex("[.,;–]")).flatMap { s -> WORD.findAll(s).map { it.value }.toList().windowed(3).map { it.joinToString(" ") }.filter { w -> w.substringBefore(' ') !in LINK } } }, 2).filter { m -> things.none { m.contains(it, true) } }.take(3)
         return things + moves }
 
+    private val COMMON = ("aber|auch|dass|dann|doch|eben|eine|einen|einem|einer|eines|etwas|ganz|gerade|haben|hast|hatte|hätte|habe|heute|hier|immer|jetzt|kann|kannst|kein|keine|keinen|könnte|machen|mach|mehr|mein|meine|meinen|meiner|mich|muss|nach|nicht|nichts|noch|nur|oder|ohne|schon|sein|sehr|sich|sind|soll|über|unter|viel|vielleicht|wäre|warum|weil|weiß|weißt|wenn|werden|wieder|will|willst|wird|wirst|wirklich|würde|zwei|dein|deine|deinen|deiner|dich|dieser|diese|dieses|diesen|damit|darf|denn|einfach|bist|macht|sagen|sage|sagt|lass|gibt|geht|kommt|komm|gehen|" +
+        "that|this|with|have|what|when|your|you're|just|like|them|they|from|about|would|could|there|here|will|been|than|then|only|know|think|don't|because|something|nothing|really").split('|').toSet()
+    private val CALLS = Regex(", (\\p{Lu}\\p{Ll}{2,})(?=\\s*[.!?,…])")
+    /** What is said over and over: the same way into a sentence, the same word in nearly every reply, the name at the end of it. */
+    fun refrain(replies: List<String>): List<String> { val last = replies.takeLast(5).map { ACT.replace(it, " . ").replace(Regex("[„“”\"»«]"), " ") }; if (last.size < 2) return emptyList()
+        fun again(n: Int, of: (String) -> List<String>) = last.flatMap { of(it).distinct() }.groupingBy { it }.eachCount().filter { it.value >= n }.entries.sortedByDescending { it.value }.map { it.key }
+        val starts = again(2) { t -> t.split(Regex("[.!?…\\n]+")).map { s -> WORD.findAll(s).map { it.value.lowercase() }.toList() }.filter { it.size >= 3 }.map { it.take(3).joinToString(" ") } }.take(3)
+        val words = again(4) { t -> WORD.findAll(t).map { it.value.lowercase() }.filter { it.length >= 4 && it !in COMMON }.toList() }.take(2)
+        val name = again(3) { t -> CALLS.findAll(t).map { it.groupValues[1] }.toList() }.firstOrNull()
+        return starts.map { "»$it …«" } + words.filter { w -> name?.equals(w, true) != true }.map { "»$it«" } + listOfNotNull(name?.let { "»$it« als Anrede" }) }
+    fun unsaid(replies: List<String>) = refrain(replies).let { if (it.isEmpty()) "" else "Das hast du zuletzt immer wieder gesagt, diesmal kommt es nicht vor (und auch kein Wort darüber): ${it.joinToString()}. " }
+    private fun sentences(t: String) = t.split(Regex("[.!?…*\\n]+")).map { s -> WORD.findAll(s).joinToString(" ") { it.value.lowercase() } }.filter { it.count { c -> c == ' ' } >= 2 }
+    /** How much of [text] was already said word for word in the replies before it, 0 to 1. A tired model sends the same answer twice. */
+    fun copied(text: String, replies: List<String>): Double { val mine = sentences(text); val all = mine.sumOf { it.length }; if (all < 60) return 0.0; val old = replies.takeLast(10).flatMap(::sentences).toSet(); return mine.filter { it in old }.sumOf { it.length }.toDouble() / all }
+    const val TOO_MUCH = 0.35
+
     /** The same for a round at the fire: several people in one reply, and not all of them fiddle with something before they speak. [nameless] = the player's name if they never said he or she. */
     fun round(history: List<ChatMessage>, nameless: String? = null): String { val said = history.filter { it.role == "assistant" }; val still = said.takeLast(4).none { "*" in it.text }
         val worn = said.takeLast(12).groupBy { it.speaker.orEmpty() }.mapNotNull { (n, l) -> worn(l.map { it.text }, history.lastOrNull { it.role == "user" }?.text.orEmpty(), 2).take(3).ifEmpty { null }?.let { "$n: ${it.joinToString()}" } }
@@ -42,5 +58,5 @@ object Rhythm {
             last.all { acts(it).size > 1 } -> "Höchstens eine kurze Handlung. "
             else -> "" }
         val worn = worn(replies, said)
-        return " | RHYTHMUS DIESER ANTWORT (wichtiger als das übliche Format): " + size + shape + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + "Die Tags bleiben wie immer und zählen nicht mit: <thoughts>, <ideas>, <later>, <affection> – und <fact>, sobald er etwas Neues über sich, seine Leute oder seine Pläne erzählt." }
+        return " | RHYTHMUS DIESER ANTWORT (wichtiger als das übliche Format): " + size + shape + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + unsaid(replies) + "Die Tags bleiben wie immer und zählen nicht mit: <thoughts>, <ideas>, <later>, <affection> – und <fact>, sobald er etwas Neues über sich, seine Leute oder seine Pläne erzählt." }
 }

@@ -577,7 +577,7 @@ object Templates {
             companions = listOf("juna"), adult = true,
         ),
         StoryTemplate(
-            "rivalen", tr("Ein Stuhl für zwei", "One Chair for Two"), "🪶", "Romantik", tr("Rivalität · langsam brennend", "Rivalry · slow burn"), listOf("Romantik", "Intrige", "Flirt"),
+            "rivalen", tr("Ein Stuhl für zwei", "One Chair for Two"), "📜", "Romantik", tr("Rivalität · langsam brennend", "Rivalry · slow burn"), listOf("Romantik", "Intrige", "Flirt"),
             tr("Seit Jahren nehmen Ysolde und du euch gegenseitig jede Entdeckung weg. Jetzt ist in der Runenakademie ein einziger Lehrstuhl frei, und das Archiv schließt euch über Nacht ein: eine letzte Inschrift, wer sie löst, bekommt ihn. Du hast die eine Hälfte, sie die andere. Um Mitternacht rückt sie die Lampe zwischen euch weg und sagt, sie habe deine Arbeiten alle gelesen. Zweimal. Aus Verachtung, natürlich.",
                 "For years Ysolde and you have been snatching discoveries from each other. Now there is a single chair vacant at the rune academy, and the archive locks you both in for the night: one last inscription, and whoever solves it gets the post. You have one half of it, she has the other. At midnight she moves the lamp from between you and says she has read all your work. Twice. Out of contempt, of course."),
             companions = listOf("ysolde"), adult = true,

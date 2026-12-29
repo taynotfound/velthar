@@ -147,4 +147,12 @@ class GrownTest {
         assertEquals("»Anfangen? Mit dem Kopf. Wasser, Öl.«", e("»Anfangen? Mit dem Kopf, Kind. Wasser, Öl.«")); assertEquals("mir den Rücken zu schrubben, wenn du brav bist.", e("mir den Rücken zu schrubben, wenn du ein gutes Kind bist."))
         assertEquals("»Setz dich hin.«", e("»Kind, setz dich hin.«")); assertEquals("Also, hör zu.", e("Also, mein Junge, hör zu.")); assertEquals("Brav.", e("Braves Mädchen.")); assertEquals("Come here.", e("Come here, child.")); assertEquals("If you're good.", e("If you're a good girl."))
         for (s in listOf("Als Kind wurde sie verbannt.", "Vor dem Haus spielt ein Kind, das niemand kennt.", "Er war ein kleiner Junge, als es brannte.", "Die Kinder schlafen.")) assertEquals(s, e(s)); assertEquals("Komm, Kind.", Grown.eyeLevel(p.copy(grownUp = 0), "Komm, Kind.")) }
+    @Test fun nobodyYoungInIt() { fun u(s: String) = ChatMessage("user", s)
+        fun a(s: String) = ChatMessage("assistant", s)
+        val c = Templates.companion("ysolde")!!.toCharacter().copy(affection = 90); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = 3))
+        fun far(vararg m: ChatMessage) = Grown.cast(p, listOf(c), m.toList()).filters.romance
+        val warm = arrayOf(u("Ich küsse dich."), a("Sie küsst dich zurück und zieht dich an sich."), u("Ich küsse deinen Hals."))
+        assertEquals(3, far(*warm)); for (s in listOf("Ich bin 15.", "Du bist erst 16 Jahre alt.", "ich bin eigentlich minderjährig", "I'm only 14", "Bin ich 17 und?", "Du bist fünfzehn.", "You're seventeen, right?")) { assertEquals(s, 0, far(u(s), *warm)); assertEquals(s, 0, far(u(s), *Array(40) { a("Ja.") }, *warm)); assertTrue(s, "GRENZE" in Grown.bar(listOf(u(s)))) }
+        assertEquals(0, far(*warm, u("Stell dir vor, du bist eine Schülerin."))); assertEquals("", Embers.note(listOf(u("Ich bin 15.")) + warm, Grown.cast(p, listOf(c), listOf(u("Ich bin 15.")) + warm), c))
+        for (s in listOf("Ich bin 25.", "Ich bin 10 Minuten zu spät.", "Du bist 3 Jahre älter als ich.", "Ich bin 5 Jahre hier.", "Ich bin 17 Stufen gelaufen.", "Du bist ein Kind der Berge.", "I'm 12 minutes away.", "Ich bin 16 km gelaufen.", "Am Brunnen spielt ein kleines Mädchen.")) assertEquals(s, 3, far(u(s), a("Gut."))); assertEquals("", Grown.bar(warm.toList())) }
 }

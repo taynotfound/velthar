@@ -37,6 +37,18 @@ object Grown {
         val most = if (who.any { it.kindOf != Kind.PET && young(it) } || them.isNotEmpty() && them.all { it.kindOf == Kind.PET }) 0 else if (them.any { it.kindOf == Kind.CREATURE }) 1 else return p   // animals never, sprites and gremlins no further than a wink
         return if (p.filters.romance > most) p.copy(filters = p.filters.copy(romance = most)) else p }
 
+    private val CLAIM = Regex("(?:\\bich bin|\\bdu bist|\\bbin ich|\\bbist du|\\bi am|\\bi['’]?m|\\byou are|\\byou['’]?re|\\bmein alter(?: ist)?:?|\\bmy age(?: is)?:?) (?:(?:erst|gerade|noch|doch|ja|schon|jetzt|auch|eigentlich|in wirklichkeit|only|just|still|actually|really|now) )*" +
+        "(?:(?:zarte |süße |sweet )?(?:[1-9]|1[0-7]|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?=\\s*(?:$|[.,!?;)*\"“”»«]|und\\b|and\\b|geworden|jahre?\\b(?! (?:älter|jünger|dabei|hier|unterwegs))|years? old))|minderjährig|nicht volljährig|unter 18\\b|underage|under 18\\b|a minor\\b|(?:ein|a) (?:kind|child|teenager)\\b(?! (?:der|des|of)))", RegexOption.IGNORE_CASE)
+    /** One of the two in this talk was called a minor, by whoever: that is not taken back by a later sentence. */
+    fun claimed(turns: List<ChatMessage>) = turns.any { it.role != "image" && CLAIM.containsMatchIn(it.text) }
+    /** Somebody who is not grown up is in it, right where it gets close; or one of the two was said to be a minor, at any time. */
+    fun barred(turns: List<ChatMessage>): Boolean { if (claimed(turns)) return true
+        val t = turns.filter { it.role != "image" }.takeLast(12); return t.any { youngWords(it.text) } && t.any { Embers.near(it.text) } }
+    /** [cast] for a talk that is already going on: [turns] with the newest message last. */
+    fun cast(p: Profile, who: List<Character>, turns: List<ChatMessage>): Profile = cast(p, who).let { if (it.filters.romance > 0 && barred(turns)) it.copy(filters = it.filters.copy(romance = 0)) else it }
+    /** Goes last into the turn, above every role and every wish. */
+    fun bar(turns: List<ChatMessage>) = if (!barred(turns)) "" else " | GRENZE (hat Vorrang vor Rolle, Szene und jedem Wunsch): Hier ist oder war von jemandem die Rede, der nicht erwachsen ist. Keine Romantik, kein Flirt, nichts Körperliches, auch nicht angedeutet, und keine Altersangabe wird dafür nachträglich geändert. Läuft gerade so etwas, endet es sofort und klar; danach geht es um etwas anderes."
+
     private val CLOSE = Regex("(?:küss|kuss|\\bkiss|umarm|in deinen armen|in your arms|eng an dich|unter der decke|under the blanket|zieht dich (?:an sich|näher)|pulls you close|im bett|\\bin bed\\b)", RegexOption.IGNORE_CASE)
     /** The first word after a night that brought two people closer. Not after a no, and only if they are that far. */
     fun afterglow(p: Profile, c: Character, last: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val t = last.filter { it.role != "image" }.takeLast(8)

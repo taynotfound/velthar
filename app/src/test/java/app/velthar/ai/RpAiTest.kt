@@ -322,6 +322,13 @@ class RpAiTest {
             val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), talk + ChatMessage("user", cue), ContextWindow.dynamic("", ""))); out.appendLine("### Morgen danach: $who\n\n${r.text}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-longing.md").writeText(out.toString()) }
 
+    /** The note on the pillow, at the harmless level. */
+    @Test fun pillowNote() = go { val out = StringBuilder(); for (who in listOf("ysolde", "brann", "mirelle")) { val m = Templates.companion(who)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val t0 = System.currentTimeMillis() - 9 * 3_600_000L; val off = (0L..1L).first { app.velthar.game.Grown.pillow(p, m, listOf(ChatMessage("user", "x", time = t0 + it * 60_000L)), 9, " Beim letzten Mal").isNotEmpty() }; val t = t0 + off * 60_000L
+            val talk = listOf(ChatMessage("user", "*Ich küsse dich.* Bleib noch.", time = t), ChatMessage("assistant", "*küsst dich zurück, eine Hand in deinem Haar* Nur bis die Kerze aus ist.", time = t), ChatMessage("user", "*Ich puste sie nicht aus.*", time = t), ChatMessage("assistant", "*zieht die Decke über uns beide* Du schummelst.", time = t)); val glow = app.velthar.game.Grown.afterglow(p, m, talk)
+            val cue = "(SYSTEM: Der Spieler öffnet den Chat nach 9 Stunden wieder. Es ist Morgen. Schreib DU zuerst, 1–3 Sätze: begrüße ihn passend zu Tageszeit und Beziehungsstufe." + glow + app.velthar.game.Grown.pillow(p, m, talk, 9, glow) + "Stell eine Frage oder mach ein Angebot.)"
+            val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), talk + ChatMessage("user", cue), ContextWindow.dynamic("", ""))); out.appendLine("### $who\n\n${r.text}\n\n📝 ${r.paper?.title}: ${r.paper?.text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-pillowNote.md").writeText(out.toString()) }
+
     /** The two newest ones, at the harmless level: do they begin where they say they do? */
     @Test fun openings() = go { val out = StringBuilder()
         for ((id, who, say) in listOf(Triple("kleingedrucktes", "vex", "Klausel eins. Lies vor."), Triple("niemandkrank", "sorrel", "Zwei gesunde Hände, das stimmt. Wo fangen wir an?"))) { val tale = Templates.STORIES.first { it.id == id }; val c = Templates.companion(who)!!.toCharacter().copy(affection = 60); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(c)); val h = mutableListOf<ChatMessage>()

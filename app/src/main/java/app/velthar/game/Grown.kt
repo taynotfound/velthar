@@ -58,6 +58,11 @@ object Grown {
             return " Neulich, unterwegs in eurem gemeinsamen Abenteuer" + (if (n.place.isBlank()) "" else " (${n.place})") + ", wart ihr euch sehr nah" + (if (n.said.isBlank()) "" else "; du hast da gesagt: »${n.said}«") + ". Hier, zurück im Alltag, ist es das erste Mal, dass ihr euch wieder schreibt. Man merkt es dir an, auf deine Art. EINE leise Anspielung, nichts nacherzählen." }
         return " Beim letzten Mal wart ihr euch sehr nah. Das hat etwas verändert, und man merkt es dir an, auf deine Art: weich, verlegen, frech oder auffällig sachlich. Greif EINE kleine Einzelheit davon auf (ein Wort, etwas Liegengebliebenes, was du seitdem nicht loswirst), ohne die Szene nachzuerzählen und ohne zu tun, als wäre nun alles geklärt." }
 
+    /** The note on the pillow: every other time, within a day and a half, when the last thing between them here was a night. [glow]: what [afterglow] gave. */
+    fun pillow(p: Profile, c: Character, last: List<ChatMessage>, hours: Long, glow: String): String { val end = last.lastOrNull() ?: return ""; val name = c.name.callName()
+        if (!glow.startsWith(" Beim letzten Mal") || hours !in 5..36 || c.kindOf != Kind.HUMAN || Math.floorMod(end.time / 60_000L + c.id.hashCode(), 2L) != 0L) return ""
+        return " Du warst vor ihm wach und hast ihm einen Zettel aufs Kissen gelegt. Der Zettel gehört unbedingt in DIESE Antwort, nicht nur erwähnt; sein WORTLAUT steht nur in <doc kind=\"Notiz\" title=\"Auf dem Kissen\" by=\"$name\">höchstens 50 Wörter</doc>, ganz in deiner Hand: eine Einzelheit dieser Nacht, die nur ihr zwei kennt, und eine Sache, die du beim nächsten Mal willst. Im Text davor nur, wo du gerade bist und dass du so tust, als wäre nichts. " + Embers.ink(p, name) }
+
     /** Adventures for grown-ups are only on the shelf when somebody is one and wants romance. */
     fun shelf(p: Profile) = Templates.STORIES.filter { !it.adult || up(p) && p.filters.romance >= 2 }
 

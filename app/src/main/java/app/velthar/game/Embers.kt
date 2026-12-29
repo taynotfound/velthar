@@ -116,6 +116,8 @@ object Embers {
         if (p.filters.romance < 2 || !Grown.up(p) || who.affection < 40 || Grown.youngWords(t) || !(NEAR.containsMatchIn(t) || LOVE.containsMatchIn(t)) || app.velthar.ai.Prompts.signal(t, p.filters.safeword) >= 2) return ""
         return " | LIEBESBRIEF: Es ist einer. ${who.name.callName()} merkt es beim zweiten Satz und kann es nicht verbergen. Die Antwort ist ein eigener Brief, jetzt hastig oder umständlich geschrieben und dir zugesteckt: WORTLAUT nur in <doc kind=\"Brief\" title=\"kurz\" by=\"${who.name.callName()}\">höchstens 90 Wörter</doc>, im selben Ton wie seiner und einen kleinen Schritt mutiger: ein Wunsch, eine Einzelheit, die nur euch gehört, und ein Satz, der offen bleibt. " +
             (if (p.filters.romance >= Filters.EXPLICIT) WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", who.name.callName()) else "Andeuten, nicht ausmalen. ") + wishes(p.filters) }
+    /** How far something written may go, at the player's level. */
+    fun ink(p: Profile, name: String) = (if (p.filters.romance >= Filters.EXPLICIT) WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Andeuten, nicht ausmalen. ") + wishes(p.filters)
     /** First sentences for somebody who sits in front of an empty sheet. */
     val OPENINGS get() = listOf(tr("Ich schreibe dir das, weil ich es dir nicht ins Gesicht sagen kann, ohne rot zu werden: ", "I'm writing this because I can't say it to your face without blushing: "), tr("Seit gestern Nacht denke ich an genau eine Sache. ", "Since last night I've been thinking about exactly one thing. "),
         tr("Wenn du das hier liest, bin ich schon auf dem Weg zu dir, und ich habe nicht vor, viel zu reden. ", "By the time you read this I'm on my way to you, and I don't plan to talk much. "), tr("Drei Dinge, die ich mit dir vorhabe, und du darfst jedes davon streichen. Erstens: ", "Three things I have in mind for us, and you may cross out any of them. First: "))
@@ -134,11 +136,13 @@ object Embers {
     /** In an adventure: something to direct, that is before and during, not after. */
     fun underway(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** Are the two of them in the middle of one, or about to be? [p] already through [Grown.cast]. */
-    fun scene(turns: List<ChatMessage>, p: Profile, who: Character) = Grown.sensual(p) && who.affection >= 40 && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
+    fun scene(turns: List<ChatMessage>, p: Profile, who: Character) = Grown.sensual(p) && who.affection >= 40 && at(sitting(turns), p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
     fun steered(note: String, key: String?, name: String): String = CUES.firstOrNull { it.key == key }?.takeIf { note.isNotEmpty() }?.let { note + " REGIE FÜR DIESE ANTWORT (geht vor Führung, Tempo, Länge, Schrittzahl und Blickpunkt, nie vor einem Nein, einem Tabu oder den Inhaltsregeln; nicht erwähnen): ${it.told.replace("{N}", name)}" } ?: note
 
     enum class At { NONE, NEARING, THERE, AFTER }
+    /** A chat goes by the clock: after some hours apart it is another day, not the middle of last night. (A book is opened where it was closed.) */
+    fun sitting(turns: List<ChatMessage>): List<ChatMessage> { val i = (1..turns.lastIndex).lastOrNull { turns[it].time - turns[it - 1].time > 4 * 3_600_000L }; return if (i == null) turns else turns.drop(i) }
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
         if (t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 }) return At.NONE
@@ -148,7 +152,7 @@ object Embers {
     /** [p]: already through [Grown.cast] for everybody in the scene. [who]: the one the player talks with; null in an adventure. */
     fun note(turns: List<ChatMessage>, p: Profile, who: Character? = null): String {
         if (!Grown.sensual(p) || who != null && who.affection < 40 || turns.lastOrNull { it.role == "user" }?.let { app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) >= 2 } == true) return ""
-        val at = at(turns, p.filters.safeword); if (at == At.NONE) return ""
+        val at = at(if (who == null) turns else sitting(turns), p.filters.safeword); if (at == At.NONE) return ""
         val open = p.filters.romance >= Filters.EXPLICIT; val name = who?.name?.callName() ?: "die Figur"; val turn = turns.count { it.role == "assistant" }
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
         val worn = Rhythm.worn(turns.filter { it.role == "assistant" }.map { it.text }, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), 2)

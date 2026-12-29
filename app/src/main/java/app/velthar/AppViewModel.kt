@@ -1864,7 +1864,7 @@ ${Prompts.contentRules(profile.filters)}
      */
     fun canReroll(charId: String): Boolean {
         val last = chatFor(charId).messages.lastOrNull() ?: return false
-        return last.role == "assistant" && last.gained.isEmpty() && last.lost.isEmpty() && last.meGained.isEmpty() &&
+        return last.role == "assistant" && last.quote == null && last.gained.isEmpty() && last.lost.isEmpty() && last.meGained.isEmpty() &&
             last.meLost.isEmpty() && last.milestone == null && chatFor(charId).messages.any { it.role == "user" }
     }
     fun rerollCompanion(charId: String) {
@@ -2427,14 +2427,14 @@ ${Prompts.contentRules(profile.filters)}
                 val pause = Life.pause(c, last.time, greetAt, lifeMates)
                 val kept = Grown.cast(profile, listOf(c), chat.messages)
                 val post = app.velthar.game.Finds.postNote(c, hours, chat.messages.lastOrNull { it.role == "user" })
-                var asked: app.velthar.game.Dates.Plan? = null
+                var asked: app.velthar.game.Dates.Plan? = null; val glow = Grown.afterglow(kept, c, chat.messages); val pillow = if (post.isBlank()) Grown.pillow(kept, c, chat.messages, hours, glow) else ""
                 val cue = "(SYSTEM: Der Spieler öffnet den Chat nach ${if (hours >= 48) "${hours / 24} Tagen" else "$hours Stunden"} wieder. Es ist $daypart. " +
                     "Schreib DU zuerst, 1–3 Sätze: begrüße ihn passend zu Tageszeit und Beziehungsstufe und greif etwas Konkretes auf – einen offenen Faden, einen Fakt über ihn, etwas, das dir inzwischen passiert ist. " +
-                    app.velthar.game.Tryst.note(c.tryst, c.tryst, kept, c, today(), hourNow(), 0).removePrefix(" | ").ifEmpty { Grown.afterglow(kept, c, chat.messages) }.ifEmpty { if (post.isBlank()) app.velthar.game.Dates.theirs(kept, c, today())?.let { asked = it; app.velthar.game.Dates.theirNote(it) }.orEmpty() else "" } + post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
+                    app.velthar.game.Tryst.note(c.tryst, c.tryst, kept, c, today(), hourNow(), 0).removePrefix(" | ").ifEmpty { glow + pillow }.ifEmpty { if (post.isBlank()) app.velthar.game.Dates.theirs(kept, c, today())?.let { asked = it; app.velthar.game.Dates.theirNote(it) }.orEmpty() else "" } + post + "Stell eine Frage oder mach ein Angebot. Keine Vorwürfe, kein Schuldgefühl wegen der Pause." + pause.note.removePrefix(" | ").let { if (it.isBlank()) "" else " $it" } + ")"
                 val sys = Prompts.companionSystem(c, kept, playerCharacter)
                 val history = ContextWindow.window(chat.messages, chat.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() } + ChatMessage("user", cue)
                 val dyn = ContextWindow.dynamic(chat.summary, "Zuneigung von ${c.name} zum Spieler: ${c.affection} (-100..100)" + (if (c.kindOf == Kind.PET) "" else app.velthar.game.Plans.note(c.plans, today())) + Life.recent(c) + app.velthar.game.Build.freshNote(profile.built, Life.mapOf(c).id) + Multiplayer.townNote(data.settings.mpLastAdventure, data.settings.mpLastAt, who = c.name) + app.velthar.game.Fireside.remembered(c, profile))
-                val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", if (post.isEmpty()) 500 else 750, dyn)))
+                val parsed = OutputParser.parse(stripReasoning(router(Role.MAIN).complete(sys, history, "low", if (post.isEmpty() && pillow.isEmpty()) 500 else 750, dyn)))
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)

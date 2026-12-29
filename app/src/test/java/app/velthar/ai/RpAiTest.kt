@@ -51,6 +51,8 @@ class RpAiTest {
         /** Older chat no longer sent (beyond the window); only [Recall] reaches it, as in AppViewModel.recallNote. */
         var old: List<ChatMessage> = emptyList()
         var lastRecall = ""
+        /** The hour on the phone, for an evening agreed on; null = no clock. */
+        var hour: Int? = null; var tryst: app.velthar.data.Plan? = null
         val report = StringBuilder("# $title\n\n${me.name} · affection $affection · romance ${filters.romance} · FSK ${filters.fsk}\n\n")
         var passed = 0; var failed = 0
 
@@ -62,7 +64,7 @@ class RpAiTest {
                 (if (app.velthar.game.Dates.playing(history, profile.filters.safeword)) app.velthar.game.Dates.PROPS else " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                 Claims.hint(user, profile.bag, me.items, me.name)) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
-                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
+                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + (hour?.let { h -> val was = tryst; val now = app.velthar.game.Tryst.heard(was, user, 100, h); tryst = app.velthar.game.Tryst.after(now, 100, h); app.velthar.game.Tryst.note(now, was, profile, me, 100, h, history.count { it.role == "assistant" } * 2, user) } ?: "") + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
@@ -250,6 +252,11 @@ class RpAiTest {
     /** Truth or dare, only its first, harmless rounds. */
     @Test fun daring() = go { val c = Chat("mirelle", 75, adult, "daring"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Dares.ID }
         c.turn(plan.ask, plan.title); c.turn("Wahrheit."); c.turn("Ich dachte: Die verkauft mir gleich etwas, das ich nicht brauche."); c.turn("Was war dein schlechtestes Geschäft?"); c.finish() }
+
+    /** An evening agreed on, at the harmless level: it does not begin at noon, it shows in between, and in the evening they are ready. */
+    @Test fun forward() = go { val c = Chat("ysolde", 80, adult, "forward"); c.profile = c.profile.copy(grownUp = 1); c.hour = 12
+        c.turn("Heute Abend bei dir?"); c.check("agreed", c.tryst != null); c.turn("Gut. Sag mal, wie übersetzt man diese Rune hier, die mit dem Haken?"); c.hour = 15; c.turn("Ich gehe jetzt Brot kaufen. Brauchst du etwas vom Markt?")
+        c.hour = 20; c.turn("*Ich klopfe an deine Tür.*"); c.check("over with the first answer", c.tryst == null); c.finish() }
 
     /** The wishing jar, at the harmless level: the slip is in their hand, and it is taken up, not obeyed. */
     @Test fun wishing() = go { val c = Chat("juna", 80, adult, "wishing"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Jar.ID }

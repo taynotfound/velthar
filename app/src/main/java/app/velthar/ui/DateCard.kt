@@ -81,6 +81,11 @@ internal fun PlayBar(running: Dates.Plan?, over: Dates.Plan?, likes: Map<String,
     } else if (running != null) TextButton(onOver, Modifier.padding(horizontal = Gap.s)) { Text(tr("🎭 Maske ab: Spiel beenden und reden", "🎭 Masks off: end the game and talk")) }
 }
 
+/** The evening the two of you agreed on. */
+@Composable
+internal fun TrystBar(line: String, onOff: () -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Text("🌙 $line", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface); TextButton(onOff) { Text(tr("Absagen", "Call off")) } }
+
 /** Fills in closeness and limits from the sliders. What somebody wrote themselves is never written over: then there is no button. */
 @Composable
 internal fun CloseDraft(c: Character, onDraft: (String) -> Unit) {

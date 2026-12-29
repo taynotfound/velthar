@@ -125,10 +125,12 @@ object Embers {
         Cue("feel", "Mehr Gefühl", "More feeling", "Weniger Handlung, mehr davon, was es {N} bedeutet und warum gerade jetzt; ein Geständnis darf dabei herausrutschen."),
         Cue("lead", "Führ du", "You lead", "{N} übernimmt jetzt: entscheidet, was als Nächstes geschieht, sagt es an und achtet dabei auf jedes Zeichen."),
         Cue("else", "Anders", "Different", "Etwas Unerwartetes, das zu euch passt: anderer Ort im Raum, andere Rollen, ein Einfall, über den man erst lachen muss. Nichts davon war in den letzten Antworten schon da."))
+    /** In an adventure: something to direct, that is before and during, not after. */
+    fun underway(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** Are the two of them in the middle of one, or about to be? [p] already through [Grown.cast]. */
     fun scene(turns: List<ChatMessage>, p: Profile, who: Character) = Grown.sensual(p) && who.affection >= 40 && at(turns, p.filters.safeword).let { it == At.NEARING || it == At.THERE }
     /** [note]: what [note] gave; without a love scene there is nothing to direct. A no and the limits of both still weigh more. */
-    fun steered(note: String, key: String?, name: String): String = CUES.firstOrNull { it.key == key }?.takeIf { note.isNotEmpty() }?.let { note + " REGIE FÜR DIESE ANTWORT (geht vor Tempo, Länge und Blickpunkt, nie vor einem Nein, einem Tabu oder den Inhaltsregeln; nicht erwähnen): ${it.told.replace("{N}", name)}" } ?: note
+    fun steered(note: String, key: String?, name: String): String = CUES.firstOrNull { it.key == key }?.takeIf { note.isNotEmpty() }?.let { note + " REGIE FÜR DIESE ANTWORT (geht vor Führung, Tempo, Länge, Schrittzahl und Blickpunkt, nie vor einem Nein, einem Tabu oder den Inhaltsregeln; nicht erwähnen): ${it.told.replace("{N}", name)}" } ?: note
 
     enum class At { NONE, NEARING, THERE, AFTER }
     /** [turns]: the talk with the player's newest message last. */

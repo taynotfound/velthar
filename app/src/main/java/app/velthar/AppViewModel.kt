@@ -2569,7 +2569,7 @@ ${Prompts.contentRules(profile.filters)}
         val page = nightPage(c, n); val p = Grown.cast(profile, listOf(c), page); if (!e.mayTell(n, page, c, p) || isWaiting(key) || !spendMessage()) return
         aiLaunch(tr("${shortName(c)} denkt zurück …", "${shortName(c)} thinks back …"), key = key, paid = 1) { var there = false; try { var told = ""
             for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN).complete(Prompts.nightEyesSystem(c, p, playerCharacter), listOf(ChatMessage("user", tr("Wie war dieser Abend für dich?", "What was that evening like for you?"))), "low", 1100, e.eyes(n, page))), c, app.velthar.game.Eyes.LONGEST + 300); if (outOfCharacter(told)) told = "" else if (app.velthar.game.Eyes.ofYou(told)) break }
-            noteProvider(); told = Grown.eyeLevel(profile, Grown.noChild(page, profile, told)).trim()
+            noteProvider(); told = Grown.eyeLevel(profile, Grown.noChild(page, profile, app.velthar.ai.AsIf.told(told))).trim()
             if (told.isBlank()) { error = tr("Der Blick verschwamm. Versuch es noch einmal.", "The view blurred. Try again."); return@aiLaunch }
             if (character(charId)?.nights?.none { it.at == at } != false) return@aiLaunch   // forgotten meanwhile
             there = true; updateProfile { q -> q.copy(characters = q.characters.map { x -> if (x.id == charId) x.copy(nights = x.nights.map { if (it.at == at) it.copy(eyes = told) else it }) else x }) }; sfx(Sfx.RECEIVE)
@@ -2706,7 +2706,7 @@ ${Prompts.contentRules(profile.filters)}
                 history.filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
                     if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Das stand fast wörtlich schon auf einer früheren Seite. Erzähl, was JETZT als Nächstes geschieht, in neuen Sätzen.", window, maxTokens + 300), stateNow) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }
                 if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
-                parsed = parsed.copy(text = said(Grown.eyeLevel(profile, Grown.noChild(history, profile, parsed.text))), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
+                parsed = parsed.copy(text = said(Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.told(parsed.text)))), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
                 noteProvider(); unpinAfter(storyId, history); steering.remove(storyId)
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words, action)

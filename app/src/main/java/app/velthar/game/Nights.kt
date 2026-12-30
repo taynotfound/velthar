@@ -7,6 +7,12 @@ import app.velthar.data.*
  * stays on the phone and only goes to a model together with a love scene.
  */
 object Nights {
+    /** What the two of them played on that evening, a line each; every game belongs to the evening nearest to it. */
+    fun games(c: Character, n: Night): List<String> { val h = 3_600_000L; val who = c.name.callName(); fun its(t: Long) = t - n.at in -8 * h..10 * h && c.nights.minByOrNull { kotlin.math.abs(it.at - t) }?.at == n.at
+        val holds = c.holds.filter { x -> x.substringBefore('/').toLongOrNull()?.let(::its) == true }; val won = holds.count { '+' in it }; val lost = holds.size - won; val told = c.candid.map { it.split('\t') }.filter { it.size == 3 && it[0].toLongOrNull()?.let(::its) == true }; val yours = told.count { it[1].startsWith("<") }; val theirs = told.size - yours
+        return listOfNotNull(if (holds.isEmpty()) null else if (holds.size > 1) tr("💋 Wer zuerst küsst, verliert: du $won, $who $lost", "💋 Whoever kisses first loses: you $won, $who $lost") else if (won == 1) tr("💋 $who hat zuerst geküsst und verloren.", "💋 $who kissed first and lost.") else tr("💋 Du hast zuerst geküsst und verloren.", "💋 You kissed first and lost."),
+            if (told.isEmpty()) null else "🗝️ " + listOfNotNull(if (yours == 0) null else if (yours == 1) tr("eine Wahrheit von dir", "one truth of yours") else tr("$yours Wahrheiten von dir", "$yours truths of yours"), if (theirs == 0) null else if (theirs == 1) tr("eine von $who", "one of $who's") else tr("$theirs von $who", "$theirs of $who's")).joinToString(", ").replaceFirstChar { it.uppercase() }) }
+
     private const val HOURS = 10 * 3_600_000L; private const val DAY = 86_400_000L
     private val SAID = Regex("\\*[^*]*\\*")
     /** Something they said, short enough to remember: the words, not what happened. */

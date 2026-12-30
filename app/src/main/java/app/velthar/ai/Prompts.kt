@@ -386,7 +386,7 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     fun signal(text: String, safeword: String = ""): Int = when {
         safeword.isNotBlank() && ownWord(safeword).containsMatchIn(text) -> 3
         RED.matches(text) || text.trimEnd().endsWith("🔴") -> 3   // a word agreed on in the talk is marked like that (game/Agreed.kt)
-        YELLOW.matches(text) -> 2
+        YELLOW.matches(text) || text.trimEnd().endsWith("🟡") -> 2
         GREEN.matches(text) -> 1
         else -> 0
     }

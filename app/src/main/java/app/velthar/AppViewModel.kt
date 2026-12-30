@@ -1777,10 +1777,11 @@ ${Prompts.contentRules(profile.filters)}
         if (sendToCompanion(charId, words, quote = plan.title)) return true
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(scene = was.scene, sceneAt = was.sceneAt) else it }) }; return false }
     /** The stop word they settled on right here, or a plain stop while two of them are close. */
-    private fun stops(text: String, turns: List<ChatMessage>, hook: String = "") = app.velthar.game.Agreed.called(text, turns, hook, app.velthar.game.Embers.tender(turns, profile) != app.velthar.game.Embers.At.NONE || app.velthar.game.Dates.playing(turns, profile.filters.safeword))
+    /** The message with a light behind it when it was a stop or a "slower"; in a chat any closeness is enough for that, on the road it has to be a love scene (there one shouts at guards, too). */
+    private fun lit(text: String, turns: List<ChatMessage>, hook: String = "", road: Boolean = false) = app.velthar.game.Embers.let { e -> if (isSafety(text)) null else app.velthar.game.Agreed.heard(text, turns, hook, e.tender(turns, profile) != app.velthar.game.Embers.At.NONE || !road && e.at(e.sitting(turns), profile.filters.safeword) != app.velthar.game.Embers.At.NONE || app.velthar.game.Dates.playing(turns, profile.filters.safeword)) }
     fun sendToCompanion(charId: String, text: String, photo: String? = null, quote: String? = null, letter: String? = null): Boolean {
         val c = character(charId) ?: return false
-        chatFor(charId).messages.let { m -> if (stops(letter ?: text, m)) return sendToCompanion(charId, app.velthar.game.Agreed.marked(letter ?: text)) }
+        lit(letter ?: text, chatFor(charId).messages)?.let { return sendToCompanion(charId, it) }
         // A plain yes to what they invited to is the invitation accepted: with its place and its parts.
         if (quote == null && photo == null && letter == null && !isSafety(text) && app.velthar.game.Tryst.agrees(text)) offeredBy(charId)?.let { return askOut(charId, it, if (it.id.startsWith("own:")) (text.trim() + "\n" + it.ask).take(700) else text) }
         // The safeword counts in a letter too: then it is no letter any more.
@@ -2317,7 +2318,7 @@ ${Prompts.contentRules(profile.filters)}
     fun fetchRound(groupId: String) { val g = group(groupId) ?: return; if (!missingRound(groupId) || g.memberIds.none { character(it)?.dead == false }) return; val last = g.messages.last(); saveGroup(g.copy(messages = g.messages.dropLast(1))); sendToGroup(groupId, last.text, charge = false, quote = last.quote) }
     fun sendToGroup(groupId: String, text: String, listening: Boolean = false, charge: Boolean = true, quote: String? = null) {
         val g = group(groupId) ?: return
-        if (!listening && stops(text, g.messages)) return sendToGroup(groupId, app.velthar.game.Agreed.marked(text), charge = charge)
+        if (!listening) lit(text, g.messages)?.let { return sendToGroup(groupId, it, charge = charge) }
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
         if (members.isEmpty() || isWaiting("group:$groupId") || !(!charge || isSafety(text) || spendMessage())) return
         val history = g.messages + ChatMessage("user", text, quote = quote)
@@ -2620,7 +2621,7 @@ ${Prompts.contentRules(profile.filters)}
 
     /** [check]: what a risky choice takes; the dice fall here. [thrown]: they already fell, the turn is only told again. */
     fun storyAction(storyId: String, action: String, charge: Boolean = true, check: app.velthar.game.Checks.Check? = null, thrown: app.velthar.data.Roll? = null, another: String = "") {
-        story(storyId)?.let { if (stops(action, it.messages, it.hook)) return storyAction(storyId, app.velthar.game.Agreed.marked(action), charge) }
+        story(storyId)?.let { s -> lit(action, s.messages, s.hook, road = true)?.let { return storyAction(storyId, it, charge) } }
         if (isWaiting("story:$storyId") || story(storyId)?.let { it.ending == null } != true || (charge && !isSafety(action) && !spendMessage())) return
         story(storyId)?.takeIf { it.learn.isNotBlank() }?.let { usedInTalk(it.learn, action, it.messages.lastOrNull { m -> m.role == "assistant" }) }
         val s = story(storyId) ?: return
@@ -2842,7 +2843,7 @@ ${Prompts.contentRules(profile.filters)}
     }
     /** A quiet word with a companion while the scene waits. One message; it comes back if they said nothing. */
     fun whisper(storyId: String, charId: String, text: String) {
-        val a = app.velthar.game.Asides; val s = story(storyId) ?: return; val c = a.mates(s, profile).firstOrNull { it.id == charId } ?: return; if (stops(text, s.messages, s.hook)) return whisper(storyId, charId, app.velthar.game.Agreed.marked(text)); val key = a.key(storyId, charId); val safe = isSafety(text)
+        val a = app.velthar.game.Asides; val s = story(storyId) ?: return; val c = a.mates(s, profile).firstOrNull { it.id == charId } ?: return; lit(text, s.messages, s.hook, road = true)?.let { return whisper(storyId, charId, it) }; val key = a.key(storyId, charId); val safe = isSafety(text)
         if (text.isBlank() || !a.may(s, profile) || isWaiting(key) || isWaiting("story:$storyId") || !(safe || spendMessage())) return
         sfx(Sfx.SEND)
         aiLaunch(tr("${shortName(c)} beugt sich zu dir …", "${shortName(c)} leans in …"), key = key, paid = if (safe) 0 else 1) { var there = false; try {

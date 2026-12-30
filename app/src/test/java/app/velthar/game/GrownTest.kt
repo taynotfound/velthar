@@ -651,6 +651,7 @@ class GrownTest {
     @Test fun thoughtsStayInTheBubble() { val x = app.velthar.ai.OutputParser.parse("*Thoughts: Aren traut sich. Und ich hab es verraten.*\n\n*Er hält deinen Blick.* Komm näher, Aren.")
         assertEquals("Aren traut sich. Und ich hab es verraten.", x.thoughts); assertEquals("*Er hält deinen Blick.* Komm näher, Aren.", x.text)
         assertEquals("Gedanken: davon habe ich genug.", app.velthar.ai.OutputParser.parse("Gedanken: davon habe ich genug.").text) }
+    @Test fun choicesKeepTheirFirstStar() = assertEquals(listOf("*Ich nicke.* Gut, dann los.", "Ich warte.", "Ich rufe *laut*"), app.velthar.ai.OutputParser.parse("Der Korb hängt noch am Haken.\n\nOPTION: *Ich nicke.* Gut, dann los.\nOPTION: Ich warte.*\nOPTION: Ich rufe *laut").options)
     @Test fun nobodyIsOverruled() { val r = app.velthar.ai.Refrain
         assertEquals("Ich hab ein Gedächtnis wie ein Fallenbauer. Wenn ich das wieder brauche, dann brauch ich es.", r.askedFirst("Ich hab ein Gedächtnis wie ein Fallenbauer. Wenn ich das wieder brauche, dann brauch ich es. Und du wirst nicht gefragt, ob es dir recht ist."))
         assertEquals("*She laughs and pulls you closer.* Tell me more about it.", r.askedFirst("*She laughs and pulls you closer.* I'll do it whether you like it or not. Tell me more about it."))
@@ -665,6 +666,9 @@ class GrownTest {
         assertEquals("Ich küsse Dagny und halte ihre Hand, bis sie ruhig ist.", f("Ich küsse dich und halte deine Hand, bis du ruhig bist."))
         assertEquals("Ich schlafe ein und wache am nächsten Morgen neben Dagny auf.", f("Ich schlafe ein und wache am nächsten Morgen neben dir auf."))
         for (s in listOf("Ich flüstere: „Ich will dich.“", "Sag ehrlich, wie es sich anfühlt, und lass dich fallen.", "Ich ziehe sie näher.", "Kalt. Versuch es nochmal, Brandt.", "I kiss Mirlande again.")) assertEquals(s, f(s)) }
+    @Test fun comingBackIsNeverTheSame() { val s = Spot; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val c = Character(id = "d", name = "Dagny Holt", affection = 80, spotKnown = true); var h = listOf<ChatMessage>(); val seen = mutableListOf<String>()
+        repeat(8) { h = h + ChatMessage("user", s.again(c), time = 5); seen += s.note(h, p, c); h = h + ChatMessage("assistant", "*Sie lacht.*", time = 5) }
+        assertEquals(8, seen.distinct().size); assertTrue(seen.all { "Dagny" in it && "{N}" !in it }) }
     @Test fun hotAndColdOnTheRoad() { val s = Spot; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val c = Character(id = "d", name = "Dagny Holt", affection = 80); val n = "Dagny"; fun u(vararg t: String) = t.flatMap { listOf(ChatMessage("assistant", "Dagny lacht.", time = 5), ChatMessage("user", it, time = 5)) }
         try { for (en in listOf(false, true)) { Lang.en = en
             for (x in s.ALL) for (first in listOf(true, false)) { val l = s.tale(s.line(x, first), n); assertTrue(l, '*' !in l && n in l && !Regex("küsse dich|kiss you").containsMatchIn(l)); assertEquals(l, x.key, s.touched(l, n)?.key) }; assertEquals(s.of(c), s.touched(s.tale(s.again(c), n), n))

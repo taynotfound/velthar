@@ -45,11 +45,20 @@ object Spot {
     fun learned(c: Character, p: Profile, turns: List<ChatMessage>, book: Boolean = false) = c.spotKnown || may(p, c) && of(c) in tried(turns, if (book) c.name.callName() else "")
     fun left(turns: List<ChatMessage>, n: String = "") = tried(turns, n).let { t -> ALL.filter { it !in t } }
 
+    /** Coming back to a spot that is known: every time something else, or the second time sounds like the first (measured 2026-12-30). */
+    private val AGAIN = listOf("{N} wollte gerade etwas erzählen, verliert mitten im Satz den Faden und findet ihn nicht wieder. Danach verlangt {N} lachend, dass der Spieler die Schuld daran übernimmt.",
+        "{N} lacht laut auf, windet sich ein wenig und hält den Kopf des Spielers trotzdem genau dort fest. Danach sagt {N}, was sich dabei im Bauch tut.",
+        "{N} sagt nur den Namen des Spielers, ganz leise, und dann eine Weile gar nichts. Danach streicht {N} dem Spieler langsam übers Haar.",
+        "{N} nimmt sich vor, diesmal ganz gelassen zu bleiben, und kündigt das auch an. Das hält genau einen Atemzug lang, dann verrät {N} die eigene Hand, die nach dem Spieler greift.",
+        "{N} zählt laut mit, wie lange es sich aushalten lässt, und kommt nur bis vier. Danach fordert {N} eine zweite Runde.",
+        "{N} zieht den Spieler zu sich hoch und küsst ihm das selbstzufriedene Lächeln vom Mund. Danach gibt {N} zu, den ganzen Abend darauf gewartet zu haben.",
+        "{N} legt die eigene Hand auf die des Spielers und macht alles langsamer, viel langsamer. Danach sagt {N}, warum es so schöner ist.",
+        "{N} bekommt Gänsehaut bis zu den Handgelenken und hält dem Spieler zum Beweis den Arm hin. Danach will {N} wissen, woran der Spieler gerade denkt.")
     /** For the next answer; empty unless the player's newest line is about it. [turns] end with that line. */
     fun note(turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { if (!may(p, c)) return ""; val said = turns.lastOrNull()?.takeIf { it.role == "user" }?.text ?: return ""; val n = c.name.callName(); val who = if (book) n else ""; val at = touched(said, who) ?: return ""
         // Told anew, the moment of finding it is still that moment.
         val now = at == of(c) && at in tried(turns, who) && Embers.sitting(turns).count { it.role == "user" && touched(it.text, who) == at } == 1
-        if (c.spotKnown && !now) return if (at != of(c)) "" else " | DIE STELLE: Der Spieler kennt die empfindlichste Stelle von $n: ${at.at}. Genau dort ist er gerade. Die Antwort BEGINNT damit, was das mit $n macht, anders als beim letzten Mal: ein Laut, ein verlorenes Wort, ein fester Griff. Danach bittet $n um mehr, oder $n dreht den Spieß um: mit einer eigenen Berührung und der neckenden Frage, ob der Spieler das aushält. "
+        if (c.spotKnown && !now) return if (at != of(c)) "" else " | DIE STELLE: Der Spieler kennt die empfindlichste Stelle von $n: ${at.at}. Genau dort ist er gerade. Die Antwort BEGINNT damit, was es heute auslöst: ${AGAIN[Math.floorMod((c.id + "·again").hashCode() + turns.count { it.role == "user" && touched(it.text, who) == at }, AGAIN.size)].replace("{N}", n)} Dass es die empfindlichste Stelle ist, wissen beide längst; darüber redet $n nicht mehr. "
         if (at !in tried(turns, who)) return ""; val first = tried(turns, who).size == 1
         return " | HEISS UND KALT: Der Spieler sucht die Stelle, an der $n am empfindlichsten ist, und küsst $n gerade ${at.at}. " + when (heat(c, at)) {
             Heat.COLD -> "Dort geschieht nichts Besonderes: Puls und Atem von $n bleiben ruhig. Die Antwort BEGINNT mit einer kleinen, gelassenen Geste. $n neckt den Spieler gut gelaunt und sagt dabei wörtlich „kalt“."

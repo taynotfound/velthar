@@ -1,0 +1,54 @@
+package app.velthar.game
+
+import app.velthar.data.*
+
+/**
+ * Everybody has one place where a touch does more than anywhere else, and nobody says where. The player looks for it and hears cold, warm or hot;
+ * how warm it is the phone knows, not a model, so that it stays the same place on every evening. All of them are places one can kiss with clothes on.
+ */
+object Spot {
+    /** In the order of the body: neighbours in the list are neighbours on the skin. [words]: how a player writes of it by themselves. */
+    class Place(val key: String, private val de: String, private val en: String, val at: String, private val whereEn: String, val words: Regex) { val name get() = tr(de, en); val where get() = tr(at, whereEn) }
+    private fun w(s: String) = Regex("(?<!\\p{L})(?:$s)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    val ALL = listOf(Place("temple", "Schläfe", "Temple", "an der Schläfe", "on the temple", w("schläfen?|temples?")), Place("ear", "Ohr", "Ear", "hinter dem Ohr", "behind the ear", w("ohr(?:läppchen)?|ears?|earlobe")),
+        Place("mouth", "Mundwinkel", "Corner of the mouth", "am Mundwinkel", "at the corner of the mouth", w("mundwinkel|corner of (?:your|the) mouth")), Place("throat", "Hals", "Throat", "seitlich am Hals", "on the side of the neck", w("hals|kehle|throat|side of (?:your|the) neck")),
+        Place("nape", "Nacken", "Nape", "im Nacken", "on the nape of the neck", w("nacken|haaransatz|nape")), Place("collar", "Schlüsselbein", "Collarbone", "am Schlüsselbein", "on the collarbone", w("schlüsselbeine?|collarbones?")),
+        Place("shoulder", "Schulter", "Shoulder", "an der Schulter", "on the shoulder", w("schultern?|shoulders?")), Place("blades", "Schulterblätter", "Shoulder blades", "zwischen den Schulterblättern", "between the shoulder blades", w("schulterbl(?:att|ätter|ättern)|shoulder ?blades?")),
+        Place("waist", "Taille", "Waist", "an der Taille", "at the waist", w("taille|waist")), Place("elbow", "Ellenbeuge", "Crook of the arm", "in der Ellenbeuge", "in the crook of the arm", w("ellenbeuge|armbeuge|crook of (?:your|the) (?:arm|elbow)")),
+        Place("wrist", "Handgelenk", "Wrist", "innen am Handgelenk", "on the inside of the wrist", w("handgelenke?|wrists?")), Place("palm", "Handfläche", "Palm", "in der Handfläche", "in the palm of the hand", w("handflächen?|handteller|palms?")))
+    enum class Heat(private val de: String, private val en: String, val emoji: String) { COLD("kalt", "cold", "❄️"), WARM("warm", "warm", "🌤️"), HOT("heiß", "hot", "🔥"), THERE("genau da", "right there", "✨"); val word get() = tr(de, en) }
+    const val MAY = 60
+    fun of(c: Character) = ALL[Math.floorMod((c.id + "·spot").hashCode(), ALL.size)]
+    fun heat(c: Character, p: Place): Heat = when (kotlin.math.abs(ALL.indexOf(p) - ALL.indexOf(of(c)))) { 0 -> Heat.THERE; 1 -> Heat.HOT; 2, 3 -> Heat.WARM; else -> Heat.COLD }
+
+    private const val DE = "*Ich suche weiter und küsse dich"; private const val EN = "*I go on looking and kiss you"
+    private const val ASK_DE = "Irgendwo gibt es eine Stelle, die du mir verschweigst. Ich finde sie."; private const val ASK_EN = "Somewhere there is a spot you are keeping from me. I'll find it."
+    fun line(p: Place, first: Boolean) = if (first) tr("$ASK_DE *Ich fange an und küsse dich ${p.where}.*", "$ASK_EN *I begin and kiss you ${p.where}.*") else tr("$DE ${p.where}.*", "$EN ${p.where}.*")
+    /** Once it is known: straight there. */
+    fun again(c: Character) = of(c).let { tr("*Ich küsse dich ${it.where}. Ich weiß ja jetzt, was das mit dir macht.*", "*I kiss you ${it.where}. I know by now what that does to you.*") }
+    private fun ours(t: String) = ASK_DE in t || ASK_EN in t || t.startsWith(DE) || t.startsWith(EN)
+    /** The place a line of the player goes to: a tap names it exactly; in their own words it has to be the other's skin. */
+    private val YOURS = Regex("(?<!\\p{L})(?:dir|dich|dein(?:e[mnrs]?)?|you|your)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    fun touched(t: String): Place? = Regex("\\*([^*]+)\\*").findAll(t).map { it.groupValues[1] }.filter { YOURS.containsMatchIn(it) }.toList().let { g -> ALL.lastOrNull { p -> g.any { p.words.containsMatchIn(it) } } }
+
+    /** What was tried in this sitting, in order; empty as long as nobody has begun to look. */
+    fun tried(all: List<ChatMessage>): List<Place> { val turns = Embers.sitting(all); val at = turns.indexOfFirst { it.role == "user" && ours(it.text) }; return if (at < 0) emptyList() else turns.drop(at).filter { it.role == "user" }.mapNotNull { touched(it.text) }.distinct() }
+    fun may(p: Profile, c: Character) = Grown.sensual(p) && c.affection >= MAY && c.kindOf != Kind.PET && !c.dead
+    /** After an answer: is it known now? [turns] end with the player's line. */
+    fun learned(c: Character, p: Profile, turns: List<ChatMessage>) = c.spotKnown || may(p, c) && of(c) in tried(turns)
+    fun left(turns: List<ChatMessage>) = tried(turns).let { t -> ALL.filter { it !in t } }
+
+    /** For the next answer; empty unless the player's newest line is about it. [turns] end with that line. */
+    fun note(turns: List<ChatMessage>, p: Profile, c: Character): String { if (!may(p, c)) return ""; val said = turns.lastOrNull()?.takeIf { it.role == "user" }?.text ?: return ""; val at = touched(said) ?: return ""; val n = c.name.callName()
+        // Told anew, the moment of finding it is still that moment.
+        val now = at == of(c) && at in tried(turns) && Embers.sitting(turns).count { it.role == "user" && touched(it.text) == at } == 1
+        if (c.spotKnown && !now) return if (at != of(c)) "" else " | DIE STELLE: Der Spieler kennt die empfindlichste Stelle von $n: ${at.at}. Genau dort ist er gerade. Die Antwort BEGINNT damit, was das mit $n macht, anders als beim letzten Mal: ein Laut, ein verlorenes Wort, ein fester Griff. Danach darf $n sich rächen. "
+        if (at !in tried(turns)) return ""; val first = tried(turns).size == 1
+        return " | HEISS UND KALT: Der Spieler sucht die Stelle, an der $n am empfindlichsten ist, und küsst $n gerade ${at.at}. " + when (heat(c, at)) {
+            Heat.COLD -> "Dort ist es schön, aber mehr nicht. Die Antwort BEGINNT mit einer kleinen, gelassenen Geste. $n neckt den Spieler gut gelaunt und sagt dabei wörtlich „kalt“."
+            Heat.WARM -> "Das ist nah dran. Die Antwort BEGINNT mit einem kleinen Zeichen, das $n lieber versteckt hätte: Gänsehaut, ein kürzerer Atem. $n sagt dabei wörtlich „warm“ und versucht, unbeteiligt zu klingen."
+            Heat.HOT -> "Das ist fast die Stelle. Die Antwort BEGINNT damit, dass $n mitten im Wort stockt und sich am Spieler festhält. $n sagt wörtlich „heiß“, leiser als gewollt. Gefunden ist sie noch nicht: Es fehlt nur ein kleines Stück, und $n hofft, dass der Spieler weitersucht."
+            Heat.THERE -> "DAS IST SIE. Die Antwort BEGINNT damit, wie $n die Fassung verliert: die Knie, die Stimme, die Hände, auf die eigene Art. Dann gibt $n es zu oder streitet es ab, ganz nach dem Wesen, und nennt die Stelle dabei beim Namen. Ab jetzt weiß der Spieler es, und $n will wissen, was der Spieler damit vorhat." } +
+            (if (heat(c, at) == Heat.THERE) " " else " $n verrät nicht, wo die Stelle ist, und zeigt auch nicht hin." + (if (first) " Gefällt $n die Suche nicht, sagt $n es, und es ist gut." else "") + " ") }
+    fun says(c: Character, turns: List<ChatMessage>): String = tried(turns).takeLast(4).joinToString(" · ") { p -> heat(c, p).let { "${it.emoji} ${p.name}: ${it.word}" } }
+}

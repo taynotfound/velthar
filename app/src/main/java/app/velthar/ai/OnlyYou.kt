@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import app.velthar.data.callName
+
 /**
  * Alone with somebody, a gesture sometimes slips into the novel: *Die Tinte verschmiert an seiner Wange*, and it is the player's own cheek
  * (measured 2026-12-30: four answers out of twelve with one companion). Where she is a she, his cheek can only be yours.
@@ -32,6 +34,10 @@ object OnlyYou {
         GIVES.find(a)?.takeIf { it.groupValues[2] == if (woman) "ihr" else "ihm" }?.let { m -> return m.groupValues[1] + "dir" + a.substring(m.range.last + 1).replace(if (woman) ", ohne sie anzusehen" else ", ohne ihn anzusehen", ", ohne dich anzusehen") }
         return (if (woman) TOUCH_HER else TOUCH_HIM).replace(a) { m -> if (free(a.take(m.range.first))) "dir" else m.value } }
     private val A_HIM = Regex("(?<!\\p{L})(?:den|einen|ihren|meinen|diesen|der|dem|einem) \\p{Lu}")
+
+    /** "Also, Spieler.": the word is ours, from the notes, and nobody talks to anybody like that (measured 2026-12-30). */
+    fun called(text: String, player: String?): String = CALLED.replace(text) { val n = player?.callName().orEmpty(); if (n.isEmpty()) "" else ", $n" }
+    private val CALLED = Regex(", Spieler(?=[.!?…,])")
 
     /** [gender] of the one who speaks as [Prompts.genderOf] says it, [player]: "m", "w" or unsaid, [name]: what the speaker is called, [others]: everybody else around. */
     fun told(text: String, gender: String?, player: String, name: String, others: List<String>): String { val she = gender?.startsWith("w") ?: return text

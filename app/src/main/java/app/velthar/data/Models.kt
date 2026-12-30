@@ -123,6 +123,7 @@ data class Character(
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
     val promises: List<Promise> = emptyList(),         // what the player gave them their word on (game/Promises.kt)
     val tryst: Plan? = null,                           // the evening the two of you agreed on (game/Tryst.kt)
+    val spotKnown: Boolean = false,                    // the player found where a touch does most (game/Spot.kt)
     val nights: List<Night> = emptyList(),             // when the two of you were close (game/Nights.kt)
     val love: LoveWay? = null,                         // how love scenes go with this one; null = as everywhere ([Filters])
     val shared: List<Shared> = emptyList(),            // questions you both answered (game/Both.kt)

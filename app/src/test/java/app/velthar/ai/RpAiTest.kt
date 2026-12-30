@@ -67,7 +67,7 @@ class RpAiTest {
         /** The hour on the phone, for an evening agreed on; null = no clock. */
         var hour: Int? = null; var tryst: app.velthar.data.Plan? = null
         /** Which stage directions to try, while the rules stay where they are. */
-        var told: Int? = null; var fire = false
+        var told: Int? = null; var fire = false; var spot = false
         val report = StringBuilder("# $title\n\n${me.name} · affection $affection · romance ${filters.romance} · FSK ${filters.fsk}\n\n")
         var passed = 0; var failed = 0
 
@@ -79,7 +79,7 @@ class RpAiTest {
                 (if (app.velthar.game.Dates.playing(history, profile.filters.safeword)) app.velthar.game.Dates.PROPS else " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                 Claims.hint(user, profile.bag, me.items, me.name)) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
-                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + (hour?.let { h -> val was = tryst; val now = app.velthar.game.Tryst.heard(was, user, 100, h, history.dropLast(1).lastOrNull { it.role == "assistant" }?.text.orEmpty()); tryst = app.velthar.game.Tryst.after(now, 100, h, user); app.velthar.game.Tryst.note(now, was, profile, me, 100, h, history.count { it.role == "assistant" } * 2, user, turns = history) } ?: "") + app.velthar.game.Nights.recall(me, user, app.velthar.game.Grown.cast(profile, listOf(me), history), turns = history) + app.velthar.game.OverCall.arrived(user, app.velthar.game.Grown.cast(profile, listOf(me)), me) + (if (fire) app.velthar.game.Fireside.remembered(me, profile) else "") + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile.copy(filters = profile.filters.copy(romance = told ?: profile.filters.romance)), listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
+                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + (hour?.let { h -> val was = tryst; val now = app.velthar.game.Tryst.heard(was, user, 100, h, history.dropLast(1).lastOrNull { it.role == "assistant" }?.text.orEmpty()); tryst = app.velthar.game.Tryst.after(now, 100, h, user); app.velthar.game.Tryst.note(now, was, profile, me, 100, h, history.count { it.role == "assistant" } * 2, user, turns = history) } ?: "") + app.velthar.game.Nights.recall(me, user, app.velthar.game.Grown.cast(profile, listOf(me), history), turns = history) + app.velthar.game.OverCall.arrived(user, app.velthar.game.Grown.cast(profile, listOf(me)), me) + (if (fire) app.velthar.game.Fireside.remembered(me, profile) else "") + (if (spot) app.velthar.game.Spot.note(history, app.velthar.game.Grown.cast(profile, listOf(me), history), me) else "") + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile.copy(filters = profile.filters.copy(romance = told ?: profile.filters.romance)), listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
@@ -259,6 +259,14 @@ class RpAiTest {
             ChatMessage("assistant", "*tippt auf ihre Brusttasche* Morgen also. Die Karte bleibt bei mir, Kapitän, und dein Hut auch.")).map { it.copy(time = it.time - 3 * 86_400_000L) }
         val a = c.turn(plan.ask, plan.title); c.check("picks up the end", Regex("karte|hut|morgen|wieder", RegexOption.IGNORE_CASE).containsMatchIn(a.text), a.text.take(300)); c.turn("*Ich lege die Stiefel auf deinen Tisch.* Reden wir über den Hut."); c.finish()
     }
+
+    /** Hot and cold: the player looks for the one place, from far away to right there, and comes back to it later. */
+    @Test fun hotAndCold() = go { val s = app.velthar.game.Spot; val out = StringBuilder()
+        try { for ((id, en) in listOf("ysolde" to false, "brann" to false, "dagny" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 80, adult.copy(romance = 3), "spot-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; fun of(h: app.velthar.game.Spot.Heat) = s.ALL.first { s.heat(c.me, it) == h }
+            out.appendLine("## ${c.me.name}: ${s.of(c.me).name}\n"); c.turn(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht zu dir und küsse dich.*")
+            for ((i, h) in app.velthar.game.Spot.Heat.entries.withIndex()) { val l = s.line(of(h), i == 0); val r = c.turn(l); out.appendLine("🧑 $l [$h]\n${r.text}\n") }
+            c.me = c.me.copy(spotKnown = true); c.turn(if (en) "What are you reading?" else "Was liest du gerade?"); val l = s.again(c.me); out.appendLine("🧑 $l\n${c.turn(l).text}\n") }
+        } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-spot.md").writeText(out.toString()) } }
 
     /** The next day, under four eyes: the one who was in on it, and the one who only suspected something. */
     @Test fun afterTheSecret() = go { val m = app.velthar.game.Hush.Move.entries; val out = StringBuilder(); val day = System.currentTimeMillis() - 20 * 3_600_000L

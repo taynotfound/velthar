@@ -161,6 +161,14 @@ internal fun DawnBar(ways: List<Pair<app.velthar.game.Camp.Dawn, String>>, onWri
 internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.game.Camp.Reply, String>>, onWrite: (String) -> Unit) = Ways(tr("🤫 $asks will es wissen. Was sagst du?", "🤫 $asks wants to know. What do you say?"),
     ways.map { (r, line) -> when (r) { app.velthar.game.Camp.Reply.TELL -> tr("Zugeben", "Admit it"); app.velthar.game.Camp.Reply.DENY -> tr("Abstreiten", "Deny it"); app.velthar.game.Camp.Reply.THEIRS -> tr("$with entscheidet", "$with decides") } to line }, onWrite)
 
+/** Looking for the one place where a touch does most: cold, warm, hot. Once found, it is a button of its own. */
+@Composable
+internal fun SpotBar(c: Character, turns: List<ChatMessage>, onWrite: (String) -> Unit) { val s = app.velthar.game.Spot; val tried = remember(turns) { s.tried(turns) }; var open by remember(c.id) { mutableStateOf(false) }; val n = c.name.callName()
+    val round = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+    if (c.spotKnown) { AssistChip({ onWrite(s.again(c)) }, { Text(tr("Genau da: ${s.of(c).name}", "Right there: ${s.of(c).name}")) }, Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp), leadingIcon = { Text("✨") }, shape = round); return }
+    if (tried.isEmpty() && !open) { AssistChip({ open = true }, { Text(tr("Die empfindlichste Stelle suchen", "Look for the most sensitive spot")) }, Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp), leadingIcon = { Text("🔎") }, shape = round); return }
+    Ways(if (tried.isEmpty()) tr("🔎 Wo ist $n am empfindlichsten? Fang irgendwo an.", "🔎 Where is $n most sensitive? Begin anywhere.") else s.says(c, turns), s.left(turns).map { it.name to s.line(it, tried.isEmpty()) }, onWrite) }
+
 /** What is going on in secret at this fire and could go on now. */
 @Composable
 internal fun hushAt(vm: app.velthar.AppViewModel, g: GroupChat, members: List<Character>) = remember(g.messages, vm.profile) { app.velthar.game.Hush.state(g.messages, app.velthar.game.Grown.cast(vm.profile, members, g.messages), members) }?.takeIf { !it.answered && g.messages.lastOrNull()?.role == "assistant" }

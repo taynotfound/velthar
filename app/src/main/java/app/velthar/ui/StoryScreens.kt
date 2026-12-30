@@ -187,8 +187,10 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val traced = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Trace.state(s.messages, dear, f.filters.safeword) }
             val candid = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Candor.state(s.messages, dear, f.filters.safeword) }
             val blind = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Blind.state(s.messages, dear, f.filters.safeword) }
-            val looking = dear != null && (blind != null || candid != null || traced != null || held != null || hunt != null || !dear.spotKnown && (scene && seeking || remember(s.messages, dear.id) { spot.tried(s.messages, dear.name.callName()).isNotEmpty() }))
-            if (blind != null && dear != null) BlindBar(dear, blind, vm.data.settings.haptics, book = true) { follow = it }
+            val dice = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Tumble.state(s.messages, f.filters.safeword) }
+            val looking = dear != null && (dice != null || blind != null || candid != null || traced != null || held != null || hunt != null || !dear.spotKnown && (scene && seeking || remember(s.messages, dear.id) { spot.tried(s.messages, dear.name.callName()).isNotEmpty() }))
+            if (dice != null && dear != null) TumbleBar(vm, dear, dice, book = true) { follow = it }
+            else if (blind != null && dear != null) BlindBar(dear, blind, vm.data.settings.haptics, book = true) { follow = it }
             else if (traced != null && dear != null) TraceBar(dear, traced, vm.data.settings.haptics, book = true) { follow = it }
             else if (candid != null && dear != null) CandorBar(dear, candid, book = true) { follow = it }
             else if (held == null && dear != null && s.messages.lastOrNull()?.let { it.role == "assistant" && app.velthar.game.Blind.offered(it.text) } == true) Ways(tr("🙈 ${shortName(dear)} versteckt etwas hinter dem Rücken.", "🙈 ${shortName(dear)} is hiding something."), app.velthar.game.Blind.replies()) { follow = spot.tale(it, dear.name.callName()) }

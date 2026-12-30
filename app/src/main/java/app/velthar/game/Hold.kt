@@ -49,7 +49,7 @@ object Hold {
     fun state(all: List<ChatMessage>, c: Character, safeword: String = "", n: String = ""): State? { val turns = Embers.sitting(all).filter { it.role == "user" || it.role == "assistant" }
         val at = turns.indexOfLast { m -> m.role == "user" && STARTS.any { it in m.text || n.isNotEmpty() && Spot.tale(it, n) in m.text } }; if (at < 0) return null
         var s = State(emptyList(), nerve(c), nerve(c), End.OPEN, null, true)
-        for (m in turns.drop(at + 1)) { if (m.role == "assistant") { if (s.end == End.OPEN && gaveIn(m.text)) s = State(s.done, 0, s.of, End.THEY, s.last, true); continue }; if (app.velthar.ai.Prompts.signal(m.text, safeword) > 1 || s.end != End.OPEN || Trace.part(m.text) || Candor.part(m.text) || Blind.part(m.text)) return null
+        for (m in turns.drop(at + 1)) { if (m.role == "assistant") { if (s.end == End.OPEN && gaveIn(m.text)) s = State(s.done, 0, s.of, End.THEY, s.last, true); continue }; if (app.velthar.ai.Prompts.signal(m.text, safeword) > 1 || s.end != End.OPEN || Trace.part(m.text) || Candor.part(m.text) || Blind.part(m.text) || Tumble.part(m.text)) return null
             val k = Move.entries.firstOrNull { it.isIn(m.text, n) }
             s = if (k != null) { val left = maxOf(0, s.left - if (k in s.done) 1 else k.power * if (k == weak(c)) 2 else 1); State((s.done + k).distinct(), left, s.of, if (left == 0) End.THEY else End.OPEN, k, true) }
                 else if (listOf(GIVE_DE, GIVE_EN).any { it in m.text || n.isNotEmpty() && Spot.tale(it, n) in m.text } || kissed(m.text)) State(s.done, s.left, s.of, End.PLAYER, null, true) else State(s.done, s.left, s.of, End.OPEN, null, false) }

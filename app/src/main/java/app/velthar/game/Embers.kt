@@ -131,7 +131,7 @@ object Embers {
         if (at != At.AFTER && sore(turns, who.name)) return head + "Zwischen euch steht noch etwas: Der Spieler hat $n eben erst gekränkt, und eine Berührung macht das nicht ungeschehen. $n geht NICHT darauf ein, sondern sagt, was wehgetan hat. Erst wenn das wirklich geklärt ist, darf es wieder nah werden. "
         if (at == At.AFTER) return if (turn % 2 == 0) "" else "EIGENER WILLE: $n sagt in einem Satz, was davon gut war und was beim nächsten Mal anders sein soll, ohne Schmeichelei und ohne Urteil. "
         // A game has its own answer, and a wish of theirs would get in the way of it: somebody undressed instead of guessing the word.
-        if (Hold.part(said) || Trace.part(said) || Blind.part(said) || Blind.state(turns, who)?.fresh == true || Candor.state(turns, who)?.fresh == true || Spot.tried(turns, "").isNotEmpty() && Spot.touched(said) != null || Spot.tried(turns, n).isNotEmpty() && Spot.touched(said, n) != null) return ""
+        if (Hold.part(said) || Trace.part(said) || Blind.part(said) || Tumble.part(said) || Blind.state(turns, who)?.fresh == true || Candor.state(turns, who)?.fresh == true || Spot.tried(turns, "").isNotEmpty() && Spot.touched(said) != null || Spot.tried(turns, n).isNotEmpty() && Spot.touched(said, n) != null) return ""
         // Whoever asks wants to hear something: a wish of their own that came first left the question lying there.
         if (at != At.THERE && '?' in said.replace(Regex("\\*[^*]*\\*"), " ")) return "EIGENER WILLE: Der Spieler hat etwas gefragt. $n antwortet zuerst genau darauf, ehrlich und auf eigene Art, auch wenn die Antwort dem Spieler nicht schmeichelt, und bleibt bis zum Schluss bei diesem Thema. "
         // Near the end nobody starts an argument, and when the evening turns, that turn is step enough.
@@ -569,7 +569,7 @@ object Embers {
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = Daydreams.awake(turns.filter { it.role != "image" }.takeLast(9)).takeLast(8)
         if (t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 }) return At.NONE
-        val n = t.count { near(it.text) }; if (t.takeLast(3).any { it.role == "user" && (Hold.part(it.text) || Trace.part(it.text) || Candor.part(it.text) || Blind.part(it.text)) }) return if (n >= 3) At.THERE else At.NEARING; if (n == 0 || t.takeLast(3).none { near(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
+        val n = t.count { near(it.text) }; if (t.takeLast(3).any { it.role == "user" && (Hold.part(it.text) || Trace.part(it.text) || Candor.part(it.text) || Blind.part(it.text) || Tumble.part(it.text)) }) return if (n >= 3) At.THERE else At.NEARING; if (n == 0 || t.takeLast(3).none { near(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
         return if (n >= 2 && t.lastOrNull { it.role == "user" }?.let { over(it.text) } == true) At.AFTER else if (n >= 3) At.THERE else At.NEARING }
 
     /** Told not to freeze after a kiss, they all froze; told what the hands do, they do it (measured 2026-12-30). */

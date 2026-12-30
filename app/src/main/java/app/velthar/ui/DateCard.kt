@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -185,7 +186,8 @@ internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit)
     val mine = PairWay("🔎", if (c.mineKnown.isEmpty()) tr("Jetzt sucht $n deine", "Now $n looks for yours") else tr("$n noch einmal suchen lassen", "Let $n look again"), tr("Du sagst kalt, warm oder heiß.", "You say cold, warm or hot.")) { onWrite(s.seek()) }
     val ask = if (c.nights.isEmpty() || (e.secrets(c) - e.found(c)).isEmpty()) emptyList() else listOf(PairWay("💬", tr("Was magst du?", "What do you like?"), tr("$n verrät dir etwas, das du noch nicht weißt.", "$n tells you something you do not know yet.")) { onWrite(app.velthar.game.Knows.ask()) })
     val blind = PairWay("🙈", tr("Augen zu", "Eyes shut"), tr("$n berührt dich mit etwas, du errätst womit. Danach ist $n dran.", "$n touches you with something, you guess what it is. Then it is $n's turn.")) { onWrite(app.velthar.game.Blind.start()) }
-    return listOf(truth, blind, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
+    val dice = PairWay("🎲", tr("Zwei Würfel", "Two dice"), tr("Einer sagt, was, der andere, wo. Ihr seid abwechselnd dran.", "One says what, the other one where. You take turns.")) { onWrite(app.velthar.game.Tumble.start()) }
+    return listOf(truth, dice, blind, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
 
 /** Something for the two of them, with the rules in one line: nobody has to try a button to find out what it does. */
 internal class PairWay(val icon: String, val title: String, val what: String, val go: () -> Unit)
@@ -206,6 +208,21 @@ internal fun TraceBar(c: Character, s: app.velthar.game.Trace.State, haptics: Bo
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { t.choices(s, c).forEach { w -> AssistChip({ write(t.guess(w)) }, { Text(w) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
         else { val mis = s.at == app.velthar.game.Trace.At.MISREAD
             Ways(if (mis) tr("✍️ $n hat »${s.said}« gelesen.", "✍️ $n read “${s.said}”.") else tr("✍️ Es war »${s.word}«. Und jetzt?", "✍️ It was “${s.word}”. And now?"), (if (mis) listOf(tr("Noch einmal, langsamer", "Once more, slowly") to t.again(s.word)) else emptyList()) + (tr("Noch ein Wort für mich", "Another word for me") to t.start()) + t.words().filter { it != s.word }.map { w -> tr("✍️ „$w“ schreiben", "✍️ Write “$w”") to t.write(w) }, write) } } }
+
+/** Two dice that tumble and come to rest; the throw counts once it is taken, and until then it can be thrown again. */
+@Composable
+internal fun TumbleBar(vm: app.velthar.AppViewModel, c: Character, s: app.velthar.game.Tumble.State, book: Boolean = false, onWrite: (String) -> Unit) { val t = app.velthar.game.Tumble; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
+    var got by remember(s.count, s.at) { mutableStateOf<app.velthar.game.Tumble.Throw?>(null) }; var mine by remember(s.count, s.at) { mutableStateOf(false) }; var run by remember(s.count, s.at) { mutableIntStateOf(0) }; var rolling by remember { mutableStateOf(false) }; val turn = remember { androidx.compose.animation.core.Animatable(0f) }; val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(run) { if (run > 0) { rolling = true; turn.snapTo(0f); for (i in 1..7) { got = t.roll(vm.profile, got); if (vm.data.settings.haptics) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); turn.animateTo(i * 90f, androidx.compose.animation.core.tween(50 + i * 14)) }; got = t.roll(vm.profile, s.last); turn.animateTo(720f, androidx.compose.animation.core.tween(180)); rolling = false } }
+    fun go(me: Boolean) { mine = me; run++ }
+    val show = got ?: s.last; Column(Modifier.fillMaxWidth().padding(horizontal = Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Text(if (rolling) tr("🎲 Sie rollen …", "🎲 They are rolling …") else if (got != null) (if (mine) tr("🎲 Du bist dran. $n hält still.", "🎲 Your turn. $n holds still.") else tr("🎲 $n ist dran.", "🎲 It is $n's turn.")) else if (show == null) tr("🎲 Wer ist zuerst dran?", "🎲 Who goes first?") else tr("🎲 Wer ist jetzt dran?", "🎲 Whose turn is it now?"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { @Composable fun die(icon: String, label: String, way: Float) = Surface(Modifier.weight(1f).heightIn(min = 64.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, if (got != null && !rolling) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                Row(Modifier.padding(Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.s, androidx.compose.ui.Alignment.CenterHorizontally), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text(icon, Modifier.graphicsLayer { rotationZ = turn.value * way }, style = MaterialTheme.typography.headlineSmall); Text(label, style = MaterialTheme.typography.titleSmall) } }
+            die(show?.what?.icon ?: "🎲", show?.what?.name ?: tr("Was?", "What?"), 1f); die(show?.spot?.icon ?: "🎲", show?.spot?.name ?: tr("Wo?", "Where?"), -1f) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalArrangement = Arrangement.spacedBy(6.dp)) { val chip = androidx.compose.foundation.shape.RoundedCornerShape(24.dp); @Composable fun way(label: String, does: () -> Unit) = AssistChip(does, { Text(label) }, Modifier.heightIn(min = 48.dp), enabled = !rolling, shape = chip)
+            val take = got; if (take != null) { Button({ write(t.line(take, mine)) }, Modifier.heightIn(min = 48.dp), enabled = !rolling) { Text(tr("Gilt", "It counts")) }; way(tr("Neu würfeln", "Throw again")) { run++ } }
+            else { val me = tr("Ich", "Me"); val them = n; if (s.at == app.velthar.game.Tumble.At.THEIRS) { way(me) { go(true) }; way(them) { go(false) } } else { way(them) { go(false) }; way(me) { go(true) } }; if (s.last != null) way(tr("Noch mal, langsamer", "Again, but slower")) { write(t.slower()) } } } } }
 
 /** Eyes shut: what it feels like, drawn and in words, and below what it could be; then everything one could touch them with. */
 @Composable

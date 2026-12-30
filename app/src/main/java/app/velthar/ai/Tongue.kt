@@ -9,6 +9,10 @@ object Tongue {
     private fun words(t: String) = Regex("<[^>]*>").replace(t, " ").lowercase().split(Regex("[^\\p{L}']+")).filter { it.isNotEmpty() }
     /** Is this German although it should be English? Names and a single stray word don't count. */
     fun german(text: String): Boolean { val w = words(text); val de = w.count { it in DE }; return de >= 2 && de > w.count { it in EN } }
+    private val STARS = Regex("\\*([^*]+)\\*")
+    /** The words are English, but what they do between the *stars* is not. */
+    fun slipped(text: String) = wrong(text) || gestures(text)
+    private fun gestures(text: String) = Lang.en && german(STARS.findAll(text).joinToString(" ") { it.groupValues[1] })
     fun wrong(text: String) = Lang.en && german(text)
     /** For the end of a prompt whose rules are German. The tags and the fixed answer words stay as they are. */
     val last: String get() = if (Lang.en) "\nLANGUAGE: The player plays in ENGLISH. Every word the player gets to read is natural English, never German; the German above are only instructions for you. Tag names and the fixed answer words of the format stay exactly as given." else ""

@@ -315,8 +315,8 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     fun tellsOfThemselves(said: String) = ABOUT_ME.containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), " "))
     fun factHint(said: String): String = if (tellsOfThemselves(said)) " | MERKEN: Der Spieler erzählt gerade etwas über sich. Ist es neu und bleibt es wahr (Name, Menschen, Tiere, Vorlieben, Pläne, Sorgen), gehört an dein Ende <fact>kurzer Satz</fact>." else ""
     fun chatReminder(name: String, playerName: String?, prefs: Preferences? = null) =
-        " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (*zieht eine Braue hoch*). " +
-            (if (Lang.en) "Antwort UND <ideas> auf Englisch. " else "") +
+        " | ERINNERUNG: Du bist ${name}, bleib in der Rolle. Handlungen in *Sternchen* ohne \"Ich\" (${tr("*zieht eine Braue hoch*", "*raises an eyebrow*")}). " +
+            (if (Lang.en) "ALLES auf Englisch: die Antwort, die Handlungen in *Sternchen* UND <ideas>, auch wenn in deinen Beispielen oder früheren Antworten Deutsches steht. " else "") +
             (playerName?.let { "Der Spieler heißt $it. " } ?: "") +
             (prefs?.let { genderLine(it) }?.let { "$it " } ?: "Geschlecht des Spielers nicht raten. ") +
             "Wer ist wer: DU bist $name, der Spieler ist \"du\" – auch in *Handlungen* immer \"du/dich/dir\", nie \"er/ihn/ihm\" oder \"sie/ihr\" für den Spieler. Bittet er dich um etwas (erklären, zeigen, beibringen, geben), tust DU es – dreh die Rolle nicht um. " +

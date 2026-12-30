@@ -39,5 +39,10 @@ object OverCall {
                 else -> "Es wird ruhig. $n bleibt noch einen Augenblick in der Leitung, sagt etwas Einfaches und Warmes und lässt den Spieler gehen, wenn er gehen will. " } +
             (if (at == Embers.At.AFTER) "" else "Die eine Geste dieser Antwort, in *Sternchen* und mit eigenen Worten: dass $n $seen. ") + Shame.scene(who, turn) + (if (at != Embers.At.AFTER && turn % 3 == 2) "$n darf vorschlagen, dass ihr euch heute noch seht, statt nur davon zu reden. " else "") + "Was der Spieler gerade tut, trägt oder fühlt, bestimmt nur der Spieler." }
 
+    private val HUNG_UP = Regex("(?:lege? auf|aufgelegt|hang up|hung up)(?!\\p{L})[^\\n]{0,120}(?:tür|\\bdoor)", RegexOption.IGNORE_CASE)
+    /** At the door a minute later nobody asks what brings you here: they were just talking about it. */
+    fun arrived(said: String, p: Profile, who: Character): String { if (!allowed(p, who) || !HUNG_UP.containsMatchIn(said)) return ""; val n = who.name.callName()
+        return " | AN DER TÜR: Eben habt ihr noch telefoniert, jetzt steht der Spieler wirklich da. $n hat gehofft, dass er kommt, macht sofort auf und holt ihn aus der Kälte herein, auf die eigene Art, ob stolz, frech oder verlegen. Man sieht, was $n in der Zwischenzeit noch schnell getan hat (aufgeräumt, Feuer nachgelegt, sich umgezogen). Dann löst $n etwas ein, das eben am Telefon gesagt wurde, ein kleines Stück davon. " }
+
     fun coming() = tr("*Ich lege auf, nehme meinen Mantel und klopfe kurz darauf an deine Tür.* Nur reden war mir zu wenig.", "*I hang up, grab my coat and knock on your door a little later.* Talking was not enough for me.")
 }

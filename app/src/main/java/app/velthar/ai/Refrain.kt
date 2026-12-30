@@ -18,9 +18,9 @@ object Refrain {
     private fun nouns(t: String): List<Pair<String, Boolean>> = WORD.findAll(t).filter { it.value.length > 3 && it.value[0].isUpperCase() && !BODY.matches(it.value) }.map { m -> m.value to (t.substring(0, m.range.first).trimEnd(' ', '*', '„', '»', '\n').lastOrNull().let { it == null || it in ".!?…:" }) }.toList()
 
     /** [before]: the answers so far, the newest last. [said]: the player's message; what they speak of may close an answer. [names]: whoever is in it anyway. */
-    fun spared(text: String, before: List<String>, said: String, names: List<String>): String = cut(text, before, said, names, ::last)
+    fun spared(text: String, before: List<String>, said: String, names: List<String>): String = cut(kissedLike(text, before), before, said, names, ::last)
     /** The same in an adventure, where the rune under the sleeve glows on every page. What one of the [options] takes up stays. */
-    fun page(text: String, before: List<String>, said: String, names: List<String>, options: List<String>): String = cut(unwaited(untold(directed(text))), before, (options + said).joinToString(" "), names, ::lastPage)
+    fun page(text: String, before: List<String>, said: String, names: List<String>, options: List<String>): String = cut(unwaited(untold(directed(kissedLike(text, before)))), before, (options + said).joinToString(" "), names, ::lastPage)
     /** "She waits and leaves the next step to you": true of every page, since three choices stand right below it (measured 2026-12-30: eleven pages out of sixteen). */
     private val WAITS = Regex("^(?:Dann |Und |Aber )?(?:\\p{Lu}\\p{Ll}+ |er |sie )?(?:[Ww]artet|[Ww]aits)(?!\\p{L})|(?<!\\p{L})(?:lässt dir (?:die Wahl|den nächsten Schritt|Zeit)|leaves? (?:the choice|the next (?:step|move)) to you)(?!\\p{L})")
     private val AND_WAITS = Regex(",? (?:und|aber|and|but)(?: dann| then)?(?: er| sie| he| she)? (?:wartet|waits)(?!\\p{L})[^„“”»«\"\\n]*$")
@@ -31,8 +31,21 @@ object Refrain {
     /** Stage directions read out loud: what stands in the note comes back word for word ("on a sudden one can feel: Brandt has a scar"). */
     private val FELT = Regex("Dabei ist (?:auf einmal|plötzlich) zu spüren: (?:\\p{Lu}\\p{Ll}+|er|sie|Er|Sie) hat ")
     private val FIRST_SAID = Regex(",? (?:und|aber|denn|doch) (?:sein|ihr|der) erster? (?:gesprochener? )?Satz [^„“”»«\"\\n.!?]{3,120}(?=[.!?](?:\\s|$))")
+    private val FIRST_EN = Regex(",? (?:and|but) (?:his|her|the) first (?:spoken )?(?:sentence|words?) [^„“”»«\"\\n.!?]{3,120}(?=[.!?](?:\\s|$))")
     private val FIRST_DONE = Regex(",? und das ist das Erste, was (?:er|sie) tut(?=:)")
-    private fun directed(text: String) = text.replace(FELT, "Und dann, unter deinen Fingern: ").replace(FIRST_SAID, "").replace(FIRST_DONE, "")
+    /** "You kiss like somebody who …": once it is a compliment, the second time a habit of the model. */
+    private val KISS_LIKE = Regex("(?<!\\p{L})(?:(?:Du|du) küss?s?t(?:est)?|(?:You|you) kiss(?:ed)?)(?: mich| me)?,? (?:wie|als|like|as if|as though) [^.!?…„“”»«\"*\n]*[.!?…]+")
+    private fun kissedLike(text: String, before: List<String>): String = asked(if (before.none(KISS_LIKE::containsMatchIn)) text else without(text, KISS_LIKE))
+    /** "I'm not waiting for permission anymore": whoever leads is still asked and still asks; as a boast it has no place here (measured 2026-12-30). */
+    private val NO_ASKING = Regex("(?<!\\p{L})(?:(?:So |Then |Dann |Also )?(?:I['’]?m|I am|Ich) (?:not (?:waiting for permission|asking (?:for permission|anymore|any more|again))|done (?:asking|waiting for permission)|going to stop asking|(?:frage?|warte?) (?:dich )?(?:jetzt |ab jetzt |heute )?(?:nicht (?:mehr )?um Erlaubnis|nicht (?:mehr )?auf (?:deine )?Erlaubnis|nicht mehr(?= *[.!…])))|(?:You|Du) (?:stopped asking|don['’]t get a say|hast (?:hier |jetzt )?nichts (?:mehr )?zu sagen(?= *[.!…])))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
+    private fun asked(text: String): String { var t = text; repeat(4) { val n = without(t, NO_ASKING); if (n == t) return t; t = n }; return t }
+    /** The first sentence [what] finds is left out, unless a quotation or the answer would be empty without it. */
+    private fun without(text: String, what: Regex): String { for (m in what.findAll(text)) {
+        val a = text.substring(0, m.range.first); val b = text.substring(m.range.last + 1); val opens = a.trimEnd().lastOrNull()
+        if (opens != null && opens !in ".!?…*„“”»«\"" || b.isBlank() && a.isBlank() || opens != null && opens in "„“”»«\"" && b.isNotEmpty() && b.first() in "“”»«\"" || a.length + b.length < 40) continue
+        return if (b.isNotEmpty() && b.first() in "“”»«\"") a.trimEnd() + b else a + b.trimStart(' ') }
+        return text }
+    private fun directed(text: String) = text.replace(FELT, "Und dann, unter deinen Fingern: ").replace(FIRST_SAID, "").replace(FIRST_EN, "").replace(FIRST_DONE, "")
     /** "I don't let myself be rushed." in front of a page told from outside: what a companion was meant to think, not to tell. */
     private fun untold(text: String): String { val m = Regex("^\\s*(?:Ich|I) [^.!?…„“”»«\"\\n]{3,120}[.!…]\\s+(?=\\p{Lu})").find(text) ?: return text; val rest = text.substring(m.range.last + 1); return if (rest.length < 80 || Regex("^(?:Ich|I|Mein\\p{L}*|My) ").containsMatchIn(rest)) text else rest }
     private fun cut(text: String, before: List<String>, said: String, names: List<String>, last: (String) -> String?): String { val end = last(text) ?: return text; val rest = text.trim().removeSuffix(end).trimEnd(); if (rest.length < 80 || COUNTS.containsMatchIn(end)) return text

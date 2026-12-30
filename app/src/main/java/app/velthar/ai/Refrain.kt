@@ -20,7 +20,7 @@ object Refrain {
     /** [before]: the answers so far, the newest last. [said]: the player's message; what they speak of may close an answer. [names]: whoever is in it anyway. */
     fun spared(text: String, before: List<String>, said: String, names: List<String>): String = cut(text, before, said, names, ::last)
     /** The same in an adventure, where the rune under the sleeve glows on every page. What one of the [options] takes up stays. */
-    fun page(text: String, before: List<String>, said: String, names: List<String>, options: List<String>): String = cut(unwaited(untold(text)), before, (options + said).joinToString(" "), names, ::lastPage)
+    fun page(text: String, before: List<String>, said: String, names: List<String>, options: List<String>): String = cut(unwaited(untold(directed(text))), before, (options + said).joinToString(" "), names, ::lastPage)
     /** "She waits and leaves the next step to you": true of every page, since three choices stand right below it (measured 2026-12-30: eleven pages out of sixteen). */
     private val WAITS = Regex("^(?:Dann |Und |Aber )?(?:\\p{Lu}\\p{Ll}+ |er |sie )?(?:[Ww]artet|[Ww]aits)(?!\\p{L})|(?<!\\p{L})(?:lässt dir (?:die Wahl|den nächsten Schritt|Zeit)|leaves? (?:the choice|the next (?:step|move)) to you)(?!\\p{L})")
     private val AND_WAITS = Regex(",? (?:und|aber|and|but)(?: dann| then)?(?: er| sie| he| she)? (?:wartet|waits)(?!\\p{L})[^„“”»«\"\\n]*$")
@@ -28,6 +28,11 @@ object Refrain {
         if (end.length > 200 || end.last() !in ".…" || end.any { it in "„“”»«\"?" }) return text
         val cut = if (WAITS.containsMatchIn(end)) t.substring(0, from).trimEnd() else AND_WAITS.find(end)?.takeIf { it.range.first >= 12 }?.let { t.substring(0, from + it.range.first).trimEnd(',', ' ') + "." } ?: return text
         return if (cut.length < 80) text else cut }
+    /** Stage directions read out loud: what stands in the note comes back word for word ("on a sudden one can feel: Brandt has a scar"). */
+    private val FELT = Regex("Dabei ist (?:auf einmal|plötzlich) zu spüren: (?:\\p{Lu}\\p{Ll}+|er|sie|Er|Sie) hat ")
+    private val FIRST_SAID = Regex(",? (?:und|aber|denn|doch) (?:sein|ihr|der) erster? (?:gesprochener? )?Satz [^„“”»«\"\\n.!?]{3,120}(?=[.!?](?:\\s|$))")
+    private val FIRST_DONE = Regex(",? und das ist das Erste, was (?:er|sie) tut(?=:)")
+    private fun directed(text: String) = text.replace(FELT, "Und dann, unter deinen Fingern: ").replace(FIRST_SAID, "").replace(FIRST_DONE, "")
     /** "I don't let myself be rushed." in front of a page told from outside: what a companion was meant to think, not to tell. */
     private fun untold(text: String): String { val m = Regex("^\\s*(?:Ich|I) [^.!?…„“”»«\"\\n]{3,120}[.!…]\\s+(?=\\p{Lu})").find(text) ?: return text; val rest = text.substring(m.range.last + 1); return if (rest.length < 80 || Regex("^(?:Ich|I|Mein\\p{L}*|My) ").containsMatchIn(rest)) text else rest }
     private fun cut(text: String, before: List<String>, said: String, names: List<String>, last: (String) -> String?): String { val end = last(text) ?: return text; val rest = text.trim().removeSuffix(end).trimEnd(); if (rest.length < 80 || COUNTS.containsMatchIn(end)) return text

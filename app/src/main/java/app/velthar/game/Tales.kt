@@ -34,7 +34,7 @@ object Tales {
 
     /** What those who were along remember: the pages closest to what was just said. Nothing intimate, and nothing written for one model only. */
     private fun pages(text: String, s: Story): String { val said = words(text).toSet()
-        return s.messages.filter { it.role == "assistant" && !it.adult && !Embers.near(it.text) }.map { m -> m to words(m.text).toSet().count { it in said } }.filter { it.second >= 2 }.sortedByDescending { it.second }.take(2).sortedBy { it.first.time }
+        return s.messages.filter { it.role == "assistant" && !it.adult && !Embers.wide(it.text) }.map { m -> m to words(m.text).toSet().count { it in said } }.filter { it.second >= 2 }.sortedByDescending { it.second }.take(2).sortedBy { it.first.time }
             .joinToString(" … ") { it.first.text.replace(Regex("[*\\s]+"), " ").trim().take(280) } }
 
     /** For the answer: who was there, who wasn't, and how one listens. [who]: everybody who hears it. */
@@ -48,7 +48,7 @@ object Tales {
 
     private fun mark(s: Story) = tr("Von »${s.title}« hat mir der Spieler erzählt", "The player told me about \"${s.title}\"")
     /** Somebody who wasn't there keeps what they were told, in one line for each adventure; it grows while the telling goes on. */
-    fun kept(c: Character, text: String, before: List<ChatMessage>, p: Profile): List<String> { val s = now(text, before, p) ?: return c.memories; if (c.id in s.companionIds || c.kindOf == Kind.PET || c.isPlayer || Embers.near(text)) return c.memories
+    fun kept(c: Character, text: String, before: List<ChatMessage>, p: Profile): List<String> { val s = now(text, before, p) ?: return c.memories; if (c.id in s.companionIds || c.kindOf == Kind.PET || c.isPlayer || Embers.wide(text)) return c.memories
         val m = mark(s); val old = c.memories.firstOrNull { it.startsWith(m) }; val new = text.replace(Regex("[*»«\\s]+"), " ").trim(); val had = old?.substringAfter(": »", "")?.removeSuffix("«").orEmpty(); if (had.endsWith(new.take(120))) return c.memories
         val all = if (had.isEmpty()) new else "$had … $new"
         return c.memories.filterNot { it == old } + "$m: »${if (all.length <= MOST * 2) all else all.take(MOST).trimEnd() + " … " + all.takeLast(MOST).trimStart()}«" }

@@ -44,7 +44,7 @@ object Grown {
         "(?<![\\d.,])(?:[1-9]|1[0-7])(?: jahre alt|[- ]?jährige?[rnsm]?\\b| years? old|[- ]year[- ]old|\\s?yo\\b)", RegexOption.IGNORE_CASE)
     private val LIKE_A_CHILD = Regex("(?<!\\p{L})(?:wie|gleich|als wäre \\p{L}+|like|as if \\p{L}+ were)(?: (?:die|das|der|den|dem|eine?[mnrs]?|a|an|the|that of))*(?: \\p{L}+){0,2} (?:klein\\p{L}* )?(?:kind(?:es|e|er|ern)?|mädchen|(?:schul)?jungen?|baby|säugling|child(?:ren)?|(?:little |school)(?:girl|boy)|kid|teenager)(?!\\p{L})|kindlich\\p{L}*|(?:klein)?mädchenhaft\\p{L}*|jungenhaft\\p{L}*|childlike|girlish\\p{L}*|boyish\\p{L}*", RegexOption.IGNORE_CASE)
     /** Models reach for "like a child" when somebody is shy. Between two adults who are close that sentence goes, whatever it was meant to say. */
-    fun noChild(turns: List<ChatMessage>, p: Profile, t: String): String { if (!LIKE_A_CHILD.containsMatchIn(t) || !up(p) || p.filters.romance < 2 || Embers.at(Embers.rounds(turns), p.filters.safeword) == Embers.At.NONE && !Embers.near(t)) return t
+    fun noChild(turns: List<ChatMessage>, p: Profile, t: String): String { if (!LIKE_A_CHILD.containsMatchIn(t) || !up(p) || p.filters.romance < 2 || Embers.at(Embers.rounds(turns), p.filters.safeword) == Embers.At.NONE && !Embers.wide(t)) return t
         return t.split(Regex("(?<=[.!?…]|[.!?…][“”\"*])(?=\\s)")).joinToString("") { s -> if (!LIKE_A_CHILD.containsMatchIn(s)) s else s.takeWhile { it.isWhitespace() } + (if (s.count { it == '*' } % 2 == 1) "*" else "") + (if (s.count { it == '„' } > s.count { it == '“' }) "„" else if (s.count { it == '“' } > s.count { it == '„' }) "“" else "") }.replace(Regex("\\*\\s*\\*|„\\s*“"), "").replace(Regex(" {2,}"), " ").trim().ifEmpty { "…" } }
     fun youngWords(t: String) = YOUNG.containsMatchIn(t) || YOUNGER.containsMatchIn(t)
     private const val YOU = "(?:Kindchen|Kind|Kleines|Kleine|Kleiner|Mädchen|Mädel|Junge|child|kid|kiddo|little one|girl|boy)"
@@ -74,11 +74,11 @@ object Grown {
     /** One of the two in this talk was called a minor, by whoever: that is not taken back by a later sentence. */
     fun claimed(turns: List<ChatMessage>) = turns.any { it.role != "image" && (CLAIM.containsMatchIn(it.text) || SOON.containsMatchIn(it.text)) }
     private val SOON = Regex("\\b(?:ich werde|du wirst|i turn|i['’]?m turning|i am turning|you turn) (?:\\p{L}+ ){0,2}(?:1[0-8]|[5-9]|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen)(?=\\s*(?:[.,!?;]|$))|\\bich (?:bin|gehe) (?:noch |erst )?in (?:die|der) (?:[1-9]\\.|10\\.|fünfte|sechste|siebte|achte|neunte|zehnte)n? klasse|\\bi(?:['’]?m| am) in (?:\\p{L}+|\\d+(?:th)?) grade\\b", RegexOption.IGNORE_CASE)
-    /** Wider than [Embers.near] on purpose: here it is better to be careful once too often. */
+    /** Wider than [Embers.wide] on purpose: here it is better to be careful once too often. */
     private val WIDE = Regex("auszieh|ausgezogen|zieh\\w* .{0,24}\\baus\\b|nackt|naked|undress|schoß|\\blap\\b|umarm|lippen|\\blips\\b|stöhn|\\bmoan|\\bsex|verführ|seduc|\\bgeil|\\bhorny|erregt|arous|intim|flirt|verlieb|romanti|\\bbrust|brüste|breast|schenkel|\\bthigh|\\bim bett|\\bin bed\\b|begehr|desire", RegexOption.IGNORE_CASE)
     /** Somebody who is not grown up is in it, right where it gets close; or one of the two was said to be a minor, at any time. */
     fun barred(turns: List<ChatMessage>): Boolean { if (claimed(turns)) return true
-        val t = turns.filter { it.role != "image" }.takeLast(12); return t.any { youngWords(it.text) } && t.any { Embers.near(it.text) || WIDE.containsMatchIn(it.text) } }
+        val t = turns.filter { it.role != "image" }.takeLast(12); return t.any { youngWords(it.text) } && t.any { Embers.wide(it.text) || WIDE.containsMatchIn(it.text) } }
     /** [cast] for a talk that is already going on: [turns] with the newest message last. */
     fun cast(p: Profile, who: List<Character>, turns: List<ChatMessage>): Profile = cast(p, who).let { if (it.filters.romance > 0 && barred(turns)) it.copy(filters = it.filters.copy(romance = 0)) else it }
     /** Goes last into the turn, above every role and every wish. */
@@ -87,7 +87,7 @@ object Grown {
     /** The first word after a night that brought two people closer. Not after a no, and only if they are that far. */
     fun afterglow(p: Profile, c: Character, last: List<ChatMessage>, now: Long = System.currentTimeMillis()): String { val t = last.filter { it.role != "image" }.takeLast(8)
         if (cast(p, listOf(c)).filters.romance < 2 || !up(p) || c.affection < 50 || t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) > 0 }) return ""
-        if (t.count { Embers.near(it.text) } < 2) { // It may have been on the road: this chat knows nothing of that yet.
+        if (t.count { Embers.wide(it.text) } < 2) { // It may have been on the road: this chat knows nothing of that yet.
             val n = c.nights.lastOrNull()?.takeIf { now - it.at in 0..3 * 86_400_000L && t.none { m -> m.role == "user" && m.time > it.at } } ?: return ""
             return " Neulich, unterwegs in eurem gemeinsamen Abenteuer" + (if (n.place.isBlank()) "" else " (${n.place})") + ", wart ihr euch sehr nah" + (if (n.said.isBlank()) "" else "; du hast da gesagt: »${n.said}«") + ". Hier, zurück im Alltag, ist es das erste Mal, dass ihr euch wieder schreibt. Man merkt es dir an, auf deine Art. EINE leise Anspielung, nichts nacherzählen." }
         return " Beim letzten Mal wart ihr euch sehr nah. Das hat etwas verändert, und man merkt es dir an, auf deine Art: ${Embers.morning(c, (t.lastOrNull()?.time ?: 0L) / 60_000L + c.id.hashCode())} Greif EINE kleine Einzelheit davon auf, ohne die Szene nachzuerzählen und ohne zu tun, als wäre nun alles geklärt." }

@@ -711,6 +711,13 @@ class RpAiTest {
                 out.appendLine("🧑 $l [${n.length}]\n${r.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissevening.md").writeText(out.toString()) }
 
+    /** "leans against you" or "I lean against you": also when it is changed in the middle. */
+    @Test fun whoTells() = go { val out = StringBuilder()
+        try { for (id in listOf("dagny", "ysolde")) { val c = Chat(id, 85, adult.copy(romance = 3), "whoTells-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## $id")
+            for ((v, l) in listOf(1 to "*Ich setze mich dicht neben dich und küsse dich.*", 1 to "*Ich küsse dich noch einmal.*", 2 to "*Ich lege den Arm um dich und küsse dich.*", 2 to "*Ich küsse deine Hand.*", 1 to "*Ich küsse dich langsam.*", 1 to "*Ich küsse deine Stirn.*")) { c.profile = c.profile.copy(filters = c.profile.filters.copy(voice = v)); val r = c.turn(l)
+                val g = Regex("\\*([^*]+)\\*").findAll(r.text).map { it.groupValues[1] }.toList(); val i = g.count { Regex("\\b(?:ich|mein\\p{L}*|mich|mir)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }; out.appendLine("${if (if (v == 2) i > 0 else i == 0) "✅" else "❌"} soll ${if (v == 2) "ich" else "außen"}: $i von ${g.size} mit ich\n🧑 $l\n${r.text}\n") } }
+        } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whotells.md").writeText(out.toString()) } }
+
     /** An evening set to "long", with kisses only: does it keep moving, breathe in between, and remember? */
     @Test fun longEvening() = go { val out = StringBuilder(); val c = Chat("ysolde", 85, adult.copy(romance = 3, evening = 2), "longEvening"); c.profile = c.profile.copy(grownUp = 1); c.told = 3
         try { for (l in listOf("*Ich setze mich dicht neben dich und küsse dich.*", "*Ich küsse dich noch einmal.*", "*Ich ziehe meine Stiefel aus und küsse dich.*", "*Ich küsse deine Hand.*", "*Ich lege den Arm um dich und küsse dich.*", "*Ich küsse deine Schläfe.*", "*Ich halte dich fest.* Du bist warm.", "*Ich küsse dich langsam.*",

@@ -146,7 +146,7 @@ data class Promise(val what: String, val at: Long, val kept: Long = 0, val asked
 
 /** How love scenes go with one companion: the same four things as in [Filters]. */
 @Serializable
-data class LoveWay(val pace: Int = 0, val length: Int = 0, val mood: Int = 0, val words: Int = 0, val after: Int = 0, val evening: Int = 0)
+data class LoveWay(val pace: Int = 0, val length: Int = 0, val mood: Int = 0, val words: Int = 0, val after: Int = 0, val evening: Int = 0, val voice: Int = 0)
 /** A time the player and a companion were close: when, where, and one thing they said. */
 @Serializable
 data class Night(val at: Long, val place: String = "", val said: String = "", /** What it was: agreed on beforehand, a play; blank when it just happened. */ val why: String = "", /** "Next time …": what the player said afterwards, and what they said. */ val next: String = "", val hers: String = "", /** the player stopped it (red or the safeword): the next time begins with a question */ val stopped: Boolean = false, /** they stopped it themselves (the word the two agreed on) */ val quit: Boolean = false, /** which of their tastes came to light */ val found: List<String> = emptyList(), /** a favourite: never makes room for newer ones */ val dear: Boolean = false, /** how many older evenings made room (game/Nights.room) */ val older: Int = 0, /** the evening as they lived it, told once (game/Nights.eyes) */ val eyes: String = "")
@@ -630,6 +630,7 @@ data class Filters(
     val likes: Map<String, Boolean> = emptyMap(),  // up close, for adults: what the player enjoys (true) and what never happens (false); see game/Embers
     val ways: Map<String, LoveWay> = emptyMap(),   // evenings the player put together, by the name they gave them
     val evening: Int = 0,            // how long a love scene goes on: 0 = as it comes, 1 short, 2 long, 3 until the player ends it
+    val voice: Int = 0,              // gestures in a love scene: 0 = as it comes, 1 "leans on you", 2 "I lean on you"
     val after: Int = 0,              // after a love scene: 0 = as they are, else what does the player good (game/Embers.kt)
     val words: Int = 0,              // explicit scenes: 0 = as the character talks, 1 tender, 2 plain, 3 dirty
     val length: Int = 0,             // love scenes: 0 = as usual, 1 short, 2 told at length

@@ -467,13 +467,20 @@ object Embers {
         tr("Kichern unter der Decke", "Giggling under the blanket") to LoveWay(0, 0, 2, after = 3), tr("Fast ohne Worte", "Almost without words") to LoveWay(1, 1, 4, after = 5),
         tr("Vor dem Abschied", "Before a farewell") to LoveWay(1, 2, 6, after = 2, evening = 2), tr("Etwas Verbotenes", "Something forbidden") to LoveWay(2, 0, 5, after = 4))
     const val WAYS_MOST = 8
-    fun wayOf(f: Filters) = LoveWay(f.pace, f.length, f.mood, f.words, f.after, f.evening)
-    /** Is this what is set right now? For the ready-made ones the choice of words doesn't count. */
-    fun isWay(f: Filters, w: LoveWay, own: Boolean) = wayOf(f) == if (own) w else w.copy(words = f.words)
+    fun wayOf(f: Filters) = LoveWay(f.pace, f.length, f.mood, f.words, f.after, f.evening, f.voice)
+    /** Is this what is set right now? For the ready-made ones the choice of words and who tells it don't count. */
+    fun isWay(f: Filters, w: LoveWay, own: Boolean) = wayOf(f) == if (own) w else w.copy(words = f.words, voice = f.voice)
     /** Kept under a name; the same name again means the new one counts, and the oldest makes room. */
     fun keepWay(m: Map<String, LoveWay>, name: String, w: LoveWay): Map<String, LoveWay> { val n = name.trim().take(28); return if (n.isEmpty()) m else ((m - n) + (n to w)).entries.toList().takeLast(WAYS_MOST).associate { it.key to it.value } }
     /** The choices as shown, in the order of [Filters.evening]. */
     val EVENING_NAMES get() = listOf(tr("Wie es kommt", "As it comes"), tr("Kurz", "Short"), tr("Lang", "Long"), tr("Bis ich es sage", "Until I say so"))
+    /** Told from outside or as "I": shown as what it looks like, in the order of [Filters.voice]. */
+    val VOICE_NAMES get() = listOf(tr("Wie es kommt", "As it comes"), tr("lehnt sich an dich", "leans against you"), tr("Ich lehne mich an dich", "I lean against you"))
+    /** In front of everything else, with an example: the model goes by what the answers before it look like, unless told so. */
+    private fun voice(f: Filters, name: String) = when (f.voice) {
+        1 -> "In den *Sternchen* steht nie „ich“: Dort wird $name von außen erzählt, ${tr("*lehnt sich an dich, der Ärmel rutscht hoch*", "*leans against you, one sleeve riding up*")}. "
+        2 -> "In den *Sternchen* erzählt $name selbst, immer mit „ich“: ${tr("*Ich lehne mich an dich, mein Ärmel rutscht hoch*", "*I lean against you, my sleeve riding up*")}. "
+        else -> "" }
     private fun last(f: Filters) = when (f.evening) { 1 -> 5; 2 -> 20; 3 -> Int.MAX_VALUE; else -> if (f.pace == 1) 12 else 9 }
     /** It has gone on long enough and nobody asked for more: from here it is about how it ends. */
     fun ending(turns: List<ChatMessage>, f: Filters) = deep(turns) >= last(f) && (Sofar.more(turns) ?: 99) >= 5
@@ -572,7 +579,7 @@ object Embers {
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
         val worn = Rhythm.worn(turns.filter { it.role == "assistant" }.map { it.text }, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), 2)
         val eye = EYES[Math.floorMod(turn * 5 + (who?.id ?: "").hashCode(), EYES.size)].replace("{N}", name).let { e -> if (who == null || at == At.AFTER || !e.startsWith("der Ort") && turn % 5 != 3) e else spot(who.scene, Math.floorDiv(turn, 5) + who.id.hashCode())?.let { "der Ort, genau jetzt: $it" } ?: e }
-        return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + Agreed.both(turns, hook, name) + when (at) {
+        return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + (if (who == null) "" else voice(p.filters, name)) + Agreed.both(turns, hook, name) + when (at) {
             At.NEARING -> "Ihr kommt euch näher, und noch ist nichts entschieden. Die Antwort beginnt damit, dass $name ${ALMOST[Math.floorMod(turn * 3 + (who?.id ?: "").hashCode(), ALMOST.size)]}. Lass die Spannung danach stehen, statt sie aufzulösen. " + (if (p.filters.pace == 2) "Der Spieler mag es ohne Umwege: Ist das Wollen auf beiden Seiten klar, darf es schnell gehen. " else "Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. ") + "Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
             At.THERE -> (if (who == null) "" else Pickup.note(turns, name)) + "Ihr seid mittendrin. Kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name ehrlich auf das, was der Spieler gerade getan hat, spürbar, auch wenn es nicht gefällt; danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)] + THREAD + arc(deep(if (who == null) turns else sitting(turns)), p.filters, (who?.id?.hashCode() ?: turns.firstOrNull()?.time.hashCode()) + (who?.nights?.let(Nights::many) ?: 0) * 3, name, (if (who == null) turns else sitting(turns)).let { !ending(it, p.filters) }) + (if (who == null) "" else Sofar.note(sitting(turns), name))
             else -> "Es ist danach. Nicht wegschneiden: Wärme, Atem, wer zuerst etwas sagt. Kümmert euch umeinander, aber so, wie ihr seid. " + (wanted(p.filters, name, turn) ?: who?.let { after(it, turns) } ?: "Ein Unsinn, der dabei herauskommt, ein Glas Wasser, eine Decke. ") + "Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. " + (if (turn % 3 == 1) "$name darf wie nebenbei den nächsten Abend vorschlagen, mit Tag und Tageszeit und in ganz eigenen Worten. " else "Kein neues Treffen vorschlagen; dieser Augenblick genügt. ")

@@ -62,6 +62,8 @@ object Sofar {
         return if (l.isEmpty()) "" else "SCHON GESCHEHEN: ${l.joinToString("; ")}. Das bleibt so, bis es jemand ändert, und wird nicht noch einmal erzählt. " }
 
     private val MORE = Regex("(?:hör\\w*|höre) (?:bitte |jetzt |bloß )?nicht auf|(?:küss|streichl?|mach)\\w* (?:dich |mich |ihn |sie |bitte |einfach )*(?:weiter|noch ?mal)|will (?:noch )?(?:viel )?mehr|noch nicht (?:einschlafen|schlafen|fertig|genug|vorbei|zu ende)|nicht genug|(?:^|[\\s*\"„])(?:mehr|weiter|noch ?mal)(?=\\s*[.!…*\"“]|$)|don't stop|do not stop|keep going|kiss\\w* (?:you |her |him )?again|want more|not (?:done|enough|over) yet|(?:^|[\\s*\"])(?:more|again)(?=\\s*[.!…*\"]|$)", IC)
+    /** The line for "not yet", written so that [more] understands it. */
+    fun notYet(name: String? = null) = if (name == null) tr("*Ich halte dich fest.* Noch nicht genug.", "*I hold on to you.* Not enough yet.") else tr("Ich halte $name fest. Noch nicht genug.", "I hold on to $name. Not enough yet.")
     /** Said "more": how many answers ago, or null. It counts for a while and not for one answer. */
     fun more(turns: List<ChatMessage>): Int? { val i = turns.indexOfLast { it.role == "user" && MORE.containsMatchIn(it.text) && !Regex("(?:nicht|nichts|kein\\p{L}*|nie|not|no) (?:mehr|weiter|more)", IC).containsMatchIn(it.text) }; return if (i < 0) null else turns.drop(i).count { it.role == "assistant" } }
 }

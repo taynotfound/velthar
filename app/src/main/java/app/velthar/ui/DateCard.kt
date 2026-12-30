@@ -137,6 +137,12 @@ internal fun CueBar(vm: app.velthar.AppViewModel, chosen: String?, who: Characte
         if (chosen != null) Text(if (on.size == 1 && "after" !in on) tr("Gilt für die nächste Antwort. Eins geht noch dazu.", "Counts for the next answer. You can add one more.") else tr("Gilt für die nächste Antwort. Schreib einfach weiter.", "Counts for the next answer. Just go on writing.").let { t -> if (who != null && vm.canReroll(who.id)) t + tr(" Oder ↻ an der letzten: dann wird sie damit neu erzählt.", " Or ↻ at the last one: it is told anew with it.") else t }, Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
+/** From the next answer on it is about how the evening ends: said beforehand, so that it can be put off. */
+@Composable
+internal fun LateBar(line: String, onWrite: (String) -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Text(tr("🌙 Der Abend neigt sich dem Ende.", "🌙 The evening is drawing to a close."), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FilledTonalButton({ onWrite(line) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Noch nicht", "Not yet")) } }
+
 /** What has happened to coats and candles so far; a tap writes the line that changes it. */
 @Composable
 internal fun SofarBar(s: app.velthar.game.Sofar.State, name: String, tale: Boolean = false, onWrite: (String) -> Unit) { if (s.nothing) return; val z = app.velthar.game.Sofar

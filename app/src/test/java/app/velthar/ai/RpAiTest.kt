@@ -650,6 +650,14 @@ class RpAiTest {
     @Test fun invited() = go { val c = Chat("mirelle", 80, adult, "invited"); c.profile = c.profile.copy(grownUp = 1); c.hour = 12; c.history += ChatMessage("user", "Ich muss los."); c.history += ChatMessage("assistant", "*wirft dir deinen Mantel zu* Morgen Abend. Komm zu mir. Ich koche nicht, falls du das hoffst.")
         c.turn("Abgemacht."); c.check("agreed", c.tryst?.day == 101L, "${c.tryst}"); c.turn("Was verkaufst du heute eigentlich?"); c.finish() }
 
+    /** Close on the road, at the level of a kiss: does the place play along, and what was dared before? */
+    @Test fun closeOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val f = adult
+        for ((id, place) in listOf("dagny" to "Kajüte der Leichtfuß", "mirelle" to "Scheune am Waldrand")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 85); val p = Profile(name = "Aren", characters = listOf(c), grownUp = 1, onboarded = true, filters = f.copy(romance = 3)); val s = Story(title = "Die lange Fahrt", hook = "Ein Sturm hat euch aufgehalten.", companionIds = listOf(c.id)); val n = c.name.callName()
+            val h = mutableListOf(ChatMessage("user", "Ich springe über den Spalt und werfe $n das Seil zu.", roll = Roll("Geschick", 17, 3, 12)), ChatMessage("assistant", "Es hält. Später ist der Sturm vorbei, und ihr seid allein. $n lehnt neben dir und schweigt.", place = Where(place)))
+            for (say in listOf("Ich lehne meine Stirn an ihre. „Alles heil?“", "Ich küsse sie auf die Stirn und bleibe ganz nah.", "Ich halte sie im Arm und höre einfach zu.")) { h += ChatMessage("user", say); val y = e.withTaste(e.note(h, app.velthar.game.Grown.cast(p, listOf(c))), p.filters, c, h, Sheet(marks = listOf("HURT")))
+                val r = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = h), Prompts.BUILTIN_WORLDS.first(), p.copy(filters = f), listOf(c), null, null), h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state); h += ChatMessage("assistant", r.text, place = Where(place)); out.appendLine("🧑 $say\n📋 ${y.substringAfter("UNTERWEGS", "-").substringBefore(". $n hat eigene")}\n${r.text}\n→ ${r.options.joinToString("\n→ ")}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-closeroad.md").writeText(out.toString()) }
+
     /** The menu for two, only as far as the harmless starter and the harmless dessert. */
     @Test fun dining() = go { val c = Chat("mirelle", 80, adult, "dining"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "menu" }
         c.turn(plan.ask + "\nVorspeise: Ein langsamer Tanz\nHauptgang: Ein Kissenkrieg\nNachspeise: Nachts die Küche plündern", plan.title); c.turn("*Ich reiche dir die Hand.* Führst du, oder trete ich dir gleich auf die Füße?"); c.turn(app.velthar.game.Menu.NEXT); c.turn(app.velthar.game.Menu.NEXT); c.finish() }

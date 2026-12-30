@@ -19,15 +19,17 @@ enum class Rare(private val de: String, private val en: String, val worth: Int) 
 @Serializable
 data class Gif(val nr: Long, val r: Recipe, val move: Move, val rare: Rare) {
     val name: String get() = "${tr(MOTIFS.getValue(r.motif).first, MOTIFS.getValue(r.motif).second)} Nr. ${Math.floorMod(nr, 1_000_000L)}"
-    private companion object { val MOTIFS = mapOf(Motif.FIGURE to ("Gestalt" to "Figure"), Motif.PORTRAIT to ("Gestalt" to "Figure"), Motif.OWL to ("Eule" to "Owl"), Motif.CAT to ("Katze" to "Cat"), Motif.DRAGON to ("Drache" to "Dragon"), Motif.POTION to ("Trank" to "Potion"), Motif.MUSHROOM to ("Pilz" to "Mushroom"), Motif.FLAME to ("Flamme" to "Flame"), Motif.DIE to ("Würfel" to "Die")) }
+    private companion object { val MOTIFS = mapOf(Motif.FIGURE to ("Gestalt" to "Figure"), Motif.PORTRAIT to ("Gestalt" to "Figure"), Motif.OWL to ("Eule" to "Owl"), Motif.CAT to ("Katze" to "Cat"), Motif.DRAGON to ("Drache" to "Dragon"), Motif.POTION to ("Trank" to "Potion"), Motif.MUSHROOM to ("Pilz" to "Mushroom"), Motif.FLAME to ("Flamme" to "Flame"), Motif.DIE to ("Würfel" to "Die"), Motif.WIGHT to ("Knabberwicht" to "Nibblewight"), Motif.GHOST to ("Geist" to "Ghost"), Motif.FOX to ("Fuchs" to "Fox"), Motif.SLIME to ("Schleim" to "Slime"), Motif.CHEST to ("Beißtruhe" to "Biting chest"), Motif.SKULL to ("Schädel" to "Skull")) }
 }
 
 /** Little moving pictures, drawn and packed on the phone. */
 object Gifs {
     const val SIZE = 256; const val FRAMES = 16; const val DELAY = 7; const val PRICE = 25
 
+    /** Never change this set or its order, nor the moods and the number of their words: a sold GIF would turn into another one. */
+    private val DRAWN = linkedSetOf(Motif.FIGURE, Motif.OWL, Motif.CAT, Motif.DRAGON, Motif.POTION, Motif.MUSHROOM, Motif.FLAME, Motif.DIE, Motif.WIGHT, Motif.GHOST, Motif.FOX, Motif.SLIME, Motif.CHEST, Motif.SKULL)
     fun roll(nr: Long): Gif { val d = Random(nr); val luck = d.nextInt(100); val rare = if (luck < 3) Rare.LEGEND else if (luck < 14) Rare.EPIC else if (luck < 42) Rare.RARE else Rare.COMMON
-        val r = StickerArt.roll(1, d, Motif.entries.toSet() - Motif.PORTRAIT, emptyList()).first(); return Gif(nr, r.copy(who = ""), Move.entries.random(d), rare) }
+        val r = StickerArt.roll(1, d, DRAWN, emptyList()).first(); return Gif(nr, r.copy(who = ""), Move.entries.random(d), rare) }
 
     private val RAYS = mapOf(Rare.COMMON to listOf(0xFF7FA8A3, 0xFF729B96), Rare.RARE to listOf(0xFF5B7FD6, 0xFF4C6DC0), Rare.EPIC to listOf(0xFF9A5BD0, 0xFF8347B8), Rare.LEGEND to listOf(0xFFF2B233, 0xFFE39A1C))
     private const val TAU = 2 * PI.toFloat()

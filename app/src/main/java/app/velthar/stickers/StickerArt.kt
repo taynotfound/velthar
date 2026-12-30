@@ -36,7 +36,7 @@ enum class Mood(val emoji: String, private val de: List<String>, private val en:
 }
 
 /** Who or what is on it. */
-enum class Motif { FIGURE, PORTRAIT, OWL, CAT, DRAGON, POTION, MUSHROOM, FLAME, DIE }
+enum class Motif { FIGURE, PORTRAIT, OWL, CAT, DRAGON, POTION, MUSHROOM, FLAME, DIE, WIGHT, GHOST, FOX, SLIME, CHEST, SKULL }
 
 /** One of the player's people, as far as a sticker needs to know them. */
 class Cast(val name: String, val cloth: Int?, val hair: Int?, val skin: Int?, val long: Boolean?, val portrait: String?)
@@ -72,6 +72,7 @@ object StickerArt {
         when (r.motif) {
             Motif.FIGURE -> b.figure(r.mood, who); Motif.PORTRAIT -> if (portrait != null) b.portrait(portrait) else b.figure(r.mood, who); Motif.OWL -> b.owl(r.mood); Motif.CAT -> b.cat(r.mood); Motif.DRAGON -> b.dragon(r.mood)
             Motif.POTION -> b.potion(r.mood); Motif.MUSHROOM -> b.mushroom(r.mood); Motif.FLAME -> b.flame(r.mood); Motif.DIE -> b.die(r.mood)
+            Motif.WIGHT -> b.wight(r.mood); Motif.GHOST -> b.ghost(r.mood); Motif.FOX -> b.fox(r.mood); Motif.SLIME -> b.slime(r.mood); Motif.CHEST -> b.chest(r.mood); Motif.SKULL -> b.skull(r.mood)
         }
         b.signs(r.mood, r.motif == Motif.PORTRAIT); if (r.badge.isNotEmpty()) b.badge(r.badge, r.day); b.caption(r.text)
         // The rim: white around everything that is drawn, then a thin grey edge that shows on white chats.
@@ -232,6 +233,42 @@ object StickerArt {
         fun mushroom(mood: Mood) {
             val f = one(0xFFE0483F, 0xFF8A5BC8, 0xFF3FA0A8, 0xFFE8873A); solid(shape { moveTo(172f, 220f); cubicTo(176f, 300f, 130f, 420f, 200f, 420f); lineTo(312f, 420f); cubicTo(382f, 420f, 336f, 300f, 340f, 220f); close() }, 0xFFFBEBD2.toInt())
             val cap = shape { moveTo(62f, 226f); cubicTo(66f, 20f, 446f, 20f, 450f, 226f); cubicTo(420f, 262f, 92f, 262f, 62f, 226f); close() }; solid(cap, f); c.save(); c.clipPath(cap); for ((x, y, r) in listOf(Triple(150f, 156f, 32f), Triple(256f, 104f, 38f), Triple(366f, 160f, 34f), Triple(222f, 206f, 20f), Triple(312f, 214f, 17f))) dot(x, y, r, 0xFFFFF6E4.toInt()); c.restore(); c.drawPath(cap, pen(INK, 7f)); face(mood, 256f, 318f, 0.92f)
+        }
+        /** A head with fur standing out all around it. */
+        private fun shaggy(x: Float, y: Float, rx: Float, ry: Float, colour: Int, n: Int = 34, long: Float = 0.13f) = solid(shape { for (i in 0 until n * 2) { val a = i * PI / n; val k = if (i % 2 == 0) 1f + long * (0.7f + rnd.nextFloat() * 0.6f) else 0.97f; val px = x + (sin(a) * rx * k).toFloat(); val py = y - (cos(a) * ry * k).toFloat(); if (i == 0) moveTo(px, py) else lineTo(px, py) }; close() }, colour)
+        /** Pim's kind: moss-green, bat ears, amber eyes, a pouch of buttons. */
+        fun wight(mood: Mood) {
+            val f = one(0xFF86AA48, 0xFF7E9E44, 0xFF97B352); val x = 256f; val y = 200f
+            for (q in listOf(-1f, 1f)) { solid(shape { moveTo(x + q * 70, y - 72); quadTo(x + q * 128, y - 150, x + q * 204, y - 160); quadTo(x + q * 206, y - 60, x + q * 116, y - 4); close() }, f); solid(shape { moveTo(x + q * 98, y - 70); quadTo(x + q * 140, y - 122, x + q * 184, y - 138); quadTo(x + q * 180, y - 68, x + q * 122, y - 26); close() }, 0xFFE2A79A.toInt(), 0f) }
+            shaggy(x, 360f, 96f, 66f, f, 26); ball(x, 372f, 56f, 44f, 0xFFCBD592.toInt(), 0f); c.drawPath(shape { moveTo(x - 70, 318f); quadTo(x, 392f, x + 74, 378f) }, pen(0xFF5A371D.toInt(), 11f)); ball(x + 84, 384f, 32f, 32f, 0xFF7A4E2A.toInt(), 6f); ball(x + 84, 384f, 14f, 14f, 0xFFF0C04A.toInt(), 4f); for (q in listOf(-4f, 4f)) dot(x + 84 + q, 384f, 2.6f, INK)
+            shaggy(x, y, 134f, 108f, f); if (mood != Mood.COOL && mood != Mood.SHOCK && mood != Mood.LOVE) for (q in listOf(-1f, 1f)) ball(x + q * 52, y + 4, 38f, 38f, 0xFFF7B63A.toInt(), 5f)
+            for (i in -1..1) solid(poly(x + i * 22 - 13, y - 98, x + i * 30, y - 146 + kotlin.math.abs(i) * 14, x + i * 22 + 13, y - 98), dark(f), 5f); face(mood, x, y + 6, 1.1f, cheeks = false); ball(x, y + 24, 10f, 7f, 0xFF4A3030.toInt(), 0f); for (q in listOf(-1f, 1f)) solid(poly(x + q * 14 - 6, y + 62, x + q * 14 + 6, y + 62, x + q * 14, y + 76), -1, 3f)
+        }
+        fun ghost(mood: Mood) {
+            val f = one(0xFFF3F1FA, 0xFFDDEBFA, 0xFFE9E0FA); val x = 256f
+            for (q in listOf(-1f, 1f)) { c.save(); c.rotate(if (mood in setOf(Mood.HAPPY, Mood.PARTY, Mood.GREET, Mood.SHOCK)) q * -52f else q * -14f, x + q * 120, 250f); ball(x + q * 142, 270f, 27f, 50f, f); c.restore() }
+            solid(shape { moveTo(x - 136, 412f); cubicTo(x - 150, 200f, x - 134, 52f, x, 52f); cubicTo(x + 134, 52f, x + 150, 200f, x + 136, 412f); quadTo(x + 108, 372f, x + 76, 404f); quadTo(x + 38, 438f, x, 402f); quadTo(x - 38, 438f, x - 76, 404f); quadTo(x - 108, 372f, x - 136, 412f); close() }, f); arc(x - 74, 142f, 34f, 50f, 180f, 70f, -1, 13f); face(mood, x, 196f, 1.18f)
+        }
+        fun fox(mood: Mood) {
+            val f = one(0xFFE8803A, 0xFFD96A2C, 0xFFB9C3D0); val x = 256f; val y = 206f; val tail = shape { moveTo(x + 70, 410f); cubicTo(x + 230, 420f, x + 236, 270f, x + 158, 246f); cubicTo(x + 176, 310f, x + 130, 330f, x + 70, 352f); close() }; solid(tail, f); c.save(); c.clipPath(tail); dot(x + 170, 254f, 44f, 0xFFFFF4E4.toInt()); c.restore(); c.drawPath(tail, pen(INK, 7f)); ball(x, 362f, 92f, 68f, f); ball(x, 376f, 50f, 46f, 0xFFFFF4E4.toInt(), 0f)
+            for (q in listOf(-1f, 1f)) { solid(poly(x + q * 38, y - 92, x + q * 128, y - 170, x + q * 136, y - 30), f); solid(poly(x + q * 74, y - 92, x + q * 118, y - 136, x + q * 120, y - 58), dark(f, 0.65f), 0f) }
+            val head = shape { moveTo(x, y + 112); cubicTo(x - 60, y + 110, x - 168, y + 60, x - 142, y - 26); cubicTo(x - 118, y - 122, x + 118, y - 122, x + 142, y - 26); cubicTo(x + 168, y + 60, x + 60, y + 110, x, y + 112); close() }; solid(head, f); c.save(); c.clipPath(head); for (q in listOf(-1f, 1f)) c.drawOval(x + q * 82 - 78, y + 18, x + q * 82 + 78, y + 138, fill(0xFFFFF4E4.toInt())); c.restore(); c.drawPath(head, pen(INK, 7f)); face(mood, x, y + 2, 1.12f); ball(x, y + 24, 13f, 9f, INK, 0f)
+        }
+        fun slime(mood: Mood) {
+            val f = one(0xFF6FD08A, 0xFF66BDE8, 0xFFE886C0, 0xFFF0B04A); val x = 256f; for ((dx, dy, r) in listOf(Triple(-176f, 372f, 20f), Triple(182f, 388f, 15f), Triple(150f, 116f, 18f))) ball(x + dx, dy, r, r, f, 6f)
+            solid(shape { moveTo(x - 178, 416f); cubicTo(x - 214, 330f, x - 150, 280f, x - 128, 200f); cubicTo(x - 100, 96f, x - 40, 116f, x - 18, 64f); cubicTo(x + 6, 116f, x + 104, 92f, x + 130, 204f); cubicTo(x + 150, 284f, x + 212, 330f, x + 178, 416f); close() }, f, 9f)
+            for (i in 0..5) dot(x - 120 + rnd.nextFloat() * 240, 290f + rnd.nextFloat() * 100, 6f + rnd.nextFloat() * 11, light(f, 0.4f)); arc(x - 62, 206f, 42f, 72f, 170f, 74f, 0xDDFFFFFF.toInt(), 14f); face(mood, x, 250f, 1.24f)
+        }
+        /** A treasure chest that bites. */
+        fun chest(mood: Mood) {
+            val f = one(0xFF9A6238, 0xFF7E4A34, 0xFF4F6E8C); val gold = 0xFFF0C04A.toInt(); val x = 256f; for (i in -3..3) ball(x + i * 40, 184f + kotlin.math.abs(i) * 5, 28f, 26f, gold, 5f)
+            solid(shape { moveTo(x - 176, 168f); cubicTo(x - 170, 40f, x + 170, 40f, x + 176, 168f); close() }, f, 9f); for (q in listOf(-1f, 1f)) solid(shape { moveTo(x + q * 96, 82f); lineTo(x + q * 128, 98f); lineTo(x + q * 134, 168f); lineTo(x + q * 98, 168f); close() }, gold, 5f)
+            for (i in 0..7) solid(poly(x - 164 + i * 42, 166f, x - 130 + i * 42, 166f, x - 147 + i * 42, 196f), -1, 5f); solid(shape { addRoundRect(x - 172, 212f, x + 172, 416f, 20f, 20f, Path.Direction.CW) }, f, 9f); for (q in listOf(-1f, 1f)) c.drawRect(x + q * 134 - 16, 217f, x + q * 134 + 16, 411f, fill(gold)); c.drawRoundRect(x - 172, 212f, x + 172, 416f, 20f, 20f, pen(INK, 9f)); face(mood, x, 300f, 1.12f)
+        }
+        fun skull(mood: Mood) {
+            val f = one(0xFFF4EDDC, 0xFFE8E2F2, 0xFFDFF0E2); val x = 256f; val y = 196f; for (q in listOf(-1f, 1f)) { c.save(); c.rotate(q * 32, x, 356f); solid(shape { addRoundRect(x - 176, 342f, x + 176, 370f, 14f, 14f, Path.Direction.CW) }, f, 7f); for (e in listOf(-1f, 1f)) for (d in listOf(-12f, 12f)) ball(x + e * 178, 356f + d, 16f, 16f, f, 6f); c.restore() }
+            solid(shape { addRoundRect(x - 70, y + 60, x + 70, y + 164, 26f, 26f, Path.Direction.CW) }, f); for (i in -1..1) c.drawLine(x + i * 32, y + 128, x + i * 32, y + 162, pen(INK, 6f)); ball(x, y, 144f, 126f, f); if (mood != Mood.SHOCK && mood != Mood.LOVE && mood != Mood.COOL) for (q in listOf(-1f, 1f)) dot(x + q * 58, y + 10, 40f, dark(f, 0.24f)); face(mood, x, y + 14, 1.24f, cheeks = mood != Mood.ANGRY)
+            for (k in 0..2) dot(x - 92 + k * 12, y - 78 + k * 4, 0.1f, INK); c.drawPath(shape { moveTo(x + 58, y - 116); lineTo(x + 46, y - 86); lineTo(x + 68, y - 70); lineTo(x + 56, y - 48) }, pen(dark(f, 0.5f), 6f))
         }
         fun die(mood: Mood) {
             val f = one(0xFF7A4FC0, 0xFFC0444E, 0xFF2F8A7A, 0xFF3D66B8); val x = 256f; val y = 220f; val o = List(6) { i -> val a = i * PI / 3 - PI / 2; x + (cos(a) * 186).toFloat() to y + (sin(a) * 186).toFloat() }; val t = listOf(x to y - 118, x + 118 to y + 80, x - 118 to y + 80)

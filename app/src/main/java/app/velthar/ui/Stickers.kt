@@ -48,8 +48,8 @@ import kotlinx.coroutines.withContext
 
 /** What the player can tick: which kinds of stickers a roll draws from. */
 internal enum class StickerKind(val motifs: Set<Motif>) {
-    PEOPLE(setOf(Motif.FIGURE)), PORTRAITS(setOf(Motif.PORTRAIT)), CREATURES(setOf(Motif.OWL, Motif.CAT, Motif.DRAGON)), THINGS(setOf(Motif.POTION, Motif.MUSHROOM, Motif.FLAME, Motif.DIE));
-    val label get() = when (this) { PEOPLE -> tr("Leute", "People"); PORTRAITS -> tr("Porträts", "Portraits"); CREATURES -> tr("Tiere", "Creatures"); THINGS -> tr("Dinge", "Things") }
+    PEOPLE(setOf(Motif.FIGURE)), PORTRAITS(setOf(Motif.PORTRAIT)), CREATURES(setOf(Motif.OWL, Motif.CAT, Motif.DRAGON, Motif.FOX, Motif.WIGHT)), SPOOKS(setOf(Motif.GHOST, Motif.SKULL, Motif.SLIME, Motif.CHEST)), THINGS(setOf(Motif.POTION, Motif.MUSHROOM, Motif.FLAME, Motif.DIE));
+    val label get() = when (this) { PEOPLE -> tr("Leute", "People"); PORTRAITS -> tr("Porträts", "Portraits"); CREATURES -> tr("Tiere", "Creatures"); SPOOKS -> tr("Spuk", "Spooks"); THINGS -> tr("Dinge", "Things") }
 }
 
 internal fun castOf(c: Character): Cast {

@@ -68,8 +68,8 @@ object Nights {
         return if (Grown.sensual(p) && turns.lastOrNull()?.role == "assistant" && Agreed.hers(turns, hook, "").isNotEmpty()) nights.dropLast(1) + last.copy(quit = true) else nights }
 
     /** The first closeness after a stop, and nobody has asked yet. */
-    fun mustAsk(c: Character, turns: List<ChatMessage>, safeword: String = ""): Boolean { if (c.nights.lastOrNull()?.stopped != true) return false
-        val since = Embers.sitting(turns).let { t -> t.drop(t.indexOfLast { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } + 1) }; val first = since.indexOfFirst { it.role == "user" && Embers.near(it.text) }
+    fun mustAsk(c: Character, turns: List<ChatMessage>, safeword: String = "", book: Boolean = false): Boolean { val halt = c.nights.lastOrNull()?.takeIf { it.stopped } ?: return false
+        val since = (if (book) turns.filter { it.time > halt.at } else Embers.sitting(turns)).let { t -> t.drop(t.indexOfLast { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 } + 1) }; val first = since.indexOfFirst { it.role == "user" && Embers.near(it.text) }
         return first >= 0 && since.drop(first).none { it.role == "assistant" } }
     /** Instead of the whole scene: one honest question. */
     fun question(c: Character): String { val n = c.name.callName(); return " | ERST FRAGEN: Beim letzten Mal hat der Spieler gestoppt, und das war sein gutes Recht. $n erwidert die Nähe von eben, geht aber KEINEN Schritt weiter, sondern fragt schon im ERSTEN gesprochenen Satz, warm und auf die eigene Art, ob ihm das gerade recht ist und was er heute möchte. Eine echte Frage, auf die auch ein Nein eine gute Antwort ist; danach endet die Antwort, nichts anderes wird angefangen. " +

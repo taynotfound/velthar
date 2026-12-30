@@ -299,6 +299,19 @@ class GrownTest {
         val later = day + night.take(2) + a("Guten Morgen!", 12 * h) + u(Pickup.LINE, 13 * h) + a("*küsst dich weiter*", 13 * h + 1); val whole = Nights.passage(Night(13 * h), later, emptyList()).map { it.text }; assertTrue("*Ich küsse dich.*" in whole && "*küsst dich weiter*" in whole); assertTrue("Guten Morgen!" !in whole && Pickup.LINE !in whole)
         assertTrue(Nights.readable(n, all, emptyList())); assertFalse("the chat was deleted", Nights.readable(n, emptyList(), emptyList())); assertEquals(emptyList<ChatMessage>(), Nights.passage(n, emptyList(), emptyList()))
         val road = Night(2 * h, why = "»Die Fähre«"); assertFalse("not from the chat", Nights.readable(road, all, emptyList())); assertTrue(Nights.passage(road, emptyList(), listOf("Anderes" to day, "Die Fähre" to night)).any { it.text == "Bleib." }) }
+    @Test fun aMoodForOneEvening() { val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL, mood = 1)); val now = System.currentTimeMillis(); val h = 3_600_000L; val c = Character(name = "Dagny", affection = 80)
+        fun u(t: String, at: Long = now) = ChatMessage("user", t, time = at)
+        fun a(t: String, at: Long = now) = ChatMessage("assistant", t, time = at)
+        for (m in 1..6) assertEquals(m, Embers.askedMood(listOf(u("Komm mit. " + Embers.moodWords(m))))); assertEquals("", Embers.moodWords(0)); assertEquals(2, Embers.askedMood(listOf(u("Tonight, please, playful.")))); assertEquals(5, Embers.askedMood(listOf(u("Heute Abend bitte zärtlich."), u("Ach, heute lieber verrucht."))))
+        for (t in listOf("Du bist heute Abend so still.", "Heute nicht verspielt sein.", "Das Meer war stürmisch.")) assertEquals(t, 0, Embers.askedMood(listOf(u(t)))); assertEquals("only the player's word", 0, Embers.askedMood(listOf(a("Heute Abend bitte zärtlich."))))
+        fun close(at: Long) = listOf(u("Heute Abend bitte verspielt.", at), a("*küsst dich*", at + 1), u("*Ich küsse dich.*", at + 2), a("*küsst dich*", at + 3), u("*Ich küsse deinen Hals.*", now))
+        val own = Embers.note(close(now - 100), p, c); assertTrue(own, "eine Wette" in own && "Viel Zeit, viel Wärme" !in own); val old = Embers.note(close(now - 100).let { l -> listOf(l[0].copy(time = now - 20 * h)) + l.drop(1) }, p, c); assertTrue("another day, the usual again", "Viel Zeit, viel Wärme" in old)
+        assertTrue(Embers.moodable(p.filters, c, Dates.PLAYS[4])); assertFalse(Embers.moodable(p.filters.copy(romance = 2), c, Dates.PLAYS[4])); assertFalse(Embers.moodable(p.filters, c.copy(affection = 20), Dates.PLAYS[4])); assertFalse(Embers.moodable(p.filters, c, Dates.ALL[0])) }
+    @Test fun askedOnceInABook() { val h = 3_600_000L; val t0 = 1_000 * h; val c = Character(name = "Dagny", affection = 80, nights = listOf(Night(t0, stopped = true)))
+        fun u(t: String, at: Long) = ChatMessage("user", t, time = at)
+        fun a(t: String, at: Long) = ChatMessage("assistant", t, time = at)
+        val before = listOf(u("*Ich küsse sie.*", t0 - 9), a("Sie küsst dich.", t0 - 8), u("🔴", t0 + 5), a("Gut.", t0 + 6)); val first = before + u("*Ich umarme sie.*", t0 + 20 * h); assertTrue(Nights.mustAsk(c, first, book = true))
+        val on = first + a("Ist dir das recht?", t0 + 20 * h + 1) + u("*Ich küsse sie.*", t0 + 60 * h); assertFalse("asked already, a break ago", Nights.mustAsk(c, on, book = true)); assertTrue("a chat asks on a new day", Nights.mustAsk(c, on)) }
     @Test fun aBookIsNoClock() { val h = 3_600_000L; val t0 = 1_000 * h; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val b = Nights.book("Die Fähre")
         fun u(t: String, at: Long) = ChatMessage("user", t, time = at)
         fun a(t: String, at: Long) = ChatMessage("assistant", t, time = at)

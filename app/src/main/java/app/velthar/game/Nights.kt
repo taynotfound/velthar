@@ -14,19 +14,32 @@ object Nights {
 
     /** The one companion a page is about; nobody if there are two or more in it. */
     fun withWhom(comps: List<Character>, page: String): Character? = comps.filter { it.kindOf == Kind.HUMAN && !it.dead && page.contains(it.name.callName(), true) }.singleOrNull()
+    /** So many pages without a touch, and a scene is over. */
+    private const val PAGES = 6
+    /** What [Night.why] says of an evening in an adventure. */
+    fun book(title: String) = "»$title«".take(80)
+    /** A chat goes by the clock; a book is opened where it was closed, be it a day later. [book]: "" in a chat. */
+    private fun scene(turns: List<ChatMessage>, book: String) = if (book.isEmpty()) Embers.sitting(turns) else turns
+    private fun lasts(n: Night, turns: List<ChatMessage>, book: String, now: Long): Boolean { if (now - n.at < HOURS) return true; if (book.isEmpty() || n.why != book) return false
+        val since = turns.filter { it.role != "image" && it.time >= n.at - BESIDE }; val near = since.indices.filter { Embers.near(since[it].text) }
+        return near.isNotEmpty() && (near + since.size).zipWithNext().all { (a, b) -> b - a <= PAGES } }
     /** After an answer: is this a night to remember? One evening is one entry; its sentence may still get better. */
-    fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene, why: String = ""): List<Night> {
-        if (!Grown.sensual(p) || c.affection < 40 || Embers.at(Embers.sitting(turns), p.filters.safeword) != Embers.At.THERE) return c.nights
+    fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene, why: String = "", book: String = ""): List<Night> {
+        if (!Grown.sensual(p) || c.affection < 40 || Embers.at(scene(turns, book), p.filters.safeword) != Embers.At.THERE) return c.nights
         val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull(); val new = listOfNotNull(Embers.found(c, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), turns.lastOrNull { it.role == "assistant" }?.text.orEmpty()))
-        return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else (c.nights + Night(now, place.take(60), said, why.take(80), found = new)).takeLast(30) }
+        return if (last != null && lasts(last, turns, book, now)) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else (c.nights + Night(now, place.take(60), said, why.take(80), found = new)).takeLast(30) }
 
     private const val BESIDE = 10 * 60_000L
     /** Where that evening was told: the chat, or the adventure named in it. [stories]: title to pages. */
-    private fun told(n: Night, chat: List<ChatMessage>, stories: List<Pair<String, List<ChatMessage>>>) = (if (!n.why.startsWith("»")) listOf(chat) else stories.filter { "»${it.first}«".take(80) == n.why }.map { it.second }).firstOrNull { l -> l.any { kotlin.math.abs(it.time - n.at) <= BESIDE } }.orEmpty()
+    private fun told(n: Night, chat: List<ChatMessage>, stories: List<Pair<String, List<ChatMessage>>>) = (if (!n.why.startsWith("»")) listOf(chat) else stories.filter { book(it.first) == n.why }.map { it.second }).firstOrNull { l -> l.any { kotlin.math.abs(it.time - n.at) <= BESIDE } }.orEmpty()
     fun readable(n: Night, chat: List<ChatMessage>, stories: List<Pair<String, List<ChatMessage>>>) = told(n, chat, stories).isNotEmpty()
     /** The evening itself, to read again: from shortly before it got close until shortly after, over a break if it was picked up later. */
     fun passage(n: Night, chat: List<ChatMessage>, stories: List<Pair<String, List<ChatMessage>>>): List<ChatMessage> {
         val t = Pickup.joined(told(n, chat, stories)).filter { it.role == "user" || it.role == "assistant" }; val at = t.indices.minByOrNull { kotlin.math.abs(t[it].time - n.at) } ?: return emptyList()
+        if (n.why.startsWith("»")) { val near = t.indices.filter { Embers.near(t[it].text) }; val c = near.indices.minByOrNull { kotlin.math.abs(near[it] - at) } ?: return t.subList(maxOf(0, at - 2), minOf(t.size, at + 4)).filter { it.text.isNotBlank() }
+            var a = c; while (a > 0 && near[a] - near[a - 1] <= PAGES) a--
+            var b = c; while (b < near.lastIndex && near[b + 1] - near[b] <= PAGES) b++
+            return t.subList(maxOf(0, near[a] - 2), minOf(t.size, near[b] + 4)).filter { it.text.isNotBlank() } }
         fun on(i: Int) = t[i].time - t[i - 1].time <= Pickup.APART || Pickup.isIt(t[i].text)
         var from = at; while (from > 0 && on(from)) from--
         var to = at; while (to < t.lastIndex && on(to + 1)) to++
@@ -40,18 +53,18 @@ object Nights {
     private val NEXT = Regex("(?:beim |das )?nächste[sn]? mal|next time|wenn wir (?:das )?wieder", RegexOption.IGNORE_CASE)
     private fun forNext(t: String) = t.replace(SAID, " ").split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”', '»', '«') }.lastOrNull { NEXT.containsMatchIn(it) && it.length in 16..160 && !it.endsWith("?") && !Grown.youngWords(it) }.orEmpty()
     /** "Next time slower": said by one of the two while it is still that evening, and kept with it. [turns]: the talk with the answer last. */
-    fun wished(nights: List<Night>, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull()?.takeIf { now - it.at < HOURS } ?: return nights
-        if (!Grown.sensual(p) || Embers.at(Embers.sitting(turns.dropLastWhile { it.role == "assistant" }), p.filters.safeword) == Embers.At.NONE) return nights
+    fun wished(nights: List<Night>, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), book: String = ""): List<Night> { val last = nights.lastOrNull()?.takeIf { lasts(it, turns, book, now) } ?: return nights
+        if (!Grown.sensual(p) || Embers.at(scene(turns.dropLastWhile { it.role == "assistant" }, book), p.filters.safeword) == Embers.At.NONE) return nights
         val mine = forNext(turns.lastOrNull { it.role == "user" }?.text.orEmpty()); val hers = forNext(turns.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty())
         return if (mine.isEmpty() && hers.isEmpty()) nights else nights.dropLast(1) + last.copy(next = mine.ifEmpty { last.next }, hers = hers.ifEmpty { last.hers }) }
 
     private val WITHOUT = Regex("(?<!\\p{L})(?:nicht|kein\\p{L}*|nie|niemals|ohne|lieber kein\\p{L}*|weniger|not|no|never|without|don't|less)(?!\\p{L})(?! (?:eile|hast|so lange warten|aufhören|genug|hurry|stop))", RegexOption.IGNORE_CASE)
     /** Stopped in the middle of it: remembered without a word about it, so that nobody begins the next time as if nothing had been. [before]: the talk, with or without the stop itself. */
-    fun halted(nights: List<Night>, before: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull()?.takeIf { now - it.at < HOURS } ?: return nights
-        return if (Embers.at(Embers.sitting(before.dropLastWhile { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) == 3 }), p.filters.safeword).let { it == Embers.At.THERE || it == Embers.At.NEARING }) nights.dropLast(1) + last.copy(stopped = true) else nights }
+    fun halted(nights: List<Night>, before: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), book: String = ""): List<Night> { val last = nights.lastOrNull()?.takeIf { lasts(it, before, book, now) } ?: return nights
+        return if (Embers.at(scene(before.dropLastWhile { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) == 3 }, book), p.filters.safeword).let { it == Embers.At.THERE || it == Embers.At.NEARING }) nights.dropLast(1) + last.copy(stopped = true) else nights }
 
     /** They said the word themselves in the answer that is last in [turns]: kept, so that the next time is theirs to begin. */
-    fun quit(nights: List<Night>, turns: List<ChatMessage>, p: Profile, hook: String = "", now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull()?.takeIf { now - it.at < HOURS && !it.quit } ?: return nights
+    fun quit(nights: List<Night>, turns: List<ChatMessage>, p: Profile, hook: String = "", now: Long = System.currentTimeMillis(), book: String = ""): List<Night> { val last = nights.lastOrNull()?.takeIf { lasts(it, turns, book, now) && !it.quit } ?: return nights
         return if (Grown.sensual(p) && turns.lastOrNull()?.role == "assistant" && Agreed.hers(turns, hook, "").isNotEmpty()) nights.dropLast(1) + last.copy(quit = true) else nights }
 
     /** The first closeness after a stop, and nobody has asked yet. */

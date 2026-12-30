@@ -5,6 +5,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettledTest {
+    @Test fun nobodyIsListedTwice() { val was = mapOf("Schmiedin Hella" to "ängstlich", "Junge Tam" to "summt"); val k = app.velthar.game.Known
+        assertEquals(mapOf("Schmiedin Hella" to "fasst Mut", "Junge Tam" to "summt"), k.merged(was, mapOf("Die Schmiedin" to "fasst Mut", "Der Junge" to "")))
+        assertEquals("two smiths: nobody knows which", setOf("Schmied Olm", "Schmied Bert", "Der Schmied"), k.merged(mapOf("Schmied Olm" to "a", "Schmied Bert" to "b"), mapOf("Der Schmied" to "c")).keys)
+        assertEquals(setOf("Der Wirt"), k.merged(emptyMap(), mapOf("Der Wirt" to "x")).keys); assertEquals("x", k.merged(emptyMap(), mapOf("Der Wirt" to "y", "Wirt Olm" to "x"))["Wirt Olm"]) }
+
     @Test fun sharedTalesRememberToo() { val pages = listOf("Der alte Müller Harn ist tot. Regen setzt ein.", "Die Mühle ist abgebrannt! „Der Vogt ist tot“, lügt jemand.", "Beinahe wäre die Brücke eingestürzt. Ist Mera tot?")
         assertEquals(listOf("Der alte Müller Harn ist tot.", "Die Mühle ist abgebrannt!"), Settled.together(pages)); assertTrue("Harn" in Settled.togetherNote(pages)); assertEquals("", Settled.togetherNote(listOf("Ihr geht weiter."))) }
     private fun u(t: String) = ChatMessage("user", t); private fun a(t: String) = ChatMessage("assistant", t)

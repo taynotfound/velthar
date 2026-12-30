@@ -22,13 +22,20 @@ enum class BodyMod(val emoji: String, private val de: String, private val en: St
     /** Not to be seen on the street, but they know it. */
     FORKED_TONGUE("👅", "Gespaltene Zunge", "Forked tongue", "eine gespaltene Zunge", "gespaltene\\w* zunge|zungenspalt|forked tongue|split tongue"),
     TONGUE_STUD("🔘", "Zungenpiercing", "Tongue piercing", "eine Kugel in der Zunge", "zungen(ring|piercing)|tongue (ring|stud|piercing)");
-    val title get() = tr(de, en); private val seen = Regex(words, RegexOption.IGNORE_CASE)
+    val title get() = tr(de, en)
+    /** To be found by hand rather than by eye, or worth a question up close. */
+    val close get() = this != WARPAINT && this != EYEPATCH
+    private val seen = Regex(words, RegexOption.IGNORE_CASE)
     companion object {
         private val NOT = Regex("(kein\\w*|ohne|no|without( any| a)?|nie(mals)?) (\\p{L}+ )?$", RegexOption.IGNORE_CASE)
         /** Out of a description, German or English; "no earrings" is none. */
         fun read(text: String): Set<BodyMod> = entries.filter { m -> m.seen.findAll(text).any { !NOT.containsMatchIn(text.take(it.range.first)) } }.toSet()
         /** All of [c]'s: the chosen ones, and those of the description that were not taken off ("-NAME"). */
         fun of(c: Character): Set<BodyMod> = (read(listOf(c.appearanceSource, c.look.ifBlank { c.template?.look.orEmpty() }).joinToString(" | ")).filter { "-" + it.name !in c.mods } + c.mods.mapNotNull { n -> entries.firstOrNull { it.name == n } }).toSet()
+        /** Close up, a mark is more than a look: now and then one of them comes up, never one that was just talked about. [told]: the last answers. */
+        fun near(c: Character, told: List<String>, turn: Int): String { if (turn % 3 != 1) return ""; val late = told.takeLast(6).joinToString(" "); val l = of(c).filter { it.close && !it.seen.containsMatchIn(late) && it.told.split(' ').none { w -> w.length > 6 && late.contains(w.take(7), true) } }.sortedBy { it.ordinal }; if (l.isEmpty()) return ""
+            val m = l[Math.floorMod(turn / 3 + c.id.hashCode(), l.size)]; val n = c.name.callName(); val own = (c.traits["extro"] ?: 0) >= 3 || (c.traits["dominant"] ?: 0) >= 4
+            return "HAUT: »Dabei ist auf einmal zu spüren: $n hat ${m.told}«. Das kommt in dieser Antwort vor, mit einem Sinn, der nicht das Auge ist (wie es sich anfühlt, klingt, schmeckt, ob es warm ist). ${if (own) "$n zeigt es gern her und erzählt einen einzigen Satz dazu, der neugierig macht" else "$n hält kurz still, lässt es zu oder schiebt die Hand sanft weiter, und sagt höchstens, wer es zuletzt berühren durfte"}; nie bemitleiden, nie erklären. " }
         fun flip(c: Character, m: BodyMod): Character { val on = m in of(c); val bare = c.mods - m.name - ("-" + m.name); val by = m in of(c.copy(mods = bare)); return c.copy(mods = if (on) (if (by) bare + ("-" + m.name) else bare) else if (by) bare else bare + m.name) }
         /** For the sheet: only what the description does not say itself. */
         fun line(c: Character): String { val told = read(c.appearanceSource); return of(c).filter { it !in told }.joinToString(", ") { it.told }.let { if (it.isEmpty()) "" else "Am Körper: $it" } }

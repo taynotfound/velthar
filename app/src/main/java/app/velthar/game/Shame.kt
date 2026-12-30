@@ -23,6 +23,14 @@ object Shame {
         return (nature(c) - close * (if (c.shame == 5) 0.4f else 1f) + cold).toInt().coerceIn(0, 100) }
     fun word(v: Int) = when { v < 15 -> tr("schamlos", "shameless"); v < 35 -> tr("unbekümmert", "easy-going"); v < 60 -> tr("wird manchmal rot", "blushes now and then"); v < 80 -> tr("schüchtern", "shy"); else -> tr("sehr schamhaft", "very bashful") }
 
+    /** Shame isn't the same all evening: it goes, comes back for a moment, and is there again in the morning. [deep]: how many answers they have been close. */
+    fun scene(c: Character, deep: Int): String { val v = of(c); val n = c.name.callName(); return when {
+        v >= 60 && deep < 2 -> "$n schämt sich noch: weniger Licht, die Decke, ein halber Satz, ein Lachen an der falschen Stelle. Geduld hilft, Drängen nicht. "
+        v >= 60 && deep < 6 -> "$n vergisst die Scham für Augenblicke, sagt oder tut etwas Mutiges und erschrickt dann ein wenig über sich selbst. "
+        v >= 60 -> "$n hat die Scham vergessen und merkt es noch nicht; hinterher fällt sie $n wieder ein. "
+        v < 15 -> "Nacktheit macht $n nicht verlegen, ein ehrlicher, zärtlicher Satz schon: Da fehlen auf einmal die Worte. "
+        else -> "" } }
+
     /** For the prompt of a chat or a scene. Without romance it is only about being embarrassed. */
     fun note(c: Character, p: Profile): String { if (c.kindOf == Kind.PET) return ""; val v = of(c); val love = Grown.up(p) && p.filters.romance >= 2
         val how = when {

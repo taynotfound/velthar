@@ -267,7 +267,7 @@ object OutputParser {
                     beat = str("beat", base.beat),
                     settled = app.velthar.game.Settled.merged(base.settled, list("settled", emptyList())),
                     // NPCs and factions are merged: the model only sends new or changed entries.
-                    npcs = base.npcs + ((o["npcs"] as? JsonObject)?.mapValues { it.value.words().orEmpty() }.orEmpty()),
+                    npcs = app.velthar.game.Known.merged(base.npcs, (o["npcs"] as? JsonObject)?.mapValues { it.value.words().orEmpty() }.orEmpty()),
                     factions = base.factions + ((o["factions"] as? JsonObject)?.mapValues { it.value.words().orEmpty() }.orEmpty()),
                     reputation = base.reputation + ((o["rep"] as? JsonObject)?.mapNotNull { (n, v) ->
                         v.words()?.toIntOrNull()?.let { d -> n to ((base.reputation[n] ?: 0) + d.coerceIn(-25, 25)).coerceIn(-100, 100) }

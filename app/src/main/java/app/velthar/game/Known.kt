@@ -6,6 +6,13 @@ import app.velthar.data.tr
 
 /** What the text adventures leave behind in the streets: who knows you by now, what they last had to do with you, what is still open. */
 object Known {
+    private val THE = Regex("^(?:der|die|das|ein|eine|the|an?) (.+)$", RegexOption.IGNORE_CASE)
+    /** What the narrator noted about people, added to what was known. "Die Schmiedin" is Schmiedin Hella, as long as there is only one. */
+    fun merged(old: Map<String, String>, new: Map<String, String>): Map<String, String> { val out = LinkedHashMap(old)
+        for ((k, v) in new) { val bare = THE.find(k)?.groupValues?.get(1); val named = if (bare == null || k in old) emptyList() else (old.keys + new.keys).filter { it != k && THE.find(it) == null && Regex("(?<!\\p{L})${Regex.escape(bare)}(?!\\p{L})", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+            val key = named.singleOrNull() ?: k; if (key == k || v.isNotBlank() && key !in new) out[key] = v }
+        return out }
+
     private fun first(name: String) = name.callName()
     private fun names(name: String) = Regex("(?<![\\p{L}])" + Regex.escape(first(name)) + "s?(?![\\p{L}])")
 

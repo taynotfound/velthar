@@ -16,7 +16,8 @@ class NamesTest {
         assertEquals(listOf("Erishti Rabenhain", "Meister Merowech", "Cassius Nebelwacht", "Juna Berg", "Juna Lerchensang"), q.characters.map { it.name }); assertEquals(listOf("ysolde", "harrik", "kaelen", "own", "juna"), q.characters.map { it.id })
         val m = q.chats.single().messages.single(); assertEquals("*lacht*\nErishtis Kreide, Cassius’ Hut, Juna und Ysoldenburg", m.text); assertEquals("Erishti Rabenhain", m.speaker); assertEquals(p.id, q.id); assertEquals(emptyList<Any>(), NewNames.due(q)); assertEquals(q, NewNames.take(q))
         assertEquals("Ysolde wartet.", NewNames.local("Erishti wartet.", p)); assertEquals("Erishti wartet.", NewNames.local("Erishti wartet.", q))
-        for ((id, n) in NewNames.OLD) assertEquals(id, true, Templates.companion(id)!!.name.contains(n.second)) }
+        for ((id, n) in NewNames.OLD) assertEquals(id, true, Templates.companion(id)!!.name.contains(n.second))
+        for (t in Templates.COMPANIONS) { val c = t.toCharacter(); val all = (c.categories.values + c.tagline + c.outfit + c.items).joinToString("\n"); for ((was, _) in NewNames.OLD.values) assertEquals("${t.id} still says $was", false, Regex("(?<!\\p{L})$was(?!\\p{L})").containsMatchIn(all)) } }
     @Test fun nobodyIsNamedAfterAGod() { val all = PeopleNames.POOLS.flatMap { it.first + it.second }; assertEquals(true, all.size > 300 && all.none { it in setOf("Thor", "Tyr", "Freya", "Diana", "Lakshmi", "Brigid", "Ares", "Luna") }); assertEquals(all.size, all.filter { it.isNotBlank() }.size) }
     @Test fun everyCompanionHasARealCallName() { for (c in Templates.COMPANIONS) assertEquals(c.name, false, c.name.callName().lowercase() in setOf("meister", "meisterin", "der", "die", "dr.", "lady", "kapitän")) }
 }

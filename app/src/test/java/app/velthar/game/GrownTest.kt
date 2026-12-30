@@ -269,6 +269,16 @@ class GrownTest {
         assertEquals("Ich ziehe Dagny den Mantel wieder an.", Sofar.again("Mantel", false, "Dagny"))
         val old = listOf(u("Ich ziehe meine Stiefel aus."), a("Der Sumpf ist kalt."), u("Weiter."), a("Der Weg wird fester."), u("Ich gehe."), a("Ihr rastet, Dagny neben dir."), u("Ich küsse Dagny."), a("Dagny küsst dich zurück und streift ihren Mantel ab.")); Sofar.read(Sofar.since(old), "Dagny").let { assertTrue("the swamp is over", it.yours.isEmpty()); assertEquals(listOf("Mantel"), it.hers) }; assertTrue(Sofar.since(old.take(5)).isEmpty())
         assertTrue("Dagny trägt nicht mehr: Mantel" in Embers.withTaste(" | X", Filters(fsk = 18, romance = 3), Character(name = "Dagny", affection = 80), old)) }
+    @Test fun aSceneCanBePickedUp() { val h = 3_600_000L; val c = Character(name = "Dagny", affection = 80); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
+        fun u(t: String, at: Long) = ChatMessage("user", t, time = at)
+        fun a(t: String, at: Long) = ChatMessage("assistant", t, time = at)
+        val scene = listOf(u("*Ich küsse dich.*", h), a("*Dagny küsst dich zurück.*", h + 1), u("*Ich küsse deinen Hals.*", h + 2), a("*Dagny küsst dich* Bleib genau da.", h + 3)); fun open(t: List<ChatMessage>, now: Long, w: Character = c, q: Profile = p) = Pickup.open(t, q, w, now)
+        assertFalse("still going on", open(scene, 2 * h)); assertTrue(open(scene, 9 * h)); assertTrue("a greeting in between", open(scene + a("Guten Morgen!", 20 * h), 21 * h)); assertTrue(open(scene + a("Bist du da?", 6 * h) + a("Guten Morgen!", 20 * h), 21 * h))
+        assertFalse("something else was talked about", open(scene + u("Guten Morgen.", 20 * h) + a("Na?", 20 * h + 1), 40 * h)); assertFalse("too long ago", open(scene, 500 * h)); assertFalse(open(scene, 9 * h, c.copy(affection = 20))); assertFalse(open(scene, 9 * h, q = p.copy(filters = p.filters.copy(romance = 2)))); assertFalse("stopped", open(scene, 9 * h, c.copy(nights = listOf(Night(h, stopped = true)))))
+        assertFalse(open(scene.dropLast(1) + a("*Dagny küsst dich.* Gute Nacht, schlaf gut.", h + 3), 9 * h)); assertFalse(open(scene + u("🔴", h + 4) + a("Alles gut. *Dagny lässt dich los.*", h + 5), 9 * h))
+        val on = scene + a("Guten Morgen! Gut geschlafen?", 20 * h) + u(Pickup.LINE, 21 * h); assertEquals(5, Embers.sitting(on).size); assertTrue(Pickup.joined(on).none { "Morgen" in it.text }); assertEquals(scene, Pickup.joined(scene)); val n = Embers.note(on, p, c)
+        assertTrue(n, "ANSCHLUSS" in n && "mittendrin" in n && "Bleib genau da." in n && "Morgen!" !in n); val then = on + a("*Dagny küsst dich weiter.*", 21 * h + 1) + u("*Ich küsse dich.*", 21 * h + 2); Embers.note(then, p, c).let { assertTrue("mittendrin" in it); assertFalse("ANSCHLUSS" in it) }
+        assertEquals("the next evening is another one", 1, Embers.sitting(then + u("Hallo.", 40 * h)).size); assertTrue("without the button it is another day", "ANSCHLUSS" !in Embers.note(scene + u("*Ich küsse dich.*", 21 * h), p, c)) }
     @Test fun moreMeansMore() { val c = Character(name = "Dagny", affection = 80); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun u(t: String) = ChatMessage("user", t)
         fun a(t: String) = ChatMessage("assistant", t)

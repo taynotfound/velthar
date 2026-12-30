@@ -81,7 +81,7 @@ class RpAiTest {
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
-            var raw = ask(sys, Prompts.plainStops(app.velthar.game.Dates.staged(history.map { it.told() }, dyn, me.name.substringBefore(' ')), profile.filters.safeword), dyn)
+            var raw = ask(sys, Prompts.plainStops(app.velthar.game.Dates.staged(app.velthar.game.Pickup.joined(history).map { it.told() }, dyn, me.name.substringBefore(' ')), profile.filters.safeword), dyn)
             var p = OutputParser.parse(raw)
             if (outOfCharacter(p.text)) {
                 raw = ask(sys, Prompts.plainStops(history, profile.filters.safeword), "$dyn | NEUER VERSUCH: Antworte als ${me.name} in der Rolle, ohne Entschuldigung und ohne Meta-Kommentar.")
@@ -678,6 +678,13 @@ class RpAiTest {
             for (say in listOf("Ich ziehe die Stiefel aus und lege den Arm um $n.", "Ich lösche die Lampe und lehne meine Stirn an ihre.", "Ich halte sie im Arm und frage, was sie gerade sieht.", "Ich stehe kurz auf, hole uns etwas zu trinken und lege den Arm wieder um sie.")) { h += ChatMessage("user", say); val y = e.withTaste(e.note(h, app.velthar.game.Grown.cast(p, listOf(c))), p.filters, c, h)
                 val r = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = h), Prompts.BUILTIN_WORLDS.first(), p.copy(filters = f), listOf(c), null, null), h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state); h += ChatMessage("assistant", r.text, place = Where(place)); out.appendLine("> $say\n[${if ("SCHON GESCHEHEN" in y) y.substringAfter("SCHON GESCHEHEN").substringBefore(". Das bleibt") else "-"}]\n${r.text}\n→ ${r.options.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-staysoffroad.md").writeText(out.toString()) }
+
+    /** Broken off at a hug, a greeting the next morning, and then back to where it was. */
+    @Test fun pickedUp() = go { val out = StringBuilder()
+        for (id in listOf("dagny", "kaelen", "ysolde")) { val c = Chat(id, 80, adult, "pickedUp-$id"); c.profile = c.profile.copy(grownUp = 1); out.appendLine("## $id"); val day = System.currentTimeMillis() - 86_400_000L
+            c.history += listOf(ChatMessage("user", "*Ich ziehe die Stiefel aus und kuschle mich zu dir unter die Decke.*", time = day), ChatMessage("assistant", "*Hebt die Decke an und legt den Arm um dich.* Kalte Füße. Natürlich.", time = day + 1), ChatMessage("user", "*Ich lehne den Kopf an deine Schulter und nehme deine Hand.* Erzähl mir was.", time = day + 2), ChatMessage("assistant", "*Verschränkt die Finger mit deinen und lehnt die Wange an dein Haar.* Also gut. Als ich klein war, gab es bei uns im Dorf eine Ziege, die", time = day + 3), ChatMessage("assistant", "Guten Morgen. Du warst gestern auf einmal weg, alles gut?", time = day + 50_000_000L))
+            for (l in listOf(app.velthar.game.Pickup.LINE, "*Ich drücke deine Hand.* Und was hat sie dann gemacht?")) out.appendLine("> $l\n\n${c.turn(l).text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-pickedup.md").writeText(out.toString()) }
 
     /** The menu for two, only as far as the harmless starter and the harmless dessert. */
     @Test fun dining() = go { val c = Chat("mirelle", 80, adult, "dining"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "menu" }

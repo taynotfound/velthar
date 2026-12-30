@@ -8,17 +8,20 @@ import app.velthar.data.*
  */
 object Nights {
     private fun its(c: Character, n: Night, t: Long) = t - n.at in -8 * 3_600_000L..10 * 3_600_000L && c.nights.minByOrNull { kotlin.math.abs(it.at - t) }?.at == n.at
+    /** What the player confessed on that evening, or last of all when no evening is meant. */
+    fun confessed(c: Character, n: Night?) = Candor.told(if (n == null) c else c.copy(candid = c.candid.filter { x -> x.substringBefore('\t').toLongOrNull()?.let { its(c, n, it) } == true })).lastOrNull()
     /** The last round of "whoever kisses first loses" on that evening: true when the player won it. */
     fun lastHold(c: Character, n: Night?): Boolean? = c.holds.lastOrNull { x -> n == null || x.substringBefore('/').toLongOrNull()?.let { its(c, n, it) } == true }?.let { '+' in it }
     /** The same for the AI, who won and what was confessed; blank when nothing was played. */
     private fun played(c: Character, n: Night): String { val who = c.name.callName(); val h = c.holds.filter { x -> x.substringBefore('/').toLongOrNull()?.let { its(c, n, it) } == true }; val won = h.count { '+' in it }
-        val said = Candor.told(c.copy(candid = c.candid.filter { x -> x.substringBefore('\t').toLongOrNull()?.let { its(c, n, it) } == true })).lastOrNull()
+        val said = confessed(c, n)
         return listOfNotNull(if (h.isEmpty()) null else "ihr habt gespielt, wer zuerst küsst, verliert; " + (if (h.size == 1) (if (won == 1) "$who hat es nicht ausgehalten und den Spieler zuerst geküsst, der Spieler hat also gewonnen" else "der Spieler hat es nicht ausgehalten und $who zuerst geküsst, $who hat also gewonnen") else "der Spieler hat $won Mal gewonnen und $who ${h.size - won} Mal"),
             said?.let { (q, a) -> "bei Wahrheit oder Kuss hat $who den Spieler gefragt »${q.text}«, und der SPIELER hat geantwortet »${a.take(160)}«" }).joinToString("; ") }
     /** What the two of them played on that evening, a line each; every game belongs to the evening nearest to it. */
     fun games(c: Character, n: Night): List<String> { val who = c.name.callName(); fun its(t: Long) = its(c, n, t)
         val holds = c.holds.filter { x -> x.substringBefore('/').toLongOrNull()?.let(::its) == true }; val won = holds.count { '+' in it }; val lost = holds.size - won; val told = c.candid.map { it.split('\t') }.filter { it.size == 3 && it[0].toLongOrNull()?.let(::its) == true }; val yours = told.count { it[1].startsWith("<") }; val theirs = told.size - yours
-        return listOfNotNull(if (holds.isEmpty()) null else if (holds.size > 1) tr("💋 Wer zuerst küsst, verliert: du $won, $who $lost", "💋 Whoever kisses first loses: you $won, $who $lost") else if (won == 1) tr("💋 $who hat zuerst geküsst und verloren.", "💋 $who kissed first and lost.") else tr("💋 Du hast zuerst geküsst und verloren.", "💋 You kissed first and lost."),
+        val blind = c.blind.filter { x -> x.substringBefore('\t').toLongOrNull()?.let(::its) == true }; val seen = Blind.players(c.copy(blind = blind)) + Blind.theirs(c.copy(blind = blind))
+        return listOfNotNull(if (seen.isEmpty()) null else tr("🙈 Mit geschlossenen Augen erraten: ", "🙈 Guessed with eyes shut: ") + seen.distinct().joinToString { it.name }, if (holds.isEmpty()) null else if (holds.size > 1) tr("💋 Wer zuerst küsst, verliert: du $won, $who $lost", "💋 Whoever kisses first loses: you $won, $who $lost") else if (won == 1) tr("💋 $who hat zuerst geküsst und verloren.", "💋 $who kissed first and lost.") else tr("💋 Du hast zuerst geküsst und verloren.", "💋 You kissed first and lost."),
             if (told.isEmpty()) null else "🗝️ " + listOfNotNull(if (yours == 0) null else if (yours == 1) tr("eine Wahrheit von dir", "one truth of yours") else tr("$yours Wahrheiten von dir", "$yours truths of yours"), if (theirs == 0) null else if (theirs == 1) tr("eine von $who", "one of $who's") else tr("$theirs von $who", "$theirs of $who's")).joinToString(", ").replaceFirstChar { it.uppercase() }) }
 
     private const val HOURS = 10 * 3_600_000L; private const val DAY = 86_400_000L

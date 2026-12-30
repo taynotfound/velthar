@@ -35,7 +35,7 @@ object Trace {
     class State(val at: At, val word: String, val wrong: List<String>, val said: String, val fresh: Boolean, val key: Int)
     /** Null while nobody plays. [all] may end with either side. */
     fun state(all: List<ChatMessage>, c: Character, safeword: String = ""): State? { val turns = Embers.sitting(all).filter { it.role == "user" }; var s: State? = null; var idle = 0; var rounds = 0
-        for (m in turns) { val t = m.text; if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Candor.part(t)) { s = null; continue }; val o = s
+        for (m in turns) { val t = m.text; if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Candor.part(t) || Blind.part(t)) { s = null; continue }; val o = s
             val g = GUESS.find(t)?.groupValues?.get(1) ?: if (o?.at == At.FEEL) typed(t) else null; val w = (WRITE.find(t) ?: AGAIN.find(t))?.groupValues?.get(1)
             when { turned(t) -> { val l = if ("Rücken" in t) DE else EN; s = State(At.FEEL, l[(pick(l.size, c.id, turns.first().time) + rounds++) % l.size].text, emptyList(), "", true, rounds); idle = 0 }
                 g != null && o != null && o.at == At.FEEL -> { idle = 0; s = if (g.equals(o.word, true)) State(At.SOLVED, o.word, o.wrong, "", true, o.key) else if (o.wrong.isEmpty()) State(At.FEEL, o.word, listOf(g), g, true, o.key) else State(At.TOLD, o.word, o.wrong + g, g, true, o.key) }

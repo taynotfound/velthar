@@ -36,7 +36,7 @@ object Spot {
     private val YOURS = Regex("(?<!\\p{L})(?:dir|dich|dein(?:e[mnrs]?)?|you|your)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val TOUCH = Regex("küss|kuss|streich|berühr|\\bkiss|\\btouch|\\bstroke", RegexOption.IGNORE_CASE)
     /** [n]: in an adventure, whom the page is about; there nobody writes stars. */
-    fun touched(t: String, n: String = ""): Place? = if (Trace.part(t) || Candor.part(t)) null else (Regex("\\*([^*]+)\\*").findAll(t).map { it.groupValues[1] }.filter { YOURS.containsMatchIn(it) }.toList() + (if (n.isEmpty()) emptyList() else t.split(Regex("(?<=[.!?])\\s+|[„“”\"]")).filter { it.contains(n, true) && TOUCH.containsMatchIn(it) }))
+    fun touched(t: String, n: String = ""): Place? = if (Trace.part(t) || Candor.part(t) || Blind.part(t)) null else (Regex("\\*([^*]+)\\*").findAll(t).map { it.groupValues[1] }.filter { YOURS.containsMatchIn(it) }.toList() + (if (n.isEmpty()) emptyList() else t.split(Regex("(?<=[.!?])\\s+|[„“”\"]")).filter { it.contains(n, true) && TOUCH.containsMatchIn(it) }))
         .let { g -> ALL.lastOrNull { p -> g.any { p.words.containsMatchIn(it) } } }
 
     /** What was tried in this sitting, in order; empty as long as nobody has begun to look. */
@@ -107,7 +107,7 @@ object Spot {
         return if (text.isBlank() || h.at.words.containsMatchIn(text) && KISS.containsMatchIn(text)) text else tr("*Ein Kuss, ${h.at.where}.*", "*A kiss, ${h.at.where}.*") + "\n\n" + text }
 
     /** Everything that counts in this one moment of an adventure, for the narrator; [turns] end with the player's line, [p] already through [Grown.cast]. */
-    fun page(turns: List<ChatMessage>, p: Profile, c: Character): String = Trace.note(turns, p, c, true).ifEmpty { Candor.note(turns, p, c, true) }.ifEmpty { Hold.note(turns, p, c, true) }.ifEmpty { pageOf(turns, p, c) }
+    fun page(turns: List<ChatMessage>, p: Profile, c: Character): String = Blind.note(turns, p, c, true).ifEmpty { Trace.note(turns, p, c, true) }.ifEmpty { Candor.note(turns, p, c, true) }.ifEmpty { Hold.note(turns, p, c, true) }.ifEmpty { pageOf(turns, p, c) }
     private fun pageOf(turns: List<ChatMessage>, p: Profile, c: Character): String = note(turns, p, c, true).ifEmpty { huntNote(turns, p, c) }.ifEmpty { Knows.note(turns, p, c.copy(tryst = null)) }.let { if (it.isEmpty()) "" else "$it Erzählt wird das wie jede andere Seite des Abenteuers, mit dem Ort und dem Wetter; was ${c.name.callName()} sagt, steht in Anführungszeichen. Niemand platzt herein. " }
     fun says(c: Character, turns: List<ChatMessage>, n: String = ""): String = tried(turns, n).takeLast(4).joinToString(" · ") { p -> heat(c, p).let { "${it.emoji} ${p.name}: ${it.word}" } }
 }

@@ -29,14 +29,15 @@ object Knows {
     private fun plain(k: String) = MEANS[k]?.let { "$k ($it)" } ?: k
     private val AGREED = r("\\b(?:was|wann|wo)\\b$GAP{0,45}(?:ausgemacht|abgemacht|verabredet|vereinbart)|\\bwann (?:sehen|treffen) wir uns|\\b(?:what|when|where)\\b$GAP{0,20}\\bwe\\b$GAP{0,12}(?:agree|arrange)|\\bwhen (?:do|will|are) we (?:meet|see|meeting|seeing)")
     /** A word of the player's own that has to be in the answer when they ask what they like or never want; the phone adds it when it is missing. */
-    fun shown(text: String, turns: List<ChatMessage>, p: Profile, c: Character): String { val t = turns.lastOrNull()?.takeIf { it.role == "user" }?.text ?: return text
+    fun shown(text: String, turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { fun say(s: String) = if (book) c.name.callName().let { n -> tr("„${s.trimEnd('.')}“, sagt $n.", "“${s.trimEnd('.')},” says $n.") } else s
+        val t = turns.lastOrNull()?.takeIf { it.role == "user" }?.text ?: return text
         // The same for what they give away about themselves: "silence" came out instead of "nearly caught", and the chronicle wrote down the other one.
         fresh(turns, p, c)?.takeIf { text.isNotBlank() && !MY_LIKES.containsMatchIn(t) && "GENAU" in note(turns, p, c).uppercase() }?.let { k -> val w = Embers.WISHES.toMap()[k] ?: k; if (listOf(k, w).any { core(it) in text.lowercase() }) return text
-            return (if (Embers.hers(c)[k] == true) tr("$w. Das mag ich.", "$w. I like that.") else tr("$w. Das ist nichts für mich.", "$w. That is not for me.")).replaceFirstChar { it.uppercase() } + "\n\n" + text }
+            return say(if (Embers.hers(c)[k] == true) tr("$w. Das mag ich.", "$w. I like that.") else tr("$w. Das ist nichts für mich.", "$w. That is not for me.").replaceFirstChar { it.uppercase() }) + "\n\n" + text }
         if (text.isBlank() || !MY_LIKES.containsMatchIn(t) || "GENAU" !in note(turns, p, c).uppercase()) return text; val no = NOT.containsMatchIn(t); val names = Embers.WISHES.toMap()
         val l = p.filters.likes.filter { (k, v) -> v != no && !(v && Grown.youngWords(k)) }.keys.take(3); fun stem(s: String) = s.split(' ', ',').filter { it.length > 3 }.map { it.lowercase().take(5) }
         if (l.any { k -> (stem(k) + stem(names[k] ?: k)).any { it in text.lowercase() } }) return text; val w = names[l.first()] ?: l.first()
-        return (if (no) tr("$w? Kommt nicht vor, versprochen.", "$w? Won't happen, I promise.") else tr("$w. Das habe ich mir gemerkt.", "$w. I remembered that.")) + "\n\n" + text }
+        return say(if (no) tr("$w? Kommt nicht vor, versprochen.", "$w? Won't happen, I promise.") else tr("$w. Das habe ich mir gemerkt.", "$w. I remembered that.")) + "\n\n" + text }
     /** The word that carries the meaning: "ertap" of "fast ertappt werden". */
     private fun core(k: String) = k.lowercase().split(' ', ',', '-').filter { it !in setOf("selbst", "müssen", "werden", "being", "having") }.maxByOrNull { it.length }.orEmpty().take(5)
     /** What the button writes. */

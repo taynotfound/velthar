@@ -953,6 +953,12 @@ class RpAiTest {
             say(h.start()); say(h.guess(h.state(t, c)!!.word)); val w = h.words().first { x -> h.state(t + ChatMessage("user", sp.tale(h.write(x), n)), c)!!.at == app.velthar.game.Trace.At.MISREAD }; say(h.write(w)); say(h.again(w)) } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-traceroad.md").writeText(out.toString()) } }
 
+    /** The last game is not forgotten: whoever lost wants another go. */
+    @Test fun rematch() = go { val out = StringBuilder(); val h = app.velthar.game.Hold
+        try { for ((id, en, how) in listOf(Triple("dagny", false, "1/+"), Triple("ysolde", false, "1/-"), Triple("brann", false, "1/+"), Triple("mirelle", true, "1/-"))) { Lang.en = en; val c = Chat(id, 85, adult.copy(romance = 3), "rematch-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.me = c.me.copy(holds = listOf(how)); out.appendLine("## ${c.me.name} $how\n")
+            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", h.start())) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") } } }
+        finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rematch.md").writeText(out.toString()) } }
+
     @Test fun holdOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val h = app.velthar.game.Hold; val sp = app.velthar.game.Spot
         try { for ((id, en) in listOf("dagny" to false, "mirelle" to true)) { Lang.en = en; val c = Templates.companion(id)!!.toCharacter().copy(affection = 85); val n = c.name.callName(); val p = Profile(name = "Aren", characters = listOf(c), grownUp = 1, onboarded = true, filters = adult.copy(romance = 3)); val place = if (en) "Hunter's cabin" else "Jagdhütte"; val s = Story(title = "Die lange Fahrt", hook = if (en) "A storm has held you up." else "Ein Sturm hat euch aufgehalten.", companionIds = listOf(c.id), state = GameState(location = place, time = "Tag 2, 21:00", weather = "Sturm")); out.appendLine("## $n ${h.weak(c)} ${h.nerve(c)}\n")
             val t = mutableListOf(ChatMessage("user", if (en) "I sit down next to $n." else "Ich setze mich neben $n."), ChatMessage("assistant", if (en) "$n makes room and leans against you. Outside, the storm shakes the shutters." else "$n rückt zur Seite und lehnt sich an dich. Draußen rüttelt der Sturm an den Läden.")); var l = h.start()

@@ -39,7 +39,7 @@ object Refrain {
     /** "Like a sister after the battle": about a kiss nobody says that. */
     private val KIN = Regex("(?<!\\p{L})(?:Wie (?:bei )?(?:ein\\p{L}*|meine\\p{L}?|der|dem) (?:Schwester|Bruder|Mutter|Vater|Oma|Opa|Tante|Onkel|Cousine)|Like (?:a|my|your) (?:sister|brother|mother|father|aunt|uncle|cousin))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
     /** "I'm not waiting for permission anymore": whoever leads is still asked and still asks; as a boast it has no place here (measured 2026-12-30). */
-    private val NO_ASKING = Regex("(?<!\\p{L})(?:(?:So |Then |Dann |Also )?(?:I['’]?m|I am|Ich) (?:not (?:waiting for permission|asking (?:for permission|anymore|any more|again))|done (?:asking|waiting for permission)|going to stop asking|(?:frage?|warte?) (?:dich )?(?:jetzt |ab jetzt |heute )?(?:nicht (?:mehr )?um Erlaubnis|nicht (?:mehr )?auf (?:deine )?Erlaubnis|nicht mehr(?= *[.!…])))|(?:You|Du) (?:stopped asking|don['’]t get a say|hast (?:hier |jetzt )?nichts (?:mehr )?zu sagen(?= *[.!…]))|(?:Und |Also )?[Ff]rag (?:mich )?(?:jetzt )?nicht(?: mehr| erst)?, ob|(?:Erst )?[Nn]icht fragen, (?:dann )?(?:einfach|nur) (?:tun|machen)|(?:And |So )?[Dd]on['’]t ask (?:me )?(?:if|whether) (?:it|you|this))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
+    private val NO_ASKING = Regex("(?<!\\p{L})(?:(?:So |Then |Dann |Also )?(?:I['’]?m|I am|Ich) (?:not (?:waiting for permission|asking (?:for permission|anymore|any more|again))|done (?:asking|waiting for permission)|going to stop asking|(?:frage?|warte?) (?:dich )?(?:jetzt |ab jetzt |heute )?(?:nicht (?:mehr )?um Erlaubnis|nicht (?:mehr )?auf (?:deine )?Erlaubnis|nicht mehr(?= *[.!…])))|(?:You|Du) (?:stopped asking|don['’]t get a say|hast (?:hier |jetzt )?nichts (?:mehr )?zu sagen(?= *[.!…]))|(?:Und |Also )?[Ff]rag (?:mich )?(?:jetzt )?nicht(?: mehr| erst)?, ob|(?:Und |Also )?(?:Ich|ich) hab(?:e|['’])? dich nicht gefragt, ob|(?:And )?I (?:didn['’]t|did not) ask (?:you )?(?:if|whether) you|(?:Erst )?[Nn]icht fragen, (?:dann )?(?:einfach|nur) (?:tun|machen)|(?:And |So )?[Dd]on['’]t ask (?:me )?(?:if|whether) (?:it|you|this))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
     /** "Also, was jetzt?", "Sag mir, was du als Nächstes machst": once it is an invitation, every other answer it leaves all the work to the player
      *  (six of fourteen answers, measured 2026-12-30). Never touches "Willst du das?" or "Ist das gut so?": whoever asks for a yes shall ask. */
     private val BALL = Regex("(?<!\\p{L})(?:" + listOf(
@@ -62,7 +62,7 @@ object Refrain {
     private fun without(text: String, what: Regex): String { for (m in what.findAll(text)) {
         val a = text.substring(0, m.range.first); val b = text.substring(m.range.last + 1); val opens = a.trimEnd().lastOrNull()
         if (opens != null && opens !in ".!?…*„“”»«\"" || b.isBlank() && a.isBlank() || opens != null && opens in "„“”»«\"" && b.isNotEmpty() && b.first() in "“”»«\"" || a.length + b.length < 40) continue
-        return if (b.isNotEmpty() && b.first() in "“”»«\"") a.trimEnd() + b else a + b.trimStart(' ') }
+        return if (b.isNotEmpty() && b.first() in "“”»«\"") a.trimEnd() + b else if (b.isBlank()) a.trimEnd() else a + b.trimStart(' ') }
         return text }
     private fun directed(text: String) = text.replace(FELT, "Und dann, unter deinen Fingern: ").replace(FIRST_SAID, "").replace(FIRST_EN, "").replace(FIRST_DONE, "")
     /** "I don't let myself be rushed." in front of a page told from outside: what a companion was meant to think, not to tell. */

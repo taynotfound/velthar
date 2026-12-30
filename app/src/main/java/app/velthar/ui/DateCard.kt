@@ -136,13 +136,13 @@ internal fun CueBar(vm: app.velthar.AppViewModel, chosen: String?, who: Characte
 
 /** What has happened to coats and candles so far; a tap writes the line that changes it. */
 @Composable
-internal fun SofarBar(s: app.velthar.game.Sofar.State, name: String, onWrite: (String) -> Unit) { if (s.nothing) return; val z = app.velthar.game.Sofar
+internal fun SofarBar(s: app.velthar.game.Sofar.State, name: String, tale: Boolean = false, onWrite: (String) -> Unit) { if (s.nothing) return; val z = app.velthar.game.Sofar
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         @Composable fun chip(label: String, does: String, line: String) = AssistChip({ onWrite(line) }, label = { Text(label, Modifier.semantics { contentDescription = "$label. $does" }) }, shape = MaterialTheme.shapes.medium, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, labelColor = MaterialTheme.colorScheme.onSurfaceVariant))
-        if (s.dark) chip(tr("🌙 Licht aus", "🌙 Light out"), tr("Kerze anzünden", "Light a candle"), z.lit())
+        if (s.dark) chip(tr("🌙 Licht aus", "🌙 Light out"), tr("Kerze anzünden", "Light a candle"), if (tale) z.lit().trim('*') else z.lit())
         if (s.yours.isNotEmpty() || s.hers.isNotEmpty()) Text(tr("Abgelegt:", "Taken off:"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        s.yours.forEach { chip(tr("du · $it", "you · $it"), tr("Wieder anziehen", "Put it back on"), z.again(it, true)) }
-        s.hers.forEach { chip("$name · $it", tr("Wieder anziehen", "Put it back on"), z.again(it, false)) } } }
+        s.yours.forEach { chip(tr("du · $it", "you · $it"), tr("Wieder anziehen", "Put it back on"), if (tale) z.again(it, true, name) else z.again(it, true)) }
+        s.hers.forEach { chip("$name · $it", tr("Wieder anziehen", "Put it back on"), if (tale) z.again(it, false, name) else z.again(it, false)) } } }
 
 /** Everything that can be directed, on one page. Stays open: two go together. */
 @OptIn(ExperimentalLayoutApi::class)

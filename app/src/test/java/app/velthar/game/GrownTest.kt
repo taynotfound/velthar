@@ -255,6 +255,20 @@ class GrownTest {
             assertFalse(r(u("*Ich lösche die Kerze.*"), u(Sofar.lit())).dark) } } finally { Lang.en = false }
         assertEquals("*Ich ziehe dir deinen Mantel wieder an.*", Sofar.again("Mantel", false)); assertEquals("*Ich setze meinen Hut wieder auf.*", Sofar.again("Hut", true))
         assertEquals("", Sofar.note(listOf(u("Hallo.")), "Dagny")); val n = Sofar.note(listOf(u("*Ich ziehe meine Stiefel aus.*"), a("*Dagny bläst die Kerze aus.*")), "Dagny"); assertTrue(n, "der Spieler trägt nicht mehr: Stiefel" in n && "Licht ist aus" in n) }
+    @Test fun askedIsNotDone() { fun r(role: String, s: String) = Sofar.read(listOf(ChatMessage(role, s)))
+        for (s in listOf("Zieh deine Stiefel aus.", "Komm, zieh den Mantel aus.", "Mach das Licht aus.", "*Ich küsse dich.* Zieh dein Hemd aus.", "Take your boots off.", "„Ich ziehe meinen Mantel aus.“")) assertTrue(s, r("user", s).nothing); assertTrue(r("assistant", "*lacht* Leg den Mantel ab.").nothing)
+        assertTrue(r("user", "Ich lösche die Lampe und küsse sie noch einmal.").dark)
+        assertEquals("a hasty hand", listOf("Stiefel"), r("user", "*zieh meine Stiefel aus*").yours); assertEquals(listOf("Mantel"), r("assistant", "*Zieht den Mantel aus.* Warm hier.").hers) }
+    @Test fun inATaleOnlyTheTwo() { fun u(t: String) = ChatMessage("user", t)
+        fun a(t: String) = ChatMessage("assistant", t)
+        fun r(vararg m: ChatMessage) = Sofar.read(m.toList(), "Dagny")
+        r(a("Dagny streift ihren Mantel ab. Du ziehst die Stiefel aus und lehnst dich zurück."), u("Ich puste die Kerze aus.")).let { assertEquals(listOf("Mantel"), it.hers); assertEquals(listOf("Stiefel"), it.yours); assertTrue(it.dark) }
+        for (s in listOf("Der Wirt zieht seinen Mantel aus.", "Dagny schweigt. Der Wirt zieht seinen Mantel aus.", "Dagny schweigt. Kaelen zieht seinen Mantel aus.", "Ein Hut landet auf dem Boden.", "Dagny sagt: „Leg deinen Mantel ab.“")) assertTrue(s, r(a(s)).nothing)
+        assertEquals(listOf("Handschuhe"), r(a("Dagny sieht dich an. Langsam zieht sie ihre Handschuhe aus.")).hers); assertEquals(listOf("Umhang"), r(u("Ich nehme Dagny den Umhang ab.")).hers); assertEquals(listOf("Schal"), r(u("Ich nehme ihr den Schal ab.")).hers)
+        try { for (en in listOf(false, true)) { Lang.en = en; for (p in if (en) listOf("Cloak", "Boots") else listOf("Mantel", "Hemd", "Stiefel", "Hut")) for (mine in listOf(true, false)) { val back = Sofar.again(p, mine, "Dagny"); assertFalse(back, '*' in back); assertTrue(back, r(u(if (en) "I take off ${if (mine) "my" else "Dagny's"} $p." else if (mine) "Ich ziehe mein $p aus." else "Ich ziehe Dagny das $p aus."), u(back)).nothing) } } } finally { Lang.en = false }
+        assertEquals("Ich ziehe Dagny den Mantel wieder an.", Sofar.again("Mantel", false, "Dagny"))
+        val old = listOf(u("Ich ziehe meine Stiefel aus."), a("Der Sumpf ist kalt."), u("Weiter."), a("Der Weg wird fester."), u("Ich gehe."), a("Ihr rastet, Dagny neben dir."), u("Ich küsse Dagny."), a("Dagny küsst dich zurück und streift ihren Mantel ab.")); Sofar.read(Sofar.since(old), "Dagny").let { assertTrue("the swamp is over", it.yours.isEmpty()); assertEquals(listOf("Mantel"), it.hers) }; assertTrue(Sofar.since(old.take(5)).isEmpty())
+        assertTrue("Dagny trägt nicht mehr: Mantel" in Embers.withTaste(" | X", Filters(fsk = 18, romance = 3), Character(name = "Dagny", affection = 80), old)) }
     @Test fun moreMeansMore() { val c = Character(name = "Dagny", affection = 80); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun u(t: String) = ChatMessage("user", t)
         fun a(t: String) = ChatMessage("assistant", t)

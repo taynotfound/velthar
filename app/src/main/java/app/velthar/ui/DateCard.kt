@@ -161,6 +161,17 @@ internal fun DawnBar(ways: List<Pair<app.velthar.game.Camp.Dawn, String>>, onWri
 internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.game.Camp.Reply, String>>, onWrite: (String) -> Unit) = Ways(tr("🤫 $asks will es wissen. Was sagst du?", "🤫 $asks wants to know. What do you say?"),
     ways.map { (r, line) -> when (r) { app.velthar.game.Camp.Reply.TELL -> tr("Zugeben", "Admit it"); app.velthar.game.Camp.Reply.DENY -> tr("Abstreiten", "Deny it"); app.velthar.game.Camp.Reply.THEIRS -> tr("$with entscheidet", "$with decides") } to line }, onWrite)
 
+/** Something secret at the fire: how much the others have noticed, and what one could dare next. Until it has begun it is one small button. */
+@Composable
+internal fun HushBar(s: app.velthar.game.Hush.State, onLeave: () -> Unit, onWrite: (String) -> Unit) { val h = app.velthar.game.Hush; val n = s.who.name.callName(); var open by remember(s.who.id) { mutableStateOf(false) }
+    if (!s.on && !open) { AssistChip({ open = true }, { Text(tr("Heimlich mit $n …", "In secret with $n …")) }, Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp), leadingIcon = { Text("🤫") }, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)); return }
+    Column(Modifier.fillMaxWidth()) {
+        Ways(h.says(s), when { s.caught -> app.velthar.game.Hush.Reply.entries.map { it.title to it.line(n) }
+            else -> h.moves(s).map { it.title + " " + "●".repeat(it.risk) to it.line(n) } + if (s.seen > 0 && !s.won) listOf(tr("Harmlos tun", "Look innocent") to h.calm()) else emptyList() }.let { l -> if (s.seen >= 3 && !s.caught) l.takeLast(1) + l.dropLast(1) else l }, onWrite)
+        if (s.won) FilledTonalButton(onLeave, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp)) { Text(tr("Unbemerkt zu zweit weggehen", "Slip away unnoticed")) }
+        val part = s.seen / h.CAUGHT.toFloat(); val told = tr("Aufgefallen: ${s.seen} von ${h.CAUGHT}", "Noticed: ${s.seen} of ${h.CAUGHT}")
+        androidx.compose.material3.LinearProgressIndicator({ part }, Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs).semantics { contentDescription = told }, color = if (s.seen >= 3) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) } }
+
 /** Before an evening for two: this one or that one? */
 @Composable
 internal fun WearBar(name: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Ways(tr("👗 Was soll $name an eurem Abend tragen?", "👗 What should $name wear for your evening?"), ways, onWrite)

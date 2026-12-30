@@ -41,6 +41,8 @@ object Hush {
     data class State(val who: Character, val eyes: Character, val seen: Int = 0, val done: Set<Move> = emptySet(), val caught: Boolean = false, val answered: Boolean = false, val last: Any? = null) {
         /** The boldest of it went unseen: now the two of them may leave. */
         val won get() = Move.KISS in done && !caught
+        /** Somebody suspects something: not once the boldest of it went well, whatever the bar says. */
+        val wary get() = !caught && !won && seen >= 3
         val on get() = done.isNotEmpty()
     }
     private fun call(c: Character) = c.name.callName()
@@ -72,11 +74,24 @@ object Hush {
     fun knows(c: Character, turns: List<ChatMessage>, p: Profile, all: List<Character>) = state(turns, Grown.cast(p, all), all)?.let { it.on && (it.caught || c.id == it.who.id) } == true
     /** Later, under four eyes, what [c] knows of it: everything, a suspicion, or nothing. */
     fun later(c: Character, turns: List<ChatMessage>, p: Profile, all: List<Character>): String { val s = state(turns, Grown.cast(p, all), all)?.takeIf { it.on } ?: return ""; val n = call(s.who); val w = call(s.eyes); val me = call(c)
-        return when { c.id == s.who.id -> " EUER GEHEIMNIS VON DORT: Der Spieler hat heimlich ${Move.entries.filter { it in s.done }.joinToString("; ") { it.what.replace("{N}", n) }}. " + (if (s.caught) "$w hat euch am Ende erwischt" else "Niemand hat etwas gemerkt") + ". $me denkt gern daran. Kommt die Rede auf den Abend, verrät $me ein Detail, das am Feuer niemand sehen durfte: was sich dabei im Bauch getan hat oder wie knapp es war."
-            s.caught && c.id == s.eyes.id -> " $me hat dort den Spieler und $n bei etwas Heimlichem erwischt und zieht den Spieler freundlich damit auf."
+        return when { c.id == s.who.id -> " EUER GEHEIMNIS VON DORT: Der Spieler hat heimlich ${Move.entries.filter { it in s.done }.joinToString("; ") { it.what.replace("{N}", n) }}. " + (if (s.caught) "$w hat euch am Ende erwischt" else if (s.wary) "$w hat etwas geahnt, aber nichts gesehen" else "Das hat geklappt: $w ist völlig ahnungslos und dachte die ganze Zeit nur ans Essen. Fragt der Spieler, ob jemand etwas gemerkt hat, sagt $me sinngemäß: kein bisschen, und ist diebisch stolz darauf, wie gut ihr beide gelogen habt") + ". $me denkt gern daran. Kommt die Rede auf den Abend, verrät $me ein Detail, das am Feuer niemand sehen durfte: was sich dabei im Bauch getan hat oder wie knapp es war."
+            s.caught && c.id == s.eyes.id -> " ERWISCHT: $me hat dort mit eigenen Augen gesehen: Der Spieler hat heimlich ${s.done.last().what.replace("{N}", n)}. $me zieht den Spieler freundlich damit auf und nennt dabei $n beim Namen und das, was wirklich zu sehen war; um Essen und Holz geht es dabei nicht."
             s.caught -> " Dort kam heraus, dass zwischen dem Spieler und $n etwas läuft; $me hat eine Meinung dazu."
-            s.seen >= 3 && c.id == s.eyes.id -> " $me ist dort aufgefallen, dass zwischen dem Spieler und $n etwas in der Luft lag, weiß aber nichts Genaues, und klopft vielleicht neugierig auf den Busch."
+            s.wary && c.id == s.eyes.id -> " $me ist dort aufgefallen, dass zwischen dem Spieler und $n etwas in der Luft lag, weiß aber nichts Genaues, und klopft vielleicht neugierig auf den Busch."
             else -> "" } }
+
+    private val NOTICED = Regex("gemerkt|bemerkt|mitbekommen|mitgekriegt|gesehen|geahnt|ahnen|notice|saw us|seen us|suspect|know about us", RegexOption.IGNORE_CASE)
+    private val GRIN = Regex("grins|lachst|schaust du|guckst du|grin|smirk|laughing|looking at me", RegexOption.IGNORE_CASE)
+    /** Under four eyes, in the one moment where it counts: just slipped away, asked whether anybody noticed, or face to face with the one who did. Buried in what they remember it was turned round ("they noticed everything", three of three, 2026-12-30). [turns] end with the player's line. */
+    fun alone(turns: List<ChatMessage>, p: Profile, c: Character): String { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return ""
+        val g = p.groups.filter { c.id in it.memberIds && it.messages.isNotEmpty() && l.time - it.messages.last().time in 0..36 * 3_600_000L }.maxByOrNull { it.messages.last().time } ?: return ""; val all = p.characters.filter { it.id in g.memberIds }; val s = state(g.messages, Grown.cast(p, all), all)?.takeIf { it.on } ?: return ""
+        val me = call(c); val n = call(s.who); val w = call(s.eyes); val what = s.done.last().what.replace("{N}", n)
+        if (c.id == s.who.id && !s.caught && !s.wary) return when { "vom Feuer weg, bis man die anderen" in l.text || "away from the fire until the others" in l.text -> " | UNBEMERKT DAVONGEKOMMEN: Der Streich ist gelungen, $w sitzt ahnungslos am Feuer und redet weiter. Die Antwort BEGINNT mit dem Triumph darüber: $me muss ein Lachen ersticken, horcht zurück, und niemand ruft nach euch. Dann erwidert $me den Kuss und gesteht, was am Feuer beim Stillsitzen am schwersten war. "
+            NOTICED.containsMatchIn(l.text) -> " | KEINER HAT ETWAS GEMERKT, das steht fest: Die Antwort BEGINNT mit einem vergnügten, sicheren Nein. Als Beweis nennt $me etwas völlig Ahnungsloses, das $w genau in dem Moment gesagt oder getan hat, als es am knappsten war (der Spieler hatte $what). $me ist stolz auf euch beide. "
+            else -> "" }
+        if (c.id == s.eyes.id && s.caught) { val first = turns.count { it.role == "user" && it.time > g.messages.last().time } == 1
+            if (first || GRIN.containsMatchIn(l.text) || NOTICED.containsMatchIn(l.text)) return " | $me HAT EUCH ERWISCHT und kommt jetzt darauf: Der Spieler hatte am Feuer heimlich $what. $me spricht genau das mit eigenen Worten aus, nennt $n beim Namen und neckt den Spieler damit, gutmütig und ohne Eifersucht. " }
+        return "" }
 
     /** For the round's next answer; empty unless the player's newest line is part of it. */
     fun note(turns: List<ChatMessage>, p: Profile, all: List<Character>): String { val s = state(turns, p, all) ?: return ""; val l = s.last ?: return ""; val n = call(s.who); val w = call(s.eyes)

@@ -73,6 +73,7 @@ class RpAiTest {
 
         init { Lang.en = lang }
 
+        var alone = ""
         suspend fun turn(user: String, quote: String? = null, letter: String? = null): Parsed {
             history += ChatMessage("user", user, quote = quote, paper = letter?.let { app.velthar.data.Written("Brief", "An ${me.name.substringBefore(' ')}", it, by = "Aren") })
             val dyn = ContextWindow.dynamic("", "Zuneigung von ${me.name} zum Spieler: ${me.affection} (-100..100)" +
@@ -80,7 +81,7 @@ class RpAiTest {
                 Claims.hint(user, profile.bag, me.items, me.name)) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
                 Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + (hour?.let { h -> val was = tryst; val now = app.velthar.game.Tryst.heard(was, user, 100, h, history.dropLast(1).lastOrNull { it.role == "assistant" }?.text.orEmpty()); tryst = app.velthar.game.Tryst.after(now, 100, h, user); app.velthar.game.Tryst.note(now, was, profile, me, 100, h, history.count { it.role == "assistant" } * 2, user, turns = history) } ?: "") + app.velthar.game.Nights.recall(me, user, app.velthar.game.Grown.cast(profile, listOf(me), history), turns = history) + app.velthar.game.OverCall.arrived(user, app.velthar.game.Grown.cast(profile, listOf(me)), me) + (if (fire) app.velthar.game.Fireside.remembered(me, profile) else "") + (if (spot) app.velthar.game.Grown.cast(profile, listOf(me), history).let { f -> app.velthar.game.Spot.note(history, f, me).ifEmpty { app.velthar.game.Spot.huntNote(history, f, me) } } else "") + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile.copy(filters = profile.filters.copy(romance = told ?: profile.filters.romance)), listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
-                Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
+                Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it } + (if (fire) app.velthar.game.Hush.alone(history, profile, me).also { alone = it } else ""))
             val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
             var raw = ask(sys, Prompts.plainStops(app.velthar.game.Dates.staged(app.velthar.game.Pickup.joined(history).map { it.told() }, dyn, me.name.substringBefore(' ')), profile.filters.safeword), dyn)
@@ -98,7 +99,7 @@ class RpAiTest {
             history += ChatMessage("assistant", p.text, p.thoughts, me.name)
             me = me.copy(affection = (me.affection + p.affectionDelta).coerceIn(-100, 100), milestones = me.milestones + listOfNotNull(p.milestone),
                 outfit = p.outfit ?: me.outfit, playerFacts = (me.playerFacts + p.facts).distinct().takeLast(30))
-            profile = profile.copy(characters = listOf(me))
+            profile = profile.copy(characters = if (profile.characters.size > 1) profile.characters.map { if (it.id == me.id) me else it } else listOf(me))
             report.appendLine("### 🧑 $user\n\n**${me.name}:** ${p.text}\n")
             report.appendLine("> ${times.last()} ms · thoughts: ${p.thoughts} · Δaffection ${p.affectionDelta} → ${me.affection} · outfit: ${me.outfit.take(60)} · ideas: ${p.ideas.joinToString(" | ")} · milestone: ${p.milestone}\n")
             check("no raw tags", !Regex("</?(thoughts|affection|ideas|later|fact|milestone|inventory)\\b", RegexOption.IGNORE_CASE).containsMatchIn(p.text), p.text.take(60))
@@ -281,6 +282,16 @@ class RpAiTest {
             val said = listOf(if (en) "Move over, I'm cold." else "Rutscht mal, mir ist kalt.", m[0].line(n), m[1].line(n), m[3].line(n)); c.profile = c.profile.copy(grownUp = 1, characters = listOf(her, other), groups = listOf(GroupChat("f", "Runde", listOf(her.id, other.id), said.flatMap { listOf(ChatMessage("user", it, time = day), ChatMessage("assistant", if (en) "Soup's ready." else "Die Suppe ist fertig.", speaker = her.name, time = day)) })))
             c.fire = true; out.appendLine("## ${c.me.name}\n"); for (s in if (en) listOf("Morning. Quite an evening at the fire, wasn't it?", "What was the hardest part?") else listOf("Guten Morgen. War das ein Abend gestern am Feuer.", "Was war das Schwerste daran?")) out.appendLine("🧑 $s\n${c.turn(s).text}\n") }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-after-secret.md").writeText(out.toString()) } }
+
+    /** Nobody noticed a thing: the two of them alone, a minute after the kiss. And the one who did catch them, the day after. */
+    @Test fun slippedAway() = go { val m = app.velthar.game.Hush.Move.entries; val h0 = app.velthar.game.Hush; val out = StringBuilder(); val now = System.currentTimeMillis()
+        try { for ((id, caught, en) in listOf(Triple("mirelle", false, false), Triple("brann", false, false), Triple("mirelle", false, true), Triple("dagny", true, false))) { Lang.en = en; val c = Chat(id, if (caught) 45 else 80, adult.copy(romance = 3), "slipped-$id", lang = en); c.told = 3
+            val her = if (caught) Templates.companion("mirelle")!!.toCharacter().copy(affection = 80) else c.me; val other = if (caught) c.me else Templates.companion("dagny")!!.toCharacter().copy(affection = 30); val n = her.name.callName()
+            val said = listOf(if (en) "Move over, I'm cold." else "Rutscht mal, mir ist kalt.", m[1].line(n), h0.calm(), m[0].line(n), h0.calm(), m[4].line(n)) + if (caught) listOf(m[3].line(n), app.velthar.game.Hush.Reply.DENY.line(n)) else emptyList(); val at = if (caught) now - 20 * 3_600_000L else now - 60_000L
+            c.profile = c.profile.copy(grownUp = 1, characters = listOf(her, other), groups = listOf(GroupChat("f", "Runde", listOf(her.id, other.id), said.flatMap { listOf(ChatMessage("user", it, time = at), ChatMessage("assistant", if (en) "Soup's ready." else "Die Suppe ist fertig.", speaker = other.name, time = at)) })))
+            c.fire = true; out.appendLine("## ${c.me.name}\n${h0.says(h0.state(c.profile.groups[0].messages, c.profile, listOf(her, other))!!)}\n${app.velthar.game.Fireside.remembered(c.me, c.profile)}\n")
+            for (s in if (caught) listOf("Morgen, Dagny. Gut geschlafen?", "Was grinst du so?") else if (en) listOf(app.velthar.game.Embers.away(), "Do you think they really didn't notice?") else listOf(app.velthar.game.Embers.away(), "Meinst du, die haben wirklich nichts gemerkt?")) { val r = c.turn(s); out.appendLine("🧑 $s\n[${c.alone.take(60)}]\n${r.text}\n") } }
+        } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-slipped.md").writeText(out.toString()) } }
 
     /** A hand under the blanket while the others talk; then caught, once in German and once in English. */
     @Test fun secretly() = go { val h0 = app.velthar.game.Hush; val g = app.velthar.game.Grown; val out = StringBuilder(); val m = app.velthar.game.Hush.Move.entries

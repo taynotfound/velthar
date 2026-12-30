@@ -163,9 +163,9 @@ internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.g
 
 /** Looking for the one place where a touch does most: cold, warm, hot; or they are looking for the player's. Only while it goes on. */
 @Composable
-internal fun SpotBar(c: Character, turns: List<ChatMessage>, hunt: app.velthar.game.Spot.Hunt?, onWrite: (String) -> Unit) { val s = app.velthar.game.Spot; val tried = remember(turns) { s.tried(turns) }; val n = c.name.callName()
-    if (hunt != null) Ways(tr("🔎 $n sucht deine Stelle: ${hunt.at.name}. Und?", "🔎 $n is looking for your spot: ${hunt.at.name}. Well?"), app.velthar.game.Spot.Heat.entries.map { h -> "${h.emoji} " + h.word.replaceFirstChar { it.uppercase() } to s.answer(h) }, onWrite)
-    else Ways(if (tried.isEmpty()) tr("🔎 Wo ist $n am empfindlichsten? Fang irgendwo an.", "🔎 Where is $n most sensitive? Begin anywhere.") else s.says(c, turns), s.left(turns).map { it.name to s.line(it, tried.isEmpty()) }, onWrite) }
+internal fun SpotBar(c: Character, turns: List<ChatMessage>, hunt: app.velthar.game.Spot.Hunt?, book: Boolean = false, onWrite: (String) -> Unit) { val s = app.velthar.game.Spot; val n = c.name.callName(); val who = if (book) n else ""; val tried = remember(turns) { s.tried(turns, who) }; val write = { l: String -> onWrite(if (book) s.tale(l, n) else l) }
+    if (hunt != null) Ways(tr("🔎 $n sucht deine Stelle: ${hunt.at.name}. Und?", "🔎 $n is looking for your spot: ${hunt.at.name}. Well?"), app.velthar.game.Spot.Heat.entries.map { h -> "${h.emoji} " + h.word.replaceFirstChar { it.uppercase() } to s.answer(h) }, write)
+    else Ways(if (tried.isEmpty()) tr("🔎 Wo ist $n am empfindlichsten? Fang irgendwo an.", "🔎 Where is $n most sensitive? Begin anywhere.") else s.says(c, turns, who), s.left(turns, who).map { it.name to s.line(it, tried.isEmpty()) }, write) }
 
 /** The ways into it, as buttons between the stage directions: a row of their own would take the words their room. */
 internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit): List<Pair<String, () -> Unit>> { val s = app.velthar.game.Spot; val n = c.name.callName(); val e = app.velthar.game.Embers

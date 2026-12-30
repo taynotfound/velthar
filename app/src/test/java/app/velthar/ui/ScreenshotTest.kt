@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import app.velthar.data.callName
 import androidx.compose.foundation.verticalScroll
 import app.velthar.data.tr
 import app.velthar.data.canDm
@@ -1282,6 +1283,14 @@ open class ScreenshotTest {
         compose.mainClock.autoAdvance = true; compose.onNode(androidx.compose.ui.test.hasText("Empfindlichste Stelle", substring = true) and androidx.compose.ui.test.hasClickAction()).performClick(); compose.waitForIdle()
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("Ohr")).fetchSemanticsNodes().isNotEmpty())
         compose.onNode(androidx.compose.ui.test.hasText("Ohr") and androidx.compose.ui.test.hasClickAction()).performClick(); compose.waitForIdle(); assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("hinter dem Ohr", substring = true)).fetchSemanticsNodes().isNotEmpty()) }
+    @Test fun ageSpotRoad() = spotRoad("49p_spot_road")
+    private fun spotRoad(name: String) { val s = app.velthar.game.Spot; var free = s.ALL.first()
+        screen(name, { vm -> PlayScreen(vm, "s2") {} }) { vm -> closed(vm, end = false); val st = vm.story("s2")!!; val c = st.companionIds.mapNotNull(vm::character).let { l -> app.velthar.game.Nights.withWhom(l.filter { !it.isPlayer }.take(1), l.first { !it.isPlayer }.name) ?: l.first { !it.isPlayer } }; val n = c.name.callName(); vm.deleteStory("s2"); val far = s.ALL.first { s.heat(c, it) == app.velthar.game.Spot.Heat.COLD }; val hot = s.ALL.first { s.heat(c, it) == app.velthar.game.Spot.Heat.HOT }; free = s.ALL.first { it != far && it != hot }
+            vm.updateProfile { p -> p.copy(grownUp = 1, filters = p.filters.copy(fsk = 18, romance = 3), characters = p.characters.map { if (it.id == c.id) it.copy(affection = 80) else it }) }
+            fun m(r: String, x: String) = app.velthar.data.ChatMessage(r, x)
+            vm.createStory(st.copy(companionIds = listOf(c.id), messages = listOf(m("user", "Ich setze mich neben $n und küsse $n."), m("assistant", "$n küsst dich zurück. Der Regen trommelt auf das Dach der Hütte."), m("user", s.tale(s.line(far, true), n)), m("assistant", "$n lacht leise. „Kalt“, sagt $n und legt Holz nach."), m("user", s.tale(s.line(hot, false), n)), m("assistant", "$n verstummt mitten im Satz und hält sich an deinem Ärmel fest. „Heiß“, sagt $n, leiser als gewollt. Draußen rollt der Donner davon.")))) }
+        compose.mainClock.autoAdvance = true; compose.onNode(androidx.compose.ui.test.hasText(free.name) and androidx.compose.ui.test.hasClickAction()).performClick(); compose.waitForIdle(); assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(free.where, substring = true)).fetchSemanticsNodes().isNotEmpty()) }
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp-night-xhdpi") @Test fun ageSpotRoadSmall() = spotRoad("49q_spot_road_small")
     @Test fun ageCondition() { screen("49i_condition", { vm -> ChatScreen(vm, vm.profile.characters.first { !it.isPlayer }.id, {}) {} }) { vm -> settle(vm, "velthar"); val c = vm.profile.characters.first { !it.isPlayer }; vm.hourSet = 20
             vm.updateProfile { p -> p.copy(grownUp = 1, filters = p.filters.copy(fsk = 18, romance = 3), characters = p.characters.map { if (it.id == c.id) it.copy(affection = 80, tryst = app.velthar.data.Plan(java.time.LocalDate.now().toEpochDay(), "Heute Abend bei dir?", tries = 1, wear = "bow")) else it }, chats = listOf(app.velthar.data.PrivateChat(c.id, listOf(app.velthar.data.ChatMessage("user", "*Ich klopfe an deine Tür.* Da bin ich."), app.velthar.data.ChatMessage("assistant", "*zupft an der einen Schleife, die alles zusammenhält* Ich habe meinen Teil gehalten. Und du? Ich hatte ausdrücklich gesagt: das graue Hemd, und kein Halstuch.", speaker = c.name))))) } }
         compose.mainClock.autoAdvance = true; compose.onNode(androidx.compose.ui.test.hasText("Nicht ganz") and androidx.compose.ui.test.hasClickAction()).performClick(); compose.waitForIdle()

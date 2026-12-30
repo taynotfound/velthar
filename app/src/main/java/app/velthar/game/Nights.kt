@@ -33,6 +33,8 @@ object Nights {
 
     /** The one companion a page is about; nobody if there are two or more in it. */
     fun withWhom(comps: List<Character>, page: String): Character? = comps.filter { it.kindOf == Kind.HUMAN && !it.dead && page.contains(it.name.callName(), true) }.singleOrNull()
+    /** The one the last pages are about, whom the player is close with. [turns] may end with either side. */
+    fun near(comps: List<Character>, turns: List<ChatMessage>): Character? = withWhom(comps.filter { !it.isPlayer }, turns.takeLast(3).joinToString(" ") { it.text })?.takeIf { it.affection >= 40 }
     /** So many pages without a touch, and a scene is over. */
     private const val PAGES = 6
     /** What came out this evening belongs to it, however late the evening began. */

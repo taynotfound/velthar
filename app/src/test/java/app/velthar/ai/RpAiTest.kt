@@ -744,6 +744,17 @@ class RpAiTest {
                 h += ChatMessage("assistant", clean, place = Where(place)); out.appendLine("🧑 $say\n$clean\n" + (if (clean.trim() == r.text.trim()) "" else "✂️ was: ${r.text}\n") + "→ ${r.options.joinToString(" | ")}\n") } }
         } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-longroad.md").writeText(out.toString()) } }
 
+    /** Hot and cold on the page of an adventure, then the other way round, then a question. */
+    @Test fun spotOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown; val sp = app.velthar.game.Spot
+        try { for ((id, en) in listOf("dagny" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; var c = Templates.companion(id)!!.toCharacter().copy(affection = 85); val n = c.name.callName(); val p = Profile(name = "Aren", characters = listOf(c), grownUp = 1, onboarded = true, filters = adult.copy(romance = 3)); val place = if (en) "Hunter's cabin" else "Jagdhütte im Wisperwald"
+            val s = Story(title = if (en) "The long way" else "Die lange Fahrt", hook = if (en) "A storm has held you up." else "Ein Sturm hat euch aufgehalten.", companionIds = listOf(c.id), state = GameState(location = place, time = "Tag 2, 21:00", weather = "Sturm")); out.appendLine("## $n: ${sp.of(c).name}\n")
+            val h = mutableListOf(ChatMessage("user", if (en) "I sit down next to $n and kiss $n." else "Ich setze mich neben $n und küsse $n."), ChatMessage("assistant", if (en) "$n kisses you back. Outside, the storm shakes the shutters." else "$n küsst dich zurück. Draußen rüttelt der Sturm an den Läden.", place = Where(place)))
+            val far = sp.ALL.first { sp.heat(c, it) == app.velthar.game.Spot.Heat.COLD }; val hot = sp.ALL.first { sp.heat(c, it) == app.velthar.game.Spot.Heat.HOT }
+            for (l in listOf(sp.line(far, true), sp.line(hot, false), sp.line(sp.of(c), false), sp.seek(), sp.answer(app.velthar.game.Spot.Heat.WARM), sp.answer(app.velthar.game.Spot.Heat.THERE), app.velthar.game.Knows.ask())) { val say = sp.tale(l, n); h += ChatMessage("user", say); val f = g.cast(p, listOf(c), h); val now = sp.page(h, f, c); val y = e.withTaste(e.note(h, f), p.filters, c, h, Sheet()) + now
+                val r = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = h), Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null), h.map(Prompts::whoSays), ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state)
+                c = c.copy(spotKnown = sp.learned(c, f, h, true), mineKnown = sp.learnedMine(c, f, h)); val clean = e.thawedTale(h, p, g.eyeLevel(p, g.noChild(h, p, AsIf.told(r.text)))); h += ChatMessage("assistant", clean, place = Where(place)); out.appendLine("🧑 $say\n[${now.take(130)}]\n$clean\n→ ${r.options.joinToString(" | ")}\n") } }
+        } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-spotroad.md").writeText(out.toString()) } }
+
     /** From the call to their door, and a long evening on the road in English; a kiss at most. */
     @Test fun atTheirDoor() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown; val oc = app.velthar.game.OverCall
         for ((id, en) in listOf("dagny" to false, "brann" to false, "mirelle" to true)) try { val c = Chat(id, 80, adult.copy(romance = 3), "door-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; val n = c.me.name

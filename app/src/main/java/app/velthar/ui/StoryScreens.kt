@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import app.velthar.game.Checks
 import app.velthar.game.Helpers
 import app.velthar.game.Helpers.with
+import app.velthar.data.callName
 import app.velthar.data.ChatMessage
 import androidx.compose.ui.unit.sp
 import app.velthar.data.label
@@ -178,7 +179,14 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             if (s.ending != null) EndChoices(s.ending.next, app.velthar.game.Dreams.isDream(s), { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
             else { val f = remember(vm.profile, s.messages) { app.velthar.game.Grown.cast(vm.profile, s.companionIds.mapNotNull { vm.character(it) }, listOf(app.velthar.data.ChatMessage("system", s.hook)) + s.messages) }
             if (!waiting && !queued) AfterBar(vm, s.messages, f)
-            if (!waiting && !queued && remember(s.messages, f.filters) { app.velthar.game.Embers.underway(s.messages, f) }) CueBar(vm, vm.steering[id], s.companionIds.mapNotNull(vm::character).filter { !it.isPlayer && it.kindOf == app.velthar.data.Kind.HUMAN }.singleOrNull(), vm.pinned[id], { vm.pin(id, it) }) { k -> if (k == null) vm.steering.remove(id) else vm.steering[id] = k }
+            // Hot and cold on the road as well: in the words of a tale, and only while the two of them are close.
+            val scene = !waiting && !queued && remember(s.messages, f.filters) { app.velthar.game.Embers.underway(s.messages, f) }; val spot = app.velthar.game.Spot; var seeking by remember(id) { mutableStateOf(false) }
+            val dear = (if (waiting || queued) null else remember(s.messages, vm.profile) { app.velthar.game.Nights.near(s.companionIds.mapNotNull(vm::character), s.messages) })?.takeIf { spot.may(f, it) }
+            val hunt = if (dear == null) null else remember(s.messages, dear.id) { spot.hunt(s.messages, dear, f.filters.safeword)?.takeIf { !it.over } }
+            val looking = dear != null && (hunt != null || !dear.spotKnown && (scene && seeking || remember(s.messages, dear.id) { spot.tried(s.messages, dear.name.callName()).isNotEmpty() }))
+            if (looking && dear != null) SpotBar(dear, s.messages, hunt, book = true) { follow = it; seeking = false }
+            val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp / it.fontScale < 700 }   // a small phone keeps room for the page
+            if (scene && !(looking && low)) CueBar(vm, vm.steering[id], s.companionIds.mapNotNull(vm::character).filter { !it.isPlayer && it.kindOf == app.velthar.data.Kind.HUMAN }.singleOrNull(), vm.pinned[id], { vm.pin(id, it) }, if (dear != null && !looking) spotWays(dear, { seeking = true }) { follow = spot.tale(it, dear.name.callName()) } else emptyList()) { k -> if (k == null) vm.steering.remove(id) else vm.steering[id] = k }
             if (!waiting && !queued) remember(s.messages, f.filters) { if (app.velthar.game.Embers.tender(s.messages, f) == app.velthar.game.Embers.At.NONE) null else app.velthar.game.Nights.withWhom(s.companionIds.mapNotNull(vm::character).filter { !it.isPlayer }, s.messages.takeLast(3).joinToString(" ") { it.text })?.takeIf { it.affection >= 40 } }?.let { w -> val n = shortName(w)
                 SofarBar(remember(s.messages) { app.velthar.game.Sofar.read(app.velthar.game.Sofar.since(s.messages), n) }, n, tale = true) { follow = it }
                 if (remember(s.messages, f.filters) { app.velthar.game.Embers.ending(s.messages, f.filters) }) LateBar(app.velthar.game.Sofar.notYet(n)) { follow = it } }

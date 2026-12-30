@@ -699,6 +699,14 @@ class RpAiTest {
             val w = app.velthar.game.Nights.echo(m, h, p.copy(filters = adult.copy(romance = 3)), now); val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), app.velthar.game.Nights.staged(h, w), ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id $what\n[$w]\n(${r.affectionDelta}) ${r.text}\n") } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-gameafter.md").writeText(out.toString()) } }
 
+    /** The rematch from an ordinary morning: taken up at once, or put off until the evening. */
+    @Test fun rematchTaken() = go { val out = StringBuilder(); val at = System.currentTimeMillis() - 14 * 3_600_000L
+        try { for ((id, en, pick) in listOf(Triple("dagny", false, 0), Triple("ysolde", false, 1), Triple("brann", false, 2), Triple("mirelle", true, 1))) { Lang.en = en; val c = Chat(id, 80, adult.copy(romance = 3), "rematch-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.hour = 9; c.me = c.me.copy(nights = listOf(app.velthar.data.Night(at)), holds = listOf("$at/+")); out.appendLine("## ${c.me.name} $pick\n")
+            c.history += ChatMessage("user", if (en) "What are you up to today?" else "Was steht heute bei dir an?", time = System.currentTimeMillis()); c.history += ChatMessage("assistant", if (en) "Counting profits. And I only lost on purpose last night, so I'm due a rematch." else "Dies und das. Und nur damit das klar ist: Gestern habe ich mit Absicht verloren. Ich verlange Revanche.", speaker = c.me.name, time = System.currentTimeMillis())
+            val l = app.velthar.game.Nights.rematch(c.me, c.history, c.profile.copy(filters = adult.copy(romance = 3)), 9)!!.second[pick].second; val r = c.turn(l); out.appendLine("🧑 $l\n[${c.tryst?.what}]\n${r.text}\n")
+            if (pick == 1) { c.hour = 20; for (x in listOf(if (en) "*I knock on your door.* Here I am." else "*Ich klopfe an deine Tür.* Da bin ich.", app.velthar.game.Hold.start())) { val q = c.turn(x); out.appendLine("🧑 $x\n${q.text}\n") } } } }
+        finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rematch.md").writeText(out.toString()) } }
+
     /** The same around the fire and on the road, without and with a stance. */
     @Test fun backboneTogether() = go { val out = StringBuilder(); val b = app.velthar.game.Backbone
         fun c(x: String) = Templates.companion(x)!!.toCharacter().copy(affection = 70)

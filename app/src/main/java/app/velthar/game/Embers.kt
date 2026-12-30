@@ -116,6 +116,8 @@ object Embers {
         "freches Mundwerk" to "{N} sagt etwas Unverschämtes und will eine ebenso unverschämte Antwort", "Rollenspiel" to "{N} schlägt vor, für den Abend jemand anderes zu sein, und fängt gleich damit an", "Kräftemessen" to "{N} fordert den Spieler heraus: wer zuerst nachgibt, verliert", "gespielte Eifersucht" to "{N} will wissen, wen der Spieler heute noch so angesehen hat, halb im Spaß",
         "verbundene Augen" to "{N} schlägt vor, dass einer von beiden die Augen zumacht, und sagt, wer", "fast ertappt werden" to "{N} will genau hier bleiben, wo jeden Moment jemand kommen könnte, und hat Spaß daran",
         "Blickkontakt" to "{N} verlangt, dass beide die Augen offen lassen, egal was geschieht, und sagt, was darin zu sehen ist", "langsames Ausziehen" to "{N} zieht etwas aus, quälend langsam, und verbietet dem Spieler zu helfen", "warten müssen" to "{N} will, dass der Spieler {N} warten lässt, und hält es dann doch kaum aus", "Bisse und Kratzer" to "{N} setzt die Zähne an die Schulter des Spielers, nur leicht, und fragt mit einem Blick, ob es mehr sein darf")
+    /** Not at the first kiss: whoever likes this began to undress before anybody had said a word. */
+    private val NOT_YET = setOf("langsames Ausziehen", "Bisse und Kratzer", "verbundene Augen")
     /** Words that hurry somebody along. */
     private val HURRY = Regex("(?<!\\p{L})(?:mach schon|jetzt mach|nun mach|stell dich nicht so an|hab dich nicht so|zier dich nicht|ich will aber|du willst es doch|sei nicht so|come on already|hurry up|don't be such|you know you want)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** What lies between the two of them right now: hurt feelings from the last few answers. */
@@ -128,12 +130,14 @@ object Embers {
         if (HURRY.containsMatchIn(said)) return head + "Der Spieler drängelt, und das kühlt $n sofort ab: $n hält inne, nimmt seine Hand weg und sagt, dass es so nicht geht. Kein Nachgeben, kein Trostkuss. "
         if (at != At.AFTER && sore(turns, who.name)) return head + "Zwischen euch steht noch etwas: Der Spieler hat $n eben erst gekränkt, und eine Berührung macht das nicht ungeschehen. $n geht NICHT darauf ein, sondern sagt, was wehgetan hat. Erst wenn das wirklich geklärt ist, darf es wieder nah werden. "
         if (at == At.AFTER) return if (turn % 2 == 0) "" else "EIGENER WILLE: $n sagt in einem Satz, was davon gut war und was beim nächsten Mal anders sein soll, ohne Schmeichelei und ohne Urteil. "
+        // A game has its own answer, and a wish of theirs would get in the way of it: somebody undressed instead of guessing the word.
+        if (Hold.part(said) || Trace.part(said) || Spot.tried(turns, "").isNotEmpty() && Spot.touched(said) != null || Spot.tried(turns, n).isNotEmpty() && Spot.touched(said, n) != null) return ""
         // Near the end nobody starts an argument, and when the evening turns, that turn is step enough.
         if (at == At.THERE && ending(turns, f)) return "EIGENER WILLE: $n entscheidet mit, wie es ausgeht, und sagt oder zeigt, was jetzt noch fehlt. "
         if (at == At.THERE && deep(turns) == 3) return ""
         // Stubborn, not sour: every third answer in the middle of it belongs to nothing but the two of them.
         if (at == At.THERE && turn % 3 == 2) return ""
-        val wants = hers(who).filter { (k, yes) -> yes && f.likes[k] != false && k != "Kuscheln danach" }.keys.toList(); val want = if (wants.isEmpty()) "" else wants[Math.floorMod(turn / 4 + who.id.hashCode(), wants.size)]
+        val wants = hers(who).filter { (k, yes) -> yes && f.likes[k] != false && k != "Kuscheln danach" && (at == At.THERE || k !in NOT_YET) }.keys.toList(); val want = if (wants.isEmpty()) "" else wants[Math.floorMod(turn / 4 + who.id.hashCode(), wants.size)]
         val leads = f.likes["selbst führen"] == true && f.likes["geführt werden"] != true || f.likes["geführt werden"] == false
         val fast = v("impulsiv") + v("initiative") / 2; val slow = v("extro") <= -6 || v("initiative") <= -6
         return head + when (Math.floorMod(turn + who.id.hashCode(), 4)) {

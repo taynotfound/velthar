@@ -44,6 +44,11 @@ object Trace {
         return s }
     /** Four words to choose from, without the ones already tried. */
     fun choices(s: State, c: Character): List<String> { val l = (if (DE.any { it.text == s.word }) DE else EN).map { it.text }; val i = pick(l.size, c.id, s.word); return ((l.drop(i) + l.take(i)).filter { it != s.word }.take(3) + s.word).sorted() - s.wrong.toSet() }
+    /** After an answer: every word that came out right is remembered, each one once, the latest last. [turns] end with that answer. */
+    fun kept(c: Character, p: Profile, turns: List<ChatMessage>): List<String> { if (!Spot.may(p, c)) return c.traced; val s = state(turns, c, p.filters.safeword)?.takeIf { it.fresh } ?: return c.traced
+        val k = when (s.at) { At.SOLVED, At.TOLD -> ">" + s.word; At.READ -> "<" + s.word; else -> return c.traced }; return (c.traced - k + k).takeLast(24) }
+    fun theirs(c: Character) = c.traced.filter { it.startsWith(">") }.map { it.drop(1) }
+    fun players(c: Character) = c.traced.filter { it.startsWith("<") }.map { it.drop(1) }
     fun words() = (if (Lang.en) EN else DE).map { it.text }
     private val PLACE = listOf("zwischen den Schulterblättern", "knapp unter dem Nacken", "quer über die Schultern", "das Rückgrat entlang nach unten", "auf der Höhe der Rippen")
     private val WAY = listOf("Mittendrin pustet {N} einen Buchstaben wieder weg, weil er schief geraten ist, und setzt ihn neu.", "{N} lacht leise, weil der Spieler zuckt, und muss einen Strich zweimal ziehen.", "Den allerletzten Strich zieht {N} nicht mit dem Finger, sondern mit der Nasenspitze.", "Ans Ende setzt {N} einen Punkt, und der Punkt ist ein Kuss.", "{N} schreibt so langsam, dass zwischen zwei Buchstaben jedes Mal ein ganzer Atemzug passt.")

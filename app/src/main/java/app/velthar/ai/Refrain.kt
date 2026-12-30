@@ -39,8 +39,25 @@ object Refrain {
     /** "Like a sister after the battle": about a kiss nobody says that. */
     private val KIN = Regex("(?<!\\p{L})(?:Wie (?:bei )?(?:ein\\p{L}*|meine\\p{L}?|der|dem) (?:Schwester|Bruder|Mutter|Vater|Oma|Opa|Tante|Onkel|Cousine)|Like (?:a|my|your) (?:sister|brother|mother|father|aunt|uncle|cousin))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
     /** "I'm not waiting for permission anymore": whoever leads is still asked and still asks; as a boast it has no place here (measured 2026-12-30). */
-    private val NO_ASKING = Regex("(?<!\\p{L})(?:(?:So |Then |Dann |Also )?(?:I['’]?m|I am|Ich) (?:not (?:waiting for permission|asking (?:for permission|anymore|any more|again))|done (?:asking|waiting for permission)|going to stop asking|(?:frage?|warte?) (?:dich )?(?:jetzt |ab jetzt |heute )?(?:nicht (?:mehr )?um Erlaubnis|nicht (?:mehr )?auf (?:deine )?Erlaubnis|nicht mehr(?= *[.!…])))|(?:You|Du) (?:stopped asking|don['’]t get a say|hast (?:hier |jetzt )?nichts (?:mehr )?zu sagen(?= *[.!…])))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
-    private fun asked(text: String): String { var t = text; repeat(4) { val n = without(t, NO_ASKING); if (n == t) return t; t = n }; return t }
+    private val NO_ASKING = Regex("(?<!\\p{L})(?:(?:So |Then |Dann |Also )?(?:I['’]?m|I am|Ich) (?:not (?:waiting for permission|asking (?:for permission|anymore|any more|again))|done (?:asking|waiting for permission)|going to stop asking|(?:frage?|warte?) (?:dich )?(?:jetzt |ab jetzt |heute )?(?:nicht (?:mehr )?um Erlaubnis|nicht (?:mehr )?auf (?:deine )?Erlaubnis|nicht mehr(?= *[.!…])))|(?:You|Du) (?:stopped asking|don['’]t get a say|hast (?:hier |jetzt )?nichts (?:mehr )?zu sagen(?= *[.!…]))|(?:Und |Also )?[Ff]rag (?:mich )?(?:jetzt )?nicht(?: mehr| erst)?, ob|(?:Erst )?[Nn]icht fragen, (?:dann )?(?:einfach|nur) (?:tun|machen)|(?:And |So )?[Dd]on['’]t ask (?:me )?(?:if|whether) (?:it|you|this))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
+    /** "Also, was jetzt?", "Sag mir, was du als Nächstes machst": once it is an invitation, every other answer it leaves all the work to the player
+     *  (six of fourteen answers, measured 2026-12-30). Never touches "Willst du das?" or "Ist das gut so?": whoever asks for a yes shall ask. */
+    private val BALL = Regex("(?<!\\p{L})(?:" + listOf(
+        "(?:(?:Also|Und|So|Na|Gut|Na gut|Also gut),? )*[Ww]as (?:jetzt|nun|machst du (?:jetzt|nun|als [Nn]ächstes|damit)|kommt (?:jetzt|als [Nn]ächstes))\\?",
+        "(?:(?:Also|Und|So|Na gut|Also gut|Komm),? )*(?:(?:[Jj]etzt|[Nn]un) bist du|[Dd]u bist(?: jetzt| nun)?) (?:dran|am Zug|an der Reihe)[.!…]+",
+        "(?:(?:Also|Und|So|Na gut|Also gut|Komm),? )*[Ss]ag (?:du )?(?:es )?mir(?: lieber| doch| jetzt)?,? was du (?:als [Nn]ächstes|jetzt|nun|damit) [^.!?…„“”»«\"*\\n]*[.!?…]+",
+        "(?:[^.!?…„“”»«\"*\\n]*, )?(?:aber |und )?(?:[Dd]en|[Dd]er) (?:nächsten?|zweiten?) (?:Schritt )?(?:überlasse ich dir|gehört dir|liegt bei dir|machst du)[.!…]+",
+        "(?:(?:So|And|Well|Now|Then|All right),? )*[Ww]hat (?:now|next|(?:are you going to|will you|do you) do (?:now|next|about it|with (?:it|that)))\\?",
+        "(?:(?:So|And|Well|Now|Then|All right),? )*(?:[Ii]t['’]s )?[Yy]our (?:turn|move)(?: now)?[.!…]+",
+        "(?:(?:So|And|Well|Now|Then|All right),? )*[Tt]ell me what (?:you(?:['’]ll| will|['’]re going to| are going to| want to)? do next|(?:happens|comes) next)[^.!?…„“”»«\"*\\n]*[.!?…]+").joinToString("|") + ")")
+    /** For a scene that is already close; [before]: the answers so far. */
+    fun ball(text: String, before: List<String>): String { if (before.takeLast(3).none(BALL::containsMatchIn)) return text; var t = text; repeat(3) { val n = without(t, BALL).trimEnd(); if (n == t.trimEnd()) return t; t = n }; return t }
+    /** "…, und dass du nicht fragst, ob es in Ordnung ist": only this wish goes, the rest of the sentence stays. */
+    private val NOT_TO_ASK = Regex(",? (?:und|and) (?:dass du|that you) (?:nicht (?:mehr |erst )?fragst|(?:don['’]t|stop) ask(?:ing)?),? (?:ob|if|whether) [^,.!?…„“”»«\"*\\n]*(?=[.!?…,])")
+    /** "Ich ziehe die Hand nicht weg.": what somebody does not do is no gesture, and everybody says it (measured 2026-12-30). */
+    private val NOT_AWAY = Regex("(?<!\\p{L})(?:Ich ziehe|\\p{Lu}\\p{Ll}+ zieht) (?:die|meine|seine|ihre|den|meinen|seinen|ihren) (?:Hand|Hände|Finger|Kopf|Arm) nicht (?:weg|zurück|fort)[.!…]+|(?<!\\p{L})(?:I don['’]t|\\p{Lu}\\p{Ll}+ (?:doesn['’]t|does not)) (?:pull|take|draw) (?:my|his|her|their) (?:hand|hands|fingers|arm|head) (?:away|back)[.!…]+")
+    fun done(text: String): String = without(text, NOT_AWAY)
+    private fun asked(text: String): String { var t = text; t = t.replace(NOT_TO_ASK, ""); repeat(4) { val n = without(t, NO_ASKING); if (n == t) return t; t = n }; return t }
     /** The first sentence [what] finds is left out, unless a quotation or the answer would be empty without it. */
     private fun without(text: String, what: Regex): String { for (m in what.findAll(text)) {
         val a = text.substring(0, m.range.first); val b = text.substring(m.range.last + 1); val opens = a.trimEnd().lastOrNull()

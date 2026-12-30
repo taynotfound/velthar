@@ -122,6 +122,8 @@ object Nights {
     /** What the chronicle puts into the text field: one evening, by its own words. */
     fun ask(n: Night): String { val where = n.place.trim(); val said = n.said.trim(); return (if (n.title.isNotBlank()) tr("Weißt du noch, unser Abend „${n.title}“?", "Do you remember our evening “${n.title}”?") else tr("Weißt du noch, unser Abend", "Do you remember our evening") + (if (where.isEmpty()) "" else " ($where)") + "?") + (if (said.isEmpty()) "" else tr(" Da hast du gesagt: »$said«", " You said: “$said”")) }
     const val TITLE_MOST = 40
+    /** False for a name that [titled] would not take. */
+    fun nameable(text: String) = text.replace(Regex("[„“”\"*]"), "").let { it.isBlank() || Embers.aboutMe(it) != null }
     /** What the two call an evening; blank takes the name away again, and what may not stand anywhere doesn't stand here. */
     fun titled(l: List<Night>, at: Long, text: String): List<Night> { val t = text.replace(Regex("[„“”\"*]"), "").let { if (it.isBlank()) "" else Embers.aboutMe(it)?.trim()?.take(TITLE_MOST)?.trim() ?: return l }; return l.map { if (it.at == at) it.copy(title = t) else it } }
     /** Asking for another evening like that one, in words [Tryst.read] understands. */

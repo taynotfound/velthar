@@ -301,7 +301,9 @@ object OutputParser {
         val optLine = Regex("^\\s*(?:[-*•\\d.)]*\\s*)?\\**\\s*(?:OPTION(?:EN|S)?|WAHL|CHOICE)\\s*\\d*\\s*\\**\\s*[:)\\-–]\\s*\\**\\s*(.*)$", RegexOption.IGNORE_CASE)
         val listItem = Regex("^\\s*(?:[-–—•*]|\\d[.)]|[IVX]{1,4}[.)])\\s+(.+)$")
         var header = false
-        var lines = s.lines().filter { line ->
+        // Two choices that ran together in one line: "Ich frage Oda. [Runenkunde leicht] Ich prüfe die Schrift."
+        val joint = Regex("(?<=[.!?…“”\"«*])\\s+(?=(?:[\\[(]\\s*\\p{L}[\\p{L} \\-]{2,29}?\\s+(?:leicht|mittel|schwer|easy|medium|hard)\\s*[\\])]|OPTION\\s*\\d*\\s*:)\\s*\\S)", RegexOption.IGNORE_CASE)
+        var lines = s.lines().flatMap { l -> if (optLine.find(l) == null) listOf(l) else l.split(joint).mapIndexed { i, o -> if (i == 0 || optLine.find(o) != null) o else "OPTION: $o" } }.filter { line ->
             val m = optLine.find(line)
             val li = if (header) listItem.find(line) else null
             when {

@@ -10,6 +10,9 @@ class FeedbackFixesTest {
     private val bag = listOf("Brot und Käse", "Ein Messingknopf", "Kleines Taschenmesser", "Honigkuchen", "Kleine Kerze")
     private val ysolde = listOf("Tintenfass mit Rabenfeder", "Notizbuch voller halber Formeln")
 
+    @Test fun twoChoicesInOneLine() { fun o(t: String) = OutputParser.parse("Der Korb hängt.\n\n$t\nOPTION: Ich gehe.", GameState()).options
+        assertEquals(listOf("Ich frage Oda, was das bedeutet.", "[Runenkunde leicht] Ich prüfe die Schrift.", "Ich gehe."), o("OPTION: Ich frage Oda, was das bedeutet. [Runenkunde leicht] Ich prüfe die Schrift.")); assertEquals(listOf("Ich warte.", "Ich rufe.", "Ich gehe."), o("OPTION: Ich warte. OPTION: Ich rufe."))
+        assertEquals("one is one", listOf("[Kraft schwer] Ich halte das Tor (es ist schwer) zu.", "Ich gehe."), o("OPTION: [Kraft schwer] Ich halte das Tor (es ist schwer) zu.")) }
     @Test fun aChoiceThatBreaksOffIsLeftOut() { fun o(last: String) = OutputParser.parse("Der Korb hängt noch am Haken.\n\nOPTION: Ich trinke aus der Tasse.\nOPTION: Ich lese den Zettel.\nOPTION: $last").options
         org.junit.Assert.assertEquals(2, o("Ich frage Brandt, ob er den Zettel schon einmal geseh").size); org.junit.Assert.assertEquals(3, o("Ich frage Brandt.").size) }
     @Test fun aDotDoesNotEmptyThePlayersBag() {

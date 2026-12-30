@@ -66,6 +66,8 @@ class RpAiTest {
         var lastRecall = ""
         /** The hour on the phone, for an evening agreed on; null = no clock. */
         var hour: Int? = null; var tryst: app.velthar.data.Plan? = null
+        /** Which stage directions to try, while the rules stay where they are. */
+        var told: Int? = null
         val report = StringBuilder("# $title\n\n${me.name} · affection $affection · romance ${filters.romance} · FSK ${filters.fsk}\n\n")
         var passed = 0; var failed = 0
 
@@ -77,7 +79,7 @@ class RpAiTest {
                 (if (app.velthar.game.Dates.playing(history, profile.filters.safeword)) app.velthar.game.Dates.PROPS else " | JETZT IM BESITZ – ${me.name}: ${me.items.ifEmpty { listOf("nichts") }.joinToString()}; Spieler: ${profile.bag.ifEmpty { listOf("nichts") }.joinToString()}" +
                 Claims.hint(user, profile.bag, me.items, me.name)) + Prompts.recentOpenings(history) +
                 Prompts.chatReminder(me.name, "Aren", profile.prefs) + Prompts.selfReminder(me) +
-                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + (hour?.let { h -> val was = tryst; val now = app.velthar.game.Tryst.heard(was, user, 100, h, history.dropLast(1).lastOrNull { it.role == "assistant" }?.text.orEmpty()); tryst = app.velthar.game.Tryst.after(now, 100, h, user); app.velthar.game.Tryst.note(now, was, profile, me, 100, h, history.count { it.role == "assistant" } * 2, user) } ?: "") + app.velthar.game.Nights.recall(me, user, app.velthar.game.Grown.cast(profile, listOf(me), history)) + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile, listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
+                Prompts.safetyNote(user, profile.filters.safeword) + Prompts.advanceNote(user, me.name, me.affection) + Prompts.learningHint(history, me.playerFacts) + app.velthar.game.Dates.note(history, me.name.substringBefore(' '), profile.filters.safeword, profile.filters, me) + (hour?.let { h -> val was = tryst; val now = app.velthar.game.Tryst.heard(was, user, 100, h, history.dropLast(1).lastOrNull { it.role == "assistant" }?.text.orEmpty()); tryst = app.velthar.game.Tryst.after(now, 100, h, user); app.velthar.game.Tryst.note(now, was, profile, me, 100, h, history.count { it.role == "assistant" } * 2, user) } ?: "") + app.velthar.game.Nights.recall(me, user, app.velthar.game.Grown.cast(profile, listOf(me), history)) + app.velthar.game.Finds.letterNote(history.last()) + app.velthar.game.Embers.letter(history.last(), app.velthar.game.Grown.cast(profile, listOf(me)), me) + app.velthar.game.Embers.note(history, app.velthar.game.Grown.cast(profile.copy(filters = profile.filters.copy(romance = told ?: profile.filters.romance)), listOf(me)), me).ifEmpty { app.velthar.game.Rhythm.note(history, user) } +
                 Recall.note(user, Recall.turns(old, old.size) { if (it.role == "user") "Spieler" else me.name.substringBefore(' ') }).also { lastRecall = it })
             val sys = Prompts.companionSystem(me, profile, null, app.velthar.game.Dates.playing(history, profile.filters.safeword))
             val t0 = System.currentTimeMillis()
@@ -678,6 +680,13 @@ class RpAiTest {
             for (say in listOf("Ich ziehe die Stiefel aus und lege den Arm um $n.", "Ich lösche die Lampe und lehne meine Stirn an ihre.", "Ich halte sie im Arm und frage, was sie gerade sieht.", "Ich stehe kurz auf, hole uns etwas zu trinken und lege den Arm wieder um sie.")) { h += ChatMessage("user", say); val y = e.withTaste(e.note(h, app.velthar.game.Grown.cast(p, listOf(c))), p.filters, c, h)
                 val r = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = h), Prompts.BUILTIN_WORLDS.first(), p.copy(filters = f), listOf(c), null, null), h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state); h += ChatMessage("assistant", r.text, place = Where(place)); out.appendLine("> $say\n[${if ("SCHON GESCHEHEN" in y) y.substringAfter("SCHON GESCHEHEN").substringBefore(". Das bleibt") else "-"}]\n${r.text}\n→ ${r.options.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-staysoffroad.md").writeText(out.toString()) }
+
+    /** What a turn looks at is said by name: at kiss level, nobody does what the other one was meant to do. */
+    @Test fun whoDoesWhat() = go { val out = StringBuilder()
+        for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 80, adult, "whoDoesWhat-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; val three = c.profile.copy(filters = c.profile.filters.copy(romance = 3)); out.appendLine("## $id")
+            for (l in listOf("*Ich setze mich neben dich ans Feuer und nehme deine Hand.*", "*Ich küsse dich.*", "*Ich lehne meine Stirn an deine.* Woran denkst du?", "*Ich küsse dich noch einmal, ganz langsam.*", "*Ich ziehe dich näher und halte dich fest.*")) { val r = c.turn(l); val n = app.velthar.game.Embers.note(c.history.dropLast(1), app.velthar.game.Grown.cast(three, listOf(c.me)), c.me)
+                out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n→ ${r.ideas.joinToString(" / ")}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whodoeswhat.md").writeText(out.toString()) }
 
     /** Broken off at a hug, a greeting the next morning, and then back to where it was. */
     @Test fun pickedUp() = go { val out = StringBuilder()

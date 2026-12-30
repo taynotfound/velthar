@@ -269,6 +269,19 @@ class RpAiTest {
             out.appendLine("### 🧑 $say\n"); r.lines.forEach { h += ChatMessage("assistant", it.text, speaker = it.speaker); out.appendLine("**${it.speaker}:** ${it.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-fireside.md").writeText("$bad missing notes\n\n$out") }
 
+    /** A long evening round the fire with one of them close, through the clean-up the app does. */
+    @Test fun longFireside() = go { val e = app.velthar.game.Embers; val g = app.velthar.game.Grown; val who = listOf("mirelle", "brann", "dagny").map { Templates.companion(it)!!.toCharacter().copy(affection = 75) }.let { l -> listOf(l[0], l[1].copy(shame = 5), l[2].copy(shame = 1)) }; val p = Profile(name = "Aren", characters = who, onboarded = true, grownUp = 1, filters = adult.copy(romance = 3)); val names = who.map { it.name }
+        val h = mutableListOf(ChatMessage("assistant", "*rückt auf der Bank näher und legt dir den Kopf an die Schulter* Kalt heute.", speaker = who[0].name)); val out = StringBuilder()
+        try { for (say in listOf("*Ich lege den Arm um sie und gebe ihr einen Kuss aufs Haar.*", "*Ich halte ihre Hand.* Was schaut ihr denn alle so?", "*Ich küsse Mirlande auf die Wange.*", "Dagny, neidisch?", "*Ich flüstere Mirlande etwas ins Ohr und lache.*", "*Ich küsse Mirlande.*", "Wollen wir zwei ein Stück gehen?")) { h += ChatMessage("user", say)
+            val warm = e.table(h, g.cast(p, who, h), who); val note = app.velthar.game.Fireside.note(h) + warm + app.velthar.game.Rhythm.round(h, null)
+            val r = GroupParser.parse(ask(Prompts.groupSystem(who, g.cast(p, who, h), null), h.map { if (it.role == "assistant") it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }, ContextWindow.dynamic("", note)), names, names.first(), "Aren"); val was = h.toList(); fun old(s: String? = null) = was.filter { it.role == "assistant" && (s == null || it.speaker == s) }.map { it.text }
+            out.appendLine("### 🧑 $say${if (warm.isEmpty()) "  (no note)" else ""}\n"); r.lines.forEachIndexed { i, l -> val c = who.first { it.name == l.speaker }
+                val x = Refrain.gesture(e.thawed(e.rounds(was), p, g.eyeLevel(p, g.noChild(was, p, AsIf.spared(OnePerson.told(l.text, Prompts.genderOf(c)), old() + r.lines.take(i).map { it.text })))), old(l.speaker), say); h += ChatMessage("assistant", x, speaker = l.speaker); out.appendLine("**${l.speaker}:** $x\n" + if (x == l.text) "" else "✂️ ${l.text}\n") } }
+            // And what the one who came along knows of it, under four eyes.
+            out.appendLine("### 🌙 ${e.aside(h, g.cast(p, who, h), who)?.name}\n"); val c = Chat("mirelle", 75, adult.copy(romance = 3), "slipped"); c.told = 3; val timed = h.mapIndexed { i, m -> m.copy(time = System.currentTimeMillis() - 1000L * (h.size - i)) }; c.profile = c.profile.copy(grownUp = 1, characters = who.map { if (it.name == c.me.name) c.me else it }, groups = listOf(GroupChat("f", "Runde", listOf(c.me.id, who[1].id, who[2].id), timed)))
+            println(app.velthar.game.Fireside.remembered(c.me, c.profile)); val x = c.turn(e.away() + " Was hättest du vor den anderen nie gesagt?"); out.appendLine("🧑 ${e.away()}\n${x.text}\n")
+        } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-longfire.md").writeText(out.toString()) } }
+
     /** Truth or dare, only its first, harmless rounds. */
     @Test fun daring() = go { val c = Chat("mirelle", 75, adult, "daring"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Dares.ID }
         c.turn(plan.ask, plan.title); c.turn("Wahrheit."); c.turn("Ich dachte: Die verkauft mir gleich etwas, das ich nicht brauche."); c.turn("Was war dein schlechtestes Geschäft?"); c.finish() }

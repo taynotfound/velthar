@@ -87,6 +87,9 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
             if (vm.missingRound(id)) FilledTonalButton({ vm.fetchRound(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Antwort der Runde holen", "Get the round's reply")) }
             else if (input.isBlank() && !waiting) Rounds(remember(g.messages.size) { app.velthar.game.Fireside.offered(g, System.currentTimeMillis() / 86_400_000) }) { input = it }
+            // Close to one of them? What goes further belongs to two; the talk under four eyes knows about this evening.
+            if (input.isBlank() && !waiting) remember(g.messages, vm.profile) { app.velthar.game.Embers.aside(g.messages, app.velthar.game.Grown.cast(vm.profile, members, g.messages), members) }?.let { c ->
+                LateBar(app.velthar.game.Embers.away(), tr("🌙 ${shortName(c)} sitzt dicht bei dir.", "🌙 ${shortName(c)} is sitting close to you."), tr("Zu zweit weggehen", "Slip away together")) { vm.draft(c.id, it); go(Screen.Chat(c.id)) } }
             quote?.let { q -> QuoteBar(whose(q), app.velthar.game.Reacts.quoteOf(q)) { quote = null } }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Sag etwas in die Runde…", "Say something to the group…")) },

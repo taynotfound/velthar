@@ -41,7 +41,7 @@ object Refrain {
         fun of(t: String) = nouns(t).map { it.first }.filter { it in sure && it !in own }.toSet()
         val again = of(end) intersect ends.flatMap(::of).toSet(); return if (again.none { !said.contains(it, true) }) text else rest }
 
-    private val ASIDE = Regex("^(\\s*\\*[^*.!?…]{5,}?)(?:,| und)( [^*,.!?…]+)(\\*)")
+    private val ASIDE = Regex("^(\\s*\\*[^*.!?…]{5,}?)(?:,(?! (?:dass|ob|wie|wo|was|wer|als|um|bis|damit|weil|that|if|how|what|as|until|because)(?!\\p{L}))| und)( [^*,.!?…]+)(\\*)")
     /** At a table everybody has one short gesture, and the golden tooth flashes in all of them. [mine]: what the same one said before, the newest last. */
     fun gesture(text: String, mine: List<String>, said: String): String { val m = ASIDE.find(text) ?: return text; val (keep, aside, end) = m.destructured; if (COUNTS.containsMatchIn(aside)) return text
         val then = mine.takeLast(2).mapNotNull { Regex("^\\s*\\*[^*]+\\*").find(it)?.value }.joinToString(" "); fun stem(n: String) = n.take(maxOf(4, n.length - 2))

@@ -58,6 +58,10 @@ class UnguessedTest {
         val only = "\"You kiss like a bear.\" She tugs your head up, and the rain drums on the roof above you both, and on."; assertEquals("nothing else said", only, p(only)); assertEquals("Na. Komm her, ehe ich es mir anders überlege, du Holzkopf.", Refrain.spared("Na. Du küsst wie jemand, der friert. Komm her, ehe ich es mir anders überlege, du Holzkopf.", listOf("Du küsst, als hättest du Angst. Gut."), "", listOf("Dagny")))
         fun u(s: String) = app.velthar.data.ChatMessage("user", s)
         val w = { s: String -> Prompts.whoSays(u(s)).text }; assertEquals("Ich frage: „Woran denkst du?“", w("„Woran denkst du?“")); assertEquals("Ich sage: „Bleib.“", w("„Bleib.“")); assertEquals("„Bleib“, sage ich.", w("„Bleib“, sage ich.")); assertEquals("Ich gehe.", w("Ich gehe.")) }
+    @Test fun aKissIsNoFamilyMatter() { fun p(s: String) = Refrain.page(s, emptyList(), "", listOf("Dagny"), emptyList())
+        val end = " Sie wendet den Kopf, und ihre Nase streift deine Wange, bevor ihr Atem über deine Lippen geht."
+        assertEquals("„Auf der Stirn“, murmelt sie. „Frech.“$end", p("„Auf der Stirn“, murmelt sie. „Frech. Wie einer Schwester nach dem Gefecht.“$end")); assertEquals("Rain drums on the canvas, and her knee shifts against yours, bare and warm, and she looks at you.", p("Rain drums on the canvas, and her knee shifts against yours, bare and warm, and she looks at you. The next move is yours."))
+        val chat = "Du lachst zu laut. Wie mein Bruder damals. Setz dich, die Suppe wird kalt, und erzähl."; assertEquals("only up close", chat, Refrain.spared(chat, emptyList(), "", listOf("Dagny"))) }
     @Test fun nobodyBoastsOfNotAsking() { fun p(s: String) = Refrain.page(s, emptyList(), "", listOf("Dagny"), emptyList())
         val end = " She leans back just far enough to meet your eyes, and the rain drums on the roof above you both."
         assertEquals("\"Here's my choice: That's the thing I saw on you tonight.\"$end", p("\"Here's my choice: That's the thing I saw on you tonight. You stopped asking. So I'm going to stop asking too.\"$end"))

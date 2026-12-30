@@ -143,6 +143,14 @@ internal fun LateBar(line: String, says: String = tr("🌙 Der Abend neigt sich 
     Text(says, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FilledTonalButton({ onWrite(line) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(does) } }
 
+/** A quiet night on the road: whom to sit down with. A tap writes the line; it is sent by the player. */
+@Composable
+internal fun CampBar(lines: List<app.velthar.game.Camp.Line>, folk: List<Character>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
+    Text(tr("🏕️ Die Nacht ist ruhig. Zu wem setzt du dich?", "🏕️ The night is quiet. Whom do you sit down with?"), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+        lines.forEach { l -> val c = folk.firstOrNull { it.id == l.who } ?: return@forEach; val n = shortName(c)
+            AssistChip({ onWrite(l.text) }, { Text(if (l.tent) tr("Zelt teilen mit $n", "Share the tent with $n") else n) }, Modifier.heightIn(min = 48.dp), leadingIcon = { if (l.tent) Text("🌙") else CharacterAvatar(c, 28.dp) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
+
 /** What has happened to coats and candles so far; a tap writes the line that changes it. */
 @Composable
 internal fun SofarBar(s: app.velthar.game.Sofar.State, name: String, tale: Boolean = false, onWrite: (String) -> Unit) { if (s.nothing) return; val z = app.velthar.game.Sofar

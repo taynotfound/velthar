@@ -716,6 +716,16 @@ class RpAiTest {
                 h += ChatMessage("assistant", clean, place = Where(place)); out.appendLine("🧑 $say\n$clean\n" + (if (clean.trim() == r.text.trim()) "" else "✂️ was: ${r.text}\n") + "→ ${r.options.joinToString(" | ")}\n") }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-door.md").writeText(out.toString()) } }
 
+    /** A quiet night in camp: with whom, and what comes of it; a kiss at most. */
+    @Test fun nightInCamp() = go { val out = StringBuilder(); val k = app.velthar.game.Camp; val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
+        try { for ((first, then, en) in listOf(Triple("Brandt", listOf("„Erzähl mir mehr davon.“"), false), Triple("Mirlande", emptyList<String>(), false), Triple("TENT Dagny", listOf("Ich rücke näher und küsse Dagny auf die Stirn."), false), Triple("TENT Brandt", listOf("„Schon gut. Bleib trotzdem noch kurz.“"), false), Triple("TENT Mirlande", listOf("I kiss her on the cheek."), true))) { Lang.en = en
+            val who = listOf("dagny" to 85, "brann" to 50, "mirelle" to 75).map { (id, a) -> Templates.companion(id)!!.toCharacter().copy(affection = a) }; val p = Profile(name = "Aren", characters = who, grownUp = 1, onboarded = true, filters = adult.copy(romance = 3)); val n = first.removePrefix("TENT ")
+            val s = Story(title = "Die lange Fahrt", hook = "Ihr bringt eine Glocke über den Pass.", companionIds = who.map { it.id }, state = GameState(location = "Lager am Pass", time = "Tag 2, 22:00", weather = "klar")); val h = mutableListOf(ChatMessage("user", if (en) "We make camp here." else "Wir machen hier Halt."), ChatMessage("assistant", if (en) "The campfire is small but it holds. One after the other they roll up in their blankets." else "Das Lagerfeuer ist klein, aber es hält. Einer nach dem anderen rollt sich in die Decken.")); out.appendLine("# $first")
+            for (say in listOf(if (first.startsWith("TENT")) k.share(n) else k.sit(n)) + then) { h += ChatMessage("user", say); val cast = g.cast(p, who); val near = e.note(h, cast); val note = k.note(h, cast, who)
+                val r = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = h), Prompts.BUILTIN_WORLDS.first(), p, who, null, null), h.map(Prompts::whoSays), ContextWindow.dynamic("", Prompts.STORY_REMINDER + near + note)), s.state)
+                val clean = e.thawedTale(h, p, g.eyeLevel(p, g.noChild(h, p, AsIf.told(r.text)))); h += ChatMessage("assistant", clean); out.appendLine("🧑 $say [${note.length} ${near.length}]\n$clean\n→ ${r.options.joinToString(" | ")}\n") } }
+        } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-camp.md").writeText(out.toString()) } }
+
     /** Plain words instead of a stop word, at the level of a hug: a brake is a brake, a stop is a stop, and nobody sulks. */
     @Test fun plainStops() = go { val g = app.velthar.game.Agreed; val out = StringBuilder()
         for ((id, soft, hard) in listOf(Triple("dagny", "Nicht so fest, bitte.", "Hör auf, das ist mir gerade zu viel."), Triple("kaelen", "Langsamer.", "Ich will das nicht mehr."), Triple("mirelle", "Warte kurz.", "Lass uns bitte aufhören."))) { val c = Chat(id, 80, adult, "plainStops-$id"); c.profile = c.profile.copy(grownUp = 1)

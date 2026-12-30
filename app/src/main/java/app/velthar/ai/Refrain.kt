@@ -20,9 +20,9 @@ object Refrain {
     /** [before]: the answers so far, the newest last. [said]: the player's message; what they speak of may close an answer. [names]: whoever is in it anyway. */
     fun spared(text: String, before: List<String>, said: String, names: List<String>): String = cut(kissedLike(text, before), before, said, names, ::last)
     /** The same in an adventure, where the rune under the sleeve glows on every page. What one of the [options] takes up stays. */
-    fun page(text: String, before: List<String>, said: String, names: List<String>, options: List<String>): String = cut(unwaited(untold(directed(kissedLike(text, before)))), before, (options + said).joinToString(" "), names, ::lastPage)
+    fun page(text: String, before: List<String>, said: String, names: List<String>, options: List<String>): String = cut(unwaited(untold(directed(without(kissedLike(text, before), KIN)))), before, (options + said).joinToString(" "), names, ::lastPage)
     /** "She waits and leaves the next step to you": true of every page, since three choices stand right below it (measured 2026-12-30: eleven pages out of sixteen). */
-    private val WAITS = Regex("^(?:Dann |Und |Aber )?(?:\\p{Lu}\\p{Ll}+ |er |sie )?(?:[Ww]artet|[Ww]aits)(?!\\p{L})|(?<!\\p{L})(?:lässt dir (?:die Wahl|den nächsten Schritt|Zeit)|leaves? (?:the choice|the next (?:step|move)) to you)(?!\\p{L})")
+    private val WAITS = Regex("^(?:Dann |Und |Aber )?(?:\\p{Lu}\\p{Ll}+ |er |sie )?(?:[Ww]artet|[Ww]aits)(?!\\p{L})|(?<!\\p{L})(?:lässt dir (?:die Wahl|den nächsten Schritt|Zeit)|leaves? (?:the choice|the next (?:step|move)) to you|^[Tt]he next (?:step|move) is yours|^[Dd]er nächste (?:Schritt|Zug) (?:gehört dir|liegt bei dir|ist deiner))(?!\\p{L})")
     private val AND_WAITS = Regex(",? (?:und|aber|and|but)(?: dann| then)?(?: er| sie| he| she)? (?:wartet|waits)(?!\\p{L})[^„“”»«\"\\n]*$")
     private fun unwaited(text: String): String { val t = text.trimEnd(); val from = Regex("[.!?…“»\"][ \\n]+(?=\\p{Lu})").findAll(t).lastOrNull()?.range?.let { it.last + 1 } ?: return text; val end = t.substring(from)
         if (end.length > 200 || end.last() !in ".…" || end.any { it in "„“”»«\"?" }) return text
@@ -36,6 +36,8 @@ object Refrain {
     /** "You kiss like somebody who …": once it is a compliment, the second time a habit of the model. */
     private val KISS_LIKE = Regex("(?<!\\p{L})(?:(?:Du|du) küss?s?t(?:est)?|(?:You|you) kiss(?:ed)?)(?: mich| me)?,? (?:wie|als|like|as if|as though) [^.!?…„“”»«\"*\n]*[.!?…]+")
     private fun kissedLike(text: String, before: List<String>): String = asked(if (before.none(KISS_LIKE::containsMatchIn)) text else without(text, KISS_LIKE))
+    /** "Like a sister after the battle": about a kiss nobody says that. */
+    private val KIN = Regex("(?<!\\p{L})(?:Wie (?:bei )?(?:ein\\p{L}*|meine\\p{L}?|der|dem) (?:Schwester|Bruder|Mutter|Vater|Oma|Opa|Tante|Onkel|Cousine)|Like (?:a|my|your) (?:sister|brother|mother|father|aunt|uncle|cousin))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
     /** "I'm not waiting for permission anymore": whoever leads is still asked and still asks; as a boast it has no place here (measured 2026-12-30). */
     private val NO_ASKING = Regex("(?<!\\p{L})(?:(?:So |Then |Dann |Also )?(?:I['’]?m|I am|Ich) (?:not (?:waiting for permission|asking (?:for permission|anymore|any more|again))|done (?:asking|waiting for permission)|going to stop asking|(?:frage?|warte?) (?:dich )?(?:jetzt |ab jetzt |heute )?(?:nicht (?:mehr )?um Erlaubnis|nicht (?:mehr )?auf (?:deine )?Erlaubnis|nicht mehr(?= *[.!…])))|(?:You|Du) (?:stopped asking|don['’]t get a say|hast (?:hier |jetzt )?nichts (?:mehr )?zu sagen(?= *[.!…])))(?!\\p{L})[^.!?…„“”»«\"*\\n]*[.!?…]+")
     private fun asked(text: String): String { var t = text; repeat(4) { val n = without(t, NO_ASKING); if (n == t) return t; t = n }; return t }

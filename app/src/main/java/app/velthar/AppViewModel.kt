@@ -2354,7 +2354,7 @@ ${Prompts.contentRules(profile.filters)}
                 noteProvider()
                 if (!listening && r.lines.none { it.text.isNotBlank() }) throw LlmException(tr("Es kam nur eine leere Antwort zurück.", "Only an empty answer came back."))
                 val now = System.currentTimeMillis()
-                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.spared(app.velthar.ai.OnePerson.told(l.text, members.firstOrNull { it.name == l.speaker }?.takeIf { it.kindOf != Kind.PET }?.let(Prompts::genderOf)), history.filter { it.role == "assistant" }.map { it.text } + r.lines.take(i).map { it.text }))), speaker = l.speaker, time = now + i) }
+                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", app.velthar.game.Embers.thawed(app.velthar.game.Embers.rounds(history), profile, Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.spared(app.velthar.ai.OnePerson.told(l.text, members.firstOrNull { it.name == l.speaker }?.takeIf { it.kindOf != Kind.PET }?.let(Prompts::genderOf)), history.filter { it.role == "assistant" }.map { it.text } + r.lines.take(i).map { it.text })))), speaker = l.speaker, time = now + i) }
                 val cur = group(groupId) ?: return@aiLaunch
                 // The fire was cleared while they were still thinking: nobody answers a question that is gone.
                 if (cur.messages.lastOrNull()?.time != (if (listening) g.messages else history).lastOrNull()?.time) return@aiLaunch
@@ -2745,7 +2745,7 @@ ${Prompts.contentRules(profile.filters)}
                 (history + mine?.all.orEmpty().flatMap { it.pages }).filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
                     if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Das stand fast wörtlich schon auf einer früheren Seite. Erzähl, was JETZT als Nächstes geschieht, in neuen Sätzen.", window, maxTokens + 300), stateNow) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }
                 if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
-                parsed = parsed.copy(text = said(Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.told(parsed.text)))), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
+                parsed = parsed.copy(text = said(app.velthar.game.Embers.thawedTale(history, profile, Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.told(parsed.text))))), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
                 noteProvider(); unpinAfter(storyId, history); steering.remove(storyId).let { k -> if (k == null) steered.remove(storyId) else steered[storyId] = k }
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words, action)

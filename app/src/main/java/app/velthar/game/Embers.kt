@@ -534,6 +534,11 @@ object Embers {
         NAMED.find(t)?.let { m -> return m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + " " + t.substring(m.range.last + 1) }
         val m = FREEZE.find(t) ?: return t; val verb = m.groupValues[2].ifEmpty { m.groupValues[4] }
         return m.groupValues[1] + (if (t.trimStart(' ', '*').first().isUpperCase()) verb.replaceFirstChar { it.uppercase() } else verb) + m.groupValues[3] + " " + t.substring(m.range.last + 1) }
+    private val NOT_A_VERB = "(?!nicht |fast |erst |jetzt |leicht |sonst |dicht |fest |selbst |sanft |zuerst |mit |seit |dort |zuletzt )"
+    private val IN_A_TALE = Regex("(^|\\n|[.!?…»«“\"]\\s+)((?:Er|Sie|\\p{Lu}\\p{Ll}+) )$STILLS(?:, dann (\\p{Ll}+t) (?:er|sie)(?!\\p{L})( sich)?|(?:,| und) $NOT_A_VERB(\\p{Ll}+t)) ")
+    /** The same on a page of an adventure, where a narrator tells it and it may stand in the middle. */
+    fun thawedTale(turns: List<ChatMessage>, p: Profile, t: String): String { if (!Grown.sensual(p) || at(turns, p.filters.safeword) == At.NONE || turns.lastOrNull { it.role == "user" }?.text?.let(ASKED_STILL::containsMatchIn) == true) return t
+        return IN_A_TALE.replace(t) { m -> val g = m.groupValues; g[1] + g[2] + g[3].ifEmpty { g[5] } + g[4] + " " } }
     /** Before anything has happened: something small that could still be an accident, and is none. */
     private val ALMOST = listOf("die Hand des Spielers umdreht und mit dem Daumen über die Innenseite fährt", "etwas sagen will, auf den Mund des Spielers sieht und den Satz anders beendet", "sich zurücklehnt, bis kein Spalt mehr zwischen beiden ist, und dabei von etwas Alltäglichem redet", "dem Spieler etwas vom Kragen zupft, das gar nicht da ist",
         "so leise weiterspricht, dass der Spieler näher kommen muss", "mit einem Finger den Ärmel des Spielers entlangfährt, vom Handgelenk bis zum Ellbogen", "die Arbeit weglegt, die eben noch wichtig war", "den Arm des Spielers fester um sich zieht", "den Kopf dreht, sodass die Gesichter auf einmal sehr nah sind, und genau so weiterredet", "dem Spieler etwas aus der Hand nimmt, damit sie frei ist", "beim Lachen die Stirn an die Schulter des Spielers legt")

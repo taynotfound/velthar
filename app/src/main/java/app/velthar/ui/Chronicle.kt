@@ -147,7 +147,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                                 if (e.talk != null || e.again != null || e.read != null || wide) Column { fun say(t: String) { vm.draft(c.id, t); go(Screen.Chat(c.id)) }
                                     // Two by two, not in a FlowRow: the row is as high as its smallest guess, and whatever wrapped was cut off.
                                     val acts = listOfNotNull(e.read?.let { n -> tr("Nachlesen", "Read it again") to { reading = n } }, e.talk?.let { x -> tr("Weißt du noch?", "Do you remember?") to { say(x) } }, e.again?.let { x -> tr("Nochmal so ein Abend", "Another evening like that") to { say(x()) } }, e.forget?.takeIf { wide }?.let { tr("Vergessen", "Forget") to it })
-                                    acts.chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { two.forEach { (label, tap) -> TextButton(tap, contentPadding = PaddingValues(0.dp)) { Text(label, color = if (tap === e.forget) cs.onSurfaceVariant else cs.primary) } } } } }
+                                    acts.chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { two.forEach { (label, tap) -> TextButton(tap, shape = androidx.compose.ui.graphics.RectangleShape, contentPadding = PaddingValues(0.dp)) { Text(label, color = if (tap === e.forget) cs.onSurfaceVariant else cs.primary) } } } } }
                             }
                                 if (!wide) e.forget?.let { gone -> TextButton(gone) { Text(tr("Vergessen", "Forget")) } } }
                         }

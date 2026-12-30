@@ -2766,6 +2766,7 @@ ${Prompts.contentRules(profile.filters)}
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 // An English game stays English, on a page as well as in a chat. A course teaches other tongues on purpose.
                 app.velthar.ai.Tongue.let { t -> if (s.learn.isBlank() && t.wrong(parsed.text) && !t.german(action)) attempt { OutputParser.parse(pipeline(story = true).run(sys, dyn + t.last, window, maxTokens + 300), stateNow) }?.takeIf { !outOfCharacter(it.text) && it.text.isNotBlank() && !t.wrong(it.text) }?.let { parsed = it } }
+                if (s.learn.isBlank()) parsed = parsed.copy(options = app.velthar.ai.Tongue.ours(parsed.options))
                 // The same answer as some turns ago: one quiet retry, and the fresher of the two stays.
                 (history + mine?.all.orEmpty().flatMap { it.pages }).filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
                     if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Das stand fast wörtlich schon auf einer früheren Seite. Erzähl, was JETZT als Nächstes geschieht, in neuen Sätzen.", window, maxTokens + 300), stateNow) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }

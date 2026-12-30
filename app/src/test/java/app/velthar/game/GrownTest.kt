@@ -748,6 +748,7 @@ class GrownTest {
         assertEquals("Erishti starrt auf den Saum deines Ärmels. „Mein Fehler“, sagt sie und greift nach deiner Hand. Deine Finger zucken.", o.page("Erishti starrt auf den Saum meines Ärmels. „Mein Fehler“, sagt sie und greift nach meiner Hand. Meine Finger zucken."))
         assertEquals("She looks at you and takes your hand. “My fault,” she says.", o.page("She looks at me and takes my hand. “My fault,” she says."))
         for (x in listOf("Ich nehme meine Tasche. Sie lacht.", "„Das ist mein Hut.“ Sie lacht.", "Der Gemeine grinst mit einem Meineid.")) assertEquals(x, o.page(x)) }
+    @Test fun anEnglishPageOffersEnglishWays() { val l = listOf("Draw back slowly and pour two glasses.", "Drei Kupfermünzen und dein Lieblingsmesser.", "I laugh and hold her hand."); val o = app.velthar.ai.Tongue; assertEquals(l, o.ours(l)); try { Lang.en = true; assertEquals(listOf(l[0], l[2]), o.ours(l)); assertEquals(l.take(2), o.ours(l.take(2))) } finally { Lang.en = false } }
     @Test fun eyesShut() { val b = Blind; val c = Character(id = "a", name = "Dagny Holt", affection = 80); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = 3)); fun u(s: String) = ChatMessage("user", s, time = 5_000)
         fun a(s: String) = ChatMessage("assistant", s, time = 5_001)
         try { for (en in listOf(false, true)) for (book in listOf(false, true)) { Lang.en = en; fun l(s: String) = if (book) Spot.tale(s, "Dagny") else s

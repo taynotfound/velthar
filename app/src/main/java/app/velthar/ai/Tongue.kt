@@ -13,6 +13,8 @@ object Tongue {
     /** The words are English, but what they do between the *stars* is not. */
     fun slipped(text: String) = wrong(text) || gestures(text)
     private fun gestures(text: String) = Lang.en && german(STARS.findAll(text).joinToString(" ") { it.groupValues[1] })
+    /** The page is English, but one of the things to do next is not: it is left out, as long as there is still something to choose from. */
+    fun ours(options: List<String>) = options.filterNot(::wrong).takeIf { it.size > 1 } ?: options
     fun wrong(text: String) = Lang.en && german(text)
     /** For the end of a prompt whose rules are German. The tags and the fixed answer words stay as they are. */
     val last: String get() = if (Lang.en) "\nLANGUAGE: The player plays in ENGLISH. Every word the player gets to read is natural English, never German; the German above are only instructions for you. Tag names and the fixed answer words of the format stay exactly as given." else ""

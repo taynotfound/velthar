@@ -299,6 +299,10 @@ class GrownTest {
         val later = day + night.take(2) + a("Guten Morgen!", 12 * h) + u(Pickup.LINE, 13 * h) + a("*küsst dich weiter*", 13 * h + 1); val whole = Nights.passage(Night(13 * h), later, emptyList()).map { it.text }; assertTrue("*Ich küsse dich.*" in whole && "*küsst dich weiter*" in whole); assertTrue("Guten Morgen!" !in whole && Pickup.LINE !in whole)
         assertTrue(Nights.readable(n, all, emptyList())); assertFalse("the chat was deleted", Nights.readable(n, emptyList(), emptyList())); assertEquals(emptyList<ChatMessage>(), Nights.passage(n, emptyList(), emptyList()))
         val road = Night(2 * h, why = "»Die Fähre«"); assertFalse("not from the chat", Nights.readable(road, all, emptyList())); assertTrue(Nights.passage(road, emptyList(), listOf("Anderes" to day, "Die Fähre" to night)).any { it.text == "Bleib." }) }
+    @Test fun chanceKnowsWhatYouLike() { val c = Templates.companion("dagny")!!.toCharacter().copy(id = "dagny", affection = 80); val f0 = Filters(fsk = 18, romance = 3); val plan = Dates.PLAYS.first { Dates.made(it).size > 1 && Dates.suits(it, f0, c) >= 0 }; val tabu = Dates.made(plan).first { it != "Rollenspiel" }; val f = f0.copy(likes = mapOf(tabu to false)); val r = kotlin.random.Random(4)
+        val got = (1..600).mapNotNull { Dates.surprise(Dates.PLAYS, f, c, Dates.PLAYS[1], r = r) }; assertTrue(got.none { Dates.suits(it, f, c) < 0 || it.id == Dates.PLAYS[1].id || it.id == Jar.ID }); assertTrue(got.map { it.id }.toSet().size > 12)
+        val two = Dates.PLAYS.filter { it.id != Jar.ID && Dates.suits(it, f0, c) == 0 }.take(2); if (two.size == 2) { val n = (1..400).count { Dates.surprise(two, f0, c, been = { it.id == two[0].id }, r = r)!!.id == two[1].id }; assertTrue("$n", n in 260..340) }
+        assertNull(Dates.surprise(listOf(plan), f, c)); assertNull(Dates.surprise(listOf(plan), f0, c, now = plan)) }
     @Test fun moreMeansMore() { val c = Character(name = "Dagny", affection = 80); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun u(t: String) = ChatMessage("user", t)
         fun a(t: String) = ChatMessage("assistant", t)

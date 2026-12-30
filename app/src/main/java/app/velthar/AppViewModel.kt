@@ -2341,7 +2341,7 @@ ${Prompts.contentRules(profile.filters)}
                 noteProvider()
                 if (!listening && r.lines.none { it.text.isNotBlank() }) throw LlmException(tr("Es kam nur eine leere Antwort zurück.", "Only an empty answer came back."))
                 val now = System.currentTimeMillis()
-                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(history, profile, l.text)), speaker = l.speaker, time = now + i) }
+                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.OnePerson.told(l.text, members.firstOrNull { it.name == l.speaker }?.takeIf { it.kindOf != Kind.PET }?.let(Prompts::genderOf)))), speaker = l.speaker, time = now + i) }
                 val cur = group(groupId) ?: return@aiLaunch
                 // The fire was cleared while they were still thinking: nobody answers a question that is gone.
                 if (cur.messages.lastOrNull()?.time != (if (listening) g.messages else history).lastOrNull()?.time) return@aiLaunch

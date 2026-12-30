@@ -182,6 +182,9 @@ object Dates {
     fun suited(plans: List<Plan>, f: Filters, c: Character) = plans.filter { suits(it, f, c) >= 0 }.sortedByDescending { suits(it, f, c) }
 
     /** Where the two of you can go. [p] already through [Grown.cast]. */
+    /** Let chance decide: never what one of the two doesn't want, rather something new, and rather what both like. [now] is what lies on the table already. */
+    fun surprise(plans: List<Plan>, f: Filters, c: Character, now: Plan? = null, been: (Plan) -> Boolean = { false }, r: kotlin.random.Random = kotlin.random.Random.Default): Plan? {
+        val bag = plans.filter { it.id != now?.id && it.id != Jar.ID }.flatMap { p -> val s = suits(p, f, c); List(if (s < 0) 0 else (if (been(p)) 1 else 3) + 2 * minOf(s, 2)) { p } }; return bag.randomOrNull(r) }
     fun open(p: Profile) = ALL.filter { it.from <= p.filters.romance && (it.from < 2 || Grown.up(p)) }
     fun of(m: ChatMessage?): Plan? = m?.takeIf { it.role == "user" }?.quote?.let { q -> (ALL + PLAYS + SWAPPED.values).firstOrNull { it.isIt(q) } ?: if (q.startsWith(OWN)) own(OwnPlay(q.removePrefix(OWN), m.text)) else null }
     private const val OWN = "🎭 "

@@ -711,6 +711,13 @@ class RpAiTest {
                 out.appendLine("🧑 $l [${n.length}]\n${r.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissevening.md").writeText(out.toString()) }
 
+    /** They got something ready in secret: a hint beforehand, and out with it in the evening. */
+    @Test fun theirSurprise() = go { val out = StringBuilder()
+        try { for ((id, h) in listOf("dagny" to "song", "brann" to "gift")) { val c = Chat(id, 85, adult.copy(romance = 3), "surprise-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.hour = 12; c.tryst = app.velthar.data.Plan(100, "Heute Abend bei dir?", hers = h); out.appendLine("## $id ($h)")
+            val say = { hour: Int -> app.velthar.game.Tryst.secret(c.tryst, id, 100, hour)!!.third }
+            for ((hour, l) in listOf<Pair<Int, () -> String>>(12 to { say(12) }, 20 to { "*Ich klopfe an deine Tür.* Da bin ich." }, 20 to { say(20) })) { c.hour = hour; val s = l(); val r = c.turn(s); out.appendLine("🧑 $s\n${r.text}\n[${c.tryst?.hers}]\n") } }
+        } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-surprise.md").writeText(out.toString()) } }
+
     /** "leans against you" or "I lean against you": also when it is changed in the middle. */
     @Test fun whoTells() = go { val out = StringBuilder()
         try { for (id in listOf("dagny", "ysolde")) { val c = Chat(id, 85, adult.copy(romance = 3), "whoTells-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## $id")

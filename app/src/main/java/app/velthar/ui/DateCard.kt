@@ -151,6 +151,13 @@ internal fun CampBar(lines: List<app.velthar.game.Camp.Line>, folk: List<Charact
         lines.forEach { l -> val c = folk.firstOrNull { it.id == l.who } ?: return@forEach; val n = shortName(c)
             AssistChip({ onWrite(l.text) }, { Text(if (l.tent) tr("Zelt teilen mit $n", "Share the tent with $n") else n) }, Modifier.heightIn(min = 48.dp), leadingIcon = { if (l.tent) Text("🌙") else CharacterAvatar(c, 28.dp) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
 
+/** The morning after a shared tent: how much the others get to see. */
+@Composable
+internal fun DawnBar(ways: List<Pair<app.velthar.game.Camp.Dawn, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
+    Text(if (ways.size > 1) tr("☀️ Die anderen sind schon wach. Und ihr?", "☀️ The others are up already. And you two?") else tr("☀️ Der Morgen gehört noch euch.", "☀️ The morning is still yours."), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+        ways.forEach { (d, line) -> AssistChip({ onWrite(line) }, { Text(when (d) { app.velthar.game.Camp.Dawn.OPEN -> tr("Hand in Hand", "Hand in hand"); app.velthar.game.Camp.Dawn.OURS -> tr("Bleibt unter uns", "Just between us"); app.velthar.game.Camp.Dawn.TEA -> tr("Frühstück ans Zelt", "Breakfast at the tent") }) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
+
 /** What has happened to coats and candles so far; a tap writes the line that changes it. */
 @Composable
 internal fun SofarBar(s: app.velthar.game.Sofar.State, name: String, tale: Boolean = false, onWrite: (String) -> Unit) { if (s.nothing) return; val z = app.velthar.game.Sofar

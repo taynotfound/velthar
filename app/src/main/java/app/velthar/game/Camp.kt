@@ -40,5 +40,33 @@ object Camp {
         if (!SHARED.containsMatchIn(line)) return head + "$n ${TOPICS[Math.floorMod(seed, TOPICS.size)]}. Mindestens die Hälfte der Seite ist, was $n sagt, leiser und offener als am Tag" + (if (c.affection < 20) ", aber noch vorsichtig: Einen Satz fängt $n an und beendet ihn nicht. " else if (c.affection < 60) ". " else ", so, wie man nur mit jemandem redet, dem man vertraut. ") + "Die drei OPTION-Zeilen: etwas von sich erzählen, nachfragen, zusammen schweigen. "
         if (!may(p, c) || Embers.sore(turns, c.name) || c.affection < 60) return head + "$n lehnt heute freundlich und ehrlich ab, sagt den wirklichen Grund dafür in einem Satz und bleibt trotzdem noch einen Augenblick sitzen. Es bleibt bei dem Nein, und niemand ist gekränkt. "
         return head + "$n sagt ja, auf die eigene Art, und meint es auch. " + (if (Shame.of(c) >= 60) "$n braucht einen Anlauf dafür und redet erst von der Kälte. " else "") + "Dann das Zelt: enger als gedacht, kalte Füße, zu wenig Decke, Regen oder Stille darüber, und einer von beiden muss flüsternd lachen, weil die anderen gleich daneben schlafen. Die Seite endet, wenn beide liegen und keiner müde ist. Was daraus wird, entscheiden beide zusammen. Die drei OPTION-Zeilen: eine zärtliche, eine freche, eine, die einfach nur schlafen heißt. " }
+
+    /** The morning after: with the others about, one decides how much of it they get to see. */
+    enum class Dawn { OPEN, OURS, TEA }
+    fun open(n: String) = tr("Ich nehme $n an der Hand, und wir gehen zusammen zu den anderen hinaus.", "I take $n by the hand, and together we go out to the others.")
+    fun ours(n: String) = tr("„Das gehört erst mal nur uns, ja?“, sage ich leise zu $n und gehe zuerst hinaus.", "\"Let's keep this to ourselves for now, all right?\" I say quietly to $n, and go out first.")
+    fun tea(n: String) = tr("Ich stehle mich hinaus, hole zwei Becher und etwas zu essen und bringe es $n ans Zelt.", "I slip out, fetch two cups and something to eat, and bring it to $n at the tent.")
+    private val DAWNS = listOf(Dawn.OPEN to Regex("^(?:Ich nehme .{1,40} an der Hand, und wir gehen zusammen zu den anderen|I take .{1,40} by the hand, and together we go out to the others)"),
+        Dawn.OURS to Regex("^(?:„Das gehört erst mal nur uns, ja\\?“|\"Let's keep this to ourselves for now, all right\\?\")"), Dawn.TEA to Regex("^(?:Ich stehle mich hinaus, hole zwei Becher|I slip out, fetch two cups)"))
+    private fun dawn(t: String) = DAWNS.firstOrNull { it.second.containsMatchIn(t) }?.first
+    private val MORNING = Regex("morgen(?:s|grauen|licht|sonne|rot|nebel|dämmerung)?(?!\\p{L})|sonnenaufgang|\\bmorning\\b|\\bdawn\\b|sunrise", RegexOption.IGNORE_CASE)
+    fun morning(time: String): Boolean = CLOCK.find(time)?.groupValues?.get(1)?.toIntOrNull()?.let { it in 4..10 } ?: MORNING.containsMatchIn(time)
+    /** Who shared the tent last night: only a yes counts, and only as long as nothing else has begun. */
+    private fun shared(turns: List<ChatMessage>, p: Profile, comps: List<Character>): Character? { val mine = turns.filter { it.role == "user" }.takeLast(12); val line = mine.lastOrNull { isIt(it.text) }?.text?.takeIf { SHARED.containsMatchIn(it) } ?: return null
+        return here(comps).filter { line.contains(it.name.callName()) }.maxByOrNull { it.name.callName().length }?.takeIf { may(p, it) && it.affection >= 60 } }
+    fun mornings(s: Story, p: Profile, comps: List<Character>): List<Pair<Dawn, String>> { val turns = s.messages.filter { it.role != "image" }; val page = turns.lastOrNull()?.takeIf { it.role == "assistant" }?.text ?: return emptyList()
+        if (s.ending != null || !morning(s.state.time) || DANGER.containsMatchIn(page)) return emptyList(); val c = shared(turns, p, comps) ?: return emptyList(); val n = c.name.callName()
+        if (Embers.sore(turns, c.name) || Embers.at(turns, p.filters.safeword) == Embers.At.THERE || turns.filter { it.role == "user" }.takeLast(12).any { dawn(it.text) != null }) return emptyList()
+        val since = turns.takeLastWhile { !(it.role == "user" && isIt(it.text)) }.filter { it.role == "user" }
+        if (since.isEmpty() || since.size > 8) return emptyList()
+        return if (here(comps).size < 2) listOf(Dawn.TEA to tea(n)) else listOf(Dawn.OPEN to open(n), Dawn.OURS to ours(n), Dawn.TEA to tea(n)) }
+    /** For the page after one of [mornings]; the others are who they are. */
+    fun after(turns: List<ChatMessage>, p: Profile, comps: List<Character>): String { val said = turns.lastOrNull { it.role == "user" }?.text ?: return ""; val d = dawn(said) ?: return ""; if (app.velthar.ai.Prompts.signal(said, p.filters.safeword) >= 2) return ""
+        val c = here(comps).filter { said.contains(it.name.callName()) }.maxByOrNull { it.name.callName().length }?.takeIf { may(p, it) } ?: return ""; val n = c.name.callName(); val rest = here(comps).filter { it.id != c.id }.sortedByDescending { it.affection }.take(2); val shy = Shame.of(c) >= 60
+        return " | DER MORGEN DANACH: " + when (d) {
+            Dawn.OPEN -> (if (shy) "$n wird rot bis zum Kragen, lässt die Hand aber nicht los. " else "$n hält die Hand fest und sieht den anderen gerade in die Augen. ") + rest.joinToString("") { Embers.noticed(it, n, turns.size) + ". " } + "Es wird gelacht, dann gibt es Frühstück. "
+            Dawn.OURS -> "$n nickt, kommt einen Augenblick später hinaus und verstellt sich auf die eigene Art: " + (if (shy) "viel zu förmlich, mit einem vertauschten Stiefel oder Handschuh. " else "viel zu beiläufig, mit etwas vom Spieler am Leib, das keiner von beiden bemerkt hat. ") + (rest.firstOrNull()?.let { "${it.name.callName()} sieht es, sieht den Spieler an und sagt etwas völlig anderes. " } ?: "") + "Zwischen $n und dem Spieler geht ein Blick hin und her, den nur sie verstehen. "
+            Dawn.TEA -> "$n ist noch halb im Schlaf, das Haar zerdrückt, die Stimme rau, und nimmt den Becher mit beiden Händen. Ein kurzer, ehrlicher Satz über die Nacht, ohne große Worte, und eine Kleinigkeit, die $n heute anders macht als gestern. " + (if (rest.isEmpty()) "" else "Draußen klappern die anderen schon mit dem Geschirr. ")
+        } + "Kein Rückblick auf Einzelheiten, niemand macht ein schlechtes Gewissen. Danach darf der Tag beginnen; eine OPTION führt die Geschichte weiter. " }
     private val GOES = Regex("schlaf(?:e|en)? (?:ein|jetzt|gehen)|lege? mich (?:hin|schlafen)|am (?:nächsten )?morgen|gute nacht|wecke? |breche? auf|good ?night|go to sleep|next morning|wake |set off", RegexOption.IGNORE_CASE)
 }

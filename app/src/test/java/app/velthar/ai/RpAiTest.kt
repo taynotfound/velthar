@@ -695,6 +695,12 @@ class RpAiTest {
             val r = OutputParser.parse(ask(Prompts.companionSystem(m, p.copy(filters = adult), null), e.staged(h, w, null, m.name.callName()), ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id: ${e.AFTER_NAMES[k]} [${"weiß das" in w}]\n${r.text}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-afterwish.md").writeText(out.toString()) }
 
+    /** Before the first kiss: is there anything in the air, and is it different with everybody? */
+    @Test fun almost() = go { val out = StringBuilder(); val e = app.velthar.game.Embers
+        for (id in listOf("brann", "kaelen", "ysolde", "dagny")) for ((k, l) in listOf("*Ich nehme deine Hand und umarme dich.*", "*Ich lehne mich an dich und lege den Arm um dich.* Schön hier.", "*Ich umarme dich von hinten und bleibe so stehen.* Störe ich?").withIndex()) { val c = Chat(id, 80, adult.copy(romance = 3), "almost-$id-$k"); c.profile = c.profile.copy(grownUp = 1); c.told = 3
+            c.turn(listOf("Du bist ja noch wach.", "Kann ich mich dazusetzen?", "Was machst du da?")[k]); val r = c.turn(l); val n = e.note(c.history.dropLast(1), app.velthar.game.Grown.cast(c.profile, listOf(c.me)), c.me); out.appendLine("## ${c.me.name.callName()} [${n.length} ${"kommt euch näher" in n}] $l\n${r.text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-almost.md").writeText(out.toString()) }
+
     /** An evening that stays with kisses, for three who are nothing alike: does the note leave room for them? */
     @Test fun kissEvening() = go { val out = StringBuilder()
         for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult.copy(romance = 3), "kissEvening-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## ${c.me.name}")

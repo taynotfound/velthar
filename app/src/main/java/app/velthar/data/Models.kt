@@ -635,6 +635,7 @@ data class Profile(
     val name: String = "Spieler",
     val veiled: List<String> = emptyList(),   // summaries, facts and moments written down while explicit scenes were on: like ChatMessage.adult
     val jar: List<String> = emptyList(),      // wishes on slips of paper (game/Jar.kt)
+    val staging: List<String> = emptyList(),  // directions of the player's own for love scenes, kept to use again (game/Embers.kt)
     val plays: List<OwnPlay> = emptyList(),   // role plays of the player's own (game/Dates.kt)
     val market: MarketBook = MarketBook(),     // what lies aside in the market hall (game/Market.kt)
     val cults: Boolean = true,                 // some people have an odd fellowship for a hobby (game/Cults.kt)

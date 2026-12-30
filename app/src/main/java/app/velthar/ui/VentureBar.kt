@@ -17,6 +17,7 @@ import app.velthar.data.*
 import app.velthar.game.Dreams
 import app.velthar.game.Venture
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Cloud
 
 /** Between the talk and the text line: when the talk is itching for the road, the way out of the door; and back into an adventure that is still going. */
 @Composable
@@ -36,6 +37,8 @@ internal fun VentureBar(vm: AppViewModel, c: Character, chat: PrivateChat, calm:
         else if (woke != null && (woke.second == Dreams.Morning.SHY || woke.second == Dreams.Morning.ASKED)) { val asked = woke.second == Dreams.Morning.ASKED; val say = if (asked) Dreams.awake() else Dreams.ask()
             Way(Icons.Default.Bedtime, if (asked) tr("Den Traum weiterträumen, wach", "Go on dreaming, awake") else tr("Nach dem Traum fragen", "Ask about the dream"), "»" + woke.first.title + "« · " + tr("1 Nachricht", "1 message")) { vm.sendToCompanion(c.id, say) } }
         else if (Dreams.may(c, vm.profile) && Dreams.calls(chat.messages)) Way(Icons.Default.Bedtime, app.velthar.game.Eyes.whose(shortName(c)).let { tr("In $it Traum gehen", "Step into $it dream") }, tr("Kurz und seltsam · 1 Nachricht", "Short and strange · 1 message")) { vm.startDream(c.id)?.let(play) }
+        else remember(chat.messages, vm.profile.filters, c.affection) { app.velthar.game.Daydreams.offer(c, app.velthar.game.Grown.cast(vm.profile, listOf(c), chat.messages), chat.messages) }?.let { o -> val d = app.velthar.game.Daydreams; val real = o == app.velthar.game.Daydreams.Offer.REAL
+            Way(Icons.Default.Cloud, if (real) tr("Und wenn es wahr wird?", "What if it came true?") else tr("Nach einem Tagtraum fragen", "Ask for a daydream"), if (real) tr("Näher rücken · 1 Nachricht", "Move closer · 1 message") else tr("${shortName(c)} erzählt, du hörst zu · 1 Nachricht", "${shortName(c)} tells, you listen · 1 message")) { vm.sendToCompanion(c.id, if (real) d.real() else d.ask()) } }
         return }
     Way(Icons.Default.Explore, title, line, tap)
 }

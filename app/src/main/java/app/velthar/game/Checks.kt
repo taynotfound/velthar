@@ -26,6 +26,8 @@ object Checks {
 
     private val TAG = Regex("^\\s*[\\[(]\\s*(?:Probe|Check)?\\s*:?\\s*([\\p{L}][\\p{L} \\-]{2,29}?)\\s*[,:|·–-]?\\s*(leicht|mittel|schwer|easy|medium|hard)\\s*[\\])]\\s*[:–-]?\\s*", RegexOption.IGNORE_CASE)
     /** A choice as the narrator wrote it: the check it takes, if any, and the words to show. */
+    /** Whether somebody wants to be kissed is their own answer and never a throw: such a choice loses its bracket. */
+    fun unrolled(option: String) = split(option).let { (c, text) -> if (c != null && Embers.near(text)) text else option }
     fun split(option: String): Pair<Check?, String> { val m = TAG.find(option) ?: return null to option; val text = option.substring(m.range.last + 1).trim(); if (text.isEmpty()) return null to option
         val skill = m.groupValues[1].trim(); val hard = m.groupValues[2].lowercase()
         return Check(Skills.def(skill)?.name ?: Skills.trees.values.flatten().firstOrNull { label(it.name).equals(skill, true) }?.name ?: skill.replaceFirstChar { it.uppercase() }, Hard.entries.first { it.de == hard || it.en == hard }) to text }

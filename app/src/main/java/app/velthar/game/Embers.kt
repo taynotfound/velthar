@@ -379,7 +379,12 @@ object Embers {
         "die Worte: {N} redet auf einmal, wo bisher geschwiegen wurde, oder verstummt mitten im Satz, und man merkt, warum",
         "die Tapferkeit: {N} lässt etwas sehen, das sonst versteckt bleibt (eine Narbe, eine Unsicherheit, einen alten Kummer), und wartet, was der Spieler damit macht",
         "der Ort im Raum: Es geht vom Bett auf den Boden, vom Licht ins Dunkle, zur Tür und zurück, und der Weg dorthin gehört dazu",
-        "die Absicht: Aus dem Spiel wird Ernst. {N} bemerkt es zuerst und tut noch einen Augenblick so, als wäre es ein Spiel")
+        "die Absicht: Aus dem Spiel wird Ernst. {N} bemerkt es zuerst und tut noch einen Augenblick so, als wäre es ein Spiel",
+        "die Aufmerksamkeit: {N} entdeckt am Spieler etwas Kleines, das bisher keiner bemerkt hat, und hat auf einmal keine Augen mehr für etwas anderes",
+        "die Geduld: {N} will eben noch warten und kann es plötzlich nicht mehr, oder umgekehrt, und gibt es zu",
+        "die Sinne: Etwas anderes als die Hände rückt nach vorn (Atem am Ohr, Wärme, Geruch, Geschmack, ein Geräusch), und davon wird erzählt",
+        "die Erinnerung: {N} macht etwas genauso wie bei einem früheren Mal und wartet, ob der Spieler es merkt; gab es keins, wird das hier eines, an das beide denken werden",
+        "der Mut: {N} bittet um etwas, das schon lange auf der Zunge lag, in eigenen Worten und ohne es herunterzuspielen; was der Spieler antwortet, gilt")
     fun twist(seed: Int, name: String) = TWISTS[Math.floorMod(seed, TWISTS.size)].replace("{N}", name)
     private fun arc(n: Int, pace: Int, seed: Int = 0, name: String = "die Figur") = when { n < 3 -> ""; n == 3 -> "Ihr seid schon eine Weile dabei: Lass jetzt genau eine Sache kippen, nämlich ${twist(seed, name)}. Zeig, was das auslöst; will der Spieler es anders, geht seins vor. "
         n < 6 -> "Etwas ist eben gekippt und wirkt nach: Kehr nicht zum alten Gang zurück, sondern bleib bei dem, was dadurch neu ist. "

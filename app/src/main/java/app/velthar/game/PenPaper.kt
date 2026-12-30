@@ -48,9 +48,16 @@ object PenPaper {
     /** What came of a page: the sheet afterwards, what the narrator hears, and what the player is shown. */
     class Page(val sheet: Sheet, val note: String, val news: List<String>)
 
+    /** Two people close to each other: no omen, no card, no toll on such a page, what is due waits outside. The first of them heals like a rest, and costs nothing. */
+    fun close(s: Sheet): Page { if (s.held) return Page(s.copy(news = emptyList()), state(s.copy(vow = "")), emptyList())
+        val m = Mark.entries.firstOrNull { it.name == s.marks.firstOrNull() }; if (m == null && s.strain == 0) return Page(s.copy(held = true, news = emptyList()), "", emptyList())
+        val n = s.copy(held = true, marks = s.marks.drop(1), strain = (s.strain - 2).coerceAtLeast(0))
+        val news = listOf((m?.let { "${it.emoji} " + tr("Nähe tut gut: ${it.label} überstanden", "Being close helps: ${it.label} is over") } ?: tr("😌 Nähe tut gut", "😌 Being close helps")) + if (s.strain > 0) tr(" · Anspannung −${s.strain - n.strain}", " · Strain −${s.strain - n.strain}") else "")
+        return Page(n.copy(news = news), " | WAS NACHLÄSST: In dieser Nähe fällt von der Spielerfigur ab: ${m?.told ?: "die Anspannung der letzten Zeit"}. Ein Satz dazu genügt, als etwas, das der Körper merkt." + state(n.copy(vow = "")), news) }
+
     /** Plays one move. The same move on the same page with the same throw always gives the same: [seed] is the story, [at] the page. */
     fun play(s: Sheet, action: String, roll: Roll?, seed: String, at: Int): Page {
-        val rnd = Random((seed + at + action).hashCode()); var n = s.copy(spark = false, push = false, news = emptyList()); val told = mutableListOf<String>(); val news = mutableListOf<String>()
+        val rnd = Random((seed + at + action).hashCode()); var n = s.copy(spark = false, push = false, held = false, news = emptyList()); val told = mutableListOf<String>(); val news = mutableListOf<String>()
         fun strain(by: Int) { n = n.copy(strain = (n.strain + by).coerceIn(0, STRAIN)) }
         fun mark(m: Mark) { if (m.name in n.marks) { strain(1); told += "Das alte Leiden meldet sich schlimmer: ${m.told}"; news += tr("${m.emoji} ${m.label} wird schlimmer: Anspannung +1", "${m.emoji} ${m.label} gets worse: strain +1") }
             else { n = n.copy(marks = n.marks + m.name); told += "Die Spielerfigur trägt davon: ${m.told}. Zeig, wie es dazu kommt"; news += "${m.emoji} " + tr("Neu: ${m.label}", "New: ${m.label}") } }

@@ -39,6 +39,11 @@ class ChecksTest {
         assertEquals(p(null), p(Sheet()))
         assertEquals("hurt makes it harder", p(null) - 10, p(Sheet(marks = listOf("HURT")))); assertEquals("but does not matter for talking", 60, Checks.chance(PenPaper.on(c.copy(skill = "Diplomatie"), Sheet(marks = listOf("HURT"))), emptyList()))
         assertEquals(p(null) + 20, p(Sheet(push = true))); assertEquals(84, p(Sheet(spark = true))); assertEquals("no spark left", 60, p(Sheet(spark = true, sparks = 0))) }
+    @Test fun closenessIsNeverThrownFor() { assertEquals("Ich küsse Dagny.", Checks.unrolled("[Diplomatie schwer] Ich küsse Dagny.")); assertEquals("[Diplomatie schwer] Ich überrede die Wache.", Checks.unrolled("[Diplomatie schwer] Ich überrede die Wache."))
+        val s = Sheet(strain = 3, doom = 7, card = "gast", marks = listOf("HURT", "SPENT"), spark = true, vow = "Heim"); val a = PenPaper.close(s)
+        assertEquals(listOf("SPENT"), a.sheet.marks); assertEquals(1, a.sheet.strain); assertEquals("no doom for it", 7, a.sheet.doom); assertEquals("the card waits", "gast", a.sheet.card); assertTrue(a.sheet.spark); assertTrue("SCHICKSALSKARTE" !in a.note && "SCHWUR" !in a.note && "WAS NACHLÄSST" in a.note)
+        val b = PenPaper.close(a.sheet); assertEquals("only once an evening", listOf("SPENT"), b.sheet.marks); assertTrue(b.news.isEmpty())
+        val c = PenPaper.play(b.sheet, "Ich gehe zum Tor.", null, "s", 8); assertFalse(c.sheet.held); assertTrue("SCHICKSALSKARTE" in c.note); assertEquals("", c.sheet.card) }
     @Test fun aPageMovesTheSheet() { fun play(s: Sheet, r: Roll?, a: String = "Ich stemme das Tor hoch.") = PenPaper.play(s, a, r, "s", 4)
         val fail = play(Sheet(), die(3)); assertEquals(listOf("HURT"), fail.sheet.marks); assertEquals(1, fail.sheet.doom); assertTrue("REGELBOGEN" in fail.note); assertEquals("the same page plays the same", fail.sheet, play(Sheet(), die(3)).sheet)
         val worse = play(fail.sheet, die(3)); assertEquals("the same wound is not there twice", listOf("HURT"), worse.sheet.marks); assertEquals(1, worse.sheet.strain)

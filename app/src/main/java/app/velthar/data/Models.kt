@@ -396,7 +396,9 @@ data class Story(
 /** The character sheet of an adventure. [spark] and [push] are readied for the next throw; [way] leads to the [vow]; [card] waits for the next page, [news] is what the last one changed. */
 @Serializable
 data class Sheet(val sparks: Int = 3, val strain: Int = 0, val marks: List<String> = emptyList(), val doom: Int = 0, val struck: Int = 0, val vow: String = "", val way: Int = 0, val kept: Int = 0,
-    val card: String = "", val drawn: Int = -99, val seen: List<String> = emptyList(), val spark: Boolean = false, val push: Boolean = false, val news: List<String> = emptyList())
+    val card: String = "", val drawn: Int = -99, val seen: List<String> = emptyList(), val spark: Boolean = false, val push: Boolean = false, val news: List<String> = emptyList(),
+    /** The page belonged to two people alone; closeness has already done them good. */
+    val held: Boolean = false)
 
 /** A self-made adventure on the server: [listed] = others may play it, [release] = the Velthar team may make something out of it. */
 @Serializable

@@ -265,6 +265,8 @@ data class ChatMessage(
     val known: Acquaintance? = null,           // story: somebody from an earlier adventure turns up on this page (game/Returns.kt)
     val echo: Echo? = null,                    // story: an older move of yours that came back on this page (game/Echoes.kt)
     val opens: ActOpening? = null,                // story: a new act begins with this page
+    val takes: List<ChatMessage> = emptyList(),   // companion chat, last answer only: all its versions (game/Takes.kt)
+    val take: Int = 0,                            // … and which of them stands here
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
     fun told(): ChatMessage = if (role == "assistant" && '⟨' in text) copy(text = app.velthar.game.Tongues.home(text)).told() else if (paper != null) copy(paper = null, text = app.velthar.game.Finds.whole(text, paper)).told() else if (quote != null && role == "assistant") copy(quote = null).told() /* what they invited to (game/Dates.kt) */ else if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +

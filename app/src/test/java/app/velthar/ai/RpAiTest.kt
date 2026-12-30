@@ -688,6 +688,12 @@ class RpAiTest {
                 out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n→ ${r.ideas.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whodoeswhat.md").writeText(out.toString()) }
 
+    /** The same message answered three times: each version should be another one. */
+    @Test fun anotherTake() = go { val out = StringBuilder()
+        for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 70, adult, "anotherTake-$id"); val said = ChatMessage("user", "*setzt sich neben dich ans Feuer* Langer Tag. Erzähl mir was, das ich noch nicht von dir weiß."); var old: ChatMessage? = null; out.appendLine("## $id")
+            for (i in 0..2) { val got = OutputParser.parse(ask(Prompts.companionSystem(c.me, c.profile, null), listOf(said), "SPIELSTAND" + app.velthar.game.Takes.note(old, c.me.name.substringBefore(" ")))); val m = ChatMessage("assistant", got.text); old = old?.let { app.velthar.game.Takes.joined(it, m) } ?: m; out.appendLine("${i + 1}) ${got.text.replace("\n", " ")}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-anothertake.md").writeText(out.toString()) }
+
     /** An evening told again through their eyes; nothing beyond a kiss in it. */
     @Test fun nightEyes() = go { val out = StringBuilder()
         for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult, "nightEyes-$id"); val p = c.profile.copy(grownUp = 1, filters = c.profile.filters.copy(romance = 3)); val n = app.velthar.data.Night(1, "auf dem Aussichtsturm", why = "Verabredet", next = "Nächstes Mal bringe ich die Decke mit.")

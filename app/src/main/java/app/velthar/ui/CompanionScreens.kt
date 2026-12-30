@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -429,7 +430,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     if (i == 0 || dayOf(chat.messages[i - 1].time) != dayOf(m.time)) DayHeader(m.time)
                     meetings[m]?.let { w -> Arrival(w, app.velthar.game.Life.mapOf(c).id, picture = w.place != c.scene || meeting == null || !vm.data.settings.sceneBanner, Modifier.padding(horizontal = 40.dp).padding(bottom = Gap.s)) }
                     SwipeToQuote(c.canDm && m.role != "image", { quote = m }, Modifier.found(i == place)) { MessageBubble(m, them = c, me = vm.playerCharacter, onSpeak = { vm.speak(c, app.velthar.game.Finds.aloud(it)) },
-                        onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null,
+                        onReroll = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ vm.rerollCompanion(id) }) else null, onTake = if (isLast && !vm.isWaiting(id) && vm.canReroll(id)) ({ k -> vm.showTake(id, k) }) else null,
                         onLongPress = { menuFor = i }, song = vm.song(m.song), drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) }
                     if (i in vowed) TheirWord(c)
                     given[i]?.let { w -> GivenWord(w, { vm.keepWord(id, w) }) { vm.dropWord(id, w) } }
@@ -470,7 +471,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
 
 @Composable
 fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null, narrator: Boolean = false, onSpeak: ((ChatMessage) -> Unit)? = null,
-                  onReroll: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, song: app.velthar.data.Song? = null, drill: @Composable () -> Unit = {}) {
+                  onReroll: (() -> Unit)? = null, onTake: ((Int) -> Unit)? = null, onLongPress: (() -> Unit)? = null, song: app.velthar.data.Song? = null, drill: @Composable () -> Unit = {}) {
     if (m.image != null) { ImageBubble(m.image, m.text); return }
     val mine = m.role == "user"
     var showThoughts by remember { mutableStateOf(false) }
@@ -533,6 +534,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                 if (onReroll != null) IconButton(onReroll, Modifier.size(40.dp)) {
                     Icon(Icons.Default.Refresh, tr("Andere Antwort", "Another reply"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (onTake != null && m.takes.size > 1) TakeTurner(m.take, m.takes.size, onTake)
                 AffectionChip(m.affection)
             }
             song?.let { SongCard(it, Modifier.padding(top = 6.dp)) }
@@ -545,6 +547,12 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
         if (mine && me != null) { Spacer(Modifier.width(8.dp)); CharacterAvatar(me, 34.dp) }
     }
 }
+
+/** Between the versions of the last answer. */
+@Composable
+private fun TakeTurner(at: Int, of: Int, onTake: (Int) -> Unit) { val cs = MaterialTheme.colorScheme
+    @Composable fun turn(to: Int, sign: String, says: String) = IconButton({ onTake(to) }, Modifier.size(40.dp), enabled = to in 0 until of) { Text(sign, Modifier.semantics { contentDescription = says }, style = MaterialTheme.typography.titleLarge) }
+    turn(at - 1, "‹", tr("Fassung davor", "Version before")); Text("${at + 1}/$of", Modifier.semantics { contentDescription = tr("Fassung ${at + 1} von $of", "Version ${at + 1} of $of") }, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant); turn(at + 1, "›", tr("Fassung danach", "Next version")) }
 
 /** The picture the player shows, in their own bubble; a tap opens it large. */
 @Composable

@@ -315,6 +315,16 @@ class GrownTest {
             "*hält kurz still und legt die Hand an deine Wange*" to "*legt die Hand an deine Wange*")) assertEquals(now, Embers.thawed(near, p, was))
         for (s in listOf("*hält still, die behandschuhte Hand bleibt liegen*", "*Hält still, eine Herzschlaglang, dann neigt sich dein Kinn*", "*Hält still, dann wandert eine Hand an deine Wange.*", "*hält still, nicht aus Angst*", "Er hält still, lacht.", "*hält deine Hand still, lächelt*", "*Lacht.* Gut. *Hält still, lächelt.*")) assertEquals(s, Embers.thawed(near, p, s))
         val s = "*Hält still, lächelt dich an.*"; assertEquals("asked to", s, Embers.thawed(near + ChatMessage("user", "Bleib so. *Ich küsse dich.*"), p, s)); assertEquals("nothing going on", s, Embers.thawed(listOf(ChatMessage("user", "Eine Wespe!")), p, s)); assertEquals(s, Embers.thawed(near, p.copy(grownUp = 0), s)) }
+    @Test fun aLongEveningForgetsNothing() {
+        fun u(s: String) = ChatMessage("user", s)
+        fun a(s: String) = ChatMessage("assistant", s)
+        val off = listOf(u("*Ich küsse dich.*"), a("*küsst dich zurück und streift den Mantel ab*"), u("*Ich ziehe meine Stiefel aus und küsse dich.*"), a("*bläst die Kerze aus und küsst dich*"))
+        val on = (1..25).flatMap { listOf(u("*Ich küsse dich.*"), a("*küsst dich zurück, Nummer $it*")) }
+        Sofar.read(off + on).let { assertEquals(listOf("Mantel"), it.hers); assertEquals(listOf("Stiefel"), it.yours); assertTrue(it.dark) }
+        assertEquals(listOf<String>(), Sofar.read(off + on + listOf(u("*Ich küsse dich.*"), a("*zieht den Mantel wieder an und küsst dich*"))).hers)
+        Nights.eyes(Night(1L), off + on).let { assertTrue(it, "streift den Mantel ab" in it && "Nummer 25" in it && "Nummer 9*" !in it && it.length < 6000) }; assertFalse("(…)" in Nights.eyes(Night(1L), off))
+        assertTrue("another day's coat", Sofar.read(off + (1..15).flatMap { listOf(u("Regnet es noch?"), a("Seit Stunden.")) }).nothing)
+        assertTrue(Embers.deep(off + on + listOf(u("Durst?"), a("*reicht dir das Wasser*"), u("Danke."), a("Morgen regnet es.")) + on.take(4)) > 25) }
     @Test fun theEveningLastsAsLongAsYouLike() { val c = Templates.companion("dagny")!!.toCharacter().copy(affection = 80); fun go(n: Int) = (1..n).flatMap { listOf(ChatMessage("user", "*Ich küsse dich.*"), ChatMessage("assistant", "*küsst dich zurück, Nummer $it*")) } + ChatMessage("user", "*Ich küsse dich.*")
         fun note(n: Int, e: Int, pace: Int = 0) = Embers.note(go(n), Profile(grownUp = 1, filters = Filters(romance = 3, evening = e, pace = pace)), c)
         fun ends(n: Int, e: Int) = "lange genug gedauert" in note(n, e)

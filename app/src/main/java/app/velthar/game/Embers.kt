@@ -82,7 +82,7 @@ object Embers {
     /** What there is to find out about them at all. */
     fun secrets(c: Character): Set<String> = hers(c).keys.filter { it in SIGNS }.toSet()
     /** After a love scene: what was part of it and hasn't been given a yes or a no, so that it can be remembered. Nothing during it. */
-    fun wasPart(turns: List<ChatMessage>, p: Profile): List<String> { if (!Grown.sensual(p) || at(turns, p.filters.safeword) != At.AFTER) return emptyList(); val told = turns.takeLast(24).filter { it.role == "assistant" }.joinToString("\n") { it.text }
+    fun wasPart(turns: List<ChatMessage>, p: Profile): List<String> { if (!Grown.sensual(p) || at(turns, p.filters.safeword) != At.AFTER) return emptyList(); val told = Sofar.whole(turns).filter { it.role == "assistant" }.joinToString("\n") { it.text }
         return SIGNS.filter { (k, r) -> k !in p.filters.likes && r.containsMatchIn(told) }.keys.take(4) }
     /** Tapped: nothing said → gladly → never → nothing said. */
     fun tapped(m: Map<String, Boolean>, key: String) = when (m[key]) { null -> m + (key to true); true -> m + (key to false); false -> m - key }
@@ -461,7 +461,7 @@ object Embers {
     private fun body(f: Filters) = aboutMe(f.about)?.trim()?.takeIf { it.isNotEmpty() }?.let { "Über den Spieler, in seinen eigenen Worten: »$it«. Das stimmt immer, auch gegen Gewohntes; nimm genau diese Wörter für seinen Körper, nenn es nur, wenn es gerade zählt, und sag nie, dass es irgendwo steht. " }.orEmpty()
     /** How many answers in a row have been close: a scene that goes on has to go somewhere. */
     fun deep(turns: List<ChatMessage>): Int { val l = turns.filter { it.role == "assistant" }.takeLast(60).asReversed().map { near(it.text) }; if (l.firstOrNull() != true) return 0
-        val end = l.indices.firstOrNull { !l[it] && l.getOrNull(it + 1) != true } ?: l.size; return end }   // one answer that is only a laugh doesn't start the evening anew
+        val end = l.indices.firstOrNull { !l[it] && l.getOrNull(it + 1) != true && l.getOrNull(it + 2) != true } ?: l.size; return end }   // an answer or two that are only a laugh or a sip of water don't start the evening anew
     /** The choices as shown, in the order of [Filters.evening]. */
     val EVENING_NAMES get() = listOf(tr("Wie es kommt", "As it comes"), tr("Kurz", "Short"), tr("Lang", "Long"), tr("Bis ich es sage", "Until I say so"))
     private fun last(f: Filters) = when (f.evening) { 1 -> 5; 2 -> 20; 3 -> Int.MAX_VALUE; else -> if (f.pace == 1) 12 else 9 }

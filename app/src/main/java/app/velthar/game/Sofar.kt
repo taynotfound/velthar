@@ -37,10 +37,13 @@ object Sofar {
     fun since(turns: List<ChatMessage>): List<ChatMessage> { val t = turns.filter { it.role != "image" }; var from = t.size; var miss = 0; for (i in t.indices.reversed()) { if (Embers.near(t[i].text)) { from = i; miss = 0 } else if (++miss > 3) break }
         return if (from == t.size) emptyList() else t.drop((from - 2).coerceAtLeast(0)) }
 
+    /** The last while, and all of a scene that has gone on for longer: a coat that came off an hour ago is still on the floor. */
+    fun whole(turns: List<ChatMessage>): List<ChatMessage> { val t = turns.filter { it.role != "image" }; return if (t.size <= 24) t else t.takeLast(since(t).size.coerceIn(24, 160)) }
+
     /** [turns]: this evening only. [who]: in an adventure the one it is about; there a narrator speaks, and others are around whose coats are none of our business. */
     fun read(turns: List<ChatMessage>, who: String = ""): State { val name = if (who.isEmpty()) null else Regex("(?<!\\p{L})${Regex.escape(who)}s?(?!\\p{L})", IC); var before = ""
         val hers = LinkedHashMap<String, String>(); val yours = LinkedHashMap<String, String>(); var dark = false
-        for (m in turns.filter { it.role != "image" }.takeLast(24)) { var acting = false; val starred = '*' in m.text; for (s in SPOKEN.replace(m.text, " ").split(Regex("(?<=[.!?…*;\\n])"))) { val act = acting; if (s.endsWith("*")) acting = !acting; val last = before; before = s
+        for (m in whole(turns)) { var acting = false; val starred = '*' in m.text; for (s in SPOKEN.replace(m.text, " ").split(Regex("(?<=[.!?…*;\\n])"))) { val act = acting; if (s.endsWith("*")) acting = !acting; val last = before; before = s
             if (s.trimEnd().endsWith("?") || ONLY.containsMatchIn(s) || !act && ASKED.containsMatchIn(s) && (starred || m.role == "user")) continue
             if (LIGHT.containsMatchIn(s)) dark = false else if (DARK.containsMatchIn(s) && !Regex("(?:mach|turn)\\p{L}*", IC).containsMatchIn(s)) dark = true else if (Regex("mach\\p{L}*[^.]{0,30}(?:licht|kerzen?|lampe)[^.]{0,6} aus|turn\\w* (?:out the (?:light|lamp)|the (?:light|lamp) out)", IC).containsMatchIn(s)) dark = true
             // One thing at a time: "streift den Mantel ab und lehnt die Stirn an deine" is two, "Stiefel und Strümpfe aus" is one.

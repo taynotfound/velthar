@@ -72,8 +72,9 @@ object Nights {
     fun mayTell(n: Night, page: List<ChatMessage>, c: Character, p: Profile) = n.eyes.isEmpty() && !n.stopped && !n.quit && !c.dead && c.kindOf == Kind.HUMAN && Grown.sensual(p) && page.any { it.role == "assistant" }
     /** What they go by: that evening, word for word, and what each of them wished for afterwards. */
     fun eyes(n: Night, page: List<ChatMessage>): String { val tale = n.why.startsWith("»"); val from = maxOf(0, page.size - 16)
+        fun told(m: ChatMessage) = (if (m.role == "user") "Spieler: " else if (tale) "Erzähler: " else "Du: ") + m.text.replace(Regex("\\s+"), " ").trim().take(500)
         return listOf("ORT" to n.place, "ANLASS" to n.why, "DANACH SAGTE DER SPIELER" to n.next).filter { it.second.isNotBlank() }.joinToString("") { "${it.first}: ${it.second}\n" } +
-            "DIESER ABEND:\n" + page.drop(from).joinToString("\n") { (if (it.role == "user") "Spieler: " else if (tale) "Erzähler: " else "Du: ") + it.text.replace(Regex("\\s+"), " ").trim().take(500) } +
+            "DIESER ABEND:\n" + (if (from > 4) page.take(4).joinToString("\n", postfix = "\n(…)\n", transform = ::told) else if (from > 0) page.take(from).joinToString("\n", postfix = "\n", transform = ::told) else "") + page.drop(from).joinToString("\n", transform = ::told) +
             (page.drop(from).filter { it.role == "user" }.flatMap { DOES.findAll(it.text).map { m -> m.groupValues[1].trim().trimEnd('.') } }.takeLast(4).ifEmpty { null }?.let { l -> "\nDAS TAT DER SPIELER (du hast es nur erlebt, nie selbst getan): " + l.joinToString(" / ") { "»${it.take(160)}«" } + ". „Ich“ und „mein“ ist darin der Spieler, „dir“ und „dich“ bist du." } ?: "") + "\nIn deinem Text ist es umgekehrt: Du schreibst „ich“ von dir und sprichst den Spieler immer mit „du“ an, nie mit Namen, nie als „er“ oder „sie“." }
     private val DOES = Regex("\\*([^*\n]+)\\*")
 

@@ -61,8 +61,11 @@ object Hold {
     fun won(c: Character) = c.holds.count { '+' in it }; fun lost(c: Character) = c.holds.count { '-' in it }
     fun weakKnown(c: Character) = c.holds.any { it.endsWith("w") }
     /** Early in an evening, on some days: they dare the player. Not in the middle of a question, and once at most. */
-    fun dares(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = ""): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false; if (!may(p, c) || '?' in l.text || app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) > 0 || Math.floorMod((c.id + today).hashCode(), 3) != 0) return false
-        val s = Embers.sitting(turns); return Embers.at(s, p.filters.safeword).let { it == Embers.At.NEARING || it == Embers.At.THERE } && s.count { it.role == "assistant" && Embers.near(it.text) } == 1 && begun(s, n) == null && s.none { it.role == "assistant" && dared(it.text) } }
+    fun dares(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = ""): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false; if (!may(p, c) || '?' in l.text || app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) > 0 || day(c, today) % 3 != 0) return false; return early(turns, p, c, n) }
+    internal fun day(c: Character, today: Long) = Math.floorMod((c.id + today).hashCode(), 6)
+    /** The first kiss has been returned, and nobody has begun a game yet. */
+    internal fun early(turns: List<ChatMessage>, p: Profile, c: Character, n: String = ""): Boolean {
+        val s = Embers.sitting(turns); return Embers.at(s, p.filters.safeword).let { it == Embers.At.NEARING || it == Embers.At.THERE } && s.count { it.role == "assistant" && Embers.near(it.text) } == 1 && begun(s, n) == null && s.none { it.role == "assistant" && (dared(it.text) || Candor.offered(it.text)) } }
     fun dared(t: String) = t.contains(DARE_DE, true) || t.contains(DARE_EN, true)
     fun dareNote(c: Character, book: Boolean = false) = c.name.callName().let { n -> " | $n FORDERT DEN SPIELER HERAUS: Die Antwort BEGINNT damit, dass $n den Kuss abbricht und mit dem Mund ganz nah am Mund des Spielers bleibt. Dann kommt, leise und mit einem herausfordernden Lächeln: „${tr(DARE_DE, DARE_EN)}.“ Mit diesen Worten von $n endet die Antwort. " + (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; der Satz steht in Anführungszeichen. Eine der drei Möglichkeiten für den Spieler nimmt die Herausforderung an. " else "") }
     /** The one sentence the game hangs on is never missing. */

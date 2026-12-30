@@ -36,6 +36,8 @@ object Candor {
         Ask("Worum hast du mich noch nie zu bitten gewagt?", "What have you never dared to ask me for?"))
     private const val START_DE = "Wahrheit oder Kuss. Du fragst zuerst."; private const val START_EN = "Truth or kiss. You ask first."
     private const val NEXT_DE = "Du bist wieder dran. Frag mich."; private const val NEXT_EN = "Your turn again. Ask me."
+    private const val YES_DE = "Einverstanden. Du fragst zuerst."; private const val YES_EN = "Agreed. You ask first."
+    private const val OFFER_DE = "Wahrheit oder Kuss"; private const val OFFER_EN = "Truth or kiss"
     private const val OPEN_DE = "Ehrlich:"; private const val OPEN_EN = "Honestly:"
     private const val KISS_DE = "Dann eben ein Kuss."; private const val KISS_EN = "A kiss it is, then."
     fun start() = tr("*Ich setze mich so dicht vor dich, dass sich unsere Knie berühren.* $START_DE", "*I sit down so close in front of you that our knees touch.* $START_EN")
@@ -44,7 +46,8 @@ object Candor {
     fun ask(a: Ask) = tr("*Ich tippe dir mit dem Finger ans Knie.* ${a.de}", "*I tap your knee with one finger.* ${a.en}")
     /** The beginning of an answer; the rest is the player's own. [n]: in an adventure, whom it is told about. */
     fun honest(n: String = "") = if (n.isEmpty()) tr("*Ich sehe dich an.* $OPEN_DE ", "*I look at you.* $OPEN_EN ") else tr("Ich sehe $n an. „$OPEN_DE ", "I look at $n. “$OPEN_EN ")
-    private fun begins(t: String) = START_DE in t || START_EN in t || NEXT_DE in t || NEXT_EN in t
+    private fun first(t: String) = listOf(START_DE, START_EN, YES_DE, YES_EN).any { it in t }
+    private fun begins(t: String) = first(t) || NEXT_DE in t || NEXT_EN in t
     /** Any line of this game that can be told by itself. */
     fun part(t: String) = begins(t) || KISS_DE in t || KISS_EN in t || OPEN_DE in t && "?" !in t || OPEN_EN in t && "?" !in t || OURS.any { it.isIn(t) }
     private val KISSES = Regex("küss|kuss|\\bkiss", RegexOption.IGNORE_CASE)
@@ -63,7 +66,7 @@ object Candor {
         for (m in turns) { val t = m.text; val o = s; if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t)) { s = null; continue }
             val mine = OURS.firstOrNull { it.isIn(t) }
             fun to(at: At, q: Ask, said: String = "", first: Boolean = false) { idle = 0; s = State(at, q, said, true, used.toList(), since, first) }
-            when { begins(t) -> { val i = pick(THEIRS.size, c.id, since); val l = THEIRS.drop(i) + THEIRS.take(i); val left = (l - asked.toSet()).ifEmpty { asked.clear(); l }; val q = left.firstOrNull { "<" + THEIRS.indexOf(it) !in old } ?: left.first(); asked += q; to(At.ASKED, q, first = START_DE in t || START_EN in t) }
+            when { begins(t) -> { val i = pick(THEIRS.size, c.id, since); val l = THEIRS.drop(i) + THEIRS.take(i); val left = (l - asked.toSet()).ifEmpty { asked.clear(); l }; val q = left.firstOrNull { "<" + THEIRS.indexOf(it) !in old } ?: left.first(); asked += q; to(At.ASKED, q, first = first(t)) }
                 o == null -> {}
                 mine != null -> { used += mine; shy = !shy && pick(100, c.id, since, mine.de) < 20 + Shame.of(c) / 3; to(if (shy) At.DODGED else At.TOLD, mine) }
                 o.at == At.ASKED && (KISS_DE in t || KISS_EN in t || words(t).isEmpty() && KISSES.containsMatchIn(t)) -> to(At.PAID, o.q)
@@ -86,12 +89,26 @@ object Candor {
         fun way(l: List<String>) = l[pick(l.size, c.id, s.q.de, s.since)].replace("{N}", n)
         val back = if (s.first) told(c, s.since).lastOrNull()?.let { (q, a) -> "Das Spiel kennt ihr schon: An einem früheren Abend hat $n den Spieler gefragt »${q.text}«, und der SPIELER hat geantwortet: »$a«. $n erinnert ihn zuerst in einem Satz daran. " }.orEmpty() else ""
         return " | WAHRHEIT ODER KUSS (wer nicht antworten will, küsst): " + when (s.at) {
-            At.ASKED -> "$n STELLT jetzt eine Frage, und der SPIELER muss sie beantworten oder $n küssen; wählen muss diesmal nur der Spieler. ${back}${way(LEAN)}. Der LETZTE Satz der Antwort ist die Frage, wörtlich: »${s.q.text}« Dann wartet $n. "
+            At.ASKED -> "$n STELLT jetzt eine Frage, und der SPIELER muss sie gleich beantworten oder $n küssen. ${back}${way(LEAN)}. Der LETZTE Satz der Antwort ist die Frage, wörtlich: »${s.q.text}« Dann wartet $n. "
             At.HEARD -> "$n hatte gefragt: »${s.q.text}« Der SPIELER hat ehrlich geantwortet: »${s.said}«. Die Antwort BEGINNT damit, was genau diese Worte mit $n machen: im Gesicht, in den Händen, im Atem. Dann sagt $n etwas dazu, das nur auf diese Antwort passt, und gibt dafür selbst ein kleines Stück Wahrheit zurück. Am Schluss sagt $n, dass jetzt der Spieler fragen darf. "
             At.PAID -> "$n hatte gefragt: »${s.q.text}« Statt zu antworten, küsst der SPIELER $n. Die Antwort BEGINNT mit diesem Kuss: $n nimmt ihn als Bezahlung an und lässt sich nicht billig abspeisen. Dann zieht $n vergnügt einen eigenen Schluss daraus, dass der Spieler ausgerechnet dieser Frage ausweicht. Am Schluss sagt $n, dass jetzt der Spieler fragen darf. "
             At.TOLD -> "Der Spieler fragt $n: »${s.q.text}« $n wählt die WAHRHEIT. Die Antwort BEGINNT mit einem kurzen Zögern, das man sieht. Dann antwortet $n in zwei bis vier gesprochenen Sätzen genau auf diese Frage: ein bestimmter Augenblick oder ein bestimmter Wunsch, mit einer Einzelheit, die ein bisschen peinlich ist. $n nimmt nichts davon zurück und wartet, was der Spieler damit macht. "
             At.DODGED -> "Der Spieler fragt $n: »${s.q.text}« $n wählt den KUSS. Die Antwort BEGINNT so: ${way(PAYS)}. Danach sagt $n, noch außer Atem, einen einzigen Satz: dass diese Frage gefährlich gut war. " } +
             (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; was $n sagt, steht in Anführungszeichen. Niemand platzt herein. " else "") }
+
+    // ---- Without being asked: on some evenings they propose it, on others they come back to what the player once told them. ----
+    private fun free(turns: List<ChatMessage>, p: Profile, c: Character, n: String): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false
+        return may(p, c) && '?' !in l.text && app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) == 0 && state(turns, c, p.filters.safeword) == null && Trace.state(turns, c, p.filters.safeword) == null && turns.lastOrNull { it.role == "assistant" }?.let { Embers.near(it.text) } == true && Hold.early(turns, p, c, n) }
+    private fun before(c: Character, turns: List<ChatMessage>) = told(c, Embers.sitting(turns).firstOrNull()?.time ?: 0)
+    fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today).let { it == 2 || it == 1 && before(c, turns).isEmpty() } && free(turns, p, c, n)
+    fun offered(t: String) = t.contains(OFFER_DE, true) || t.contains(OFFER_EN, true)
+    fun offerNote(c: Character, book: Boolean = false) = c.name.callName().let { n -> " | $n SCHLÄGT EIN SPIEL VOR: Die Antwort BEGINNT damit, dass $n den Kuss unterbricht und dem Spieler einen Finger auf die Lippen legt. $n will heute etwas wissen. Dann kommt, leise und neugierig: „${tr(OFFER_DE, OFFER_EN)}?“ Mit diesen Worten von $n endet die Antwort. " + (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; der Satz steht in Anführungszeichen. Eine der drei Möglichkeiten für den Spieler nimmt den Vorschlag an. " else "") }
+    fun offer(text: String, n: String = "") = if (text.isBlank() || offered(text)) text else text.trimEnd() + "\n\n" + (if (n.isEmpty()) tr("$OFFER_DE?", "$OFFER_EN?") else tr("„$OFFER_DE?“, fragt $n.", "“$OFFER_EN?” asks $n."))
+    fun replies() = listOf(tr("Einverstanden", "Agreed") to tr("*Ich nicke und lasse dich nicht aus den Augen.* $YES_DE", "*I nod and don't take my eyes off you.* $YES_EN"), tr("Heute nur küssen", "Only kisses tonight") to tr("*Ich küsse deinen Finger und dann dich.* Heute will ich nicht reden.", "*I kiss your finger, and then you.* I don't want to talk tonight."))
+    /** What the player once told them, out of the blue: they have not forgotten, and do something with it. */
+    fun recall(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = ""): String { if (Hold.day(c, today) != 1) return ""; val l = before(c, turns); if (l.isEmpty() || !free(turns, p, c, n)) return ""; val (q, a) = l[pick(l.size, c.id, today)]; val m = c.name.callName()
+        return " | $m HAT NICHT VERGESSEN: An einem früheren Abend hat $m den Spieler gefragt »${q.text}«, und der SPIELER hat ehrlich geantwortet: »$a«. Jetzt, mitten im Kuss, kommt $m von selbst darauf zurück: Die Antwort BEGINNT mit einer Geste, die genau dazu passt, und dann sagt $m in einem Satz, dass diese Worte seitdem nicht aus dem Kopf gehen. " + (if (n.isNotEmpty()) "Erzählt wird das wie jede andere Seite des Abenteuers; was $m sagt, steht in Anführungszeichen. " else "") }
+
     private fun core(t: String) = Regex("\\p{L}{4,}").findAll(t.lowercase()).map { it.value }.toList()
     /** They were to ask and did not: then the question is added. */
     fun shown(text: String, turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { if (text.isBlank() || !may(p, c) || turns.lastOrNull()?.role != "user") return text; val s = state(turns, c, p.filters.safeword)?.takeIf { it.fresh && it.at == At.ASKED } ?: return text

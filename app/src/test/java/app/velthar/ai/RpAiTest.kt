@@ -318,6 +318,14 @@ class RpAiTest {
                 val note = oc.note(h, q, m, 0, home); val r = OutputParser.parse(ask(Prompts.companionSystem(m, q, null), h, ContextWindow.dynamic("", Prompts.callNote(m.name.substringBefore(' '), at) + note + Prompts.chatReminder(m.name, "Aren", q.prefs)))); val then = h.filter { it.role == "assistant" }.map { it.text }
                 val x = Refrain.spared(app.velthar.game.Embers.thawed(h, q, AsIf.spared(OnePerson.told(r.text, Prompts.genderOf(m)), then)), then, say, listOf(m.name, "Aren")); h += ChatMessage("assistant", x); out.appendLine("🧑 $say  [${oc.at(h.dropLast(1), 0)} ${note.length}]\n📞 $x\n") } } finally { Lang.en = false }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-closecall.md").writeText(out.toString()) }
+    /** The lines one can tap on a call, one after the other; a kiss at most. */
+    @Test fun callLines() = go { val out = StringBuilder(); val oc = app.velthar.game.OverCall; fun l(id: String) = oc.LINES.first { it.id == id }.says
+        for ((id, en) in listOf("brann" to false, "dagny" to false, "mirelle" to true)) try { Lang.en = en; out.appendLine("## $id\n")
+            val m = Templates.companion(id)!!.toCharacter().copy(affection = 80); val q = Profile(name = "Aren", characters = listOf(m), grownUp = 1, onboarded = true, filters = adult.copy(romance = 3)); val h = mutableListOf<ChatMessage>()
+            for (say in listOf(if (en) "I wish you were here. I'd kiss you." else "Ich wäre jetzt gern bei dir. Ich würde dich küssen.", l("whisper"), l("more"), l("ask"), l("truth"), l("slow"))) { h += ChatMessage("user", say)
+                val note = oc.note(h, q, m, 0, true); val r = OutputParser.parse(ask(Prompts.companionSystem(m, q, null), h, ContextWindow.dynamic("", Prompts.callNote(m.name.substringBefore(' '), tr("zu Hause", "at home")) + note + Prompts.chatReminder(m.name, "Aren", q.prefs)))); val then = h.filter { it.role == "assistant" }.map { it.text }
+                val x = Refrain.spared(app.velthar.game.Embers.thawed(h, q, AsIf.spared(OnePerson.told(r.text, Prompts.genderOf(m)), then)), then, say, listOf(m.name, "Aren")); h += ChatMessage("assistant", x); out.appendLine("🧑 $say\n📞 $x\n") } } finally { Lang.en = false }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-calllines.md").writeText(out.toString()) }
     /** The three new worlds, played by the rulebook: a failure, a card, a rest. */
     @Test fun byTheBook() = go { val out = StringBuilder(); val pp = app.velthar.game.PenPaper; val ck = app.velthar.game.Checks
         for (id in listOf("sturmjaeger", "steigzoll", "warmeglocke")) { val t = Templates.STORIES.first { it.id == id }; val who = t.companions.map { Templates.companion(it)!!.toCharacter().copy(affection = 40) }; val p = Profile(name = "Aren", characters = who, onboarded = true)

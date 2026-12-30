@@ -128,7 +128,11 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
                     Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = OnImageDim)
             }
             // What was only said can be done: hang up and go there. The first line is written, nothing is sent.
-            if (on && come != null && !busy && bye == null && remember(msgs, vm.profile) { app.velthar.game.OverCall.warm(msgs, app.velthar.game.Grown.cast(vm.profile, listOf(c), msgs), c, began) })
+            val warm = on && !busy && bye == null && words == null && remember(msgs, vm.profile) { app.velthar.game.OverCall.warm(msgs, app.velthar.game.Grown.cast(vm.profile, listOf(c), msgs), c, began) }
+            if (warm) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { items(app.velthar.game.OverCall.lines(msgs, began).size) { i -> val l = app.velthar.game.OverCall.lines(msgs, began).getOrNull(i) ?: return@items
+                Surface({ h.end(); Speech.stop(); if (say(l.says)) h.wrote(answer?.time ?: 0L) }, shape = CircleShape, color = Color.Black.copy(alpha = 0.55f), contentColor = OnImage, border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))) {
+                    Box(Modifier.heightIn(min = 48.dp).padding(horizontal = Gap.l), Alignment.Center) { Text(l.title, style = MaterialTheme.typography.labelLarge) } } } }
+            if (warm && come != null)
                 FilledTonalButton({ hangUp(); come(app.velthar.game.OverCall.coming()) }, modifier = Modifier.padding(top = Gap.m).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) { Text(tr("🌙 Auflegen und hingehen", "🌙 Hang up and go there")) }
             Row(Modifier.padding(top = Gap.l), horizontalArrangement = Arrangement.spacedBy(Gap.xl), verticalAlignment = Alignment.CenterVertically) {
                 if (on) { CallButton(Icons.Default.Keyboard, tr("Schreiben", "Type"), Color.White.copy(alpha = 0.18f), OnImage, !busy) { h.end(); Speech.stop(); words = "" }

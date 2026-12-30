@@ -77,9 +77,9 @@ internal fun SceneWishes(vm: AppViewModel, who: Character? = null) = Column(Modi
 private fun WhatILike(vm: AppViewModel, open: Boolean, who: Character? = null) {
     val c = who?.let { vm.character(it.id) }; val all = vm.profile.filters; val f = c?.love?.let { app.velthar.game.Grown.with(all, it) } ?: all
     // Pace, length, mood and words: for everybody, or for this one alone.
-    fun way(n: Filters) { if (c?.love == null) vm.updateProfile { it.copy(filters = n) } else vm.loveWay(c.id, LoveWay(n.pace, n.length, n.mood, n.words)) }
-    if (c != null) { ChoiceGroup(listOf(false to tr("Bei allen", "With everybody"), true to tr("Nur mit ${shortName(c)}", "Only with ${shortName(c)}")), c.love != null, { own -> vm.loveWay(c.id, if (own) c.love ?: LoveWay(all.pace, all.length, all.mood, all.words) else null) })
-        Text(if (c.love != null) tr("Tempo, Länge, Stimmung und Wortwahl gelten jetzt nur für euch beide.", "Pace, length, mood and words now count for the two of you only.") else tr("Gilt für alle, für die du nichts Eigenes eingestellt hast.", "Counts for everybody you have not set something of their own for."), Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    fun way(n: Filters) { if (c?.love == null) vm.updateProfile { it.copy(filters = n) } else vm.loveWay(c.id, LoveWay(n.pace, n.length, n.mood, n.words, n.after)) }
+    if (c != null) { ChoiceGroup(listOf(false to tr("Bei allen", "With everybody"), true to tr("Nur mit ${shortName(c)}", "Only with ${shortName(c)}")), c.love != null, { own -> vm.loveWay(c.id, if (own) c.love ?: LoveWay(all.pace, all.length, all.mood, all.words, all.after) else null) })
+        Text(if (c.love != null) tr("Das alles bis „Und danach“ gilt jetzt nur für euch beide.", "All of this down to “And afterwards” now counts for the two of you only.") else tr("Gilt für alle, für die du nichts Eigenes eingestellt hast.", "Counts for everybody you have not set something of their own for."), Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
      val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
     fun set(m: Map<String, Boolean>) = vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) }
     Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> way(f.copy(pace = x)) })
@@ -87,6 +87,9 @@ private fun WhatILike(vm: AppViewModel, open: Boolean, who: Character? = null) {
     if (open) { Text(tr("Wortwahl", "Choice of words"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.WORD_NAMES.mapIndexed { i, n -> i to n }, f.words, { x -> way(f.copy(words = x)) }) }
     Text(tr("Stimmung", "Mood"), Modifier.padding(top = Gap.xs), style = type.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { e.MOOD_NAMES.forEachIndexed { i, n -> FilterChip(f.mood == i, { way(f.copy(mood = i)) }, label = { Text(n) }, shape = MaterialTheme.shapes.medium) } }
+    Text(tr("Und danach", "And afterwards"), Modifier.padding(top = Gap.xs), style = type.titleSmall)
+    Text(tr("Was dir guttut, wenn es vorbei ist. Jede Figur macht es auf ihre Art.", "What does you good when it is over. Everybody does it in their own way."), style = type.bodySmall, color = cs.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { e.AFTER_NAMES.forEachIndexed { i, n -> FilterChip(f.after == i, { way(f.copy(after = i)) }, label = { Text(n) }, shape = MaterialTheme.shapes.medium) } }
     Text(tr("Über dich", "About you"), Modifier.padding(top = Gap.m), style = type.titleSmall)
     Text(tr("Wie du bist und welche Wörter du dafür magst. Liebesszenen richten sich danach, sonst liest es keine Figur.", "How you are made and which words you like for it. Love scenes go by it; otherwise no companion reads it."), style = type.bodySmall, color = cs.onSurfaceVariant)
     var about by remember { mutableStateOf(f.about) }; val bad = e.aboutMe(about) == null

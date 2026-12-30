@@ -68,7 +68,7 @@ object Grown {
     /** For a prompt with these people in it: as soon as one of them is not grown up, nobody flirts. */
     fun cast(p: Profile, who: List<Character>): Profile = limited(p, who).let { q -> who.filter { !it.isPlayer && it.kindOf == Kind.HUMAN }.singleOrNull()?.love?.let { l -> q.copy(filters = with(q.filters, l)) } ?: q }
     /** The player's settings with what is agreed on with one companion; how far it goes is never part of that. */
-    fun with(f: Filters, l: LoveWay) = f.copy(pace = l.pace, length = l.length, mood = l.mood, words = l.words)
+    fun with(f: Filters, l: LoveWay) = f.copy(pace = l.pace, length = l.length, mood = l.mood, words = l.words, after = l.after)
     private const val KIN = "(?:(?:halb|stief|adoptiv|pflege|zwillings|groß|ur|step|half|grand|foster|twin )*(?:schwester|bruder|geschwister|mutter|mama|vater|papa|tochter|sohn|tante|onkel|cousine?|cousin|nichte|neffe|oma|opa|enkelin|enkel|zwillinge?|sister|brother|siblings?|mother|father|daughter|son|aunt|uncle|niece|nephew|cousins))(?!\\p{L})(?! (?:im geiste|im herzen|in arms|in spirit|hat|hatte|kennt|kannte|stellte|introduced|has|had|knows|knew))"
     private const val WHOSE = "(?:(?:mein|dein|unser|ein|sein|ihr|my|your|a|the|der|die)(?:e|er)? )?(?:(?:klein|groß|ält|jüng|leiblich|verschollen|little|big|older|younger|long-lost|lost)\\p{L}* )*"
     private val FAMILY = Regex("(?:^\\W*|(?<!\\p{L})(?:bist|ist|sind|bin|war|waren|als|are|is|am|was|were|as) )$WHOSE$KIN|(?<!\\p{L})(?:(?:bluts)?verwandt|related by blood)(?!\\p{L})", RegexOption.IGNORE_CASE)

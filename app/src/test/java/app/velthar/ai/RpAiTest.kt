@@ -688,6 +688,13 @@ class RpAiTest {
                 out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n→ ${r.ideas.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whodoeswhat.md").writeText(out.toString()) }
 
+    /** The same quiet end five times, each with another wish of the player for it. */
+    @Test fun afterWish() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val now = System.currentTimeMillis()
+        for (id in listOf("dagny", "kaelen")) for (k in 1..5) { val m = Templates.companion(id)!!.toCharacter().copy(affection = 85, nights = listOf(app.velthar.data.Night(now - 400_000_000L))); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.copy(romance = 3, after = k), characters = listOf(m))
+            val h = listOf("user" to "*Ich küsse dich.*", "assistant" to "*zieht dich am Kragen näher* Na endlich.", "user" to "*Ich küsse dich noch einmal und halte dich fest.*", "assistant" to "*küsst dich zurück, lange* Das Feuer geht gleich aus.", "user" to "*Danach liegen wir einfach da und sehen den letzten Funken zu.*").map { ChatMessage(it.first, it.second, time = now) }; val w = e.note(h, p, m)
+            val r = OutputParser.parse(ask(Prompts.companionSystem(m, p.copy(filters = adult), null), e.staged(h, w, null, m.name.callName()), ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id: ${e.AFTER_NAMES[k]} [${"weiß das" in w}]\n${r.text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-afterwish.md").writeText(out.toString()) }
+
     /** An evening that stays with kisses, for three who are nothing alike: does the note leave room for them? */
     @Test fun kissEvening() = go { val out = StringBuilder()
         for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult.copy(romance = 3), "kissEvening-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## ${c.me.name}")

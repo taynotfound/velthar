@@ -20,6 +20,11 @@ object Hold {
         internal fun isIn(t: String, n: String) = both.any { it in t || n.isNotEmpty() && Spot.tale(it, n) in t } }
     private const val DE = "*Ich halte kurz vor deinem Mund inne.* Wer zuerst küsst, verliert."; private const val EN = "*I stop just short of your mouth.* Whoever kisses first loses."
     private const val GIVE_DE = "*Ich halte es nicht mehr aus und küsse dich.* Du hast gewonnen."; private const val GIVE_EN = "*I can't hold out any longer and kiss you.* You win."
+    private const val YES_DE = "*Ich rücke näher, bis kaum noch Luft zwischen uns ist.* Abgemacht. Du verlierst."; private const val YES_EN = "*I move closer until there is hardly any air between us.* Deal. You are going to lose."
+    private val STARTS = listOf(DE, EN, YES_DE, YES_EN)
+    /** They ask for it themselves: these words are what the phone looks for, and what it adds when they are missing. */
+    private const val DARE_DE = "Wer zuerst küsst, verliert"; private const val DARE_EN = "Whoever kisses first loses"
+    fun accept() = tr(YES_DE, YES_EN)
     fun start() = tr(DE, EN); fun give() = tr(GIVE_DE, GIVE_EN)
     private fun w(s: String) = Regex("(?<!\\p{L})(?:$s)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val KISS = w("(?:küsse|küss)|kiss|(?:press|put) my (?:lips|mouth)|meine lippen auf|(?:losing|conceding|taking) the (?:bet|loss)"); private val NOT = w("nicht|nie|kein(?:e|en)?|ohne|fast|beinahe|not|never|don['’]?t|won['’]?t|almost|without")
@@ -30,7 +35,7 @@ object Hold {
     private val GAVE = w("ich gebe? (?:es )?auf(?! kein)|ich geb['’]? auf(?! kein)|du hast gewonnen|ich habe? verloren|i give (?:up|in)|you win|you['’]ve won|i['’]ve lost|i lost"); private val TOUCHED = Regex("küss|kuss|mund findet|\\bkiss|lips (?:crash|meet|find)|mouth finds", RegexOption.IGNORE_CASE)
     private fun gaveIn(t: String) = GAVE.containsMatchIn(t) && TOUCHED.containsMatchIn(t)
     /** Any line of this game, in a chat or on a page: while it goes on, the two of them are close. */
-    private val PARTS by lazy { (Move.entries.flatMap { it.both } + DE + EN).map { l -> Regex(Regex("\\*([^*]+)\\*").find(l)!!.groupValues[1].replace(Spot.ITS, "you").split(Spot.YOU).joinToString("\\S+") { Regex.escape(it) }) } }
+    private val PARTS by lazy { (Move.entries.flatMap { it.both } + STARTS).map { l -> Regex(Regex("\\*([^*]+)\\*").find(l)!!.groupValues[1].replace(Spot.ITS, "you").split(Spot.YOU).joinToString("\\S+") { Regex.escape(it) }) } }
     fun part(t: String) = PARTS.any { it.containsMatchIn(t) }
 
     fun may(p: Profile, c: Character) = Spot.may(p, c)
@@ -42,13 +47,28 @@ object Hold {
     class State(val done: List<Move>, val left: Int, val of: Int, val end: End, val last: Move?, val fresh: Boolean)
     /** Null while nobody is playing. [n]: in an adventure, the name that stands for "you". */
     fun state(all: List<ChatMessage>, c: Character, safeword: String = "", n: String = ""): State? { val turns = Embers.sitting(all).filter { it.role == "user" || it.role == "assistant" }
-        val at = turns.indexOfLast { m -> m.role == "user" && listOf(DE, EN).any { it in m.text || n.isNotEmpty() && Spot.tale(it, n) in m.text } }; if (at < 0) return null
+        val at = turns.indexOfLast { m -> m.role == "user" && STARTS.any { it in m.text || n.isNotEmpty() && Spot.tale(it, n) in m.text } }; if (at < 0) return null
         var s = State(emptyList(), nerve(c), nerve(c), End.OPEN, null, true)
         for (m in turns.drop(at + 1)) { if (m.role == "assistant") { if (s.end == End.OPEN && gaveIn(m.text)) s = State(s.done, 0, s.of, End.THEY, s.last, true); continue }; if (app.velthar.ai.Prompts.signal(m.text, safeword) > 1 || s.end != End.OPEN) return null
             val k = Move.entries.firstOrNull { it.isIn(m.text, n) }
             s = if (k != null) { val left = maxOf(0, s.left - if (k in s.done) 1 else k.power * if (k == weak(c)) 2 else 1); State((s.done + k).distinct(), left, s.of, if (left == 0) End.THEY else End.OPEN, k, true) }
                 else if (listOf(GIVE_DE, GIVE_EN).any { it in m.text || n.isNotEmpty() && Spot.tale(it, n) in m.text } || kissed(m.text)) State(s.done, s.left, s.of, End.PLAYER, null, true) else State(s.done, s.left, s.of, End.OPEN, null, false) }
         return s }
+    private fun begun(all: List<ChatMessage>, n: String) = Embers.sitting(all).lastOrNull { m -> m.role == "user" && STARTS.any { it in m.text || n.isNotEmpty() && Spot.tale(it, n) in m.text } }
+    /** After an answer: how it ended goes into the book, once per game, however often the answer is fetched anew. [turns] end with that answer. */
+    fun kept(c: Character, p: Profile, turns: List<ChatMessage>, n: String = ""): List<String> { if (!may(p, c)) return c.holds; val s = state(turns, c, p.filters.safeword, n)?.takeIf { it.end != End.OPEN } ?: return c.holds; val at = begun(turns, n)?.time ?: return c.holds
+        return (c.holds.filterNot { it.startsWith("$at/") } + ("$at/" + (if (s.end == End.THEY) "+" else "-") + (if (weak(c) in s.done) "w" else ""))).takeLast(100) }
+    fun won(c: Character) = c.holds.count { '+' in it }; fun lost(c: Character) = c.holds.count { '-' in it }
+    fun weakKnown(c: Character) = c.holds.any { it.endsWith("w") }
+    /** Early in an evening, on some days: they dare the player. Not in the middle of a question, and once at most. */
+    fun dares(turns: List<ChatMessage>, p: Profile, c: Character, today: Long): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false; if (!may(p, c) || '?' in l.text || app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) > 0 || Math.floorMod((c.id + today).hashCode(), 3) != 0) return false
+        val s = Embers.sitting(turns); return Embers.at(s, p.filters.safeword).let { it == Embers.At.NEARING || it == Embers.At.THERE } && s.count { it.role == "assistant" && Embers.near(it.text) } == 1 && begun(s, "") == null && s.none { it.role == "assistant" && dared(it.text) } }
+    fun dared(t: String) = t.contains(DARE_DE, true) || t.contains(DARE_EN, true)
+    fun dareNote(c: Character) = c.name.callName().let { n -> " | $n FORDERT DEN SPIELER HERAUS: Die Antwort BEGINNT damit, dass $n den Kuss abbricht und mit dem Mund ganz nah am Mund des Spielers bleibt. $n hat Lust auf ein Spiel und sagt es mit genau diesem Satz: „${tr(DARE_DE, DARE_EN)}.“ Damit endet die Antwort, und $n lächelt herausfordernd. " }
+    /** The one sentence the game hangs on is never missing. */
+    fun shown(text: String) = if (text.isBlank() || dared(text)) text else text.trimEnd() + "\n\n" + tr("$DARE_DE.", "$DARE_EN.")
+    /** The answers to it. */
+    fun replies(n: String) = listOf(tr("Angenommen", "You're on") to accept(), tr("Lieber gleich küssen", "I'd rather kiss right now") to tr("*Ich küsse dich einfach.* Ich verliere gern.", "*I simply kiss you.* I like losing."))
     fun moves(s: State): List<Move> = Move.entries.filter { it !in s.done }.ifEmpty { Move.entries.toList() }
     /** What stands above the buttons. */
     fun says(s: State, n: String) = when { s.end == End.THEY -> tr("😏 $n hat zuerst geküsst. Was verlangst du?", "😏 $n kissed first. What do you ask for?"); s.end == End.PLAYER -> tr("😏 Verloren. $n hat einen Wunsch frei.", "😏 You lost. $n has a wish.")
@@ -63,7 +83,7 @@ object Hold {
         val no = " Beide sind sich ganz nah, und zwischen den Mündern bleibt ein Spalt: Den Kuss gibt es erst, wenn einer aufgibt, und $n gibt jetzt noch nicht auf. "
         return " | WER ZUERST KÜSST, VERLIERT: " + when { s.end == End.THEY -> "Der Spieler ${s.last!!.what}, und DAS WAR ZU VIEL: $n HAT VERLOREN. Die Antwort BEGINNT damit, dass $n mitten im Wort aufgibt und den Spieler küsst, auf den Mund und nicht vorsichtig. Danach merkt $n, was das heißt, gibt die Niederlage auf die eigene Art zu und fragt, was der Spieler dafür verlangt. "
             s.end == End.PLAYER -> "Der Spieler hat zuerst geküsst und VERLOREN; $n HAT GEWONNEN. Die Antwort BEGINNT damit, dass $n den Kuss erwidert und dabei lacht. Danach kostet $n den Sieg aus und verlangt den Gewinn: einen ganz bestimmten kleinen Wunsch, den der Spieler gleich hier mit Worten oder einer Geste erfüllen kann, und den er auch ablehnen darf. "
-            s.done.isEmpty() && s.fresh -> "Der Spieler schlägt das Spiel gerade vor. Die Antwort BEGINNT damit, dass $n die Herausforderung annimmt und dabei ein kleines Stück näher rückt. $n behauptet, das noch nie verloren zu haben.$no"
+            s.done.isEmpty() && s.fresh -> (if (listOf(YES_DE, YES_EN).any { it in turns.last().text }) "Der Spieler nimmt die Herausforderung von $n an. Die Antwort" else "Der Spieler schlägt das Spiel gerade vor. Die Antwort") + " BEGINNT damit, dass $n sich darauf einlässt und dabei ein kleines Stück näher rückt. " + (if (c.holds.isEmpty()) "$n behauptet, das noch nie verloren zu haben." else if ('+' in c.holds.last()) "Beim letzten Mal hat $n verloren und will jetzt Revanche; $n spielt darauf an." else "Beim letzten Mal hat $n gewonnen und erinnert den Spieler genüsslich daran.") + no
             s.last == null -> "Das Spiel läuft, und $n geht auf die Worte des Spielers ein, ohne den Abstand zu vergrößern.$no"
             else -> "Der Spieler ${s.last.what}. Die Antwort BEGINNT mit dem Gegenzug: ${s.last.back}. " + (if (s.last == weak(c)) "Das war die Schwachstelle von $n, und man merkt es an der Stimme. " else "") + (when { s.left * 3 > s.of * 2 -> "Noch klingt $n überlegen und sagt etwas Spöttisches. "; s.left * 3 > s.of -> "$n verspricht sich einmal und schiebt es auf etwas Lächerliches. "; else -> "$n hält es kaum noch aus, spricht nur noch in halben Sätzen und bittet den Spieler beinahe, endlich aufzugeben. " }) + no } .replace("{N}", n) + (if (book) " Erzählt wird das wie jede andere Seite des Abenteuers; was $n sagt, steht in Anführungszeichen. Niemand platzt herein. " else "") }
 }

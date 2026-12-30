@@ -21,7 +21,16 @@ object Candor {
         Ask("Was soll ich viel öfter mit dir machen?", "What should I do with you far more often?"),
         Ask("Was hast du noch nie jemandem erzählt?", "What have you never told anybody?"),
         Ask("Wenn du eine Stunde lang über mich bestimmen dürftest: Womit fängst du an?", "If you could give me orders for an hour: what comes first?"),
-        Ask("Was hast du bisher nur in Gedanken mit mir getan?", "What have you done with me only in your head so far?"))
+        Ask("Was hast du bisher nur in Gedanken mit mir getan?", "What have you done with me only in your head so far?"),
+        // Only ever added at the end: the answers are kept under the number of the question.
+        Ask("Welche Stelle an dir hat noch nie jemand geküsst?", "Which spot on you has nobody ever kissed?"),
+        Ask("Woran merke ich, dass du mich willst, bevor du es sagst?", "How can I tell that you want me before you say so?"),
+        Ask("Hast du schon einmal so getan, als würdest du schlafen, damit ich bleibe?", "Have you ever pretended to be asleep so that I would stay?"),
+        Ask("Was soll ich dir ausziehen, und was darf anbleiben?", "What should I take off you, and what may stay on?"),
+        Ask("Wann warst du das letzte Mal meinetwegen eifersüchtig?", "When were you last jealous because of me?"),
+        Ask("Lieber langsam oder lieber sofort?", "Slowly, or right away?"),
+        Ask("Welches Wort von mir willst du ganz nah an deinem Ohr hören?", "Which word do you want to hear from me, right at your ear?"),
+        Ask("Was tust du morgen früh als Erstes, wenn du neben mir aufwachst?", "What is the first thing you do tomorrow if you wake up next to me?"))
     /** What the player asks them. */
     private val OURS = listOf(
         Ask("Wann hast du gemerkt, dass du mich willst?", "When did you notice that you want me?"),
@@ -33,7 +42,15 @@ object Candor {
         Ask("Was machst du, wenn ich dich jetzt eine ganze Minute lang nicht anfasse?", "What will you do if I don't touch you for a whole minute now?"),
         Ask("Welcher Kuss von mir geht dir nicht mehr aus dem Kopf?", "Which kiss of mine can't you get out of your head?"),
         Ask("Wovor hast du bei mir ein kleines bisschen Angst?", "What about me scares you, just a little?"),
-        Ask("Worum hast du mich noch nie zu bitten gewagt?", "What have you never dared to ask me for?"))
+        Ask("Worum hast du mich noch nie zu bitten gewagt?", "What have you never dared to ask me for?"),
+        Ask("Welche Stelle an dir soll ich noch finden?", "Which spot on you am I still supposed to find?"),
+        Ask("Was hast du heute nur für mich angezogen?", "What are you wearing today just for me?"),
+        Ask("Wie oft hast du heute auf meinen Mund gesehen?", "How often have you looked at my mouth today?"),
+        Ask("Was soll ich als Nächstes tun, und wie langsam?", "What should I do next, and how slowly?"),
+        Ask("Womit bringe ich dich dazu, dass du bitte sagst?", "How do I get you to say please?"),
+        Ask("Wovon hast du letzte Nacht geträumt?", "What did you dream about last night?"),
+        Ask("Bist du lieber die Person, die führt, oder die, die sich führen lässt?", "Do you prefer to lead, or to be led?"),
+        Ask("Was vermisst du als Erstes, wenn ich gehe?", "What do you miss first when I leave?"))
     private const val START_DE = "Wahrheit oder Kuss. Du fragst zuerst."; private const val START_EN = "Truth or kiss. You ask first."
     private const val NEXT_DE = "Du bist wieder dran. Frag mich."; private const val NEXT_EN = "Your turn again. Ask me."
     private const val YES_DE = "Einverstanden. Du fragst zuerst."; private const val YES_EN = "Agreed. You ask first."

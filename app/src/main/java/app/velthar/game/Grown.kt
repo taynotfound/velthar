@@ -90,7 +90,7 @@ object Grown {
         if (t.count { Embers.near(it.text) } < 2) { // It may have been on the road: this chat knows nothing of that yet.
             val n = c.nights.lastOrNull()?.takeIf { now - it.at in 0..3 * 86_400_000L && t.none { m -> m.role == "user" && m.time > it.at } } ?: return ""
             return " Neulich, unterwegs in eurem gemeinsamen Abenteuer" + (if (n.place.isBlank()) "" else " (${n.place})") + ", wart ihr euch sehr nah" + (if (n.said.isBlank()) "" else "; du hast da gesagt: »${n.said}«") + ". Hier, zurück im Alltag, ist es das erste Mal, dass ihr euch wieder schreibt. Man merkt es dir an, auf deine Art. EINE leise Anspielung, nichts nacherzählen." }
-        return " Beim letzten Mal wart ihr euch sehr nah. Das hat etwas verändert, und man merkt es dir an, auf deine Art: weich, verlegen, frech oder auffällig sachlich. Greif EINE kleine Einzelheit davon auf (ein Wort, etwas Liegengebliebenes, was du seitdem nicht loswirst), ohne die Szene nachzuerzählen und ohne zu tun, als wäre nun alles geklärt." }
+        return " Beim letzten Mal wart ihr euch sehr nah. Das hat etwas verändert, und man merkt es dir an, auf deine Art: ${Embers.morning(c, (t.lastOrNull()?.time ?: 0L) / 60_000L + c.id.hashCode())} Greif EINE kleine Einzelheit davon auf, ohne die Szene nachzuerzählen und ohne zu tun, als wäre nun alles geklärt." }
 
     /** The note on the pillow: every other time, within a day and a half, when the last thing between them here was a night. [glow]: what [afterglow] gave. */
     fun pillow(p: Profile, c: Character, last: List<ChatMessage>, hours: Long, glow: String): String { val end = last.lastOrNull() ?: return ""; val name = c.name.callName()

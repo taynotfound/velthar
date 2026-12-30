@@ -6,6 +6,12 @@ package app.velthar.ai
  * Only German, only where it is certain; whatever isn't clear stays as it was written.
  */
 object OnePerson {
+    private val QUOTED = Regex("„[^“”\"]*[“”\"]|»[^«]*«|“[^”]*”|\"[^\"]*\"")
+    private val I = Regex("(?<!\\p{L})(?:ich|I)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** A page of an adventure is told to "you". Where nobody says "I" outside of the quotes, "my sleeve" is a slip and means the player's. */
+    fun page(t: String): String { val q = QUOTED.findAll(t).map { it.range }.toList(); fun told(i: Int) = q.none { i in it }
+        if (I.findAll(t).any { told(it.range.first) }) return t
+        return Regex("(?<!\\p{L})(?:(m)(ein(?:e[rnms]?)?)|(m)(ich|ir)|(my|me|mine))(?!\\p{L})", RegexOption.IGNORE_CASE).replace(t) { m -> val w = m.value; if (!told(m.range.first)) w else { val g = m.groupValues[5].lowercase(); val r = if (g.isNotEmpty()) mapOf("my" to "your", "me" to "you", "mine" to "yours").getValue(g) else "d" + w.drop(1); if (w[0].isUpperCase()) r.replaceFirstChar { it.uppercase() } else r } } }
     private val GESTURE = Regex("\\*([^*\\n]+)\\*")
     /** It begins with what they do: "lehnt", "lässt", "zieht". */
     private val DOES = Regex("^\\s*(?!(?:nicht|erst|fast|seit|mit|dort|jetzt|sonst|selbst|längst|zuerst|zuletzt|sacht|sanft|dicht|leicht|fest|laut|halt|gut|tut mir|seht|kommt)(?!\\p{L}))\\p{L}+t(?!\\p{L})(?! (?:ihr|ich)(?!\\p{L}))(?<!(?:zieht|küsst|sieht|hält|packt|nimmt|fragt|schaut|gibt|zeigt|reicht)(?= (?:mich|mir)(?!\\p{L})))", RegexOption.IGNORE_CASE)

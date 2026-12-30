@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +26,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class Entry(val emoji: String, val title: String, val detail: String? = null, val accent: Boolean = false, val forget: (() -> Unit)? = null, val talk: String? = null, val again: (() -> String)? = null, val read: app.velthar.data.Night? = null)
+private data class Entry(val emoji: String, val title: String, val detail: String? = null, val accent: Boolean = false, val forget: (() -> Unit)? = null, val talk: String? = null, val again: (() -> String)? = null, val read: app.velthar.data.Night? = null, val dear: Boolean = false, val star: (() -> Unit)? = null)
 
 /** Everything you two have been through, gathered from what the app already remembers. */
 private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<Entry>>> {
@@ -56,7 +58,7 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
             e.by.takeIf { it.isNotBlank() && !it.equals(first, true) }?.let { tr("erzählt von $it", "told by $it") }).joinToString(" · "))
     }
     val tales = p.stories.filter { c.id in it.companionIds }.map { it.title to it.messages }
-    if (c.nights.isNotEmpty() && app.velthar.game.Grown.open) sections += tr("Zu zweit", "The two of you") to c.nights.reversed().map { n -> Entry("🌙", n.said.ifBlank { tr("Ein Abend für euch", "An evening of your own") }, listOf(fmt.format(Date(n.at)), n.place, n.why).filter { it.isNotBlank() }.joinToString(" · ") + (if (n.next.isBlank()) "" else tr("\nDu: »${n.next}«", "\nYou: “${n.next}”")) + (if (n.hers.isBlank()) "" else "\n$first: " + tr("»${n.hers}«", "“${n.hers}”")), forget = { vm.forgetNight(c.id, n.at) }, read = n.takeIf { app.velthar.game.Nights.readable(it, chat.messages, tales) }, talk = app.velthar.game.Nights.ask(n).takeIf { !n.stopped && !c.dead && app.velthar.game.Grown.sensual(p) }, again = { app.velthar.game.Nights.again(n, vm.hourNow()) }.takeIf { !n.stopped && app.velthar.game.Grown.sensual(p) && app.velthar.game.Tryst.may(p, c) }) }
+    if (c.nights.isNotEmpty() && app.velthar.game.Grown.open) sections += tr("Zu zweit", "The two of you") to c.nights.reversed().map { n -> Entry("🌙", n.said.ifBlank { tr("Ein Abend für euch", "An evening of your own") }, listOf(fmt.format(Date(n.at)), n.place, n.why).filter { it.isNotBlank() }.joinToString(" · ") + (if (n.next.isBlank()) "" else tr("\nDu: »${n.next}«", "\nYou: “${n.next}”")) + (if (n.hers.isBlank()) "" else "\n$first: " + tr("»${n.hers}«", "“${n.hers}”")), forget = { vm.forgetNight(c.id, n.at) }, dear = n.dear, accent = n.dear, star = { vm.dearNight(c.id, n.at) }, read = n.takeIf { app.velthar.game.Nights.readable(it, chat.messages, tales) }, talk = app.velthar.game.Nights.ask(n).takeIf { !n.stopped && !c.dead && app.velthar.game.Grown.sensual(p) }, again = { app.velthar.game.Nights.again(n, vm.hourNow()) }.takeIf { !n.stopped && app.velthar.game.Grown.sensual(p) && app.velthar.game.Tryst.may(p, c) }) }
     if (c.moments.isNotEmpty()) sections += tr("Lieblingsmomente", "Favourite moments") to c.moments.reversed().map { Entry("⭐", it, accent = true) }
     if (c.memories.isNotEmpty()) sections += tr("Erinnerungen", "Memories") to c.memories.map { Entry("📝", it) }
     if (c.playerFacts.isNotEmpty()) sections += tr("Was $first über dich weiß", "What $first knows about you") to c.playerFacts.map { Entry("💭", it) }
@@ -137,7 +139,9 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                                     e.talk?.let { t -> TextButton({ say(t) }, contentPadding = PaddingValues(0.dp)) { Text(tr("Weißt du noch?", "Do you remember?")) } }
                                     e.again?.let { t -> TextButton({ say(t()) }, contentPadding = PaddingValues(0.dp)) { Text(tr("Nochmal so ein Abend", "Another evening like that")) } } }
                             }
-                                e.forget?.let { gone -> TextButton(gone) { Text(tr("Vergessen", "Forget")) } } }
+                                if (e.star != null || e.forget != null) Column(horizontalAlignment = Alignment.End) {
+                                    e.star?.let { tap -> IconToggleButton(e.dear, { tap() }) { Text(if (e.dear) "★" else "☆", Modifier.semantics { contentDescription = tr("Lieblingsabend", "Favourite evening") }, fontSize = 22.sp, color = if (e.dear) cs.primary else cs.onSurfaceVariant) } }
+                                    e.forget?.let { gone -> TextButton(gone) { Text(tr("Vergessen", "Forget")) } } } }
                         }
                     }
                 }

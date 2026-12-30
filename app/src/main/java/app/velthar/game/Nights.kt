@@ -27,7 +27,14 @@ object Nights {
     fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene, why: String = "", book: String = ""): List<Night> {
         if (!Grown.sensual(p) || c.affection < 40 || Embers.at(scene(turns, book), p.filters.safeword) != Embers.At.THERE) return c.nights
         val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull(); val new = listOfNotNull(Embers.found(c, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), turns.lastOrNull { it.role == "assistant" }?.text.orEmpty()))
-        return if (last != null && lasts(last, turns, book, now)) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else (c.nights + Night(now, place.take(60), said, why.take(80), found = new)).takeLast(30) }
+        return if (last != null && lasts(last, turns, book, now)) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else room(c.nights + Night(now, place.take(60), said, why.take(80), found = new)) }
+    const val MOST = 30
+    /** The oldest make room, but never a favourite; what came to light on them, and that they were there at all, stays. */
+    fun room(nights: List<Night>): List<Night> { var l = nights; while (l.size > MOST) { val i = l.dropLast(1).indexOfFirst { !it.dear }; if (i < 0) return l; val gone = l[i]; val rest = l.filterIndexed { k, _ -> k != i }; l = listOf(rest[0].copy(found = (gone.found + rest[0].found).distinct(), older = rest[0].older + gone.older + 1)) + rest.drop(1) }; return l }
+    /** How many evenings there have been, those no longer listed included. */
+    fun many(nights: List<Night>) = nights.sumOf { 1 + it.older }
+    /** "Vergessen" takes the evening, not the older ones it stands for. */
+    fun without(nights: List<Night>, at: Long): List<Night> { val gone = nights.firstOrNull { it.at == at } ?: return nights; val rest = nights.filter { it.at != at }; return if (gone.older == 0 || rest.isEmpty()) rest else listOf(rest[0].copy(older = rest[0].older + gone.older)) + rest.drop(1) }
 
     private const val BESIDE = 10 * 60_000L
     /** Where that evening was told: the chat, or the adventure named in it. [stories]: title to pages. */
@@ -84,17 +91,18 @@ object Nights {
     /** Asking for another evening like that one, in words [Tryst.read] understands. */
     fun again(n: Night, hour: Int): String { val where = n.place.trim().let { if (it.isEmpty()) "" else " ($it)" }; val late = hour >= 18 || hour < 5
         return tr((if (late) "Morgen Abend" else "Heute Abend") + " komme ich zu dir, so wie damals$where. Nur diesmal ohne Eile.", (if (late) "Tomorrow night" else "Tonight") + " I'll come to you, like back then$where. Only this time without any hurry.") }
+    private val LAST = Regex("last time|letzte[sn]? mal", RegexOption.IGNORE_CASE)
     private val LIKE = Regex("wie damals|like back then|like last time|wie (?:beim )?letzte[sn]? mal", RegexOption.IGNORE_CASE)
     /** For an evening that is meant to be like an earlier one. */
-    fun like(c: Character, word: String): String { if (!LIKE.containsMatchIn(word)) return ""; val n = c.nights.filterNot { it.stopped || it.quit }.asReversed().let { l -> l.firstOrNull { it.place.length > 3 && word.contains(it.place, true) } ?: l.firstOrNull() } ?: return ""
+    fun like(c: Character, word: String): String { if (!LIKE.containsMatchIn(word)) return ""; val n = c.nights.filterNot { it.stopped || it.quit }.asReversed().let { l -> l.firstOrNull { it.place.length > 3 && word.contains(it.place, true) } ?: l.firstOrNull { it.dear && !LAST.containsMatchIn(word) } ?: l.firstOrNull() } ?: return ""
         return "Er soll an einen früheren Abend anknüpfen" + (if (n.place.isBlank()) "" else " (${n.place})") + (if (n.said.isBlank()) "" else ", an dem ${c.name.callName()} sagte: »${n.said}«") + ". Eine Einzelheit von damals ist wieder da, und eine ist mit Absicht anders; die Überraschung gehört ${c.name.callName()}. " }
 
     /** Which of their evenings the player means; null when it is about something else. */
     fun meant(c: Character, text: String): Night? { if (!AGAIN.containsMatchIn(text)) return null; val told = c.nights.filterNot { it.stopped || it.quit }.asReversed()
-        return told.firstOrNull { it.said.isNotBlank() && it.said in text } ?: told.firstOrNull { it.place.length > 3 && text.contains(it.place, true) } ?: told.firstOrNull()?.takeIf { Regex("abend|nacht|\\bnight|evening", RegexOption.IGNORE_CASE).containsMatchIn(text) || Embers.near(text) } }
+        return told.firstOrNull { it.said.isNotBlank() && it.said in text } ?: told.firstOrNull { it.place.length > 3 && text.contains(it.place, true) } ?: (told.firstOrNull { it.dear && !LAST.containsMatchIn(text) } ?: told.firstOrNull())?.takeIf { Regex("abend|nacht|\\bnight|evening", RegexOption.IGNORE_CASE).containsMatchIn(text) || Embers.near(text) } }
     /** Remembering together: the same evening from their side, and what they kept to themselves then. [p] already through [Grown.cast]. */
     fun recall(c: Character, text: String, p: Profile, now: Long = System.currentTimeMillis()): String { if (!Grown.up(p) || p.filters.romance < 2 || c.affection < 40) return ""; val n = meant(c, text)?.takeIf { now - it.at >= HOURS } ?: return ""; val name = c.name.callName(); val days = (now - n.at) / DAY
-        return " | WEISST DU NOCH: Der Spieler erinnert an einen eurer Abende (" + listOf(if (days < 1) "gestern" else if (days < 14) "vor $days Tagen" else "vor längerer Zeit", n.place, n.why).filter { it.isNotBlank() }.joinToString(", ") + (if (n.said.isBlank()) "" else "; $name sagte da: »${n.said}«") + "). $name erinnert sich genau und erzählt es von der eigenen Seite: EINE Einzelheit, die der Spieler nicht wissen kann (was $name in dem Augenblick dachte, fast gesagt hätte oder sich seitdem fragt), und was es heute noch auslöst. " +
+        return " | WEISST DU NOCH: Der Spieler erinnert an einen eurer Abende (" + listOf(if (days < 1) "gestern" else if (days < 14) "vor $days Tagen" else "vor längerer Zeit", n.place, n.why).filter { it.isNotBlank() }.joinToString(", ") + (if (n.said.isBlank()) "" else "; $name sagte da: »${n.said}«") + "). " + (if (n.dear) "Es ist der Abend, der dem Spieler am liebsten ist. " else "") + "$name erinnert sich genau und erzählt es von der eigenen Seite: EINE Einzelheit, die der Spieler nicht wissen kann (was $name in dem Augenblick dachte, fast gesagt hätte oder sich seitdem fragt), und was es heute noch auslöst. " +
             "Steht etwas dazu im Gespräch, bleib dabei; sonst nichts behaupten, was der Spieler getan oder gesagt haben soll. Es ist Erinnern, keine neue Szene; $name fragt zurück, was ihm davon geblieben ist, und lässt offen, ob man es wiederholt. " + (if (p.filters.romance >= Filters.EXPLICIT) "" else "Andeuten, nicht ausmalen. ") }
 
     /** The days after: an evening like that isn't over when the door closes. One small thing a day, in ordinary talk, fading. [p] already through [Grown.cast]. */

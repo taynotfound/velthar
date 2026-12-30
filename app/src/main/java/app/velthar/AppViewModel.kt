@@ -2563,7 +2563,8 @@ ${Prompts.contentRules(profile.filters)}
         saveChat(chat.copy(messages = chat.messages.map { if (it.time == m.time && it.role == m.role && it.text == m.text) it.copy(mark = emoji.takeUnless { off }, markedAt = System.currentTimeMillis()) else it })) }
     /** How love scenes go with this one; null: as with everybody. */
     fun loveWay(charId: String, w: app.velthar.data.LoveWay?) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(love = w) else it }) }
-    fun forgetNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = c.nights.filter { it.at != at }) else c }) }
+    fun forgetNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = app.velthar.game.Nights.without(c.nights, at)) else c }) }
+    fun dearNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = c.nights.map { if (it.at == at) it.copy(dear = !it.dear) else it }) else c }) }
     fun toggleMoment(charId: String, m: ChatMessage) {
         val c = character(charId) ?: return
         val line = momentOf(c, m)

@@ -1,5 +1,6 @@
 package app.velthar.ui
 
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.activity.compose.BackHandler
@@ -94,17 +95,23 @@ private fun WhatILike(vm: AppViewModel, open: Boolean, who: Character? = null) {
     Spacer(Modifier.height(Gap.m))
     Text(tr("Was du magst, was nie", "What you like, what never"), style = type.titleSmall)
     Text(tr("Einmal tippen: gern. Zweimal: nie. Jede Szene hält sich daran.", "Tap once: gladly. Twice: never. Every scene keeps to it."), style = type.bodySmall, color = cs.onSurfaceVariant)
-    val known = e.WISHES
-    FlowRow(Modifier.padding(vertical = Gap.xs), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        (known + f.likes.keys.filter { k -> known.none { it.first == k } }.map { it to it }).forEach { (key, shown) -> val v = f.likes[key]
-            FilterChip(v != null, { set(e.tapped(f.likes, key)) }, label = { Text(when (v) { true -> "♥ "; false -> "✕ "; null -> "" } + shown) }, shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.semantics { stateDescription = when (v) { true -> tr("gern", "gladly"); false -> tr("nie", "never"); null -> tr("nichts gesagt", "nothing said") } },
-                colors = if (v == false) FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer) else FilterChipDefaults.filterChipColors()) } }
+    TasteChips(f.likes) { set(e.tapped(f.likes, it)) }
     OutlinedTextField(own, { own = it }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text(if (open) tr("Eigenes", "Your own") else tr("Eigenes Tabu", "Your own limit")) })
     Row(Modifier.fillMaxWidth().padding(bottom = Gap.m), horizontalArrangement = Arrangement.End) {
         TextButton({ set(e.added(f.likes, own, false)); own = "" }, enabled = own.isNotBlank()) { Text(tr("Nie", "Never")) }
         if (open) TextButton({ set(e.added(f.likes, own, true)); own = "" }, enabled = own.isNotBlank()) { Text(tr("Gern", "Gladly")) } }
 }
+
+/** Every taste as a chip, in groups; what the player wrote themselves comes last. */
+@Composable
+internal fun TasteChips(likes: Map<String, Boolean>, tap: (String) -> Unit) { val e = app.velthar.game.Embers; val cs = MaterialTheme.colorScheme; val names = e.WISHES.toMap()
+    (e.groups() + (tr("Eigenes", "Your own") to likes.keys.filter { it !in names })).filter { it.second.isNotEmpty() }.forEach { (head, keys) ->
+        Text(head, Modifier.padding(top = Gap.s).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = cs.primary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { keys.forEach { key -> val v = likes[key]
+            FilterChip(v != null, { tap(key) }, label = { Text(when (v) { true -> "♥ "; false -> "✕ "; null -> "" } + (names[key] ?: key)) }, shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.semantics { stateDescription = when (v) { true -> tr("gern", "gladly"); false -> tr("nie", "never"); null -> tr("nichts gesagt", "nothing said") } },
+                colors = if (v == false) FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer) else FilterChipDefaults.filterChipColors()) } } }
+    Spacer(Modifier.height(Gap.s)) }
 
 /** Straight from the switch to a model that may do it: a key for OpenRouter, or the model for the phone. */
 @Composable

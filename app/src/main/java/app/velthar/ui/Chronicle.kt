@@ -24,7 +24,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class Entry(val emoji: String, val title: String, val detail: String? = null, val accent: Boolean = false, val forget: (() -> Unit)? = null, val talk: String? = null, val again: (() -> String)? = null)
+private data class Entry(val emoji: String, val title: String, val detail: String? = null, val accent: Boolean = false, val forget: (() -> Unit)? = null, val talk: String? = null, val again: (() -> String)? = null, val read: app.velthar.data.Night? = null)
 
 /** Everything you two have been through, gathered from what the app already remembers. */
 private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<Entry>>> {
@@ -55,7 +55,8 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
             e.with.takeIf { it.isNotEmpty() }?.joinToString(", ", tr("mit ", "with ")) { it.callName() },
             e.by.takeIf { it.isNotBlank() && !it.equals(first, true) }?.let { tr("erzählt von $it", "told by $it") }).joinToString(" · "))
     }
-    if (c.nights.isNotEmpty() && app.velthar.game.Grown.open) sections += tr("Zu zweit", "The two of you") to c.nights.reversed().map { n -> Entry("🌙", n.said.ifBlank { tr("Ein Abend für euch", "An evening of your own") }, listOf(fmt.format(Date(n.at)), n.place, n.why).filter { it.isNotBlank() }.joinToString(" · ") + (if (n.next.isBlank()) "" else tr("\nDu: »${n.next}«", "\nYou: “${n.next}”")) + (if (n.hers.isBlank()) "" else "\n$first: " + tr("»${n.hers}«", "“${n.hers}”")), forget = { vm.forgetNight(c.id, n.at) }, talk = app.velthar.game.Nights.ask(n).takeIf { !n.stopped && !c.dead && app.velthar.game.Grown.sensual(p) }, again = { app.velthar.game.Nights.again(n, vm.hourNow()) }.takeIf { !n.stopped && app.velthar.game.Grown.sensual(p) && app.velthar.game.Tryst.may(p, c) }) }
+    val tales = p.stories.filter { c.id in it.companionIds }.map { it.title to it.messages }
+    if (c.nights.isNotEmpty() && app.velthar.game.Grown.open) sections += tr("Zu zweit", "The two of you") to c.nights.reversed().map { n -> Entry("🌙", n.said.ifBlank { tr("Ein Abend für euch", "An evening of your own") }, listOf(fmt.format(Date(n.at)), n.place, n.why).filter { it.isNotBlank() }.joinToString(" · ") + (if (n.next.isBlank()) "" else tr("\nDu: »${n.next}«", "\nYou: “${n.next}”")) + (if (n.hers.isBlank()) "" else "\n$first: " + tr("»${n.hers}«", "“${n.hers}”")), forget = { vm.forgetNight(c.id, n.at) }, read = n.takeIf { app.velthar.game.Nights.readable(it, chat.messages, tales) }, talk = app.velthar.game.Nights.ask(n).takeIf { !n.stopped && !c.dead && app.velthar.game.Grown.sensual(p) }, again = { app.velthar.game.Nights.again(n, vm.hourNow()) }.takeIf { !n.stopped && app.velthar.game.Grown.sensual(p) && app.velthar.game.Tryst.may(p, c) }) }
     if (c.moments.isNotEmpty()) sections += tr("Lieblingsmomente", "Favourite moments") to c.moments.reversed().map { Entry("⭐", it, accent = true) }
     if (c.memories.isNotEmpty()) sections += tr("Erinnerungen", "Memories") to c.memories.map { Entry("📝", it) }
     if (c.playerFacts.isNotEmpty()) sections += tr("Was $first über dich weiß", "What $first knows about you") to c.playerFacts.map { Entry("💭", it) }
@@ -94,6 +95,9 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
     }
     val sections = remember(c, vm.profile.stories, vm.profile.itemNotes) { chronicleOf(vm, c) }
     val cs = MaterialTheme.colorScheme
+    var reading by remember { mutableStateOf<app.velthar.data.Night?>(null) }
+    reading?.let { n -> val page = remember(n) { app.velthar.game.Nights.passage(n, vm.chatFor(c.id).messages, vm.profile.stories.filter { c.id in it.companionIds }.map { it.title to it.messages }) }
+        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName()) } }
     Scaffolded(tr("Chronik", "Chronicle"), back, titleIcon = { CharacterAvatar(c, 38.dp) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
@@ -128,7 +132,8 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 10.dp)) {
                                 Text(e.title, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontWeight = if (e.accent) FontWeight.SemiBold else FontWeight.Normal)
                                 e.detail?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
-                                if (e.talk != null || e.again != null) Column { fun say(t: String) { vm.draft(c.id, t); go(Screen.Chat(c.id)) }
+                                if (e.talk != null || e.again != null || e.read != null) Column { fun say(t: String) { vm.draft(c.id, t); go(Screen.Chat(c.id)) }
+                                    e.read?.let { n -> TextButton({ reading = n }, contentPadding = PaddingValues(0.dp)) { Text(tr("Nachlesen", "Read it again")) } }
                                     e.talk?.let { t -> TextButton({ say(t) }, contentPadding = PaddingValues(0.dp)) { Text(tr("Weißt du noch?", "Do you remember?")) } }
                                     e.again?.let { t -> TextButton({ say(t()) }, contentPadding = PaddingValues(0.dp)) { Text(tr("Nochmal so ein Abend", "Another evening like that")) } } }
                             }
@@ -140,6 +145,16 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
         }
     }
 }
+
+/** One evening, told on a page of its own instead of far up in the chat. */
+@Composable
+internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.ChatMessage>, name: String) { val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Gap.l, end = Gap.l, bottom = 40.dp)) {
+        item { Text(n.place.ifBlank { tr("Ein Abend für euch", "An evening of your own") }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.headlineSmall)
+            Text(listOf(fmt.format(Date(n.at)), n.why).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(bottom = Gap.s), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+        items(page.size) { i -> val m = page[i]; val mine = m.role == "user"
+            if (i == 0 || page[i - 1].role != m.role) Text(if (mine) tr("Du", "You") else if (n.why.startsWith("»")) tr("Erzähler", "Narrator") else name, Modifier.padding(top = Gap.m), style = MaterialTheme.typography.labelLarge, color = if (mine) cs.onSurfaceVariant else cs.primary)
+            Text(renderEmphasis(m.text, cs.onSurfaceVariant), Modifier.padding(top = 4.dp), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) } } }
 
 /** What you found out about them on your evenings, and how much there still is. What you both like carries a second heart. */
 @Composable

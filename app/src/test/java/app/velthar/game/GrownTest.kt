@@ -291,6 +291,14 @@ class GrownTest {
         java.io.File("build/notes.txt").writeText(out.toString()); assertFalse(out.lines().filter { " twice: " in it }.take(5).toString(), " twice: " in out) }
     @Test fun ownDirectionsAreKept() { val e = Embers; assertEquals(listOf("Das Licht geht aus"), e.kept(emptyList(), "  Das   Licht geht aus ")); assertEquals("the newest first, and only once", listOf("das licht geht aus", "Es regnet"), e.kept(listOf("Es regnet", "Das Licht geht aus"), "das licht geht aus"))
         assertEquals(listOf("Es regnet"), e.kept(listOf("Es regnet"), "  ")); assertEquals("everybody is an adult", emptyList<String>(), e.kept(emptyList(), "Sie sagt: ich bin 15")); assertEquals(e.KEPT_MOST, (1..20).fold(emptyList<String>()) { l, i -> e.kept(l, "Nummer $i") }.size); assertTrue(e.kept(emptyList(), "x".repeat(400)).single().length <= e.OWN_MOST) }
+    @Test fun anEveningCanBeReadAgain() { val h = 3_600_000L
+        fun u(t: String, at: Long) = ChatMessage("user", t, time = at)
+        fun a(t: String, at: Long) = ChatMessage("assistant", t, time = at)
+        val day = (1..6).flatMap { listOf(u("Frage $it", h + it * 10), a("Antwort $it", h + it * 10 + 1)) }; val night = listOf(u("*Ich küsse dich.*", 2 * h), a("*küsst dich zurück*", 2 * h + 1), u("Bleib.", 2 * h + 2), a("Ich bleibe.", 2 * h + 3))
+        val all = day + night + a("Guten Morgen!", 12 * h) + u("Morgen.", 12 * h + 1); val n = Night(2 * h + 1); val got = Nights.passage(n, all, emptyList()); assertEquals("from shortly before it", "Frage 6", got.first().text); assertEquals("Ich bleibe.", got.last().text)
+        val later = day + night.take(2) + a("Guten Morgen!", 12 * h) + u(Pickup.LINE, 13 * h) + a("*küsst dich weiter*", 13 * h + 1); val whole = Nights.passage(Night(13 * h), later, emptyList()).map { it.text }; assertTrue("*Ich küsse dich.*" in whole && "*küsst dich weiter*" in whole); assertTrue("Guten Morgen!" !in whole && Pickup.LINE !in whole)
+        assertTrue(Nights.readable(n, all, emptyList())); assertFalse("the chat was deleted", Nights.readable(n, emptyList(), emptyList())); assertEquals(emptyList<ChatMessage>(), Nights.passage(n, emptyList(), emptyList()))
+        val road = Night(2 * h, why = "»Die Fähre«"); assertFalse("not from the chat", Nights.readable(road, all, emptyList())); assertTrue(Nights.passage(road, emptyList(), listOf("Anderes" to day, "Die Fähre" to night)).any { it.text == "Bleib." }) }
     @Test fun moreMeansMore() { val c = Character(name = "Dagny", affection = 80); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
         fun u(t: String) = ChatMessage("user", t)
         fun a(t: String) = ChatMessage("assistant", t)

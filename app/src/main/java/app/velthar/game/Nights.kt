@@ -20,6 +20,19 @@ object Nights {
         val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull(); val new = listOfNotNull(Embers.found(c, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), turns.lastOrNull { it.role == "assistant" }?.text.orEmpty()))
         return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else (c.nights + Night(now, place.take(60), said, why.take(80), found = new)).takeLast(30) }
 
+    private const val BESIDE = 10 * 60_000L
+    /** Where that evening was told: the chat, or the adventure named in it. [stories]: title to pages. */
+    private fun told(n: Night, chat: List<ChatMessage>, stories: List<Pair<String, List<ChatMessage>>>) = (if (!n.why.startsWith("»")) listOf(chat) else stories.filter { "»${it.first}«".take(80) == n.why }.map { it.second }).firstOrNull { l -> l.any { kotlin.math.abs(it.time - n.at) <= BESIDE } }.orEmpty()
+    fun readable(n: Night, chat: List<ChatMessage>, stories: List<Pair<String, List<ChatMessage>>>) = told(n, chat, stories).isNotEmpty()
+    /** The evening itself, to read again: from shortly before it got close until shortly after, over a break if it was picked up later. */
+    fun passage(n: Night, chat: List<ChatMessage>, stories: List<Pair<String, List<ChatMessage>>>): List<ChatMessage> {
+        val t = Pickup.joined(told(n, chat, stories)).filter { it.role == "user" || it.role == "assistant" }; val at = t.indices.minByOrNull { kotlin.math.abs(t[it].time - n.at) } ?: return emptyList()
+        fun on(i: Int) = t[i].time - t[i - 1].time <= Pickup.APART || Pickup.isIt(t[i].text)
+        var from = at; while (from > 0 && on(from)) from--
+        var to = at; while (to < t.lastIndex && on(to + 1)) to++
+        val s = t.subList(from, to + 1); val first = s.indexOfFirst { Embers.near(it.text) }; val last = s.indexOfLast { Embers.near(it.text) }
+        return (if (first < 0) s else s.subList(maxOf(0, first - 2), minOf(s.size, last + 4))).filterNot { Pickup.isIt(it.text) || it.text.isBlank() } }
+
     /** Picked up where it broke off: still the same evening, so it moves along instead of becoming two. [turns]: the talk before that. */
     fun resumed(nights: List<Night>, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull() ?: return nights; val scene = Pickup.scene(turns); if (scene.isEmpty()) return nights
         return if (last.at >= scene.first().time && last.at <= scene.last().time + Pickup.APART) nights.dropLast(1) + last.copy(at = now) else nights }

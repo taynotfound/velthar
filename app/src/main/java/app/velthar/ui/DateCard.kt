@@ -163,9 +163,12 @@ internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.g
 
 /** Looking for the one place where a touch does most: cold, warm, hot. Once found, it is a button of its own. */
 @Composable
-internal fun SpotBar(c: Character, turns: List<ChatMessage>, onWrite: (String) -> Unit) { val s = app.velthar.game.Spot; val tried = remember(turns) { s.tried(turns) }; var open by remember(c.id) { mutableStateOf(false) }; val n = c.name.callName()
+internal fun SpotBar(c: Character, turns: List<ChatMessage>, safeword: String = "", onWrite: (String) -> Unit) { val s = app.velthar.game.Spot; val hunt = remember(turns) { s.hunt(turns, c, safeword) }?.takeIf { !it.over }; val tried = remember(turns) { s.tried(turns) }; var open by remember(c.id) { mutableStateOf(false) }; val n = c.name.callName()
     val round = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
-    if (c.spotKnown) { AssistChip({ onWrite(s.again(c)) }, { Text(tr("Genau da: ${s.of(c).name}", "Right there: ${s.of(c).name}")) }, Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp), leadingIcon = { Text("✨") }, shape = round); return }
+    if (hunt != null) { Ways(tr("🔎 $n sucht deine Stelle: ${hunt.at.name}. Und?", "🔎 $n is looking for your spot: ${hunt.at.name}. Well?"), app.velthar.game.Spot.Heat.entries.map { h -> "${h.emoji} " + h.word.replaceFirstChar { it.uppercase() } to s.answer(h) }, onWrite); return }
+    if (c.spotKnown) { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+        AssistChip({ onWrite(s.again(c)) }, { Text(tr("Genau da: ${s.of(c).name}", "Right there: ${s.of(c).name}")) }, Modifier.heightIn(min = 48.dp), leadingIcon = { Text("✨") }, shape = round)
+        AssistChip({ onWrite(s.seek()) }, { Text(if (c.mineKnown.isEmpty()) tr("Jetzt sucht $n deine", "Now $n looks for yours") else tr("Noch einmal suchen lassen", "Let $n look again")) }, Modifier.heightIn(min = 48.dp), leadingIcon = { Text("🔎") }, shape = round) }; return }
     if (tried.isEmpty() && !open) { AssistChip({ open = true }, { Text(tr("Die empfindlichste Stelle suchen", "Look for the most sensitive spot")) }, Modifier.padding(horizontal = Gap.m).heightIn(min = 48.dp), leadingIcon = { Text("🔎") }, shape = round); return }
     Ways(if (tried.isEmpty()) tr("🔎 Wo ist $n am empfindlichsten? Fang irgendwo an.", "🔎 Where is $n most sensitive? Begin anywhere.") else s.says(c, turns), s.left(turns).map { it.name to s.line(it, tried.isEmpty()) }, onWrite) }
 

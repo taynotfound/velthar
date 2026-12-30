@@ -124,6 +124,7 @@ data class Character(
     val promises: List<Promise> = emptyList(),         // what the player gave them their word on (game/Promises.kt)
     val tryst: Plan? = null,                           // the evening the two of you agreed on (game/Tryst.kt)
     val spotKnown: Boolean = false,                    // the player found where a touch does most (game/Spot.kt)
+    val mineKnown: String = "",                        // the same place of the player's, once they found it: its key
     val nights: List<Night> = emptyList(),             // when the two of you were close (game/Nights.kt)
     val love: LoveWay? = null,                         // how love scenes go with this one; null = as everywhere ([Filters])
     val shared: List<Shared> = emptyList(),            // questions you both answered (game/Both.kt)

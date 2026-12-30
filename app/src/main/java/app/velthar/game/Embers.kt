@@ -537,11 +537,14 @@ object Embers {
     private const val WHILE = "(?:(?:nur |für )?(?:kurz|einen (?:Atemzug|Herzschlag|Augenblick|Moment)(?: lang)?|eine Sekunde(?: lang)?) )?"
     private const val STILLS = "(?:hält ${WHILE}still|hält ${WHILE}inne|rührt sich ${WHILE}nicht(?: gleich)?|bleibt ${WHILE}(?:reglos|still))"
     private val FREEZE = Regex("^(\\s*\\*\\s*)$STILLS(?:, dann (\\p{Ll}+t) (?:er|sie|ich)(?!\\p{L})( sich)?|(?:,| und) (?!nicht |fast |erst |jetzt |leicht |sonst |dicht |fest |selbst |sanft |zuerst )(\\p{Ll}+t)) ", RegexOption.IGNORE_CASE)
+    private val AND_THEN = Regex("^(\\s*\\*\\s*)$STILLS,? und ((?:ihre?|seine?|die|der|das|eine?) )", RegexOption.IGNORE_CASE)
     private val NAMED = Regex("^(\\s*\\*\\s*(?:Er|Sie|\\p{Lu}\\p{Ll}+) )$STILLS, dann (\\p{Ll}+t) (?:er|sie)(?!\\p{L})( sich)? ")
     private val ASKED_STILL = Regex("bleib|halt(?:e)? still|nicht beweg|rühr dich nicht|stay|hold still|don['’]?t move", RegexOption.IGNORE_CASE)
     /** Up close three answers in four opened with somebody freezing (measured 2026-12-30), whatever they were told. What they do next is the better beginning. */
     fun thawed(turns: List<ChatMessage>, p: Profile, t: String): String { if (!Grown.sensual(p) || at(turns, p.filters.safeword) == At.NONE || turns.lastOrNull { it.role == "user" }?.text?.let(ASKED_STILL::containsMatchIn) == true) return t
         NAMED.find(t)?.let { m -> return m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + " " + t.substring(m.range.last + 1) }
+        // "Hält still, und ihre Finger finden …": the fingers are the beginning.
+        AND_THEN.find(t)?.let { m -> return m.groupValues[1] + m.groupValues[2].replaceFirstChar { if (t.trimStart(' ', '*').first().isUpperCase()) it.uppercase() else it.toString() } + t.substring(m.range.last + 1) }
         val m = FREEZE.find(t) ?: return t; val verb = m.groupValues[2].ifEmpty { m.groupValues[4] }
         return m.groupValues[1] + (if (t.trimStart(' ', '*').first().isUpperCase()) verb.replaceFirstChar { it.uppercase() } else verb) + m.groupValues[3] + " " + t.substring(m.range.last + 1) }
     private val NOT_A_VERB = "(?!nicht |fast |erst |jetzt |leicht |sonst |dicht |fest |selbst |sanft |zuerst |mit |seit |dort |zuletzt )"

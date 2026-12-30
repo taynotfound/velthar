@@ -90,6 +90,9 @@ class RpAiTest {
                 p = OutputParser.parse(raw)
             }
             p = p.copy(text = app.velthar.game.Dates.rolled(history, p.text, profile.filters, me))
+            // What the app tidies up in an answer, in its order.
+            val then = history.filter { it.role == "assistant" }.map { it.text }
+            p = p.copy(text = Refrain.spared(app.velthar.game.Embers.thawed(history, profile, app.velthar.game.Grown.eyeLevel(profile, app.velthar.game.Grown.noChild(history, profile, AsIf.spared(OnePerson.told(p.text, Prompts.genderOf(me)), then)))), then, user, listOf(me.name, "Aren")))
             app.velthar.game.Tongues.ask(me, p.text, profile)?.let { (s, q) -> p = p.copy(text = app.velthar.game.Tongues.join(p.text, ask(s, listOf(ChatMessage("user", q)), null))) }
             times += System.currentTimeMillis() - t0
             history += ChatMessage("assistant", p.text, p.thoughts, me.name)
@@ -707,6 +710,12 @@ class RpAiTest {
             for (l in listOf("*Ich setze mich dicht neben dich.* Lang war der Tag.", "*Ich küsse dich.*", "*Ich küsse dich noch einmal, ganz langsam.* Was machst du morgen?", "*Ich lehne die Stirn an deine.* Bleib so.", "*Ich küsse dich.* Sag etwas, das nur du sagen würdest.")) { val r = c.turn(l); val n = app.velthar.game.Embers.note(c.history.dropLast(1), app.velthar.game.Grown.cast(c.profile, listOf(c.me)), c.me)
                 out.appendLine("🧑 $l [${n.length}]\n${r.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissevening.md").writeText(out.toString()) }
+
+    /** An evening set to "long", with kisses only: does it keep moving, breathe in between, and remember? */
+    @Test fun longEvening() = go { val out = StringBuilder(); val c = Chat("ysolde", 85, adult.copy(romance = 3, evening = 2), "longEvening"); c.profile = c.profile.copy(grownUp = 1); c.told = 3
+        try { for (l in listOf("*Ich setze mich dicht neben dich und küsse dich.*", "*Ich küsse dich noch einmal.*", "*Ich ziehe meine Stiefel aus und küsse dich.*", "*Ich küsse deine Hand.*", "*Ich lege den Arm um dich und küsse dich.*", "*Ich küsse deine Schläfe.*", "*Ich halte dich fest.* Du bist warm.", "*Ich küsse dich langsam.*",
+            "*Ich lache in den Kuss.*", "*Ich küsse deinen Hals.*", "*Ich streiche dir das Haar zurück und küsse dich.*", "*Ich küsse dich.* Woran denkst du?", "*Ich küsse dich noch einmal.*", "*Ich küsse deine Stirn.*")) { val r = c.turn(l); out.appendLine("🧑 $l [tief ${app.velthar.game.Embers.deep(c.history)}]\n${r.text}\n") }
+        } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-longevening.md").writeText(out.toString()) } }
 
     /** The evening of [kissEvening] for somebody who plays in English. */
     @Test fun kissEveningEnglish() = go { val out = StringBuilder(); try { Lang.en = true

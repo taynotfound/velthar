@@ -1,5 +1,7 @@
 package app.velthar.ai
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,6 +26,11 @@ class UnguessedTest {
         assertEquals("Tay fährt zu seiner Schwester.", f("Tay fährt zu seiner Schwester.", "m")) }
 
     /** Lines models really wrote: a gesture that begins as "lässt" doesn't end as "ich". */
+    @Test fun notTheSameLastLine() { val talk = "Zweimal, Aren. Das ist schon eine Angewohnheit, und ich schreibe sie dir nicht als Fehler an, noch nicht."; fun t(end: String, before: List<String>, said: String = "*Ich küsse dich.*") = Refrain.spared("$talk\n\n$end", before, said, listOf("Erishti Rabenhain", "Aren")) == talk
+        val raven = "Ja.\n\n*Zieht eine Braue hoch, und Komma krächzt irgendwo aus dem Dunkel.*"; assertTrue(t("*Komma flattert auf das Regal.*", listOf(raven))); assertTrue(t("*Vom Regal aus krächzt Komma.*", listOf(raven, "Nein."))); assertFalse("long ago", t("*Komma flattert auf das Regal.*", listOf(raven, "Nein.", "Doch.")))
+        assertFalse("asked about", t("*Komma flattert auf das Regal.*", listOf(raven), "Wo ist Komma?")); assertFalse("their own name", t("*Erishti lacht.*", listOf("Ja.\n\n*Da sieht Erishti auf.*"))); assertFalse("a hand is no refrain", t("*Lässt die Hand liegen.*", listOf("Ja.\n\n*Nimmt die Hand weg.*")))
+        assertFalse("a coat counts", t("*Streift den Mantel ab.*", listOf("Ja.\n\n*Der Mantel rutscht.*"))); assertFalse("something else", t("*Regen schlägt gegen die Läden.*", listOf(raven))); assertFalse(t("*Zieht die Schultern hoch.*", listOf("Ja.\n\n*Zieht eine Grimasse.*")))
+        val short = "Gut.\n\n*Komma krächzt.*"; assertEquals(short, Refrain.spared(short, listOf(raven), "", emptyList())) }
     @Test fun inEnglishToo() { val had = listOf("*Nods slowly and long, as if she had known.* *A dry huff, almost a laugh.*"); fun c(s: String) = AsIf.spared("*$s*", had).trim('*')
         assertEquals("He kisses you back slowly.", c("He kisses you back slowly, like a man testing ice that's already cracked a little.")); assertEquals("He holds you there.", c("He holds you there like he's deciding something.")); assertEquals("He kisses you again, slower, deliberate.", c("He kisses you again, slower, deliberate, like he's been counting the seconds since the last one."))
         assertEquals("A short exhale, warm against your mouth.", c("A short exhale, half a laugh, warm against your mouth.")); assertEquals("He lets out a breath.", c("He lets out a breath that is almost a laugh.")); assertEquals("Atmet aus.", c("Atmet aus, fast ein Lachen."))

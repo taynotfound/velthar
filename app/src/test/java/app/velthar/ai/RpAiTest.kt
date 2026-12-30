@@ -665,6 +665,12 @@ class RpAiTest {
             out.appendLine("## $id\n🟡 $soft\n${a.text}\n→ ${a.ideas}\n\n🔴 $hard\n${b.text}\n→ ${b.ideas} ${b.affectionDelta}\n\nDanach\n${d.text}\n→ ${d.ideas}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-plainstops.md").writeText(out.toString()) }
 
+    /** Boots off, candle out, at hug level: neither comes back three answers later. Read the report. */
+    @Test fun staysOff() = go { val out = StringBuilder()
+        for (id in listOf("dagny", "kaelen", "ysolde")) { val c = Chat(id, 80, adult, "staysOff-$id"); c.profile = c.profile.copy(grownUp = 1); out.appendLine("## $id")
+            for (l in listOf("*Ich ziehe meine Stiefel aus und setze mich zu dir unter die Decke.* Endlich Feierabend.", "*Ich lege die Arme um dich.* Dein Mantel ist ja ganz nass. *Ich nehme dir den Mantel ab und hänge ihn auf.*", "*Ich lösche die Kerze und lehne den Kopf an deine Schulter.*", "*Ich kuschle mich an dich.* Was siehst du gerade?", "*Ich stehe auf und hole uns barfuß Wasser, dann schlüpfe ich wieder zu dir unter die Decke.*")) out.appendLine("> $l\n\n${c.turn(l).text}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-staysoff.md").writeText(out.toString()) }
+
     /** The menu for two, only as far as the harmless starter and the harmless dessert. */
     @Test fun dining() = go { val c = Chat("mirelle", 80, adult, "dining"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "menu" }
         c.turn(plan.ask + "\nVorspeise: Ein langsamer Tanz\nHauptgang: Ein Kissenkrieg\nNachspeise: Nachts die Küche plündern", plan.title); c.turn("*Ich reiche dir die Hand.* Führst du, oder trete ich dir gleich auf die Füße?"); c.turn(app.velthar.game.Menu.NEXT); c.turn(app.velthar.game.Menu.NEXT); c.finish() }

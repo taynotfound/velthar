@@ -239,6 +239,24 @@ class GrownTest {
     @Test fun twoAtOnceAndInYourOwnWords() { val e = Embers; var k = e.toggled(null, "slow"); assertEquals("slow", k); k = e.toggled(k, "talk"); assertEquals(listOf("slow", "talk"), e.chosen(k)); assertEquals(listOf("talk", "closer"), e.chosen(e.toggled(k, "closer"))); assertEquals(listOf("after"), e.chosen(e.toggled(k, "after"))); assertEquals(listOf("tease"), e.chosen(e.toggled("after", "tease"))); assertNull(e.toggled("slow", "slow"))
         val (ok, own) = e.directed(k, "  Das Licht: geht aus + keiner macht es an "); assertTrue(ok); assertEquals("Das Licht: geht aus + keiner macht es an", e.ownCue(own)); assertEquals(listOf("slow", "talk"), e.chosen(own)); assertEquals("own:X", e.directed(null, "X").second); assertNull(e.directed("own:X", " ").second); assertEquals("X", e.ownCue(e.toggled("own:X", "slow"))); assertFalse(e.directed(k, "Sie ist eine Schülerin").first)
         val s = e.steered("N", own, "Runa"); assertTrue("Das Licht: geht aus" in s && "Und zugleich" in s && "Runa weiß nichts davon" in s && "{N}" !in s); assertEquals("", e.steered("", own, "Runa")); assertEquals("N", e.steered("N", null, "Runa")); assertEquals("N", e.steered("N", "own:Schülerin", "Runa")) }
+    @Test fun whatIsOffStaysOff() {
+        fun u(t: String) = ChatMessage("user", t)
+        fun a(t: String) = ChatMessage("assistant", t)
+        fun r(vararg m: ChatMessage) = Sofar.read(m.toList())
+        r(u("*Ich ziehe mir die Stiefel aus und setze mich.*"), a("*Dagny streift ihren Mantel ab.* Kalt hier.")).let { assertEquals(listOf("Stiefel"), it.yours); assertEquals(listOf("Mantel"), it.hers); assertFalse(it.dark) }
+        assertEquals(listOf("Hemd"), r(a("*Dagny zieht dir das Hemd über den Kopf.*")).yours); assertEquals(listOf("Gürtel"), r(u("*Dein Gürtel landet auf dem Boden.*")).hers); assertEquals(listOf("Boots"), r(u("*I kick off my boots.*")).yours); assertEquals(listOf("Cloak"), r(a("*She slips her cloak off.*")).hers)
+        for (s in listOf("Soll ich mein Hemd ausziehen?", "Ich will dir den Mantel ausziehen.", "*Ich ziehe mein Hemd nicht aus.*", "*Ich ziehe meinen Mantel an.*", "Dein Kleid steht dir.", "*Ich ziehe dich an deinem Gürtel zu mir.*", "Wir ziehen morgen aus.", "I don't take off my hat.")) r(u(s)).let { assertTrue(s + it.hers + it.yours, it.hers.isEmpty() && it.yours.isEmpty()) }
+        assertTrue("on again", r(u("*Ich ziehe meine Jacke aus.*"), u("*Ich ziehe meine Jacke wieder an.*")).yours.isEmpty())
+        assertTrue(r(a("*Dagny bläst die Kerze aus.*")).dark); assertTrue(r(u("*Ich mache das Licht aus.*")).dark); assertFalse(r(u("*Ich mache das Licht aus.*"), a("*Dagny zündet eine Kerze an.*")).dark); assertFalse(r(u("Mach das Licht nicht aus.")).dark); assertFalse(r(u("Das Licht ist schön.")).dark)
+        assertEquals("", Sofar.note(listOf(u("Hallo.")), "Dagny")); val n = Sofar.note(listOf(u("*Ich ziehe meine Stiefel aus.*"), a("*Dagny bläst die Kerze aus.*")), "Dagny"); assertTrue(n, "der Spieler trägt nicht mehr: Stiefel" in n && "Licht ist aus" in n) }
+    @Test fun moreMeansMore() { val c = Character(name = "Dagny", affection = 80); val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL))
+        fun u(t: String) = ChatMessage("user", t)
+        fun a(t: String) = ChatMessage("assistant", t)
+        fun go(n: Int, t: String = "*Ich küsse dich.*") = (1..n).flatMap { listOf(u("*Ich küsse dich.*"), a("*Dagny küsst dich, Nummer $it.*")) } + u(t)
+        val end = Embers.note(go(10), p, c); assertTrue("lange genug gedauert" in end && "entscheidet mit, wie es ausgeht" in end); assertFalse("hört mittendrin auf" in end)
+        val on = Embers.note(go(10, "*Ich küsse dich.* Hör nicht auf."), p, c); assertTrue("dass er mehr will" in on); assertFalse("lange genug gedauert" in on)
+        val later = go(10, "Mehr!") + a("*Dagny küsst dich.*") + u("*Ich küsse dich.*"); assertTrue("it holds for more than one answer", "dass er mehr will" in Embers.note(later, p, c)); assertTrue("not for ever", "lange genug gedauert" in Embers.note(go(10, "Mehr!") + a("*Dagny küsst dich.*") + go(5), p, c))
+        for (no in listOf("Ich kann nicht mehr.", "Nichts mehr.", "Du bist mehr als schön.")) assertNull(no, Sofar.more(listOf(u(no)))); assertEquals("a laugh in between", 5, Embers.deep(go(2) + a("*Dagny lacht.*") + go(2))) }
     @Test fun aLongSceneGoesSomewhereAndKnowsWhoYouAre() {
         fun u(t: String) = ChatMessage("user", t)
         fun a(t: String) = ChatMessage("assistant", t)

@@ -166,7 +166,7 @@ internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.g
 internal fun WearBar(name: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Ways(tr("👗 Was soll $name an eurem Abend tragen?", "👗 What should $name wear for your evening?"), ways, onWrite)
 
 @Composable
-private fun Ways(asks: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
+internal fun Ways(asks: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
     Text(asks, Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
         ways.forEach { (label, line) -> AssistChip({ onWrite(line) }, { Text(label) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }

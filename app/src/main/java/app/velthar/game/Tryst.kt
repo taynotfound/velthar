@@ -58,7 +58,7 @@ object Tryst {
     fun came(out: List<String>, name: String): List<String> = out.mapNotNull { o -> val k = o.substringAfter(':'); if (o.startsWith("them:")) HIDDEN.firstOrNull { it.key == k }?.let { tr("von $name: ${it.de}", "from $name: ${it.en}") }
         else (PREP.firstOrNull { it.key == k }?.let { tr(it.key, it.en) } ?: k).let { w -> tr("von dir: $w", "from you: $w") } }
     /** The same for the model, always in German: the player is "vom Spieler". */
-    fun told(out: List<String>, name: String) = out.mapNotNull { o -> val k = o.substringAfter(':'); if (o.startsWith("them:")) HIDDEN.firstOrNull { it.key == k }?.let { "${it.what.replace("{N}", name)} (von $name)" } else "$k (vom Spieler)" }.joinToString("; ")
+    fun told(out: List<String>, name: String) = out.mapNotNull { o -> val k = o.substringAfter(':'); if (o.startsWith("them:")) HIDDEN.firstOrNull { it.key == k }?.let { "${it.de} (von $name heimlich vorbereitet und dem Spieler an dem Abend ${if (it.key == "song") "vorgesungen" else "gezeigt"})" } else "$k (vom Spieler)" }.joinToString("; ")
     private val PRY = Regex("$B(?:versteck\\p{L}*|verbirg\\p{L}*|heckst|überrasch\\p{L}*|einen (?:kleinen )?tipp|was hast du (?:da|vor|vorbereitet)|verrat\\p{L}*|hiding|hide|surpris\\p{L}*|a hint|up to)$E", RegexOption.IGNORE_CASE)
     fun pries(said: String) = PRY.containsMatchIn(said)
     /** Shown in the chat while there is something to find out: what it says, on the button, and what is written then. */

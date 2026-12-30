@@ -1,0 +1,31 @@
+package app.velthar.ai
+
+/**
+ * Alone with somebody, a gesture sometimes slips into the novel: *Die Tinte verschmiert an seiner Wange*, and it is the player's own cheek
+ * (measured 2026-12-30: four answers out of twelve with one companion). Where she is a she, his cheek can only be yours.
+ * Only German, only while the two are close, only parts of a body, and only as long as nobody else has turned up in the gesture before.
+ */
+object OnlyYou {
+    private val GESTURE = Regex("\\*([^*\\n]+)\\*")
+    private const val BODY = "(?:Wangen?|Hals|Kinn|Lippen?|Unterlippe|Mund|Mundwinkel|Brust|Schultern?|Schulterblatt|Haar|Haare|Haaransatz|Nacken|Hand|Handgelenk|Handrücken|Handfläche|Finger|Fingern|Ohr|Ohrläppchen|Stirn|Schläfe|Rücken|Hüfte|Knie|Arm|Oberarm|Unterarm|Taille|Gesicht|Kiefer|Nase|Nasenspitze|Augen|Haut|Bauch|Kehle|Schlüsselbein|Puls|Herz|Herzschlag|Atem|Kragen|Hemd|Ärmel|Mantelkragen)"
+    /** A thing that is a "he" in German has no cheek; a raven has a neck. */
+    private val THING = Regex("$BODY|\\p{Lu}\\p{Ll}*(?:mantel|kragen|ärmel|umhang|stoff|becher|stuhl|tisch|finger|daumen)|Mantel|Stoff|Umhang|Becher|Stuhl|Tisch|Daumen|Kuss|Blick|Raum|Boden|Wein|Tee|Regen|Wind|Schein|Moment|Augenblick|Duft|Geruch|Gürtel|Knopf|Handschuh|Zeigefinger|Rand|Abstand")
+    private val HE = Regex("(?<!\\p{L})(?:[Ee]r|[Dd]er|[Ee]in|[Jj]emand|[Kk]einer)(?!\\p{L})(?: (\\p{Lu}\\p{Ll}+))?"); private val HE_IS = Regex("[Ee]r|[Jj]emand")
+    private val SOMEBODY = Regex("(?:^|[.!?…] |, | und )(\\p{Lu}\\p{Ll}+) \\p{Ll}+t(?!\\p{L})")
+    private val OWN = setOf("Sie", "Ihr", "Ihre", "Es", "Das")
+    private val HIS = Regex("(?<!\\p{L})([Ss])ein(e[mnrs]?)? (?=(?:\\p{Ll}+ )?$BODY(?!\\p{L}))"); private val HERS = Regex("(?<!\\p{L})(?:([Ii])hr)(e[mnrs]?)? (?=(?:\\p{Ll}+ )?$BODY(?!\\p{L}))")
+    private val HIM = Regex("(?<!\\p{L})((?:zieht?|ziehe|küsst|küsse|drückt|drücke|schiebt|schiebe|hält|halte) )ihn(?= (?:am|an sich|an mich|zu sich|zu mir|näher|noch einmal|fester|enger|auf d)(?!\\p{Ll}{3}))"); private val TO_HIM = Regex("(?<!\\p{L})ihm(?= (?:über|durch|auf|an|in|um|von) d(?:ie|en|as|er) $BODY(?!\\p{L})| (?:durchs|ins) (?:Haar|Gesicht|Ohr))")
+    private val A_HIM = Regex("(?<!\\p{L})(?:den|einen|ihren|meinen|diesen|der|dem|einem) \\p{Lu}")
+
+    /** [gender] of the one who speaks as [Prompts.genderOf] says it, [player]: "m", "w" or unsaid, [name]: what the speaker is called, [others]: everybody else around. */
+    fun told(text: String, gender: String?, player: String, name: String, others: List<String>): String { val she = gender?.startsWith("w") ?: return text
+        // Two women, two men: whose cheek it is stays open, and what stays open stays as it is.
+        if (she && player == "w" || !she && player != "w") return text
+        return text.replace(GESTURE) { g -> var t = g.groupValues[1]; if (t.any { it in "„“”»«\"" } || others.any { it.length > 2 && t.contains(it, true) }) return@replace g.value
+            fun alone(before: String) = HE.findAll(before).none { m -> m.groupValues[1].let { n -> if (n.isEmpty()) HE_IS.matches(m.value) else !THING.matches(n) } } && SOMEBODY.findAll(before).none { m -> m.groupValues[1].let { it !in OWN && it != name && !THING.matches(it) } }
+            if (she) { t.let { s -> t = HIS.replace(s) { m -> if (alone(s.take(m.range.first))) (if (m.groupValues[1] == "S") "D" else "d") + "ein" + m.groupValues[2] + " " else m.value } }
+                t.let { s -> t = HIM.replace(s) { m -> s.take(m.range.first).let { b -> if (alone(b) && !A_HIM.containsMatchIn(b)) m.groupValues[1] + "dich" else m.value } } }
+                t.let { s -> t = TO_HIM.replace(s) { m -> s.take(m.range.first).let { b -> if (alone(b) && !A_HIM.containsMatchIn(b)) "dir" else m.value } } }
+            } else t.let { s -> t = HERS.replace(s) { m -> if (s.take(m.range.first).let { b -> Regex("(?<!\\p{L})(?:[Ss]ie|[Dd]ie|[Ee]ine)(?!\\p{L})(?! (?:(?:\\p{Ll}+) )?$BODY)").containsMatchIn(b) || SOMEBODY.findAll(b).any { it.groupValues[1] !in setOf("Er", "Sein", "Seine", "Es", name) } }) m.value else (if (m.groupValues[1] == "I") "D" else "d") + "ein" + m.groupValues[2] + " " } }
+            "*$t*" } }
+}

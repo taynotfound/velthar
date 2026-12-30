@@ -43,7 +43,9 @@ object RadioPlay {
     /** Is [word] what one calls a person (a trade, a rank, a kind of people)? */
     fun isPerson(word: String) = PERSON.matches(word)
     private val PERSON = Regex("(?i)(?:.*(?:mann|frau|wirt|händler|wache|wächter|schmied|bauer|bäuer|kutscher|bettler|priester|mönch|soldat|hauptmann|bote|reiter|zöllner|fischer|müller|bäcker|jäger|ritter|magier|hexer?|richter|diener|knecht|magd|krieger|seemann|kapitän|matrose|dieb|räuber|gnom|zwerg|troll|kobold|geist|dämon|alte|fremde|greis|gastwirt|keeper|guard|smith|farmer|merchant|priest|soldier|woman|man|stranger|innkeeper|captain|sailor|thief|dwarf|goblin|ghost|hunter)(?:in|r|n)?)")
-    private val SOMEONE = Regex("(?<!\\p{L})(der|die|das|ein|eine|the|an?)\\s+(?:\\p{Ll}+\\s+){0,2}(\\p{L}{3,})", RegexOption.IGNORE_CASE)
+    private val SOMEONE = Regex("(?<!\\p{L})(der|die|das|ein|eine|the|an?)\\s+((?:\\p{L}+\\s+){0,2}\\p{L}{3,})", RegexOption.IGNORE_CASE)
+    /** Who is meant after the article: "Der Wirt ruft von unten" means the innkeeper, not "von". Past the first noun it is about something else. */
+    private fun meant(words: String): String? { val w = words.split(Regex("\\s+")); val noun = w.indexOfFirst { it[0].isUpperCase() }; return (if (noun < 0) w else w.subList(noun, noun + 1)).firstOrNull { PERSON.matches(it) } }
 
     /** Breaks [page] into who says what. [known] are the people of the story; others get a voice from how the page calls them. */
     fun cast(page: String, known: List<Role>, narrator: NaturalVoice.Speaker = NaturalVoice.voiceFor(null)): List<Line> {
@@ -62,7 +64,7 @@ object RadioPlay {
                 val told = first.isNotEmpty() && (VERB.matches(first[0]) || !par[q.last - 1].let { it in ".!?…" } && first.take(4).any { VERB.matches(it) } || first.getOrNull(1)?.let { VERB.matches(it) } == true && first[0].lowercase() in HE + SHE)
                 fun pronoun(ws: List<String>): Role? { val she = ws.any { it.lowercase() in SHE }; val he = ws.any { it.lowercase() in HE }; if (she == he) return null
                     val ok = { r: Role -> r.female == null || r.female == she }; return last?.takeIf(ok) ?: named(par.substring(0, q.first)).lastOrNull(ok) ?: out.asReversed().firstNotNullOfOrNull { it.role }?.takeIf(ok) }
-                fun figure(t: String): Role? = SOMEONE.findAll(t).firstOrNull { PERSON.matches(it.groupValues[2]) }?.let { m -> val n = m.groupValues[2]; people.firstOrNull { it.name == n } ?: run {
+                fun figure(t: String): Role? = SOMEONE.findAll(t).firstNotNullOfOrNull { m -> meant(m.groupValues[2])?.let { m to it } }?.let { (m, n) -> people.firstOrNull { it.name == n } ?: run {
                     val f = when { n.lowercase().endsWith("in") || n.lowercase().endsWith("frau") || n.lowercase().endsWith("woman") || m.groupValues[1].lowercase() in setOf("die", "eine") -> true; m.groupValues[1].lowercase() in setOf("the", "a", "an") -> female(n); else -> false }
                     Role(n, voiceOf(n, f, taken), f).also { people += it } } }
                 fun stranger(): Role? { val v = first.indexOfFirst { VERB.matches(it) }; if (v < 0) return null

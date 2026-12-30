@@ -2602,6 +2602,9 @@ ${Prompts.contentRules(profile.filters)}
     /** An evening read aloud, on the phone only. An evening in an adventure is a story's page and is read like one. */
     fun hearNight(c: Character, n: Night) { if (Speech.speaking) return stopSpeaking(); val page = nightPage(c, n); if (page.isEmpty()) return; val her = app.velthar.ai.RadioPlay.Role(c.name, NaturalVoice.voiceFor(c), who = c)
         listen(if (n.why.startsWith("»")) linesOf(Story(messages = page, companionIds = listOf(c.id)), page.first()) + app.velthar.game.Nights.aloud(emptyList(), c.name.callName(), myRole(), her, n.eyes) else app.velthar.game.Nights.aloud(page, c.name.callName(), myRole(), her, n.eyes)) }
+    /** Which sentence that evening is remembered by. */
+    fun nameNight(charId: String, at: Long, said: String) { val c = character(charId) ?: return; val page = nightPage(c, c.nights.firstOrNull { it.at == at } ?: return)
+        updateProfile { p -> p.copy(characters = p.characters.map { x -> if (x.id == charId) x.copy(nights = app.velthar.game.Nights.named(x.nights, at, said, page, x)) else x }) }; sfx(Sfx.PAGE) }
     fun dearNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = c.nights.map { if (it.at == at) it.copy(dear = !it.dear) else it }) else c }) }
     fun toggleMoment(charId: String, m: ChatMessage) {
         val c = character(charId) ?: return

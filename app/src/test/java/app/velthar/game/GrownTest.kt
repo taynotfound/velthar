@@ -315,6 +315,11 @@ class GrownTest {
             "*hält kurz still und legt die Hand an deine Wange*" to "*legt die Hand an deine Wange*")) assertEquals(now, Embers.thawed(near, p, was))
         for (s in listOf("*hält still, die behandschuhte Hand bleibt liegen*", "*Hält still, eine Herzschlaglang, dann neigt sich dein Kinn*", "*Hält still, dann wandert eine Hand an deine Wange.*", "*hält still, nicht aus Angst*", "Er hält still, lacht.", "*hält deine Hand still, lächelt*", "*Lacht.* Gut. *Hält still, lächelt.*")) assertEquals(s, Embers.thawed(near, p, s))
         val s = "*Hält still, lächelt dich an.*"; assertEquals("asked to", s, Embers.thawed(near + ChatMessage("user", "Bleib so. *Ich küsse dich.*"), p, s)); assertEquals("nothing going on", s, Embers.thawed(listOf(ChatMessage("user", "Eine Wespe!")), p, s)); assertEquals(s, Embers.thawed(near, p.copy(grownUp = 0), s)) }
+    @Test fun theSentenceOfAnEvening() { val c = Templates.companion("dagny")!!.toCharacter().copy(affection = 80); val page = "Der Regen trommelt auf das Dach der Scheune, und irgendwo schnaubt ein Pferd. Dagny küsst dich. »Bleib heute einfach hier bei mir«, sagt Dagny. Der Wirt ruft von unten: »Das Tor wird jetzt geschlossen!«"
+        assertEquals(listOf("Bleib heute einfach hier bei mir"), Nights.lines(page, c, true)); assertEquals(listOf("Komm.", "Nur ein Stück."), Nights.lines("*rückt näher* Komm. *lacht* Nur ein Stück. …", c))
+        val p = Profile(grownUp = 1, filters = Filters(romance = 3)); val b = Nights.book("Die Scheune"); val t = listOf(ChatMessage("user", "Ich küsse Dagny."), ChatMessage("assistant", "Dagny küsst dich zurück."), ChatMessage("user", "Ich küsse Dagny."), ChatMessage("assistant", page))
+        assertEquals("the narrator is not her", "Bleib heute einfach hier bei mir", Nights.kept(c, t, p, 5L, "", b, b).single().said)
+        val n = listOf(Night(1L, said = "Alt."), Night(2L, why = b, said = "Alt.")); assertEquals(listOf("Alt.", "Bleib heute einfach hier bei mir"), Nights.named(n, 2L, "Bleib heute einfach hier bei mir", t, c).map { it.said }); assertEquals("only what was said", n, Nights.named(n, 2L, "Ich liebe dich.", t, c)) }
     @Test fun aLongEveningForgetsNothing() {
         fun u(s: String) = ChatMessage("user", s)
         fun a(s: String) = ChatMessage("assistant", s)

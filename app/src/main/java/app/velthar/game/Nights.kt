@@ -10,7 +10,12 @@ object Nights {
     private const val HOURS = 10 * 3_600_000L; private const val DAY = 86_400_000L
     private val SAID = Regex("\\*[^*]*\\*")
     /** Something they said, short enough to remember: the words, not what happened. */
-    private fun line(t: String) = t.replace(SAID, " ").split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”') }.filter { it.length in 16..110 }.maxByOrNull { it.length }.orEmpty()
+    private fun line(t: String, c: Character, tale: Boolean) = lines(t, c, tale).filter { it.length in 16..110 }.maxByOrNull { it.length }.orEmpty()
+    /** The sentences [c] speaks in it. In an adventure a narrator writes: only what stands in quotes and is theirs counts there. */
+    fun lines(t: String, c: Character, tale: Boolean = false): List<String> { val own = if (tale) app.velthar.ai.RadioPlay.cast(t, listOf(app.velthar.ai.RadioPlay.Role(c.name, app.velthar.ai.NaturalVoice.voiceFor(c), who = c))).filter { it.role?.name == c.name }.joinToString("\n") { it.text } else t.replace(SAID, "\n")
+        return own.split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”', '»', '«', ',').trim() }.filter { it.length in 4..160 && it.any(Char::isLetter) }.distinct() }
+    /** The player says which sentence an evening hangs on; it stands above it in the chronicle, and it is what they are reminded of. Only what was really said. */
+    fun named(nights: List<Night>, at: Long, said: String, page: List<ChatMessage>, c: Character) = nights.map { n -> if (n.at == at && page.any { it.role == "assistant" && said in lines(it.text, c, n.why.startsWith("»")) }) n.copy(said = said) else n }
 
     private val SELF = Regex("(?<!\\p{L})(?:ich|mich|mir|mein\\p{L}*|i|me|my)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val NO_VERB = setOf("erst", "jetzt", "fast", "nicht", "dort", "zuletzt", "sanft", "leicht", "dicht", "fest", "selbst", "zuerst", "mit", "seit", "gut", "laut", "is", "as", "his", "its", "always", "perhaps")
@@ -40,7 +45,7 @@ object Nights {
     /** After an answer: is this a night to remember? One evening is one entry; its sentence may still get better. */
     fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene, why: String = "", book: String = ""): List<Night> {
         if (!Grown.sensual(p) || c.affection < 40 || Embers.at(scene(turns, book), p.filters.safeword) != Embers.At.THERE) return c.nights
-        val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull(); val new = listOfNotNull(Embers.found(c, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), turns.lastOrNull { it.role == "assistant" }?.text.orEmpty()))
+        val said = turns.lastOrNull { it.role == "assistant" }?.text?.let { line(it, c, book.isNotEmpty()) }.orEmpty(); val last = c.nights.lastOrNull(); val new = listOfNotNull(Embers.found(c, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), turns.lastOrNull { it.role == "assistant" }?.text.orEmpty()))
         return if (last != null && lasts(last, turns, book, now)) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else room(c.nights + Night(now, place.take(60), said, why.take(80), found = new)) }
     const val MOST = 30
     /** The oldest make room, but never a favourite; what came to light on them, and that they were there at all, stays. */

@@ -40,6 +40,8 @@ object OnePerson {
     fun gesture(g: String, her: Boolean): String { if (!DOES.containsMatchIn(g) || !MINE.containsMatchIn(g) && !MINE_BIG.containsMatchIn(g) && !ME.containsMatchIn(g) && !Regex("(?<!\\p{L})Ich(?!\\p{L})").containsMatchIn(g) || g.any { it in "„“»«\"" }) return g; return turned(g, her) ?: g }
     /** The whole gesture told of "her" or "him"; null when one word of it isn't certain. */
     private fun turned(g: String, her: Boolean): String? = g.split(SENTENCE).map { sentence(it, her) ?: return null }.joinToString("")
+    /** What the player does, told of "him": "Ich küsse dich" is "Er küsst dich", with "dich" still the one it was done to. Null when it isn't certain. */
+    fun ofPlayer(g: String): String? = turned(g.trim(), false)
     private fun sentence(g: String, her: Boolean): String? { val she = if (her) "sie" else "er"; var sure = true
         fun own(m: MatchResult) = (if (her) "ihr" else "sein") + m.groupValues[1]
         fun at(m: MatchResult) = m.groupValues[1] + " " + if (m.groupValues[2] == "mir") (if (her) "ihr" else "ihm") else if (her) "sie" else "ihn"

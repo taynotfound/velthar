@@ -33,7 +33,16 @@ object Blind {
     private fun felt(t: String) = FEEL_DE in t || FEEL_EN in t
     private fun touched(t: String) = TOUCH_DE in t || TOUCH_EN in t
     /** Any line of this game: while it goes on, the two of them are close. */
-    fun part(t: String) = begins(t) || felt(t) || touched(t)
+    fun part(t: String) = begins(t) || felt(t) || touched(t) || wished(t)
+    // Right at the first guess: one wish. [does]: what they do about it, so that it is granted and not talked about.
+    class Wish(val de: String, val en: String, val askDe: String, val askEn: String, val does: String) { val name get() = tr(de, en); val ask get() = tr("$WISH_DE $askDe", "$WISH_EN $askEn") }
+    private const val WISH_DE = "Gleich beim ersten Mal, also habe ich einen Wunsch frei:"; private const val WISH_EN = "Right the first time, so I get a wish:"
+    val WISHES = listOf(
+        Wish("Dasselbe am Hals", "The same on my neck", "Noch einmal dasselbe, aber am Hals.", "The same thing again, but on my neck.", "{N} streicht damit noch einmal über die Haut des Spielers, diesmal unendlich langsam vom Ohr den Hals hinunter, und beobachtet dabei genau, was es mit dem Spieler macht"),
+        Wish("Wohin du willst", "Wherever you like", "Küss mich dort, wo du es am liebsten tust.", "Kiss me where you like it best.", "{N} überlegt sichtlich, entscheidet sich für EINE ganz bestimmte Stelle am Gesicht, am Hals oder an der Hand des Spielers, küsst sie und sagt, warum gerade dort"),
+        Wish("Was hast du gedacht?", "What did you think?", "Sag mir, was du gedacht hast, während ich nichts sehen konnte.", "Tell me what you were thinking while I couldn't see.", "{N} rückt näher und sagt ehrlich EINEN ganz bestimmten Gedanken über den Spieler, der {N} kam, als der Spieler die Augen geschlossen hatte, und danach fällt es {N} schwer, den Blick zu halten"))
+    private fun wished(t: String) = WISH_DE in t || WISH_EN in t
+    fun wishes(s: State) = if (s.at == At.SOLVED && s.wrong.isEmpty() && s.fresh) WISHES else emptyList()
     private val NAMES = THINGS.map { x -> Regex("(?<!\\p{L})(?:" + (when (x.icon) { "👃" -> listOf("Nase\\p{L}*", "nose"); "👄" -> listOf("Lippen?", "Mund", "lips?", "mouth"); "🧊" -> listOf("Eis\\p{L}*", "ice\\p{L}*"); "🧣" -> listOf("Seide\\p{L}*", "Tuch", "silk", "scarf"); "🌿" -> listOf("Rosmarin\\p{L}*", "Zweig\\p{L}*", "rosemary", "sprig"); "🖌️" -> listOf("Pinsel\\p{L}*", "\\p{L}*brush"); else -> listOf(x.de + "n?", x.en + "s?") }).joinToString("|") + ")(?!\\p{L})", RegexOption.IGNORE_CASE) }
     private fun named(t: String): Int = NAMES.indexOfFirst { it.containsMatchIn(t) }
     /** Typed instead of tapped: "Is it a feather?", or two words. "Wait, your lips are cold" is no guess. */
@@ -42,7 +51,7 @@ object Blind {
     private fun pick(l: Int, vararg k: Any) = Math.floorMod(((k.joinToString("·") + "·blind").hashCode() * -1640531527) ushr 9, l)
 
     /** FEEL: the player guesses; SOLVED: right; TOLD: wrong twice, the eyes are open again. READ: they guess the player's thing; MISREAD: something else. */
-    enum class At { FEEL, SOLVED, TOLD, READ, MISREAD }
+    enum class At { FEEL, SOLVED, TOLD, READ, MISREAD, /** the wish for a first right guess; State.said says which */ WISH }
     /** [wrong]: the player's guesses so far; [said]: the newest wrong one, or theirs. [fresh]: the newest line of the player is part of it. */
     class State(val at: At, val i: Int, val wrong: List<Int>, val said: Int, val fresh: Boolean, val key: Int, val since: Long) { val thing get() = THINGS[i] }
     fun state(all: List<ChatMessage>, c: Character, safeword: String = ""): State? { val turns = Embers.sitting(all).filter { it.role == "user" }; val since = turns.firstOrNull()?.time ?: return null; var s: State? = null; var idle = 0; var rounds = 0; var missed: Boolean? = null; val order = THINGS.indices.sortedBy { pick(1000, c.id, since, it) }
@@ -50,6 +59,7 @@ object Blind {
             val g = if (o?.at != At.FEEL) -1 else if (felt(t)) named(t.substringAfter(if (FEEL_DE in t) FEEL_DE else FEEL_EN)) else typed(t)
             when { begins(t) -> { idle = 0; s = State(At.FEEL, order[rounds++ % order.size], emptyList(), -1, true, rounds, since) }
                 touched(t) -> { idle = 0; val x = named(t.substringAfter(if (TOUCH_DE in t) TOUCH_DE else TOUCH_EN)); if (x >= 0) missed = missed?.not() ?: (pick(2, c.id, x, since) == 0); s = if (x < 0) null else if (missed == false) State(At.READ, x, emptyList(), x, true, rounds, since) else State(At.MISREAD, x, emptyList(), THINGS[x].like, true, rounds, since) }
+                o != null && wished(t) -> { idle = 0; val w = WISHES.indexOfFirst { it.askDe in t || it.askEn in t }; s = if (w < 0 || wishes(o).isEmpty()) null else State(At.WISH, o.i, emptyList(), w, true, o.key, since) }
                 o != null && g >= 0 -> { idle = 0; s = if (g == o.i) State(At.SOLVED, o.i, o.wrong, g, true, o.key, since) else State(if (o.wrong.isEmpty()) At.FEEL else At.TOLD, o.i, o.wrong + g, g, true, o.key, since) }
                 o != null -> { idle++; s = if (idle > 2 || o.at != At.FEEL) null else State(o.at, o.i, o.wrong, -1, false, o.key, since) } } }
         return s }
@@ -78,7 +88,8 @@ object Blind {
         return " | AUGEN ZU, WOMIT IST DAS?: " + when (s.at) {
             At.FEEL -> if (s.said < 0) "Der SPIELER hat die Augen geschlossen und hält $n den Unterarm hin. Die Antwort BEGINNT damit, dass $n etwas über die Haut des Spielers zieht, ${PATH[pick(PATH.size, c.id, s.i, s.key)]}. Für den Spieler fühlt es sich so an: ${t.feelDe}. Das wird beschrieben, in eigenen Worten.$hush"
                 else "Der Spieler rät »${x(s.said)}«, und das ist FALSCH. Die Antwort BEGINNT mit einem leisen, sehr zufriedenen Nein von $n. Dann zieht $n es noch einmal über die Haut des Spielers, viel langsamer als vorher: ${t.feelDe}. Ein einziger Hinweis: ${t.moreDe}. Mehr verrät $n nicht. In der ganzen Antwort heißt es weiter nur »es« oder »etwas«, auch beim Erzählen. "
-            At.SOLVED -> "Der Spieler rät »${t.de}«, und das ist RICHTIG. Die Antwort BEGINNT damit, dass $n ${if (s.wrong.isEmpty()) "kurz beleidigt ist, weil es so schnell ging" else "widerwillig zugibt, dass der Spieler jetzt doch darauf gekommen ist"}. Der Spieler darf die Augen öffnen. Dann bekommt der Spieler von $n einen Kuss genau dorthin, wo ${t.withDe.removePrefix("mit ").let { "die Berührung ($it)" }} aufgehört hat. "
+            At.SOLVED -> "Der Spieler rät »${t.de}«, und das ist RICHTIG. Die Antwort BEGINNT damit, dass $n ${if (s.wrong.isEmpty()) "kurz beleidigt ist, weil es so schnell ging" else "widerwillig zugibt, dass der Spieler jetzt doch darauf gekommen ist"}. Der Spieler darf die Augen öffnen. Dann bekommt der Spieler von $n einen Kuss auf genau die Stelle an Arm oder Hals, über die $n zuletzt gestrichen hat. " + (if (s.wrong.isEmpty()) "Danach gibt $n zu, dass der Spieler sich damit einen Wunsch verdient hat, und wartet gespannt, welchen. " else "")
+            At.WISH -> "Der Spieler hat es auf Anhieb erraten (es war: ${t.de}) und löst jetzt seinen Wunsch ein. $n erfüllt ihn sofort und gern. Die Antwort BEGINNT mit genau dieser Handlung: ${WISHES[s.said].does.replace("{N}", n)}. "
             At.TOLD -> "Der Spieler rät »${x(s.said)}«, wieder daneben. Die Antwort BEGINNT damit, dass $n lacht und dem Spieler sagt, er soll die Augen aufmachen. Jetzt sieht er es: Berührt hat ihn $n ${t.withDe}. $n sagt, woran man es hätte merken können, und fordert zum Trost einen Kuss. "
             At.READ -> "Der SPIELER hält $n die Augen zu und berührt $n ${t.withDe} am Unterarm. Die Antwort BEGINNT damit, was das mit $n macht: Gänsehaut, ein Zucken, ein angehaltener Atem. $n braucht einen Moment und sagt dann das Richtige: »${t.de}«. $n sagt auch, was daran verraten hat, was es ist. "
             At.MISREAD -> "Der SPIELER hält $n die Augen zu und berührt $n am Unterarm. $n sieht nichts, denn die Hand des Spielers liegt noch auf den Augen. $n rät FALSCH und ist sich vollkommen sicher: »${x(s.said)}«. Die Antwort BEGINNT damit, was die Berührung mit $n macht. Dann sagt $n laut, es sei »${x(s.said)}«, und begründet das ernsthaft. Auf das Richtige kommt $n nicht; $n verlangt, die Augen aufmachen zu dürfen. " } +

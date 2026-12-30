@@ -98,12 +98,16 @@ object Nights {
     /** Seen through their eyes: only an evening both of them saw through to the end, and that is still there to read. */
     fun mayTell(n: Night, page: List<ChatMessage>, c: Character, p: Profile) = n.eyes.isEmpty() && !n.stopped && !n.quit && !c.dead && c.kindOf == Kind.HUMAN && Grown.sensual(p) && page.any { it.role == "assistant" }
     /** What they go by: that evening, word for word, and what each of them wished for afterwards. */
-    fun eyes(n: Night, page: List<ChatMessage>): String { val tale = n.why.startsWith("»"); val from = maxOf(0, page.size - 16)
-        fun told(m: ChatMessage) = (if (m.role == "user") "Spieler: " else if (tale) "Erzähler: " else "Du: ") + m.text.replace(Regex("\\s+"), " ").trim().take(500)
-        return listOf("ORT" to n.place, "ANLASS" to n.why, "DABEI WAR" to Tryst.told(n.things, "dir"), "DANACH SAGTE DER SPIELER" to n.next).filter { it.second.isNotBlank() }.joinToString("") { "${it.first}: ${it.second}\n" } +
-            "DIESER ABEND:\n" + (if (from > 4) page.take(4).joinToString("\n", postfix = "\n(…)\n", transform = ::told) else if (from > 0) page.take(from).joinToString("\n", postfix = "\n", transform = ::told) else "") + page.drop(from).joinToString("\n", transform = ::told) +
-            (page.drop(from).filter { it.role == "user" }.flatMap { DOES.findAll(it.text).map { m -> m.groupValues[1].trim().trimEnd('.') } }.takeLast(4).ifEmpty { null }?.let { l -> "\nDAS TAT DER SPIELER (du hast es nur erlebt, nie selbst getan): " + l.joinToString(" / ") { "»${it.take(160)}«" } + ". „Ich“ und „mein“ ist darin der Spieler, „dir“ und „dich“ bist du." } ?: "") + "\nIn deinem Text ist es umgekehrt: Du schreibst „ich“ von dir und sprichst den Spieler immer mit „du“ an, nie mit Namen, nie als „er“ oder „sie“." }
-    private val DOES = Regex("\\*([^*\n]+)\\*")
+    fun eyes(n: Night, page: List<ChatMessage>, c: Character? = null): String { val tale = n.why.startsWith("»"); val from = maxOf(0, page.size - 16)
+        // In a chat both say "I" and "you", and they mixed up who had done what. So it is taken apart: who does, who says.
+        fun told(m: ChatMessage): String { val t = m.text.replace(Regex("\\s+"), " ").trim().take(500); if (tale) return (if (m.role == "user") "Spieler: " else "Erzähler: ") + t
+            val mine = m.role == "user"; return PARTS.findAll(t).mapNotNull { p -> val does = p.groupValues[1].trim(); val says = p.groupValues[2].trim().trim('"', '„', '“', '”', '»', '«')
+                if (does.isNotEmpty()) (if (mine) "Der SPIELER tut das: " + (app.velthar.ai.OnePerson.ofPlayer(does)?.takeIf { it != does || !Regex("\\bI\\b").containsMatchIn(does) } ?: "$does („ich“ und „I“ ist hier der Spieler, „dich“ und „you“ bist du)") else "DU tust das: " + does.replace(Regex("(?<!\\p{L})(dich|dir|dein\\p{L}*)(?!\\p{L})")) { w -> when (w.value) { "dich" -> "den Spieler"; "dir" -> "dem Spieler"; else -> w.value + " (des Spielers)" } } + if (Regex("\\byour?\\b").containsMatchIn(does)) " (“you” ist hier der Spieler)" else "")
+                else if (says.any(Char::isLetter)) (if (mine) "Der SPIELER sagt: »$says«" else "DU sagst: »$says«") else null }.joinToString("\n") }
+        return listOf("ORT" to n.place, "ANLASS" to n.why, "DABEI WAR" to Tryst.told(n.things, "dir"), "GESPIELT" to (c?.let { played(it, n) } ?: "")).filter { it.second.isNotBlank() }.joinToString("") { "${it.first}: ${it.second}\n" } +
+            "DIESER ABEND, der Reihe nach:\n" + (if (from > 4) page.take(4).joinToString("\n", postfix = "\n(…)\n", transform = ::told) else if (from > 0) page.take(from).joinToString("\n", postfix = "\n", transform = ::told) else "") + page.drop(from).joinToString("\n", transform = ::told) +
+            (if (n.next.isBlank()) "" else "\nERST DANACH, für ein anderes Mal, sagte der SPIELER: »${n.next}« An diesem Abend war das noch nicht so.") + "\nIn deinem Text heißt der Spieler „du“, nie bei seinem Namen, nie „er“ oder „sie“; du selbst bist „ich“. Was du nur denkst, darf neu sein; was jemand tut, sagt oder mitbringt, steht oben, und mehr geschah nicht." }
+    private val PARTS = Regex("\\*([^*]+)\\*|([^*]+)")
 
     /** Picked up where it broke off: still the same evening, so it moves along instead of becoming two. [turns]: the talk before that. */
     fun resumed(nights: List<Night>, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull() ?: return nights; val scene = Pickup.scene(turns); if (scene.isEmpty()) return nights

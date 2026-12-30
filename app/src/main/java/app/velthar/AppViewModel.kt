@@ -2606,7 +2606,7 @@ ${Prompts.contentRules(profile.filters)}
     fun seeNight(charId: String, at: Long) { val e = app.velthar.game.Nights; val c = character(charId) ?: return; val n = c.nights.firstOrNull { it.at == at } ?: return; val key = e.eyesKey(charId)
         val page = nightPage(c, n); val p = Grown.cast(profile, listOf(c), page); if (!e.mayTell(n, page, c, p) || isWaiting(key) || !spendMessage()) return
         aiLaunch(tr("${shortName(c)} denkt zurück …", "${shortName(c)} thinks back …"), key = key, paid = 1) { var there = false; try { var told = ""
-            for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN).complete(Prompts.nightEyesSystem(c, p, playerCharacter), listOf(ChatMessage("user", tr("Wie war dieser Abend für dich?", "What was that evening like for you?"))), "low", 1100, e.eyes(n, page))), c, app.velthar.game.Eyes.LONGEST + 300); if (outOfCharacter(told)) told = "" else if (app.velthar.game.Eyes.ofYou(told)) break }
+            for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN).complete(Prompts.nightEyesSystem(c, p, playerCharacter), listOf(ChatMessage("user", tr("Wie war dieser Abend für dich?", "What was that evening like for you?"))), "low", 1100, e.eyes(n, page, c))), c, app.velthar.game.Eyes.LONGEST + 300); if (outOfCharacter(told)) told = "" else if (app.velthar.game.Eyes.ofYou(told)) break }
             noteProvider(); told = Grown.eyeLevel(profile, Grown.noChild(page, profile, app.velthar.ai.AsIf.told(told))).trim()
             if (told.isBlank()) { error = tr("Der Blick verschwamm. Versuch es noch einmal.", "The view blurred. Try again."); return@aiLaunch }
             if (character(charId)?.nights?.none { it.at == at } != false) return@aiLaunch   // forgotten meanwhile
@@ -2758,7 +2758,8 @@ ${Prompts.contentRules(profile.filters)}
                 fun said(t: String) = if (s.learn.isNotBlank()) app.velthar.game.Course.unstar(t, spoken?.code, spoken?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
                     .map { if (it.role == "assistant") it.copy(text = said(it.text)).told() else Prompts.whoSays(it) }.let { app.velthar.game.Embers.staged(it, dyn, steering[storyId], "die Figur", pinned[storyId]) }.let { app.velthar.game.Retell.staged(it, another) }
-                var parsed = OutputParser.parse(pipeline(story = true).run(sys, dyn, window, maxTokens + 300), stateNow)
+                // Said at once and not only after a German page: that saves the second request.
+                var parsed = OutputParser.parse(pipeline(story = true).run(sys, dyn + app.velthar.ai.Tongue.let { t -> if (s.learn.isBlank() && !t.german(action)) t.last else "" }, window, maxTokens + 300), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {
                     OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens + 300), stateNow)

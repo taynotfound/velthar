@@ -178,7 +178,32 @@ internal fun HoldBar(c: Character, s: app.velthar.game.Hold.State, book: Boolean
 /** The ways into it, as buttons between the stage directions: a row of their own would take the words their room. */
 internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit): List<Pair<String, () -> Unit>> { val s = app.velthar.game.Spot; val n = c.name.callName(); val e = app.velthar.game.Embers
     val more = if (c.nights.isEmpty() || (e.secrets(c) - e.found(c)).isEmpty()) emptyList() else listOf(tr("💬 Was magst du?", "💬 What do you like?") to { onWrite(app.velthar.game.Knows.ask()) })
-    return more + (if (!c.spotKnown) listOf(tr("🔎 Empfindlichste Stelle", "🔎 Most sensitive spot") to open) else listOf(tr("✨ Genau da: ${s.of(c).name}", "✨ Right there: ${s.of(c).name}") to { onWrite(s.again(c)) }, (if (c.mineKnown.isEmpty()) tr("🔎 Jetzt sucht $n deine", "🔎 Now $n looks for yours") else tr("🔎 $n noch einmal suchen lassen", "🔎 Let $n look again")) to { onWrite(s.seek()) })) + (tr("😏 Wer zuerst küsst, verliert", "😏 Whoever kisses first loses") to { onWrite(app.velthar.game.Hold.start()) }) }
+    return more + (if (!c.spotKnown) listOf(tr("🔎 Empfindlichste Stelle", "🔎 Most sensitive spot") to open) else listOf(tr("✨ Genau da: ${s.of(c).name}", "✨ Right there: ${s.of(c).name}") to { onWrite(s.again(c)) }, (if (c.mineKnown.isEmpty()) tr("🔎 Jetzt sucht $n deine", "🔎 Now $n looks for yours") else tr("🔎 $n noch einmal suchen lassen", "🔎 Let $n look again")) to { onWrite(s.seek()) })) + (tr("😏 Wer zuerst küsst, verliert", "😏 Whoever kisses first loses") to { onWrite(app.velthar.game.Hold.start()) }) + (tr("✍️ Ein Wort auf den Rücken", "✍️ A word on the back") to { onWrite(app.velthar.game.Trace.start()) }) }
+
+/** A word on the back: the finger draws it, one letter after the other, and what was drawn fades again; below, what it could have been. */
+@Composable
+internal fun TraceBar(c: Character, s: app.velthar.game.Trace.State, haptics: Boolean, book: Boolean = false, onWrite: (String) -> Unit) { val t = app.velthar.game.Trace; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }; val at = app.velthar.game.Trace.At.FEEL
+    Column(Modifier.fillMaxWidth()) {
+        if (s.at == at) { var run by remember(s.word, s.key, s.wrong.size) { mutableIntStateOf(0) }; Traced(s.word, run, haptics, tr("$n schreibt dir mit dem Finger ein Wort mit ${s.word.length} Buchstaben auf den Rücken.", "$n draws a word of ${s.word.length} letters on your back."))
+            Row(Modifier.fillMaxWidth().padding(horizontal = Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text(if (s.wrong.isEmpty()) tr("✍️ Was schreibt $n da?", "✍️ What is $n writing?") else tr("✍️ Nicht »${s.wrong.last()}«. Es beginnt mit ${s.word.first()}.", "✍️ Not “${s.wrong.last()}”. It starts with ${s.word.first()}."), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); TextButton({ run++ }) { Text(tr("Noch mal spüren", "Feel it again")) } }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { t.choices(s, c).forEach { w -> AssistChip({ write(t.guess(w)) }, { Text(w) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
+        else { val mis = s.at == app.velthar.game.Trace.At.MISREAD
+            Ways(if (mis) tr("✍️ $n hat »${s.said}« gelesen.", "✍️ $n read “${s.said}”.") else tr("✍️ Es war »${s.word}«. Und jetzt?", "✍️ It was “${s.word}”. And now?"), (if (mis) listOf(tr("Noch einmal, langsamer", "Once more, slowly") to t.again(s.word)) else emptyList()) + (tr("Noch ein Wort für mich", "Another word for me") to t.start()) + t.words().filter { it != s.word }.map { w -> tr("✍️ „$w“ schreiben", "✍️ Write “$w”") to t.write(w) }, write) } } }
+
+/** The finger itself. It does not follow the system's animation scale: without the movement there would be nothing to feel. */
+@Composable
+private fun Traced(word: String, run: Int, haptics: Boolean, told: String) { val each = 1_050f; val stay = 900f; var now by remember(word, run) { mutableFloatStateOf(0f) }; val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; val ink = MaterialTheme.colorScheme.primary; val skin = MaterialTheme.colorScheme.surfaceContainerHigh
+    LaunchedEffect(word, run) { val first = withFrameMillis { it }; var felt = -1; while (now < word.length * each + stay) { now = withFrameMillis { it - first }.toFloat(); val i = (now / each * 3).toInt(); if (i != felt && i < word.length * 3) { felt = i; if (haptics) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } } }
+    val lines = remember(word) { word.map { app.velthar.game.Trace.strokes(it) } }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs).height(76.dp).clip(MaterialTheme.shapes.large).semantics { contentDescription = told }) {
+        drawRect(skin); val u = minOf(size.height * 0.68f / 14f, size.width / (word.length * 14f)); val top = (size.height - 14f * u) / 2; val left = (size.width - (word.length * 14f - 4f) * u) / 2
+        lines.forEachIndexed { k, strokes -> val began = k * each; val whole = strokes.sumOf { l -> l.zipWithNext { a, b -> kotlin.math.hypot(b.first - a.first, b.second - a.second).toDouble() }.sum() }.toFloat(); var way = 0f
+            strokes.forEach { l -> l.zipWithNext { a, b -> val len = kotlin.math.hypot(b.first - a.first, b.second - a.second); val t0 = began + way / whole * each * 0.85f; val t1 = began + (way + len) / whole * each * 0.85f; way += len
+                if (now > t0) { val part = if (t1 <= t0) 1f else ((now - t0) / (t1 - t0)).coerceIn(0f, 1f); val fade = (1f - (now - t1).coerceAtLeast(0f) / (each + stay * 0.6f)).coerceIn(0f, 1f)
+                    fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(left + (k * 14f + x) * u, top + y * u)
+                    val from = at(a.first, a.second); val to = at(a.first + (b.first - a.first) * part, a.second + (b.second - a.second) * part)
+                    if (fade > 0f) { drawLine(ink.copy(alpha = fade * 0.22f), from, to, 11.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round); drawLine(ink.copy(alpha = fade), from, to, 4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) }
+                    if (part < 1f) drawCircle(ink, 7.dp.toPx(), to) } } } } } }
 
 /** What is going on in secret at this fire and could go on now. */
 @Composable

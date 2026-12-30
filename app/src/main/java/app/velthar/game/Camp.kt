@@ -68,5 +68,40 @@ object Camp {
             Dawn.OURS -> "$n nickt, kommt einen Augenblick später hinaus und verstellt sich auf die eigene Art: " + (if (shy) "viel zu förmlich, mit einem vertauschten Stiefel oder Handschuh. " else "viel zu beiläufig, mit etwas vom Spieler am Leib, das keiner von beiden bemerkt hat. ") + (rest.firstOrNull()?.let { "${it.name.callName()} sieht es, sieht den Spieler an und sagt etwas völlig anderes. " } ?: "") + "Zwischen $n und dem Spieler geht ein Blick hin und her, den nur sie verstehen. "
             Dawn.TEA -> "$n ist noch halb im Schlaf, das Haar zerdrückt, die Stimme rau, und nimmt den Becher mit beiden Händen. Ein kurzer, ehrlicher Satz über die Nacht, ohne große Worte, und eine Kleinigkeit, die $n heute anders macht als gestern. " + (if (rest.isEmpty()) "" else "Draußen klappern die anderen schon mit dem Geschirr. ")
         } + "Kein Rückblick auf Einzelheiten, niemand macht ein schlechtes Gewissen. Danach darf der Tag beginnen; eine OPTION führt die Geschichte weiter. " }
+
+    /** What was to stay between the two of them doesn't stay quiet for long: first it nearly slips out, then somebody asks. */
+    class Secret(val c: Character, val asks: Character, val since: Int)
+    enum class Reply { TELL, DENY, THEIRS }
+    fun tell(n: String) = tr("„Ja. $n und ich“, sage ich und sehe $n dabei an.", "\"Yes. $n and I,\" I say, and look at $n as I say it.")
+    fun deny() = tr("„Keine Ahnung, was du meinst“, sage ich, eine Spur zu schnell.", "\"No idea what you mean,\" I say, a touch too quickly.")
+    fun theirs(n: String) = tr("Ich sehe zu $n hinüber. „Willst du es sagen?“", "I look across at $n. \"Do you want to tell them?\"")
+    private val REPLIES = listOf(Reply.TELL to Regex("^(?:„Ja\\. .{1,40} und ich“, sage ich und sehe|\"Yes\\. .{1,40} and I,\" I say, and look)"), Reply.DENY to Regex("^(?:„Keine Ahnung, was du meinst“, sage ich, eine Spur|\"No idea what you mean,\" I say, a touch)"), Reply.THEIRS to Regex("^(?:Ich sehe zu .{1,40} hinüber\\. „Willst du es sagen|I look across at .{1,40}\\. \"Do you want to tell them)"))
+    private fun reply(t: String) = REPLIES.firstOrNull { it.second.containsMatchIn(t) }?.first
+    private val OUT = Regex("(?<!\\p{L})(?:wir sind (?:jetzt |nun )?(?:zusammen|ein paar)|we(?:'re| are) (?:together|a couple))(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val ASKED = Regex("(?<!\\p{L})(?:ihr (?:beiden?|zwei)|euch (?:beiden?|zwei(?:en)?)|zwischen euch|you two|(?:the )?(?:two|both) of you|between you)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** Out loud: "Ihr beiden schaut euch an, als hättet ihr ein Geheimnis." asks without a question mark, too. */
+    private val QUOTE = Regex("„[^“”]*[“”]|»[^«]*«|“[^”]*”|\"[^\"]*\"")
+    private const val SLIP = 4; private const val ASK = 8; private const val LAST = 12
+    /** The secret as it stands after the last word of the player, or null once it is out, denied or forgotten. */
+    fun secret(turns: List<ChatMessage>, p: Profile, comps: List<Character>): Secret? { val mine = turns.filter { it.role == "user" }; val i = mine.indexOfLast { dawn(it.text) == Dawn.OURS }; if (i < 0 || mine.size - 1 - i > LAST) return null
+        if (mine.drop(i + 1).any { reply(it.text) != null || dawn(it.text) == Dawn.OPEN || OUT.containsMatchIn(it.text) }) return null
+        val c = here(comps).filter { mine[i].text.contains(it.name.callName()) }.maxByOrNull { it.name.callName().length }?.takeIf { may(p, it) } ?: return null; if (Embers.sore(turns, c.name)) return null
+        val asks = here(comps).filter { it.id != c.id && it.kindOf == Kind.HUMAN }.minByOrNull { Shame.of(it) } ?: return null; return Secret(c, asks, mine.size - 1 - i) }
+    private fun asked(page: String, s: Secret) = page.contains(s.asks.name.callName()) && QUOTE.findAll(page).any { ASKED.containsMatchIn(it.value) }
+    /** What one may answer, once the question is really on the page. */
+    fun replies(s: Story, p: Profile, comps: List<Character>): List<Pair<Reply, String>> { val turns = s.messages.filter { it.role != "image" }; val page = turns.lastOrNull()?.takeIf { it.role == "assistant" }?.text ?: return emptyList(); if (s.ending != null) return emptyList()
+        val x = secret(turns, p, comps)?.takeIf { it.since >= ASK && asked(page, it) } ?: return emptyList(); val n = x.c.name.callName(); return listOf(Reply.TELL to tell(n), Reply.DENY to deny(), Reply.THEIRS to theirs(n)) }
+    /** Everything about the day after, for the narrator. */
+    fun day(turns: List<ChatMessage>, p: Profile, comps: List<Character>): String = after(turns, p, comps).ifEmpty { hidden(turns.filter { it.role != "image" }, p, comps) }
+    private fun hidden(turns: List<ChatMessage>, p: Profile, comps: List<Character>): String { val said = turns.lastOrNull { it.role == "user" }?.text ?: return ""; if (app.velthar.ai.Prompts.signal(said, p.filters.safeword) >= 2 || Embers.at(turns, p.filters.safeword) != Embers.At.NONE) return ""
+        val page = turns.lastOrNull { it.role == "assistant" }?.text.orEmpty(); val answer = reply(said); val x = secret(if (answer == null) turns else turns.dropLastWhile { it.role != "user" }.dropLast(1), p, comps) ?: return ""; val n = x.c.name.callName(); val a = x.asks.name.callName(); val shy = Shame.of(x.c) >= 60
+        if (answer != null) return " | DAS GEHEIMNIS: " + when (answer) {
+            Reply.TELL -> (if (shy) "$n verschluckt sich beinahe und strahlt dann doch. " else "$n hat darauf gewartet und rückt vor aller Augen näher. ") + Embers.noticed(x.asks, n, turns.size) + ". Ab jetzt weiß es jeder, und keiner muss sich mehr verstellen. "
+            Reply.DENY -> "$a glaubt kein Wort und lässt es mit einem einzigen Satz gut sein. $n spielt mit, nicht besonders überzeugend, und streift im Vorbeigehen wie zufällig die Hand des Spielers. Es bleibt ihr Geheimnis, und $n findet das aufregend, nicht kränkend. "
+            Reply.THEIRS -> (if (shy) "$n holt Luft, sagt es in drei viel zu schnellen Wörtern und sieht dabei nur den Spieler an. " else "$n sagt es, laut, stolz und mit einem frechen Zusatz. ") + "$a hat die Antwort längst gewusst und wollte sie nur einmal hören. Ab jetzt weiß es jeder. " } + "Zwei, drei Sätze davon, dann geht die Geschichte weiter. "
+        if (DANGER.containsMatchIn(page) || DANGER.containsMatchIn(said)) return ""
+        return when { x.since == SLIP -> " | DAS GEHEIMNIS: Dass der Spieler und $n sich nahe sind, weiß noch niemand. In einem Nebensatz dieser Seite verrät $n es beinahe: ein Kosename, der herausrutscht, oder eine Hand, die zu lange liegen bleibt, und gleich darauf ein Ablenkungsmanöver, das alles schlimmer macht. $a hebt den Kopf und sagt noch nichts. "
+            x.since >= ASK && !asked(page, x) -> " | DAS GEHEIMNIS: Der Spieler und $n halten geheim, dass sie sich nahe sind. Am Ende dieser Seite, in einer ruhigen Minute, fragt $a die beiden geradeheraus danach, neugierig und ohne Vorwurf, auf die eigene Art und mit einer Kleinigkeit, an der $a es gemerkt hat. Im Satz kommt „ihr beiden“ vor. Die Antwort gehört dem Spieler, $n sagt noch nichts; nach der Frage kommen nur noch die drei OPTION-Zeilen. "
+            else -> "" } }
     private val GOES = Regex("schlaf(?:e|en)? (?:ein|jetzt|gehen)|lege? mich (?:hin|schlafen)|am (?:nächsten )?morgen|gute nacht|wecke? |breche? auf|good ?night|go to sleep|next morning|wake |set off", RegexOption.IGNORE_CASE)
 }

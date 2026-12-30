@@ -153,10 +153,19 @@ internal fun CampBar(lines: List<app.velthar.game.Camp.Line>, folk: List<Charact
 
 /** The morning after a shared tent: how much the others get to see. */
 @Composable
-internal fun DawnBar(ways: List<Pair<app.velthar.game.Camp.Dawn, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
-    Text(if (ways.size > 1) tr("☀️ Die anderen sind schon wach. Und ihr?", "☀️ The others are up already. And you two?") else tr("☀️ Der Morgen gehört noch euch.", "☀️ The morning is still yours."), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun DawnBar(ways: List<Pair<app.velthar.game.Camp.Dawn, String>>, onWrite: (String) -> Unit) = Ways(if (ways.size > 1) tr("☀️ Die anderen sind schon wach. Und ihr?", "☀️ The others are up already. And you two?") else tr("☀️ Der Morgen gehört noch euch.", "☀️ The morning is still yours."),
+    ways.map { (d, line) -> when (d) { app.velthar.game.Camp.Dawn.OPEN -> tr("Hand in Hand", "Hand in hand"); app.velthar.game.Camp.Dawn.OURS -> tr("Bleibt unter uns", "Just between us"); app.velthar.game.Camp.Dawn.TEA -> tr("Frühstück ans Zelt", "Breakfast at the tent") } to line }, onWrite)
+
+/** Somebody has noticed, and asks. */
+@Composable
+internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.game.Camp.Reply, String>>, onWrite: (String) -> Unit) = Ways(tr("🤫 $asks will es wissen. Was sagst du?", "🤫 $asks wants to know. What do you say?"),
+    ways.map { (r, line) -> when (r) { app.velthar.game.Camp.Reply.TELL -> tr("Zugeben", "Admit it"); app.velthar.game.Camp.Reply.DENY -> tr("Abstreiten", "Deny it"); app.velthar.game.Camp.Reply.THEIRS -> tr("$with entscheidet", "$with decides") } to line }, onWrite)
+
+@Composable
+private fun Ways(asks: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
+    Text(asks, Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
-        ways.forEach { (d, line) -> AssistChip({ onWrite(line) }, { Text(when (d) { app.velthar.game.Camp.Dawn.OPEN -> tr("Hand in Hand", "Hand in hand"); app.velthar.game.Camp.Dawn.OURS -> tr("Bleibt unter uns", "Just between us"); app.velthar.game.Camp.Dawn.TEA -> tr("Frühstück ans Zelt", "Breakfast at the tent") }) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
+        ways.forEach { (label, line) -> AssistChip({ onWrite(line) }, { Text(label) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
 
 /** What has happened to coats and candles so far; a tap writes the line that changes it. */
 @Composable

@@ -57,12 +57,13 @@ object Fireside {
         fun said(m: ChatMessage) = m.role == "user" && !m.text.startsWith("(") && (p.filters.safeword.isBlank() || !m.text.contains(p.filters.safeword, true))
         fun short(t: String, n: Int) = t.replace(Regex("\\s+"), " ").trim().let { if (it.length <= n) it else it.take(n).substringBeforeLast(' ') + " …" }
         val g = p.groups.filter { c.id in it.memberIds && it.messages.any(::said) && now - it.messages.last().time < 14 * 86_400_000L }.maxByOrNull { it.messages.last().time } ?: return ""
-        val evening = g.messages.filter { it.role != "image" && it.time > g.messages.last().time - 6 * 3_600_000L }.takeLast(24); val mine = evening.filter(::said); if (mine.isEmpty()) return ""
+        val all = p.characters.filter { it.id in g.memberIds }; val secret = Hush.later(c, g.messages, p, all); val told = Hush.knows(c, g.messages, p, all)
+        val evening = g.messages.filter { (told || !Hush.secret(it.text)) && it.role != "image" && it.time > g.messages.last().time - 6 * 3_600_000L }.takeLast(24); val mine = evening.filter(::said); if (mine.isEmpty()) return ""
         val others = p.characters.filter { it.id in g.memberIds && it.id != c.id }.map { it.name }; val lines = evening.filter { it.role == "assistant" }
         val days = localDay(now) - localDay(evening.last().time)
         return " | AM LAGERFEUER (${if (days <= 0L) "heute, vorhin" else if (days == 1L) "gestern" else "vor $days Tagen"}): ${c.name} saß dort mit dem Spieler" + (if (others.isEmpty()) "" else " und ${others.joinToString()}") + ". Der Spieler sagte: ${mine.takeLast(3).joinToString(" ") { "»${short(it.text, 160)}«" }}." +
-            (lines.lastOrNull { it.speaker.equals(c.name, true) }?.let { " ${c.name} sagte zuletzt: »${short(it.text, 160)}«." } ?: "") + (lines.lastOrNull { it.speaker != null && !it.speaker.equals(c.name, true) }?.let { " ${it.speaker}: »${short(it.text, 120)}«." } ?: "") +
-            " ${c.name} weiß das noch. Unter vier Augen darf es ehrlicher klingen als in der Runde; greif es auf, wenn es passt, aber nicht in jeder Antwort."
+            (lines.lastOrNull { it.speaker.equals(c.name, true) }?.let { " ${c.name} sagte zuletzt: »${short(it.text, 160)}«." } ?: "") + (lines.lastOrNull { it.speaker != null && !it.speaker.equals(c.name, true) }?.let { " ${it.speaker}: »${short(if (told) it.text else BackThen.spoken(it.text), 120)}«." } ?: "") +
+            "$secret ${c.name} weiß das noch. Unter vier Augen darf es ehrlicher klingen als in der Runde; greif es auf, wenn es passt, aber nicht in jeder Antwort."
     }
     const val GO_ON = "(Der Spieler hört nur zu und schaut ins Feuer. Redet untereinander weiter: greift das Letzte auf, widersprecht euch, erzählt etwas oder bringt ein neues Thema auf. Sprecht den Spieler nicht an und wartet nicht auf ihn.)"
 }

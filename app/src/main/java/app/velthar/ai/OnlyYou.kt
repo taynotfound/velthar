@@ -21,12 +21,15 @@ object OnlyYou {
     /** "legt ihm die Hand flach auf die Brust", "sieht ihn an": whoever a gesture of one's own is meant for is never oneself, so this holds for two men or two women, too. */
     private fun face(who: String) = Regex("(?<!\\p{L})($LOOKS )$who(?=$AT)")
     private fun touch(who: String) = Regex("(?<!\\p{L})$who(?= $PART (?:\\p{Ll}+ )?(?:auf|an|in|um|über|unter) (?:d(?:ie|en|as|er) )(?:\\p{Ll}+ )?$BODY(?!\\p{L})| $PART (?:\\p{Ll}+ )?(?:ans|ins|aufs|um den|um die) $BODY(?!\\p{L}))")
+    private val GIVES = Regex("^((?:(?:[Ee]r|[Ss]ie|[Ii]ch) )?(?:[Rr]eicht?|[Rr]eiche|[Ss]chiebt|[Ss]chiebe|[Gg]ibt|[Gg]ebe|[Dd]rückt|[Dd]rücke|[Hh]ält|[Hh]alte|[Gg]ießt|[Ss]chenkt|[Zz]upft|[Ss]treicht|[Ss]treiche) )(ihm|ihr)(?= (?:ein|eine|einen|den|die|das|etwas|noch|wortlos|kurz|über|durch)(?!\\p{L}))")
     private val FACE_HIM = face("ihn"); private val FACE_HER = face("sie"); private val TOUCH_HIM = touch("ihm"); private val TOUCH_HER = touch("ihr")
     private val A_HER = Regex("(?<!\\p{L})(?:die|eine|ihre|seine|meine|diese|der|einer) \\p{Lu}")
     private val SHE = Regex("(?<!\\p{L})(?:[Ss]ie|[Jj]emand)(?!\\p{L})"); private val A_HE = Regex("(?<!\\p{L})(?:[Ee]r|[Jj]emand)(?!\\p{L})")
     /** Objects only; [woman]: the player is one. A thing or somebody else named before in the same gesture, and it stays. */
     private fun facing(s: String, woman: Boolean, name: String): String { fun free(b: String) = !(if (woman) A_HER else A_HIM).containsMatchIn(b) && !(if (woman) SHE else A_HE).containsMatchIn(b) && SOMEBODY.findAll(b).none { m -> m.groupValues[1].let { it !in OWN && it != name && it != "Ich" && !THING.matches(it) } }
         val a = (if (woman) FACE_HER else FACE_HIM).replace(s) { m -> if (free(s.take(m.range.first))) m.groupValues[1] + "dich" else m.value }
+        // A gesture that opens with "schiebt ihm ein Stück Brot zu" has named nobody else it could be for.
+        GIVES.find(a)?.takeIf { it.groupValues[2] == if (woman) "ihr" else "ihm" }?.let { m -> return m.groupValues[1] + "dir" + a.substring(m.range.last + 1).replace(if (woman) ", ohne sie anzusehen" else ", ohne ihn anzusehen", ", ohne dich anzusehen") }
         return (if (woman) TOUCH_HER else TOUCH_HIM).replace(a) { m -> if (free(a.take(m.range.first))) "dir" else m.value } }
     private val A_HIM = Regex("(?<!\\p{L})(?:den|einen|ihren|meinen|diesen|der|dem|einem) \\p{Lu}")
 

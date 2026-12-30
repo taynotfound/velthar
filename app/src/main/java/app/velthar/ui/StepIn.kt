@@ -218,7 +218,7 @@ internal fun MeetInside(vm: AppViewModel, c: Character, room: Pair<Room, String>
 
 /** The campfire from within: everybody has found a place round it, and what they last said hangs over their heads. */
 @Composable
-internal fun FireInside(vm: AppViewModel, g: GroupChat, members: List<Character>, close: () -> Unit) {
+internal fun FireInside(vm: AppViewModel, g: GroupChat, members: List<Character>, leave: (Character) -> Unit = {}, close: () -> Unit) {
     var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(wordsAtOnce) }; BackHandler { if (words != null) words = null else close() }
     val busy = vm.isWaiting("group:${g.id}"); val round = remember(g.messages) { lastRound(g.messages) }; var open by remember(round) { mutableStateOf(false) }; val cs = MaterialTheme.colorScheme
     val here = remember(members, round) { listOf(Figure("me", vm.myName, "", Figure.Kind.ME, character = vm.playerCharacter)) + members.filter { !it.dead }.map { c -> Figure(c.id, shortName(c), "", Figure.Kind.COMPANION, character = c, pet = c.kindOf == Kind.PET,
@@ -230,11 +230,13 @@ internal fun FireInside(vm: AppViewModel, g: GroupChat, members: List<Character>
         InsideTop(g.title, app.velthar.game.StoryBook.people(members.map(::shortName)), Icons.AutoMirrored.Filled.Chat, tr("Zurück zum Chat", "Back to the chat"), page, renderEmphasis(page, cs.onSurfaceVariant), open, { open = !open }, close, { round.firstOrNull()?.let { f -> vm.listen(vm.linesOf(round, f) { m -> members.firstOrNull { it.name == m.speaker } }) } }) {
             if (busy) Going(tr("Am Feuer wird geredet …", "Talk around the fire …"))
             else if (vm.missingRound(g.id)) FilledTonalButton({ vm.fetchRound(g.id) }, Modifier.padding(start = Gap.m, top = Gap.s).heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Antwort der Runde holen", "Get the round's reply")) }
-            else LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+            else { val hush = hushAt(vm, g, members)
+                if (hush != null && words == null) Surface(Modifier.padding(start = Gap.s, end = Gap.s, top = Gap.s), shape = MaterialTheme.shapes.large, color = if (hush.on) cs.surface.copy(alpha = 0.88f) else Color.Transparent) { Box(Modifier.padding(vertical = if (hush.on) Gap.s else 0.dp)) { HushBar(hush, { leave(hush.who) }) { words = it } } }
+                LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 item { FilledTonalButton({ if (words == null) words = "" }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Etwas sagen", "Say something")) } }
                 if (round.isNotEmpty()) item { FilledTonalButton({ vm.letThemTalk(g.id) }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.FastForward, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Zuhören", "Just listen")) } }
-                val games = app.velthar.game.Fireside.offered(g, System.currentTimeMillis() / 86_400_000); items(games.size) { i -> FilledTonalButton({ words = games[i].say }, Modifier.heightIn(min = 48.dp)) { Text(games[i].emoji + " " + games[i].title) } }
-            }
+                val games = if (hush?.on == true) emptyList() else app.velthar.game.Fireside.offered(g, System.currentTimeMillis() / 86_400_000); items(games.size) { i -> FilledTonalButton({ words = games[i].say }, Modifier.heightIn(min = 48.dp)) { Text(games[i].emoji + " " + games[i].title) } }
+            } }
         }
         words?.let { SpeakBar(it, { w -> words = w }, emptyList(), "", {}, !busy, Modifier.align(Alignment.BottomCenter)) { t -> val before = vm.group(g.id)?.messages?.size; vm.sendToGroup(g.id, t); if (vm.group(g.id)?.messages?.size != before) words = null } }
     }

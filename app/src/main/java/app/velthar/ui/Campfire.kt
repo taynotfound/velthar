@@ -66,6 +66,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         vm.scoreScene("fire:$id", app.velthar.ai.MusicSynth.moodOf(recent).let { if (it == app.velthar.ai.Mood.CALM) app.velthar.ai.Mood.CAMPFIRE else it })
     }
 
+    val slipAway = { c: Character -> vm.draft(c.id, app.velthar.game.Embers.away()); go(Screen.Chat(c.id)) }
     Scaffolded(g.title, back, actions = {
         Box {
             var menu by remember { mutableStateOf(false) }
@@ -83,12 +84,12 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         Column {
             SpeechBar(vm)
             BusyBar(vm)
-            val waiting = talking; val hush = remember(g.messages, vm.profile) { app.velthar.game.Hush.state(g.messages, app.velthar.game.Grown.cast(vm.profile, members, g.messages), members) }?.takeIf { !it.answered && g.messages.lastOrNull()?.role == "assistant" }
+            val waiting = talking; val hush = hushAt(vm, g, members)
             if (vm.missingRound(id)) FilledTonalButton({ vm.fetchRound(id) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Antwort der Runde holen", "Get the round's reply")) }
             else if (input.isBlank() && !waiting && hush?.on != true) Rounds(remember(g.messages.size) { app.velthar.game.Fireside.offered(g, System.currentTimeMillis() / 86_400_000) }) { input = it }
             // Close to one of them? What goes further belongs to two; the talk under four eyes knows about this evening.
-            if (input.isBlank() && !waiting && hush != null) HushBar(hush, { vm.draft(hush.who.id, app.velthar.game.Embers.away()); go(Screen.Chat(hush.who.id)) }) { input = it }
+            if (input.isBlank() && !waiting && hush != null) HushBar(hush, { slipAway(hush.who) }) { input = it }
             if (input.isBlank() && !waiting && hush?.on != true) remember(g.messages, vm.profile) { app.velthar.game.Embers.aside(g.messages, app.velthar.game.Grown.cast(vm.profile, members, g.messages), members) }?.let { c ->
                 LateBar(app.velthar.game.Embers.away(), tr("🌙 ${shortName(c)} sitzt dicht bei dir.", "🌙 ${shortName(c)} is sitting close to you."), tr("Zu zweit weggehen", "Slip away together")) { vm.draft(c.id, it); go(Screen.Chat(c.id)) } }
             quote?.let { q -> QuoteBar(whose(q), app.velthar.game.Reacts.quoteOf(q)) { quote = null } }
@@ -136,7 +137,7 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
         }
         }
     }
-    if (within) FireInside(vm, g, members) { within = false }
+    if (within) FireInside(vm, g, members, slipAway) { within = false }
 }
 
 /** Pick 2–4 companions for a new campfire. */

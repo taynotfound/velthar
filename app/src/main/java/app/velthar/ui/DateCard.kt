@@ -161,6 +161,10 @@ internal fun DawnBar(ways: List<Pair<app.velthar.game.Camp.Dawn, String>>, onWri
 internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.game.Camp.Reply, String>>, onWrite: (String) -> Unit) = Ways(tr("🤫 $asks will es wissen. Was sagst du?", "🤫 $asks wants to know. What do you say?"),
     ways.map { (r, line) -> when (r) { app.velthar.game.Camp.Reply.TELL -> tr("Zugeben", "Admit it"); app.velthar.game.Camp.Reply.DENY -> tr("Abstreiten", "Deny it"); app.velthar.game.Camp.Reply.THEIRS -> tr("$with entscheidet", "$with decides") } to line }, onWrite)
 
+/** What is going on in secret at this fire and could go on now. */
+@Composable
+internal fun hushAt(vm: app.velthar.AppViewModel, g: GroupChat, members: List<Character>) = remember(g.messages, vm.profile) { app.velthar.game.Hush.state(g.messages, app.velthar.game.Grown.cast(vm.profile, members, g.messages), members) }?.takeIf { !it.answered && g.messages.lastOrNull()?.role == "assistant" }
+
 /** Something secret at the fire: how much the others have noticed, and what one could dare next. Until it has begun it is one small button. */
 @Composable
 internal fun HushBar(s: app.velthar.game.Hush.State, onLeave: () -> Unit, onWrite: (String) -> Unit) { val h = app.velthar.game.Hush; val n = s.who.name.callName(); var open by remember(s.who.id) { mutableStateOf(false) }

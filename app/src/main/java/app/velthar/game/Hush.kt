@@ -67,6 +67,17 @@ object Hush {
     fun says(s: State): String { val n = call(s.who); val w = call(s.eyes); return when { s.caught -> tr("😳 $w hat euch erwischt!", "😳 $w caught you two!"); s.won -> tr("🤫 Niemand hat etwas gemerkt. $n sieht zum Waldrand.", "🤫 Nobody noticed a thing. $n glances at the edge of the wood.")
         s.seen == 0 -> tr("🤫 Heimlich mit $n. Niemand merkt etwas.", "🤫 In secret with $n. Nobody notices."); s.seen <= 2 -> tr("🤫 Heimlich mit $n. $w sieht kurz her.", "🤫 In secret with $n. $w glances over."); else -> tr("👀 $w ahnt etwas. Tu lieber harmlos.", "👀 $w suspects something. Better look innocent.") } }
 
+    /** A line that only one of them was meant to notice. */
+    fun secret(t: String) = Move.entries.any { it.isIn(t) }
+    fun knows(c: Character, turns: List<ChatMessage>, p: Profile, all: List<Character>) = state(turns, Grown.cast(p, all), all)?.let { it.on && (it.caught || c.id == it.who.id) } == true
+    /** Later, under four eyes, what [c] knows of it: everything, a suspicion, or nothing. */
+    fun later(c: Character, turns: List<ChatMessage>, p: Profile, all: List<Character>): String { val s = state(turns, Grown.cast(p, all), all)?.takeIf { it.on } ?: return ""; val n = call(s.who); val w = call(s.eyes); val me = call(c)
+        return when { c.id == s.who.id -> " EUER GEHEIMNIS VON DORT: Der Spieler hat heimlich ${Move.entries.filter { it in s.done }.joinToString("; ") { it.what.replace("{N}", n) }}. " + (if (s.caught) "$w hat euch am Ende erwischt" else "Niemand hat etwas gemerkt") + ". $me denkt gern daran. Kommt die Rede auf den Abend, verrät $me ein Detail, das am Feuer niemand sehen durfte: was sich dabei im Bauch getan hat oder wie knapp es war."
+            s.caught && c.id == s.eyes.id -> " $me hat dort den Spieler und $n bei etwas Heimlichem erwischt und zieht den Spieler freundlich damit auf."
+            s.caught -> " Dort kam heraus, dass zwischen dem Spieler und $n etwas läuft; $me hat eine Meinung dazu."
+            s.seen >= 3 && c.id == s.eyes.id -> " $me ist dort aufgefallen, dass zwischen dem Spieler und $n etwas in der Luft lag, weiß aber nichts Genaues, und klopft vielleicht neugierig auf den Busch."
+            else -> "" } }
+
     /** For the round's next answer; empty unless the player's newest line is part of it. */
     fun note(turns: List<ChatMessage>, p: Profile, all: List<Character>): String { val s = state(turns, p, all) ?: return ""; val l = s.last ?: return ""; val n = call(s.who); val w = call(s.eyes)
         val t = when (l) {

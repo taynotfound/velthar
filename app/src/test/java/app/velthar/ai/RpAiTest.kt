@@ -692,6 +692,13 @@ class RpAiTest {
             val w = app.velthar.game.Nights.echo(m, h, p.copy(filters = adult.copy(romance = 3)), now); val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null),  app.velthar.game.Nights.staged(h, w), ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id\n[$w]\n(${r.affectionDelta}) ${r.text}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-after.md").writeText(out.toString()) }
 
+    /** The morning after a game: it comes up once, in ordinary talk. */
+    @Test fun gameAfter() = go { val out = StringBuilder(); val now = System.currentTimeMillis(); val at = now - 14 * 3_600_000L
+        try { for ((id, en, what) in listOf(Triple("dagny", false, "+"), Triple("ysolde", false, "-"), Triple("brann", false, "said"), Triple("ysolde", false, "blind"), Triple("mirelle", true, "+"), Triple("mirelle", true, "said"))) { Lang.en = en; val m = Templates.companion(id)!!.toCharacter().copy(affection = 80, nights = listOf(app.velthar.data.Night(at, if (en) "on the lookout" else "auf dem Aussichtsturm")), holds = if (what.length == 1) listOf("$at/$what") else emptyList(), candid = if (what == "said") listOf("$at\t<1\t" + if (en) "That you never look away." else "Dass du nie wegsiehst.") else emptyList(), blind = if (what == "blind") listOf("$at\t>3") else emptyList())
+            val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(m)); val h = listOf(ChatMessage("user", if (en) "Good morning!" else "Guten Morgen!"), ChatMessage("assistant", if (en) "Morning, Aren." else "Morgen, Aren."), ChatMessage("user", if (en) "What are you up to today?" else "Was steht heute bei dir an?"))
+            val w = app.velthar.game.Nights.echo(m, h, p.copy(filters = adult.copy(romance = 3)), now); val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), app.velthar.game.Nights.staged(h, w), ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + w))); out.appendLine("## $id $what\n[$w]\n(${r.affectionDelta}) ${r.text}\n") } }
+        finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-gameafter.md").writeText(out.toString()) } }
+
     /** The same around the fire and on the road, without and with a stance. */
     @Test fun backboneTogether() = go { val out = StringBuilder(); val b = app.velthar.game.Backbone
         fun c(x: String) = Templates.companion(x)!!.toCharacter().copy(affection = 70)

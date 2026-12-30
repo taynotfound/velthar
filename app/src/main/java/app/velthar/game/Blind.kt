@@ -78,7 +78,7 @@ object Blind {
     fun players(c: Character) = known(c, '>'); fun theirs(c: Character) = known(c, '<')
     fun granted(c: Character) = c.blind.map { it.substringAfter('\t') }.filter { it.startsWith("*") }.mapNotNull { it.drop(1).toIntOrNull()?.let(WISHES::getOrNull) }
     /** What belongs to them and can't be held behind a back. */
-    private val SELF = setOf("👄", "👃")
+    private val SELF = setOf("👄", "👃"); fun held(t: Thing) = t.icon !in SELF
     private val PATH = listOf("von der Handfläche hinauf bis in die Ellenbeuge", "in Schlangenlinien über den ganzen Unterarm", "über die Innenseite des Handgelenks, hin und wieder zurück", "erst den Unterarm hinauf und dann, ganz ohne Vorwarnung, einmal seitlich am Hals")
 
     // ---- On some evenings they propose it themselves. ----

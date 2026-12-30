@@ -11,14 +11,25 @@ object Refrain {
     /** Something is worn, taken or given here: that has to stay, others go by it. */
     private val COUNTS = Regex("(?<!\\p{L})(?:zieh\\p{L}*|streif\\p{L}*|leg\\p{L}*|gib\\p{L}*|reich\\p{L}*|nimm\\p{L}*|steck\\p{L}*|lösch\\p{L}*|zünd\\p{L}*|geh\\p{L}*|verl[aä]ss\\p{L}*|takes?|gives?|hands?|puts?|pulls?|lights?|leaves?)(?!\\p{L})", RegexOption.IGNORE_CASE)
 
+    /** In a tale the last line is plain prose; whoever speaks in it has something to say. */
+    private fun lastPage(t: String): String? = t.trim().split(Regex("\\n+")).lastOrNull()?.trim()?.takeIf { it.length in 3..220 && it.none { c -> c in "„“”»«\"?" } }
     private fun last(t: String): String? = t.trim().split(Regex("\\n+")).lastOrNull()?.trim()?.takeIf { it.length > 2 && it.first() == '*' && it.last() == '*' && it.count { c -> c == '*' } == 2 }
     /** Capitalised words, and whether they stand where every word would be capitalised. */
     private fun nouns(t: String): List<Pair<String, Boolean>> = WORD.findAll(t).filter { it.value.length > 3 && it.value[0].isUpperCase() && !BODY.matches(it.value) }.map { m -> m.value to (t.substring(0, m.range.first).trimEnd(' ', '*', '„', '»', '\n').lastOrNull().let { it == null || it in ".!?…:" }) }.toList()
 
     /** [before]: the answers so far, the newest last. [said]: the player's message; what they speak of may close an answer. [names]: whoever is in it anyway. */
-    fun spared(text: String, before: List<String>, said: String, names: List<String>): String { val end = last(text) ?: return text; val rest = text.trim().removeSuffix(end).trimEnd(); if (rest.length < 80 || COUNTS.containsMatchIn(end)) return text
-        val ends = before.takeLast(2).mapNotNull(::last); if (ends.isEmpty()) return text
+    fun spared(text: String, before: List<String>, said: String, names: List<String>): String = cut(text, before, said, names, ::last)
+    /** The same in an adventure, where the rune under the sleeve glows on every page. What one of the [options] takes up stays. */
+    fun page(text: String, before: List<String>, said: String, names: List<String>, options: List<String>): String = cut(text, before, (options + said).joinToString(" "), names, ::lastPage)
+    private fun cut(text: String, before: List<String>, said: String, names: List<String>, last: (String) -> String?): String { val end = last(text) ?: return text; val rest = text.trim().removeSuffix(end).trimEnd(); if (rest.length < 80 || COUNTS.containsMatchIn(end)) return text
+        val ends = before.takeLast(2).mapNotNull(last); if (ends.isEmpty()) return text
         val sure = (ends + end + before.takeLast(4)).flatMap(::nouns).filter { !it.second }.map { it.first }.toSet(); val own = names.flatMap { n -> WORD.findAll(n).map { it.value } }.toSet()
         fun of(t: String) = nouns(t).map { it.first }.filter { it in sure && it !in own }.toSet()
         val again = of(end) intersect ends.flatMap(::of).toSet(); return if (again.none { !said.contains(it, true) }) text else rest }
+
+    private val ASIDE = Regex("^(\\s*\\*[^*.!?…]{5,}?)(?:,| und)( [^*,.!?…]+)(\\*)")
+    /** At a table everybody has one short gesture, and the golden tooth flashes in all of them. [mine]: what the same one said before, the newest last. */
+    fun gesture(text: String, mine: List<String>, said: String): String { val m = ASIDE.find(text) ?: return text; val (keep, aside, end) = m.destructured; if (COUNTS.containsMatchIn(aside)) return text
+        val then = mine.takeLast(2).mapNotNull { Regex("^\\s*\\*[^*]+\\*").find(it)?.value }.joinToString(" "); fun stem(n: String) = n.take(maxOf(4, n.length - 2))
+        val again = nouns(aside).filter { !it.second }.any { (n, _) -> !said.contains(n, true) && Regex("(?<!\\p{L})" + stem(n)).containsMatchIn(then) }; return if (again) keep + end + text.substring(m.range.last + 1) else text }
 }

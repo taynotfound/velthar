@@ -129,7 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Abbrechen" on the busy bar. The request may finish in the background, but its result is dropped. */
     fun cancelAi() {
-        aiJob?.cancel(); aiJob = null; typingFor?.let(::putBack); runningKey?.takeIf { it.startsWith("story:") }?.let { putPageBack(it.removePrefix("story:")) }   // at once, not when the request has wound down
+        aiJob?.cancel(); aiJob = null; typingFor?.let(::putBack); runningKey?.takeIf { it.startsWith("story:") }?.let { putPageBack(it.removePrefix("story:")) }; runningKey?.takeIf { it.startsWith("group:") }?.let { putRoundBack(it.removePrefix("group:")) }   // at once, not when the request has wound down
         busy = null; typingFor = null; busySince = 0; runningKey = null
         startNext()
     }
@@ -2332,24 +2332,24 @@ ${Prompts.contentRules(profile.filters)}
     /** The last words got no answer (error, app closed): ask again, free. */
     fun missingRound(groupId: String) = group(groupId)?.messages?.lastOrNull()?.role == "user" && !isWaiting("group:$groupId")
     fun fetchRound(groupId: String) { val g = group(groupId) ?: return; if (!missingRound(groupId) || g.memberIds.none { character(it)?.dead == false }) return; val last = g.messages.last(); saveGroup(g.copy(messages = g.messages.dropLast(1))); sendToGroup(groupId, last.text, charge = false, quote = last.quote) }
-    fun sendToGroup(groupId: String, text: String, listening: Boolean = false, charge: Boolean = true, quote: String? = null) {
+    fun sendToGroup(groupId: String, text: String, listening: Boolean = false, charge: Boolean = true, quote: String? = null, instead: GroupChat? = null) {
         val g = group(groupId) ?: return
-        if (!listening) lit(text, g.messages)?.let { return sendToGroup(groupId, it, charge = charge) }
+        if (!listening && instead == null) lit(text, g.messages)?.let { return sendToGroup(groupId, it, charge = charge) }
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
         if (members.isEmpty() || isWaiting("group:$groupId") || !(!charge || isSafety(text) || spendMessage())) return
         val history = g.messages + ChatMessage("user", text, quote = quote)
-        if (!listening) { saveGroup(g.copy(messages = history)); sfx(Sfx.SEND); if (!isSafety(text)) app.velthar.game.Promises.whom(text, members, g.messages)?.let { noteWord(it.id, text) } }
+        if (!listening) { saveGroup(g.copy(messages = history, rounds = emptyList(), round = 0)); sfx(Sfx.SEND); if (!isSafety(text)) app.velthar.game.Promises.whom(text, members, g.messages)?.let { noteWord(it.id, text) } }
         aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …"), key = "group:$groupId") {
-            run {
-                val sys = Prompts.groupSystem(members, Grown.cast(profile, members, history), playerCharacter)
+            try {
+                val again = instead?.let { app.velthar.game.Takes.roundNote(app.velthar.game.Takes.rounds(it), members) }.orEmpty(); val sys = Prompts.groupSystem(members, Grown.cast(profile, members, history), playerCharacter)
                 // The model needs to know who said what: speaker names go into the transcript.
                 val transcript = Prompts.plainStops(ContextWindow.window(history, g.summarizedCount, historyWindow).filter { it.role != "image" }.map { it.told() }, profile.filters.safeword)
-                    .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }
+                    .map { if (it.role == "assistant" && it.speaker != null) it.copy(text = "<say who=\"${it.speaker}\">${it.text}</say>") else it }.let { app.velthar.game.Takes.staged(it, again) }
                 // Long-term memory works around the fire too: older rounds of this group, recalled by the current line.
                 val recall = if (listening || isSafety(text)) "" else recallNote(history, g.summarizedCount, text, members.first().name, header = "FRÜHER IN DIESER RUNDE")
                 // What the player has ahead is asked about by one of them, not by everybody in turn.
                 val due = if (listening || isSafety(text)) "" else app.velthar.game.Plans.note(app.velthar.game.Plans.shared(members.filter { it.kindOf != Kind.PET }.map { it.plans }), today(), text)
-                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + app.velthar.game.Fireside.note(history) + (if (isSafety(text)) "" else app.velthar.game.Fireside.pause(g.messages)) + due + recall + (if (listening || isSafety(text)) "" else app.velthar.game.Tales.note(text, g.messages, profile, members)) + (if (isSafety(text)) "" else Grown.bar(history) + app.velthar.game.Embers.table(history, app.velthar.game.Grown.cast(profile, members, history), members).let { warm -> warm + (if (listening || warm.isNotBlank() && app.velthar.game.Backbone.pull(history, members.size) != app.velthar.game.Backbone.Pull.PRESSED) "" else app.velthar.game.Backbone.table(members, history)) } + app.velthar.game.Rhythm.round(history, playerName?.callName()?.takeIf { profile.prefs.gender !in setOf("m", "w") }))).ifBlank { null }), transcript, maxTokens)
+                val raw = pipeline().run(sys, ContextWindow.dynamic(g.summary, (Prompts.safetyNote(text, profile.filters.safeword) + again + app.velthar.game.Fireside.note(history) + (if (isSafety(text)) "" else app.velthar.game.Fireside.pause(g.messages)) + due + recall + (if (listening || isSafety(text)) "" else app.velthar.game.Tales.note(text, g.messages, profile, members)) + (if (isSafety(text)) "" else Grown.bar(history) + app.velthar.game.Embers.table(history, app.velthar.game.Grown.cast(profile, members, history), members).let { warm -> warm + (if (listening || warm.isNotBlank() && app.velthar.game.Backbone.pull(history, members.size) != app.velthar.game.Backbone.Pull.PRESSED) "" else app.velthar.game.Backbone.table(members, history)) } + app.velthar.game.Rhythm.round(history, playerName?.callName()?.takeIf { profile.prefs.gender !in setOf("m", "w") }))).ifBlank { null }), transcript, maxTokens)
                 val r = GroupParser.parse(stripReasoning(raw), members.map { it.name }, members.first().name, playerName)
                 noteProvider()
                 if (!listening && r.lines.none { it.text.isNotBlank() }) throw LlmException(tr("Es kam nur eine leere Antwort zurück.", "Only an empty answer came back."))
@@ -2359,7 +2359,9 @@ ${Prompts.contentRules(profile.filters)}
                 // The fire was cleared while they were still thinking: nobody answers a question that is gone.
                 if (cur.messages.lastOrNull()?.time != (if (listening) g.messages else history).lastOrNull()?.time) return@aiLaunch
                 val all = cur.messages + replies
-                saveGroup(cur.copy(messages = all))
+                val warm = r.bond.entries.mapNotNull { (k, d) -> members.firstOrNull { it.name.equals(k, true) || it.name.startsWith("$k ", true) }?.let { it.id to d } }.toMap()
+                val rounds = (instead?.let(app.velthar.game.Takes::rounds).orEmpty() + GroupRound(replies, warm)).takeLast(app.velthar.game.Takes.MOST); if (heldRound[groupId] === instead) heldRound.remove(groupId)
+                saveGroup(if (listening || isSafety(text)) cur.copy(messages = all, rounds = emptyList(), round = 0) else cur.copy(messages = all, rounds = rounds, round = rounds.lastIndex))
                 replies.lastOrNull()?.let { notifyReply("🔥 " + cur.title, "${it.speaker?.callName()}: ${it.text}") }
                 if (data.settings.autoRead && !handsFree) replies.firstOrNull()?.let { m ->
                     // Everybody who spoke is heard, one after the other; only a voice from the internet reads just the first.
@@ -2374,9 +2376,17 @@ ${Prompts.contentRules(profile.filters)}
                         if (ch.id !in g.memberIds) ch else ch.copy(memories = if (listening || isSafety(text)) ch.memories else app.velthar.game.Tales.kept(ch, text, g.messages, p), affection = (ch.affection + (d ?: 0)).coerceIn(-100, 100), plans = if (listening || isSafety(text) || ch.kindOf == Kind.PET) ch.plans else app.velthar.game.Plans.heard(if (due.isEmpty()) ch.plans else app.velthar.game.Plans.told(ch.plans, today(), r.lines.joinToString("\n") { it.text }), text, today()))
                     })
                 }
-            }
+            } finally { if (instead != null && heldRound[groupId] === instead) putRoundBack(groupId) }
         }
     }
+    private val heldRound = mutableMapOf<String, GroupChat>()
+    fun canAgain(groupId: String) = !isWaiting("group:$groupId") && group(groupId)?.let { g -> app.velthar.game.Takes.mayAgain(g) && g.memberIds.any { character(it)?.dead == false } } == true
+    /** The same words once more to everybody at the fire: one message. The round that stood there can be leafed to again. */
+    fun roundAgain(groupId: String) { val g = group(groupId) ?: return; if (!canAgain(groupId) || !spendMessage()) return; val k = app.velthar.game.Takes.rounds(g); val i = g.messages.indexOfLast { it.role == "user" }; val said = g.messages[i]; stopSpeaking()
+        updateProfile { app.velthar.game.Takes.warmed(it, k[g.round].warmer, -1) }; saveGroup(g.copy(messages = g.messages.take(i), rounds = emptyList(), round = 0)); heldRound[groupId] = g; sendToGroup(groupId, said.text, charge = false, quote = said.quote, instead = g) }
+    private fun putRoundBack(groupId: String) { val h = heldRound.remove(groupId) ?: return; val g = group(groupId) ?: return; val i = h.messages.indexOfLast { it.role == "user" }; if (g.messages.size != i + 1 || g.messages.last().text != h.messages[i].text) return
+        saveGroup(g.copy(messages = h.messages, rounds = h.rounds, round = h.round)); updateProfile { app.velthar.game.Takes.warmed(it, h.rounds[h.round].warmer) }; giveBack(1) }
+    fun showRound(groupId: String, i: Int) { if (isWaiting("group:$groupId")) return; val p = app.velthar.game.Takes.turned(profile, groupId, i) ?: return; stopSpeaking(); updateProfile { p }; sfx(Sfx.PAGE) }
 
     // ---------------------------------------------------------------- voice
     /**
@@ -2719,7 +2729,7 @@ ${Prompts.contentRules(profile.filters)}
                 val sys = Prompts.narratorSystem(s, world, Grown.cast(profile, comps, heard), comps, playerCharacter, village, cameos, dice = data.settings.dice && s.learn.isBlank() && !alone, rules = bound)
                 fun said(t: String) = if (s.learn.isNotBlank()) app.velthar.game.Course.unstar(t, spoken?.code, spoken?.let { courseBook(it.code) }) else t
                 val window = Prompts.plainStops(ContextWindow.window(history, s.summarizedCount, historyWindow).filter { it.role != "image" }, profile.filters.safeword)
-                    .map { if (it.role == "assistant") it.copy(text = said(it.text)).told() else it }.let { app.velthar.game.Embers.staged(it, dyn, steering[storyId], "die Figur", pinned[storyId]) }
+                    .map { if (it.role == "assistant") it.copy(text = said(it.text)).told() else it }.let { app.velthar.game.Embers.staged(it, dyn, steering[storyId], "die Figur", pinned[storyId]) }.let { app.velthar.game.Retell.staged(it, another) }
                 var parsed = OutputParser.parse(pipeline(story = true).run(sys, dyn, window, maxTokens + 300), stateNow)
                 // "Entschuldige, das ist nicht möglich": the narrator must let it fail inside the story. One retry.
                 if (outOfCharacter(parsed.text)) attempt {

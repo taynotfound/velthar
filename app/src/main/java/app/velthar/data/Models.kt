@@ -337,7 +337,13 @@ data class GroupChat(
     val summarizedCount: Int = 0,
     val auto: Boolean = false,                       // popped up by itself (a companion was pulled into a chat); fades out when quiet
     val created: Long = System.currentTimeMillis(),
+    val rounds: List<GroupRound> = emptyList(),      // the last round of answers in all its versions (game/Takes.kt)
+    val round: Int = 0,                              // … and which of them stands here
 )
+
+/** What they answered to one message, and whom it brought closer by how much. */
+@Serializable
+data class GroupRound(val lines: List<ChatMessage> = emptyList(), val warmer: Map<String, Int> = emptyMap())
 
 @Serializable
 data class GameState(

@@ -125,6 +125,9 @@ fun GroupChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen)
                     MessageBubble(m, them = speaker, me = vm.playerCharacter, onSpeak = { vm.speak(speaker, it.text) }, onLongPress = { menuFor = m })
                 } }
             }
+            if (!talking && vm.canAgain(g.id)) item(key = "again") { Row(Modifier.padding(start = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ vm.roundAgain(g.id) }, contentPadding = PaddingValues(horizontal = 10.dp), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Andere Runde · 1 Nachricht", "Another round · 1 message")) }
+                if (g.rounds.size > 1) TakeTurner(g.round, g.rounds.size) { k -> vm.showRound(g.id, k) } } }
             if (talking) item { TypingBubble(null, tr("Am Feuer wird geredet …", "Talk around the fire …")) }
         }
         }

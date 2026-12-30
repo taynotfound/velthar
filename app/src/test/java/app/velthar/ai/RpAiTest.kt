@@ -688,6 +688,20 @@ class RpAiTest {
                 out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n→ ${r.ideas.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whodoeswhat.md").writeText(out.toString()) }
 
+    /** One question at the fire, answered by everybody three times. */
+    @Test fun anotherRound() = go { val out = StringBuilder(); val tk = app.velthar.game.Takes; val who = listOf("brann", "kaelen", "ysolde").map { Chat(it, 50, adult, "anotherRound").me }; val p = Chat("brann", 50, adult, "anotherRound").profile.copy(characters = who); val h = listOf(ChatMessage("user", "Weiterziehen oder hierbleiben? Ich kann mich nicht entscheiden.")); val old = mutableListOf<GroupRound>()
+        for (i in 0..3) { val note = tk.roundNote(old, who); val r = GroupParser.parse(ask(Prompts.groupSystem(who, p, null), tk.staged(h, note), ContextWindow.dynamic("", note)), who.map { it.name }, who.first().name, "Aren"); old += GroupRound(r.lines.map { ChatMessage("assistant", it.text, speaker = it.speaker) }); out.appendLine("## ${i + 1} $note\n" + r.lines.joinToString("\n") { "${it.speaker}: ${it.text.replace("\n", " ")}" } + "\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-anotherround.md").writeText(out.toString()) }
+
+    /** The same move told four times over: each page should begin elsewhere, the outcome stays. */
+    @Test fun anotherPage() = go { val out = StringBuilder(); val re = app.velthar.game.Retell
+        for ((id, move) in listOf("brann" to "Ich schiebe die Kellertür auf und leuchte hinein.", "ysolde" to "Ich frage die Wirtin nach dem Mann im grauen Mantel.")) { val c = Chat(id, 50, adult, "anotherPage-$id"); val p = c.profile; out.appendLine("## $move")
+            val start = Story(id = "s", title = "Das Haus am Moor", companionIds = listOf(c.me.id), state = GameState(location = "Gasthaus am Moor", time = "Tag 1, 21:00", weather = "Regen"), messages = listOf(ChatMessage("user", "Wir treten ein."), ChatMessage("assistant", "Regen schlägt gegen die Läden. Im Gasthaus sitzt niemand außer der Wirtin, und aus dem Keller kommt ein Klopfen, dreimal, dann Stille."))); var s = start; var note = ""
+            for (i in 0..3) { val h = start.messages + ChatMessage("user", move)
+                val a = OutputParser.parse(ask(Prompts.narratorSystem(start, Prompts.BUILTIN_WORLDS.first(), p, listOf(c.me), null, null), re.staged(h, note), ContextWindow.dynamic("", "ZUSTAND: " + kotlinx.serialization.json.Json.encodeToString(GameState.serializer(), start.state) + note + Prompts.STORY_REMINDER)), start.state)
+                val before = if (i == 0) emptyList() else re.all(s); s = re.joined(start.copy(messages = h + ChatMessage("assistant", a.text), turn = Turn(at = 2, action = move)), before); note = re.another(s); out.appendLine("${i + 1}) ${a.text.replace("\n", " ")}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-anotherpage.md").writeText(out.toString()) }
+
     /** The same message answered three times: each version should be another one. */
     @Test fun anotherTake() = go { val out = StringBuilder()
         for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 70, adult, "anotherTake-$id"); val said = ChatMessage("user", "*setzt sich neben dich ans Feuer* Langer Tag. Erzähl mir was, das ich noch nicht von dir weiß."); var old: ChatMessage? = null; out.appendLine("## $id")

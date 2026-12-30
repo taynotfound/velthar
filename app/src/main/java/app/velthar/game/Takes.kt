@@ -35,4 +35,19 @@ object Takes {
         "Der Blick liegt diesmal auf dem, was es in {N} auslöst, nicht auf den Händen; nach außen geschieht wenig.")
     /** For the new version. [steered]: the player has said themselves how it should be different. */
     fun note(old: ChatMessage?, name: String, near: Boolean = false, steered: Boolean = false): String = if (old == null || steered) "" else " | SO ANTWORTEST DU DIESMAL: " + (if (near) NEAR else WAYS).let { it[(all(old).size - 1).mod(it.size)] }.replace("{N}", name)
+
+    // ---------------------------------------------------------------- the same round a campfire
+    /** Only what they answered to your last words, and only while it all still stands there. */
+    fun mayAgain(g: GroupChat): Boolean { val i = g.messages.indexOfLast { it.role == "user" }; val r = g.rounds.getOrNull(g.round) ?: return false; return i >= 0 && r.lines.isNotEmpty() && g.messages.drop(i + 1).map { it.time to it.text } == r.lines.map { it.time to it.text } }
+    /** All versions, with what was pinned to the lines since. */
+    fun rounds(g: GroupChat) = if (!mayAgain(g)) g.rounds else g.rounds.mapIndexed { i, r -> if (i == g.round) r.copy(lines = g.messages.takeLast(r.lines.size)) else r }
+    fun warmed(p: Profile, by: Map<String, Int>, sign: Int = 1) = if (by.isEmpty()) p else p.copy(characters = p.characters.map { c -> by[c.id]?.let { c.copy(affection = (c.affection + sign * it).coerceIn(-100, 100)) } ?: c })
+    fun turned(p: Profile, id: String, i: Int): Profile? { val g = p.groups.firstOrNull { it.id == id } ?: return null; val l = rounds(g); if (!mayAgain(g) || i !in l.indices || i == g.round) return null
+        return warmed(warmed(p, l[g.round].warmer, -1), l[i].warmer).let { q -> q.copy(groups = q.groups.map { if (it.id != id) it else it.copy(messages = it.messages.dropLast(l[g.round].lines.size) + l[i].lines, rounds = l, round = i) }) } }
+    /** Somebody who has not opened a round yet begins this time. */
+    fun roundNote(old: List<GroupRound>, members: List<Character>): String { if (old.isEmpty()) return ""; val began = old.mapNotNull { it.lines.firstOrNull()?.speaker }; val may = members.filter { it.kindOf != Kind.PET && !it.dead }.ifEmpty { return "" }
+        val n = (may.firstOrNull { it.name !in began } ?: may[old.size % may.size]).name.callName()
+        return HEAD + n + " spricht als Erstes. " + listOf("Es beginnt mit Worten, nicht mit einer Geste, und mit einer eigenen Meinung.", "Zwei von ihnen sehen es verschieden, und keiner gibt gleich nach.", "Alle bleiben knapp, höchstens zwei Sätze für jeden, und eine Sache am Feuer lenkt sie kurz ab.")[(old.size - 1) % 3] }
+    private const val HEAD = " | SO LÄUFT DIESE RUNDE: "
+    fun staged(l: List<ChatMessage>, note: String): List<ChatMessage> { val i = l.indexOfLast { it.role == "user" }; return if (note.isEmpty() || i < 0) l else l.mapIndexed { k, m -> if (k == i) m.copy(text = m.text + "\n\n(" + note.removePrefix(" | ") + ")") else m } }
 }

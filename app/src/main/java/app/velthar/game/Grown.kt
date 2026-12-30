@@ -124,7 +124,7 @@ object Grown {
     @Volatile private var hidden: Map<String, List<String>> = emptyMap(); private var seen: List<Profile>? = null
     /** Keeps [on] and the sentences no other provider may read in step with what is stored. */
     @Synchronized fun follow(all: List<Profile>, active: Profile) { on = explicit(active); open = up(active) && active.filters.romance >= 2; if (all === seen) return; seen = all
-        val told = all.flatMap { p -> p.chats.flatMap { it.messages } + p.stories.flatMap { s -> s.messages + s.tellings.flatMap { it.pages } } + p.groups.flatMap { it.messages } }.flatMap { listOf(it) + it.takes }.filter { it.adult }.takeLast(6000).flatMap { listOf(it.text) + listOfNotNull(it.thoughts, it.paper?.text) } + all.flatMap { it.veiled }
+        val told = all.flatMap { p -> p.chats.flatMap { it.messages } + p.stories.flatMap { s -> s.messages + s.tellings.flatMap { it.pages } } + p.groups.flatMap { g -> g.messages + g.rounds.flatMap { it.lines } } }.flatMap { listOf(it) + it.takes }.filter { it.adult }.takeLast(6000).flatMap { listOf(it.text) + listOfNotNull(it.thoughts, it.paper?.text) } + all.flatMap { it.veiled }
         hidden = told.asSequence().flatMap { it.split(CUT) }.map { it.trim().trim('*', '"', '„', '“', '”') }.filter { it.length >= HEAD }.distinct().groupBy { it.take(HEAD) } }
     private val CUT = Regex("(?<=[.!?…])\\s+|\\n+"); private const val HEAD = 16
     private fun notes(p: Profile) = (p.characters.flatMap { it.moments + it.memories + it.playerFacts + it.milestones + it.lifeLog.map { l -> l.text } + it.nextNudge + it.outfit + it.nights.map { n -> n.said } } + p.chats.map { it.summary } + p.groups.map { it.summary } + p.stories.map { it.summary }).filter { it.length >= HEAD }

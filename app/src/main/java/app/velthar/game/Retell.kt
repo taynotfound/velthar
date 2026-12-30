@@ -27,8 +27,13 @@ object Retell {
         "Etwas kommt dazwischen, womit niemand rechnet und das zu diesem Ort passt; es verschiebt, worum es gerade geht.",
         "Die Seite ist kürzer und ruhiger und bleibt bei einer einzigen Sache, an der man merkt, was sich verändert hat.")
     /** [near]: two of them are close right now; then the page changes its side, not its step. */
-    fun another(s: Story, near: Boolean = false, steered: Boolean = false): String = if (!mayRetell(s)) "" else " | SO WIRD DIESE SEITE ERZÄHLT: Handlung und Ausgang einer Probe stehen fest. " +
-        if (steered) "" else (if (near) Takes.NEAR.map { it.replace("Diese Antwort", "Diese Seite").replace("{N}", "die Figur") } else WAYS).let { it[(all(s).size - 1).mod(it.size)] }
+    fun another(s: Story, near: Boolean = false, steered: Boolean = false): String = if (!mayRetell(s)) "" else HEAD + "Handlung und Ausgang einer Probe stehen fest. " +
+        if (steered) "" else (if (near) Takes.NEAR.map { it.replace("Diese Antwort", "Diese Seite").replace("{N}", "die Figur") } else WAYS).let { it[(all(s).size - 1).mod(it.size)] } + worn(s)
+    private const val HEAD = " | SO WIRD DIESE SEITE ERZÄHLT: "
+    /** Only the first few words, and none from a page that is not for everybody. */
+    private fun worn(s: Story) = all(s).mapNotNull { v -> v.pages.firstOrNull { it.role == "assistant" && !it.adult }?.text?.trim()?.split(Regex("\\s+"))?.take(4)?.joinToString(" ")?.ifBlank { null } }.distinct().let { l -> if (l.isEmpty()) "" else " Schon verbraucht sind die Anfänge " + l.joinToString(", ") { "„$it …“" } + "; wer dort als Erstes etwas tat oder sagte, tut und sagt diesmal etwas anderes." }
+    /** Right behind the move it counts for more than among the notes. */
+    fun staged(window: List<ChatMessage>, another: String): List<ChatMessage> { val i = window.indexOfLast { it.role == "user" }; return if (i < 0 || !another.startsWith(HEAD)) window else window.mapIndexed { k, m -> if (k == i) m.copy(text = m.text + "\n\n(" + another.removePrefix(" | ") + ")") else m } }
 
     const val MOST = 4
     private fun now(s: Story) = PageTake(s.messages.drop(s.turn!!.at), s.turn, s.state, s.sheet, s.options, s.summary, s.summarizedCount, s.marks)

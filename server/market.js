@@ -14,7 +14,7 @@ const next = lot => lot.bid ? lot.bid + Math.max(1, Math.ceil(lot.bid * 0.05)) :
 
 function createMarket(dir, { clean, hardBlock, moderate, allow, now = Date.now, hideAfter = 3 }) {
   const FILE = path.join(dir, 'market.json');
-  let db = { lots: [], mail: [], sold: 0 };
+  let db = { lots: [], mail: [], sold: 0, gifs: {} };   // gifs: number → who holds it
   try { db = { ...db, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { /* first start */ }
   const save = () => { fs.writeFileSync(FILE + '.tmp', JSON.stringify(db)); fs.renameSync(FILE + '.tmp', FILE); };
   const fail = (status, message, code) => [status, { error: { message, code } }];
@@ -27,7 +27,7 @@ function createMarket(dir, { clean, hardBlock, moderate, allow, now = Date.now, 
   function settle() {
     const t = now(), over = db.lots.filter(l => l.ends <= t); if (!over.length) return;
     for (const l of over) {
-      if (l.leader) { post(l.leader, 'won', l, l.bid); post(l.owner, 'sold', l, l.bid); db.sold++; } else post(l.owner, 'back', l);
+      if (l.leader) { post(l.leader, 'won', l, l.bid); post(l.owner, 'sold', l, l.bid); db.sold++; if (l.kind === 'gif') db.gifs[l.gif] = l.leader; } else post(l.owner, 'back', l);
     }
     db.lots = db.lots.filter(l => l.ends > t);
     db.mail = db.mail.filter(m => t - m.at < 180 * DAY);
@@ -35,12 +35,12 @@ function createMarket(dir, { clean, hardBlock, moderate, allow, now = Date.now, 
   }
 
   async function offer(me, b) {
-    const l = { id: id(), kind: b.kind === 'gif' ? 'gif' : 'item', name: clean(b.name, 80), note: clean(b.note, 300), gif: null, seller: clean(b.seller, 40) || 'Unbekannt', owner: me, start: Math.round(+b.start), bid: 0, bids: 0, leader: null, ends: now() + DAYS * DAY, reports: [] };
+    const l = { id: id(), kind: b.kind === 'gif' ? 'gif' : 'item', name: clean(b.name, 80), note: clean(b.note, 300), gif: 0, seller: clean(b.seller, 40) || 'Unbekannt', owner: me, start: Math.round(+b.start), bid: 0, bids: 0, leader: null, ends: now() + DAYS * DAY, reports: [] };
     if (l.name.length < 2) return fail(400, 'Name fehlt');
     if (!(l.start >= 1 && l.start <= MAX_BID)) return fail(400, 'Der Startpreis muss zwischen 1 und 100000 liegen');
     if (l.kind === 'gif') {
-      const g = clean(b.gif, 400); if (g.length < 8) return fail(400, 'GIF fehlt'); l.gif = g; l.key = crypto.createHash('sha256').update(g).digest('hex').slice(0, 24);
-      if (db.lots.some(x => x.key === l.key) || db.mail.some(m => m.gif === g)) return fail(409, 'Dieses GIF gibt es nur einmal, und es wird gerade gehandelt', 'unique');
+      l.gif = Math.round(+b.gif) || 0; if (db.gifs[l.gif] !== me) return fail(403, 'Dieses GIF gehört dir nicht', 'unique');
+      if (db.lots.some(x => x.gif === l.gif)) return fail(409, 'Dieses GIF steht schon in der Halle', 'unique');
     }
     if (db.lots.filter(x => x.owner === me).length >= MAX_LOTS) return fail(429, `Mehr als ${MAX_LOTS} Stände auf einmal gehen nicht`, 'full');
     const text = [l.name, l.note, l.seller].join('\n'), hard = hardBlock(text); if (hard) return fail(422, hard, 'rejected');
@@ -67,7 +67,9 @@ function createMarket(dir, { clean, hardBlock, moderate, allow, now = Date.now, 
     }
     if (!me) return fail(400, 'Missing X-Velthar-Device header');
     if (!a && method === 'POST') return offer(me, await read());
-    if (a === 'mine' && method === 'GET') return [200, { selling: db.lots.filter(l => l.owner === me).map(l => view(l, me)), leading: db.lots.filter(l => l.leader === me).map(l => view(l, me)), mail: db.mail.filter(m => m.to === me).map(({ to, ...m }) => m) }];
+    // A new GIF is only a number nobody ever had; the phone draws it from that. Who holds the number holds the picture.
+    if (a === 'gif' && method === 'POST') { if (!allow(me, 'gif')) return fail(429, 'Für heute sind die Farben leer – morgen wieder.', 'rate_day'); let nr; do nr = crypto.randomInt(1e6, 2 ** 47); while (db.gifs[nr]); db.gifs[nr] = me; save(); return [201, { nr }]; }
+    if (a === 'mine' && method === 'GET') return [200, { gifs: Object.keys(db.gifs).filter(n => db.gifs[n] === me && !db.lots.some(l => l.gif === +n)).map(Number), selling: db.lots.filter(l => l.owner === me).map(l => view(l, me)), leading: db.lots.filter(l => l.leader === me).map(l => view(l, me)), mail: db.mail.filter(m => m.to === me).map(({ to, ...m }) => m) }];
     if (a === 'mail' && method === 'POST') { const got = new Set(((await read()).ids || []).map(String)); db.mail = db.mail.filter(m => m.to !== me || !got.has(m.id)); save(); return [200, { ok: true }]; }
     const l = db.lots.find(x => x.id === a); if (!l) return fail(404, 'Dieser Stand ist schon geschlossen', 'gone');
     if (b === 'bid' && method === 'POST') return bid(me, l, (await read()).amount);

@@ -706,7 +706,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Cloud pictures when chosen and a key exists; otherwise the phone model. */
     val cloudImages: Boolean get() = data.settings.imageEngine == "cloud"   // own OpenRouter key, else via the Velthar server
     val freeImages: Boolean get() = data.settings.imageEngine == "free"
-    val canPaint: Boolean get() = freeImages || cloudImages || imageReady
+    /** Phone pictures are chosen, but there is no model on it (yet): the Velthar server paints, and if it can't, the free cloud. Never while explicit scenes are on. */
+    val serverPaints: Boolean get() = data.settings.imageEngine == "local" && !imageReady && !Grown.on
+    val canPaint: Boolean get() = freeImages || cloudImages || imageReady || serverPaints
+    /** The picture model comes by itself, once, over Wi-Fi, if the phone is strong enough and has room to spare. It can be stopped where the models are. */
+    private fun fetchPainter() { val s = data.settings; val p = ImageGen.PRESET; if (s.painterFetched || !profile.onboarded || !s.deviceSetupDone || s.imageEngine != "local" || imageReady || s.downloads.isNotEmpty() || !imageCapable || deviceInfo.freeStorageGb < p.sizeGb * 2.2 + 4) return
+        updateSettings { it.copy(painterFetched = true) }; confirmDownload(p, mobileData = false); celebrate("🎨", tr("Der Bildmaler fürs Handy lädt im WLAN (${"%.1f".format(p.sizeGb)} GB). Stoppen: System → KI-Anbieter.", "The picture model for your phone loads over Wi-Fi (${"%.1f".format(p.sizeGb)} GB). Stop it: System → AI providers.")) }
 
     private fun runImageJob(title: String, portrait: Boolean, describe: suspend () -> String, seed: Int? = null, reference: String? = null, quiet: Boolean = false, done: (String) -> Unit) {
         if (imageJob != null) return
@@ -718,12 +723,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val bmp = if (freeImages) {
                     imageJob = ImageJob(title, tr("Malt (Gratis-Cloud) …", "Painting (free cloud) …"), 0.5f)
                     FreeImage.generate(prompt, seed ?: (System.nanoTime() and 0x7fffffff).toInt())
-                } else if (cloudImages) {
+                } else if (cloudImages || serverPaints) {
                     imageJob = ImageJob(title, tr("Malt in der Cloud …", "Painting in the cloud …"), 0.5f)
                     // The character's portrait goes along as a reference, so scenes keep their look.
-                    val ref = reference?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Portraits.load(getApplication(), it, 512) } }
-                    try { CloudImage.generate(openRouterKey, data.settings.cloudImageModel, CloudImage.brief(prompt, portrait, ref != null), ref) }
-                    catch (_: CloudImage.NoServerPictures) {
+                    val ref = reference?.takeIf { cloudImages }?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Portraits.load(getApplication(), it, 512) } }
+                    try { CloudImage.generate(if (cloudImages) openRouterKey else "", data.settings.cloudImageModel, CloudImage.brief(prompt, portrait, ref != null), ref) }
+                    catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException || e !is CloudImage.NoServerPictures && cloudImages) throw e
                         imageJob = ImageJob(title, tr("Malt (Gratis-Cloud) …", "Painting (free cloud) …"), 0.5f)
                         FreeImage.generate(prompt, seed ?: (System.nanoTime() and 0x7fffffff).toInt())
                     }
@@ -1445,6 +1450,29 @@ ${Prompts.contentRules(profile.filters)}
         updateProfile { it.copy(coins = it.coins - bp.cost, built = it.built + Built(map, kind, System.currentTimeMillis())) }
         return true
     }
+
+    // ---- the market hall (game/Market.kt)
+    var hall by mutableStateOf<app.velthar.game.Market.Mine?>(null)
+        private set
+    var trading by mutableStateOf(false)
+        private set
+    /** Makes purse, bag and GIFs fit what the server says. First it is saved, only then are the letters thrown away there. */
+    private suspend fun squareMarket() { val id = profile.id; val m = VeltharApi.stall(id); if (profile.id != id) return; hall = m; var news: app.velthar.game.Market.Squared? = null
+        updateProfile { p -> app.velthar.game.Market.square(p, m, tr("ersteigert in der Markthalle · ", "won in the market hall · ") + dayLabel()).also { news = it }.p }
+        val n = news ?: return; if (m.mail.isNotEmpty()) runCatching { VeltharApi.market(id, "POST", "/mail", buildJsonObject { put("ids", JsonArray(m.mail.map { JsonPrimitive(it.id) })) }) }
+        val won = n.news.firstOrNull { it.what == "won" }; val sold = n.news.filter { it.what == "sold" }
+        if (won != null) celebrate("🔨", tr("Zugeschlagen: ${won.name}", "Going, going, yours: ${won.name}"), Sfx.LEVEL_UP, big = true)
+        else if (sold.isNotEmpty()) celebrate("🪙", tr("Verkauft: ${sold.joinToString { it.name }} · +${sold.sumOf { it.coins }} Münzen", "Sold: ${sold.joinToString { it.name }} · +${sold.sumOf { it.coins }} coins"), Sfx.COIN, big = true)
+        else if (n.outbid > 0) celebrate("🔨", tr("Überboten. ${n.outbid} Münzen sind wieder da.", "Outbid. ${n.outbid} coins are back."), Sfx.COIN) }
+    private fun trade(then: suspend () -> Unit = {}, what: suspend (String) -> Unit) { if (trading) return; trading = true; viewModelScope.launch { try { what(profile.id); then() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; error = e.message } finally { runCatching { squareMarket() }; trading = false } } }
+    fun openMarket() = trade { }
+    fun bidOn(l: app.velthar.game.Market.Lot, amount: Int, then: suspend () -> Unit) { if (amount > profile.coins + (profile.market.held[l.id] ?: 0)) return; trade(then) { VeltharApi.market(it, "POST", "/${l.id}/bid", buildJsonObject { put("amount", JsonPrimitive(amount)) }); sfx(Sfx.COIN) } }
+    fun sellItem(item: String, start: Int, then: suspend () -> Unit) { if (item !in profile.bag) return; trade(then) { VeltharApi.market(it, "POST", "", buildJsonObject { put("kind", JsonPrimitive("item")); put("name", JsonPrimitive(item)); put("start", JsonPrimitive(start)); put("seller", JsonPrimitive(data.settings.communityName.ifBlank { myName.callName() })) }) } }
+    fun sellGif(nr: Long, start: Int, then: suspend () -> Unit) = trade(then) { VeltharApi.market(it, "POST", "", buildJsonObject { put("kind", JsonPrimitive("gif")); put("gif", JsonPrimitive(nr)); put("name", JsonPrimitive(app.velthar.stickers.Gifs.roll(nr).name)); put("start", JsonPrimitive(start)); put("seller", JsonPrimitive(data.settings.communityName.ifBlank { myName.callName() })) }) }
+    fun takeBack(l: app.velthar.game.Market.Lot, then: suspend () -> Unit) = trade(then) { VeltharApi.market(it, "DELETE", "/${l.id}") }
+    fun reportLot(l: app.velthar.game.Market.Lot) = trade { VeltharApi.market(it, "POST", "/${l.id}/report"); celebrate("🚩", tr("Danke, wir sehen es uns an", "Thanks, we'll take a look")) }
+    /** A new GIF: the server hands out a number nobody ever had, and the picture follows from it. */
+    fun newGif(done: (Long) -> Unit) { if (profile.coins < app.velthar.stickers.Gifs.PRICE) return; trade { val nr = VeltharApi.market(it, "POST", "/gif").getValue("nr").jsonPrimitive.long; updateProfile { p -> p.copy(coins = p.coins - app.velthar.stickers.Gifs.PRICE) }; done(nr); val g = app.velthar.stickers.Gifs.roll(nr); celebrate("✨", "${g.rare.label}: ${g.name}", if (g.rare >= app.velthar.stickers.Rare.EPIC) Sfx.LEVEL_UP else Sfx.ITEM, big = g.rare >= app.velthar.stickers.Rare.EPIC) } }
 
     // ---- the story hub (game/Hub.kt)
     var telling by mutableStateOf(false)
@@ -3738,6 +3766,6 @@ ${Prompts.contentRules(profile.filters)}
         }
         runCatching { if (data.settings.downloads.isNotEmpty()) pollDownloads() }
         // Existing installs: check the phone once and queue the fitting model (waits for Wi-Fi).
-        runCatching { if (!data.settings.deviceSetupDone && profile.onboarded) runDeviceSetup() }
+        runCatching { if (!data.settings.deviceSetupDone && profile.onboarded) runDeviceSetup() }; runCatching { fetchPainter() }
     }
 }

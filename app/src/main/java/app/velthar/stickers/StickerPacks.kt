@@ -79,6 +79,9 @@ object StickerPacks {
     fun toGallery(ctx: Context, pack: StickerPack, stickers: List<Sticker> = pack.stickers): Int = stickers.count { s ->
         BitmapFactory.decodeFile(file(ctx, pack.id, s.file).path)?.let { picture(ctx, it, "${pack.id}-${s.file.substringBefore('.')}.png") } == true
     }
+    /** The finished file of a GIF, made once. */
+    fun gif(ctx: Context, g: Gif): File = File(File(root(ctx), "gifs").apply { mkdirs() }, "velthar-${g.nr}.gif").also { f -> if (!f.exists()) { val half = File(f.path + ".half"); half.writeBytes(Gifs.file(g)); half.renameTo(f) } }
+    fun shareGif(ctx: Context, g: Gif): Intent { val u = FileProvider.getUriForFile(ctx, "${ctx.packageName}.updates", gif(ctx, g)); return Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/gif").putExtra(Intent.EXTRA_STREAM, u).readable(listOf(u)), null) }
     /** One PNG into Pictures/Velthar. */
     fun picture(ctx: Context, b: Bitmap, name: String): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= 29) {

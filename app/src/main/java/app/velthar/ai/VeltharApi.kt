@@ -140,6 +140,12 @@ object VeltharApi {
         o.getValue("id").jsonPrimitive.content to (o["status"]?.jsonPrimitive?.contentOrNull ?: "pending")
     }
 
+    // ---- the market hall (server/market.js); every profile on the phone has its own purse, so each is somebody else there
+    private fun purse(profile: String) = mapOf("X-Velthar-Device" to java.util.UUID.nameUUIDFromBytes("$deviceId/$profile".toByteArray()).toString())
+    suspend fun hall(profile: String, kind: String, sort: String, query: String, page: Int): app.velthar.game.Market.Hall = withContext(Dispatchers.IO) { json.decodeFromString(app.velthar.game.Market.Hall.serializer(), request("GET", "$V1/market?kind=$kind&sort=$sort&q=${enc(query)}&page=$page", headers = purse(profile)).decodeToString()) }
+    suspend fun stall(profile: String): app.velthar.game.Market.Mine = withContext(Dispatchers.IO) { json.decodeFromString(app.velthar.game.Market.Mine.serializer(), request("GET", "$V1/market/mine", headers = purse(profile)).decodeToString()) }
+    suspend fun market(profile: String, method: String, path: String, body: JsonObject = JsonObject(emptyMap())): JsonObject = withContext(Dispatchers.IO) { json.parseToJsonElement(request(method, "$V1/market$path", if (method == "POST") body.toString() else null, 45_000, purse(profile)).decodeToString()).jsonObject }
+
     // ---- the story hub (server/stories.js)
     @Serializable data class Made(val kind: String = "", val url: String = "")
     @Serializable

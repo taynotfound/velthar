@@ -114,4 +114,16 @@ class LiarsTest {
         assertTrue(h.may(s)); assertFalse(h.may(s.copy(messages = pages.take(2)))); assertFalse(h.may(s.copy(templateId = "x"))); assertFalse(h.may(s.copy(learn = "en"))); assertFalse(h.may(s.copy(title = Templates.STORIES.first().title))); assertFalse(h.may(s.copy(tags = listOf(GROUP_TAG))))
         val first = h.first(s.copy(summary = "OFFEN:\nTay fand die Tür. Tayron blieb zurück."), "Tay"); assertFalse(first, Regex("\\bTay\\b") in first); assertTrue(first, "Tayron" in first && "OFFEN" !in first)
         assertEquals("Sie fanden die Tür.", h.clean("**Zusammenfassung:** Sie fanden\n die Tür.")); val p = h.story("abc", "T", "", "Anfang", listOf("Horror"), emptyList()).copy(messages = pages); assertFalse("not yours to share", h.may(p)) }
+
+    @Test fun nothingGetsLostInTheHall() { val h = app.velthar.game.Market
+        fun lot(id: String, price: Int, name: String = "Laterne") = app.velthar.game.Market.Lot(id, name = name, price = price)
+        fun mail(id: String, what: String, lot: String, coins: Int = 0, name: String = "Laterne") = app.velthar.game.Market.Mail(id, what, lot, coins, name = name)
+        fun mine(sell: List<app.velthar.game.Market.Lot> = emptyList(), lead: List<app.velthar.game.Market.Lot> = emptyList(), post: List<app.velthar.game.Market.Mail> = emptyList()) = app.velthar.game.Market.Mine(selling = sell, leading = lead, mail = post)
+        val p = Profile(coins = 100, inventory = listOf("Stein", "Laterne"))
+        fun Profile.at(m: app.velthar.game.Market.Mine) = h.square(this, m, "n").p
+        val bid = p.at(mine(lead = listOf(lot("a", 40)))); assertEquals(60, bid.coins); assertEquals("asked twice, paid once", 60, bid.at(mine(lead = listOf(lot("a", 40)))).coins); assertEquals(50, bid.at(mine(lead = listOf(lot("a", 50)))).coins); assertEquals("outbid", 100, bid.at(mine()).coins)
+        val won = bid.at(mine(post = listOf(mail("m1", "won", "a", 40, "Krone")))); assertEquals(60, won.coins); assertEquals(1, won.bag.count { it == "Krone" }); assertEquals("a letter counts once", won, won.at(mine(post = listOf(mail("m1", "won", "a", 40, "Krone"))))); assertEquals("bid by a phone that heard nothing back", 60, p.at(mine(post = listOf(mail("m1", "won", "a", 40, "Krone")))).coins)
+        val out = p.at(mine(sell = listOf(lot("s", 5)))); assertEquals(listOf("Stein"), out.bag); assertEquals(listOf("Stein"), out.at(mine(sell = listOf(lot("s", 5)))).bag); val sold = out.at(mine(post = listOf(mail("m2", "sold", "s", 25)))); assertEquals(125, sold.coins); assertEquals(listOf("Stein"), sold.bag)
+        assertEquals(listOf("Stein", "Laterne"), out.at(mine(post = listOf(mail("m3", "back", "s")))).bag); assertEquals("never left the bag", 1, p.at(mine(post = listOf(mail("m3", "back", "s")))).bag.count { it == "Laterne" })
+        assertEquals(listOf(10, 11, 12, 20), h.bids(lot("x", 9).copy(next = 10), 50)); assertTrue(h.bids(lot("x", 9).copy(next = 10), 5).isEmpty()); assertEquals("noch 10 Tage", h.left(10L * 86_400_000, 0)); assertEquals("noch 47 Std.", h.left(47L * 3_600_000, 0)) }
 }

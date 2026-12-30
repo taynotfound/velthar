@@ -185,6 +185,7 @@ fun ImageModelSetup(vm: AppViewModel) {
         ), s.cloudImageModel, { m -> vm.updateSettings { it.copy(cloudImageModel = m) } })
         Text(tr("Auf dem Handy (offline, gratis):", "On the phone (offline, free):"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 10.dp))
     }
+    if (vm.serverPaints) Text(tr("Solange kein Bildmodell auf dem Handy liegt, malt der Velthar-Server, ohne Anmeldung. Dafür geht die Bildbeschreibung ins Internet, nie dein Chat oder deine Fotos.", "As long as there is no picture model on the phone, the Velthar server paints, no account needed. For that the picture description goes to the internet, never your chat or your photos."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
     val dl = vm.downloads.firstOrNull { it.file == p.file }
     when {
         !vm.imageCapable -> Text(tr("Dein Handy ist dafür leider zu schwach (braucht ca. 8 GB RAM und einen 64-Bit-Chip).", "Sorry, your phone is too weak for this (needs about 8 GB RAM and a 64-bit chip)."),

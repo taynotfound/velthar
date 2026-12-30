@@ -611,6 +611,10 @@ data class Filters(
     val about: String = "",          // love scenes: how the player is made and what they call it, in their own words
 ) { companion object { const val SENSUAL = 3; const val EXPLICIT = 4 } }
 
+/** Coins laid aside per lot you lead, what of yours stands in the hall, the numbers of your GIFs, and the letters already taken. */
+@Serializable
+data class MarketBook(val held: Map<String, Int> = emptyMap(), val out: Map<String, String> = emptyMap(), val gifs: List<Long> = emptyList(), val taken: List<String> = emptyList())
+
 /** The invented cult ([id]) you belong to: your step 0..2, how many rites you did, and on which day the last one was. */
 @Serializable
 data class Membership(val id: Int = 0, val rank: Int = 0, val done: Int = 0, val day: Long = 0, val since: Long = 0)
@@ -622,6 +626,7 @@ data class Profile(
     val veiled: List<String> = emptyList(),   // summaries, facts and moments written down while explicit scenes were on: like ChatMessage.adult
     val jar: List<String> = emptyList(),      // wishes on slips of paper (game/Jar.kt)
     val plays: List<OwnPlay> = emptyList(),   // role plays of the player's own (game/Dates.kt)
+    val market: MarketBook = MarketBook(),     // what lies aside in the market hall (game/Market.kt)
     val cults: Boolean = true,                 // some people have an odd fellowship for a hobby (game/Cults.kt)
     val cult: Membership? = null,              // the one you joined
     val regard: Map<String, Int> = emptyMap(),           // other players by handle: how much the player likes them, -100..100 (game/Regard.kt)
@@ -820,6 +825,7 @@ data class AppSettings(
     val downloads: Map<String, Long> = emptyMap(),     // model file -> DownloadManager id
     val allowMobileData: Boolean = false,
     val deviceSetupDone: Boolean = false,
+    val painterFetched: Boolean = false,               // the picture model was fetched by itself once; never a second time
     val localMain: Boolean = false,
     val language: String = "de",                       // de | en (UI and AI replies)
     val imageSteps: Int = 20,                          // 10 fast · 20 good · 30 best

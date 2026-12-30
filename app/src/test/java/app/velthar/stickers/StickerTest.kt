@@ -89,4 +89,10 @@ class StickerTest {
         a.stickers.forEach { assertTrue(StickerPacks.file(ctx, a.id, it.file).length() in 1000 until StickerPacks.MAX_STICKER) }
     }
     @Test fun halfWrittenAndDeletedPacksAreGone() { val a = pack(3, now = 1); pack(3, now = 2); File(File(ctx.filesDir, "stickers/velthar-3").apply { mkdirs() }, "0.webp").writeText("x"); assertEquals(listOf("velthar-2", "velthar-1"), StickerPacks.all(ctx).map { it.id }); StickerPacks.delete(ctx, a); assertEquals(1, StickerPacks.all(ctx).size) }
+
+    @Test fun gifsAreOneOfAKind() { val all = (1L..400L).map { Gifs.roll(it * 7_919_113) }; assertEquals(Rare.entries.toSet(), all.map { it.rare }.toSet()); assertEquals(Move.entries.toSet(), all.map { it.move }.toSet()); assertTrue(all.count { it.rare == Rare.COMMON } > 180)
+        assertEquals("the same number must stay the same picture for ever", Gifs.roll(123_456_789L), Gifs.roll(123_456_789L)); val out = System.getenv("VELTHAR_STREET")
+        for (r in Rare.entries) { val g = all.first { it.rare == r }; val b = Gifs.file(g); assertEquals("GIF89a", String(b, 0, 6)); assertEquals(0x3B, b.last().toInt()); assertTrue("${b.size}", b.size in 20_000..1_500_000); if (out != null) File(out, "gif_$r.gif").writeBytes(b)
+            val back = javax.imageio.ImageIO.getImageReadersByFormatName("gif").next().apply { input = javax.imageio.ImageIO.createImageInputStream(java.io.ByteArrayInputStream(b)) }; assertEquals(Gifs.FRAMES, back.getNumImages(true)); val was = Gifs.frames(g)
+            for (k in listOf(0, 9)) { val p = back.read(k); var off = 0L; for (y in 0 until Gifs.SIZE step 5) for (x in 0 until Gifs.SIZE step 5) { val a = p.getRGB(x, y); val c = was[k].getPixel(x, y); off += Math.abs((a shr 16 and 255) - Color.red(c)) + Math.abs((a shr 8 and 255) - Color.green(c)) + Math.abs((a and 255) - Color.blue(c)) }; assertTrue("$r $k: $off", off / (52 * 52) < 24) } } }
 }

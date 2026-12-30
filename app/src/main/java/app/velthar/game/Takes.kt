@@ -28,7 +28,7 @@ object Takes {
         "{N} hat gerade eine andere Laune, als man erwarten würde, und lässt sie sich anmerken: weicher, frecher oder ernster als sonst.",
         "{N} antwortet sehr knapp, höchstens drei Sätze insgesamt, und eine Kleinigkeit im Raum sagt den Rest.")
     /** In the middle of a love scene nobody gets up to fetch something: the same step, told from another side. */
-    private val NEAR = listOf(
+    internal val NEAR = listOf(
         "Diese Antwort beginnt mit einem leisen, bestimmten Satz von {N}, ohne Geste davor; erst danach geschieht etwas.",
         "Zuerst nur eine einzige Berührung, langsam und genau erzählt; {N} spricht erst ganz am Ende, und nur kurz.",
         "{N} ist spielerischer als eben: neckt, lacht dabei, lässt sich Zeit und wird dann doch ernst.",

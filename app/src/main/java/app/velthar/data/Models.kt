@@ -393,7 +393,13 @@ data class Story(
     val from: Branch? = null,                          // this is another path of an adventure
     val shared: SharedTale? = null,                    // what of it lies in the story hub (game/Hub.kt)
     val sheet: Sheet = Sheet(),                        // pen & paper: what the rulebook keeps count of (game/PenPaper.kt)
+    val tellings: List<PageTake> = emptyList(),         // the last page in all its versions (game/Retell.kt), until the tale goes on
+    val telling: Int = 0,                              // … and which of them stands here
 )
+
+/** One version of the last turn: its pages (the move first), how things stood after it and what it changed. */
+@Serializable
+data class PageTake(val pages: List<ChatMessage> = emptyList(), val turn: Turn = Turn(), val state: GameState = GameState(), val sheet: Sheet = Sheet(), val options: List<String> = emptyList(), val summary: String = "", val summarized: Int = 0, val marks: List<Mark> = emptyList())
 
 /** The character sheet of an adventure. [spark] and [push] are readied for the next throw; [way] leads to the [vow]; [card] waits for the next page, [news] is what the last one changed. */
 @Serializable

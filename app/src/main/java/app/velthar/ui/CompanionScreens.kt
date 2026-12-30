@@ -550,7 +550,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
 
 /** Between the versions of the last answer. */
 @Composable
-private fun TakeTurner(at: Int, of: Int, onTake: (Int) -> Unit) { val cs = MaterialTheme.colorScheme
+internal fun TakeTurner(at: Int, of: Int, onTake: (Int) -> Unit) { val cs = MaterialTheme.colorScheme
     @Composable fun turn(to: Int, sign: String, says: String) = IconButton({ onTake(to) }, Modifier.size(40.dp), enabled = to in 0 until of) { Text(sign, Modifier.semantics { contentDescription = says }, style = MaterialTheme.typography.titleLarge) }
     turn(at - 1, "‹", tr("Fassung davor", "Version before")); Text("${at + 1}/$of", Modifier.semantics { contentDescription = tr("Fassung ${at + 1} von $of", "Version ${at + 1} of $of") }, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant); turn(at + 1, "›", tr("Fassung danach", "Next version")) }
 

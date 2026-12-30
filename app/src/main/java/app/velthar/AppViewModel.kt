@@ -129,7 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Abbrechen" on the busy bar. The request may finish in the background, but its result is dropped. */
     fun cancelAi() {
-        aiJob?.cancel(); aiJob = null; typingFor?.let(::putBack)   // at once, not when the request has wound down
+        aiJob?.cancel(); aiJob = null; typingFor?.let(::putBack); runningKey?.takeIf { it.startsWith("story:") }?.let { putPageBack(it.removePrefix("story:")) }   // at once, not when the request has wound down
         busy = null; typingFor = null; busySince = 0; runningKey = null
         startNext()
     }
@@ -2642,8 +2642,17 @@ ${Prompts.contentRules(profile.filters)}
     /** Back to before the last move; its choices are there again. Free. */
     fun takeBack(storyId: String) { if (isWaiting("story:$storyId") || story(storyId)?.let(app.velthar.game.Retell::mayTakeBack) != true) return; stopSpeaking(); app.velthar.game.Retell.undone(profile, storyId)?.let { p -> updateProfile { p } }; sfx(Sfx.PAGE) }
     /** The same move with the same throw, told anew: one message. */
-    fun retellStory(storyId: String) { val other = story(storyId)?.let(app.velthar.game.Retell::another).orEmpty(); val t = story(storyId)?.takeIf(app.velthar.game.Retell::mayRetell)?.turn ?: return; if (isWaiting("story:$storyId") || !spendMessage()) return
-        val p = app.velthar.game.Retell.undone(profile, storyId) ?: return; stopSpeaking(); updateProfile { p }; storyAction(storyId, t.action, charge = false, thrown = t.roll, another = other) }
+    fun retellStory(storyId: String) { val re = app.velthar.game.Retell; val s = story(storyId)?.takeIf(re::mayRetell) ?: return; if (isWaiting("story:$storyId")) return
+        if (storyId !in steering) steered[storyId]?.let { steering[storyId] = it }
+        val near = app.velthar.game.Embers.at(app.velthar.game.Embers.sitting(s.messages), profile.filters.safeword) != app.velthar.game.Embers.At.NONE; val other = re.another(s, near, storyId in steering); val before = re.all(s); val stood = if (s.tellings.size < 2) 0 else s.telling; val t = story(storyId)?.takeIf(app.velthar.game.Retell::mayRetell)?.turn ?: return; if (!spendMessage()) return
+        val p = app.velthar.game.Retell.undone(profile, storyId) ?: return; stopSpeaking(); updateProfile { p }; toldBefore[storyId] = Told(before, stood); storyAction(storyId, t.action, charge = false, thrown = t.roll, another = other) }
+    private class Told(val all: List<app.velthar.data.PageTake>, val at: Int)
+    private val toldBefore = mutableMapOf<String, Told>()
+    /** No new version of the page came: the one before stands there again, with all it had changed, and nothing was paid. */
+    private fun putPageBack(storyId: String) { val h = toldBefore.remove(storyId) ?: return; val s = story(storyId) ?: return; val t = h.all[h.at].turn; if (s.ending != null || s.messages.size != t.at + 1 || s.messages.last().let { it.role != "user" || it.text != t.action }) return
+        updateProfile { app.velthar.game.Retell.redone(it, storyId, h.all, h.at) }; giveBack(1) }
+    /** Leaf to version [i] of the last page. Free. */
+    fun showTelling(storyId: String, i: Int) { if (isWaiting("story:$storyId")) return; val p = app.velthar.game.Retell.switched(profile, storyId, i) ?: return; stopSpeaking(); updateProfile { p }; sfx(Sfx.PAGE) }
     private fun storyStart(s: Story) = if (Templates.STORIES.any { it.title == s.title })
         tr("(Starte die erste Szene. Bietet das Szenario Rollen an, lass mich zuerst meine Rolle wählen.)", "(Start the first scene. If the scenario offers roles, let me choose my role first.)")
         else tr("(Starte die erste Szene.)", "(Start the first scene.)")
@@ -2674,10 +2683,11 @@ ${Prompts.contentRules(profile.filters)}
             val merged = s.state.inventory.filter { i -> profile.bag.none { Items.same(it, i) } }
             if (merged.isNotEmpty()) updateProfile { it.copy(inventory = it.bag + merged) }
         }
-        saveStory(s.copy(messages = history, options = emptyList(), turn = null, laid = if (s.turn == null) s.laid else emptyList(), lastPlayed = System.currentTimeMillis(), sharedBag = true))
+        val mine = toldBefore[storyId]?.takeIf { h -> h.all[h.at].turn.let { it.at == s.messages.size && it.action == action } }
+        saveStory(s.copy(messages = history, options = emptyList(), turn = null, tellings = emptyList(), telling = 0, laid = if (s.turn == null) s.laid else emptyList(), lastPlayed = System.currentTimeMillis(), sharedBag = true))
         if (!action.startsWith("(")) sfx(if (roll != null && thrown == null) Sfx.DICE else Sfx.CHOICE)
         aiLaunch(tr("Der Erzähler schreibt – »${s.title}« …", "The narrator is writing – »${s.title}« …"), key = "story:$storyId") {
-            run {
+            try {
                 // A new tale begins: what older ones of this world have changed for good is read off them once.
                 if (s.messages.isEmpty()) app.velthar.game.Settled.unread(s, profile).forEach { old -> val f = readSettled(old); if (f.isNotEmpty()) story(old.id)?.let { saveStory(it.copy(state = it.state.copy(settled = app.velthar.game.Settled.merged(it.state.settled, f)))) } }
                 val world = worlds.firstOrNull { it.id == s.worldId } ?: Prompts.BUILTIN_WORLDS.first()
@@ -2716,11 +2726,11 @@ ${Prompts.contentRules(profile.filters)}
                     OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Erzähle, wie der Versuch IN der Geschichte scheitert oder etwas kostet – ohne Entschuldigung, ohne Regeln zu erklären.", window, maxTokens + 300), stateNow)
                 }?.takeIf { !outOfCharacter(it.text) }?.let { parsed = it }
                 // The same answer as some turns ago: one quiet retry, and the fresher of the two stays.
-                history.filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
+                (history + mine?.all.orEmpty().flatMap { it.pages }).filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
                     if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline(story = true).run(sys, "$dyn | NEUER VERSUCH: Das stand fast wörtlich schon auf einer früheren Seite. Erzähl, was JETZT als Nächstes geschieht, in neuen Sätzen.", window, maxTokens + 300), stateNow) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }
                 if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
                 parsed = parsed.copy(text = said(Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.told(parsed.text)))), state = parsed.state?.let { it.copy(gold = app.velthar.ai.Told.gold(stateNow.gold, it.gold, action, parsed.text)) })
-                noteProvider(); unpinAfter(storyId, history); steering.remove(storyId)
+                noteProvider(); unpinAfter(storyId, history); steering.remove(storyId).let { k -> if (k == null) steered.remove(storyId) else steered[storyId] = k }
                 notifyReply(s.title, parsed.text, storyId = storyId)
                 if (s.learn.isNotBlank()) bookWords(s.learn, parsed.words, action)
                 val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
@@ -2809,11 +2819,11 @@ ${Prompts.contentRules(profile.filters)}
                         )
                     })
                 }
-                story(storyId)?.let { saveStory(it.copy(turn = app.velthar.game.Retell.turn(was, profile, s, action, roll), marks = app.velthar.game.Paths.marked(s))) }
+                story(storyId)?.let { saveStory(it.copy(turn = app.velthar.game.Retell.turn(was, profile, s, action, roll), marks = app.velthar.game.Paths.marked(s)).let { n -> app.velthar.game.Retell.joined(n, mine?.all.orEmpty()) }) }; if (toldBefore[storyId] === mine) toldBefore.remove(storyId)
                 warmed.forEach { celebrate("💬", tr("${it.callName()} schreibt dir jetzt!", "${it.callName()} texts you now!"), Sfx.MILESTONE, big = true) }
                 checkUnlocks(storyId)
                 storyEgg?.let(::foundEgg)
-            }
+            } finally { if (mine != null && toldBefore[storyId] === mine) putPageBack(storyId) }
         }
     }
 
@@ -2835,7 +2845,7 @@ ${Prompts.contentRules(profile.filters)}
             val e = told?.let { it.copy(epithet = app.velthar.game.Endings.unguessed(it.epithet, profile.prefs.gender)) } ?: throw IllegalStateException(tr("Die letzte Seite wollte nicht gelingen. Versuch es gleich noch einmal.", "The last page wouldn't come out right. Try again in a moment."))
             val final = e.settled.ifEmpty { readSettled(s.copy(ending = app.velthar.data.Ending(e.title, e.text))) }
             val cur = story(storyId) ?: return@aiLaunch; val first = !cur.ended; val dream = app.velthar.game.Dreams.isDream(cur)
-            saveStory(cur.copy(ending = app.velthar.data.Ending(e.title, e.text, if (dream) "" else e.epithet, e.next, verdicts = e.verdicts), state = cur.state.copy(settled = app.velthar.game.Settled.merged(cur.state.settled, final)), ended = true, lastPlayed = System.currentTimeMillis())); written = true
+            saveStory(cur.copy(tellings = emptyList(), telling = 0, ending = app.velthar.data.Ending(e.title, e.text, if (dream) "" else e.epithet, e.next, verdicts = e.verdicts), state = cur.state.copy(settled = app.velthar.game.Settled.merged(cur.state.settled, final)), ended = true, lastPlayed = System.currentTimeMillis())); written = true
             updateProfile { p -> p.copy(coins = p.coins + if (first) app.velthar.game.Endings.COINS + (if (cur.coup != null) app.velthar.game.Coups.haul(cur).coins else 0) else 0, characters = p.characters.map { ch -> if (ch.id !in cur.companionIds || ch.dead) ch else {
                 val kept = tr("»${cur.title}« mit dem Spieler zu Ende erlebt (${e.title}). ", "Saw \"${cur.title}\" through to the end with the player (${e.title}). ") + e.memories.forName(ch.name).orEmpty(); val about = "»${cur.title}«"; val paths = app.velthar.game.Paths.of(cur, p.stories).map { it.title }
                 ch.copy(memories = ch.memories.filterNot { m -> m.startsWith("$about mit dem Spieler zu Ende") || paths.any { m.startsWith("»$it« mit dem Spieler zu Ende") || m.startsWith("Saw \"$it\" through") } } + kept.trim()) } }) }

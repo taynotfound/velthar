@@ -245,7 +245,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                 LazyColumn(Modifier.fillMaxSize().fadeBelow(listState).padding(horizontal = Gap.l), contentPadding = PaddingValues(vertical = Gap.m), state = listState) {
                     items(visible) { m -> Column { if (m === visible.firstOrNull()) app.velthar.game.Laws.motto(s.worldId)?.let { LawOfTheLand(it) }; m.opens?.let { ActOpens(it) }; arrivals[m]?.let { Arrival(it, s.worldId, picture = it.place != s.state.location || !vm.data.settings.sceneBanner) }; Box(Modifier.found(m === place)) { StoryTurn(m, vm.song(m.song), onHold = { held = m }, onKnown = if (m.known != null && vm.story(m.known.story) != null) open else null, onEcho = { e -> app.velthar.game.Echoes.page(s, e)?.let { i -> val to = visible.indexOf(s.messages[i]); if (to >= 0) turning.launch { listState.animateScrollToItem(to) } } }, drill = { m.fix?.let { FixCard(vm, it) }; DrillCard(vm, m) }) { vm.speak(null, app.velthar.game.Finds.aloud(m), narrator = true, learn = s.learn, roles = vm.rolesOf(s)) } }
                         asides[m]?.forEach { a -> if (a.eyes) EyesNote(a, vm.character(a.who), if (heardSet(s, a) != null) ({ vm.stopSpeaking(); eared = a }) else null) { vm.speak(vm.character(a.who), a.told) } else if (a.lines.isNotEmpty()) HeardNote(vm, s, a) { vm.stopSpeaking(); eared = it } else AsideNote(a, vm.character(a.who)) { vm.speak(vm.character(a.who), a.told) } } } }
-                    if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }) { vm.retellStory(id) } }
+                    if (app.velthar.game.Retell.mayRetell(s) && !vm.isWaiting("story:$id")) item(key = "again") { TurnBack(app.velthar.game.Retell.mayTakeBack(s), { vm.takeBack(id) }, if (s.tellings.size > 1) ({ TakeTurner(s.telling, s.tellings.size) { k -> vm.showTelling(id, k) } }) else null) { vm.retellStory(id) } }
                     // The last page once more, seen by somebody who was there.
                     if (s.ending == null && !vm.isWaiting("story:$id")) s.messages.indexOfLast { it.role == "assistant" }.takeIf { app.velthar.game.Eyes.may(s, vm.profile, it) }?.let { i -> val mates = app.velthar.game.Eyes.order(s, vm.profile, i)
                         item(key = "eyes") { TextButton({ eyes = i }, contentPadding = PaddingValues(horizontal = 10.dp)) { Icon(Icons.Default.Visibility, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(if (mates.size == 1) app.velthar.game.Eyes.title(shortName(mates[0])) else tr("Mit anderen Augen", "Through other eyes")) } } }
@@ -323,10 +323,11 @@ private fun ImportDialog(onDismiss: () -> Unit, onImport: (String, String) -> Un
 
 /** At the foot of the last scene: one step back, or the same move told another way. */
 @Composable
-private fun TurnBack(back: Boolean, onBack: () -> Unit, onAgain: () -> Unit) = FlowRow(Modifier.fillMaxWidth().padding(top = Gap.xs), horizontalArrangement = Arrangement.End) {
+private fun TurnBack(back: Boolean, onBack: () -> Unit, turner: (@Composable () -> Unit)? = null, onAgain: () -> Unit) = FlowRow(Modifier.fillMaxWidth().padding(top = Gap.xs), horizontalArrangement = Arrangement.End) {
     val quiet = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant); val tight = PaddingValues(horizontal = 10.dp)
     if (back) TextButton(onBack, contentPadding = tight, colors = quiet) { Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Zurücknehmen", "Take back")) }
     TextButton(onAgain, contentPadding = tight, colors = quiet) { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Neu erzählen · 1 Nachricht", "Tell it anew · 1 message")) }
+    if (turner != null) Row(verticalAlignment = Alignment.CenterVertically) { turner() }
 }
 
 /**

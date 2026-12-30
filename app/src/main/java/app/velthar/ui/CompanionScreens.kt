@@ -20,6 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -170,6 +172,12 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
     }
 }
 
+/** For screenshots: a menu that is open right away. */
+internal var moreAtOnce = false; internal var handAtOnce = false
+/** A quiet line above a group of entries. */
+@Composable
+private fun MenuHead(text: String) = Text(text, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp).semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+
 @Composable
 fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> Unit) {
     val c = vm.character(id) ?: run { back(); return }
@@ -219,8 +227,8 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     ChatBackdrop(c, sharp = hideChat)
     var round by remember { mutableStateOf(false) }; if (round) NewCampfireDialog(vm, listOf(id), { round = false }) { g -> round = false; go(Screen.Group(g)) }
     var writing by remember { mutableStateOf(false) }; var letter by rememberDraft(vm, "letter:$id")
-    var card by remember { mutableStateOf(false) }; var out by remember { mutableStateOf(false) }
-    if (out) ModalBottomSheet({ out = false }, sheetState = rememberModalBottomSheetState(true)) { DateCard(c, vm.playerCharacter, vm.myName, app.velthar.game.Dates.open(app.velthar.game.Grown.cast(vm.profile, listOf(c), vm.chatFor(id).messages)), app.velthar.game.Dates.suited(app.velthar.game.Dates.plays(app.velthar.game.Grown.cast(vm.profile, listOf(c), vm.chatFor(id).messages)), vm.profile.filters, c), onKeep = vm::keepPlay, onDrop = { vm.dropPlay(it) }, been = { app.velthar.game.Dates.before(vm.chatFor(id).messages, it) != null }, both = if (c.affection >= 40) app.velthar.game.Embers.sharedNames(vm.profile.filters, c) else emptyList(), own = vm.profile.jar, onOwn = { l -> vm.updateProfile { it.copy(jar = l) } }, wishes = vm.profile.filters, onDice = { d -> vm.updateProfile { it.copy(filters = it.filters.copy(dice = d)) } }) { plan, words -> if (vm.askOut(id, plan, words)) out = false } }
+    var card by remember { mutableStateOf(false) }; var out by remember { mutableStateOf(false) }; var asPlay by remember { mutableStateOf(false) }
+    if (out) ModalBottomSheet({ out = false }, sheetState = rememberModalBottomSheetState(true)) { DateCard(c, vm.playerCharacter, vm.myName, app.velthar.game.Dates.open(app.velthar.game.Grown.cast(vm.profile, listOf(c), vm.chatFor(id).messages)), app.velthar.game.Dates.suited(app.velthar.game.Dates.plays(app.velthar.game.Grown.cast(vm.profile, listOf(c), vm.chatFor(id).messages)), vm.profile.filters, c), playing = asPlay, overview = asPlay, onKeep = vm::keepPlay, onDrop = { vm.dropPlay(it) }, been = { app.velthar.game.Dates.before(vm.chatFor(id).messages, it) != null }, both = if (c.affection >= 40) app.velthar.game.Embers.sharedNames(vm.profile.filters, c) else emptyList(), own = vm.profile.jar, onOwn = { l -> vm.updateProfile { it.copy(jar = l) } }, wishes = vm.profile.filters, onDice = { d -> vm.updateProfile { it.copy(filters = it.filters.copy(dice = d)) } }) { plan, words -> if (vm.askOut(id, plan, words)) out = false } }
     var tale by remember { mutableStateOf(false) }; if (tale) ModalBottomSheet({ tale = false }, sheetState = rememberModalBottomSheetState(true)) { TaleCard(vm.profile, c) { input = it; tale = false } }
     if (card) ModalBottomSheet({ card = false }, sheetState = rememberModalBottomSheetState(true)) { QuestionCard(c) { q, a -> if (vm.sendToCompanion(id, a, quote = q)) card = false } }
     if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { LetterDesk(shortName(c), vm.playerName.orEmpty(), letter, { letter = it }, remember { app.velthar.game.Embers.starts(app.velthar.game.Grown.cast(vm.profile, listOf(c)), c, vm.chatFor(id).messages, java.time.LocalDate.now().toEpochDay()) }) { if (vm.sendToCompanion(id, tr("*Ich gebe dir einen Brief.*", "*I hand you a letter.*"), letter = letter)) { letter = ""; writing = false } } }
@@ -232,22 +240,32 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
             BadgedBox(badge = { if (c.items.isNotEmpty()) Badge { Text("${c.items.size}") } }) { Icon(Icons.Default.Backpack, tr("Inventar", "Inventory")) }
         }
         Box {
-            var menu by remember { mutableStateOf(false) }
+            var menu by remember { mutableStateOf(moreAtOnce) }
             IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, tr("Mehr", "More")) }
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(tr("Szene malen", "Paint scene")) }, { menu = false; vm.generateChatScene(id) }, enabled = vm.imageJob == null, leadingIcon = { Icon(Icons.Default.Brush, null) })
-                DropdownMenuItem({ Text(if (hideChat) tr("Zurück zum Chat", "Back to chat") else tr("Charakterkarte", "Character card")) }, { menu = false; hideChat = !hideChat },
-                    leadingIcon = { Icon(Icons.Default.Badge, null) })
+                // The two that must be quick come first and never scroll away.
+                Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("🟡" to tr("Langsamer", "Slower"), "🔴" to tr("Stopp", "Stop")).forEach { (s, n) -> FilledTonalButton({ menu = false; vm.sendToCompanion(id, s) }, contentPadding = PaddingValues(horizontal = 14.dp), shapes = ButtonDefaults.shapes()) { Text("$s $n") } } }
+                MenuHead(tr("Zusammen", "Together"))
                 if (c.canDm) { val may = app.velthar.game.Venture.may(chat.messages)
                     DropdownMenuItem({ Column { Text(tr("Zusammen aufbrechen", "Set out together")); Text(if (may) tr("Aus eurem Gespräch wird ein Abenteuer · 1 Nachricht", "Your talk becomes an adventure · 1 message") else tr("Redet erst ein bisschen miteinander", "Talk a little first"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                         { menu = false; vm.startVenture(id) }, enabled = may && !vm.isWaiting(id) && !vm.isWaiting(app.velthar.game.Venture.key(id)), leadingIcon = { Icon(Icons.Default.Explore, null) }) }
-                if (c.canDm) DropdownMenuItem({ Column { Text(tr("Freihändig reden", "Talk hands-free")); Text(tr("Sprechen, Antwort hören, weitersprechen", "Speak, hear the answer, speak again"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; hands.listen() }, enabled = !vm.isWaiting(id), leadingIcon = { Icon(Icons.Default.Headphones, null) })
-                if (c.canDm && !c.dead && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Column { Text(tr("Zauber lernen", "Learn magic")); Text(tr("${shortName(c)} zeigt dir einen Spruch für deine Abenteuer", "${shortName(c)} shows you a spell for your adventures"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; spells = true }, leadingIcon = { Icon(Icons.Default.AutoFixHigh, null) })
                 if (c.canDm && !c.dead && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Text(tr("Etwas spielen", "Play a game")) }, { menu = false; go(Screen.Games(listOf(id))) }, leadingIcon = { Text("🎲") })
-                if (c.canDm && !c.dead && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Column { Text(tr("Buch verleihen", "Lend a book")); Text(vm.lentTo(id)?.let { l -> tr("Liest »${l.title}«: ${app.velthar.game.Reading.percent(l)} %", "Reading \"${l.title}\": ${app.velthar.game.Reading.percent(l)} %") } ?: tr("Eins von deinen, und dann redet ihr darüber", "One of yours, and then you talk about it"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }, { menu = false; lending = true }, leadingIcon = { Icon(Icons.Default.MenuBook, null) })
-                DropdownMenuItem({ Text(tr("🟡 Gelb – langsamer", "🟡 Yellow – slow down")) }, { menu = false; vm.sendToCompanion(id, "🟡") })
-                DropdownMenuItem({ Text(tr("🔴 Rot – sofort stopp", "🔴 Red – stop now")) }, { menu = false; vm.sendToCompanion(id, "🔴") })
+                if (c.canDm) DropdownMenuItem({ Column { Text(tr("Freihändig reden", "Talk hands-free")); Text(tr("Sprechen statt tippen", "Speak instead of typing"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; hands.listen() }, enabled = !vm.isWaiting(id), leadingIcon = { Icon(Icons.Default.Headphones, null) })
+                if (c.canDm && !c.dead && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Column { Text(tr("Zauber lernen", "Learn magic")); Text(tr("Ein Spruch für deine Abenteuer", "A spell for your adventures"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { menu = false; spells = true }, leadingIcon = { Icon(Icons.Default.AutoFixHigh, null) })
+                if (c.canDm && !c.dead && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Column { Text(tr("Buch verleihen", "Lend a book")); Text(vm.lentTo(id)?.let { l -> tr("Liest »${l.title}«: ${app.velthar.game.Reading.percent(l)} %", "Reading \"${l.title}\": ${app.velthar.game.Reading.percent(l)} %") } ?: tr("Und dann redet ihr darüber", "And then you talk about it"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }, { menu = false; lending = true }, leadingIcon = { Icon(Icons.Default.MenuBook, null) })
+                DropdownMenuItem({ Text(tr("Szene malen", "Paint scene")) }, { menu = false; vm.generateChatScene(id) }, enabled = vm.imageJob == null, leadingIcon = { Icon(Icons.Default.Brush, null) })
+                MenuHead(shortName(c))
+                DropdownMenuItem({ Text(if (hideChat) tr("Zurück zum Chat", "Back to chat") else tr("Charakterkarte", "Character card")) }, { menu = false; hideChat = !hideChat },
+                    leadingIcon = { Icon(Icons.Default.Badge, null) })
+                DropdownMenuItem({ Text(tr("Wo ist ${shortName(c)}? (Karte)", "Where is ${shortName(c)}? (map)")) }, { menu = false; go(Screen.LifeMap(id)) }, leadingIcon = { Icon(Icons.Default.Map, null) })
+                if (app.velthar.ai.Chiptune.canCompose(c) || vm.songsBy(id).isNotEmpty())
+                    DropdownMenuItem({ Text(tr("${shortName(c)}s Lieder", "${shortName(c)}'s songs") + vm.songsBy(id).size.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()) },
+                        { menu = false; showSongs = true }, leadingIcon = { Icon(Icons.Default.MusicNote, null) })
+                DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
+                if (c.canDm && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Text(tr("Lebensbuch", "Life book")) }, { menu = false; if (vm.profile.lifeBook?.keeper == id) vm.lifeBookListens(true) else go(Screen.LifeBook) }, leadingIcon = { Icon(Icons.Default.EditNote, null) })
+                if (c.canDm && !c.dead) DropdownMenuItem({ Text(tr("Wecker", "Wake-up alarm")) }, { menu = false; showAlarms = true }, leadingIcon = { Icon(Icons.Default.Alarm, null) })
                 DropdownMenuItem({ Text(tr("Bearbeiten", "Edit")) }, { menu = false; go(Screen.EditCharacter(id)) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                MenuHead(tr("Dieser Chat", "This chat"))
                 DropdownMenuItem({ Text(if (vm.data.settings.autoRead) tr("Vorlesen aus", "Stop reading aloud") else tr("Automatisch vorlesen", "Read replies aloud")) },
                     { menu = false; if (vm.data.settings.autoRead) vm.stopSpeaking(); vm.updateSettings { s -> s.copy(autoRead = !s.autoRead) } },
                     leadingIcon = { Icon(if (vm.data.settings.autoRead) Icons.Default.VolumeOff else Icons.Default.VolumeUp, null) })
@@ -255,13 +273,6 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                     { menu = false; vm.toggleMusic("chat:$id", vm.moodForChat(id)) }, leadingIcon = { Icon(if (vm.data.settings.music) Icons.Default.MusicOff else Icons.Default.MusicNote, null) })
                 if (meeting != null) { SceneSoundItem(vm) { menu = false }; val shows = vm.data.settings.sceneBanner
                     DropdownMenuItem({ Text(if (shows) tr("Bild des Orts ausblenden", "Hide the picture of the place") else tr("Bild des Orts zeigen", "Show the picture of the place")) }, { menu = false; vm.updateSettings { it.copy(sceneBanner = !shows) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) }) }
-                if (c.canDm && !c.dead) DropdownMenuItem({ Text(tr("Wecker", "Wake-up alarm")) }, { menu = false; showAlarms = true }, leadingIcon = { Icon(Icons.Default.Alarm, null) })
-                DropdownMenuItem({ Text(tr("Wo ist ${shortName(c)}? (Karte)", "Where is ${shortName(c)}? (map)")) }, { menu = false; go(Screen.LifeMap(id)) }, leadingIcon = { Icon(Icons.Default.Map, null) })
-                if (app.velthar.ai.Chiptune.canCompose(c) || vm.songsBy(id).isNotEmpty())
-                    DropdownMenuItem({ Text(tr("${shortName(c)}s Lieder", "${shortName(c)}'s songs") + vm.songsBy(id).size.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()) },
-                        { menu = false; showSongs = true }, leadingIcon = { Icon(Icons.Default.MusicNote, null) })
-                DropdownMenuItem({ Text(tr("Chronik", "Chronicle")) }, { menu = false; go(Screen.Chronicle(id)) }, leadingIcon = { Icon(Icons.Default.Timeline, null) })
-                if (c.canDm && c.kindOf != app.velthar.data.Kind.PET) DropdownMenuItem({ Text(tr("Lebensbuch", "Life book")) }, { menu = false; if (vm.profile.lifeBook?.keeper == id) vm.lifeBookListens(true) else go(Screen.LifeBook) }, leadingIcon = { Icon(Icons.Default.EditNote, null) })
                 DropdownMenuItem({ Text(tr("Als Erinnerung speichern", "Save as memory")) }, { menu = false; vm.memorize(id) }, leadingIcon = { Icon(Icons.Default.Bookmark, null) })
                 DropdownMenuItem({ Text(tr("Chat leeren", "Clear chat")) }, { menu = false; clearing = true }, enabled = chat.messages.isNotEmpty(), leadingIcon = { Icon(Icons.Default.DeleteSweep, null) })
                 DropdownMenuItem({ Text(tr("Ganz von vorn (alles vergessen)", "Start over (forget everything)"), color = MaterialTheme.colorScheme.error) }, { menu = false; showReset = true },
@@ -338,11 +349,12 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("Schreib etwas… *Handlung*", "Write something… *action*")) }, maxLines = 7, shape = MaterialTheme.shapes.extraLarge,
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f),
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f), unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
-                    leadingIcon = if (photo == null) ({ Box { var hand by remember { mutableStateOf(false) }
+                    leadingIcon = if (photo == null) ({ Box { var hand by remember { mutableStateOf(handAtOnce) }
                         IconButton({ hand = true }) { Icon(Icons.Default.Add, tr("Etwas geben", "Hand something over"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                         DropdownMenu(hand, { hand = false }) {
                             DropdownMenuItem({ Text(tr("Brief schreiben", "Write a letter")) }, { hand = false; writing = true }, leadingIcon = { Icon(Icons.Default.Mail, null) }, enabled = !waiting)
-                            if (c.kindOf != app.velthar.data.Kind.PET && vm.profile.lesson?.charId != id) DropdownMenuItem({ Column { Text(tr("Zusammen ausgehen", "Go out together")); Text(tr("Du suchst den Ort aus", "You pick the place"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; out = true }, leadingIcon = { Text("🏮") })
+                            if (c.kindOf != app.velthar.data.Kind.PET && vm.profile.lesson?.charId != id) DropdownMenuItem({ Column { Text(tr("Zusammen ausgehen", "Go out together")); Text(tr("Du suchst den Ort aus", "You pick the place"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; asPlay = false; out = true }, leadingIcon = { Text("🏮") })
+                            if (c.kindOf != app.velthar.data.Kind.PET && vm.profile.lesson?.charId != id && remember(vm.profile, chat.messages) { app.velthar.game.Dates.plays(app.velthar.game.Grown.cast(vm.profile, listOf(c), chat.messages)).isNotEmpty() }) DropdownMenuItem({ Column { Text(tr("Rollenspiel für zwei", "Role play for two")); Text(tr("Ab 18: Spiele, Rollen, eigene Ideen", "From 18: games, roles, your own ideas"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; asPlay = true; out = true }, leadingIcon = { Text("🎭") })
                             if (c.kindOf != app.velthar.data.Kind.PET && vm.profile.lesson?.charId != id) DropdownMenuItem({ Column { Text(tr("Eine Frage für uns beide", "A question for us both")); Text(tr("Ihr beantwortet sie euch gegenseitig", "You answer it for each other"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; card = true }, leadingIcon = { Icon(Icons.Default.QuestionAnswer, null) }, enabled = !waiting)
                             if (vm.profile.lesson?.charId != id && remember(vm.profile.stories) { app.velthar.game.Tales.open(vm.profile).isNotEmpty() }) DropdownMenuItem({ Column { Text(tr("Von einem Abenteuer erzählen", "Tell of an adventure")); Text(tr("Was du erlebt hast, in deinen Worten", "What you lived through, in your words"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; tale = true }, leadingIcon = { Text("📖") })
                             if (c.canDm && !c.dead && c.kindOf != app.velthar.data.Kind.PET && vm.profile.characters.count { !it.isPlayer && !it.dead && it.canDm } >= 2) DropdownMenuItem({ Column { Text(tr("Andere dazuholen", "Bring in others")); Text(tr("Gruppenchat mit bis zu vier", "Group chat with up to four"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { hand = false; round = true }, leadingIcon = { Icon(Icons.Default.Groups, null) })

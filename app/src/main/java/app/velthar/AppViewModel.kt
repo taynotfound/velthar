@@ -1768,7 +1768,7 @@ ${Prompts.contentRules(profile.filters)}
     /** False when it could not be sent; then the words and the photo stay where they are. */
     /** Ask somebody out: the chat goes on where you wanted to go; if the invitation can't be sent, they stay where they were. */
     /** A role play you wrote yourself: false when it has something childlike in it, that never gets in. */
-    fun keepPlay(title: String, ask: String): Boolean { val t = title.trim().take(40).ifBlank { return false }; if (ask.isBlank() || Grown.youngWords("$t $ask")) return false; updateProfile { p -> p.copy(plays = (p.plays.filter { it.title != t } + OwnPlay(t, ask.trim().take(600))).takeLast(30)) }; return true }
+    fun keepPlay(title: String, ask: String): Boolean { val t = title.trim().take(40).ifBlank { return false }; if (ask.isBlank() || Grown.youngWords("$t $ask")) return false; updateProfile { p -> p.copy(plays = (p.plays.filter { it.title != t } + OwnPlay(t, ask.trim().take(600))).takeLast(200)) }; return true }
     fun dropPlay(title: String) = updateProfile { p -> p.copy(plays = p.plays.filter { it.title != title }) }
     /** The next throw of a game that is on: the phone rolls, and the throw is the message. */
     fun rollDice(charId: String): Boolean { val c = character(charId) ?: return false; val d = app.velthar.game.Dice; val m = chatFor(charId).messages; val at = m.indexOfLast { app.velthar.game.Dates.of(it) != null }.coerceAtLeast(0)
@@ -2066,7 +2066,7 @@ ${Prompts.contentRules(profile.filters)}
                 history.filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
                     if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Das hast du fast wörtlich schon einmal geschrieben. Antworte neu, nur auf das, was der Spieler zuletzt schrieb.", window, maxTokens)) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }
                 if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
-                parsed = parsed.copy(text = said(app.velthar.ai.Unguessed.spoken(Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.OnePerson.told(parsed.text, Prompts.genderOf(c)))), profile.prefs.gender, history.filter { it.role == "user" }.map { it.text })), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
+                parsed = parsed.copy(text = said(app.velthar.ai.Unguessed.spoken(Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.spared(app.velthar.ai.OnePerson.told(parsed.text, Prompts.genderOf(c)), history.filter { it.role == "assistant" }.map { it.text }))), profile.prefs.gender, history.filter { it.role == "user" }.map { it.text })), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
                 noteProvider(); if (nudge == null) trystWas[charId] = character(charId)?.tryst; if (nudge == null || goesOn) unpinAfter(charId, history); if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
                 recordLived(c, pause, parsed.lived, pauseAt)
                 if (nudge == null) parsed = parsed.copy(text = app.velthar.game.Dates.rolled(history, parsed.text, profile.filters, c), affectionDelta = if (playing || taught != null || c.kindOf == Kind.PET) parsed.affectionDelta else app.velthar.game.Backbone.earned(parsed.affectionDelta, history))
@@ -2341,7 +2341,7 @@ ${Prompts.contentRules(profile.filters)}
                 noteProvider()
                 if (!listening && r.lines.none { it.text.isNotBlank() }) throw LlmException(tr("Es kam nur eine leere Antwort zurück.", "Only an empty answer came back."))
                 val now = System.currentTimeMillis()
-                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.OnePerson.told(l.text, members.firstOrNull { it.name == l.speaker }?.takeIf { it.kindOf != Kind.PET }?.let(Prompts::genderOf)))), speaker = l.speaker, time = now + i) }
+                val replies = r.lines.mapIndexed { i, l -> ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.AsIf.spared(app.velthar.ai.OnePerson.told(l.text, members.firstOrNull { it.name == l.speaker }?.takeIf { it.kindOf != Kind.PET }?.let(Prompts::genderOf)), history.filter { it.role == "assistant" }.map { it.text } + r.lines.take(i).map { it.text }))), speaker = l.speaker, time = now + i) }
                 val cur = group(groupId) ?: return@aiLaunch
                 // The fire was cleared while they were still thinking: nobody answers a question that is gone.
                 if (cur.messages.lastOrNull()?.time != (if (listening) g.messages else history).lastOrNull()?.time) return@aiLaunch
@@ -2539,7 +2539,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(cur.messages, profile, app.velthar.ai.OnePerson.told(parsed.text, Prompts.genderOf(c)))), thinks(c, parsed.thoughts), c.name, paper = parsed.paper?.let { it.copy(text = Grown.noChild(cur.messages, profile, it.text)) }, quote = asked?.title), ideas = parsed.ideas))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(cur.messages, profile, app.velthar.ai.AsIf.spared(app.velthar.ai.OnePerson.told(parsed.text, Prompts.genderOf(c)), cur.messages.filter { it.role == "assistant" }.map { it.text }))), thinks(c, parsed.thoughts), c.name, paper = parsed.paper?.let { it.copy(text = Grown.noChild(cur.messages, profile, it.text)) }, quote = asked?.title), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
                     updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = parsed.later ?: it.nextNudge, tryst = app.velthar.game.Tryst.after(it.tryst, today(), hourNow()), plans = app.velthar.game.Plans.told(it.plans, today(), parsed.text)) else it }) }
                 }

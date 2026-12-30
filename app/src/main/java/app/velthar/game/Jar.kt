@@ -4,7 +4,7 @@ import app.velthar.data.*
 
 /** A jar full of folded wishes: yours, and theirs, read from what they like. One is drawn, and it is a suggestion, never an order. */
 object Jar {
-    const val ID = "jar"; const val MOST = 20
+    const val ID = "jar"; const val MOST = 100
     /** [mine]: whose hand it is in. */
     data class Slip(val text: String, val mine: Boolean)
     private val THEIRS: Map<String, List<Pair<String, String>>> = mapOf(

@@ -24,6 +24,14 @@ class UnguessedTest {
         assertEquals("Tay fährt zu seiner Schwester.", f("Tay fährt zu seiner Schwester.", "m")) }
 
     /** Lines models really wrote: a gesture that begins as "lässt" doesn't end as "ich". */
+    @Test fun notEveryGestureIsAsIf() { fun c(s: String) = AsIf.spared("*$s*", listOf("*Nickt langsam und lange, als hätte sie es gewusst.*")).trim('*')
+        for ((a, b) in listOf("Dann zieht er die Hand zurück, als hätte er sich verbrannt." to "Dann zieht er die Hand zurück.", "lehnt sich in deine Armbeuge, als hätte sie dort schon immer gelegen" to "lehnt sich in deine Armbeuge",
+            "rückt den Brief ein Stück von mir weg, als wäre er plötzlich unbequem, und zieht die Handschuhe enger" to "rückt den Brief ein Stück von mir weg und zieht die Handschuhe enger", "Für einen Herzschlag schließe ich die Augen, als wäre das hier kein Spiel, sondern ein Ort, den ich gemieden habe. Die Kerze ist aus." to "Für einen Herzschlag schließe ich die Augen. Die Kerze ist aus.",
+            "Der Daumen streicht über deine Wange, zögernd, wie einer, der etwas Zerbrechliches anfasst." to "Der Daumen streicht über deine Wange, zögernd.", "Zieht deine Hand näher, als wollte sie etwas prüfen, lacht leise." to "Zieht deine Hand näher, lacht leise.", "Pulls the hand back slowly, as if burnt." to "Pulls the hand back slowly."))
+            assertEquals(b, c(a))
+        for (s in listOf("Ich drehe deine Hand herum, als wollte ich prüfen, ob du Tinte daran hast. Hast du nicht.", "lehnt im Türrahmen und tut so, als hätte sie die Nacht vergessen", "Sieht aus, als wäre nichts gewesen", "Bleibt länger, als sie wollte", "Es klingt, als hätte er Angst", "Nickt, als hätte er es gewusst", "She looks as if she knew it", "Größer als du, und stiller")) assertEquals(s, c(s))
+        val said = "Ich rede, als hätte ich Zeit, und du auch."; assertEquals("never what is said", said, AsIf.spared(said, listOf("*Zieht die Hand zurück, als hätte er sich verbrannt.*")))
+        val two = "*Nimmt deine Hand vorsichtig, als wäre sie aus Glas.* Komm. *Setzt sich ans Feuer, als hätte er Zeit.*"; assertEquals("one may stay", "*Nimmt deine Hand vorsichtig, als wäre sie aus Glas.* Komm. *Setzt sich ans Feuer.*", AsIf.spared(two, listOf("Ja.", "Nein."))) }
     @Test fun oneGestureOnePerson() { fun m(s: String) = OnePerson.told("*$s* Ich bleibe.", "m").removeSuffix("* Ich bleibe.").removePrefix("*")
         fun w(s: String) = OnePerson.told("*$s* Mein Wort.", "w").removeSuffix("* Mein Wort.").removePrefix("*")
         for ((a, b) in listOf("Lässt deine Hand in meiner liegen, die grauen Handschuhe kühl" to "Lässt deine Hand in seiner liegen, die grauen Handschuhe kühl", "brummt, rückt ein Stück ab, bis mein Rücken an der Wand liegt" to "brummt, rückt ein Stück ab, bis sein Rücken an der Wand liegt",

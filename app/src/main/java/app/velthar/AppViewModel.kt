@@ -2794,7 +2794,7 @@ ${Prompts.contentRules(profile.filters)}
                         sources = sources, xpGained = granted, xpStale = stale, rep = parsed.rep.filterValues { it != 0 },
                         milestone = parsed.storyMilestones.entries.firstOrNull()?.let { (n, m) -> "$n: $m" }, song = song?.id, drill = drill,
                         fix = if (check != null) check.fix else parsed.fix?.takeIf { s.learn.isNotBlank() }?.let { app.velthar.game.Lessons.parseFix(it, action, s.learn) }),
-                    options = app.velthar.game.Journey.choices(parsed.options.take(4).map(app.velthar.game.Checks::unrolled), app.velthar.game.Embers.tender(history, app.velthar.game.Grown.cast(profile, comps, heard)), action),
+                    options = app.velthar.game.Journey.choices(parsed.options.take(4).map(app.velthar.game.Checks::unrolled), app.velthar.game.Embers.tender(history, app.velthar.game.Grown.cast(profile, comps, heard)), action).let { o -> whoIsMeant(o, comps, history + ChatMessage("assistant", parsed.text), app.velthar.game.Grown.cast(profile, comps, heard)) },
                     state = (parsed.state ?: cur.state).let { it.copy(act = app.velthar.game.Journey.act(s, it.act)) }.copy(inventory = newBag, recentXp = (recent + parsed.xp.filterValues { it > 0 }.keys + listOfNotNull(roll?.skill?.takeIf { r -> parsed.xp.none { it.key.equals(r, true) && it.value > 0 } })).takeLast(8)),
                 ))
                 storyMoment(storyId, s.state.location)
@@ -3134,6 +3134,9 @@ ${Prompts.contentRules(profile.filters)}
     private fun <T> Map<String, T>.forName(name: String) = entries.firstOrNull { it.key.equals(name, true) || name.startsWith(it.key + " ", true) }?.value
 
     /** Three choices from a cheap helper when the narrator wrote none. Dropped if the story moved on meanwhile. */
+    /** "Ich küsse dich" among the choices of a page: while two are close, the name of the other one stands there. */
+    private fun whoIsMeant(options: List<String>, comps: List<Character>, pages: List<ChatMessage>, p: Profile): List<String> = if (app.velthar.game.Embers.tender(pages.filter { it.role != "image" }, p) == app.velthar.game.Embers.At.NONE) options
+        else app.velthar.game.Nights.near(comps, pages)?.let { c -> options.map { app.velthar.game.Address.named(it, c.name.callName(), Prompts.genderOf(c)) } } ?: options
     private fun suggestOptions(storyId: String) = viewModelScope.launch {
         val s = story(storyId) ?: return@launch
         val last = s.messages.lastOrNull()?.takeIf { it.role == "assistant" } ?: return@launch
@@ -3145,7 +3148,7 @@ ${Prompts.contentRules(profile.filters)}
             )
             val opts = OutputParser.parse(stripReasoning(raw), s.state).options.take(3)
             val cur = story(storyId) ?: return@launch
-            if (opts.size >= 2 && cur.options.isEmpty() && cur.messages.lastOrNull()?.time == last.time) saveStory(cur.copy(options = opts))
+            if (opts.size >= 2 && cur.options.isEmpty() && cur.messages.lastOrNull()?.time == last.time) saveStory(cur.copy(options = cur.companionIds.mapNotNull { character(it) }.let { cs -> whoIsMeant(opts, cs, cur.messages, app.velthar.game.Grown.cast(profile, cs, listOf(ChatMessage("system", cur.hook)) + cur.messages)) }))
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
     }
 

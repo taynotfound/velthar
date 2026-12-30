@@ -59,6 +59,9 @@ object Refrain {
     fun done(text: String): String = without(text, NOT_AWAY)
     private fun asked(text: String): String { var t = text; t = t.replace(NOT_TO_ASK, ""); repeat(4) { val n = without(t, NO_ASKING); if (n == t) return t; t = n }; return t }
     /** The first sentence [what] finds is left out, unless a quotation or the answer would be empty without it. */
+    /** Nobody here goes over the other one's head, not even as a tease: "and you won't be asked whether you like it" (measured 2026-12-30). The sentence goes, the scene stays. */
+    private val OVERRULED = Regex("(?!\\s)[^.!?…*„“”»«\"\\n]*(?<!\\p{L})(?:(?:du wirst|wirst du) (?:dabei |da |dann |auch )?nicht gefragt|ob (?:du|dir) [^.!?…,]{0,14}(?:willst|passt|recht ist) oder nicht|ob (?:du [^.!?…,]{0,10}willst|es dir (?:passt|recht ist)),? (?:ist|spielt) [^.!?…]{0,12}(?:egal|gleich|keine Rolle)|(?:du hast|hast du) (?:hier |da |dabei )?(?:nichts zu sagen|kein(?:e)? (?:Mitspracherecht|Wahl))|ein Nein (?:gilt|zählt) (?:hier )?nicht|whether you (?:like|want) (?:it|to) or not|you (?:don['’]t|won['’]t) (?:get|have) (?:a|any) (?:say|choice)|you won['’]t be asked)(?!\\p{L})[^.!?…*„“”»«\"\\n]*[.!?…]+", RegexOption.IGNORE_CASE)
+    fun askedFirst(text: String): String = without(without(text, OVERRULED), OVERRULED)
     private fun without(text: String, what: Regex): String { for (m in what.findAll(text)) {
         val a = text.substring(0, m.range.first); val b = text.substring(m.range.last + 1); val opens = a.trimEnd().lastOrNull()
         if (opens != null && opens !in ".!?…*„“”»«\"" || b.isBlank() && a.isBlank() || opens != null && opens in "„“”»«\"" && b.isNotEmpty() && b.first() in "“”»«\"" || a.length + b.length < 40) continue

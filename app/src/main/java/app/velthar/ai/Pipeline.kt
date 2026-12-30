@@ -192,12 +192,15 @@ object OutputParser {
         for (m in HOLDS_REPLY.findAll(closeTags(raw))) { val body = m.groupValues[2]; val at = SPOKEN.find(body)?.range?.first ?: continue; val told = body.substring(at).trim(); if (told.count { it == ' ' } < 3) continue
             val again = read(raw.replace(HOLDS_REPLY, "") + "\n\n" + told, previous); if (again.text.isNotBlank()) return again.copy(text = read(told).text.ifBlank { again.text }, thoughts = if (m.groupValues[1].equals("thoughts", true)) body.take(at).trim().ifEmpty { null } else p.thoughts, affectionDelta = p.affectionDelta) }
         return p }
+    private val SPOKEN_THOUGHTS = Regex("^\\s*[*_(\\[]{0,3}(?:Thoughts?|Gedanken)[*_]{0,2}:[*_]{0,2}[ \\t]*([^\\n]+?)[*_)\\]]{0,3}[ \\t]*\\n\\s*\\n", RegexOption.IGNORE_CASE)
     private val HOLDS_REPLY = Regex("<(thoughts|outfit|later|fact|affection|song)>(.*?)</\\1>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val SPOKEN = Regex("\\*[^*\\n]{3,}\\*|[„“\"»][^„“”\"»«\\n]{8,}[“”\"«]")
     private fun read(raw: String, previous: GameState? = null): Parsed {
         val (told, echo) = app.velthar.game.Echoes.take(raw)
         val (bare, paper) = app.velthar.game.Finds.take(told)
         var s = closeTags(bare)
+        // "*Thoughts: He dares. …*" as the first paragraph (measured 2026-12-30): meant for the bubble, not for the page.
+        if (!s.contains("<thoughts>", true)) SPOKEN_THOUGHTS.find(s)?.let { m -> if (s.length - m.value.length > 20) s = "<thoughts>" + m.groupValues[1].trim(' ', '*', '_') + "</thoughts>\n" + s.substring(m.range.last + 1) }
         val thoughts = Regex("<thoughts>(.*?)</thoughts>", RegexOption.DOT_MATCHES_ALL).find(s)?.groupValues?.get(1)?.trim()
         s = s.replace(Regex("<thoughts>.*?</thoughts>", RegexOption.DOT_MATCHES_ALL), "")
         // Opened but never closed: treat the first paragraph as the thought, the rest as the reply.

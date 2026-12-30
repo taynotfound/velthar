@@ -648,6 +648,23 @@ class GrownTest {
         val dated = c.copy(tryst = Plan(100, "Heute Abend bei dir?")); for (s in listOf("Was hatten wir für heute Abend ausgemacht?", "What did we agree on for tonight?", "Wann treffen wir uns?")) { assertTrue(s, "verabredet" in Knows.note(q(s), p, dated, 100, 12)); assertEquals(s, "", Knows.note(q(s), p, dated, 105, 12)) }
         assertEquals("food is food", "", Knows.note(q("Was magst du zum Frühstück?"), p, c)); assertTrue("Flüstern" in Knows.note(q("Weißt du noch, was ich mag, wenn wir allein sind?"), p, c)); Knows.note(q("Was mag ich nicht, wenn wir allein sind?"), p, c).let { assertTrue(it, "Fesselspiele" in it && "Flüstern" !in it) }
         assertEquals("", Knows.note(q(Knows.ask()), p.copy(grownUp = 0), c)); assertTrue("noch nie gesagt" in Knows.note(q("Was mag ich nicht, wenn wir allein sind?"), p.copy(filters = p.filters.copy(likes = emptyMap())), c)) }
+    @Test fun thoughtsStayInTheBubble() { val x = app.velthar.ai.OutputParser.parse("*Thoughts: Aren traut sich. Und ich hab es verraten.*\n\n*Er hält deinen Blick.* Komm näher, Aren.")
+        assertEquals("Aren traut sich. Und ich hab es verraten.", x.thoughts); assertEquals("*Er hält deinen Blick.* Komm näher, Aren.", x.text)
+        assertEquals("Gedanken: davon habe ich genug.", app.velthar.ai.OutputParser.parse("Gedanken: davon habe ich genug.").text) }
+    @Test fun nobodyIsOverruled() { val r = app.velthar.ai.Refrain
+        assertEquals("Ich hab ein Gedächtnis wie ein Fallenbauer. Wenn ich das wieder brauche, dann brauch ich es.", r.askedFirst("Ich hab ein Gedächtnis wie ein Fallenbauer. Wenn ich das wieder brauche, dann brauch ich es. Und du wirst nicht gefragt, ob es dir recht ist."))
+        assertEquals("*She laughs and pulls you closer.* Tell me more about it.", r.askedFirst("*She laughs and pulls you closer.* I'll do it whether you like it or not. Tell me more about it."))
+        for (s in listOf("Sag mir, ob du das willst. Ich frage, weil ich es wissen will.", "Du entscheidest, ob du willst. Sonst reden wir einfach weiter am Feuer.", "Ob es dir recht ist, will ich zuerst wissen. Dann erst komme ich näher.")) assertEquals(s, r.askedFirst(s)) }
+    @Test fun theChoicesSayWhomTheyMean() { fun f(s: String) = Address.named(s, "Dagny", "weiblich (sie/ihr)")
+        fun m(s: String) = Address.named(s, "Brandt", "männlich (er/ihm)")
+        assertEquals("Ich küsse Dagny langsam, genau dort, wo sie es am wenigsten erwartet.", f("Ich küsse dich langsam, genau dort, wo du es am wenigsten erwartest."))
+        assertEquals("Ich lasse Dagny los und warte, was sie tut.", f("Ich lasse dich los und warte, was du tust."))
+        assertEquals("Ich lege meine Stirn an Brandts und sage leise, was ich vorhabe.", m("Ich lege meine Stirn an deine und sage leise, was ich vorhabe."))
+        assertEquals("Ich nehme Dagnys Gesicht in beide Hände und werde langsamer.", f("Ich nehme dein Gesicht in beide Hände und werde langsamer."))
+        assertEquals("Ich grinse und frage, wie lange Brandt das schon geheim hält.", m("Ich grinse und frage, wie lange du das schon geheim hältst."))
+        assertEquals("Ich küsse Dagny und halte ihre Hand, bis sie ruhig ist.", f("Ich küsse dich und halte deine Hand, bis du ruhig bist."))
+        assertEquals("Ich schlafe ein und wache am nächsten Morgen neben Dagny auf.", f("Ich schlafe ein und wache am nächsten Morgen neben dir auf."))
+        for (s in listOf("Ich flüstere: „Ich will dich.“", "Sag ehrlich, wie es sich anfühlt, und lass dich fallen.", "Ich ziehe sie näher.", "Kalt. Versuch es nochmal, Brandt.", "I kiss Mirlande again.")) assertEquals(s, f(s)) }
     @Test fun hotAndColdOnTheRoad() { val s = Spot; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val c = Character(id = "d", name = "Dagny Holt", affection = 80); val n = "Dagny"; fun u(vararg t: String) = t.flatMap { listOf(ChatMessage("assistant", "Dagny lacht.", time = 5), ChatMessage("user", it, time = 5)) }
         try { for (en in listOf(false, true)) { Lang.en = en
             for (x in s.ALL) for (first in listOf(true, false)) { val l = s.tale(s.line(x, first), n); assertTrue(l, '*' !in l && n in l && !Regex("küsse dich|kiss you").containsMatchIn(l)); assertEquals(l, x.key, s.touched(l, n)?.key) }; assertEquals(s.of(c), s.touched(s.tale(s.again(c), n), n))

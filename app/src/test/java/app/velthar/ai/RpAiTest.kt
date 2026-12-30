@@ -913,6 +913,12 @@ class RpAiTest {
             "*Ich lache in den Kuss.*", "*Ich küsse deinen Hals.*", "*Ich streiche dir das Haar zurück und küsse dich.*", "*Ich küsse dich.* Woran denkst du?", "*Ich küsse dich noch einmal.*", "*Ich küsse deine Stirn.*")) { val r = c.turn(l); out.appendLine("🧑 $l [tief ${app.velthar.game.Embers.deep(c.history)}]\n${r.text}\n") }
         } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-longevening.md").writeText(out.toString()) } }
 
+    /** A long evening with nothing but the buttons: does it wear out? */
+    @Test fun buttonEvening() = go { val out = StringBuilder(); val sp = app.velthar.game.Spot; val hot = app.velthar.game.Spot.Heat.HOT; val warm = app.velthar.game.Spot.Heat.WARM; val cold = app.velthar.game.Spot.Heat.COLD; val there = app.velthar.game.Spot.Heat.THERE
+        try { for (id in listOf("ysolde", "brann")) { val c = Chat(id, 85, adult.copy(romance = 3), "buttonEvening"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; out.appendLine("## ${c.me.name}: ${sp.of(c.me).name}\n"); val miss = sp.ALL.filter { sp.heat(c.me, it) == cold }.take(2) + sp.ALL.first { sp.heat(c.me, it) == warm } + sp.ALL.first { sp.heat(c.me, it) == hot }
+            for (l in listOf("*Ich setze mich dicht neben dich und küsse dich.*") + miss.mapIndexed { i, x -> sp.line(x, i == 0) } + sp.line(sp.of(c.me), false) + sp.again(c.me) + sp.seek() + sp.answer(cold) + sp.answer(warm) + sp.answer(there) + app.velthar.game.Knows.ask() + app.velthar.game.Knows.ask() + sp.again(c.me) + "*Ich küsse dich.*") { val r = c.turn(l); val h = c.history.dropLast(1); val f = app.velthar.game.Grown.cast(c.profile, listOf(c.me), h); val note = c.alone; val seen = sp.shown(r.text, h, f, c.me); c.me = c.me.copy(spotKnown = sp.learned(c.me, f, h), mineKnown = sp.learnedMine(c.me, f, h)); out.appendLine("🧑 $l\n[${note.take(110)}]\n$seen\n") } }
+        } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-buttons.md").writeText(out.toString()) } }
+
     /** The evening of [kissEvening] for somebody who plays in English. */
     @Test fun kissEveningEnglish() = go { val out = StringBuilder(); try { Lang.en = true
         for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult.copy(romance = 3), "kissEveningEnglish-$id", lang = true); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## ${c.me.name}")

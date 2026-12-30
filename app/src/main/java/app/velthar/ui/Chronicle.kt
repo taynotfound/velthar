@@ -104,6 +104,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                     RelationshipCard(c, vm.profile.filters.romance, Modifier.fillMaxWidth().padding(top = 12.dp), details = false)
                     YourWord(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     TheirVows(c, Modifier.fillMaxWidth().padding(top = Gap.l))
+                    FoundOut(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     LetterBox(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     WhatYouTold(c, Modifier.fillMaxWidth().padding(top = Gap.l))
                     PlacesTogether(vm, c, Modifier.fillMaxWidth().padding(top = Gap.l)) { reread(vm, it, go) }
@@ -139,6 +140,18 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
         }
     }
 }
+
+/** What you found out about them on your evenings, and how much there still is. What you both like carries a second heart. */
+@Composable
+private fun FoundOut(vm: AppViewModel, c: Character, modifier: Modifier) { val e = app.velthar.game.Embers; val f = vm.profile.filters
+    if (c.nights.isEmpty() || !app.velthar.game.Grown.open || !app.velthar.game.Grown.sensual(vm.profile)) return
+    val hers = e.hers(c); val names = e.WISHES.toMap(); val all = e.secrets(c); val known = e.found(c).filter { it in hers }; val left = (all - known.toSet()).size; val cs = MaterialTheme.colorScheme; if (all.isEmpty() && known.isEmpty()) return
+    Surface(modifier, shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant)) { Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(tr("Was ${shortName(c)} mag", "What ${shortName(c)} likes"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(tr("${known.size} von ${known.size + left}", "${known.size} of ${known.size + left}"), style = MaterialTheme.typography.labelLarge, color = cs.primary) }
+        if (known.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { known.forEach { k -> val yes = hers[k] == true; val both = yes && f.likes[k] == true
+            Surface(shape = MaterialTheme.shapes.medium, color = if (yes) cs.secondaryContainer else cs.errorContainer, contentColor = if (yes) cs.onSecondaryContainer else cs.onErrorContainer) { Text((if (both) "♥♥ " else if (yes) "♥ " else "✕ ") + (names[k] ?: k), Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelLarge) } } }
+        Text(if (left == 0) tr("Du kennst alles, was ${shortName(c)} dir zeigen wollte.", "You know everything ${shortName(c)} wanted to show you.") else if (known.isEmpty()) tr("Noch weißt du es nicht. An euren Abenden kommt es nach und nach heraus.", "You don't know yet. It comes out bit by bit on your evenings.") else tr("Der Rest zeigt sich an euren Abenden.", "The rest shows on your evenings."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        if (known.any { hers[it] == true && f.likes[it] == true }) Text(tr("♥♥ mögt ihr beide", "♥♥ you both like"), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) } } }
 
 /** The letters between you, both ways: what is buried far up in the chat lies here on top. */
 @Composable

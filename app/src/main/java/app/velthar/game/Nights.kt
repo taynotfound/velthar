@@ -17,8 +17,8 @@ object Nights {
     /** After an answer: is this a night to remember? One evening is one entry; its sentence may still get better. */
     fun kept(c: Character, turns: List<ChatMessage>, p: Profile, now: Long = System.currentTimeMillis(), place: String = c.scene, why: String = ""): List<Night> {
         if (!Grown.sensual(p) || c.affection < 40 || Embers.at(Embers.sitting(turns), p.filters.safeword) != Embers.At.THERE) return c.nights
-        val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull()
-        return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }) else (c.nights + Night(now, place.take(60), said, why.take(80))).takeLast(30) }
+        val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull(); val new = listOfNotNull(Embers.found(c, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), turns.lastOrNull { it.role == "assistant" }?.text.orEmpty()))
+        return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else (c.nights + Night(now, place.take(60), said, why.take(80), found = new)).takeLast(30) }
 
     private val NEXT = Regex("(?:beim |das )?nächste[sn]? mal|next time|wenn wir (?:das )?wieder", RegexOption.IGNORE_CASE)
     private fun forNext(t: String) = t.replace(SAID, " ").split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”', '»', '«') }.lastOrNull { NEXT.containsMatchIn(it) && it.length in 16..160 && !it.endsWith("?") && !Grown.youngWords(it) }.orEmpty()

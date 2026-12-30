@@ -18,6 +18,9 @@ object Pickup {
     fun joined(turns: List<ChatMessage>): List<ChatMessage> { if (turns.none { it.role == "user" && isIt(it.text) }) return turns
         return turns.fold(emptyList()) { l, m -> if (m.role == "user" && isIt(m.text)) cut(l) + m else l + m } }
 
+    /** The evening that broke off. */
+    fun scene(turns: List<ChatMessage>) = Embers.sitting(cut(turns.filter { it.role != "image" }))
+
     /** Is there something to pick up? Not after a stop, not when it had ended, and not after an evening one of the two left. [p] already through [Grown.cast]. */
     fun open(turns: List<ChatMessage>, p: Profile, who: Character, now: Long = System.currentTimeMillis()): Boolean {
         if (!Grown.sensual(p) || who.affection < 40 || who.dead) return false

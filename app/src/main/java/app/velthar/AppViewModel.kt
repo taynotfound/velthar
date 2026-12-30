@@ -1797,6 +1797,7 @@ ${Prompts.contentRules(profile.filters)}
         // Whoever you say it to: a sentence used in a conversation is a sentence remembered.
         profile.lesson?.let { usedInTalk(it.topic, text, chatFor(charId).messages.lastOrNull { m -> m.role == "assistant" }) }
         val chat = chatFor(charId)
+        if (app.velthar.game.Pickup.isIt(text)) updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nights = app.velthar.game.Nights.resumed(it.nights, chat.messages)) else it }) }
         val said = text.ifBlank { if (photo != null) tr("*Ich zeige dir ein Foto.*", "*I show you a photo.*") else text }
         val history = chat.messages + ChatMessage("user", said, photo = photo, quote = quote, paper = letter?.let { Written(app.velthar.game.Finds.Kind.LETTER.key, tr("An ${c.name.callName()}", "To ${c.name.callName()}"), it.trim().take(app.velthar.game.Finds.MOST), playerName?.callName().orEmpty()) })
         saveChat(chat.copy(messages = history, ideas = emptyList()))

@@ -20,6 +20,10 @@ object Nights {
         val said = turns.lastOrNull { it.role == "assistant" }?.text?.let(::line).orEmpty(); val last = c.nights.lastOrNull(); val new = listOfNotNull(Embers.found(c, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), turns.lastOrNull { it.role == "assistant" }?.text.orEmpty()))
         return if (last != null && now - last.at < HOURS) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else (c.nights + Night(now, place.take(60), said, why.take(80), found = new)).takeLast(30) }
 
+    /** Picked up where it broke off: still the same evening, so it moves along instead of becoming two. [turns]: the talk before that. */
+    fun resumed(nights: List<Night>, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull() ?: return nights; val scene = Pickup.scene(turns); if (scene.isEmpty()) return nights
+        return if (last.at >= scene.first().time && last.at <= scene.last().time + Pickup.APART) nights.dropLast(1) + last.copy(at = now) else nights }
+
     private val NEXT = Regex("(?:beim |das )?nächste[sn]? mal|next time|wenn wir (?:das )?wieder", RegexOption.IGNORE_CASE)
     private fun forNext(t: String) = t.replace(SAID, " ").split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”', '»', '«') }.lastOrNull { NEXT.containsMatchIn(it) && it.length in 16..160 && !it.endsWith("?") && !Grown.youngWords(it) }.orEmpty()
     /** "Next time slower": said by one of the two while it is still that evening, and kept with it. [turns]: the talk with the answer last. */

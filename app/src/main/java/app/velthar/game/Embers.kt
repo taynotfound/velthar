@@ -46,24 +46,24 @@ object Embers {
 
     /** One thing to look at per turn, so no two answers are built alike. */
     private val EYES = listOf(
-        "die Stimme: was sie sagt, was sie verschluckt, wie sie leiser wird. Mindestens ein Satz wörtliche Rede, der nur von ihr kommen kann",
+        "die Stimme: was {N} sagt, was {N} verschluckt, wie es leiser wird. Mindestens ein Satz wörtliche Rede, der nur von {N} kommen kann",
         "die Hände: was sie tun, bevor der Kopf es erlaubt, und wo sie innehalten",
         "die Zeit: ein einziger Augenblick, langsam erzählt, kurz bevor etwas geschieht",
         "der Ort: etwas in diesem Raum mischt sich ein (Kälte am Boden, Regen, eine knarrende Diele, das Licht)",
         "das Ungeschickte: etwas klemmt, kitzelt oder geht schief, und das Lachen bringt beide näher",
-        "das Eingeständnis: etwas, das sie noch nie jemandem gesagt oder gezeigt hat, klein und genau",
-        "die Antwort des Körpers: Atem, Gänsehaut, Herzschlag, Wärme, ein Zittern, das sie nicht versteckt",
-        "das Wollen: was sie sich gerade wünscht, und ob sie es sagt, zeigt oder dich raten lässt",
-        "der Geruch und der Geschmack: etwas, woran man genau diese Figur im Dunkeln erkennen würde",
-        "der Stoff: was sie trägt, wie es sich anfühlt, welcher Knopf sich wehrt, was sie anbehält",
-        "der Blick: wohin sie schaut, wann sie wegsieht, was sie sieht, wenn sie dich ansieht",
-        "das Necken: sie hält etwas zurück, das du willst, und genießt es, dass du es merkst",
-        "die Geräusche: was man hört, wenn keiner redet, und welcher Laut ihr entwischt, den sie lieber behalten hätte",
+        "das Eingeständnis: etwas, das {N} noch nie jemandem gesagt oder gezeigt hat, klein und genau",
+        "die Antwort des Körpers: Atem, Gänsehaut, Herzschlag, Wärme, ein Zittern, das {N} nicht versteckt",
+        "das Wollen: was {N} sich gerade wünscht, und ob {N} es sagt, zeigt oder den Spieler raten lässt",
+        "der Geruch und der Geschmack: etwas, woran man genau {N} im Dunkeln erkennen würde",
+        "der Stoff: was {N} trägt, wie es sich anfühlt, welcher Knopf sich wehrt, was anbleibt",
+        "der Blick: wohin {N} schaut, wann {N} wegsieht, und was {N} am Spieler sieht",
+        "das Necken: {N} hält etwas zurück, das der Spieler will, und genießt es, dass er es merkt",
+        "die Geräusche: was man hört, wenn keiner redet, und welcher Laut {N} entwischt, der eigentlich geheim bleiben sollte",
         "das Gewicht: wer sich anlehnt, wer hält, wo etwas nachgibt, und wie es ist, gehalten zu werden",
-        "das Merken: sie tut etwas genau so, wie du es vorhin mochtest, ohne ein Wort darüber",
-        "der Umweg: sie lässt eine Stelle aus, an die beide denken, und kommt erst später darauf zurück",
+        "das Merken: {N} tut etwas genau so, wie der Spieler es vorhin mochte, ohne ein Wort darüber",
+        "der Umweg: {N} lässt eine Stelle aus, an die beide denken, und kommt erst später darauf zurück",
         "das Haar, der Nacken, die Schläfe: ein kleiner Ort, über den sonst niemand schreibt, und was dort alles geschehen kann",
-        "der Mut: etwas, das sie sich eben noch nicht getraut hätte, und woran man merkt, dass sie jetzt anders ist")
+        "der Mut: etwas, das {N} sich eben noch nicht getraut hätte, und woran man merkt, dass jetzt etwas anders ist")
 
     /** What the player can say about themselves beforehand: stored in German like other prompt words, the second one is shown. */
     val WISHES get() = listOf("langsames Necken" to tr("Langsames Necken", "Slow teasing"), "umworben werden" to tr("Umworben werden", "Being courted"), "selbst führen" to tr("Selbst führen", "Taking the lead"), "geführt werden" to tr("Geführt werden", "Being led"),
@@ -501,14 +501,15 @@ object Embers {
         val open = p.filters.romance >= Filters.EXPLICIT; val name = who?.name?.callName() ?: "die Figur"; val turn = turns.count { it.role == "assistant" }
         val intim = who?.traits?.get("intim") ?: 0; val power = kotlin.math.abs(intim) >= 5 || turns.filter { it.role == "user" }.takeLast(3).any { POWER.containsMatchIn(it.text) }
         val worn = Rhythm.worn(turns.filter { it.role == "assistant" }.map { it.text }, turns.lastOrNull { it.role == "user" }?.text.orEmpty(), 2)
+        val eye = EYES[Math.floorMod(turn * 5 + (who?.id ?: "").hashCode(), EYES.size)].replace("{N}", name)
         return " | LIEBESSZENE (nur unter Erwachsenen, die beide wollen; die Inhaltsregeln gelten): " + Agreed.both(turns, hook, name) + when (at) {
             At.NEARING -> "Ihr kommt euch näher. Lass die Spannung wachsen, statt sie aufzulösen: Blick, Stimme, Abstand, zufällige Berührung, dann erst die gewollte. " + (if (p.filters.pace == 2) "Der Spieler mag es ohne Umwege: Ist das Wollen auf beiden Seiten klar, darf es schnell gehen. " else "Keine Stufe überspringen; geh höchstens eine weiter als der Spieler. ") + "Was $name noch zurückhält (Stolz, Angst, ein Versprechen), ist Teil des Reizes. "
             At.THERE -> (if (who == null) "" else Pickup.note(turns, name)) + "Ihr seid mittendrin. Bleib im Augenblick, kein Zeitsprung, keine Zusammenfassung. Erst antwortet $name auf das, was der Spieler gerade getan hat (spüren, dann reagieren, dann erst sprechen), ehrlich, auch wenn es nicht gefällt; danach kommt GENAU EIN eigener Schritt. " + (if (open) "Sag, was geschieht, klar und beim Namen, ohne abzublenden oder auszuweichen; dasselbe Wort nicht dauernd, nichts aus dem Lehrbuch, nichts Verschämtes. " + WORDS[p.filters.words.coerceIn(0, 3)].replace("{N}", name) else "Es darf knistern, ohne dass du es ausbuchstabierst: Andeutung, Pause, Atem tragen mehr als jede Beschreibung. ") + PACE[p.filters.pace.coerceIn(0, 2)] + THREAD + arc(deep(if (who == null) turns else sitting(turns)), p.filters.pace, (who?.id?.hashCode() ?: turns.firstOrNull()?.time.hashCode()) + (who?.nights?.size ?: 0) * 3, name, (if (who == null) turns else sitting(turns)).let { !ending(it, p.filters.pace) }) + (if (who == null) "" else Sofar.note(sitting(turns), name))
             else -> "Es ist danach. Nicht wegschneiden: Wärme, Atem, wer zuerst etwas sagt. Kümmert euch umeinander, aber so, wie ihr seid. " + (who?.let { after(it, turns) } ?: "Ein Unsinn, der dabei herauskommt, ein Glas Wasser, eine Decke. ") + "Etwas ist jetzt anders zwischen euch, und $name weiß noch nicht, wohin damit. " + (if (turn % 3 == 1) "$name darf wie nebenbei den nächsten Abend vorschlagen, mit Tag und Tageszeit und in ganz eigenen Worten. " else "Kein neues Treffen vorschlagen; dieser Augenblick genügt. ")
-        } + (if (at == At.AFTER) "" else tone(p.filters, who, name)) + "Diesmal im Blick: ${EYES[Math.floorMod(turn * 5 + (who?.id ?: "").hashCode(), EYES.size)]}. " +
+        } + (if (at == At.AFTER) "" else tone(p.filters, who, name)) + "Diesmal im Blick: $eye. " +
             (if (p.filters.likes["selbst führen"] == true && p.filters.likes["geführt werden"] != true || p.filters.likes["geführt werden"] == false) "Hier führt der Spieler, auch wenn FÜHRUNG etwas anderes sagt: $name geht mit, fordert heraus, macht es ihm nicht leicht, übernimmt aber nicht. " else "") +
             body(p.filters) + wishes(p.filters) + (if (who == null || at == At.AFTER) "" else skin(who, sitting(turns))) + (who?.let { taste(p.filters, it) + will(sitting(turns), p.filters, it, at) } ?: "") + pleased(turns, who, open) + (if (who == null || at == At.AFTER) "" else Nights.note(who, turns)) +
-            "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " + ownWords(turns.lastOrNull { it.role == "user" }?.text.orEmpty(), name, EYES[Math.floorMod(turn * 5 + (who?.id ?: "").hashCode(), EYES.size)]) +
+            "Es muss eine Szene sein, die nur mit $name so passiert: Beruf, Eigenheiten, das, was ihr zusammen erlebt habt. " + ownWords(turns.lastOrNull { it.role == "user" }?.text.orEmpty(), name, eye) +
             (if (power) "Führen und Sich-führen-Lassen ist ein Spiel, das beide abgemacht haben: vorher fragen, was gefällt und was tabu ist, zwischendurch ein leises „Gut so?“, das in die Rolle passt; ein Nein gewinnt immer, und danach fängt man sich gegenseitig auf. " else "") +
             "Nie bestimmen, was der Spieler tut, fühlt oder sagt; lass ihm den nächsten Schritt. Keine Aufzählung von Körperteilen und Handgriffen, keine Floskeln (Schauer über den Rücken, Zeit bleibt stehen, Feuerwerk, samtig, elektrisierend, das Blatt Papier, das nicht mehr dazwischenpasst), nichts wiederholen, was in den letzten Antworten schon stand. " + (if (worn.isEmpty()) "" else "Verbraucht, lass es diesmal weg: ${worn.joinToString()}. ") + Rhythm.unsaid(turns.filter { it.role == "assistant" }.map { it.text }) + (if (who == null) TALE else LENGTH[p.filters.length.coerceIn(0, 2)] + "Auch <ideas> gehören in diesen Moment: eine zärtliche, eine freche, eine, die langsamer macht. $LATER")
     }

@@ -65,7 +65,7 @@ object Hold {
     internal fun day(c: Character, today: Long) = Math.floorMod((c.id + today).hashCode(), 6)
     /** The first kiss has been returned, and nobody has begun a game yet. */
     internal fun early(turns: List<ChatMessage>, p: Profile, c: Character, n: String = ""): Boolean {
-        val s = Embers.sitting(turns); return Embers.at(s, p.filters.safeword).let { it == Embers.At.NEARING || it == Embers.At.THERE } && s.count { it.role == "assistant" && Embers.near(it.text) } == 1 && begun(s, n) == null && s.none { it.role == "assistant" && (dared(it.text) || Candor.offered(it.text)) } }
+        val s = Embers.sitting(turns); return Embers.at(s, p.filters.safeword).let { it == Embers.At.NEARING || it == Embers.At.THERE } && s.count { it.role == "assistant" && Embers.near(it.text) } == 1 && begun(s, n) == null && s.none { it.role == "assistant" && (dared(it.text) || Candor.offered(it.text) || Blind.offered(it.text)) } }
     fun dared(t: String) = t.contains(DARE_DE, true) || t.contains(DARE_EN, true)
     fun dareNote(c: Character, book: Boolean = false) = c.name.callName().let { n -> " | $n FORDERT DEN SPIELER HERAUS: Die Antwort BEGINNT damit, dass $n den Kuss abbricht und mit dem Mund ganz nah am Mund des Spielers bleibt. Dann kommt, leise und mit einem herausfordernden Lächeln: „${tr(DARE_DE, DARE_EN)}.“ Mit diesen Worten von $n endet die Antwort. " + (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; der Satz steht in Anführungszeichen. Eine der drei Möglichkeiten für den Spieler nimmt die Herausforderung an. " else "") }
     /** The one sentence the game hangs on is never missing. */

@@ -97,7 +97,7 @@ object Candor {
             (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; was $n sagt, steht in Anführungszeichen. Niemand platzt herein. " else "") }
 
     // ---- Without being asked: on some evenings they propose it, on others they come back to what the player once told them. ----
-    private fun free(turns: List<ChatMessage>, p: Profile, c: Character, n: String): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false
+    internal fun free(turns: List<ChatMessage>, p: Profile, c: Character, n: String): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false
         return may(p, c) && '?' !in l.text && app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) == 0 && state(turns, c, p.filters.safeword) == null && Trace.state(turns, c, p.filters.safeword) == null && Blind.state(turns, c, p.filters.safeword) == null && turns.lastOrNull { it.role == "assistant" }?.let { Embers.near(it.text) } == true && Hold.early(turns, p, c, n) }
     private fun before(c: Character, turns: List<ChatMessage>) = told(c, Embers.sitting(turns).firstOrNull()?.time ?: 0)
     fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today).let { it == 2 || it == 1 && before(c, turns).isEmpty() } && free(turns, p, c, n)

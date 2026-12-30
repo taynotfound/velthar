@@ -449,7 +449,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
     }
     }
     var first by remember { mutableStateOf<String?>(null) }; LaunchedEffect(vm.answered) { vm.answered?.takeIf { it.first == id }?.let { first = it.second; calling = true; vm.answered = null } }
-    if (calling && vm.answered == null) CallScreen(vm, c, first) { calling = false; first = null }
+    if (calling && vm.answered == null) CallScreen(vm, c, first, { input = it }) { calling = false; first = null }
     // A milestone between you plays as a film, once; any other moment of a meeting when one asks for it.
     var seen by remember(id) { mutableIntStateOf(chat.messages.size) }; val able = androidx.compose.ui.platform.LocalContext.current.let { x -> remember { app.velthar.ui.street.near3d(x) } }
     LaunchedEffect(chat.messages.size) { val new = chat.messages.lastOrNull(); if (chat.messages.size > seen && new?.role == "assistant" && new.milestone != null && able && vm.data.settings.films && !hands.on && !calling && vm.profile.lesson?.charId != id && talkPlace(c, new) != null) { vm.stopSpeaking(); film = new }; seen = chat.messages.size }

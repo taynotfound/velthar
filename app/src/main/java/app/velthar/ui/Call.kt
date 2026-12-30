@@ -48,12 +48,12 @@ import kotlinx.coroutines.delay
  */
 
 /** Where a call reaches somebody: the room, the world it is in, and how one says it. */
-internal class CallPlace(val room: Room, val world: String, val at: String, val asleep: Boolean)
+internal class CallPlace(val room: Room, val world: String, val at: String, val asleep: Boolean, val home: Boolean = false)
 internal fun callPlace(c: Character, now: Long = System.currentTimeMillis()): CallPlace {
     val map = Life.mapOf(c); walkAs(meetingPlace(c, now), map.id)?.let { (r, w) -> return CallPlace(r, w, c.scene, false) }
     val w = Life.at(c, now); val home = w.place.id == map.home.id
     val (room, world) = walkAs(if (home) Room.CHAMBER else roomOf(w.place.id, lookOf(w.place)), map.id) ?: (Room.CHAMBER to map.id)
-    return CallPlace(room, world, if (home) tr("zu Hause", "at home") else w.place.at, w.asleep)
+    return CallPlace(room, world, if (home) tr("zu Hause", "at home") else w.place.at, w.asleep, home)
 }
 
 /** The first words when they pick up. They cost nothing: nobody has to think about "Hello?". */
@@ -88,7 +88,7 @@ internal fun CallLine(k: app.velthar.data.CallNote) = Row(Modifier.fillMaxWidth(
 internal var callAtOnce = false
 
 @Composable
-internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, close: () -> Unit) {
+internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, come: ((String) -> Unit)? = null, close: () -> Unit) {
     val place = remember(c.id) { callPlace(c) }; val name = shortName(c); val began = rememberSaveable { System.currentTimeMillis() }
     var on by rememberSaveable { mutableStateOf(callAtOnce || first != null) }; var secs by remember { mutableIntStateOf(((System.currentTimeMillis() - began) / 1000).toInt()) }
     var words by rememberSaveable { mutableStateOf<String?>(null) }; var flat by remember { mutableStateOf(false) }      // flat: this phone cannot draw them, their portrait answers
@@ -127,6 +127,9 @@ internal fun CallScreen(vm: AppViewModel, c: Character, first: String? = null, c
                 Text(when { busy || h.at == HandsFree.At.WAIT -> tr("$name überlegt …", "$name is thinking …"); h.at == HandsFree.At.LISTEN -> tr("$name hört dir zu …", "$name is listening …"); h.at == HandsFree.At.SPEAK -> tr("$name spricht …", "$name is speaking …"); else -> tr("Tippe auf das Mikrofon und sprich.", "Tap the microphone and speak.") },
                     Modifier.padding(top = Gap.s), style = MaterialTheme.typography.labelLarge, color = OnImageDim)
             }
+            // What was only said can be done: hang up and go there. The first line is written, nothing is sent.
+            if (on && come != null && !busy && bye == null && remember(msgs, vm.profile) { app.velthar.game.OverCall.warm(msgs, app.velthar.game.Grown.cast(vm.profile, listOf(c), msgs), c, began) })
+                FilledTonalButton({ hangUp(); come(app.velthar.game.OverCall.coming()) }, modifier = Modifier.padding(top = Gap.m).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) { Text(tr("🌙 Auflegen und hingehen", "🌙 Hang up and go there")) }
             Row(Modifier.padding(top = Gap.l), horizontalArrangement = Arrangement.spacedBy(Gap.xl), verticalAlignment = Alignment.CenterVertically) {
                 if (on) { CallButton(Icons.Default.Keyboard, tr("Schreiben", "Type"), Color.White.copy(alpha = 0.18f), OnImage, !busy) { h.end(); Speech.stop(); words = "" }
                     val hearing = h.at == HandsFree.At.LISTEN && Ear.open

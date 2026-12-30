@@ -387,7 +387,7 @@ object Embers {
     /** A chat goes by the clock: after some hours apart it is another day, not the middle of last night. (A book is opened where it was closed.) */
     fun sitting(turns: List<ChatMessage>): List<ChatMessage> { val i = (1..turns.lastIndex).lastOrNull { turns[it].time - turns[it - 1].time > 4 * 3_600_000L }; return if (i == null) turns else turns.drop(i) }
     /** [turns]: the talk with the player's newest message last. */
-    fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = turns.filter { it.role != "image" }.takeLast(8)
+    fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = Daydreams.awake(turns.filter { it.role != "image" }.takeLast(9)).takeLast(8)
         if (t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 }) return At.NONE
         val n = t.count { near(it.text) }; if (n == 0 || t.takeLast(3).none { near(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
         return if (n >= 2 && t.lastOrNull { it.role == "user" }?.let { AFTER.containsMatchIn(it.text) } == true) At.AFTER else if (n >= 3) At.THERE else At.NEARING }

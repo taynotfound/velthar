@@ -18,12 +18,18 @@ object Daydreams {
     /** [p] already through [Grown.cast], the talk included. */
     fun may(c: Character, p: Profile) = Grown.sensual(p) && c.kindOf == Kind.HUMAN && !c.dead && !c.isPlayer && c.affection >= CLOSE
     private fun said(turns: List<ChatMessage>) = turns.filter { it.role != "image" }
+    /** Without the dreams that were told on request: what happens in them has not happened. */
+    fun awake(turns: List<ChatMessage>) = turns.filterIndexed { i, m -> !(m.role == "assistant" && turns.getOrNull(i - 1)?.let { it.role == "user" && ASKED.containsMatchIn(it.text) } == true) }
     enum class Offer { ASK, REAL }
     /** What the chat offers: to ask, once a day, or, just after it was told, to see about it. */
     fun offer(c: Character, p: Profile, turns: List<ChatMessage>, now: Long = System.currentTimeMillis()): Offer? { val t = said(turns); if (!may(c, p) || t.lastOrNull()?.role != "assistant" || Embers.sore(t, c.name) || Backbone.low(t.lastOrNull { it.role == "user" }?.text.orEmpty())) return null
         val at = t.indexOfLast { it.role == "user" && ASKED.containsMatchIn(it.text) }; if (at >= 0 && t.drop(at + 1).none { it.role == "user" }) return Offer.REAL
         return if (t.count { it.role == "user" } >= 3 && (at < 0 || now - t[at].time > DAY)) Offer.ASK else null }
 
+    /** On the road: whoever is named in the question tells one, or whoever else may. [p] through [Grown.cast] with everybody who travels along. */
+    fun tale(comps: List<Character>, p: Profile, turns: List<ChatMessage>): String { val ask = said(turns).lastOrNull { it.role == "user" && ASKED.containsMatchIn(it.text) } ?: return ""
+        val able = comps.filter { may(it, p) }; val named = comps.firstOrNull { ask.text.contains(it.name.callName(), true) }; val who = if (named != null) named.takeIf { it in able } else able.maxByOrNull { it.affection }
+        return note(who ?: return "", p, turns).let { if (it.isEmpty()) "" else "$it Geträumt hat ${who.name.callName()} vom SPIELER, von niemandem sonst: ${who.name.callName()} erzählt es ihm ins Gesicht, mit »ich« und »du«. Das geschieht in einer ruhigen Minute unterwegs, in wörtlicher Rede. Ist gerade Gefahr, sagt ${who.name.callName()} nur, dass das jetzt wirklich nicht der Moment ist." + (if (comps.any { c -> c.id != who.id && c.kindOf == Kind.HUMAN && !c.dead }) " Die anderen hören mit halbem Ohr zu; höchstens einer verrät sich dabei." else "") } }
     /** For the prompt: the telling itself, and the talk about it right after. */
     fun note(c: Character, p: Profile, turns: List<ChatMessage>, day: Long = System.currentTimeMillis() / 86_400_000L): String { if (!may(c, p)) return ""; val mine = said(turns).filter { it.role == "user" }; val back = mine.asReversed().indexOfFirst { ASKED.containsMatchIn(it.text) }; val n = c.name.callName()
         if (back < 0 || back >= TALK || Embers.at(Embers.sitting(turns), p.filters.safeword) != Embers.At.NONE) return ""

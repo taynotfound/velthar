@@ -50,23 +50,32 @@ def fur(at, r, bone, many, long, comb, bare=lambda d: False, tone=lambda d: MOSS
         p += [root - side * w, root + side * w, root + n * w * .9 + way * l * .3, tip]; m += [n - side * .5, n + side * .5, n, n + way * .3]; c += [col * .8, col * .8, col, np.clip(col * 1.22, 0, 1)]; tri += [(o, o + 2, o + 3), (o + 2, o + 1, o + 3)]
     put(np.array(p), np.array(m), np.array(c), tri, bone)
 
-belly = lambda d: PALE if d[2] > .55 and abs(d[0]) < .5 and d[1] < .55 else MOSS
+# Its coat: pale down the front, darker along the back, and mottled like the moss it sleeps in.
+SPOTS = rng.normal(size=(9, 3)); SPOTS[:, 2] -= .9; SPOTS /= np.linalg.norm(SPOTS, axis=1, keepdims=True)
+def coat(d): dark = max(0, max(SPOTS @ d) - .9) * 7 + .55 * max(0, -d[2]) * max(0, d[1] + .3); return MOSS + (DEEP * .86 - MOSS) * min(1, dark)
+def belly(d): f = np.clip((d[2] - .42) / .2, 0, 1) * np.clip((.62 - abs(d[0])) / .2, 0, 1) * np.clip((.66 - d[1]) / .2, 0, 1); return coat(d) + (PALE - coat(d)) * f
+def face(d): brow = min(np.hypot((d[0] - q * .4) / 1.5, d[1] - .54) for q in (-1, 1)); c = coat(d) if d[1] < .72 else DEEP; return c + (DEEP * .7 - c) * np.clip((.13 - brow) / .06, 0, 1) if d[2] > 0 else c
 # The body with its belly, and the head.
 B, RB = (0, .152, 0), (.103, .112, .094); H, RH = (0, .315, .004), (.122, .096, .1)
-ball(B, RB, MOSS * .85, BODY, 22, tint=lambda d: belly(d) * .85); fur(B, RB, BODY, 520, .03, lambda d: (0, -1, 0), tone=belly)
+ball(B, RB, MOSS * .85, BODY, 22, tint=lambda d: belly(d) * .85); fur(B, RB, BODY, 1500, .029, lambda d: (.35 * np.sin(9 * d[1]) * (1 if d[0] > 0 else -1), -1, 0), tone=belly, wide=.0056)
 ball(H, RH, MOSS * .85, HEAD, 24)
 eye = lambda d: min(np.hypot(d[0] - q * .42, d[1] - .1) for q in (-1, 1)) < .36 and d[2] > 0 or abs(d[0]) < .3 and -.55 < d[1] < .12 and d[2] > .5
-fur(H, RH, HEAD, 640, .027, lambda d: (d[0] * 1.2, -.25 if d[2] > 0 else -.8, -.8), bare=eye, tone=lambda d: DEEP if d[1] > .75 else MOSS)
-for q in (-1, 1): ball((q * .098, .285, .03), (.03, .026, .03), MOSS * .85, HEAD, 10); fur((q * .098, .285, .03), (.03, .026, .03), HEAD, 60, .036, lambda d: (q, -.35, -.5), tone=lambda d: PALE)      # cheeks
-fur((0, .4, .02), (.035, .02, .04), HEAD, 46, .05, lambda d: (0, 1, -.7), tone=lambda d: DEEP)      # what stands up on top
+fur(H, RH, HEAD, 1900, .025, lambda d: (d[0] * 1.2, -.25 if d[2] > 0 else -.8, -.8), bare=eye, tone=face, wide=.0054)
+for q in (-1, 1): ball((q * .098, .285, .03), (.03, .026, .03), MOSS * .85, HEAD, 10); fur((q * .098, .285, .03), (.03, .026, .03), HEAD, 170, .038, lambda d: (q, -.35, -.5), tone=lambda d: PALE if d[1] < .3 else (PALE + MOSS) / 2, wide=.0056)      # cheeks
+fur((0, .4, .02), (.035, .02, .04), HEAD, 110, .052, lambda d: (d[0] * .5, 1, -.7), tone=lambda d: DEEP, wide=.0056)      # what stands up on top
 # The muzzle, the nose, a mouth that has just thought of a trade, two teeth.
-ball((0, .285, .092), (.042, .028, .026), PALE, HEAD, 14); ball((0, .303, .116), (.0125, .0085, .008), NOSE, HEAD, 10)
+ball((0, .285, .092), (.042, .028, .026), PALE, HEAD, 14); ball((0, .303, .116), (.0135, .0092, .0085), NOSE, HEAD, 12); ball((-.003, .3075, .1225), (.0036, .002, .0016), NOSE + (WHITE - NOSE) * .6, HEAD, 6)
+for q in (-1, 1):
+    for k in range(3): a = np.array([q * .026, .287 - k * .0055, .113]); limb(a, a + [q * .062, .012 - k * .011, -.012], .0009, .0004, PALE * 1.15, HEAD, 4); ball(a, (.0021, .0021, .0014), DEEP * .7, HEAD, 5)      # whiskers
 arc = [np.array([x, .2765 + 9 * x * x, .1175 - 7 * x * x]) for x in np.linspace(-.03, .03, 9)]
 for a, b in zip(arc, arc[1:]): limb(a, b, .0021, .0021, DARK, HEAD, 6)
 for q in (-1, 1): ball((q * .0105, .271, .1165), (.0042, .0068, .003), WHITE * .97, HEAD, 7)
+def iris(d):
+    if d[2] < .3: return DARK * 1.6
+    out = np.hypot(d[0], d[1]); ray = .5 + .5 * np.sin(17 * np.arctan2(d[1], d[0])); c = AMBER * (.86 + .16 * ray + .3 * max(0, -d[1])); c = c + (rgb('C4DB4A') - c) * np.clip((.62 - out) / .3, 0, 1) * .5; return c * (.45 if out > .88 else 1)
 # Eyes: amber, with a wide pupil and a light in them; the lids belong to a bone of their own and close.
 for q in (-1, 1):
-    at = np.array([q * .052, .327, .078]); ball(at, (.0405, .0405, .034), AMBER, HEAD, 18, tint=lambda d: AMBER * (1.12 if d[1] < -.1 else .92) if d[2] > .35 else AMBER * .45)
+    at = np.array([q * .052, .327, .078]); ball(at, (.0405, .0405, .034), AMBER, HEAD, 34, tint=iris)
     ball(at + [-q * .003, .001, .0225], (.0205, .0245, .0135), DARK, HEAD, 14); ball(at + [q * .008, .013, .0345], (.0068, .0068, .003), WHITE, HEAD, 8); ball(at + [-q * .011, -.011, .0335], (.0032, .0032, .002), WHITE, HEAD, 6)
     ball(at, (.0435, .0435, .037), DEEP, LIDS, 18, keep=lambda d: d[1] > .62 - .25 * d[2])
 # Ears: a hollow leaf, pink inside.
@@ -78,17 +87,20 @@ for q, bone in ((-1, EARR), (1, EARL)):
             t = i / rows; w = .047 * (np.sin(np.pi * min(1, t * .8 + .22)) ** .8) * (1 - t ** 3) + .0008
             for x in np.linspace(-1, 1, k): cup = .02 * (x * x) * (1 - t); p.append(a + way * t + side * w * x + front * (cup - (.005 if back else 0)) + [0, 0, .012 * np.sin(np.pi * t)]); m.append(front * (-1 if back else 1) + side * x * (.5 if back else -.6)); c.append(MOSS * (.8 + .15 * t) if back else INNER * (1 - .35 * (1 - abs(x)) * (1 - t)) if abs(x) < .8 else MOSS)
         put(np.array(p), np.array(m), np.array(c), [y for i in range(rows) for j in range(k - 1) for y in ((i * k + j, i * k + j + 1, (i + 1) * k + j), (i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j))], bone, other=HEAD, share=np.repeat(np.clip(1 - np.arange(rows + 1) / 3, 0, 1), k) * .7)
-    fur(a + way * .12, (.03, .03, .018), bone, 46, .03, lambda d: along, tone=lambda d: MOSS)
+    fur(a + way * .12, (.03, .03, .018), bone, 120, .03, lambda d: along, tone=lambda d: MOSS, wide=.0056); fur(tip - along * .008, (.007, .012, .006), bone, 26, .024, lambda d: along, tone=lambda d: DEEP, wide=.004)      # and a tuft at the tip
+    if q > 0:      # A brass ring somebody surely misses.
+        o = a + way * .52 - side * .036 * np.sign(side[1]); e = [o + (side * np.cos(x) + front * np.sin(x)) * .0125 for x in np.linspace(0, 2 * np.pi, 15)]
+        for u, v in zip(e, e[1:]): limb(u, v, .0021, .0021, rgb('D9A93A'), bone, 6)
 # Arms that hold something small together, hands with claws; feet.
 for q, bone in ((-1, ARMR), (1, ARML)):
     s, e, h = np.array([q * .088, .2, .01]), np.array([q * .122, .145, .035]), np.array([q * .085, .112, .092]); limb(s, e, .024, .02, MOSS * .85, bone); limb(e, h, .02, .015, MOSS * .85, bone); ball(e, (.021, .021, .021), MOSS * .85, bone, 10); ball(s, (.026, .026, .026), MOSS * .85, bone, 10)
-    for m in ((s + e) / 2, e, (e + h) / 2): fur(m, (.023, .025, .022), bone, 56, .024, lambda d: (0, -.8, .3))
+    for m in ((s + e) / 2, e, (e + h) / 2): fur(m, (.023, .025, .022), bone, 140, .023, lambda d: (0, -.8, .3), tone=coat, wide=.0052)
     ball(h, (.018, .015, .018), SKIN, bone, 10)
     for f in (-1, 0, 1): g = h + [f * .0105 - q * .004, -.004, .012]; k = g + [f * .003 - q * .004, -.007, .015]; limb(g, k, .0062, .0045, SKIN, bone, 6); ball(k, (.0045, .0045, .0055), CLAW, bone, 6)
 for q, bone in ((-1, LEGR), (1, LEGL)):
-    limb((q * .052, .085, 0), (q * .057, .02, .005), .04, .026, MOSS * .85, bone); fur((q * .055, .062, 0), (.04, .034, .042), bone, 120, .026, lambda d: (0, -1, 0)); ball((q * .06, .016, .024), (.027, .016, .043), SKIN, bone, 12)
+    limb((q * .052, .085, 0), (q * .057, .02, .005), .04, .026, MOSS * .85, bone); fur((q * .055, .062, 0), (.04, .034, .042), bone, 300, .025, lambda d: (0, -1, 0), tone=coat, wide=.0054); ball((q * .06, .016, .024), (.027, .016, .043), SKIN, bone, 12)
     for f in (-1, 0, 1): ball((q * .06 + f * .0155, .0125, .063), (.0088, .0095, .012), SKIN, bone, 8); ball((q * .06 + f * .0165, .011, .074), (.004, .0042, .0062), CLAW, bone, 6)
-ball((0, .1, -.112), (.024, .022, .032), MOSS * .85, TAIL, 10); fur((0, .1, -.112), (.024, .022, .032), TAIL, 90, .036, lambda d: (0, .5, -1), tone=lambda d: PALE if d[2] < -.5 else MOSS)
+ball((0, .1, -.112), (.024, .022, .032), MOSS * .85, TAIL, 10); fur((0, .1, -.112), (.024, .022, .032), TAIL, 220, .036, lambda d: (0, .5, -1), tone=lambda d: PALE if d[2] < -.5 else MOSS, wide=.0056)
 # The strap over the shoulder, the pouch, and what does not fit in any more.
 ring = []
 for x in np.linspace(0, 2 * np.pi, 33)[:-1]: d = np.array([np.sin(x), 0, np.cos(x)]); y = .152 - .062 * np.sin(x) * 1.15; r = np.sqrt(max(0, 1 - ((y - B[1]) / RB[1]) ** 2)); ring.append(np.array([d[0] * RB[0] * r, y, d[2] * RB[2] * r]) + d * .013)
@@ -113,13 +125,20 @@ def pose(move):
     return np.array([of(b)[:3] for b in range(len(BONES))])
 wave = lambda t, n=1, o=0.: np.sin(2 * np.pi * (t * n + o)); bump = lambda t, at, w: np.exp(-((t - at) / w) ** 2)
 def idle(t):
+    """Ten seconds: it breathes and looks about, then feels in the pouch, finds everything still there and is content."""
+    dig = np.clip((t - .6) / .05, 0, 1) * np.clip((.86 - t) / .05, 0, 1); dig = dig * dig * (3 - 2 * dig); glad = bump(t, .915, .03); busy = dig * wave(t, 34)
+    m = quiet(t * 2 % 1 if t < .5 else 0.); k = lambda b: m[b][0]
+    m[HEAD] = (k(HEAD) @ turn(.3 * dig - .16 * glad, .42 * dig, -.12 * dig + .1 * glad * wave(t, 20)), (0, .001 + .006 * glad, 0)); m[BODY] = (turn(.05 * dig, .08 * dig, -.05 * dig), (0, .01 * glad * abs(wave(t, 14)), 0), m[BODY][2])
+    m[ARML] = (k(ARML) @ turn(.35 * dig + .16 * busy, .45 * dig + .08 * busy, .1 * dig),); m[ARMR] = (k(ARMR) @ turn(-.2 * dig, .25 * dig, 0),); m[EARL] = (k(EARL) @ turn(0, 0, -.22 * dig + .3 * glad),); m[EARR] = (k(EARR) @ turn(0, 0, .22 * dig - .3 * glad),)
+    m[TAIL] = (turn(0, .25 * wave(t, 6) + .6 * glad * wave(t, 40)),); m[LIDS] = (turn(1.25 * max(bump(t, .07, .006), bump(t, .235, .006), bump(t, .25, .006), bump(t, .43, .006), bump(t, .57, .006), .28 * dig, bump(t, .73, .006), .8 * glad)),); return m
+def quiet(t):
     look = .34 * (bump(t, .3, .09) - bump(t, .62, .1)); tip = .16 * bump(t, .62, .1); blink = max(bump(t, .14, .012), bump(t, .47, .012), bump(t, .5, .012), bump(t, .86, .012)); fl = .5 * bump(t, .4, .015) - .35 * bump(t, .43, .015); b = .012 * wave(t, 2)
     return {BODY: (turn(), (0, 0, 0), (1 - b * .6, 1 + b, 1 - b * .6)), HEAD: (turn(.04 * wave(t, 2, .1), look, tip), (0, .001, 0)), EARL: (turn(0, 0, .05 * wave(t, 2) + fl),), EARR: (turn(0, 0, -.05 * wave(t, 2) + .4 * bump(t, .75, .015)),),
             ARML: (turn(.06 * wave(t, 4), .06 * wave(t, 2)),), ARMR: (turn(.06 * wave(t, 4, .5), -.06 * wave(t, 2)),), TAIL: (turn(0, .3 * wave(t, 3)),), LIDS: (turn(1.25 * blink),)}
 def go(t, step, hop, lean):
     s = wave(t); return {BODY: (turn(lean, .1 * s, .07 * s), (0, hop * abs(wave(t, 1, .25)), 0)), HEAD: (turn(-lean * .7, -.08 * s, -.05 * s),), LEGL: (turn(-step * s), (0, max(0, wave(t, 1, .25)) * .02 + hop * .5 * abs(wave(t, 1, .25)), 0)), LEGR: (turn(step * s), (0, max(0, wave(t, 1, .75)) * .02 + hop * .5 * abs(wave(t, 1, .25)), 0)),
             ARML: (turn(.45 * s),), ARMR: (turn(-.45 * s),), EARL: (turn(-lean, 0, -.12 * abs(s) - lean * .5),), EARR: (turn(-lean, 0, .12 * abs(s) + lean * .5),), TAIL: (turn(0, .5 * s),)}
-CLIPS = [('Idle', 5.0, 101, idle), ('Walk', .7, 17, lambda t: go(t, .62, .012, .06)), ('Run', .45, 15, lambda t: go(t, 1.0, .04, .28))]
+CLIPS = [('Idle', 10.0, 201, idle), ('Walk', .7, 17, lambda t: go(t, .62, .012, .06)), ('Run', .45, 15, lambda t: go(t, 1.0, .04, .28))]
 
 o = bytearray(); w = lambda f, *v: o.extend(struct.pack('<' + f, *v))
 def text(s): b = s.encode(); w('B', len(b)); o.extend(b)

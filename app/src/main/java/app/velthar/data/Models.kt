@@ -100,6 +100,8 @@ data class Character(
     val nextNudge: String = "",
     val voice: String? = null,                         // natural voice id (NaturalVoice.VOICES; null = automatic)
     val speech: String = "",                           // dialect or accent, by key or "own:…" (game/Dialects.kt)
+    val tongue: String = "",                           // the language they really speak, by code; "" = the app's (game/Tongues.kt)
+    val tongueHelp: Boolean = true,                    // with a translation behind every sentence
     val speechHow: Int = 1,                            // 0 a touch, 1 clear, 2 strong
     val mods: List<String> = emptyList(),              // names of [app.velthar.game.BodyMod]; "-NAME": what the description says and the player took off
     val gear: Map<String, String> = emptyMap(),        // [app.velthar.game.Gear.Slot] → what is worn there out of the bag; "" = nothing on purpose
@@ -265,7 +267,7 @@ data class ChatMessage(
     val opens: ActOpening? = null,                // story: a new act begins with this page
 ) {
     /** For the AI: a photo as the words it was described with, so every model can react to it and it stays in the memory. */
-    fun told(): ChatMessage = if (paper != null) copy(paper = null, text = app.velthar.game.Finds.whole(text, paper)).told() else if (quote != null && role == "assistant") copy(quote = null).told() /* what they invited to (game/Dates.kt) */ else if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
+    fun told(): ChatMessage = if (role == "assistant" && '⟨' in text) copy(text = app.velthar.game.Tongues.home(text)).told() else if (paper != null) copy(paper = null, text = app.velthar.game.Finds.whole(text, paper)).told() else if (quote != null && role == "assistant") copy(quote = null).told() /* what they invited to (game/Dates.kt) */ else if (quote != null) copy(quote = null, text = "[Antwort auf „$quote“] $text").told() else if (photo == null) this else copy(text = (text + " [ZEIGT EIN FOTO. Darauf zu sehen: " +
         (seen ?: "nichts Klares, es ist verwackelt und viel zu dunkel. Erfinde nicht, was darauf sein könnte") + "]").trim())
 }
 

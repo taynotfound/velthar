@@ -107,7 +107,8 @@ fun CharacterEditor(vm: AppViewModel, id: String?, player: Boolean, back: () -> 
             }
             ExpandableSection(tr("Stimme", "Voice"), tr("Wie sie klingt, Dialogproben, Interview", "How they sound, sample dialogue, interview")) {
                 if (!player) CharacterVoicePicker(vm, c) { v -> c = c.copy(voice = v) }
-                if (!player && c.kindOf != Kind.PET) DialectPicker(c.speech, c.speechHow) { s, how -> c = c.copy(speech = s, speechHow = how) }
+                if (!player && c.kindOf != Kind.PET) TonguePicker(vm, c.tongue, c.tongueHelp) { g, h -> c = c.copy(tongue = g, tongueHelp = h) }
+                if (!player && c.kindOf != Kind.PET && app.velthar.game.Tongues.of(c) == null) DialectPicker(c.speech, c.speechHow) { s, how -> c = c.copy(speech = s, speechHow = how) }
                 voice.forEach { field(it, 4) }
             }
             ExpandableSection(tr("Persönlichkeit", "Personality"), tr("${TRAITS.size} Regler", "${TRAITS.size} sliders")) {
@@ -497,7 +498,7 @@ fun MessageBubble(m: ChatMessage, them: Character? = null, me: Character? = null
                 Column {
                 m.quote?.let { QuotedWords(it, if (mine) Heart.onContainer else MaterialTheme.colorScheme.onSurface) }
                 if (m.photo != null) ShownPhoto(m.photo, m.seen.orEmpty())
-                Text(renderEmphasis(m.text, if (mine) Heart.onContainer.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant),
+                Text(renderEmphasis(if (them?.tongueHelp == false) app.velthar.game.Tongues.aloud(m.text) else m.text, if (mine) Heart.onContainer.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant),
                     Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = if (mine) MaterialTheme.typography.bodyLarge else StoryText.copy(fontSize = 16.sp, lineHeight = 25.sp))
                 }
             }

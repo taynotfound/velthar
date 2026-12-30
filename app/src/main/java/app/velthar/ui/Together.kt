@@ -898,7 +898,9 @@ internal fun Liking(name: String, value: Int, onChange: (Int) -> Unit) { var v b
     Column(Modifier.fillMaxWidth()) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Gap.s)) { Text(app.velthar.game.Regard.face(now), style = MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f)) { Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(app.velthar.game.Regard.word(now), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
             Text((if (now > 0) "+" else "") + now, style = MaterialTheme.typography.titleMedium, color = if (now == 0) cs.onSurfaceVariant else tint) }
-        androidx.compose.material3.Slider(v, { v = it }, valueRange = -100f..100f, steps = 19, onValueChangeFinished = { onChange(Math.round(v / 10f) * 10) }, colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = tint, activeTrackColor = tint, activeTickColor = androidx.compose.ui.graphics.Color.Transparent, inactiveTickColor = androidx.compose.ui.graphics.Color.Transparent),
+        val state = remember { androidx.compose.material3.SliderState(value.toFloat(), trackRange = -100f..100f) }; if (state.value != v) state.value = v; val tints = androidx.compose.material3.SliderDefaults.colors(thumbColor = tint, activeTrackColor = tint)
+        // Neutral is in the middle: the bar grows from there to either side.
+        androidx.compose.material3.Slider(state = state, onValueChange = { v = it }, onValueChangeFinished = { onChange(Math.round(v / 10f) * 10) }, colors = tints, track = { androidx.compose.material3.SliderDefaults.CenteredTrack(it, colors = tints) },
             modifier = Modifier.labelled(tr("Wie sehr magst du $name?", "How much do you like $name?"))) } }
 /** In a shared adventure: how your hero stands with the others, and whether they get to see it. */
 @Composable

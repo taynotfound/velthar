@@ -31,7 +31,7 @@ object Lessons {
             "portugiesisch|portuguese|türkisch|turkish|polnisch|polish|latein|latin|griechisch|greek|chinesisch|chinese|koreanisch|korean|arabisch|arabic|" +
             "schwedisch|swedish|niederländisch|dutch|dänisch|danish|norwegisch|norwegian|finnisch|finnish|tschechisch|czech|ukrainisch|ukrainian|deutsch|german",
         RegexOption.IGNORE_CASE)
-    fun isLanguage(topic: String) = LANGUAGE.containsMatchIn(topic)
+    fun isLanguage(topic: String) = LANGUAGE.containsMatchIn(topic) || Tongues.ALL.any { it.code.length > 1 && topic.trim().equals(it.name, true) }
     /** The skill a topic trains (the "lernen" tree). */
     fun skillFor(topic: String) = if (isLanguage(topic)) "Sprachkenntnisse" else "Allgemeinwissen"
 

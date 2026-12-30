@@ -47,10 +47,10 @@ object Dialects {
     val HOW get() = listOf(tr("Ein Hauch", "A touch"), tr("Hörbar", "Clear"), tr("Kräftig", "Strong"))
     private val MUCH = listOf("Nur ein Hauch: ein, zwei gefärbte Wörter pro Antwort, der Rest ist gewöhnlich.", "Hörbar in fast jedem gesprochenen Satz, aber jedes Wort bleibt sofort verständlich.", "Kräftig und durchgehend, wie zu Hause am Küchentisch; was gemeint ist, muss man trotzdem immer verstehen.")
     /** For the sheet of somebody. Nothing for animals, for nobody's own choice, or for a dialect of the other language. */
-    fun sheet(c: Character): String { if (c.kindOf == Kind.PET) return ""; val w = of(c.speech); val mine = own(c.speech)?.trim().orEmpty(); if (w == null && mine.isEmpty()) return ""
+    fun sheet(c: Character): String { if (c.kindOf == Kind.PET) return ""; if (Tongues.of(c) != null) return Tongues.sheet(c); val w = of(c.speech); val mine = own(c.speech)?.trim().orEmpty(); if (w == null && mine.isEmpty()) return ""
         val what = if (w == null) "»${mine.replace("»", "").replace("«", "")}«" else (if (w.accent || w.key == "english" || w.key == "german") "Akzent " else "Mundart ") + w.name + " (${w.told}). Klingt so (Ton treffen, Satz nie wiederholen): »${w.say}«"
         return "Sprachfärbung: $what ${MUCH[c.speechHow.coerceIn(0, 2)]} Ein fremdes Wort ersetzt das deutsche oder englische, es steht nie doppelt da (nicht »aber mais«). Nur in wörtlicher Rede, nie in Handlungen, Gedanken und Listen. Es ist Herkunft, kein Witz: keine Karikatur, keine Klischees über Land und Leute." }
     /** A word every turn, or it wears off. */
-    fun reminder(c: Character): String { if (c.kindOf == Kind.PET) return ""; val w = of(c.speech); val n = w?.name ?: own(c.speech)?.trim()?.takeIf { it.isNotEmpty() } ?: return ""
+    fun reminder(c: Character): String { if (c.kindOf == Kind.PET) return ""; if (Tongues.of(c) != null) return ""; val w = of(c.speech); val n = w?.name ?: own(c.speech)?.trim()?.takeIf { it.isNotEmpty() } ?: return ""
         return "Man hört ${c.name} die Herkunft an (${n}${w?.let { ": " + it.told.substringBefore(";") }.orEmpty()}; ${listOf("nur ein Hauch", "gut hörbar", "kräftig")[c.speechHow.coerceIn(0, 2)]}), schon im ersten gesprochenen Satz und auch, wenn es in früheren Antworten fehlte; bringt ${c.name} dem Spieler gerade eine Sprache bei, sind die Beispielsätze trotzdem lupenrein. " }
 }

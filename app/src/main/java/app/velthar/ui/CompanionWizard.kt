@@ -191,7 +191,8 @@ fun CompanionWizardAt(vm: AppViewModel, templateId: String?, startPage: Int?, on
         WizPage("voice", Icons.Default.RecordVoiceOver, MaterialShapes.Flower, tr("Stimme & Vergangenheit", "Voice & past"), pip = tr("Wie jemand redet, verrät mehr als was er sagt.", "How someone talks reveals more than what they say.")) {
             OutlinedTextField(cat("Sprechstil & Attitüde"), { setCat("Sprechstil & Attitüde", it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 shape = MaterialTheme.shapes.large, label = { Text(label("Sprechstil & Attitüde")) }, minLines = 2)
-            if (c.kindOf != Kind.PET) DialectPicker(c.speech, c.speechHow) { s, how -> c = c.copy(speech = s, speechHow = how) }
+            if (c.kindOf != Kind.PET) TonguePicker(vm, c.tongue, c.tongueHelp) { g, h -> c = c.copy(tongue = g, tongueHelp = h) }
+            if (c.kindOf != Kind.PET && app.velthar.game.Tongues.of(c) == null) DialectPicker(c.speech, c.speechHow) { s, how -> c = c.copy(speech = s, speechHow = how) }
             OutlinedTextField(cat("Vorbild-Charaktere (Buch/Film/Spiel)"), { setCat("Vorbild-Charaktere (Buch/Film/Spiel)", it) },
                 Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large, label = { Text(tr("Inspiriert von … (optional)", "Inspired by … (optional)")) })
             OutlinedTextField(cat("Backstory"), { setCat("Backstory", it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp),

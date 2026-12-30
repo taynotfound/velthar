@@ -2062,9 +2062,11 @@ ${Prompts.contentRules(profile.filters)}
                 noteProvider(); if (nudge == null) trystWas[charId] = character(charId)?.tryst; if (nudge == null || goesOn) unpinAfter(charId, history); if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
                 recordLived(c, pause, parsed.lived, pauseAt)
                 if (nudge == null) parsed = parsed.copy(text = app.velthar.game.Dates.rolled(history, parsed.text, profile.filters, c), affectionDelta = if (playing || taught != null || c.kindOf == Kind.PET) parsed.affectionDelta else app.velthar.game.Backbone.earned(parsed.affectionDelta, history))
-                notifyReply(c.name, parsed.text, chatId = charId)
+                // Bookkeeping reads the app's own language; what is shown and heard is theirs.
+                val uttered = app.velthar.game.Tongues.ask(c, parsed.text).takeIf { taught == null && !isSafety(userText) }?.let { (s, q) -> app.velthar.game.Tongues.join(parsed.text, attempt { router(Role.UTILITY).complete(s, listOf(ChatMessage("user", q)), "low", 900) }) } ?: parsed.text
+                notifyReply(c.name, uttered, chatId = charId)
                 egg?.let(::foundEgg)
-                if (data.settings.autoRead && !handsFree) speak(c, parsed.text, auto = true)
+                if (data.settings.autoRead && !handsFree) speak(c, uttered, auto = true)
                 val had = character(charId)?.items.orEmpty()
                 val myBefore = profile.bag
                 // The model's bookkeeping is checked before anything is saved (phantom gifts, items in two bags).
@@ -2083,7 +2085,7 @@ ${Prompts.contentRules(profile.filters)}
                 val scene = Life.sceneAfter(character(charId) ?: c, userText, parsed.where, nudge != null)
                 val drill = planned?.takeIf { app.velthar.game.Course.fits(courseBook(it.lang), it, parsed.text) }
                 val song = songFrom(c, parsed, userText)
-                val all = history.answered(chatFor(charId).messages).let { h -> val i = h.indexOfLast { it.role == "user" }; if (nudge != null || i < 0) h else h.mapIndexed { k, m -> if (k == i) m.copy(mark = parsed.react) else m } } + ChatMessage("assistant", parsed.text, thinks(c, parsed.thoughts), c.name,
+                val all = history.answered(chatFor(charId).messages).let { h -> val i = h.indexOfLast { it.role == "user" }; if (nudge != null || i < 0) h else h.mapIndexed { k, m -> if (k == i) m.copy(mark = parsed.react) else m } } + ChatMessage("assistant", uttered, thinks(c, parsed.thoughts), c.name,
                     gained = gained, lost = after?.let { Items.removed(had, it) }.orEmpty(),
                     fix = if (check != null) check.fix else parsed.fix?.takeIf { nudge == null }?.let { f -> profile.lesson?.takeIf { it.charId == charId }?.let { app.velthar.game.Lessons.parseFix(f, userText, it.topic) } },
                     meGained = meGained, meLost = meLost, milestone = milestone, affection = parsed.affectionDelta, song = song?.id, drill = drill, place = Life.placeOf(scene), paper = parsed.paper?.let { it.copy(text = Grown.noChild(history, profile, it.text)) })
@@ -2367,6 +2369,8 @@ ${Prompts.contentRules(profile.filters)}
         val ctx = getApplication<Application>()
         val onError: (String) -> Unit = { msg -> viewModelScope.launch { if (!auto || autoReadTold.add(msg)) error = msg } }
         val l = app.velthar.game.Course.forTopic(learn.ifBlank { profile.lesson?.takeIf { it.charId == c?.id }?.topic.orEmpty() })
+        val tongue = app.velthar.game.Tongues.of(c)?.takeIf { l == null && !narrator }
+        if (tongue != null) { val said = app.velthar.game.Tongues.aloud(Voice.spokenPart(text.replace("♪", ""))).ifBlank { return }; sayTongue(said, tongue, c, onError); Speech.current = text; Speech.solo = c?.name; return }
         // Older lesson replies may still have a foreign word in *stars*, which would be left out as an action.
         val clean = if (l == null) text.replace("♪", "") else app.velthar.game.Course.unstar(text, l.code, courseBook(l.code))
         // A page with parts: whoever speaks in it speaks with their own voice. Lessons keep one voice, they switch languages instead.
@@ -2382,6 +2386,13 @@ ${Prompts.contentRules(profile.filters)}
         if (data.settings.voiceEngine == "natural") { onError(tr("Lade zuerst die natürlichen Stimmen (System → Klang).", "Download the natural voices first (Settings → Sound).")); return }
         phone()
     }
+    /** Somebody with a language of their own: the voice package if it is there and knows the letters, else the phone's voice for that language. */
+    private fun sayTongue(said: String, t: app.velthar.game.Tongues.Tongue, c: Character?, onError: (String) -> Unit) { val ctx = getApplication<Application>(); stopSpeaking()
+        val v = t.voice; val phone = { Voice.init(ctx); Voice.speakIn(said, java.util.Locale.forLanguageTag(t.code), t.name, false, onError) }
+        if (data.settings.voiceEngine != "phone" && v != null && app.velthar.ai.VoicePacks.best(ctx, v, data.settings.voiceSize) != null && NaturalVoice.speak(ctx, NaturalVoice.voiceFor(c), listOf(said to v), NaturalVoice.speedFor(c), NaturalVoice.Plan(size = data.settings.voiceSize), onError)) return
+        phone() }
+    /** The voice package a language needs and that is not here yet; null if nothing is missing or none would help. */
+    fun voiceMissing(t: app.velthar.game.Tongues.Tongue): app.velthar.ai.VoicePacks.Pack? { val ctx = getApplication<Application>(); val v = t.voice ?: return null; return if (app.velthar.ai.VoicePacks.best(ctx, v, data.settings.voiceSize) != null) null else app.velthar.ai.VoicePacks.pack(ctx, app.velthar.ai.VoicePacks.LIGHT) }
     /** Reads several messages in a row, like an audiobook: narrator, companions and you, each in their own voice. Never over the internet, a whole evening would eat the quota. */
     fun listen(lines: List<app.velthar.ai.RadioPlay.Line>) { if (lines.isEmpty()) return; val ctx = getApplication<Application>(); val first = lines.first().page
         val play = if (data.settings.voiceCast) lines else lines.map { it.copy(role = null) }; val onError: (String) -> Unit = { msg -> viewModelScope.launch { error = msg } }; val own = if (Lang.en) "en" else "de"

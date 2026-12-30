@@ -750,6 +750,13 @@ class RpAiTest {
             out.appendLine("# $n $way"); walk(3); say(if (en) "We rest at the ford." else "Wir rasten an der Furt."); walk(3); say(if (en) "I fill the bottles at the river." else "Ich fülle die Flaschen am Fluss."); val ways = k.replies(s(), g.cast(p, who), who); out.appendLine("(${ways.size})"); say(ways.getOrNull(way)?.second ?: (if (en) "We walk on." else "Wir gehen weiter.")) }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-secret.md").writeText(out.toString()) } }
 
+    /** What they are to wear: asked at noon, seen in the evening; a kiss at most. */
+    @Test fun whatToWear() = go { val out = StringBuilder(); val w = app.velthar.game.Wear
+        try { for ((id, way, en) in listOf(Triple("dagny", 0, false), Triple("brann", 1, false), Triple("ysolde", 2, false), Triple("mirelle", 1, true))) { Lang.en = en; val c = Chat(id, 85, adult.copy(romance = 3), "wear-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.hour = 12; c.tryst = app.velthar.data.Plan(100, if (en) "Tonight at your place?" else "Heute Abend bei dir?", hers = "song"); out.appendLine("## $id")
+            val ways = w.asks(c.tryst, c.profile, c.me, 100, 12)
+            for ((hour, l) in listOf(12 to ways[way].second, 20 to (if (en) "*I knock on your door.* Here I am." else "*Ich klopfe an deine Tür.* Da bin ich."), 20 to (if (en) "*I kiss you.* You look beautiful." else "*Ich küsse dich.* Du siehst wunderschön aus."))) { c.hour = hour; val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n[${c.tryst?.wear}]\n") } }
+        } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-wear.md").writeText(out.toString()) } }
+
     /** Plain words instead of a stop word, at the level of a hug: a brake is a brake, a stop is a stop, and nobody sulks. */
     @Test fun plainStops() = go { val g = app.velthar.game.Agreed; val out = StringBuilder()
         for ((id, soft, hard) in listOf(Triple("dagny", "Nicht so fest, bitte.", "Hör auf, das ist mir gerade zu viel."), Triple("kaelen", "Langsamer.", "Ich will das nicht mehr."), Triple("mirelle", "Warte kurz.", "Lass uns bitte aufhören."))) { val c = Chat(id, 80, adult, "plainStops-$id"); c.profile = c.profile.copy(grownUp = 1)

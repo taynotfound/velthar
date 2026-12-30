@@ -161,6 +161,10 @@ internal fun DawnBar(ways: List<Pair<app.velthar.game.Camp.Dawn, String>>, onWri
 internal fun SecretBar(asks: String, with: String, ways: List<Pair<app.velthar.game.Camp.Reply, String>>, onWrite: (String) -> Unit) = Ways(tr("🤫 $asks will es wissen. Was sagst du?", "🤫 $asks wants to know. What do you say?"),
     ways.map { (r, line) -> when (r) { app.velthar.game.Camp.Reply.TELL -> tr("Zugeben", "Admit it"); app.velthar.game.Camp.Reply.DENY -> tr("Abstreiten", "Deny it"); app.velthar.game.Camp.Reply.THEIRS -> tr("$with entscheidet", "$with decides") } to line }, onWrite)
 
+/** Before an evening for two: this one or that one? */
+@Composable
+internal fun WearBar(name: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Ways(tr("👗 Was soll $name an eurem Abend tragen?", "👗 What should $name wear for your evening?"), ways, onWrite)
+
 @Composable
 private fun Ways(asks: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
     Text(asks, Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

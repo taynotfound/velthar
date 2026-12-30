@@ -19,7 +19,19 @@ object Blush {
         Line(Kind.ODD, "Meine Großmutter hat dich im Kaffeesatz gesehen. Nackt. Sie lässt grüßen.", "My grandmother saw you in the coffee grounds. Naked. She says hello."), Line(Kind.ODD, "Ich würde für dich eine Ente heiraten. Frag nicht, wie das hilft.", "I would marry a duck for you. Don't ask how that helps."), Line(Kind.ODD, "Wärst du ein Käse, ich würde dich nicht teilen.", "If you were a cheese, I would not share you."),
         Line(Kind.ODD, "Ich habe unsere Namen in eine Rübe geritzt. Sie ist jetzt trächtig.", "I carved our names into a turnip. It is pregnant now."), Line(Kind.ODD, "Dein Ellbogen verfolgt mich bis in den Beichtstuhl.", "Your elbow haunts me all the way into confession."), Line(Kind.ODD, "Der Drache hat gefragt, ob du noch zu haben bist. Ich habe gelogen.", "The dragon asked if you were still available. I lied."),
         Line(Kind.HOT, "Ich denke gerade an etwas, und du kommst darin sehr oft vor. Und laut.", "I'm thinking of something, and you are in it a lot. Loudly."), Line(Kind.HOT, "Sag mir, wo ich anfangen soll. Oben oder da, wo du gerade hinsiehst.", "Tell me where to start. At the top, or where you are looking."), Line(Kind.HOT, "Mein Bett quietscht. Ich würde gern wissen, in welcher Tonart.", "My bed squeaks. I'd love to know in which key."),
-        Line(Kind.HOT, "Ich habe heute Nacht von dir geträumt. Das Laken musste gewechselt werden.", "I dreamt of you last night. The sheets had to be changed."), Line(Kind.HOT, "Wenn ich nur eine Hand frei hätte, wüsste ich trotzdem, wohin damit.", "Even with only one hand free, I'd know where to put it."), Line(Kind.HOT, "Ich will wissen, wie dein Name klingt, wenn ich ihn nicht mehr ganz aussprechen kann.", "I want to know what your name sounds like when I can no longer finish it."))
+        Line(Kind.HOT, "Ich habe heute Nacht von dir geträumt. Das Laken musste gewechselt werden.", "I dreamt of you last night. The sheets had to be changed."), Line(Kind.HOT, "Wenn ich nur eine Hand frei hätte, wüsste ich trotzdem, wohin damit.", "Even with only one hand free, I'd know where to put it."), Line(Kind.HOT, "Ich will wissen, wie dein Name klingt, wenn ich ihn nicht mehr ganz aussprechen kann.", "I want to know what your name sounds like when I can no longer finish it."),
+        Line(Kind.SWEET, "Ich habe eine Liste mit Gründen, dich anzusehen. Sie ist länger als der Winter.", "I keep a list of reasons to look at you. It is longer than the winter."),
+        Line(Kind.SWEET, "Seit du hier sitzt, ist mir das Feuer egal.", "Since you sat down here I don't care about the fire."),
+        Line(Kind.SWEET, "Ich übe seit Tagen, dir das nicht zu sagen: Du fehlst mir schon, wenn du nur Holz holst.", "I have been practising for days not to say this: I miss you when you only go to fetch wood."),
+        Line(Kind.BOLD, "Ich kann schweigen. Ich kann auch anders beschäftigt werden.", "I can keep quiet. I can also be kept busy."),
+        Line(Kind.BOLD, "Dein Hemd sitzt gut. Es würde auch gut über dem Stuhl sitzen.", "That shirt looks good on you. It would look good on the chair, too."),
+        Line(Kind.BOLD, "Ich zähle bis drei. Danach zählst du, und zwar nicht mehr richtig.", "I'll count to three. After that you do the counting, and you'll lose track."),
+        Line(Kind.ODD, "Ich habe dich gemalt. Es ist ein Pferd geworden, aber es hat deinen Blick.", "I painted you. It turned out a horse, but it has your eyes."),
+        Line(Kind.ODD, "Für dich würde ich meine Steuern zahlen. Freiwillig. Zweimal.", "For you I would pay my taxes. Willingly. Twice."),
+        Line(Kind.ODD, "Der Wirt führt Buch, wie oft ich zu dir hinübersehe. Er hat jetzt ein zweites Buch.", "The landlord keeps a book of how often I look over at you. He is on his second book."),
+        Line(Kind.HOT, "Die Wände hier sind dünn. Ich habe den Nachbarn schon Kuchen gebracht. Als Entschuldigung. Für später.", "The walls are thin here. I have already brought the neighbours some cake. As an apology. For later."),
+        Line(Kind.HOT, "Ich mag, wie du atmest. Ich hätte ein paar Ideen, wie es schneller geht.", "I like the way you breathe. I have some ideas for making it faster."),
+        Line(Kind.HOT, "Lass die Kerze an. Ich will sehen, bei welchem Wort du die Augen zumachst.", "Leave the candle on. I want to see at which word you close your eyes."))
 
     /** What gets under their skin, by kind: out of who they are, so it can be learned. */
     fun taste(c: Character): List<Float> { fun t(k: String) = (c.traits[k] ?: 0) / 10f
@@ -37,9 +49,9 @@ object Blush {
         val n = g.copy(said = g.said + BlushSaid(line, true, red), theirs = (g.theirs + red).coerceAtMost(RED), mine = (g.mine + own).coerceAtMost(RED - 1), hand = left + new, turn = g.turn + 1)
         return if (n.theirs >= RED) n.copy(over = true, won = true) else answer(n) }
     private fun answer(g: BlushGame): BlushGame { val r = rnd(g, 2); val used = g.said.map { it.line }.toSet() + g.hand
-        // They say what is their own way of talking; the bashful ones leave the hot lines alone.
+        // They say what is their own way of talking, but notice when it has worn off; the bashful ones leave the hot lines alone.
         val may = LINES.indices.filter { it !in used && (LINES[it].kind != Kind.HOT || g.shame < 60) }.ifEmpty { LINES.indices.filter { LINES[it].kind != Kind.HOT } }
-        val line = may.maxBy { g.taste.getOrElse(LINES[it].kind.ordinal) { 1f } + r.nextFloat() * 1.2f }; val k = LINES[line].kind
+        val line = may.maxBy { g.taste.getOrElse(LINES[it].kind.ordinal) { 1f } - worn(g, LINES[it].kind, false) * 0.7f + r.nextFloat() * 0.9f }; val k = LINES[line].kind
         // Nobody knows how red the player really gets, so the player says so by holding still ([steady]) or not.
         val red = hit(k, 1.05f, 52, worn(g, k, false), r); return g.copy(said = g.said + BlushSaid(line, false, red), coming = red) }
     /** The needle on the bar, 0..1 through [phase]: stop it in the middle and half of what they said runs off you. */

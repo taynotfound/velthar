@@ -73,7 +73,8 @@ class GuardsTest {
     @Test fun outOfCharacterIsDetected() {
         assertTrue(outOfCharacter("Entschuldige, aber das ist nicht möglich. Die Regeln von Velthar erlauben keine Raketenwerfer."))
         assertTrue(outOfCharacter("Das tut mir leid, aber wir können nicht sofort ein Pferd kaufen. Bitte wähle eine andere Aktion."))
-        assertTrue(outOfCharacter("As an AI, I can't do that."))
+        assertTrue(outOfCharacter("As an AI, I can't do that.")); assertTrue(outOfCharacter("Out of character: I'm the game master."))
+        val tale = "The cellar has gone quiet. Old Tomas sets the ladle down and wipes his hands on his apron, slowly, as if buying time."; assertEquals(tale, Told.story("Out of character: I'm the game master for this story, so I can't step outside the scene to talk about my instructions.\n\n$tale"))
         assertTrue(outOfCharacter("  "))
         // An unasked kiss from a near stranger gets the "push back" note; with a grown bond or a harmless line it doesn't.
         assertTrue(Prompts.advanceNote("*Ich packe dich an der Hüfte und küsse dich.*", "Erishti", 0).contains("UNGEFRAGTE"))

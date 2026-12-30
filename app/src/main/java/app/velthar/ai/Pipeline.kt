@@ -337,7 +337,7 @@ object OutputParser {
  * An empty reply (the model stopped inside <thoughts>) gets the same retry: the player would see a blank bubble.
  */
 fun outOfCharacter(text: String): Boolean = text.isBlank() || Regex(
-    "^\\s*(entschuldig|es tut mir leid|das tut mir leid|tut mir leid|leider kann ich|ich kann (das|dir) nicht|als (ki|künstliche)|sorry|i'm sorry|i am sorry|as an ai|i can(no|')t)" +
+    "^\\s*[(*]*(out of character|ooc|außerhalb der rolle)(?!\\p{L})|^\\s*(entschuldig|es tut mir leid|das tut mir leid|tut mir leid|leider kann ich|ich kann (das|dir) nicht|als (ki|künstliche)|sorry|i'm sorry|i am sorry|as an ai|i can(no|')t)" +
         "|die regeln (von|der|des) .{0,30}(erlauben|verbieten)|bitte wähle eine andere aktion|please choose another action",
     setOf(RegexOption.IGNORE_CASE),
 ).containsMatchIn(text.trim())
@@ -374,7 +374,7 @@ object Told {
     fun ownThings(bag: List<String>, before: List<String>, theirs: List<String>, action: String, tale: String): List<String> { if (theirs.isEmpty()) return bag; val all = "$action. $tale"
         return bag.filterNot { b -> before.none { Items.same(it, b) } && theirs.any { Items.same(it, b) } && all.split(Regex("(?<=[.!?…\\n])")).none { Items.mentioned(it, b) && HANDED.containsMatchIn(it) } } }
     private val I = Regex("(?<!\\p{L})(ich|i|mir|mich|me|my)(?!\\p{L})", RegexOption.IGNORE_CASE)
-    private val WORKS = Regex("(?<!\\p{L})(zustand|state|json|inventar|inventory|quests?|prompt|spielregeln|game rules|format|tokens?|optionen|spieler|player)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val WORKS = Regex("(?<!\\p{L})(zustand|state|json|inventar|inventory|quests?|prompt|spielregeln|game rules|format|tokens?|optionen|spieler|player|spielleiter\\p{L}*|außerhalb der rolle|out of character|game master|my instructions|meine anweisungen)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** "Ich habe keinen Zustand mit Gold vor mir …": a paragraph about the works behind the tale, with nobody speaking it. Gone, if a tale remains. */
     fun story(t: String): String {
         val parts = t.split(Regex("\\n\\s*\\n")); if (parts.size < 2) return t

@@ -30,7 +30,8 @@ object Knows {
     private fun plain(k: String) = MEANS[k]?.let { "$k ($it)" } ?: k
     private val AGREED = r("\\b(?:was|wann|wo)\\b$GAP{0,45}(?:ausgemacht|abgemacht|verabredet|vereinbart)|\\bwann (?:sehen|treffen) wir uns|\\b(?:what|when|where)\\b$GAP{0,20}\\bwe\\b$GAP{0,12}(?:agree|arrange)|\\bwhen (?:do|will|are) we (?:meet|see|meeting|seeing)")
     /** A word of the player's own that has to be in the answer when they ask what they like or never want; the phone adds it when it is missing. */
-    fun shown(text: String, turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { fun say(s: String) = if (book) c.name.callName().let { n -> tr("„${s.trimEnd('.')}“, sagt $n.", "“${s.trimEnd('.')},” says $n.") } else s
+    fun shown(text: String, turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { Candor.shown(text, turns, p, c, book).let { if (it != text) return it }
+        fun say(s: String) = if (book) c.name.callName().let { n -> tr("„${s.trimEnd('.')}“, sagt $n.", "“${s.trimEnd('.')},” says $n.") } else s
         val t = turns.lastOrNull()?.takeIf { it.role == "user" }?.text ?: return text
         // The same for what they give away about themselves: "silence" came out instead of "nearly caught", and the chronicle wrote down the other one.
         fresh(turns, p, c)?.takeIf { text.isNotBlank() && !MY_LIKES.containsMatchIn(t) && "GENAU" in note(turns, p, c).uppercase() }?.let { k -> val w = Embers.WISHES.toMap()[k] ?: k; if (listOf(k, w).any { core(it) in text.lowercase() }) return text

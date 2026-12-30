@@ -185,8 +185,10 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val hunt = if (dear == null) null else remember(s.messages, dear.id) { spot.hunt(s.messages, dear, f.filters.safeword)?.takeIf { !it.over } }
             val held = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Hold.state(s.messages, dear, f.filters.safeword, dear.name.callName()) }
             val traced = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Trace.state(s.messages, dear, f.filters.safeword) }
-            val looking = dear != null && (traced != null || held != null || hunt != null || !dear.spotKnown && (scene && seeking || remember(s.messages, dear.id) { spot.tried(s.messages, dear.name.callName()).isNotEmpty() }))
+            val candid = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Candor.state(s.messages, dear, f.filters.safeword) }
+            val looking = dear != null && (candid != null || traced != null || held != null || hunt != null || !dear.spotKnown && (scene && seeking || remember(s.messages, dear.id) { spot.tried(s.messages, dear.name.callName()).isNotEmpty() }))
             if (traced != null && dear != null) TraceBar(dear, traced, vm.data.settings.haptics, book = true) { follow = it }
+            else if (candid != null && dear != null) CandorBar(dear, candid, book = true) { follow = it }
             else if (held == null && dear != null && s.messages.lastOrNull()?.let { it.role == "assistant" && app.velthar.game.Hold.dared(it.text) } == true) Ways(tr("😏 ${shortName(dear)} fordert dich heraus.", "😏 ${shortName(dear)} dares you."), app.velthar.game.Hold.replies(shortName(dear))) { follow = spot.tale(it, dear.name.callName()) }
             else if (held != null && dear != null) HoldBar(dear, held, book = true) { follow = it } else if (looking && dear != null) SpotBar(dear, s.messages, hunt, book = true) { follow = it; seeking = false }
             val low = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp / it.fontScale < 700 }   // a small phone keeps room for the page

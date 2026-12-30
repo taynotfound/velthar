@@ -125,6 +125,7 @@ data class Character(
     val tryst: Plan? = null,                           // the evening the two of you agreed on (game/Tryst.kt)
     val spotKnown: Boolean = false,                    // the player found where a touch does most (game/Spot.kt)
     val holds: List<String> = emptyList(),             // whoever kisses first loses (game/Hold.kt): when it began, + the player won, - they won, w their weakness came out
+    val candid: List<String> = emptyList(),            // truth or kiss (game/Candor.kt): when, which question, what the player said
     val traced: List<String> = emptyList(),            // words on a back (game/Trace.kt): > they wrote it, < the player did
     val mineKnown: String = "",                        // the same place of the player's, once they found it: its key
     val nights: List<Night> = emptyList(),             // when the two of you were close (game/Nights.kt)

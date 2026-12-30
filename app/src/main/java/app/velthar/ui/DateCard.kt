@@ -180,10 +180,11 @@ internal fun HoldBar(c: Character, s: app.velthar.game.Hold.State, book: Boolean
 internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit): List<PairWay> { val s = app.velthar.game.Spot; val n = c.name.callName(); val e = app.velthar.game.Embers; val h = app.velthar.game.Hold
     val word = PairWay("✍️", tr("Ein Wort auf den Rücken", "A word on the back"), tr("$n schreibt mit dem Finger, du rätst. Danach schreibst du.", "$n writes with a finger, you guess. Then it is your turn.")) { onWrite(app.velthar.game.Trace.start()) }
     val hold = PairWay("😏", tr("Wer zuerst küsst, verliert", "Whoever kisses first loses"), if (c.holds.isEmpty()) tr("Komm $n immer näher, aber küss nicht.", "Come closer and closer to $n, but do not kiss.") else tr("Bisher: du ${h.won(c)}, $n ${h.lost(c)}.", "So far: you ${h.won(c)}, $n ${h.lost(c)}.")) { onWrite(h.start()) }
+    val truth = PairWay("🗝️", tr("Wahrheit oder Kuss", "Truth or kiss"), tr("Reihum eine Frage. Wer nicht antworten will, küsst. $n merkt sich, was du sagst.", "One question each. Whoever will not answer kisses. $n remembers what you say.")) { onWrite(app.velthar.game.Candor.start()) }
     val find = if (!c.spotKnown) PairWay("🔎", tr("Empfindlichste Stelle", "Most sensitive spot"), tr("Such sie mit Küssen. $n sagt kalt, warm oder heiß.", "Look for it with kisses. $n says cold, warm or hot."), open) else PairWay("✨", tr("Genau da: ${s.of(c).name}", "Right there: ${s.of(c).name}"), tr("Du kennst die Stelle. $n weiß, dass du sie kennst.", "You know the spot. $n knows that you know.")) { onWrite(s.again(c)) }
     val mine = PairWay("🔎", if (c.mineKnown.isEmpty()) tr("Jetzt sucht $n deine", "Now $n looks for yours") else tr("$n noch einmal suchen lassen", "Let $n look again"), tr("Du sagst kalt, warm oder heiß.", "You say cold, warm or hot.")) { onWrite(s.seek()) }
     val ask = if (c.nights.isEmpty() || (e.secrets(c) - e.found(c)).isEmpty()) emptyList() else listOf(PairWay("💬", tr("Was magst du?", "What do you like?"), tr("$n verrät dir etwas, das du noch nicht weißt.", "$n tells you something you do not know yet.")) { onWrite(app.velthar.game.Knows.ask()) })
-    return listOf(word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
+    return listOf(truth, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
 
 /** Something for the two of them, with the rules in one line: nobody has to try a button to find out what it does. */
 internal class PairWay(val icon: String, val title: String, val what: String, val go: () -> Unit)
@@ -204,6 +205,16 @@ internal fun TraceBar(c: Character, s: app.velthar.game.Trace.State, haptics: Bo
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { t.choices(s, c).forEach { w -> AssistChip({ write(t.guess(w)) }, { Text(w) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
         else { val mis = s.at == app.velthar.game.Trace.At.MISREAD
             Ways(if (mis) tr("✍️ $n hat »${s.said}« gelesen.", "✍️ $n read “${s.said}”.") else tr("✍️ Es war »${s.word}«. Und jetzt?", "✍️ It was “${s.word}”. And now?"), (if (mis) listOf(tr("Noch einmal, langsamer", "Once more, slowly") to t.again(s.word)) else emptyList()) + (tr("Noch ein Wort für mich", "Another word for me") to t.start()) + t.words().filter { it != s.word }.map { w -> tr("✍️ „$w“ schreiben", "✍️ Write “$w”") to t.write(w) }, write) } } }
+
+/** Truth or kiss: the question that is waiting, or the ones to ask. */
+@Composable
+internal fun CandorBar(c: Character, s: app.velthar.game.Candor.State, book: Boolean = false, onWrite: (String) -> Unit) { val t = app.velthar.game.Candor; val n = c.name.callName(); val at = app.velthar.game.Candor.At.ASKED; val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
+    if (s.at == at) Column(Modifier.fillMaxWidth()) { Text("🗝️ „${s.q.text}“".let { if (app.velthar.data.Lang.en) "🗝️ “${s.q.text}”" else it }, Modifier.padding(horizontal = Gap.m, vertical = Gap.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+            FilledTonalButton({ onWrite(t.honest(if (book) n else "")) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Ehrlich antworten", "Answer honestly")) }
+            FilledTonalButton({ write(t.kiss()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("💋 Lieber küssen", "💋 Rather kiss")) } } }
+    else { val mine = s.at == app.velthar.game.Candor.At.TOLD || s.at == app.velthar.game.Candor.At.DODGED
+        Ways(if (mine) tr("🗝️ Jetzt ist $n wieder dran.", "🗝️ Now it is $n's turn again.") else tr("🗝️ Du darfst $n etwas fragen.", "🗝️ You may ask $n something."), (if (mine) listOf(tr("Frag mich was", "Ask me something") to t.next()) else emptyList()) + t.questions(s, c).map { q -> q.text to t.ask(q) }, write) } }
 
 /** The finger itself. It does not follow the system's animation scale: without the movement there would be nothing to feel. */
 @Composable

@@ -166,6 +166,7 @@ internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.Ch
     LazyColumn(Modifier.fillMaxWidth(), list, contentPadding = PaddingValues(start = Gap.l, end = Gap.l, bottom = 40.dp)) {
         item { Text(n.place.ifBlank { tr("Ein Abend für euch", "An evening of your own") }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.headlineSmall)
             Text(listOf(fmt.format(Date(n.at)), n.why).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(bottom = Gap.s), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            if (n.things.isNotEmpty()) Text("🎁 " + app.velthar.game.Tryst.came(n.things, name).joinToString(" · "), Modifier.padding(bottom = Gap.s), style = MaterialTheme.typography.bodyMedium)
             if (onHear != null && page.isNotEmpty()) FilledTonalButton(onHear, Modifier.heightIn(min = 48.dp)) { Icon(if (now == null) Icons.AutoMirrored.Filled.VolumeUp else Icons.Default.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(if (now == null) tr("Vorlesen", "Read aloud") else tr("Aufhören", "Stop")) }
             // The sentence this evening hangs on: chosen by the player from what was really said.
             if (lines != null) { val all = remember(page) { page.filter { it.role == "assistant" }.flatMap { lines(it.text) }.distinct().let { l -> val top = l.sortedByDescending { it.length }.take(12); l.filter { it in top || it == n.said } } }; if (all.isNotEmpty()) { var pick by remember { mutableStateOf(false) }

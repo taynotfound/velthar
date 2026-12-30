@@ -2152,7 +2152,7 @@ ${Prompts.contentRules(profile.filters)}
                                 outfit = parsed.outfit ?: it.outfit,
                                 scene = scene, sceneAt = if (scene == it.scene && scene.startsWith(Life.STORY_SCENE)) it.sceneAt else System.currentTimeMillis(),
                                 playerFacts = app.velthar.ai.Facts.add(it.playerFacts, parsed.facts.map { app.velthar.ai.Unguessed.fact(thinks(c, it)!!, playerName?.callName(), profile.prefs.gender) }.filter { f -> app.velthar.ai.Facts.isNew(f, it.playerFacts) }),
-                            ) else it
+                            ).let { n -> n.copy(nights = app.velthar.game.Nights.brought(n.nights, n.tryst)) } else it
                         },
                     )
                 }

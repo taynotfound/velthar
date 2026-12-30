@@ -133,7 +133,7 @@ data class Character(
 
 /** Something in the player's real life with a [day] (epoch day) to it, in their own words. */
 @Serializable
-data class Plan(val day: Long, val what: String = "", val at: Long = 0, val wished: Boolean = false, val asked: Boolean = false, val tries: Int = 0, val bring: List<String> = emptyList(), /** an evening for two: what they got ready in secret (game/Tryst.kt); blank once it is out */ val hers: String = "", /** the player had a hint about it */ val tip: Boolean = false)   // tries: how often it was to come up and did not
+data class Plan(val day: Long, val what: String = "", val at: Long = 0, val wished: Boolean = false, val asked: Boolean = false, val tries: Int = 0, val bring: List<String> = emptyList(), /** an evening for two: what they got ready in secret (game/Tryst.kt); blank once it is out */ val hers: String = "", /** the player had a hint about it */ val tip: Boolean = false, /** what came out that evening, "me:…" and "them:…" */ val out: List<String> = emptyList())   // tries: how often it was to come up and did not
 
 /** The act that begins, and what the narrator calls this part. */
 @Serializable
@@ -149,7 +149,7 @@ data class Promise(val what: String, val at: Long, val kept: Long = 0, val asked
 data class LoveWay(val pace: Int = 0, val length: Int = 0, val mood: Int = 0, val words: Int = 0, val after: Int = 0, val evening: Int = 0, val voice: Int = 0)
 /** A time the player and a companion were close: when, where, and one thing they said. */
 @Serializable
-data class Night(val at: Long, val place: String = "", val said: String = "", /** What it was: agreed on beforehand, a play; blank when it just happened. */ val why: String = "", /** "Next time …": what the player said afterwards, and what they said. */ val next: String = "", val hers: String = "", /** the player stopped it (red or the safeword): the next time begins with a question */ val stopped: Boolean = false, /** they stopped it themselves (the word the two agreed on) */ val quit: Boolean = false, /** which of their tastes came to light */ val found: List<String> = emptyList(), /** a favourite: never makes room for newer ones */ val dear: Boolean = false, /** how many older evenings made room (game/Nights.room) */ val older: Int = 0, /** the evening as they lived it, told once (game/Nights.eyes) */ val eyes: String = "")
+data class Night(val at: Long, val place: String = "", val said: String = "", /** What it was: agreed on beforehand, a play; blank when it just happened. */ val why: String = "", /** "Next time …": what the player said afterwards, and what they said. */ val next: String = "", val hers: String = "", /** the player stopped it (red or the safeword): the next time begins with a question */ val stopped: Boolean = false, /** they stopped it themselves (the word the two agreed on) */ val quit: Boolean = false, /** which of their tastes came to light */ val found: List<String> = emptyList(), /** a favourite: never makes room for newer ones */ val dear: Boolean = false, /** how many older evenings made room (game/Nights.room) */ val older: Int = 0, /** the evening as they lived it, told once (game/Nights.eyes) */ val eyes: String = "", /** what the two of them had brought or got ready, as in [Plan.out] */ val things: List<String> = emptyList())
 
 /** A question for two: what the player said to it, and what the companion said. */
 @Serializable

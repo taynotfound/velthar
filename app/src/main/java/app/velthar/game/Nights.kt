@@ -35,6 +35,9 @@ object Nights {
     fun withWhom(comps: List<Character>, page: String): Character? = comps.filter { it.kindOf == Kind.HUMAN && !it.dead && page.contains(it.name.callName(), true) }.singleOrNull()
     /** So many pages without a touch, and a scene is over. */
     private const val PAGES = 6
+    /** What came out this evening belongs to it, however late the evening began. */
+    fun brought(nights: List<Night>, t: Plan?, now: Long = System.currentTimeMillis()): List<Night> { val last = nights.lastOrNull() ?: return nights
+        return if (t == null || t.out.isEmpty() || last.why.startsWith("»") || now - last.at >= HOURS) nights else nights.dropLast(1) + last.copy(things = t.out) }
     /** What [Night.why] says of an evening in an adventure. */
     fun book(title: String) = "»$title«".take(80)
     /** A chat goes by the clock; a book is opened where it was closed, be it a day later. [book]: "" in a chat. */
@@ -78,7 +81,7 @@ object Nights {
     /** What they go by: that evening, word for word, and what each of them wished for afterwards. */
     fun eyes(n: Night, page: List<ChatMessage>): String { val tale = n.why.startsWith("»"); val from = maxOf(0, page.size - 16)
         fun told(m: ChatMessage) = (if (m.role == "user") "Spieler: " else if (tale) "Erzähler: " else "Du: ") + m.text.replace(Regex("\\s+"), " ").trim().take(500)
-        return listOf("ORT" to n.place, "ANLASS" to n.why, "DANACH SAGTE DER SPIELER" to n.next).filter { it.second.isNotBlank() }.joinToString("") { "${it.first}: ${it.second}\n" } +
+        return listOf("ORT" to n.place, "ANLASS" to n.why, "DABEI WAR" to Tryst.told(n.things, "dir").replace("(von dir)", "(von dir vorbereitet)"), "DANACH SAGTE DER SPIELER" to n.next).filter { it.second.isNotBlank() }.joinToString("") { "${it.first}: ${it.second}\n" } +
             "DIESER ABEND:\n" + (if (from > 4) page.take(4).joinToString("\n", postfix = "\n(…)\n", transform = ::told) else if (from > 0) page.take(from).joinToString("\n", postfix = "\n", transform = ::told) else "") + page.drop(from).joinToString("\n", transform = ::told) +
             (page.drop(from).filter { it.role == "user" }.flatMap { DOES.findAll(it.text).map { m -> m.groupValues[1].trim().trimEnd('.') } }.takeLast(4).ifEmpty { null }?.let { l -> "\nDAS TAT DER SPIELER (du hast es nur erlebt, nie selbst getan): " + l.joinToString(" / ") { "»${it.take(160)}«" } + ". „Ich“ und „mein“ ist darin der Spieler, „dir“ und „dich“ bist du." } ?: "") + "\nIn deinem Text ist es umgekehrt: Du schreibst „ich“ von dir und sprichst den Spieler immer mit „du“ an, nie mit Namen, nie als „er“ oder „sie“." }
     private val DOES = Regex("\\*([^*\n]+)\\*")
@@ -132,7 +135,7 @@ object Nights {
         return told.firstOrNull { it.said.isNotBlank() && it.said in text } ?: told.firstOrNull { it.place.length > 3 && text.contains(it.place, true) } ?: (told.firstOrNull { it.dear && !LAST.containsMatchIn(text) } ?: told.firstOrNull())?.takeIf { Regex("abend|nacht|\\bnight|evening", RegexOption.IGNORE_CASE).containsMatchIn(text) || Embers.near(text) } }
     /** Remembering together: the same evening from their side, and what they kept to themselves then. [p] already through [Grown.cast]. */
     fun recall(c: Character, text: String, p: Profile, now: Long = System.currentTimeMillis()): String { if (!Grown.up(p) || p.filters.romance < 2 || c.affection < 40) return ""; val n = meant(c, text)?.takeIf { now - it.at >= HOURS } ?: return ""; val name = c.name.callName(); val days = (now - n.at) / DAY
-        return " | WEISST DU NOCH: Der Spieler erinnert an einen eurer Abende (" + listOf(if (days < 1) "gestern" else if (days < 14) "vor $days Tagen" else "vor längerer Zeit", n.place, n.why).filter { it.isNotBlank() }.joinToString(", ") + (if (n.said.isBlank()) "" else "; $name sagte da: »${n.said}«") + "). " + (if (n.dear) "Es ist der Abend, der dem Spieler am liebsten ist. " else "") + "$name erinnert sich genau und erzählt es von der eigenen Seite: EINE Einzelheit, die der Spieler nicht wissen kann (was $name in dem Augenblick dachte, fast gesagt hätte oder sich seitdem fragt), und was es heute noch auslöst. " +
+        return " | WEISST DU NOCH: Der Spieler erinnert an einen eurer Abende (" + listOf(if (days < 1) "gestern" else if (days < 14) "vor $days Tagen" else "vor längerer Zeit", n.place, n.why).filter { it.isNotBlank() }.joinToString(", ") + (if (n.said.isBlank()) "" else "; $name sagte da: »${n.said}«") + "). " + (if (n.things.isEmpty()) "" else "Dabei war an dem Abend: ${Tryst.told(n.things, name)}. Darauf darf $name zurückkommen. ") + (if (n.dear) "Es ist der Abend, der dem Spieler am liebsten ist. " else "") + "$name erinnert sich genau und erzählt es von der eigenen Seite: EINE Einzelheit, die der Spieler nicht wissen kann (was $name in dem Augenblick dachte, fast gesagt hätte oder sich seitdem fragt), und was es heute noch auslöst. " +
             "Steht etwas dazu im Gespräch, bleib dabei; sonst nichts behaupten, was der Spieler getan oder gesagt haben soll. Es ist Erinnern, keine neue Szene; $name fragt zurück, was ihm davon geblieben ist, und lässt offen, ob man es wiederholt. " + (if (p.filters.romance >= Filters.EXPLICIT) "" else "Andeuten, nicht ausmalen. ") }
 
     /** The days after: an evening like that isn't over when the door closes. One small thing a day, in ordinary talk, fading. [p] already through [Grown.cast]. */

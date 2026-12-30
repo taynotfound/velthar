@@ -24,7 +24,7 @@ object Tryst {
     /** Called off in so many words. */
     private fun off(said: String) = sentences(said).any { (TONIGHT.containsMatchIn(it) || NEXT.containsMatchIn(it)) && OFF.containsMatchIn(it) }
     /** [offer]: what they said right before, today; a yes to an evening they proposed counts as much as asking oneself. */
-    fun heard(was: Plan?, said: String, today: Long, hour: Int, offer: String = ""): Plan? = agreed(was, said, today, hour, offer)?.let { if (was != null && it !== was && it.day == was.day) it.copy(bring = was.bring, hers = was.hers, tip = was.tip) else it }
+    fun heard(was: Plan?, said: String, today: Long, hour: Int, offer: String = ""): Plan? = agreed(was, said, today, hour, offer)?.let { if (was != null && it !== was && it.day == was.day) it.copy(bring = was.bring, hers = was.hers, tip = was.tip, out = was.out) else it }
     /** A plain yes, with no but in it. */
     fun agrees(said: String) = YES.containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), " ").trim()) && !Regex("$B(?:nein|nicht|aber erst|no|not)$E", RegexOption.IGNORE_CASE).containsMatchIn(said)
     private fun agreed(was: Plan?, said: String, today: Long, hour: Int, offer: String): Plan? = if (off(said)) null else read(said, today, hour) ?: offer.takeIf { agrees(said) }?.let { read(it, today, hour) } ?: was
@@ -40,20 +40,25 @@ object Tryst {
     const val MOST = 4
 
     /** What they get ready in secret: what it is, and what may be let slip before. [wish]: as for the player's things. */
-    private class Hidden(val key: String, val what: String, val hint: String, val wish: String? = null, val from: Int = 2)
-    private val HIDDEN = listOf(Hidden("song", "ein Lied, das {N} seit Wochen heimlich übt und noch keinem vorgesungen hat", "Es ist nichts zum Anfassen, und {N} braucht dafür Mut"),
-        Hidden("key", "ein geliehener Schlüssel zu einem Ort, an dem euch in dieser Nacht keiner stört", "Es passt in eine Hand, und danach müsst ihr noch ein paar Schritte gehen"),
-        Hidden("dress", "etwas zum Anziehen, das {N} noch nie jemandem gezeigt hat, unter der Alltagskleidung", "Es ist die ganze Zeit da, der Spieler sieht es nur nicht", from = 3),
-        Hidden("food", "ein Essen nach einem Rezept, das {N} dem Spieler einmal erwähnt hat, zweimal misslungen, einmal gelungen", "Man riecht es, wenn man zu früh kommt"),
-        Hidden("bath", "ein heißes Bad, groß genug für zwei, das Wasser eigenhändig geschleppt", "Es wird kalt, wenn der Spieler sich verspätet", from = 3),
-        Hidden("list", "ein gefalteter Zettel mit drei Dingen, die {N} sich von diesem Abend wünscht; der Spieler darf eines aussuchen", "Es steht auf Papier, und {N} hat es dreimal neu geschrieben", from = 3),
-        Hidden("silk", "ein Seidentuch, für die Augen dessen, der sich traut", "Es wiegt fast nichts, und man sieht damit weniger als ohne", "verbundene Augen", 3),
-        Hidden("dice", "ein selbst gebautes Spiel: ein Würfel, auf dem statt Zahlen kleine Aufgaben stehen", "Man braucht Glück dafür, und verlieren ist nicht schlimm", "Rollenspiel", 3),
-        Hidden("oil", "warmes Öl und das Versprechen, dass der Spieler eine Stunde lang nichts tun muss", "Der Spieler muss dafür nur stillhalten", from = 3),
-        Hidden("gift", "etwas Kleines, das {N} mit den eigenen Händen gemacht hat, nur für den Spieler", "{N} hat sich dabei in den Finger geschnitten und gibt es nicht zu"))
+    private class Hidden(val key: String, val de: String, val en: String, val what: String, val hint: String, val wish: String? = null, val from: Int = 2)
+    private val HIDDEN = listOf(Hidden("song", "ein Lied", "a song", "ein Lied, das {N} seit Wochen heimlich übt und noch keinem vorgesungen hat", "Es ist nichts zum Anfassen, und {N} braucht dafür Mut"),
+        Hidden("key", "ein geliehener Schlüssel", "a borrowed key", "ein geliehener Schlüssel zu einem Ort, an dem euch in dieser Nacht keiner stört", "Es passt in eine Hand, und danach müsst ihr noch ein paar Schritte gehen"),
+        Hidden("dress", "etwas Neues zum Anziehen", "something new to wear", "etwas zum Anziehen, das {N} noch nie jemandem gezeigt hat, unter der Alltagskleidung", "Es ist die ganze Zeit da, der Spieler sieht es nur nicht", from = 3),
+        Hidden("food", "ein gekochtes Essen", "a home-cooked meal", "ein Essen nach einem Rezept, das {N} dem Spieler einmal erwähnt hat, zweimal misslungen, einmal gelungen", "Man riecht es, wenn man zu früh kommt"),
+        Hidden("bath", "ein heißes Bad", "a hot bath", "ein heißes Bad, groß genug für zwei, das Wasser eigenhändig geschleppt", "Es wird kalt, wenn der Spieler sich verspätet", from = 3),
+        Hidden("list", "drei Wünsche auf einem Zettel", "three wishes on a slip of paper", "ein gefalteter Zettel mit drei Dingen, die {N} sich von diesem Abend wünscht; der Spieler darf eines aussuchen", "Es steht auf Papier, und {N} hat es dreimal neu geschrieben", from = 3),
+        Hidden("silk", "ein Seidentuch", "a silk scarf", "ein Seidentuch, für die Augen dessen, der sich traut", "Es wiegt fast nichts, und man sieht damit weniger als ohne", "verbundene Augen", 3),
+        Hidden("dice", "ein selbst gebautes Würfelspiel", "a home-made dice game", "ein selbst gebautes Spiel: ein Würfel, auf dem statt Zahlen kleine Aufgaben stehen", "Man braucht Glück dafür, und verlieren ist nicht schlimm", "Rollenspiel", 3),
+        Hidden("oil", "warmes Öl", "warm oil", "warmes Öl und das Versprechen, dass der Spieler eine Stunde lang nichts tun muss", "Der Spieler muss dafür nur stillhalten", from = 3),
+        Hidden("gift", "etwas Selbstgemachtes", "something handmade", "etwas Kleines, das {N} mit den eigenen Händen gemacht hat, nur für den Spieler", "{N} hat sich dabei in den Finger geschnitten und gibt es nicht zu"))
     /** They get something ready as well, as soon as the evening stands. Another one every time, and never what one of the two doesn't want. */
     fun hides(t: Plan?, p: Profile, c: Character, today: Long, hour: Int): Plan? { if (t == null || t.hers.isNotEmpty() || t.tries > 0 || due(t, today, hour) != Due.AHEAD || !may(p, c)) return t
         val f = Grown.cast(p, listOf(c)).filters; val never = Embers.never(f, c); val l = HIDDEN.filter { it.from <= f.romance && (it.wish == null || it.wish !in never) }; return t.copy(hers = l[Math.floorMod(c.id.hashCode() + t.day * 7, l.size.toLong()).toInt()].key) }
+    /** What came out, for the page of that evening and for whoever remembers it; [name]: what they are called. */
+    fun came(out: List<String>, name: String): List<String> = out.mapNotNull { o -> val k = o.substringAfter(':'); if (o.startsWith("them:")) HIDDEN.firstOrNull { it.key == k }?.let { tr("von $name: ${it.de}", "from $name: ${it.en}") }
+        else (PREP.firstOrNull { it.key == k }?.let { tr(it.key, it.en) } ?: k).let { w -> tr("von dir: $w", "from you: $w") } }
+    /** The same for the model, always in German: the player is "vom Spieler". */
+    fun told(out: List<String>, name: String) = out.mapNotNull { o -> val k = o.substringAfter(':'); if (o.startsWith("them:")) HIDDEN.firstOrNull { it.key == k }?.let { "${it.what.replace("{N}", name)} (von $name)" } else "$k (vom Spieler)" }.joinToString("; ")
     private val PRY = Regex("$B(?:versteck\\p{L}*|verbirg\\p{L}*|heckst|überrasch\\p{L}*|einen (?:kleinen )?tipp|was hast du (?:da|vor|vorbereitet)|verrat\\p{L}*|hiding|hide|surpris\\p{L}*|a hint|up to)$E", RegexOption.IGNORE_CASE)
     fun pries(said: String) = PRY.containsMatchIn(said)
     /** Shown in the chat while there is something to find out: what it says, on the button, and what is written then. */
@@ -84,7 +89,11 @@ object Tryst {
     fun ping(c: Character, today: Long): String? = c.tryst?.takeIf { it.day == today }?.let { val l = listOf(tr("Bis heute Abend. Ich habe es nicht vergessen.", "Until tonight. I haven't forgotten."), tr("Nur damit du es weißt: Die Tür ist nachher offen.", "Just so you know: the door will be open later."), tr("Ich habe heute schon zweimal auf die Uhr gesehen. Sag nichts.", "I've looked at the clock twice today. Don't say a word.")); l[Math.floorMod(c.id.hashCode() + today.toInt(), l.size)] }
     fun due(t: Plan, today: Long, hour: Int): Due = when (today - t.day) { in Long.MIN_VALUE..-1L -> Due.AHEAD; 0L -> if (hour >= EVENING) Due.NOW else Due.AHEAD; 1L -> if (hour < DAWN) Due.NOW else Due.MISSED; 2L -> Due.MISSED; else -> Due.GONE }
     /** What is left of it after an answer that knew of it. */
-    fun after(t: Plan?, today: Long, hour: Int, said: String = "") = t?.let { when (due(it, today, hour)) { Due.AHEAD -> if (it.hers.isNotEmpty() && !it.tip && pries(said)) it.copy(tip = true) else it; Due.NOW -> it.copy(tries = it.tries + 1, hers = if (pries(said) || it.tries >= LONG - 1) "" else it.hers, bring = it.bring.filterNot { b -> shown(b) in said || said.contains(b, true) }).takeIf { n -> (n.bring.isNotEmpty() || n.hers.isNotEmpty()) && n.tries <= 12 }; else -> null } }   // what was got ready stays known for the evening
+    fun after(t: Plan?, today: Long, hour: Int, said: String = ""): Plan? = t?.let { when (due(it, today, hour)) { Due.AHEAD -> if (it.hers.isNotEmpty() && !it.tip && pries(said)) it.copy(tip = true) else it
+        Due.NOW -> { val shown = it.bring.filter { b -> shown(b) in said || said.contains(b, true) }; val told = it.hers.isNotEmpty() && (pries(said) || it.tries >= LONG - 1)
+            // What was got ready stays known for the evening, and so does what has come out: the page of that evening tells of it.
+            it.copy(tries = it.tries + 1, hers = if (told) "" else it.hers, bring = it.bring - shown.toSet(), out = (it.out + shown.map { b -> "me:$b" } + (if (told) listOf("them:${it.hers}") else emptyList())).distinct()).takeIf { n -> (n.bring.isNotEmpty() || n.hers.isNotEmpty() || n.out.isNotEmpty()) && n.tries <= 12 } }
+        else -> null } }
 
     /** [t]: as it stands with the player's newest words; [was]: before them. [turn] keeps it from coming up in every single answer. */
     fun note(t: Plan?, was: Plan?, p: Profile, c: Character, today: Long, hour: Int, turn: Int, said: String = "", /** something hurtful still lies between them */ sore: Boolean = false): String {

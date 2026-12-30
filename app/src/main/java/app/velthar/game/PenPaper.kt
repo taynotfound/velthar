@@ -88,7 +88,7 @@ object PenPaper {
 
     /** What lasts, in words. */
     private fun state(s: Sheet): String { val on = marks(s).map { it.told } + listOfNotNull(if (s.strain >= 4) "Nerven, die bald reißen" else null)
-        return (if (on.isEmpty()) "" else " | DER FIGUR HÄNGT NACH (klein im Bild halten, höchstens ein Halbsatz): ${on.joinToString()}.") + (if (s.vow.isBlank()) "" else " | SCHWUR der Spielerfigur: »${s.vow}«. Eine der Optionen dient ihm.") }
+        return (if (on.isEmpty()) "" else " | DER FIGUR HÄNGT NACH (nur nebenbei an Haltung, Stimme oder Blicken zu merken, nie aufzählen oder ankündigen): ${on.joinToString()}.") + (if (s.vow.isBlank()) "" else " | SCHWUR der Spielerfigur: »${s.vow}«. Eine der Optionen dient ihm.") }
 
     fun ready(s: Sheet, at: Int) = s.card.isBlank() && at - s.drawn >= CARD_REST
     /** Turns a card over: trouble or wonder comes into the next scene, and whoever dares gets a spark for it. */

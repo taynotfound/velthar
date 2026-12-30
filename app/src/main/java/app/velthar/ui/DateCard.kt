@@ -1,6 +1,7 @@
 package app.velthar.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -40,12 +41,13 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
             Column(Modifier.fillMaxWidth().padding(Gap.m)) {
                 Text("${plan.emoji} ${plan.title.removePrefix("🎭 ")}", Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
                 Text(tr("Mit ${shortName(c)}", "With ${shortName(c)}"), Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge, color = cs.primary, textAlign = TextAlign.Center)
-                if (plan.id != app.velthar.game.Dares.ID && plan.id != app.velthar.game.Jar.ID && plan.id != app.velthar.game.Dice.ID && been(plan)) Text(tr("Schon einmal erlebt: Es geht da weiter, wo ihr wart.", "You've done this before: it goes on where you were."), Modifier.fillMaxWidth().padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
+                if (plan.id != app.velthar.game.Dares.ID && plan.id != app.velthar.game.Jar.ID && plan.id != app.velthar.game.Dice.ID && plan.id != app.velthar.game.Menu.ID && been(plan)) Text(tr("Schon einmal erlebt: Es geht da weiter, wo ihr wart.", "You've done this before: it goes on where you were."), Modifier.fillMaxWidth().padding(top = Gap.xs), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center) } } }
         if (plan.id == app.velthar.game.Dice.ID) { DiceCup(app.velthar.game.Embers.never(wishes, c), wishes.dice) { mine = plan.ask + " " + app.velthar.game.Dice.said(it) }; if (onDice != null) DiceSides(wishes.dice, onDice) }
+        if (plan.id == app.velthar.game.Menu.ID) MenuCard(app.velthar.game.Embers.never(wishes, c)) { mine = it }
         if (plan.id == app.velthar.game.Jar.ID) JarGlass(c, own, wishes, onOwn) { mine = it }
         if (other != null) TextButton({ around = !around }, Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) { Text(if (around) tr("⇄ Wieder wie vorher", "⇄ Back to before") else tr("⇄ Rollen tauschen", "⇄ Swap roles")) }
         OutlinedTextField(mine, { mine = it.take(600) }, Modifier.fillMaxWidth(), label = { Text(tr("Deine Einladung", "Your invitation")) }, minLines = 2, maxLines = 6, shape = MaterialTheme.shapes.large)
-        Text(if (plan.id == app.velthar.game.Dares.ID) tr("Reihum, im Chat. Passen darf jeder. Es fängt harmlos an und wird wärmer.", "By turns, in the chat. Everybody may pass. It starts harmless and gets warmer.") else if (plan.id == app.velthar.game.Dice.ID) tr("Wer würfelt, bekommt es vom anderen. Passen geht immer, 🔴 oder dein Safeword beendet es.", "Whoever rolls gets it from the other. You can always pass; 🔴 or your safeword ends it.") else if (plan.id == app.velthar.game.Jar.ID) tr("Ein Zettel ist ein Vorschlag, kein Befehl. Aufhören geht jederzeit: 🔴 oder dein Safeword.", "A slip is a suggestion, not an order. You can stop any time: 🔴 or your safeword.") else if (play) tr("Ihr spielt beide eine Rolle. Aussteigen geht jederzeit: 🔴 oder dein Safeword.", "You both play a part. You can stop any time: 🔴 or your safeword.") else tr("${shortName(c)} darf auch Nein sagen. Unterwegs passiert etwas, das keiner geplant hat.", "${shortName(c)} may also say no. On the way something happens that nobody planned."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Text(if (plan.id == app.velthar.game.Dares.ID) tr("Reihum, im Chat. Passen darf jeder. Es fängt harmlos an und wird wärmer.", "By turns, in the chat. Everybody may pass. It starts harmless and gets warmer.") else if (plan.id == app.velthar.game.Dice.ID) tr("Wer würfelt, bekommt es vom anderen. Passen geht immer, 🔴 oder dein Safeword beendet es.", "Whoever rolls gets it from the other. You can always pass; 🔴 or your safeword ends it.") else if (plan.id == app.velthar.game.Menu.ID) tr("Tipp einen Gang an, um ihn zu tauschen, oder schreib deinen eigenen in die Einladung. Aufhören geht jederzeit: 🔴 oder dein Safeword.", "Tap a course to swap it, or write your own into the invitation. You can stop any time: 🔴 or your safeword.") else if (plan.id == app.velthar.game.Jar.ID) tr("Ein Zettel ist ein Vorschlag, kein Befehl. Aufhören geht jederzeit: 🔴 oder dein Safeword.", "A slip is a suggestion, not an order. You can stop any time: 🔴 or your safeword.") else if (play) tr("Ihr spielt beide eine Rolle. Aussteigen geht jederzeit: 🔴 oder dein Safeword.", "You both play a part. You can stop any time: 🔴 or your safeword.") else tr("${shortName(c)} darf auch Nein sagen. Unterwegs passiert etwas, das keiner geplant hat.", "${shortName(c)} may also say no. On the way something happens that nobody planned."), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         // Only what both said yes to is ever told; a no stays between the scene and the one who said it.
         if (play && both.isNotEmpty()) Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainer) { Column(Modifier.padding(Gap.m)) {
             Text(tr("♥ Das mögt ihr beide", "♥ You both like this"), style = MaterialTheme.typography.titleSmall, color = cs.primary); Text(both.joinToString(" · "), style = MaterialTheme.typography.bodyMedium) } }
@@ -58,6 +60,16 @@ internal fun DateCard(c: Character, me: Character?, myName: String, plans: List<
             if (plan.id.startsWith("own:")) TextButton({ onDrop(plan.id.removePrefix("own:")); at = 0 }) { Text(tr("Löschen", "Delete"), color = cs.error) } }
     }
 }
+
+/** The card with the three courses: a tap turns to the next dish. */
+@Composable
+private fun MenuCard(never: Collection<String>, written: (String) -> Unit) { val m = app.velthar.game.Menu; val cards = remember(never) { (0..2).map { m.card(it, never) } }; var on by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf(0, 0, 0)) }; val now = cards.mapIndexed { i, l -> l[on[i] % l.size] }
+    LaunchedEffect(on, never) { written(m.said(now)) }
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = Color(0xFFF8EED6), contentColor = Color(0xFF3A2A1C), border = BorderStroke(1.dp, Gilt), shadowElevation = 6.dp) { Column(Modifier.padding(vertical = Gap.s)) {
+        now.forEachIndexed { i, d -> if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 40.dp), color = Color(0x55A07A3C))
+            Column(Modifier.fillMaxWidth().clickable(onClickLabel = tr("Anderen Gang wählen", "Choose another course")) { on = on.mapIndexed { k, v -> if (k == i) (v + 1) % cards[i].size else v } }.heightIn(min = 64.dp).padding(horizontal = Gap.m, vertical = Gap.s), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(m.HEADS[i], style = MaterialTheme.typography.labelLarge, color = Color(0xFF6B4A2E)); androidx.compose.animation.Crossfade(d.name, label = "course") { Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) } } } } }
+    FilledTonalButton({ on = cards.map { kotlin.random.Random.nextInt(it.size) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes()) { FitText(tr("🍽️ Überrasch mich", "🍽️ Surprise me"), LocalTextStyle.current) } }
 
 /** Two dice on the table: what they show goes into the invitation. */
 @Composable

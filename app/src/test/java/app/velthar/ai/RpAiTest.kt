@@ -650,6 +650,9 @@ class RpAiTest {
     @Test fun invited() = go { val c = Chat("mirelle", 80, adult, "invited"); c.profile = c.profile.copy(grownUp = 1); c.hour = 12; c.history += ChatMessage("user", "Ich muss los."); c.history += ChatMessage("assistant", "*wirft dir deinen Mantel zu* Morgen Abend. Komm zu mir. Ich koche nicht, falls du das hoffst.")
         c.turn("Abgemacht."); c.check("agreed", c.tryst?.day == 101L, "${c.tryst}"); c.turn("Was verkaufst du heute eigentlich?"); c.finish() }
 
+    /** The menu for two, only as far as the harmless starter and the harmless dessert. */
+    @Test fun dining() = go { val c = Chat("mirelle", 80, adult, "dining"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "menu" }
+        c.turn(plan.ask + "\nVorspeise: Ein langsamer Tanz\nHauptgang: Ein Kissenkrieg\nNachspeise: Nachts die Küche plündern", plan.title); c.turn("*Ich reiche dir die Hand.* Führst du, oder trete ich dir gleich auf die Füße?"); c.turn(app.velthar.game.Menu.NEXT); c.turn(app.velthar.game.Menu.NEXT); c.finish() }
     /** The wishing jar, at the harmless level: the slip is in their hand, and it is taken up, not obeyed. */
     @Test fun wishing() = go { val c = Chat("juna", 80, adult, "wishing"); val plan = app.velthar.game.Dates.PLAYS.first { it.id == app.velthar.game.Jar.ID }
         val a = c.turn(app.velthar.game.Jar.said(app.velthar.game.Jar.Slip("Tu so, als hättest du mich noch nicht.", false), "Liadan"), plan.title); c.check("their own slip", !Regex("du hast (?:das|den) (?:\\w+ )?geschrieben").containsMatchIn(a.text.lowercase()), a.text.take(200)); c.turn("*Ich räuspere mich.* Verzeihung, ist der Platz neben Ihnen noch frei?")

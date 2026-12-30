@@ -2066,7 +2066,7 @@ ${Prompts.contentRules(profile.filters)}
                 history.filter { it.role == "assistant" }.map { it.text }.let { old -> val worn = app.velthar.game.Rhythm.copied(parsed.text, old)
                     if (worn >= app.velthar.game.Rhythm.TOO_MUCH) attempt { OutputParser.parse(pipeline().run(sys, "$dyn | NEUER VERSUCH: Das hast du fast wörtlich schon einmal geschrieben. Antworte neu, nur auf das, was der Spieler zuletzt schrieb.", window, maxTokens)) }?.takeIf { !outOfCharacter(it.text) && app.velthar.game.Rhythm.copied(it.text, old) < worn }?.let { parsed = it } }
                 if (parsed.text.isBlank()) throw LlmException(tr("Es kam nur eine leere Antwort zurück. Hol sie dir einfach noch einmal, das kostet nichts.", "Only an empty answer came back. Just fetch it again, that is free."))   // never an empty bubble
-                parsed = parsed.copy(text = said(app.velthar.ai.Unguessed.spoken(Grown.eyeLevel(profile, Grown.noChild(history, profile, parsed.text)), profile.prefs.gender, history.filter { it.role == "user" }.map { it.text })), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
+                parsed = parsed.copy(text = said(app.velthar.ai.Unguessed.spoken(Grown.eyeLevel(profile, Grown.noChild(history, profile, app.velthar.ai.OnePerson.told(parsed.text, Prompts.genderOf(c)))), profile.prefs.gender, history.filter { it.role == "user" }.map { it.text })), later = parsed.later?.let { Grown.eyeLevel(profile, it) })
                 noteProvider(); if (nudge == null) trystWas[charId] = character(charId)?.tryst; if (nudge == null || goesOn) unpinAfter(charId, history); if (nudge == null || goesOn) steering.remove(charId).let { k -> if (k == null) steered.remove(charId) else steered[charId] = k }
                 recordLived(c, pause, parsed.lived, pauseAt)
                 if (nudge == null) parsed = parsed.copy(text = app.velthar.game.Dates.rolled(history, parsed.text, profile.filters, c), affectionDelta = if (playing || taught != null || c.kindOf == Kind.PET) parsed.affectionDelta else app.velthar.game.Backbone.earned(parsed.affectionDelta, history))
@@ -2539,7 +2539,7 @@ ${Prompts.contentRules(profile.filters)}
                 if (parsed.text.isNotBlank()) {
                     recordLived(c, pause, parsed.lived, greetAt)
                     val cur = chatFor(charId)
-                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(cur.messages, profile, parsed.text)), thinks(c, parsed.thoughts), c.name, paper = parsed.paper?.let { it.copy(text = Grown.noChild(cur.messages, profile, it.text)) }, quote = asked?.title), ideas = parsed.ideas))
+                    saveChat(cur.copy(messages = cur.messages + ChatMessage("assistant", Grown.eyeLevel(profile, Grown.noChild(cur.messages, profile, app.velthar.ai.OnePerson.told(parsed.text, Prompts.genderOf(c)))), thinks(c, parsed.thoughts), c.name, paper = parsed.paper?.let { it.copy(text = Grown.noChild(cur.messages, profile, it.text)) }, quote = asked?.title), ideas = parsed.ideas))
                     sfx(Sfx.RECEIVE)
                     updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(nextNudge = parsed.later ?: it.nextNudge, tryst = app.velthar.game.Tryst.after(it.tryst, today(), hourNow()), plans = app.velthar.game.Plans.told(it.plans, today(), parsed.text)) else it }) }
                 }

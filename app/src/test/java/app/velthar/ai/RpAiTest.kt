@@ -688,6 +688,13 @@ class RpAiTest {
                 out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n→ ${r.ideas.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whodoeswhat.md").writeText(out.toString()) }
 
+    /** An evening that stays with kisses, for three who are nothing alike: does the note leave room for them? */
+    @Test fun kissEvening() = go { val out = StringBuilder()
+        for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult.copy(romance = 3), "kissEvening-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## ${c.me.name}")
+            for (l in listOf("*Ich setze mich dicht neben dich.* Lang war der Tag.", "*Ich küsse dich.*", "*Ich küsse dich noch einmal, ganz langsam.* Was machst du morgen?", "*Ich lehne die Stirn an deine.* Bleib so.", "*Ich küsse dich.* Sag etwas, das nur du sagen würdest.")) { val r = c.turn(l); val n = app.velthar.game.Embers.note(c.history.dropLast(1), app.velthar.game.Grown.cast(c.profile, listOf(c.me)), c.me)
+                out.appendLine("🧑 $l [${n.length}]\n${r.text}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissevening.md").writeText(out.toString()) }
+
     /** One question at the fire, answered by everybody three times. */
     @Test fun anotherRound() = go { val out = StringBuilder(); val tk = app.velthar.game.Takes; val who = listOf("brann", "kaelen", "ysolde").map { Chat(it, 50, adult, "anotherRound").me }; val p = Chat("brann", 50, adult, "anotherRound").profile.copy(characters = who); val h = listOf(ChatMessage("user", "Weiterziehen oder hierbleiben? Ich kann mich nicht entscheiden.")); val old = mutableListOf<GroupRound>()
         for (i in 0..3) { val note = tk.roundNote(old, who); val r = GroupParser.parse(ask(Prompts.groupSystem(who, p, null), tk.staged(h, note), ContextWindow.dynamic("", note)), who.map { it.name }, who.first().name, "Aren"); old += GroupRound(r.lines.map { ChatMessage("assistant", it.text, speaker = it.speaker) }); out.appendLine("## ${i + 1} $note\n" + r.lines.joinToString("\n") { "${it.speaker}: ${it.text.replace("\n", " ")}" } + "\n") }

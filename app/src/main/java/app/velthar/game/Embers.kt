@@ -544,12 +544,17 @@ object Embers {
     private const val WHILE = "(?:(?:nur |für )?(?:kurz|einen (?:Atemzug|Herzschlag|Augenblick|Moment)(?: lang)?|eine Sekunde(?: lang)?) )?"
     private const val STILLS = "(?:hält ${WHILE}still|hält ${WHILE}inne|rührt sich ${WHILE}nicht(?: gleich)?|bleibt ${WHILE}(?:reglos|still))"
     private val FREEZE = Regex("^(\\s*\\*\\s*)$STILLS(?:, dann (\\p{Ll}+t) (?:er|sie|ich)(?!\\p{L})( sich)?|(?:,| und) (?!nicht |fast |erst |jetzt |leicht |sonst |dicht |fest |selbst |sanft |zuerst )(\\p{Ll}+t)) ", RegexOption.IGNORE_CASE)
+    /** "goes still for a heartbeat, then leans in": in English, too, the leaning in is the beginning. */
+    private val STILL_EN = Regex("^(\\s*\\*\\s*)((?:I|[Ss]he|[Hh]e|\\p{Lu}\\p{Ll}+) )?(?:(?:goes|go|stays?|holds?|falls?|stands?|sits?) (?:(?:very|quite|completely|perfectly|utterly) )?still|freezes?|stills)(?: (?:for|under|at|against|beneath)[^,.;*!?]{0,40})?,? (?:and )?then (?=\\p{L})", RegexOption.IGNORE_CASE)
+    private val OWN_START = Regex("^(?:I|she|he|my|his|her|the|an?|one|your|slowly|both) ", RegexOption.IGNORE_CASE)
     private val AND_THEN = Regex("^(\\s*\\*\\s*)$STILLS,? und ((?:ihre?|seine?|die|der|das|eine?) )", RegexOption.IGNORE_CASE)
     private val NAMED = Regex("^(\\s*\\*\\s*(?:Er|Sie|\\p{Lu}\\p{Ll}+) )$STILLS, dann (\\p{Ll}+t) (?:er|sie)(?!\\p{L})( sich)? ")
     private val ASKED_STILL = Regex("bleib|halt(?:e)? still|nicht beweg|rühr dich nicht|stay|hold still|don['’]?t move", RegexOption.IGNORE_CASE)
     /** Up close three answers in four opened with somebody freezing (measured 2026-12-30), whatever they were told. What they do next is the better beginning. */
     fun thawed(turns: List<ChatMessage>, p: Profile, t: String): String { if (!Grown.sensual(p) || at(turns, p.filters.safeword) == At.NONE || turns.lastOrNull { it.role == "user" }?.text?.let(ASKED_STILL::containsMatchIn) == true) return t
         NAMED.find(t)?.let { m -> return m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + " " + t.substring(m.range.last + 1) }
+        STILL_EN.find(t)?.let { m -> val rest = t.substring(m.range.last + 1); val who = m.groupValues[2].takeIf { it.isNotEmpty() && !OWN_START.containsMatchIn(rest) }.orEmpty()
+            return m.groupValues[1] + (who + rest).let { s -> if (t.trimStart(' ', '*').first().isUpperCase()) s.replaceFirstChar { it.uppercase() } else s } }
         // "Hält still, und ihre Finger finden …": the fingers are the beginning.
         AND_THEN.find(t)?.let { m -> return m.groupValues[1] + m.groupValues[2].replaceFirstChar { if (t.trimStart(' ', '*').first().isUpperCase()) it.uppercase() else it.toString() } + t.substring(m.range.last + 1) }
         val m = FREEZE.find(t) ?: return t; val verb = m.groupValues[2].ifEmpty { m.groupValues[4] }

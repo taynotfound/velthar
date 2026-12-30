@@ -711,6 +711,12 @@ class RpAiTest {
                 out.appendLine("🧑 $l [${n.length}]\n${r.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissevening.md").writeText(out.toString()) }
 
+    /** A whole evening for somebody who plays in English: hint, surprise, "I" and not "I", put off, remembered. */
+    @Test fun eveningInEnglish() = go { val out = StringBuilder()
+        try { app.velthar.data.Lang.en = true; for ((id, h, v) in listOf(Triple("dagny", "list", 2), Triple("brann", "food", 1))) { val c = Chat(id, 85, adult.copy(romance = 3, voice = v), "evening-en-$id", lang = true); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.hour = 12; c.tryst = app.velthar.data.Plan(100, "Tonight at your place?", hers = h); out.appendLine("## $id ($h, $v)")
+            for ((hour, l) in listOf<Pair<Int, () -> String>>(12 to { app.velthar.game.Tryst.secret(c.tryst, id, 100, 12)!!.third }, 20 to { "*I knock on your door.* Here I am." }, 20 to { app.velthar.game.Tryst.secret(c.tryst, id, 100, 20)?.third ?: "What are you hiding?" }, 20 to { "*I kiss you.*" }, 20 to { app.velthar.game.Sofar.notYet() }, 20 to { "*I kiss your hand.*" })) { c.hour = hour; val s = l(); val r = c.turn(s); out.appendLine("${if (Tongue.slipped(r.text)) "❌ German" else "✅"} 🧑 $s\n${r.text}\n[${c.tryst?.hers} ${c.tryst?.out}]\n") } }
+        } finally { app.velthar.data.Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-eveningen.md").writeText(out.toString()) } }
+
     /** Reminded of an evening: do they know what was there, and who had brought it? */
     @Test fun remembersThings() = go { val out = StringBuilder()
         try { for ((id, th) in listOf("dagny" to listOf("me:Kerzen", "them:song"), "ysolde" to listOf("me:Guter Wein", "them:list"))) { val c = Chat(id, 85, adult.copy(romance = 3), "things-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3

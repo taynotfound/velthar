@@ -35,5 +35,8 @@ object OnePerson {
         return if (!sure || ME.containsMatchIn(t)) g else t }
 
     /** [gender] of the one who speaks, as [Prompts.genderOf] says it; null changes nothing. */
-    fun told(text: String, gender: String?): String { if (gender == null) return text; val her = gender.startsWith("w"); return text.replace(GESTURE) { "*" + gesture(it.groupValues[1], her) + "*" } }
+    fun told(text: String, gender: String?): String { if (gender == null) return text; val her = gender.startsWith("w"); return text.replace(GESTURE) { "*" + english(gesture(it.groupValues[1], her), her) + "*" } }
+    private val DOES_EN = Regex("^\\s*(?!(?:this|his|its|hers|yours|as|is|was|perhaps|always|sometimes|less)(?!\\p{L}))\\p{L}+s (?!of )", RegexOption.IGNORE_CASE); private val MY = Regex("(?<!\\p{L})my(?!\\p{L})")
+    /** "tightens my grip on your wrist": the grip is theirs. With an "I" or a "me" in it, it isn't certain any more. */
+    private fun english(g: String, her: Boolean) = if (!DOES_EN.containsMatchIn(g) || !MY.containsMatchIn(g) || Regex("(?<!\\p{L})(?:I|me|myself|mine)(?!\\p{L})").containsMatchIn(g) || g.any { it in "„“”»«\"" }) g else g.replace(MY, if (her) "her" else "his")
 }

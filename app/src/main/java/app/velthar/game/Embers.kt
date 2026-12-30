@@ -576,7 +576,7 @@ object Embers {
         val m = FREEZE.find(t) ?: return t; val verb = m.groupValues[2].ifEmpty { m.groupValues[4] }
         return m.groupValues[1] + (if (t.trimStart(' ', '*').first().isUpperCase()) verb.replaceFirstChar { it.uppercase() } else verb) + m.groupValues[3] + " " + t.substring(m.range.last + 1) }
     private val NOT_A_VERB = "(?!nicht |fast |erst |jetzt |leicht |sonst |dicht |fest |selbst |sanft |zuerst |mit |seit |dort |zuletzt )"
-    private val IN_A_TALE = Regex("(^|\\n|[.!?…»«“\"]\\s+)((?:Er|Sie|\\p{Lu}\\p{Ll}+) )$STILLS(?:, dann (\\p{Ll}+t) (?:er|sie)(?!\\p{L})( sich)?|(?:,| und) $NOT_A_VERB(\\p{Ll}+t)) ")
+    private val IN_A_TALE = Regex("(^|\\n|[.!?…»«“\"]\\s+)((?:Er|Sie|\\p{Lu}\\p{Ll}+) )$STILLS(?:, (?:als|while|as) du [^,.!?…„“”»«\n]{2,70})?(?:, dann (\\p{Ll}+t) (?:er|sie)(?!\\p{L})( sich)?|(?:,? und|,) $NOT_A_VERB(\\p{Ll}+t)) ")
     /** The same on a page of an adventure, where a narrator tells it and it may stand in the middle. */
     fun thawedTale(turns: List<ChatMessage>, p: Profile, t: String): String { if (!Grown.sensual(p) || at(turns, p.filters.safeword) == At.NONE || turns.lastOrNull { it.role == "user" }?.text?.let(ASKED_STILL::containsMatchIn) == true) return t
         return IN_A_TALE.replace(t) { m -> val g = m.groupValues; g[1] + g[2] + g[3].ifEmpty { g[5] } + g[4] + " " } }

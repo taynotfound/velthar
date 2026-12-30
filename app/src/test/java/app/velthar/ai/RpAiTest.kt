@@ -959,6 +959,13 @@ class RpAiTest {
             for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", h.start())) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rematch.md").writeText(out.toString()) } }
 
+    /** "Do you remember?" about an evening on which something was played: who kissed first, and what the player confessed. */
+    @Test fun eveningPlayed() = go { val out = StringBuilder()
+        try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true, "dagny" to false, "brann" to false)) { Lang.en = en; val at = System.currentTimeMillis() - 3 * 86_400_000L; val c = Chat(id, 85, adult.copy(romance = 3), "played-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; val n = app.velthar.data.Night(at, if (en) "on the lookout" else "auf dem Aussichtsturm")
+            c.me = c.me.copy(nights = listOf(n), holds = listOf("$at/" + if (id == "dagny") "-" else "+w"), candid = listOf("$at\t<1\t" + if (en) "That you never look away." else "Dass du nie wegsiehst.")); out.appendLine("## ${c.me.name}\n")
+            for (l in listOf(app.velthar.game.Nights.ask(n), if (en) "And who lost that game?" else "Und wer hat bei dem Spiel verloren?")) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") } } }
+        finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-played.md").writeText(out.toString()) } }
+
     /** First kisses: nobody undresses unasked; and what was once written on a back is remembered. */
     @Test fun firstKiss() = go { val out = StringBuilder()
         try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true, "dagny" to false)) { for (round in 0..1) { Lang.en = en; val c = Chat(id, 85, adult.copy(romance = 3), "first-$id-$round", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.me = c.me.copy(traced = if (en) listOf(">Stay", "<More") else listOf(">Bleib", "<Mehr")); out.appendLine("## ${c.me.name} $round\n")

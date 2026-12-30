@@ -138,17 +138,18 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
                         }
                         Surface(Modifier.weight(1f).padding(start = 6.dp, bottom = 8.dp), shape = MaterialTheme.shapes.medium,
                             color = cs.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, if (e.accent) Heart.color.copy(alpha = 0.5f) else cs.outlineVariant)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                Text(e.title, style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontWeight = if (e.accent) FontWeight.SemiBold else FontWeight.Normal)
+                            // An evening uses the whole width: the star beside the title, "Forget" down with the other buttons.
+                            val wide = e.star != null
+                            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(start = 14.dp, end = if (wide) 6.dp else 14.dp, top = if (wide) 4.dp else 10.dp, bottom = if (wide) 4.dp else 10.dp)) {
+                                Row(verticalAlignment = Alignment.Top) { Text(e.title, Modifier.weight(1f).padding(top = if (wide) 10.dp else 0.dp), style = StoryText.copy(fontSize = 15.sp, lineHeight = 22.sp), fontWeight = if (e.accent) FontWeight.SemiBold else FontWeight.Normal)
+                                    e.star?.let { tap -> IconToggleButton(e.dear, { tap() }) { Text(if (e.dear) "★" else "☆", Modifier.semantics { contentDescription = tr("Lieblingsabend", "Favourite evening") }, fontSize = 22.sp, color = if (e.dear) cs.primary else cs.onSurfaceVariant) } } }
                                 e.detail?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
-                                if (e.talk != null || e.again != null || e.read != null) Column { fun say(t: String) { vm.draft(c.id, t); go(Screen.Chat(c.id)) }
-                                    e.read?.let { n -> TextButton({ reading = n }, contentPadding = PaddingValues(0.dp)) { Text(tr("Nachlesen", "Read it again")) } }
-                                    e.talk?.let { t -> TextButton({ say(t) }, contentPadding = PaddingValues(0.dp)) { Text(tr("Weißt du noch?", "Do you remember?")) } }
-                                    e.again?.let { t -> TextButton({ say(t()) }, contentPadding = PaddingValues(0.dp)) { Text(tr("Nochmal so ein Abend", "Another evening like that")) } } }
+                                if (e.talk != null || e.again != null || e.read != null || wide) Column { fun say(t: String) { vm.draft(c.id, t); go(Screen.Chat(c.id)) }
+                                    // Two by two, not in a FlowRow: the row is as high as its smallest guess, and whatever wrapped was cut off.
+                                    val acts = listOfNotNull(e.read?.let { n -> tr("Nachlesen", "Read it again") to { reading = n } }, e.talk?.let { x -> tr("Weißt du noch?", "Do you remember?") to { say(x) } }, e.again?.let { x -> tr("Nochmal so ein Abend", "Another evening like that") to { say(x()) } }, e.forget?.takeIf { wide }?.let { tr("Vergessen", "Forget") to it })
+                                    acts.chunked(2).forEach { two -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { two.forEach { (label, tap) -> TextButton(tap, contentPadding = PaddingValues(0.dp)) { Text(label, color = if (tap === e.forget) cs.onSurfaceVariant else cs.primary) } } } } }
                             }
-                                if (e.star != null || e.forget != null) Column(horizontalAlignment = Alignment.End) {
-                                    e.star?.let { tap -> IconToggleButton(e.dear, { tap() }) { Text(if (e.dear) "★" else "☆", Modifier.semantics { contentDescription = tr("Lieblingsabend", "Favourite evening") }, fontSize = 22.sp, color = if (e.dear) cs.primary else cs.onSurfaceVariant) } }
-                                    e.forget?.let { gone -> TextButton(gone) { Text(tr("Vergessen", "Forget")) } } } }
+                                if (!wide) e.forget?.let { gone -> TextButton(gone) { Text(tr("Vergessen", "Forget")) } } }
                         }
                     }
                 }

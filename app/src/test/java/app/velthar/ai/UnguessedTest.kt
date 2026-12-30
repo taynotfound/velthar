@@ -24,6 +24,11 @@ class UnguessedTest {
         assertEquals("Tay fährt zu seiner Schwester.", f("Tay fährt zu seiner Schwester.", "m")) }
 
     /** Lines models really wrote: a gesture that begins as "lässt" doesn't end as "ich". */
+    @Test fun inEnglishToo() { val had = listOf("*Nods slowly and long, as if she had known.* *A dry huff, almost a laugh.*"); fun c(s: String) = AsIf.spared("*$s*", had).trim('*')
+        assertEquals("He kisses you back slowly.", c("He kisses you back slowly, like a man testing ice that's already cracked a little.")); assertEquals("He holds you there.", c("He holds you there like he's deciding something.")); assertEquals("He kisses you again, slower, deliberate.", c("He kisses you again, slower, deliberate, like he's been counting the seconds since the last one."))
+        assertEquals("A short exhale, warm against your mouth.", c("A short exhale, half a laugh, warm against your mouth.")); assertEquals("He lets out a breath.", c("He lets out a breath that is almost a laugh.")); assertEquals("Atmet aus.", c("Atmet aus, fast ein Lachen."))
+        for (s in listOf("He looks at you like he's lost.", "She would like it.", "He carves something small, like a fox.", "He holds you like this.", "Almost a laugh.")) assertEquals(s, c(s))
+        assertEquals("the first one stays", "*A huff, almost a laugh.* Fine. *A breath.*", AsIf.spared("*A huff, almost a laugh.* Fine. *A breath that is almost a laugh.*", listOf("Yes."))) }
     @Test fun notEveryGestureIsAsIf() { fun c(s: String) = AsIf.spared("*$s*", listOf("*Nickt langsam und lange, als hätte sie es gewusst.*")).trim('*')
         for ((a, b) in listOf("Dann zieht er die Hand zurück, als hätte er sich verbrannt." to "Dann zieht er die Hand zurück.", "lehnt sich in deine Armbeuge, als hätte sie dort schon immer gelegen" to "lehnt sich in deine Armbeuge",
             "rückt den Brief ein Stück von mir weg, als wäre er plötzlich unbequem, und zieht die Handschuhe enger" to "rückt den Brief ein Stück von mir weg und zieht die Handschuhe enger", "Für einen Herzschlag schließe ich die Augen, als wäre das hier kein Spiel, sondern ein Ort, den ich gemieden habe. Die Kerze ist aus." to "Für einen Herzschlag schließe ich die Augen. Die Kerze ist aus.",

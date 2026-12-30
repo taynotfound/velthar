@@ -708,6 +708,12 @@ class RpAiTest {
                 out.appendLine("🧑 $l [${n.length}]\n${r.text}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissevening.md").writeText(out.toString()) }
 
+    /** The evening of [kissEvening] for somebody who plays in English. */
+    @Test fun kissEveningEnglish() = go { val out = StringBuilder(); try { Lang.en = true
+        for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult.copy(romance = 3), "kissEveningEnglish-$id", lang = true); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## ${c.me.name}")
+            for (l in listOf("*I sit down close beside you.* It was a long day.", "*I kiss you.*", "*I kiss you again, very slowly.* What are you doing tomorrow?", "*I lean my forehead against yours.* I like this.", "*I kiss you.* Say something only you would say.")) out.appendLine("🧑 $l\n${c.turn(l).text}\n") }
+        } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissenglish.md").writeText(out.toString()) } }
+
     /** One question at the fire, answered by everybody three times. */
     @Test fun anotherRound() = go { val out = StringBuilder(); val tk = app.velthar.game.Takes; val who = listOf("brann", "kaelen", "ysolde").map { Chat(it, 50, adult, "anotherRound").me }; val p = Chat("brann", 50, adult, "anotherRound").profile.copy(characters = who); val h = listOf(ChatMessage("user", "Weiterziehen oder hierbleiben? Ich kann mich nicht entscheiden.")); val old = mutableListOf<GroupRound>()
         for (i in 0..3) { val note = tk.roundNote(old, who); val r = GroupParser.parse(ask(Prompts.groupSystem(who, p, null), tk.staged(h, note), ContextWindow.dynamic("", note)), who.map { it.name }, who.first().name, "Aren"); old += GroupRound(r.lines.map { ChatMessage("assistant", it.text, speaker = it.speaker) }); out.appendLine("## ${i + 1} $note\n" + r.lines.joinToString("\n") { "${it.speaker}: ${it.text.replace("\n", " ")}" } + "\n") }

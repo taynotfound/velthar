@@ -730,7 +730,7 @@ class RpAiTest {
     /** Reminded of an evening: do they know what was there, and who had brought it? */
     @Test fun remembersThings() = go { val out = StringBuilder()
         try { for ((id, th) in listOf("dagny" to listOf("me:Kerzen", "them:song"), "ysolde" to listOf("me:Guter Wein", "them:list"))) { val c = Chat(id, 85, adult.copy(romance = 3), "things-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3
-            val n = app.velthar.data.Night(System.currentTimeMillis() - 5 * 86_400_000L, "im alten Turm", why = "Verabredet", things = th); c.me = c.me.copy(nights = listOf(n)); out.appendLine("## $id $th")
+            val n = app.velthar.data.Night(System.currentTimeMillis() - 5 * 86_400_000L, "im alten Turm", why = "Verabredet", things = th, title = "Die Regennacht"); c.me = c.me.copy(nights = listOf(n)); out.appendLine("## $id $th")
             for (l in listOf(app.velthar.game.Nights.ask(n), "Und was habe ich damals mitgebracht?")) { val r = c.turn(l); out.appendLine("🧑 $l [${app.velthar.game.Nights.recall(c.me, l, c.profile).length}]\n${r.text}\n") } }
         } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-things.md").writeText(out.toString()) } }
 

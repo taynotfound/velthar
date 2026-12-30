@@ -28,9 +28,10 @@ object Spot {
     fun again(c: Character) = of(c).let { tr("*Ich küsse dich ${it.where}. Ich weiß ja jetzt, was das mit dir macht.*", "*I kiss you ${it.where}. I know by now what that does to you.*") }
     private val LOOKING = listOf("Ich suche weiter und küsse ", "I go on looking and kiss ")
     private fun ours(t: String) = ASK_DE in t || ASK_EN in t || LOOKING.any { t.trimStart('*').startsWith(it) }
-    private val YOU = Regex("(?<!\\p{L})(?:dich|dir|you)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    internal val ITS = Regex("(?<!\\p{L})(?:dein(?:e[mnrs]?)?|your)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    internal val YOU = Regex("(?<!\\p{L})(?:dich|dir|you)(?!\\p{L})", RegexOption.IGNORE_CASE)
     /** The same line for the page of an adventure: gestures told plainly, with [n]'s name instead of "you", and what is said in quotes. */
-    fun tale(line: String, n: String): String = Regex("\\*([^*]+)\\*|([^*]+)").findAll(line).map { m -> m.groupValues[1].let { g -> if (g.isNotEmpty()) g.replace(YOU, n) else m.value.trim().let { if (it.isEmpty()) "" else tr("„$it“", "“$it”") } } }.filter { it.isNotBlank() }.joinToString(" ")
+    fun tale(line: String, n: String): String = Regex("\\*([^*]+)\\*|([^*]+)").findAll(line).map { m -> m.groupValues[1].let { g -> if (g.isNotEmpty()) g.replace(ITS) { m2 -> n + if (m2.value.startsWith("y", true)) "’s" else if (n.last() in "sxzß") "’" else "s" }.replace(YOU, n) else m.value.trim().let { if (it.isEmpty()) "" else tr("„$it“", "“$it”") } } }.filter { it.isNotBlank() }.joinToString(" ")
     /** The place a line of the player goes to: a tap names it exactly; in their own words it has to be the other's skin. */
     private val YOURS = Regex("(?<!\\p{L})(?:dir|dich|dein(?:e[mnrs]?)?|you|your)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val TOUCH = Regex("küss|kuss|streich|berühr|\\bkiss|\\btouch|\\bstroke", RegexOption.IGNORE_CASE)
@@ -103,6 +104,7 @@ object Spot {
         return if (text.isBlank() || h.at.words.containsMatchIn(text) && KISS.containsMatchIn(text)) text else tr("*Ein Kuss, ${h.at.where}.*", "*A kiss, ${h.at.where}.*") + "\n\n" + text }
 
     /** Everything that counts in this one moment of an adventure, for the narrator; [turns] end with the player's line, [p] already through [Grown.cast]. */
-    fun page(turns: List<ChatMessage>, p: Profile, c: Character): String = note(turns, p, c, true).ifEmpty { huntNote(turns, p, c) }.ifEmpty { Knows.note(turns, p, c.copy(tryst = null)) }.let { if (it.isEmpty()) "" else "$it Erzählt wird das wie jede andere Seite des Abenteuers, mit dem Ort und dem Wetter; was ${c.name.callName()} sagt, steht in Anführungszeichen. Niemand platzt herein. " }
+    fun page(turns: List<ChatMessage>, p: Profile, c: Character): String = Hold.note(turns, p, c, true).ifEmpty { pageOf(turns, p, c) }
+    private fun pageOf(turns: List<ChatMessage>, p: Profile, c: Character): String = note(turns, p, c, true).ifEmpty { huntNote(turns, p, c) }.ifEmpty { Knows.note(turns, p, c.copy(tryst = null)) }.let { if (it.isEmpty()) "" else "$it Erzählt wird das wie jede andere Seite des Abenteuers, mit dem Ort und dem Wetter; was ${c.name.callName()} sagt, steht in Anführungszeichen. Niemand platzt herein. " }
     fun says(c: Character, turns: List<ChatMessage>, n: String = ""): String = tried(turns, n).takeLast(4).joinToString(" · ") { p -> heat(c, p).let { "${it.emoji} ${p.name}: ${it.word}" } }
 }

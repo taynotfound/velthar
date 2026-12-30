@@ -167,10 +167,18 @@ internal fun SpotBar(c: Character, turns: List<ChatMessage>, hunt: app.velthar.g
     if (hunt != null) Ways(tr("🔎 $n sucht deine Stelle: ${hunt.at.name}. Und?", "🔎 $n is looking for your spot: ${hunt.at.name}. Well?"), app.velthar.game.Spot.Heat.entries.map { h -> "${h.emoji} " + h.word.replaceFirstChar { it.uppercase() } to s.answer(h) }, write)
     else Ways(if (tried.isEmpty()) tr("🔎 Wo ist $n am empfindlichsten? Fang irgendwo an.", "🔎 Where is $n most sensitive? Begin anywhere.") else s.says(c, turns, who), s.left(turns, who).map { it.name to s.line(it, tried.isEmpty()) }, write) }
 
+/** Whoever kisses first loses: what one could try next, and how much composure they have left; then what the winner asks for. */
+@Composable
+internal fun HoldBar(c: Character, s: app.velthar.game.Hold.State, book: Boolean = false, onWrite: (String) -> Unit) { val h = app.velthar.game.Hold; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
+    Column(Modifier.fillMaxWidth()) {
+        Ways(h.says(s, n), when (s.end) { app.velthar.game.Hold.End.THEY -> h.prizes(); app.velthar.game.Hold.End.PLAYER -> h.prizes().takeLast(1); else -> h.moves(s).map { it.title to it.line } + (tr("😘 Aufgeben und küssen", "😘 Give in and kiss") to h.give()) }, write)
+        if (s.end == app.velthar.game.Hold.End.OPEN) { val part = s.left / s.of.toFloat(); val told = tr("Fassung von $n: ${s.left} von ${s.of}", "$n's composure: ${s.left} of ${s.of}")
+            androidx.compose.material3.LinearProgressIndicator({ part }, Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs).semantics { contentDescription = told }, color = if (part <= 0.34f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) } } }
+
 /** The ways into it, as buttons between the stage directions: a row of their own would take the words their room. */
 internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit): List<Pair<String, () -> Unit>> { val s = app.velthar.game.Spot; val n = c.name.callName(); val e = app.velthar.game.Embers
     val more = if (c.nights.isEmpty() || (e.secrets(c) - e.found(c)).isEmpty()) emptyList() else listOf(tr("💬 Was magst du?", "💬 What do you like?") to { onWrite(app.velthar.game.Knows.ask()) })
-    return more + if (!c.spotKnown) listOf(tr("🔎 Empfindlichste Stelle", "🔎 Most sensitive spot") to open) else listOf(tr("✨ Genau da: ${s.of(c).name}", "✨ Right there: ${s.of(c).name}") to { onWrite(s.again(c)) }, (if (c.mineKnown.isEmpty()) tr("🔎 Jetzt sucht $n deine", "🔎 Now $n looks for yours") else tr("🔎 $n noch einmal suchen lassen", "🔎 Let $n look again")) to { onWrite(s.seek()) }) }
+    return more + (if (!c.spotKnown) listOf(tr("🔎 Empfindlichste Stelle", "🔎 Most sensitive spot") to open) else listOf(tr("✨ Genau da: ${s.of(c).name}", "✨ Right there: ${s.of(c).name}") to { onWrite(s.again(c)) }, (if (c.mineKnown.isEmpty()) tr("🔎 Jetzt sucht $n deine", "🔎 Now $n looks for yours") else tr("🔎 $n noch einmal suchen lassen", "🔎 Let $n look again")) to { onWrite(s.seek()) })) + (tr("😏 Wer zuerst küsst, verliert", "😏 Whoever kisses first loses") to { onWrite(app.velthar.game.Hold.start()) }) }
 
 /** What is going on in secret at this fire and could go on now. */
 @Composable

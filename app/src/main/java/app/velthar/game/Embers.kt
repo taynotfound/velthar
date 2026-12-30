@@ -563,7 +563,7 @@ object Embers {
     /** [turns]: the talk with the player's newest message last. */
     fun at(turns: List<ChatMessage>, safeword: String = ""): At { val t = Daydreams.awake(turns.filter { it.role != "image" }.takeLast(9)).takeLast(8)
         if (t.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, safeword) == 3 }) return At.NONE
-        val n = t.count { near(it.text) }; if (n == 0 || t.takeLast(3).none { near(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
+        val n = t.count { near(it.text) }; if (t.takeLast(3).any { it.role == "user" && Hold.part(it.text) }) return if (n >= 3) At.THERE else At.NEARING; if (n == 0 || t.takeLast(3).none { near(it.text) || AFTER.containsMatchIn(it.text) }) return At.NONE
         return if (n >= 2 && t.lastOrNull { it.role == "user" }?.let { over(it.text) } == true) At.AFTER else if (n >= 3) At.THERE else At.NEARING }
 
     /** Told not to freeze after a kiss, they all froze; told what the hands do, they do it (measured 2026-12-30). */

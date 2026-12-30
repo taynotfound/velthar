@@ -223,6 +223,7 @@ internal data class Land(
     val pave: Color = Color(0xFFCFC3A8), val glow: List<Color> = listOf(GLOW),   // what a walled city is paved with, and the colours its windows and lanterns burn in
     val blossom: Color? = null,                                                  // some trees are in bloom
     val airships: Boolean = false,
+    val aloft: Boolean = false,                                                  // ships sail through the air here
 )
 
 internal fun landOf(world: String) = when (world) {
@@ -233,6 +234,9 @@ internal fun landOf(world: String) = when (world) {
     "carmesin" -> Land(Color(0xFF87806A), Color(0xFF73665F), Color(0xFFD8B9A6), Color(0xFFA17F74), Color(0xFF6E3B45), Color(0xFF9A5058), Color(0xFF7C7462), true, false,
         Color(0xFFC4A69A), listOf(Color(0xFFFF8A5C), Color(0xFFFFC27A), Color(0xFFFF6B6B)), Color(0xFFD9738A))
     "liedmark" -> Land(Color(0xFF8FB07A), Color(0xFF7AA07E), Color(0xFFE9D9B8), Color(0xFFC0A57C), Color(0xFF4C8560), Color(0xFF74AE74), Color(0xFF7BA468), true, true, Color(0xFFDCCBAA), blossom = Color(0xFFB9A2E0))
+    "bruchkante" -> Land(Color(0xFF8FA88C), Color(0xFF7C9698), Color(0xFFD9D2C0), Color(0xFFA39C8E), Color(0xFF3F6F63), Color(0xFF63978A), Color(0xFF7B9A8E), true, true, Color(0xFFC9C3B4), blossom = Color(0xFFBFD9E8), airships = true, aloft = true)
+    "schlund" -> Land(Color(0xFF7FAE83), Color(0xFF5F9482), Color(0xFFDCCDA8), Color(0xFFA8926B), Color(0xFF2F6E5A), Color(0xFF58A07E), Color(0xFF66946F), true, true, Color(0xFFCBBB98), blossom = Color(0xFFF0C48A))
+    "himmelsgrund" -> Land(Color(0xFF7D97A8), Color(0xFF66829B), Color(0xFFD6CDBB), Color(0xFF9A9186), Color(0xFF35625F), Color(0xFF5B9592), Color(0xFF6E8E95), true, true, Color(0xFFC4BCAE), blossom = Color(0xFFE3C9F2), airships = true, aloft = true)
     "schleife" -> Land(Color(0xFF9DB56A), Color(0xFF8BA662), Color(0xFFF0DDAE), Color(0xFFC8AC76), Color(0xFF6B8A3E), Color(0xFF9CB653), Color(0xFF86A052), true, false, Color(0xFFE2D0A6), blossom = Color(0xFFF2B5C4))
     else -> Land(Color(0xFF8BB061), Color(0xFF719B5B), Color(0xFFE6D5AC), Color(0xFFB79C6C), Color(0xFF447A48), Color(0xFF6BA257), Color(0xFF6F9A50), true, true, blossom = Color(0xFFEFB6C6), airships = true)
 }

@@ -722,8 +722,8 @@ Antworte NUR mit JSON: {"topic":"3–6 Wörter, worum es ging","lines":[{"who":"
                     (t.pet?.let { "; " + petLine(it) } ?: "")
             }
 
-    fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate> = emptyList(), dice: Boolean = false): String = narratorSystemFor(story, world, app.velthar.game.Grown.cast(profile, companions + listOfNotNull(player)), companions, player, villageSummary, cameos, dice)
-    private fun narratorSystemFor(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate>, dice: Boolean): String = """
+    fun narratorSystem(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate> = emptyList(), dice: Boolean = false, rules: Boolean = false): String = narratorSystemFor(story, world, app.velthar.game.Grown.cast(profile, companions + listOfNotNull(player)), companions, player, villageSummary, cameos, dice, rules)
+    private fun narratorSystemFor(story: Story, world: World, profile: Profile, companions: List<Character>, player: Character?, villageSummary: String?, cameos: List<CompanionTemplate>, dice: Boolean, rules: Boolean): String = """
 Du bist Spielleiter, Erzähler und Stimme aller NPCs eines rundenbasierten Text-RPGs. Schreibe auf $LANG. Fasse dich kurz.
 $LANG_STYLE
 ERZÄHLSTIMME: direkt, zynisch, frech, schwarzhumorig, verspielt, bildhaft, gelegentlich latent erotisch (im Rahmen der Inhaltsregeln), fähig zu echter Zärtlichkeit und abruptem Horror. Humor aus Situation, nicht in jedem Satz.
@@ -777,7 +777,7 @@ ${if (profile.filters.romance > 0) "- Romantik in Szenen: Spannung vor Erfüllun
 - Man weiß nie sicher, ob eine Figur zufällig oder wichtig ist; Wesen können sich als Tiere oder Gegenstände tarnen.
 ${app.velthar.game.Settled.RULE}
 - Stirbt ein Begleiter, bleiben seine Erinnerungen, die Story geht weiter.
-${if (dice) app.velthar.game.Checks.rules(profile.skills) + "\n" else ""}${app.velthar.game.Finds.RULE}FORMAT JEDER ANTWORT:
+${if (dice) app.velthar.game.Checks.rules(profile.skills) + "\n" else ""}${if (rules) app.velthar.game.PenPaper.rules() else ""}${app.velthar.game.Finds.RULE}FORMAT JEDER ANTWORT:
 1) Erzähltext (80 bis 130 Wörter, lieber eine starke Szene als drei halbe; nie länger${if (profile.filters.freeText) "" else ", der Spieler wählt nur aus Optionen"}).
 2) Danach GENAU 3 Zeilen, jede beginnend mit "OPTION: " (Tag bleibt so, Text auf $LANG): drei klar verschiedene nächste Handlungen in Ich-Form, je max. 12 Wörter – z. B. eine mutige, eine vorsichtige/kluge und eine soziale oder überraschende (gern mit einem Begleiter oder einem offenen Faden). Jede Option hat einen erkennbaren Einsatz (was kann man gewinnen oder verlieren?). Keine Option wiederholt eine der letzten Runden. Die Spielerfigur steht fest: nie Optionen wie »Ich bin ein …«, immer Handlungen in der Szene.
 3) Danach genau ein Block <state>{JSON}</state> NUR mit den Feldern, die sich geändert haben (Rest bleibt erhalten). Mögliche Felder: rep, bond, milestones, conflict, threads (komplette Liste), act (1–3), beat, npcs (nur neue/geänderte), factions (nur neue/geänderte), location, time, weather, health, gold (neuer Gesamtstand als ganze Zahl; steht unter BÖRSE), inventory (komplette Liste), companions ({"Begleitername":[komplette neue Inventarliste]}, nur für Begleiter, deren Inventar sich geändert hat), relations, quests (komplette Liste: bestehende wortgleich übernehmen, nur Erledigtes streichen oder Neues anhängen – nie neu formulieren), knowledge, obligations, settled (nur neu Endgültiges), xp ({"Skillname":1}, nur für geübte Fähigkeiten, 0–2). Nichts geändert: <state>{}</state>.

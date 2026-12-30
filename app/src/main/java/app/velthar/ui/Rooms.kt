@@ -605,14 +605,25 @@ internal class Scene(val d: DrawScope, val t: Float, val clock: Float, val seed:
         for (i in 0..9) d.drawCircle(lerp(glow, Color.White, 0.5f).copy(alpha = 0.25f + 0.45f * abs(sin(clock * 0.9f + i * 1.7f))), u * 0.045f, Offset(w * ((i * 0.107f + clock * 0.004f) % 1f), fl - u * (0.2f + (i * 1.37f) % 3.6f) + sin(clock * 0.5f + i) * u * 0.2f))
     }
 
+    /** Beneath a sky ship: no sea, but islands that hang in the air and banks of cloud, the nearer the larger. */
+    private fun depths(deck: Float, sway: Float) {
+        d.drawRect(Brush.verticalGradient(listOf(lerp(sky, Color(0xFFFFE2B4), 0.35f * (1f - t)), c(Color(0xFF9FB6CF)), c(Color(0xFF6C86AE))), fl - u * 0.2f, deck), Offset(0f, fl - u * 0.2f), Size(w, deck - fl + u * 1.2f))
+        for ((k, spot) in listOf(Triple(0.13f, 0.05f, 1.5f), Triple(0.60f, -0.22f, 0.9f), Triple(0.93f, 0.30f, 1.2f)).withIndex()) { val r = u * spot.third; val x = w * spot.first; val y = fl + u * 1.2f * spot.second + sin(clock * 0.5f + k) * u * 0.08f
+            d.drawPath(Path().apply { moveTo(x - r, y); lineTo(x - r * 0.62f, y + r * 0.5f); lineTo(x - r * 0.3f, y + r * 0.62f); lineTo(x - r * 0.05f, y + r * 1.25f); lineTo(x + r * 0.28f, y + r * 0.6f); lineTo(x + r * 0.7f, y + r * 0.42f); lineTo(x + r, y); close() }, c(lerp(Color(0xFF8A7C70), sky, 0.28f)))
+            d.drawPath(Path().apply { moveTo(x - r * 1.04f, y + r * 0.06f); quadraticTo(x - r * 0.5f, y - r * 0.42f, x, y - r * 0.2f); quadraticTo(x + r * 0.55f, y - r * 0.5f, x + r * 1.04f, y + r * 0.06f); close() }, c(lerp(land.leaf, sky, 0.22f)))
+            if (k != 1) d.drawLine(Color.White.copy(alpha = 0.55f * (1f - t * 0.5f)), Offset(x + r * 0.45f, y + r * 0.1f), Offset(x + r * 0.45f, y + r * 1.9f), u * 0.07f, StrokeCap.Round) }
+        for (row in 0..3) { val y = fl + (deck - fl) * (0.34f + row * 0.24f) + sway * (0.3f + row * 0.3f); val r = u * (0.34f + row * 0.17f); val step = r * 1.5f; val shift = (clock * (0.05f + row * 0.04f) * u) % (step * 4)
+            val col = lerp(lerp(Color.White, Color(0xFFFFE3C8), 0.35f), Color(0xFF39456B), t * 0.85f).copy(alpha = 0.5f + row * 0.13f); var x = -step * 4 + shift; var n = 0
+            while (x < w + step * 2) { d.drawCircle(col, r * (0.8f + 0.45f * sin((n % 4) * 1.7f + row)), Offset(x, y)); x += step; n++ }; d.drawRect(col, Offset(0f, y), Size(w, r * 2.4f)) } }
     /** On deck, the sea all around, wind in the sail. */
     fun ship() {
         open(0.4f, hills = false); val sway = sin(clock * 0.7f) * u * 0.1f; val deck = h - u * 2.5f
+        if (land.aloft) depths(deck, sway) else {
         d.drawRect(Brush.verticalGradient(listOf(c(lerp(AQUA, sky, 0.55f)), c(lerp(AQUA, Color(0xFF1E5A86), 0.45f)), c(lerp(AQUA, Color(0xFF12395C), 0.75f))), fl, deck), Offset(0f, fl - u * 0.12f), Size(w, deck - fl + u))
         val isle = lerp(land.leaf, sky, 0.55f); d.drawPath(Path().apply { moveTo(w * 0.06f, fl); quadraticTo(w * 0.12f, fl - u * 1.0f, w * 0.17f, fl - u * 0.7f); quadraticTo(w * 0.2f, fl - u * 1.5f, w * 0.24f, fl - u * 0.6f); quadraticTo(w * 0.28f, fl - u * 0.4f, w * 0.31f, fl); close() }, c(isle, 0.6f))
         val sun = w * 0.84f; for (i in 0..9) { val q = i / 9f; val half = u * (0.3f + q * 0.9f) * (0.8f + 0.2f * sin(clock * 2f + i)); val y = fl + (deck - fl) * (0.06f + q * 0.8f); d.drawLine((if (t < 0.5f) Color(0xFFFFF3C4) else Color(0xFFD5DEFF)).copy(alpha = 0.55f - q * 0.3f), Offset(sun - half, y), Offset(sun + half, y), u * 0.05f, StrokeCap.Round) }
         for (row in 0..3) { val y = fl + (deck - fl) * (0.16f + row * 0.24f) + sway * 0.6f; val step = u * (0.9f + row * 0.5f); val shift = (clock * (0.12f + row * 0.05f) * u) % (step * 2)   // waves, larger the nearer
-            d.drawPath(Path().apply { moveTo(-step * 2 + shift, y); var x = -step * 2 + shift; while (x < w + step * 2) { quadraticTo(x + step * 0.5f, y - u * (0.1f + row * 0.07f), x + step, y); quadraticTo(x + step * 1.5f, y + u * (0.06f + row * 0.05f), x + step * 2, y); x += step * 2 } }, Color.White.copy(alpha = (0.2f + row * 0.07f) * (1f - t * 0.55f)), style = Stroke(u * 0.045f)) }
+            d.drawPath(Path().apply { moveTo(-step * 2 + shift, y); var x = -step * 2 + shift; while (x < w + step * 2) { quadraticTo(x + step * 0.5f, y - u * (0.1f + row * 0.07f), x + step, y); quadraticTo(x + step * 1.5f, y + u * (0.06f + row * 0.05f), x + step * 2, y); x += step * 2 } }, Color.White.copy(alpha = (0.2f + row * 0.07f) * (1f - t * 0.55f)), style = Stroke(u * 0.045f)) } }
         if (t < 0.7f) for (i in 0..3) { val x = w * ((0.12f + i * 0.17f + clock * 0.006f * (1 + i % 2)) % 1f); val y = u * (1.4f + (i * 0.8f) % 1.7f); val f = sin(clock * 5f + i) * u * 0.1f; d.drawPath(Path().apply { moveTo(x - u * 0.3f, y - f); quadraticTo(x - u * 0.12f, y - u * 0.16f, x, y); quadraticTo(x + u * 0.12f, y - u * 0.16f, x + u * 0.3f, y - f) }, c(LINEN), style = Stroke(u * 0.055f, cap = StrokeCap.Round)) }
         // The rail and the deck run towards you.
         rect(0f, deck - u * 0.95f, w, u * 0.2f, TIMBER); line(0f, deck - u * 0.95f, w, deck - u * 0.95f, u * 0.04f, li(TIMBER, 0.3f)); var x = u * 0.35f; while (x < w) { round(x, deck - u * 0.8f, u * 0.2f, u * 0.9f, u * 0.08f, OAK); x += u * 0.95f }

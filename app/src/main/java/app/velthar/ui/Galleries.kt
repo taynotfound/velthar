@@ -433,6 +433,7 @@ internal fun StoryTemplateSheet(vm: AppViewModel, t: StoryTemplate, onDismiss: (
                         modifier = Modifier.padding(top = 4.dp))
                 }
             }
+            PlayModeChoice(vm, Modifier.padding(top = 16.dp))
             if (t.village != null) SwitchRow(tr("Passendes Dorf erzeugen (feste Einwohner, Händler, Quests)", "Generate a matching village (fixed residents, merchants, quests)"), village) { village = it }
             if (!vm.anyProviderReady) Text(tr("Hinweis: Noch keine KI eingerichtet – die erste Szene startet, sobald eine KI verfügbar ist.", "Note: no AI set up yet – the first scene starts as soon as an AI is available."),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))

@@ -32,4 +32,28 @@ class ChecksTest {
         val ends = (1..20).map { Checks.end(Roll("Mut", it, 0, 12)) }; assertEquals(Checks.End.FUMBLE, ends.first()); assertEquals(Checks.End.TRIUMPH, ends.last()); assertEquals(3, ends.count { it == Checks.End.PRICE }); assertEquals(8, ends.count { it == Checks.End.SUCCESS })
         val r = kotlin.random.Random(1); val dice = List(4000) { Checks.roll(Checks.Check("Mut", Checks.Hard.EASY), good, r).die }; assertEquals((1..20).toSet(), dice.toSet()); assertEquals(10.5, dice.average(), 0.4)
     }
+    private fun die(n: Int, skill: String = "Kraft") = Roll(skill, n, 0, 12)
+    @Test fun threeWaysToPlay() { val old = AppSettings(); assertEquals("whoever played with dice still does", PlayMode.LITTLE, PlayMode.of(old)); assertEquals(PlayMode.NO, PlayMode.of(old.copy(dice = false)))
+        for (m in PlayMode.entries) assertEquals(m, PlayMode.of(m.set(old))); assertEquals("the old rules stay as they were", 60, Checks.chance(Checks.Check("Mut", Checks.Hard.MEDIUM), emptyList())) }
+    @Test fun theSheetChangesTheThrow() { val c = Checks.Check("Kraft", Checks.Hard.MEDIUM); fun p(s: Sheet?) = Checks.chance(PenPaper.on(c, s), emptyList())
+        assertEquals(p(null), p(Sheet()))
+        assertEquals("hurt makes it harder", p(null) - 10, p(Sheet(marks = listOf("HURT")))); assertEquals("but does not matter for talking", 60, Checks.chance(PenPaper.on(c.copy(skill = "Diplomatie"), Sheet(marks = listOf("HURT"))), emptyList()))
+        assertEquals(p(null) + 20, p(Sheet(push = true))); assertEquals(84, p(Sheet(spark = true))); assertEquals("no spark left", 60, p(Sheet(spark = true, sparks = 0))) }
+    @Test fun aPageMovesTheSheet() { fun play(s: Sheet, r: Roll?, a: String = "Ich stemme das Tor hoch.") = PenPaper.play(s, a, r, "s", 4)
+        val fail = play(Sheet(), die(3)); assertEquals(listOf("HURT"), fail.sheet.marks); assertEquals(1, fail.sheet.doom); assertTrue("REGELBOGEN" in fail.note); assertEquals("the same page plays the same", fail.sheet, play(Sheet(), die(3)).sheet)
+        val worse = play(fail.sheet, die(3)); assertEquals("the same wound is not there twice", listOf("HURT"), worse.sheet.marks); assertEquals(1, worse.sheet.strain)
+        assertEquals(4, play(Sheet(doom = 3), die(20)).sheet.sparks); assertEquals(2, play(Sheet(doom = 3), die(20)).sheet.doom); assertEquals("a fumble consoles", 4, play(Sheet(), die(1)).sheet.sparks)
+        val spent = play(Sheet(spark = true, push = true), die(15)).sheet; assertEquals(listOf(2, 1), listOf(spent.sparks, spent.strain)); assertTrue(!spent.spark && !spent.push)
+        assertEquals("nothing is spent without a throw", Sheet(), play(Sheet(spark = true, push = true), null).sheet); assertEquals("a quiet page says nothing", "", play(Sheet(), null).note)
+        val snap = play(Sheet(strain = 5, push = true), die(15)); assertEquals(2, snap.sheet.strain); assertTrue("NERVEN REISSEN" in snap.note && "AFRAID" in snap.sheet.marks)
+        val doom = play(Sheet(doom = 7), die(3)); assertEquals(listOf(0, 1), listOf(doom.sheet.doom, doom.sheet.struck)); assertTrue("UNHEIL SCHLÄGT ZU" in doom.note); assertTrue("VORZEICHEN" in play(Sheet(doom = 3), die(3)).note)
+        val rest = play(Sheet(marks = listOf("HURT", "SPENT"), strain = 3), null, "Ich raste am Feuer."); assertEquals(listOf("SPENT"), rest.sheet.marks); assertEquals(listOf(1, 1), listOf(rest.sheet.strain, rest.sheet.doom)); assertTrue("RAST" in rest.note)
+        assertTrue("UNTERWEGS" in play(Sheet(), null, "Ich breche nach Norden auf und wandere los.").note); assertTrue("collapse", play(Sheet(marks = PenPaper.Mark.entries.map { it.name } - "HURT"), die(3)).sheet.marks.size == 3) }
+    @Test fun vowsAndCards() { val s = PenPaper.vow(Sheet(sparks = 1, strain = 4), "Ich finde Hedda"); val on = PenPaper.play(s.copy(way = 8), "x", die(20), "s", 2); assertEquals(Sheet(sparks = 5, kept = 1), on.sheet.copy(news = emptyList())); assertTrue("DER SCHWUR »Ich finde Hedda«" in on.note)
+        assertTrue("SCHWUR der Spielerfigur" in PenPaper.play(s, "x", null, "s", 2).note); val d = PenPaper.draw(Sheet(), "s", 3); assertEquals(4, d.sparks); assertNotNull(PenPaper.card(d.card)); assertEquals("one at a time", d, PenPaper.draw(d, "s", 9))
+        val told = PenPaper.play(d, "x", null, "s", 3); assertTrue("SCHICKSALSKARTE" in told.note); assertEquals("", told.sheet.card); assertFalse(PenPaper.ready(told.sheet, 5)); assertTrue(PenPaper.ready(told.sheet, 9))
+        var all = Sheet(); val seen = (0 until PenPaper.CARDS.size).map { i -> all = PenPaper.draw(all.copy(card = ""), "s", i * 6); all.card }; assertEquals("no card twice before the deck is through", PenPaper.CARDS.size - 1, seen.dropLast(1).distinct().size) }
+    @Test fun everyoneMeetsTheWideWorld() { fun s(pages: Int, w: String = "velthar") = Story(id = "a", worldId = w, messages = List(pages) { ChatMessage("assistant", "x") })
+        assertEquals("", Wonders.note(s(1))); assertEquals("", Wonders.note(s(4))); assertEquals("", Wonders.note(s(3, "halvern")))
+        val met = (0 until 30).map { Wonders.note(s(3 + it * Wonders.EVERY)) }; assertTrue(met.all { "WELTFUND" in it }); assertEquals("nothing twice", 30, met.distinct().size) }
 }

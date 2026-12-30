@@ -9,7 +9,7 @@ import app.velthar.data.*
  */
 object Retell {
     /** What the turn that just ended did: [was] and [now] are the profile before and after it, [s] is the story before it. */
-    fun turn(was: Profile, now: Profile, s: Story, action: String, roll: Roll?) = Turn(at = s.messages.size, action = action, roll = roll, state = s.state, options = s.options, summary = s.summary, summarized = s.summarizedCount,
+    fun turn(was: Profile, now: Profile, s: Story, action: String, roll: Roll?) = Turn(at = s.messages.size, action = action, roll = roll, sheet = s.sheet, state = s.state, options = s.options, summary = s.summary, summarized = s.summarizedCount,
         bag = was.bag, bagNow = now.bag, skills = now.skills.mapNotNull { n -> val b = was.skills.firstOrNull { it.skill == n.skill && it.world == n.world }; if (b == n) null else SkillStep(b ?: n.copy(level = 0, xp = 0), n) },
         people = s.companionIds.mapNotNull { id -> val a = was.characters.firstOrNull { it.id == id }; val b = now.characters.firstOrNull { it.id == id }
             if (a == null || b == null || (a.affection == b.affection && a.inventory == b.inventory && a.milestones == b.milestones && a.dmLocked == b.dmLocked)) null
@@ -25,7 +25,7 @@ object Retell {
 
     fun undone(p: Profile, storyId: String): Profile? { val s = p.stories.firstOrNull { it.id == storyId } ?: return null; if (!mayRetell(s)) return null; val t = s.turn!!
         val bag = if (p.bag == t.bagNow) t.bag else { val got = Items.added(t.bag, t.bagNow); val gone = Items.removed(t.bag, t.bagNow); val left = p.bag.filterNot { b -> got.any { Items.same(it, b) } }; left + gone.filter { g -> left.none { Items.same(it, g) } } }
-        val back = s.copy(messages = s.messages.take(t.at), asides = s.asides.filter { it.at <= t.at }, marks = s.marks.filter { it.at < t.at }, state = t.state, options = t.options, summary = t.summary, summarizedCount = t.summarized, turn = null, laid = (s.laid + listOfNotNull(t.roll?.let { Laid(t.action, it) })).distinctBy { it.action }.takeLast(8))
+        val back = s.copy(messages = s.messages.take(t.at), asides = s.asides.filter { it.at <= t.at }, marks = s.marks.filter { it.at < t.at }, state = t.state, sheet = t.sheet, options = t.options, summary = t.summary, summarizedCount = t.summarized, turn = null, laid = (s.laid + listOfNotNull(t.roll?.let { Laid(t.action, it) })).distinctBy { it.action }.takeLast(8))
         return p.copy(inventory = bag, itemNotes = Items.carryNotes(p.itemNotes, bag), stories = p.stories.map { if (it.id == storyId) back else it },
             skills = p.skills.mapNotNull { k -> val st = t.skills.firstOrNull { it.now == k }; when { st == null -> k; st.was.level == 0 && st.was.xp == 0 -> null; else -> st.was } },
             characters = p.characters.map { ch -> val x = t.people.firstOrNull { it.id == ch.id } ?: return@map ch

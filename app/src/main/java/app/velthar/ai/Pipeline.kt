@@ -326,6 +326,9 @@ object OutputParser {
                 lines = tail.dropLast(block.size) + lines.drop(tail.size)
             }
         }
+        // The reply ran out of room in the middle of the last choice: the others end like sentences, this one just stops.
+        fun ends(o: String) = o.lastOrNull()?.let { it in ".!?…“”\"»«)*" } == true
+        if (options.size >= 2 && !ends(options.last()) && options.dropLast(1).all(::ends) && raw.trimEnd().trimEnd('*').endsWith(options.last())) options.removeAt(options.lastIndex)
         return Parsed(tidy(lines.joinToString("\n")), thoughts ?: openThoughts, options.distinct().take(4), aff.coerceIn(-5, 5), state, xp, inventory, companionItems, playerInventory, milestone, facts, bond, storyMilestones, later, sources, rep, ideas, lived, song, outfit, where, words, react, fix).copy(paper = paper, echo = echo)
     }
 }

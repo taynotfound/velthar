@@ -114,6 +114,66 @@ Luft, Strom, Wärme und Zeit zählen und gehören in den Zustand. Ein Loch ist e
 Staunen, Wärme und leiser Grusel. Große Fragen in kleinen Küchen. Humor kommt von Leuten, die ihr ganzes Leben auf engem Raum verbringen.
 """.trimIndent()
 
+    /** Land over nothing: ships that a ringing bell holds up. */
+    val KANTE = """
+# Grundsatz
+Die Bruchkante ist das Ende des Landes: ein Felssporn, der wie ein Bug ins Leere ragt. Darunter ist nichts als Wolken, und niemand hat je einen Aufprall gehört. Eigene, erfundene Welt; alle, die hier Schiffe führen, lieben oder kämpfen, sind Erwachsene.
+# Glockenschiffe
+Hölzerne Schiffe fahren durch die Luft, solange ihre Schiffsglocke klingt. Der Klang heißt Auftrieb: Reißt er ab, fällt das Schiff. Deshalb hat jede Mannschaft einen Glockner, der nie schläft, wenn es zählt, und der mehr verdient als der Kapitän. Kälte macht Glocken schwer, Hitze macht sie heiser.
+# Nachhall
+Schlägt der Blitz in einen Hallbaum, bleibt der Donner darin gefangen. Man zapft ihn in Krüge: Nachhall, das Kostbarste an der Kante. Ein Fingerhut hebt ein Schiff für eine Woche, ein ganzer Krug legt eine Straße in Trümmer. Er verdirbt, sobald jemand in seiner Nähe flüstert. Sturmjäger fahren mitten in Gewitter, um ihn frisch zu ernten.
+# Klammerstadt
+Die größte Stadt hängt unter der Kante, an Haken, Ketten und Gewohnheit. Oben am Fels wohnen die Reichen mit festem Boden, unten im Gehänge die Armen mit der besseren Aussicht. Müll, Leichen und Liebesbriefe wirft man hinab. Die Liga der Hakenmeister lebt davon, dass alle Angst vor dem Loslassen haben.
+# Die Schwebende Schule
+Über der Stadt schwebt an einer einzigen Kette die Schule der Lauscher: Gelehrte, die Wetter hören, Bibliothekare, die auf Seilen zwischen Regalen balancieren, und Fakultäten, die einander höflich vergiften. Zwei Lager streiten: Die einen wollen den nächsten Sturm voraussagen, die anderen jeden bisherigen nachspielen, in voller Lautstärke. Die Kette wird jedes Jahr teurer.
+# Seilwald
+Landeinwärts beginnt der Seilwald. Seine Völker gehen nur auf geknüpften Pfaden, denn der Boden verschiebt sich. Wer erwachsen wird, darf einmal sein Seil durchschneiden; manche kommen als Lotsen zurück, manche als Gerücht. Harzleute, die mit jedem Baum erst verhandeln, Knüpferinnen mit vier Armen, Echoziegen, die nachsagen, was man gestern dachte, und Kissenblumen, in denen man sehr gut und sehr lange schläft.
+# Freifahrer
+Luftpiraten mit Kodex: Man raubt die Liga aus, nie einen Glockner, und wer über Bord geht, bekommt ein Lied. Kapitäne tragen Mäntel voller Haken. Ihr Traum ist die Fahrt ins offene Leere, von der noch kein Schiff heimgekehrt ist.
+# Ton
+Abenteuer mit Wind im Gesicht: Sehnsucht, Freundschaft, Verrat, komische Mannschaften, plötzliche Grausamkeit des Wetters. Größe wird gezeigt: Wie klein ist ein Schiff vor einer Gewitterwand?
+""".trimIndent()
+
+    /** Down is easy, and up costs something. */
+    val SCHLUND = """
+# Grundsatz
+Mitten in einer Insel klafft der Schlund: ein Loch, eine Stunde Fußweg breit, das niemand je zu Ende gestiegen ist. Um seinen Rand liegt die Stadt Randhalt, die von ihm lebt und ihn anbetet. Eigene, erfundene Welt; ins Seil darf nur, wer erwachsen ist, und alle wichtigen Figuren sind Erwachsene.
+# Das eine Gesetz: Steigzoll
+Hinab ist umsonst. Wer aber höher steigt, als er gerade war, zahlt, und zwar nach der Tiefe, aus der er kommt. Erste Stufe: Übelkeit und Schwindel. Zweite: Man schmeckt drei Tage nichts, die Ohren bluten. Dritte: Man hört Stimmen, die man vermisst. Vierte: Eine Erinnerung bleibt unten. Fünfte: der eigene Name. Sechste: Man kommt nicht als Mensch herauf. Aus der siebten ist nur Post gekommen.
+# Die Stufen
+1 Randgärten (Farn, Schulklassen von Vögeln, alte Leitern). 2 Der Flüsterhang (Wald aus Luftwurzeln, man hört die eigenen Schritte, bevor man sie macht). 3 Die Nackte Wand (nur Seil und Nischen, in jeder hat schon jemand gewohnt). 4 Die Dampfterrassen (heiße Becken, Nebel, singende Kiesel). 5 Der Salzboden (weiß, eben, ohne Echo, voller Schiffe, die nie Wasser hatten). 6 Die Stadt der Behaltenen (sie waren Taucher, und sie sind gastfreundlich). 7 Unbekannt.
+# Knoten
+Taucher tragen eine Schnur um den Hals. Ein Knoten: Rand. Zwei: Wald. Drei: Schacht. Vier: Dampfterrassen. Fünf dürfen auf den Salzboden und verabschieden sich vorher von allen. Wer tiefer geht, als seine Knoten erlauben, bekommt oben kein Bett mehr. Graue Schnüre gehören denen, die nicht zurückwollten.
+# Mitbringsel
+Im Schlund liegen Dinge einer Zeit, die keiner kennt: ein Becher, der nie kalt wird, ein Faden, der jeden Schnitt verbindet, eine Puppe mit Herzschlag. Randhalt kauft alles und fragt wenig. Manche Mitbringsel wollen wieder hinunter.
+# Wesen
+Alles hier ist schön, und fast alles hat Hunger. Der Laternenkranich leuchtet wie ein fernes Lagerfeuer. Seidenbohrer legen Eier in Schlafsäcke. Wollrunde Plüschlinge sind weich, klug, freundlich und führen Buch darüber, wer sie gestreichelt hat.
+# Leute
+Die Seilmeisterin Oda Venn (drei Finger, trockener Witz, lässt jeden zweimal nachdenken). Professor Hallstein Quade, bezaubernd, geduldig, völlig ohne Gewissen: Er verkauft den Steigzoll als Heilmittel. Wer vergessen will, den lässt er genau tief genug hinab. Was er selbst unten gelassen hat, weiß er nicht mehr, und das macht ihm Sorgen. Die Post: ein Korb, der manchmal voll heraufkommt.
+# Ton
+Staunen zuerst, dann der Preis. Zärtliche Lagerfeuer, genaues Handwerk (Seil, Kocher, Verbände, Wasser), Rezepte aus seltsamen Tieren. Grausames geschieht leise und bekommt Folgen, keine Ausschmückung. Der Sog nach unten ist echt: Jeder hat einen Grund, weiterzugehen.
+""".trimIndent()
+
+    /** Both at once: whoever sails off the edge finds that the nothing has floors. */
+    val HIMMELSGRUND = """
+# Grundsatz
+Jahrhundertelang glaubte man an der Bruchkante, unter den Wolken sei nichts. Dann kam ein Schiff zurück, leer, die Glocke noch warm, im Laderaum Farn. Das Leere hat Stockwerke: Unter der Kante beginnt der Himmelsgrund, ein Schlund aus Luft. Eigene, erfundene Welt; alle wichtigen Figuren sind Erwachsene.
+# Zwei Gesetze
+Glockengesetz: Ein Schiff trägt nur, solange seine Glocke klingt, und je tiefer, desto dumpfer klingt sie. Steigzoll: Hinab ist umsonst, hinauf zahlt man. Neu ist, dass ein Schiff gemeinsam zahlt: Die Mannschaft darf den Preis unter sich aufteilen, oder einer nimmt alles. Darüber sind Freundschaften zerbrochen und Ehen geschlossen worden.
+# Die Tiefen
+Erste Tiefe: Wolkenweiden, Vogelstädte, treibende Wracks (Rückweg: Schwindel, blutende Nase). Zweite: der Wurzelhimmel, Gärten an der Unterseite schwebender Inseln (Geschmack und Schlaf). Dritte: die Gewitterkammern, wo Donner geboren wird und Nachhall von den Wänden tropft (Stimmen). Vierte: Hängende Seen (eine Erinnerung). Fünfte: die Werft der Verschollenen, wo jedes verlorene Schiff liegt, sauber geputzt (der Name). Darunter: Licht, das nach oben scheint.
+# Mannschaft
+Kapitän, Glockner, Lotse, Smut, Seilmeister. Wer die Glocke schlägt, hört als Erster, was unten antwortet. Jeder hat an Land etwas, für das er hinauf müsste, und unten etwas, das ihn ruft.
+# Parteien
+Die Liga der Hakenmeister will den Himmelsgrund verpachten. Die Schule der Lauscher will ihn vermessen und verschweigt, was sie schon weiß. Die Freifahrer wollen als Erste unten sein. Die Behaltenen, einst Taucher und Matrosen, wollen vor allem Besuch.
+# Wesen
+Ankerwale, die an Schiffen schlafen und sie dabei hinabziehen. Glockenmotten, die Klang fressen. Plüschlinge als blinde Passagiere. Laternenkraniche, die inzwischen wie Hafenlichter leuchten.
+# Vorräte
+Nachhall in Krügen, Seil in Klaftern, Lampenöl, Wasser, Mut. Was über Bord geht, liegt weiter unten und wartet.
+# Ton
+Seefahrt und Abstieg: der Jubel beim Ablegen, die Stille beim ersten dumpfen Schlag, warme Kombüse, falsche Lichter. Die große Frage ist nie, ob man hinunterkommt, sondern wer wieder hinaufwill und wer dafür zahlt.
+""".trimIndent()
+
     val ALL get() = listOf(
         World(id = "halvern", name = tr("Halvern – Großstadt heute", "Halvern – A City Today"), genre = tr("Moderne Gegenwart, Alltag mit Zähnen", "Modern day, everyday life with teeth"), lore = HALVERN, builtIn = true),
         World(id = "aschezeit", name = tr("Aschezeit – Nach dem Fall", "Ash Age – After the Fall"), genre = tr("Postapokalypse, Überleben, Schrott & Wasser", "Post-apocalypse, survival, scrap & water"), lore = ASCHEZEIT, builtIn = true),
@@ -123,6 +183,9 @@ Staunen, Wärme und leiser Grusel. Große Fragen in kleinen Küchen. Humor kommt
         World(id = "neonia", name = tr("Neonia – Stadt ohne Sperrstunde", "Neonia – City Without Closing Time"), genre = tr("Nachtleben: Türsteher-Adel, DJ-Zauberer, Taxi-Orakel", "Nightlife: bouncer nobility, DJ wizards, taxi oracles"), lore = NEONIA, builtIn = true),
         World(id = "liedmark", name = tr("Liedmark – Wer fühlt, muss singen", "Songmark – Who Feels Must Sing"), genre = tr("Gimmick: Gefühle werden zu Liedern", "Gimmick: feelings become songs"), lore = MUSICAL, builtIn = true),
         World(id = "sternfahrt", name = tr("Morgenröte – Das Schiff der Urenkel", "Morning Glow – The Great-Grandchildren's Ship"), genre = tr("Weltraum: ein Generationenschiff mit eigenem Kopf", "Space: a generation ship with a mind of its own"), lore = STERNFAHRT, builtIn = true),
+        World(id = "bruchkante", name = tr("Bruchkante – Land über dem Nichts", "Breakedge – Land Above Nothing"), genre = tr("Luftschiffe, Sturmjäger, Piraten am Ende der Welt", "Sky ships, storm hunters, pirates at the end of the world"), lore = KANTE, builtIn = true),
+        World(id = "schlund", name = tr("Der Schlund – Hinab ist umsonst", "The Maw – Down Is Free"), genre = tr("Abstieg in die Tiefe: Staunen, Handwerk, ein grausamer Preis", "Descent into the deep: wonder, craft, a cruel price"), lore = SCHLUND, builtIn = true),
+        World(id = "himmelsgrund", name = tr("Himmelsgrund – Unter der Kante", "Skyground – Beneath the Edge"), genre = tr("Mit dem Luftschiff in einen Schlund aus Luft", "By sky ship into a maw of air"), lore = HIMMELSGRUND, builtIn = true),
     )
 
     /** Worlds where Velthar companions don't belong as they are. */

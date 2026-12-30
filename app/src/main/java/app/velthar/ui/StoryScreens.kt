@@ -83,6 +83,7 @@ fun NewStoryScreen(vm: AppViewModel, back: () -> Unit, onCreated: (String) -> Un
                 if (p.villages.isNotEmpty()) Shelf(tr("In einem deiner Dörfer?", "In one of your villages?")) {
                     FilterChip(villageId == null, { villageId = null }, label = { Text(tr("Nein", "No")) }, shape = MaterialTheme.shapes.medium)
                     p.villages.forEach { v2 -> FilterChip(villageId == v2.id, { villageId = v2.id }, label = { Text(v2.name) }, shape = MaterialTheme.shapes.medium) } }
+                PlayModeChoice(vm, Modifier.padding(horizontal = Gap.page).padding(top = Gap.l))
                 Text(tr("Was in Geschichten vorkommen darf, stellst du unter System → Filter ein.", "What may appear in stories is set under System → Filters."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Gap.page, vertical = Gap.l))
             }
             Button({
@@ -107,6 +108,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
     val s = vm.story(id) ?: run { back(); return }
     var showState by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var modes by remember { mutableStateOf(false) }; var onSheet by remember { mutableStateOf(false) }
     var showBag by remember { mutableStateOf(false) }; var follow by remember { mutableStateOf<String?>(null) }
     var aside by remember { mutableStateOf<String?>(null) }   // whom you take aside; "" = whoever is first
     var eared by remember { mutableStateOf<app.velthar.data.Aside?>(null) }   // what you overheard, as a film
@@ -177,10 +179,11 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             else { val f = remember(vm.profile, s.messages) { app.velthar.game.Grown.cast(vm.profile, s.companionIds.mapNotNull { vm.character(it) }, listOf(app.velthar.data.ChatMessage("system", s.hook)) + s.messages) }
             if (!waiting && !queued) AfterBar(vm, s.messages, f)
             if (!waiting && !queued && remember(s.messages, f.filters) { app.velthar.game.Embers.underway(s.messages, f) }) CueBar(vm, vm.steering[id], s.companionIds.mapNotNull(vm::character).filter { !it.isPlayer && it.kindOf == app.velthar.data.Kind.HUMAN }.singleOrNull(), vm.pinned[id], { vm.pin(id, it) }) { k -> if (k == null) vm.steering.remove(id) else vm.steering[id] = k }
-            StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onBag = if (vm.profile.bag.isNotEmpty() || s.companionIds.isNotEmpty()) ({ showBag = true }) else null, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages, duty = remember(s.messages) { app.velthar.game.Coups.duty(s, s.companionIds.mapNotNull(vm::character)) }, tight = s.coup != null) { it, check ->
+            val sheet = sheetOf(vm, s); if (sheet != null && !waiting) SheetBar(sheet, !queued, { onSheet = true }) { f -> vm.setSheet(id, f) }
+            CompositionLocalProvider(LocalSheet provides sheet) { StoryChoices(if (waiting) emptyList() else s.options, freeText = vm.profile.filters.freeText, enabled = !queued, skills = vm.profile.skills.takeIf { vm.data.settings.dice }, draft = follow, onDraft = { follow = null }, onBag = if (vm.profile.bag.isNotEmpty() || s.companionIds.isNotEmpty()) ({ showBag = true }) else null, onCast = if (!waiting && s.learn.isBlank()) ({ casting = true }) else null, onAside = if (!waiting && app.velthar.game.Asides.may(s, vm.profile)) ({ aside = "" }) else null, kept = vm.drafts["story:$id"].orEmpty(), onKeep = { vm.draft("story:$id", it) }, with = if (s.learn.isBlank()) s.companionIds.mapNotNull { vm.character(it) } else emptyList(), told = s.messages, duty = remember(s.messages) { app.velthar.game.Coups.duty(s, s.companionIds.mapNotNull(vm::character)) }, tight = s.coup != null) { it, check ->
                 // Not taken (no messages left today): what you wrote stays where it is.
                 if (waiting && it == tr("(Fahre fort.)", "(Continue.)")) { vm.retryStory(id); true } else { val before = vm.story(id)?.messages?.size; vm.storyAction(id, it, check = check); vm.story(id)?.messages?.size != before }
-            } } }
+            } } } }
         }
     }
     // Where the scene plays; out of the way while you type.
@@ -217,8 +220,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
                     { menu = false; vm.updateSettings { it.copy(sceneBanner = !it.sceneBanner) } }, leadingIcon = { Icon(Icons.Default.Landscape, null) })
                 visible.lastOrNull { it.role == "assistant" }?.let { m -> if (filmable(s, m) != null) { DropdownMenuItem({ Text(tr("Letzte Seite als Film", "Last page as a film")) }, { menu = false; vm.stopSpeaking(); film = m }, leadingIcon = { Icon(Icons.Default.Movie, null) })
                     DropdownMenuItem({ Text(if (vm.data.settings.films) tr("Zwischenszenen aus", "Cutscenes off") else tr("Zwischenszenen an", "Cutscenes on")) }, { menu = false; vm.updateSettings { it.copy(films = !it.films) } }, leadingIcon = { Icon(Icons.Default.Theaters, null) }) } }
-                DropdownMenuItem({ Text(if (vm.data.settings.dice) tr("Ohne Würfel spielen", "Play without dice") else tr("Mit Würfeln spielen", "Play with dice")) },
-                    { menu = false; vm.updateSettings { it.copy(dice = !it.dice) } }, leadingIcon = { Icon(Icons.Default.Casino, null) })
+                DropdownMenuItem({ Column { Text(tr("Pen-&-Paper-Modus", "Pen & paper mode")); Text(app.velthar.game.PlayMode.of(vm.data.settings).label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                    { menu = false; modes = true }, leadingIcon = { Icon(Icons.Default.Casino, null) })
                 if (app.velthar.game.Endings.may(s)) DropdownMenuItem({ Text(if (app.velthar.game.Dreams.isDream(s)) tr("Aufwachen", "Wake up") else tr("Zum Ende bringen", "Bring it to an end")) }, enabled = !vm.isWaiting("story:$id") && s.messages.lastOrNull()?.role != "user", onClick = { menu = false; vm.endStory(id) }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) })
                 DropdownMenuItem({ Text(tr("Chat importieren", "Import chat")) }, { menu = false; showImport = true }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) })
                 if (app.velthar.game.StoryBook.may(s)) DropdownMenuItem({ Text(tr("Als Buch (PDF)", "As a book (PDF)")) }, { menu = false; vm.makeBook(id, book) }, enabled = !vm.binding, leadingIcon = { Icon(Icons.Default.ImportContacts, null) })
@@ -283,6 +286,8 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
         onFollow = if (vm.profile.filters.freeText && s.ending == null) ({ t -> showState = false; follow = tr("Ich gehe dem nach: $t", "I look into this: $t") }) else null,
         onAside = if (app.velthar.game.Asides.may(s, vm.profile) && !vm.isWaiting("story:$id")) ({ showState = false; aside = it }) else null,
         onPath = { showState = false; open(it) }, onPage = { i -> showState = false; s.messages.getOrNull(i)?.let { m -> visible.indexOfFirst { it === m }.takeIf { it >= 0 }?.let { k -> turning.launch { listState.animateScrollToItem(k) } } } }) { showState = false; showBag = true }
+    if (modes) PlayModeDialog(vm) { modes = false }
+    if (onSheet) ModalBottomSheet({ onSheet = false }, shape = MaterialTheme.shapes.extraLarge, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { SheetPage(s, !vm.isWaiting("story:$id"), { f -> vm.setSheet(id, f) }) { onSheet = false; vm.storyAction(id, tr("Ich suche einen sicheren Platz und raste, bis es wieder geht.", "I find a safe place and rest until I can go on.")) } }
     if (showBag) {
         val comps = s.companionIds.mapNotNull { vm.character(it) }; val mayUse = vm.profile.filters.freeText && s.ending == null && !vm.isWaiting("story:$id")   // a tap puts it into the line you are writing
         InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche (dieselbe wie in den Chats)", "Your bag (the same as in chats)"), vm.profile.bag, notes = vm.profile.itemNotes,

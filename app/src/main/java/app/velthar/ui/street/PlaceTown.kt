@@ -58,7 +58,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
     private fun height(x: Float, z: Float): Float {
         val r = hypot(x, z)
         if (room == Room.LOOKOUT) { val k = ((r - R - 1f) / 26f).coerceIn(0f, 1f); val fall = -13f * k * k * (3f - 2f * k); val out = ((r - 165f) / 110f).coerceIn(0f, 1.8f); return fall + out * out * (20f + 9f * sin(x * 0.03f) + 7f * cos(z * 0.026f)) }
-        if (room == Room.SHIP || room == Room.HARBOUR) return -9f
+        if (room == Room.SHIP || room == Room.HARBOUR) return if (room == Room.SHIP && land.aloft) -90f else -9f
         val out = ((r - 48f) / 90f).coerceIn(0f, 1.6f); val hills = out * out * (13f + 7f * sin(x * 0.031f + seed) + 6f * cos(z * 0.027f))
         if (room == Room.BRIDGE) { val q = abs(z - RIVER); return if (q < 6f) -3.4f else if (q < 9.5f) -3.4f * (9.5f - q) / 3.5f else hills * ((q - 9.5f) / 46f).coerceAtMost(1f) }
         if (room == Room.PLATFORM) return if (abs(x) < 60f || abs(z) < 60f) -1f + hills * ((abs(x) - 30f) / 60f).coerceIn(0f, 1f) else hills - 1f
@@ -369,8 +369,16 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
             m.tri(p3(0f, tall, mz), p3(0f, tall - 0.8f, mz), p3(-1.7f, tall - 0.4f, mz - 0.4f), DYE[1]); m.tri(p3(0f, tall, mz), p3(-1.7f, tall - 0.4f, mz - 0.4f), p3(0f, tall - 0.8f, mz), DYE[1]) }
     }
     /** The deck of a ship on the open sea, bow to the north. */
+    /** Where ships fly: a floor of cloud far below, banks of it all round, and islands that hang in the air with their roots out. */
+    private fun depths() { val white = Color(0xFFE9EEF6); m.disc(0f, 0f, -22f, 420f, 420f, Color(0xFFDCE5F0), Mat.PLASTER, 64)
+        for (k in 0 until 110) { val a = k * 2.4f; val r = 24f + k * 1.7f; val s = 5f + Mesh.hash(k * 1.3f + seed) * 8f + r * 0.05f; for (q in 0..2) m.lump(sin(a) * r + (q - 1) * s * 0.9f, -18f + Mesh.hash(k * 0.7f) * 7f - q % 2 * 1.5f, cos(a) * r + q * 1.3f, s * (0.7f + 0.3f * (q % 2)), white, Mat.PLASTER, k + q * 31, 0.5f, 0.05f) }
+        for (k in 0..6) { val a = -1.2f + k * 0.9f + Mesh.hash(k + seed * 0.1f) * 0.3f; val r = 46f + k * 17f; val s = 7f + k % 3 * 4f; val x = sin(a) * r; val z = -cos(a) * r; val y = -7f + k * 37 % 15
+            m.lump(x, y, z, s, land.near, Mat.GRASS, k, 0.28f); m.lump(x, y - s * 0.42f, z, s * 0.82f, Color(0xFF8A7C70), Mat.ROCK, k + 9, 0.55f); m.round(x, z, y - s * 1.9f, 0.1f, y - s * 0.6f, s * 0.52f, 9, Color(0xFF7A6D62), Mat.ROCK)
+            for (q in 0..3) { val e = q * 1.7f + k; val tx = x + sin(e) * s * 0.45f; val tz = z + cos(e) * s * 0.45f; m.round(tx, tz, y + s * 0.15f, 0.22f, y + s * 0.5f, 0.16f, 6, OAK); m.lump(tx, y + s * 0.55f, tz, s * 0.2f, land.leaf, Mat.LEAF, q + k) } }
+        // The bell that keeps the ship up.
+        put(-2.9f, 6.4f) { for (q in listOf(-0.5f, 0.5f)) m.block(q, 0f, 0.12f, 0.12f, 0f, 2f, OAK, Mat.PLANKS); m.block(0f, 0f, 1.24f, 0.14f, 1.95f, 2.08f, OAK, Mat.PLANKS); m.round(0f, 0f, 1.05f, 0.36f, 1.3f, 0.26f, 14, GILT, Mat.GOLD); m.round(0f, 0f, 1.3f, 0.26f, 1.78f, 0.17f, 14, GILT, Mat.GOLD); m.ball(0f, 1f, 0f, 0.07f, 0.09f, 0.07f, Color(0xFF4A4038), Mat.IRON, 8) }; solid(-2.9f, 6.4f, 0.65f, 0.2f, 2f) }
     private fun deck() {
-        val sea = -2.6f; m.disc(0f, 0f, sea, 420f, 420f, Color(0xFF24617F), Mat.WATER, 96); waters += floatArrayOf(0f, 0f, sea, 60f); val hull = Color(0xFF7A5232)
+        val sea = -2.6f; if (land.aloft) depths() else { m.disc(0f, 0f, sea, 420f, 420f, Color(0xFF24617F), Mat.WATER, 96); waters += floatArrayOf(0f, 0f, sea, 60f) }; val hull = Color(0xFF7A5232)
         vessel(true)
         put(0f, 3f) { m.at(0f, -0.42f, y = 2.3f) { lantern(0) }; sprite(0f, 0f, 2.3f, -0.42f, 2f, land.glow[0]) }; shine(0f, 2.3f, 2f, 10f); put(0f, -5.8f) { m.at(0f, -0.1f, y = 2.4f) { lantern(1) }; sprite(0f, 0f, 2.4f, -0.1f, 2f, land.glow[0]) }; shine(0f, 2.3f, -6.6f, 10f)
         put(0f, 6.4f) { m.block(0f, 0f, 0.4f, 0.4f, 0f, 0.9f, OAK, Mat.PLANKS); for (k in 0 until 16) { val a = Mesh.TAU * k / 16; val e = Mesh.TAU * (k + 1) / 16; val f = { t: Float, r: Float, o: Float -> p3(sin(t) * r, 1.15f + cos(t) * r, -0.3f + o) }; for (o in listOf(0.04f, -0.04f)) { m.quad(f(a, 0.44f, o), f(e, 0.44f, o), f(e, 0.54f, o), f(a, 0.54f, o), BOARD, Mat.PLANKS); m.quad(f(e, 0.44f, o), f(a, 0.44f, o), f(a, 0.54f, o), f(e, 0.54f, o), BOARD, Mat.PLANKS) }; if (k % 2 == 0) { m.quad(f(a - 0.05f, 0f, 0f), f(a + 0.05f, 0.7f, 0f), f(a - 0.05f, 0.7f, 0f), f(a - 0.1f, 0f, 0f), OAK); m.quad(f(a - 0.05f, 0.7f, 0f), f(a + 0.05f, 0.7f, 0f), f(a + 0.03f, 0f, 0f), f(a - 0.03f, 0f, 0f), OAK) } }; m.ball(0f, 1.15f, -0.3f, 0.1f, 0.1f, 0.1f, GILT, n = 10) }; solid(0f, 6.4f, 0.55f, 0.4f, 1.6f)
@@ -378,7 +386,7 @@ internal class PlaceTown(val room: Room, val seed: Int, override val world: Stri
         for (k in 0..4) for (n in 0 until 12) { val a = Mesh.TAU * n / 12; m.lump(-2.6f + sin(a) * 0.4f, 0.1f + k * 0.07f, -8.4f + cos(a) * 0.4f, 0.09f, Color(0xFFC9AE7C), Mat.ROCK, n + k, 0.7f) }; solid(-2.6f, -8.4f, 0.5f, 0.5f, 0.5f, round = true)
         // Cabin door at the way back; islands far off.
         put(0f, R + 1.4f, PI.toFloat()) { m.block(0f, 0f, 8.6f, 1.6f, 0f, 2.9f, hull, Mat.PLANKS); m.block(0f, 0.82f, 1.1f, 0.06f, 0f, 2.1f, dark(OAK, 0.3f), Mat.PLANKS); for (q in listOf(-2.6f, 2.6f)) { m.block(q, 0.82f, 1f, 0.05f, 1f, 1.9f, OAK); m.block(q, 0.85f, 0.84f, 0.03f, 1.08f, 1.82f, land.glow[0], Mat.LIT) }; m.block(0f, 0f, 9f, 2f, 2.9f, 3.05f, OAK, Mat.PLANKS, floor = true) }; shine(0f, 2f, R - 1f, 7f)
-        for (k in 0..4) { val a = -1.1f + k * 0.62f + Mesh.hash(k + seed * 0.1f) * 0.3f; val r = 170f + k * 22f; m.lump(sin(a) * r, sea - 4f, -cos(a) * r, 16f + k % 3 * 7f, land.far, Mat.GRASS, k, 0.8f) }
+        if (!land.aloft) for (k in 0..4) { val a = -1.1f + k * 0.62f + Mesh.hash(k + seed * 0.1f) * 0.3f; val r = 170f + k * 22f; m.lump(sin(a) * r, sea - 4f, -cos(a) * r, 16f + k % 3 * 7f, land.far, Mat.GRASS, k, 0.8f) }
         spots(-2.4f to -2.6f, 2.6f to -3.4f, -2.9f to 3.6f, 1.8f to 4.6f, -1.4f to -10f, 1.5f to -9f, -2.4f to 7.6f, 2.2f to 1.2f)
     }
     /** A quay with a crane and warehouses; a ship lies alongside, others wait further out. */

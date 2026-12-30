@@ -10,6 +10,8 @@ class FeedbackFixesTest {
     private val bag = listOf("Brot und Käse", "Ein Messingknopf", "Kleines Taschenmesser", "Honigkuchen", "Kleine Kerze")
     private val ysolde = listOf("Tintenfass mit Rabenfeder", "Notizbuch voller halber Formeln")
 
+    @Test fun aChoiceThatBreaksOffIsLeftOut() { fun o(last: String) = OutputParser.parse("Der Korb hängt noch am Haken.\n\nOPTION: Ich trinke aus der Tasse.\nOPTION: Ich lese den Zettel.\nOPTION: $last").options
+        org.junit.Assert.assertEquals(2, o("Ich frage Brandt, ob er den Zettel schon einmal geseh").size); org.junit.Assert.assertEquals(3, o("Ich frage Brandt.").size) }
     @Test fun aDotDoesNotEmptyThePlayersBag() {
         // Reply to "." where the model copied the whole player bag into Erishti's list and emptied the player's.
         val (theirs, mine) = Items.reconcile(ysolde, ysolde + bag, bag, emptyList(), ".", "*Sie blättert in ihrem Notizbuch.* Ein Spitzname ist ein Schlüssel.")

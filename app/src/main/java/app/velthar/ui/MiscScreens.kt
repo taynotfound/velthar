@@ -313,6 +313,7 @@ private fun SettingsPage(vm: AppViewModel, page: SetPage) {
         }
         SetPage.FILTER -> {
             AgeAndRomance(vm, MaterialTheme.typography.labelMedium)
+            PlayModeChoice(vm, Modifier.padding(vertical = 12.dp))
             LabeledSlider(tr("Gewalt", "Violence"), f.violence, 0, 3, tr("keine", "none") to tr("drastisch", "graphic")) { v -> filt { it.copy(violence = v) } }
             SwitchRow(tr("Blut", "Blood"), f.blood) { v -> filt { it.copy(blood = v) } }
             if (f.blood) { Text(tr("So blutet es in 3D", "How it bleeds in 3D"), style = MaterialTheme.typography.labelMedium)

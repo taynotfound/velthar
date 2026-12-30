@@ -86,7 +86,7 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
             s.messages.lastOrNull { it.role == "user" }?.let { m -> m.roll?.let { r -> key(m.time) { RollCard(r, fresh = System.currentTimeMillis() - m.time < 2500, Modifier.padding(start = Gap.m, end = Gap.m, top = Gap.s)) } } }
             if (onRetry != null) Row(Modifier.padding(start = Gap.m, top = Gap.s, end = Gap.m), verticalAlignment = Alignment.CenterVertically) { FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Der Erzähler ist verstummt. Nochmal", "The narrator fell silent. Try again")) } }
             else if (waiting) Going(tr("Die Geschichte geht weiter …", "The story goes on …"))
-            else if (s.ending == null) LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+            else if (s.ending == null) CompositionLocalProvider(LocalSheet provides sheetOf(vm, s)) { LazyRow(Modifier.fillMaxWidth().padding(top = Gap.s), contentPadding = PaddingValues(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
                 itemsIndexed(s.options.take(4)) { i, raw -> val (found, text) = Checks.split(raw); val dice = vm.data.settings.dice; val help = remember(raw, s.messages.size) { found?.takeIf { dice && s.learn.isBlank() && Checks.chance(it, vm.profile.skills) < 95 }?.let { c -> val crew = s.companionIds.mapNotNull(vm::character); app.velthar.game.Coups.duty(s, crew)?.takeIf { it.first.equals(c.skill, true) }?.second ?: app.velthar.game.Helpers.of(c, crew, s.messages) } }; var yes by remember(raw, s.messages.size) { mutableStateOf(s.coup != null && found != null && app.velthar.game.Coups.duty(s, s.companionIds.mapNotNull(vm::character))?.first.equals(found.skill, true)) }
                     val check = found?.let { c -> with(app.velthar.game.Helpers) { c.with(help.takeIf { yes }) } }
                     Surface({ act(text, check.takeIf { vm.data.settings.dice }) }, Modifier.width(232.dp).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp), color = cs.surfaceContainerHigh.copy(alpha = 0.98f)) {
@@ -96,7 +96,7 @@ internal fun StepIn(vm: AppViewModel, s: Story, room: Pair<Room, String>, figure
                 if (listen != null) item { FilledTonalButton(listen, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Lauschen", "Listen in")) } }
                 if (free) item { FilledTonalButton({ to = ""; if (words == null) words = "" }, Modifier.heightIn(min = 52.dp)) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(tr("Selbst schreiben", "Write it yourself")) } }
                 item { HandsFreeChip(hands) }
-            }
+            } }
         }
         words?.let { SpeakBar(it, { w -> words = w }, figures.filter { f -> f.kind == Figure.Kind.FOLK || f.kind == Figure.Kind.COMPANION }.map { f -> f.name to (f.character?.name ?: f.id.removePrefix("npc:")) }, to, { n -> to = n }, !waiting, Modifier.align(Alignment.BottomCenter)) { t -> act(if (to.isEmpty()) t else spokenTo(to, t), null); words = null; to = "" } }
     }

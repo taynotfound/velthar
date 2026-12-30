@@ -13,8 +13,8 @@ import app.velthar.data.tr
  */
 object Checks {
     enum class Hard(val need: Int, val de: String, val en: String) { EASY(8, "leicht", "easy"), MEDIUM(12, "mittel", "medium"), HARD(16, "schwer", "hard"); val label get() = tr(de, en) }
-    /** [helper] lends a hand with it, which is worth [help] points (Helpers.kt). */
-    data class Check(val skill: String, val hard: Hard, val helper: String = "", val help: Int = 0)
+    /** [helper] lends a hand with it, which is worth [help] points (Helpers.kt). [extra], [harder] and [twice] only come from the rulebook (PenPaper.kt). */
+    data class Check(val skill: String, val hard: Hard, val helper: String = "", val help: Int = 0, val extra: Int = 0, val harder: Int = 0, val twice: Boolean = false)
     enum class End(val de: String, val en: String, val told: String) {
         TRIUMPH("Meisterhaft!", "Masterful!", "TRIUMPH: Es gelingt glänzend und bringt einen unerwarteten Vorteil dazu"),
         SUCCESS("Gelungen", "Success", "GELUNGEN: Es klappt wie gewollt"),
@@ -33,8 +33,8 @@ object Checks {
     /** Every three levels are worth a point, up to ten. */
     fun bonus(skills: List<SkillProgress>, skill: String) = ((skills.filter { it.skill.equals(skill, true) }.maxOfOrNull { it.level } ?: 0) + 2).div(3).coerceIn(0, 10)
     /** How often it works out in some way, in percent. A 1 always fails and a 20 always wins. */
-    fun chance(c: Check, skills: List<SkillProgress>, on: Map<Gear.Slot, String> = emptyMap()): Int { val b = (bonus(skills, c.skill) + c.help + gear(c, on)).coerceAtMost(10); return (1..20).count { end(Roll(c.skill, it, b, c.hard.need)).good } * 5 }
-    fun roll(c: Check, skills: List<SkillProgress>, random: kotlin.random.Random = kotlin.random.Random.Default, on: Map<Gear.Slot, String> = emptyMap()) = Roll(c.skill, random.nextInt(1, 21), (bonus(skills, c.skill) + c.help + gear(c, on)).coerceAtMost(10), c.hard.need, c.helper)
+    fun chance(c: Check, skills: List<SkillProgress>, on: Map<Gear.Slot, String> = emptyMap()): Int { val b = (bonus(skills, c.skill) + c.help + gear(c, on)).coerceAtMost(10) + c.extra; val p = (1..20).count { end(Roll(c.skill, it, b, c.hard.need + c.harder)).good } * 5; return if (c.twice) 100 - (100 - p) * (100 - p) / 100 else p }
+    fun roll(c: Check, skills: List<SkillProgress>, random: kotlin.random.Random = kotlin.random.Random.Default, on: Map<Gear.Slot, String> = emptyMap()) = Roll(c.skill, random.nextInt(1, 21), (bonus(skills, c.skill) + c.help + gear(c, on)).coerceAtMost(10) + c.extra, c.hard.need + c.harder, c.helper)
     /** What you wear is worth a point where it fits. */
     private fun gear(c: Check, on: Map<Gear.Slot, String>) = if (Gear.helps(c.skill, on) != null) 1 else 0
     fun end(r: Roll) = when { r.die >= 20 -> End.TRIUMPH; r.die <= 1 -> End.FUMBLE; r.die + r.bonus >= r.need -> End.SUCCESS; r.die + r.bonus >= r.need - 3 -> End.PRICE; else -> End.FAIL }

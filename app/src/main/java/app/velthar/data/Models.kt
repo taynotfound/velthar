@@ -390,7 +390,13 @@ data class Story(
     val coup: Coup? = null,                            // this adventure is a big job (game/Coups.kt)
     val from: Branch? = null,                          // this is another path of an adventure
     val shared: SharedTale? = null,                    // what of it lies in the story hub (game/Hub.kt)
+    val sheet: Sheet = Sheet(),                        // pen & paper: what the rulebook keeps count of (game/PenPaper.kt)
 )
+
+/** The character sheet of an adventure. [spark] and [push] are readied for the next throw; [way] leads to the [vow]; [card] waits for the next page, [news] is what the last one changed. */
+@Serializable
+data class Sheet(val sparks: Int = 3, val strain: Int = 0, val marks: List<String> = emptyList(), val doom: Int = 0, val struck: Int = 0, val vow: String = "", val way: Int = 0, val kept: Int = 0,
+    val card: String = "", val drawn: Int = -99, val seen: List<String> = emptyList(), val spark: Boolean = false, val push: Boolean = false, val news: List<String> = emptyList())
 
 /** A self-made adventure on the server: [listed] = others may play it, [release] = the Velthar team may make something out of it. */
 @Serializable
@@ -423,7 +429,7 @@ data class AskedAll(val ask: String = "", val time: Long = System.currentTimeMil
 /** The last turn of a story and how things stood before it. */
 @Serializable
 data class Turn(val at: Int = 0, val action: String = "", val roll: Roll? = null, val state: GameState = GameState(), val options: List<String> = emptyList(), val summary: String = "", val summarized: Int = 0,
-    val bag: List<String> = emptyList(), val bagNow: List<String> = emptyList(), val skills: List<SkillStep> = emptyList(), val people: List<PersonStep> = emptyList())
+    val bag: List<String> = emptyList(), val bagNow: List<String> = emptyList(), val skills: List<SkillStep> = emptyList(), val people: List<PersonStep> = emptyList(), val sheet: Sheet = Sheet())
 @Serializable
 data class SkillStep(val was: SkillProgress, val now: SkillProgress)
 @Serializable
@@ -852,6 +858,7 @@ data class AppSettings(
     val stickerTarget: String = "off",                // where new stickers go by themselves: off | gallery | whatsapp | telegram
     val streetView: Boolean = false,                   // towns in third person instead of from above
     val dice: Boolean = true,                          // risky choices in a story are rolled for (game/Checks.kt)
+    val rules: Boolean = false,                        // … and the whole rulebook with its sheet applies (game/PenPaper.kt)
     val films: Boolean = true,                         // a new act, the first page and the end play as a short film
     val sceneBanner: Boolean = true,                   // the painted scene over a story
     val dynamicColor: Boolean = false,                 // Material You colours from the wallpaper (off: Velthar's own colours)

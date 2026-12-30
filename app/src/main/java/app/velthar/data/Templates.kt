@@ -487,6 +487,24 @@ object Templates {
             companions = listOf("ysolde", "brann"), village = "NEUTRAL",
         ),
         StoryTemplate(
+            "sturmjaeger", tr("Der Donner im Krug", "Thunder in a Jar"), "⛵", "Abenteuer", tr("Windig · verwegen · sehnsüchtig", "Windy · daring · yearning"), listOf("Abenteuer", "Erkundung", "Freundschaft"),
+            tr("Die »Leichtfuß« ist das schnellste und am schlechtesten versicherte Luftschiff der Bruchkante, und seit heute Morgen fehlt ihr der Glockner. Ohne Glockenklang fällt sie. Kapitänin Runa Aschenfeld braucht dich an der Glocke, denn über dem Hallwald steht das Gewitter des Jahrhunderts, die Kette der Schwebenden Schule reißt bis Neumond, und nur frischer Nachhall kann sie halten. Die Liga jagt denselben Sturm. Wer warst du, bevor du an Bord kamst: Waldkind mit durchschnittenem Seil, Lauscher auf der Flucht vor der Bibliothek oder blinder Passagier mit gutem Gehör?",
+                "The “Lightfoot” is the fastest and worst-insured sky ship on Breakedge, and since this morning she has had no bell-ringer. Without the sound of her bell she falls. Captain Runa Aschenfeld needs you at the bell: the storm of the century stands over the echo woods, the chain of the Floating School will snap by new moon, and only fresh afterthunder can hold it. The League is after the same storm. Who were you before you came aboard: forest-born with a cut rope, listener on the run from the library, or stowaway with good ears?"),
+            companions = listOf("mirelle", "juna"), worldId = "bruchkante",
+        ),
+        StoryTemplate(
+            "steigzoll", tr("Hinab ist umsonst", "Down Is Free"), "🕳️", "Abenteuer", tr("Staunend · zärtlich · grausam", "Wondrous · tender · cruel"), listOf("Abenteuer", "Erkundung", "Horror", "Survival"),
+            tr("Der Korb aus der Tiefe kam heute voll herauf. Darin: eine graue Schnur, eine warme Tasse und ein Zettel in deiner eigenen Handschrift. »Komm runter. Bring Salz mit.« Du hast ihn nie geschrieben. Seilmeisterin Oda Venn gibt dir zwei Knoten, vierzig Klafter Seil und den Rat umzukehren, solange es nur Schwindel kostet. Professor Quade gibt dir sein schönstes Lächeln und eine Lampe, die er gern zurückhätte. Hinunter kommt jeder. Wer hinaufwill, bezahlt.",
+                "Today the basket from the deep came up full. In it: a grey cord, a warm cup and a note in your own handwriting. \"Come down. Bring salt.\" You never wrote it. Rope-mistress Oda Venn gives you two knots, forty fathoms of rope and the advice to turn back while it only costs you dizziness. Professor Quade gives you his finest smile and a lamp he would like to have back. Anybody can go down. Whoever wants up pays."),
+            companions = listOf("brann", "ysolde"), worldId = "schlund",
+        ),
+        StoryTemplate(
+            "warmeglocke", tr("Die Glocke war noch warm", "The Bell Was Still Warm"), "🔔", "Abenteuer", tr("Weit · unheimlich · kameradschaftlich", "Vast · uncanny · comradely"), listOf("Abenteuer", "Erkundung", "Mystery", "Horror"),
+            tr("Vor elf Jahren segelte die »Morgenlast« über die Bruchkante hinaus, ins Leere, mit allen, die Runa Aschenfeld je geliebt hat. Heute Nacht treibt sie zurück in den Hafen: leer, geputzt, die Glocke noch warm, im Laderaum frischer Farn. Das Nichts hat also einen Grund. Runa legt im Morgengrauen ab, Oda Venn knüpft die Seile, und du sollst entscheiden, was sonst keiner entscheiden will: Hinauf zahlt das ganze Schiff. Wer von euch zahlt was?",
+                "Eleven years ago the “Morrowload” sailed out over Breakedge, into nothing, with everyone Runa Aschenfeld ever loved. Tonight she drifts back into harbour: empty, scrubbed, her bell still warm, fresh fern in the hold. So the nothing has a ground. Runa casts off at dawn, Oda Venn ties the ropes, and you are to decide what nobody else will: on the way up the whole ship pays. Which of you pays what?"),
+            companions = listOf("dagny", "mirelle"), worldId = "himmelsgrund",
+        ),
+        StoryTemplate(
             "krone", tr("Die Versunkene Krone", "The Sunken Crown"), "🌊", "Abenteuer", tr("Feucht · gefährlich", "Damp · dangerous"), listOf("Abenteuer", "Erkundung"),
             tr("Türme ragen aus dem Sumpf, Brücken enden im Schlamm. Mirlande hat eine Karte zu einer versunkenen Schatzkammer – und drei Leute, die sie dafür umbringen würden. Das Boot leckt, die Laterne flackert, und irgendetwas unter der Wasseroberfläche folgt euch.", "Towers rise from the swamp, bridges end in mud. Mirlande has a map to a sunken treasury – and three people who'd kill her for it. The boat leaks, the lantern flickers, and something beneath the water is following you."),
             companions = listOf("mirelle"),

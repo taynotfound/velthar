@@ -34,9 +34,10 @@ import kotlin.math.sin
 
 /** Under a risky choice: what it takes and how likely it works. */
 @Composable
-internal fun Odds(c: Checks.Check, skills: List<SkillProgress>, modifier: Modifier = Modifier) {
+internal fun Odds(plain: Checks.Check, skills: List<SkillProgress>, modifier: Modifier = Modifier) {
+    val sheet = LocalSheet.current; val c = app.velthar.game.PenPaper.on(plain, sheet); val held = sheet?.let { app.velthar.game.PenPaper.hinders(it, c.skill) }.orEmpty()
     val cs = MaterialTheme.colorScheme; val worn = LocalWorn.current; val p = Checks.chance(c, skills, worn); val gear = remember(c.skill, worn) { app.velthar.game.Gear.helps(c.skill, worn) }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) { D20(null, 18.dp, cs.primary); Spacer(Modifier.width(6.dp)); Text("${label(c.skill)} · ${c.hard.label} · $p\u00A0%" + (gear?.let { " · ${itemEmoji(it)} +1" } ?: ""), style = MaterialTheme.typography.labelMedium, color = cs.primary) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) { D20(null, 18.dp, cs.primary); Spacer(Modifier.width(6.dp)); Text("${label(c.skill)} · ${c.hard.label} · $p\u00A0%" + (gear?.let { " · ${itemEmoji(it)} +1" } ?: "") + (if (held.isEmpty()) "" else " · " + held.joinToString("") { it.emoji } + " −${c.harder}"), style = MaterialTheme.typography.labelMedium, color = cs.primary) }
 }
 
 /** Somebody offers to help with a risky move; [on]: you have said yes. */

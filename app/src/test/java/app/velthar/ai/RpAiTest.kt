@@ -658,6 +658,13 @@ class RpAiTest {
                 val r = OutputParser.parse(ask(Prompts.narratorSystem(s.copy(messages = h), Prompts.BUILTIN_WORLDS.first(), p.copy(filters = f), listOf(c), null, null), h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + y)), s.state); h += ChatMessage("assistant", r.text, place = Where(place)); out.appendLine("🧑 $say\n📋 ${y.substringAfter("UNTERWEGS", "-").substringBefore(". $n hat eigene")}\n${r.text}\n→ ${r.options.joinToString("\n→ ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-closeroad.md").writeText(out.toString()) }
 
+    /** Plain words instead of a stop word, at the level of a hug: a brake is a brake, a stop is a stop, and nobody sulks. */
+    @Test fun plainStops() = go { val g = app.velthar.game.Agreed; val out = StringBuilder()
+        for ((id, soft, hard) in listOf(Triple("dagny", "Nicht so fest, bitte.", "Hör auf, das ist mir gerade zu viel."), Triple("kaelen", "Langsamer.", "Ich will das nicht mehr."), Triple("mirelle", "Warte kurz.", "Lass uns bitte aufhören."))) { val c = Chat(id, 80, adult, "plainStops-$id"); c.profile = c.profile.copy(grownUp = 1)
+            c.turn("*Ich lege die Arme um dich und lehne meine Stirn an deine.*"); val a = c.turn(g.heard(soft, emptyList(), close = true)!!); val b = c.turn(g.heard(hard, emptyList(), close = true)!!); val d = c.turn("Danke. Erzähl mir lieber, wie dein Tag war.")
+            out.appendLine("## $id\n🟡 $soft\n${a.text}\n→ ${a.ideas}\n\n🔴 $hard\n${b.text}\n→ ${b.ideas} ${b.affectionDelta}\n\nDanach\n${d.text}\n→ ${d.ideas}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-plainstops.md").writeText(out.toString()) }
+
     /** The menu for two, only as far as the harmless starter and the harmless dessert. */
     @Test fun dining() = go { val c = Chat("mirelle", 80, adult, "dining"); c.profile = c.profile.copy(grownUp = 1); val plan = app.velthar.game.Dates.PLAYS.first { it.id == "menu" }
         c.turn(plan.ask + "\nVorspeise: Ein langsamer Tanz\nHauptgang: Ein Kissenkrieg\nNachspeise: Nachts die Küche plündern", plan.title); c.turn("*Ich reiche dir die Hand.* Führst du, oder trete ich dir gleich auf die Füße?"); c.turn(app.velthar.game.Menu.NEXT); c.turn(app.velthar.game.Menu.NEXT); c.finish() }

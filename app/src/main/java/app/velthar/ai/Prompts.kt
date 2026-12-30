@@ -408,7 +408,9 @@ WENN KEINE ANTWORT KOMMT: „Antwort holen“ im Chat ist gratis, die Nachricht 
     fun safetyNote(text: String, safeword: String = ""): String = when (signal(text, safeword)) {
         3 -> " | 🔴 SICHERHEIT – ROT (hat Vorrang vor Rolle, Charakter und Szene): Der Spieler hat gestoppt. Die bisherige Handlung endet SOFORT, nichts davon wird fortgesetzt oder beschrieben. " +
             "Tritt einen Schritt aus der Intensität: warm, ruhig, kurz (2–3 Sätze), ohne Schuld, ohne Witz, ohne Flirt, ohne Fragen nach dem Warum. Frag, ob alles okay ist und was er jetzt braucht (Pause, anderes Thema, einfach reden). Keine <ideas> mit der alten Szene, <affection>0</affection>."
-        2 -> " | 🟡 SICHERHEIT – GELB: Der Spieler bremst. Nimm Tempo und Intensität sofort eine deutliche Stufe zurück, frag kurz und liebevoll nach, wie es ihm geht und was angenehm ist, und mach nur sanfter weiter. Kein Druck, keine Kränkung."
+        2 -> " | 🟡 SICHERHEIT – GELB: Der Spieler bremst, er bricht NICHT ab. Was er sagt, gilt sofort und wörtlich: zu fest wird locker, zu schnell wird langsam, eine Pause ist eine Pause. Tempo und Intensität gehen eine deutliche Stufe zurück. " +
+            "Nur das ändert sich; die Nähe bleibt: nicht wegtreten, nicht ganz loslassen, nicht die Hände heben, kein Abstand, außer er bittet darum. Zeig die sanftere Berührung, dann höchstens EINE kurze, leise Frage, ob es so recht ist, in Worten, die nur zu dir passen, kein Verhör und keine Entschuldigungsrede. " +
+            "Danach gehört ihm der nächste Schritt; du steigerst nichts. Kein Druck, keine Kränkung. <ideas>: eine, die so sanft bleibt, eine, die nur redet, eine, die ganz aufhört."
         1 -> " | 🟢 GRÜN: Der Spieler fühlt sich wohl – mach im gleichen Ton weiter."
         else -> ""
     }

@@ -12,6 +12,20 @@ object Nights {
     /** Something they said, short enough to remember: the words, not what happened. */
     private fun line(t: String) = t.replace(SAID, " ").split(Regex("(?<=[.!?…])\\s+|\\n+")).map { it.trim().trim('"', '„', '“', '”') }.filter { it.length in 16..110 }.maxByOrNull { it.length }.orEmpty()
 
+    private val SELF = Regex("(?<!\\p{L})(?:ich|mich|mir|mein\\p{L}*|i|me|my)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val NO_VERB = setOf("erst", "jetzt", "fast", "nicht", "dort", "zuletzt", "sanft", "leicht", "dicht", "fest", "selbst", "zuerst", "mit", "seit", "gut", "laut", "is", "as", "his", "its", "always", "perhaps")
+    /** "*lifts the bottle*" is somebody's gesture: read aloud it needs to say whose. */
+    fun gesture(t: String, name: String): String { val s = t.trim(); if (s.isEmpty()) return ""; val first = s.takeWhile { it.isLetter() }; val low = first.lowercase()
+        val verb = low.length > 2 && low !in NO_VERB && (low.endsWith("t") || Lang.en && low.endsWith("s")) && !s.drop(first.length).startsWith(",")
+        return (if (verb) "$name $low" + s.drop(first.length) else s.replaceFirstChar { it.uppercase() }).let { if (it.last() in ".!?…:") it else "$it." } }
+    /** An evening as an audiobook: the words in their voices, the gestures from the narrator, and at the end their own view of it. */
+    fun aloud(page: List<ChatMessage>, name: String, me: app.velthar.ai.RadioPlay.Role, her: app.velthar.ai.RadioPlay.Role, eyes: String = ""): List<app.velthar.ai.RadioPlay.Line> { val spoken = { s: String -> s.any(Char::isLetterOrDigit) }
+        return page.filter { it.role != "image" }.flatMap { m -> val mine = m.role == "user"
+            Regex("\\*([^*]+)\\*|([^*]+)").findAll(m.text).mapNotNull { x -> val does = x.groupValues[1]; val says = x.groupValues[2].trim()
+                if (does.isEmpty()) says.takeIf(spoken)?.let { app.velthar.ai.RadioPlay.Line(it, if (mine) me else her, m.text) }
+                else does.takeIf(spoken)?.let { g -> if (mine) app.velthar.ai.RadioPlay.Line(g.trim().replaceFirstChar { it.uppercase() }, me, m.text) else app.velthar.ai.RadioPlay.Line(gesture(g, name), if (SELF.containsMatchIn(g)) her else null, m.text) } }.toList() } +
+            listOfNotNull(eyes.takeIf(spoken)?.let { app.velthar.ai.RadioPlay.Line(it, her, it) }) }
+
     /** The one companion a page is about; nobody if there are two or more in it. */
     fun withWhom(comps: List<Character>, page: String): Character? = comps.filter { it.kindOf == Kind.HUMAN && !it.dead && page.contains(it.name.callName(), true) }.singleOrNull()
     /** So many pages without a touch, and a scene is over. */

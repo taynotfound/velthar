@@ -1,5 +1,9 @@
 package app.velthar.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.Icons
 import app.velthar.data.callName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -100,7 +104,8 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
     val cs = MaterialTheme.colorScheme
     var reading by remember { mutableStateOf<app.velthar.data.Night?>(null) }
     reading?.let { was -> val n = c.nights.firstOrNull { it.at == was.at } ?: was; val page = remember(was) { vm.nightPage(c, was) }; val e = app.velthar.game.Nights
-        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName(), vm.isWaiting(e.eyesKey(c.id)), if (e.mayTell(n, page, c, vm.profile)) ({ vm.seeNight(c.id, n.at) }) else null) } }
+        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName(), vm.isWaiting(e.eyesKey(c.id)), if (e.mayTell(n, page, c, vm.profile)) ({ vm.seeNight(c.id, n.at) }) else null, { vm.hearNight(c, n) }, app.velthar.ai.Speech.current.takeIf { app.velthar.ai.Speech.speaking }) }
+        DisposableEffect(was) { onDispose { vm.stopSpeaking() } } }
     Scaffolded(tr("Chronik", "Chronicle"), back, titleIcon = { CharacterAvatar(c, 38.dp) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
@@ -153,13 +158,17 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
 
 /** One evening, told on a page of its own instead of far up in the chat. */
 @Composable
-internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.ChatMessage>, name: String, busy: Boolean = false, onEyes: (() -> Unit)? = null) { val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Gap.l, end = Gap.l, bottom = 40.dp)) {
+internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.ChatMessage>, name: String, busy: Boolean = false, onEyes: (() -> Unit)? = null, onHear: (() -> Unit)? = null, now: String? = null) { val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
+    // Read aloud, the page turns itself: what is being said is lit, the rest steps back.
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(); val at = page.indexOfFirst { it.text == now }; LaunchedEffect(now) { if (at >= 0) list.animateScrollToItem(at + 1, -120) else if (now != null && now == n.eyes) list.animateScrollToItem(page.size + 1, -120) }
+    fun lit(t: String) = if (now == null || t == now) 1f else 0.45f
+    LazyColumn(Modifier.fillMaxWidth(), list, contentPadding = PaddingValues(start = Gap.l, end = Gap.l, bottom = 40.dp)) {
         item { Text(n.place.ifBlank { tr("Ein Abend für euch", "An evening of your own") }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.headlineSmall)
-            Text(listOf(fmt.format(Date(n.at)), n.why).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(bottom = Gap.s), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+            Text(listOf(fmt.format(Date(n.at)), n.why).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(bottom = Gap.s), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            if (onHear != null && page.isNotEmpty()) FilledTonalButton(onHear, Modifier.heightIn(min = 48.dp)) { Icon(if (now == null) Icons.AutoMirrored.Filled.VolumeUp else Icons.Default.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(Gap.s)); Text(if (now == null) tr("Vorlesen", "Read aloud") else tr("Aufhören", "Stop")) } }
         items(page.size) { i -> val m = page[i]; val mine = m.role == "user"
             if (i == 0 || page[i - 1].role != m.role) Text(if (mine) tr("Du", "You") else if (n.why.startsWith("»")) tr("Erzähler", "Narrator") else name, Modifier.padding(top = Gap.m), style = MaterialTheme.typography.labelLarge, color = if (mine) cs.onSurfaceVariant else cs.primary)
-            Text(renderEmphasis(m.text, cs.onSurfaceVariant), Modifier.padding(top = 4.dp), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) }
+            Text(renderEmphasis(m.text, cs.onSurfaceVariant), Modifier.padding(top = 4.dp).graphicsLayer { alpha = lit(m.text) }, style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) }
         if (n.eyes.isNotBlank()) item { Surface(Modifier.fillMaxWidth().padding(top = Gap.l), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Column(Modifier.padding(Gap.m)) {
             Text(app.velthar.game.Eyes.title(name), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = cs.primary)
             Text(n.eyes, Modifier.padding(top = Gap.s), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) } } }

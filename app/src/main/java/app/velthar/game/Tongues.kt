@@ -34,15 +34,23 @@ object Tongues {
                 out += x until nl; s = nl + 1 } }
         var at = 0; for (r in acts) { add(at, r.first); at = r.last + 1 }; add(at, text.length)
         return out.mapNotNull { r -> var a = r.first; var b = r.last; while (a <= b && text[a].isWhitespace()) a++; while (b >= a && text[b].isWhitespace()) b--; (a..b).takeIf { b >= a && text.substring(a, b + 1).any(Char::isLetter) } } }
+    /** Many languages change their endings with who speaks to whom ("ma chérie" to a man was the first slip). */
+    private fun who(c: Character, p: Profile?): String {
+        val she = if (c.fromTemplate != null || c.voice != null) app.velthar.ai.NaturalVoice.voiceFor(c).female else app.velthar.ai.RadioPlay.female(c.name, "${c.appearanceSource} ${c.tagline}"); val says = "Es spricht ${c.name}" + (when (she) { true -> " (weiblich)"; false -> " (männlich)"; null -> "" })
+        val to = when (p?.prefs?.gender) { "w" -> "einer Frau"; "m" -> "einem Mann"; "nb" -> "einer nichtbinären Person (möglichst ohne Geschlecht anreden)"; else -> "jemandem, dessen Geschlecht unbekannt ist (möglichst ohne Geschlecht anreden)" }
+        return "$says zu $to; Endungen und Kosenamen passen dazu. "
+    }
     /** System and question for the translation of [text]; null if nothing was said. */
-    fun ask(c: Character, text: String): Pair<String, String>? { val t = of(c) ?: return null; val l = said(text); if (l.isEmpty()) return null
-        return ("Du übersetzt, was eine Figur sagt, ins Sprachen-Ziel »${t.name}«: natürlich gesprochen, richtig, eher einfach, in der üblichen Schrift dieser Sprache. Namen bleiben. " + (if (t.made) "Es ist eine erfundene Sprache (klingt so: »${t.hello}«): nimm bekannte Wörter und Regeln, wo es sie gibt, und bilde fehlende Wörter in genau diesem Klang; nie $home stehen lassen. " else "") +
-            "Jede Zeile beginnt mit ihrer Nummer und einem |. Antworte mit genau denselben Nummern, eine Zeile pro Nummer, nur mit der Übersetzung, ohne Erklärung und ohne das Original.") to l.mapIndexed { i, r -> "${i + 1}| ${text.substring(r)}" }.joinToString("\n") }
+    fun ask(c: Character, text: String, player: Profile? = null): Pair<String, String>? { val t = of(c) ?: return null; val l = said(text); if (l.isEmpty()) return null
+        return ("Du übersetzt, was eine Figur sagt, ins Sprachen-Ziel »${t.name}«: natürlich gesprochen, richtig, eher einfach, in der üblichen Schrift dieser Sprache. Namen bleiben. " + who(c, player) + (if (t.made) "Es ist eine erfundene Sprache (klingt so: »${t.hello}«): nimm bekannte Wörter und Regeln, wo es sie gibt, und bilde fehlende Wörter in genau diesem Klang; nie $home stehen lassen. " else "") +
+            "Jede Zeile beginnt mit ihrer Nummer und einem |. Antworte mit genau denselben Nummern, eine Zeile pro Nummer, nur mit der Übersetzung, ohne Erklärung, ohne Klammern um Wörter und ohne das Original.") to l.mapIndexed { i, r -> "${i + 1}| ${text.substring(r)}" }.joinToString("\n") }
     /** Puts the translated pieces in their places, with the meaning behind each; [text] itself if too much is missing. */
-    fun join(text: String, got: String?): String { val l = said(text); val lines = Regex("(?m)^\\s*(\\d+)\\s*\\|\\s*(.+?)\\s*$").findAll(got.orEmpty()).associate { it.groupValues[1].toInt() to it.groupValues[2].replace("*", "").replace("⟨", "").replace("⟩", "") }
+    fun join(text: String, got: String?): String { val l = said(text); val lines = Regex("(?m)^\\s*(\\d+)\\s*\\|\\s*(.+?)\\s*$").findAll(got.orEmpty()).associate { it.groupValues[1].toInt() to it.groupValues[2].replace(MARKS, "") }
         fun of(i: Int) = lines[i + 1]?.takeIf { x -> x.any(Char::isLetter) && x.length <= 40 + 5 * (l[i].last - l[i].first + 1) }
         if (l.isEmpty() || l.indices.count { of(it) != null } * 3 < l.size * 2) return text
         val b = StringBuilder(); var at = 0; for ((i, r) in l.withIndex()) { b.append(text, at, r.first); val was = text.substring(r); val x = of(i); b.append(if (x == null || x.equals(was, true)) was else "$x ⟨$was⟩"); at = r.last + 1 }; return b.append(text, at, text.length).toString() }
+    /** Some models put every invented word in little brackets. */
+    private val MARKS = Regex("[*⟨⟩‹›\\[\\]]")
     private val PAIR = Regex("[^*\\n⟩]*⟨([^⟩]*)⟩")
     /** Back again, for the AI and for whoever searches old chats: everything in the language of the app. */
     fun home(text: String) = if ('⟨' !in text) text else PAIR.replace(text) { val g = it.value; (if (g.first().isWhitespace()) " " else "") + it.groupValues[1] }.trim()

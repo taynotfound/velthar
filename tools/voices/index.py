@@ -16,8 +16,9 @@ for lang in ('de', 'en', 'fr', 'es', 'it'):
             t = f'{UP}/{lang}-{size}.{f}'
             if not os.path.exists(t): os.link(f'{d}/{f}', t)
         out.append(dict(id=f'{lang}-{size}', lang=lang, big=size == 'big', base=f'{API}{lang}-{size}.', files=files))
-# Supertonic 3 comes from its own page, at a pinned revision.
-out.append(dict(id='supertonic3', lang=None, big=False, base='https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/', files=[
+# Supertonic 3 (MIT, supertonic3.license.txt lies next to it) is a copy of
+# https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/
+out.append(dict(id='supertonic3', lang=None, big=False, base=f'{API}supertonic3.', files=[
     ['duration_predictor.int8.onnx', 3700147, 'c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db'],
     ['text_encoder.int8.onnx', 36416150, 'c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff'],
     ['tts.json', 8253, '42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09'],

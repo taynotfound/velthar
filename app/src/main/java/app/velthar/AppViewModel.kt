@@ -2063,7 +2063,7 @@ ${Prompts.contentRules(profile.filters)}
                 recordLived(c, pause, parsed.lived, pauseAt)
                 if (nudge == null) parsed = parsed.copy(text = app.velthar.game.Dates.rolled(history, parsed.text, profile.filters, c), affectionDelta = if (playing || taught != null || c.kindOf == Kind.PET) parsed.affectionDelta else app.velthar.game.Backbone.earned(parsed.affectionDelta, history))
                 // Bookkeeping reads the app's own language; what is shown and heard is theirs.
-                val uttered = app.velthar.game.Tongues.ask(c, parsed.text).takeIf { taught == null && !isSafety(userText) }?.let { (s, q) -> app.velthar.game.Tongues.join(parsed.text, attempt { router(Role.UTILITY).complete(s, listOf(ChatMessage("user", q)), "low", 900) }) } ?: parsed.text
+                val uttered = app.velthar.game.Tongues.ask(c, parsed.text, profile).takeIf { taught == null && !isSafety(userText) }?.let { (s, q) -> app.velthar.game.Tongues.join(parsed.text, attempt { router(Role.UTILITY).complete(s, listOf(ChatMessage("user", q)), "low", 900) }) } ?: parsed.text
                 notifyReply(c.name, uttered, chatId = charId)
                 egg?.let(::foundEgg)
                 if (data.settings.autoRead && !handsFree) speak(c, uttered, auto = true)

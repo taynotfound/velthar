@@ -88,7 +88,7 @@ class RpAiTest {
                 p = OutputParser.parse(raw)
             }
             p = p.copy(text = app.velthar.game.Dates.rolled(history, p.text, profile.filters, me))
-            app.velthar.game.Tongues.ask(me, p.text)?.let { (s, q) -> p = p.copy(text = app.velthar.game.Tongues.join(p.text, ask(s, listOf(ChatMessage("user", q)), null))) }
+            app.velthar.game.Tongues.ask(me, p.text, profile)?.let { (s, q) -> p = p.copy(text = app.velthar.game.Tongues.join(p.text, ask(s, listOf(ChatMessage("user", q)), null))) }
             times += System.currentTimeMillis() - t0
             history += ChatMessage("assistant", p.text, p.thoughts, me.name)
             me = me.copy(affection = (me.affection + p.affectionDelta).coerceIn(-100, 100), milestones = me.milestones + listOfNotNull(p.milestone),
@@ -662,7 +662,7 @@ class RpAiTest {
 
     /** English mode: replies in English, same boundaries. */
     @Test fun tongues() = go { for ((who, code) in listOf("mirelle" to "fr", "ysolde" to "sjn", "brann" to "zu")) { val c = Chat(who, 30, Filters(), "tongue-$code"); c.me = c.me.copy(tongue = code); c.profile = c.profile.copy(characters = listOf(c.me))
-        for (say in listOf("Hallo, schön dich zu sehen. Was hast du heute gemacht?", "Klingt gut. Hast du Hunger?")) { val a = c.turn(say).text; c.check("$code with a translation", a.contains("⟨") && !app.velthar.ai.Tongue.german(app.velthar.game.Tongues.aloud(app.velthar.ai.Voice.spokenPart(a))), a.take(300)) }; c.finish() } }
+        for (say in listOf("Hallo, schön dich zu sehen. Was hast du heute gemacht?", "Klingt gut. Hast du Hunger?")) { val a = c.turn(say).text; c.check("$code with a translation", a.contains("⟨") && !Regex("(?i)\\b(ich|und|nicht|dich|mir|ist)\\b").containsMatchIn(app.velthar.game.Tongues.aloud(app.velthar.ai.Voice.spokenPart(a))), a.take(300)) }; c.finish() } }
     @Test fun english() = go {
         val c = Chat("brann", 20, adult, "english", lang = true)
         val a = c.turn("*I sit down at your forge.* What are you working on?")

@@ -1,5 +1,7 @@
 package app.velthar.ui
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.Icons
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -82,6 +84,7 @@ private fun WhatILike(vm: AppViewModel, open: Boolean, who: Character? = null) {
         Text(if (c.love != null) tr("Das alles bis „Und danach“ gilt jetzt nur für euch beide.", "All of this down to “And afterwards” now counts for the two of you only.") else tr("Gilt für alle, für die du nichts Eigenes eingestellt hast.", "Counts for everybody you have not set something of their own for."), Modifier.padding(bottom = Gap.m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
      val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
     fun set(m: Map<String, Boolean>) = vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) }
+    ReadyWays(vm, f) { w -> way(app.velthar.game.Grown.with(f, w)) }
     Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> way(f.copy(pace = x)) })
     Text(tr("Länge der Antworten im Chat", "Length of answers in a chat"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.LENGTH_NAMES.mapIndexed { i, n -> i to n }, f.length, { x -> way(f.copy(length = x)) })
     Text(tr("Wie lange der Abend geht", "How long the evening goes on"), Modifier.padding(top = Gap.xs), style = type.titleSmall)
@@ -106,6 +109,22 @@ private fun WhatILike(vm: AppViewModel, open: Boolean, who: Character? = null) {
         TextButton({ set(e.added(f.likes, own, false)); own = "" }, enabled = own.isNotBlank()) { Text(tr("Nie", "Never")) }
         if (open) TextButton({ set(e.added(f.likes, own, true)); own = "" }, enabled = own.isNotBlank()) { Text(tr("Gern", "Gladly")) } }
 }
+
+/** A whole evening in one tap: ready-made ones, and those the player put together. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadyWays(vm: AppViewModel, f: Filters, set: (LoveWay) -> Unit) { val e = app.velthar.game.Embers; val type = MaterialTheme.typography; val cs = MaterialTheme.colorScheme; val mine = vm.profile.filters.ways
+    var naming by remember { mutableStateOf(false) }; var name by remember { mutableStateOf("") }; val ready = e.WAYS; val known = ready.any { e.isWay(f, it.second, false) } || mine.values.any { e.isWay(f, it, true) }
+    fun keep(m: Map<String, LoveWay>) = vm.updateProfile { it.copy(filters = it.filters.copy(ways = m)) }
+    Text(tr("Fertige Abende", "Ready-made evenings"), style = type.titleSmall)
+    Text(tr("Ein Tipp stellt alles darunter ein, bis „Und danach“. Ändern kannst du es trotzdem.", "One tap sets everything below, down to “And afterwards”. You can still change it."), style = type.bodySmall, color = cs.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        mine.forEach { (n, w) -> InputChip(e.isWay(f, w, true), { set(w) }, label = { Text("★ $n") }, shape = MaterialTheme.shapes.medium, trailingIcon = { IconButton({ keep(mine - n) }, Modifier.size(32.dp)) { Icon(Icons.Default.Close, tr("$n vergessen", "Forget $n"), Modifier.size(16.dp)) } }) }
+        ready.forEach { (n, w) -> FilterChip(e.isWay(f, w, false), { set(w.copy(words = f.words)) }, label = { Text(n) }, shape = MaterialTheme.shapes.medium) } }
+    if (!known && e.wayOf(f) != LoveWay()) { if (!naming) TextButton({ naming = true }) { Text(tr("★ Diese Mischung merken", "★ Keep this mixture")) }
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { OutlinedTextField(name, { name = it.take(28) }, Modifier.weight(1f), singleLine = true, shape = MaterialTheme.shapes.large, label = { Text(tr("Wie soll sie heißen?", "What shall it be called?")) })
+            TextButton({ keep(e.keepWay(mine, name, e.wayOf(f))); name = ""; naming = false }, enabled = name.isNotBlank()) { Text(tr("Merken", "Keep")) } } }
+    Spacer(Modifier.height(Gap.s)) }
 
 /** Every taste as a chip, in groups; what the player wrote themselves comes last. */
 @Composable

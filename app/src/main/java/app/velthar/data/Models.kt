@@ -628,6 +628,7 @@ data class Filters(
     val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
     val dice: OwnDice = OwnDice(),    // sides the player wrote for the two dice (game/Dice.kt)
     val likes: Map<String, Boolean> = emptyMap(),  // up close, for adults: what the player enjoys (true) and what never happens (false); see game/Embers
+    val ways: Map<String, LoveWay> = emptyMap(),   // evenings the player put together, by the name they gave them
     val evening: Int = 0,            // how long a love scene goes on: 0 = as it comes, 1 short, 2 long, 3 until the player ends it
     val after: Int = 0,              // after a love scene: 0 = as they are, else what does the player good (game/Embers.kt)
     val words: Int = 0,              // explicit scenes: 0 = as the character talks, 1 tender, 2 plain, 3 dirty

@@ -462,6 +462,16 @@ object Embers {
     /** How many answers in a row have been close: a scene that goes on has to go somewhere. */
     fun deep(turns: List<ChatMessage>): Int { val l = turns.filter { it.role == "assistant" }.takeLast(60).asReversed().map { near(it.text) }; if (l.firstOrNull() != true) return 0
         val end = l.indices.firstOrNull { !l[it] && l.getOrNull(it + 1) != true && l.getOrNull(it + 2) != true } ?: l.size; return end }   // an answer or two that are only a laugh or a sip of water don't start the evening anew
+    /** Evenings to pick in one go; how plainly one speaks is left as it is. */
+    val WAYS get() = listOf(tr("Langer Winterabend", "Long winter evening") to LoveWay(1, 2, 1, after = 1, evening = 2), tr("Kurz und stürmisch", "Short and stormy") to LoveWay(2, 0, 3, after = 1, evening = 1),
+        tr("Kichern unter der Decke", "Giggling under the blanket") to LoveWay(0, 0, 2, after = 3), tr("Fast ohne Worte", "Almost without words") to LoveWay(1, 1, 4, after = 5),
+        tr("Vor dem Abschied", "Before a farewell") to LoveWay(1, 2, 6, after = 2, evening = 2), tr("Etwas Verbotenes", "Something forbidden") to LoveWay(2, 0, 5, after = 4))
+    const val WAYS_MOST = 8
+    fun wayOf(f: Filters) = LoveWay(f.pace, f.length, f.mood, f.words, f.after, f.evening)
+    /** Is this what is set right now? For the ready-made ones the choice of words doesn't count. */
+    fun isWay(f: Filters, w: LoveWay, own: Boolean) = wayOf(f) == if (own) w else w.copy(words = f.words)
+    /** Kept under a name; the same name again means the new one counts, and the oldest makes room. */
+    fun keepWay(m: Map<String, LoveWay>, name: String, w: LoveWay): Map<String, LoveWay> { val n = name.trim().take(28); return if (n.isEmpty()) m else ((m - n) + (n to w)).entries.toList().takeLast(WAYS_MOST).associate { it.key to it.value } }
     /** The choices as shown, in the order of [Filters.evening]. */
     val EVENING_NAMES get() = listOf(tr("Wie es kommt", "As it comes"), tr("Kurz", "Short"), tr("Lang", "Long"), tr("Bis ich es sage", "Until I say so"))
     private fun last(f: Filters) = when (f.evening) { 1 -> 5; 2 -> 20; 3 -> Int.MAX_VALUE; else -> if (f.pace == 1) 12 else 9 }

@@ -168,8 +168,9 @@ internal fun SpotBar(c: Character, turns: List<ChatMessage>, hunt: app.velthar.g
     else Ways(if (tried.isEmpty()) tr("🔎 Wo ist $n am empfindlichsten? Fang irgendwo an.", "🔎 Where is $n most sensitive? Begin anywhere.") else s.says(c, turns), s.left(turns).map { it.name to s.line(it, tried.isEmpty()) }, onWrite) }
 
 /** The ways into it, as buttons between the stage directions: a row of their own would take the words their room. */
-internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit): List<Pair<String, () -> Unit>> { val s = app.velthar.game.Spot; val n = c.name.callName()
-    return if (!c.spotKnown) listOf(tr("🔎 Empfindlichste Stelle", "🔎 Most sensitive spot") to open) else listOf(tr("✨ Genau da: ${s.of(c).name}", "✨ Right there: ${s.of(c).name}") to { onWrite(s.again(c)) }, (if (c.mineKnown.isEmpty()) tr("🔎 Jetzt sucht $n deine", "🔎 Now $n looks for yours") else tr("🔎 $n noch einmal suchen lassen", "🔎 Let $n look again")) to { onWrite(s.seek()) }) }
+internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit): List<Pair<String, () -> Unit>> { val s = app.velthar.game.Spot; val n = c.name.callName(); val e = app.velthar.game.Embers
+    val more = if (c.nights.isEmpty() || (e.secrets(c) - e.found(c)).isEmpty()) emptyList() else listOf(tr("💬 Was magst du?", "💬 What do you like?") to { onWrite(app.velthar.game.Knows.ask()) })
+    return more + if (!c.spotKnown) listOf(tr("🔎 Empfindlichste Stelle", "🔎 Most sensitive spot") to open) else listOf(tr("✨ Genau da: ${s.of(c).name}", "✨ Right there: ${s.of(c).name}") to { onWrite(s.again(c)) }, (if (c.mineKnown.isEmpty()) tr("🔎 Jetzt sucht $n deine", "🔎 Now $n looks for yours") else tr("🔎 $n noch einmal suchen lassen", "🔎 Let $n look again")) to { onWrite(s.seek()) }) }
 
 /** What is going on in secret at this fire and could go on now. */
 @Composable

@@ -172,6 +172,22 @@ object Embers {
     /** In an adventure: while two of them are close, the tale leaves its surprises for another page. */
     fun undisturbed(turns: List<ChatMessage>, p: Profile) = Grown.sensual(p) && at(turns, p.filters.safeword).let { it == At.THERE || it == At.AFTER }
 
+    /** In an adventure, on the first page after two of them had time for each other: the rest come back, and they are not stupid. [p] through [Grown.cast]. */
+    fun others(comps: List<Character>, p: Profile, turns: List<ChatMessage>): String { val t = turns.filter { it.role != "image" }; if (!Grown.sensual(p) || t.size < 5 || app.velthar.ai.Prompts.signal(t.last().text, p.filters.safeword) >= 2 || at(t, p.filters.safeword) != At.NONE) return ""
+        if (at(t.dropLast(2), p.filters.safeword).let { it != At.THERE && it != At.AFTER }) return ""
+        val here = comps.filter { !it.dead && !it.isPlayer }; val lately = t.takeLast(10).joinToString("\n") { it.text }; val with = here.filter { it.kindOf == Kind.HUMAN }.maxByOrNull { c -> lately.split(c.name.callName()).size * 1000 + c.affection } ?: return ""; val w = with.name.callName()
+        val seed = t.size; fun pick(l: List<String>) = l[Math.floorMod(seed + l.size, l.size)]
+        val said = here.filter { it.id != with.id }.sortedByDescending { it.affection }.take(2).map { c -> val n = c.name.callName(); val shame = Shame.of(c)
+            fun v(k: String) = c.traits[k] ?: 0
+            when {
+            c.kindOf == Kind.PET -> pick(listOf("$n schnuppert auffällig lange erst am Spieler, dann an $w", "$n bringt stolz ein Kleidungsstück an, das dort nicht hingehört, wo es lag"))
+            shame >= 60 -> pick(listOf("$n sieht die beiden nicht an, und zwar so gründlich, dass es jeder merkt", "$n hat angeblich nichts gehört und sagt das, bevor jemand fragt"))
+            c.affection >= 65 && (v("impulsiv") >= 5 || v("dominant") >= 5) -> pick(listOf("$n geht heute ganz zufällig auf der anderen Seite des Spielers und gibt den Platz nicht her", "$n fordert $w bei der nächsten Kleinigkeit zum Wettstreit heraus und weiß selbst, warum"))
+            c.affection >= 65 && v("humor") < 4 -> pick(listOf("$n ist eine Spur stiller als sonst, gönnt es den beiden trotzdem und braucht dafür genau einen Satz", "$n fragt den Spieler etwas Belangloses, nur um neben ihm zu gehen"))
+            c.affection < 0 -> "$n verdreht die Augen und will endlich weiter"
+            shame < 25 || v("humor") >= 4 -> pick(listOf("$n hat eine Wette darauf laufen gehabt und verlangt jetzt den Gewinn", "$n lobt die Geräuschdämmung der Gegend", "$n hat extra laut gesungen und möchte dafür Dank"))
+            else -> pick(listOf("$n hat zwei Becher mehr warm gestellt und sagt nichts dazu", "$n grinst in den Kragen und wechselt das Thema")) } }
+        return if (said.isEmpty()) "" else " | DIE ANDEREN SIND WIEDER DA: Der Spieler und $w hatten eben Zeit für sich, und man sieht es ihnen an. ${said.joinToString(". ")}. $w reagiert darauf auf eigene Art. Zwei, drei Sätze insgesamt, mit Witz, ohne Streit und ohne zu erzählen, was war; niemand macht dem Spieler ein schlechtes Gewissen. Dann geht die Geschichte weiter." }
     /** Around the fire others are watching: what happens there stays a hint, the rest belongs to the two of them alone. [p] already through [Grown.cast]. */
     /** Everybody who spoke between two messages of the player counts as one answer: three jokes from the others don't end a kiss. */
     fun rounds(turns: List<ChatMessage>): List<ChatMessage> = turns.filter { it.role != "image" }.fold(mutableListOf()) { l, m -> if (m.role == "assistant" && l.lastOrNull()?.role == "assistant") l[l.lastIndex] = l.last().let { it.copy(text = it.text + "\n" + m.text) } else l += m; l }

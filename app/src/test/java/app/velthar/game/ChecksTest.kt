@@ -39,6 +39,17 @@ class ChecksTest {
         assertEquals(p(null), p(Sheet()))
         assertEquals("hurt makes it harder", p(null) - 10, p(Sheet(marks = listOf("HURT")))); assertEquals("but does not matter for talking", 60, Checks.chance(PenPaper.on(c.copy(skill = "Diplomatie"), Sheet(marks = listOf("HURT"))), emptyList()))
         assertEquals(p(null) + 20, p(Sheet(push = true))); assertEquals(84, p(Sheet(spark = true))); assertEquals("no spark left", 60, p(Sheet(spark = true, sparks = 0))) }
+    @Test fun friendsPlayByTheBookToo() { val r = Roll("Kraft", 9, 9, 14); val put = Party.Put(spark = true, push = true, card = true); val line = Party.mark(Checks.line("Ich stemme das Tor hoch.", r), put)
+        assertEquals("Ich stemme das Tor hoch." to r, Checks.lineOf(line)); assertEquals(put, Party.split(line).second); assertEquals("only with the book", null, Checks.lineOf(Checks.line("Ich stemme.", r)).second); assertEquals("Hallo", Checks.shared(Party.mark("Hallo", Party.Put())))
+        val room = app.velthar.ai.Multiplayer.Room("a1", "adventure", "T", members = listOf(app.velthar.ai.Multiplayer.Member("tay", "Tay"), app.velthar.ai.Multiplayer.Member("ben", "Ben")))
+        fun m(n: Int, who: String, t: String) = app.velthar.ai.Multiplayer.Msg(n, who.ifEmpty { "x" }, if (who.isEmpty()) "narrator" else "player", t)
+        fun fail(t: String, p: Party.Put = Party.Put()) = Party.mark(Checks.line(t, Roll("Kraft", 2, 0, 12)), p)
+        val a = listOf(m(1, "", "Ihr steht vor dem Tor."), m(2, "tay", fail("Ich ziehe.", Party.Put(push = true))), m(3, "ben", Checks.line("Ich drücke.", Roll("Kraft", 2, 0, 12)))); val one = Party.table("a1", a)
+        assertEquals("only who plays by it has a sheet", setOf("tay"), one.sheets.keys); assertEquals(2, one.of("tay").strain); assertEquals(1, one.of("tay").marks.size); assertEquals(1, one.doom); assertEquals(1, one.of("ben").doom)
+        val told = Party.told(room, a); assertTrue(told, "- Tay: REGELBOGEN" in told && "- Ben" !in told); assertEquals("told once", "", Party.told(room, a + m(4, "", "Es knarrt.")))
+        val b = Party.table("a1", a + m(4, "", "Es knarrt.") + m(5, "ben", fail("Ich trete zu."))); assertEquals("one doom for all", 2, b.of("tay").doom); assertEquals(setOf("tay", "ben"), b.sheets.keys)
+        val c = Party.table("a1", a + m(4, "", "Kapitel 2 · Der Hof\n\nDahinter liegt ein Hof.")); assertTrue("a new chapter, a fresh sheet", c.sheets.isEmpty() && c.doom == 0)
+        val card = Party.with(Sheet(), Party.Put(card = true), "a1", "tay", 0); assertTrue(card.card.isNotBlank()); val d = Party.table("a1", listOf(m(1, "tay", Party.mark("Ich warte.", Party.Put(card = true))))); assertEquals(listOf(card.card), d.of("tay").seen); assertEquals(4, d.of("tay").sparks); assertTrue("SCHICKSALSKARTE" in d.notes.single().second) }
     @Test fun closenessIsNeverThrownFor() { assertEquals("Ich küsse Dagny.", Checks.unrolled("[Diplomatie schwer] Ich küsse Dagny.")); assertEquals("[Diplomatie schwer] Ich überrede die Wache.", Checks.unrolled("[Diplomatie schwer] Ich überrede die Wache."))
         val s = Sheet(strain = 3, doom = 7, card = "gast", marks = listOf("HURT", "SPENT"), spark = true, vow = "Heim"); val a = PenPaper.close(s)
         assertEquals(listOf("SPENT"), a.sheet.marks); assertEquals(1, a.sheet.strain); assertEquals("no doom for it", 7, a.sheet.doom); assertEquals("the card waits", "gast", a.sheet.card); assertTrue(a.sheet.spark); assertTrue("SCHICKSALSKARTE" !in a.note && "SCHWUR" !in a.note && "WAS NACHLÄSST" in a.note)

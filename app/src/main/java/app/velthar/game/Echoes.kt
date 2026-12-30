@@ -41,7 +41,7 @@ object Echoes {
     fun together(room: app.velthar.ai.Multiplayer.Room, msgs: List<app.velthar.ai.Multiplayer.Msg>): String { val told = msgs.filter { it.role != "system" && it.role != "staff" && !it.removed }; val pages = told.count { it.role == "narrator" }; if (pages < EVERY || pages % EVERY != 0) return ""
         val old = told.indexOfLast { m -> m.role == "narrator" && told.count { it.role == "narrator" && it.seq >= m.seq } == AGE }; if (old < 0) return ""
         val deeds = told.take(old).filter { it.role != "narrator" && WEIGHTY.containsMatchIn(it.text) }; val m = deeds.getOrNull(((pages / EVERY - 1) * 3) % deeds.size.coerceAtLeast(1)) ?: return ""
-        return "\nAN OLD DEED RETURNS: long ago ${room.nameOf(m.from)} did this: \"${Finds.read(m.text).first.replace('\n', ' ').take(200)}\". In this scene let a consequence of it turn up that the players don't know yet: a witness, thanks, a debt, a rumour, a trace. Show it as part of the scene and don't explain it; if it truly doesn't fit, leave it out." }
+        return "\nAN OLD DEED RETURNS: long ago ${room.nameOf(m.from)} did this: \"${Finds.read(Checks.lineOf(m.text).first).first.replace('\n', ' ').take(200)}\". In this scene let a consequence of it turn up that the players don't know yet: a witness, thanks, a debt, a rumour, a trace. Show it as part of the scene and don't explain it; if it truly doesn't fit, leave it out." }
 
     /** What the page keeps: only when a move was really due. */
     fun of(s: Story, said: String?): Echo? { val i = due(s) ?: return null; return said?.let { Echo(i, s.messages[i].text.replace("*", "").trim().take(200), it) } }

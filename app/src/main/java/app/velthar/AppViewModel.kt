@@ -1422,7 +1422,7 @@ ${Prompts.contentRules(profile.filters)}
         viewModelScope.launch {
             try {
                 val page = Multiplayer.room(room.id, 0)   // the whole story so far, fresh from the server
-                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)) + Multiplayer.course(page.msgs) + app.velthar.game.Settled.togetherNote(page.msgs.filter { it.role == "narrator" && !it.removed }.map { app.velthar.game.Finds.read(it.text).first }) + app.velthar.game.Echoes.together(page.room, page.msgs),
+                val text = stripReasoning(router(Role.MAIN, story = true).complete(Multiplayer.narratorSystem(page.room, Lang.en, Multiplayer.earlier(page.msgs)) + Multiplayer.course(page.msgs) + app.velthar.game.Party.told(page.room, page.msgs) + app.velthar.game.Settled.togetherNote(page.msgs.filter { it.role == "narrator" && !it.removed }.map { app.velthar.game.Finds.read(it.text).first }) + app.velthar.game.Echoes.together(page.room, page.msgs),
                     Multiplayer.narratorHistory(page.room, page.msgs), "low", 700)).trim()
                 // Two players may narrate at once: the server keeps only the first narrator line after the last seq we saw.
                 val told = app.velthar.game.Chapters.page(text, page.msgs, Lang.en)
@@ -1515,14 +1515,14 @@ ${Prompts.contentRules(profile.filters)}
     /** An adventure with friends as a story whose people can stay in touch, and what the player is called in it. */
     suspend fun mpMet(roomId: String): Pair<Story, String> { val page = Multiplayer.room(roomId, 0); val s = app.velthar.game.StoryBook.ofRoom(page.room, page.msgs); val me = page.room.nameOf(data.settings.mpHandle)
         if (s.messages.none { it.role == "assistant" }) return s to me
-        val told = page.msgs.filter { it.role != "system" && !it.removed }.takeLast(60).joinToString("\n") { (if (it.role == "narrator") "Narrator" else page.room.nameOf(it.from)) + ": " + it.text }
+        val told = page.msgs.filter { it.role != "system" && !it.removed }.takeLast(60).joinToString("\n") { (if (it.role == "narrator") "Narrator" else page.room.nameOf(it.from)) + ": " + app.velthar.game.Checks.lineOf(it.text).first }
         return s.copy(state = GameState(npcs = Multiplayer.folk(stripReasoning(router(Role.HELPER).complete(Multiplayer.folkSystem(page.room, Lang.en), listOf(ChatMessage("user", told)), "low", 400)), page.room, page.msgs))) to me }
 
     /** "What happened while I was away?": a short recap of a shared adventure, written by the player's own AI. */
     suspend fun catchUp(roomId: String): String {
         val page = Multiplayer.room(roomId, 0)
         val story = page.msgs.filter { it.role != "system" && !it.removed }.takeLast(60)
-            .joinToString("\n") { (if (it.role == "narrator") "Narrator" else page.room.nameOf(it.from)) + ": " + it.text }
+            .joinToString("\n") { (if (it.role == "narrator") "Narrator" else page.room.nameOf(it.from)) + ": " + app.velthar.game.Checks.lineOf(it.text).first }
         if (story.isBlank()) return tr("Hier ist noch nichts passiert.", "Nothing has happened here yet.")
         return stripReasoning(router(Role.HELPER).complete(
             "Summarize this shared adventure for a player who was away, in 3–5 short sentences: where the group is, what each player's character did, " +

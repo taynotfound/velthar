@@ -43,10 +43,11 @@ object Checks {
     private val LINE = Regex("\\n?🎲 ([\\p{L}][\\p{L} \\-]{0,29}): (\\d{1,2}) \\+ (\\d{1,2}) (?:gegen|against) (\\d{1,2})\\s*$")
     /** In an adventure with friends the die travels with the words, so everyone sees it; older apps show it as text. */
     fun line(text: String, r: Roll) = "$text\n🎲 ${r.skill}: ${r.die} + ${r.bonus} ${tr("gegen", "against")} ${r.need}"
-    fun lineOf(text: String): Pair<String, Roll?> { val m = LINE.find(text) ?: return text to null; val (s, d, b, n) = m.destructured; val r = Roll(s, d.toInt(), b.toInt(), n.toInt())
-        return if (r.die !in 1..20 || r.bonus > 10 || Hard.entries.none { it.need == r.need }) text to null else text.substring(0, m.range.first).trim() to r }
+    fun lineOf(whole: String): Pair<String, Roll?> { val (text, book) = Party.split(whole); val m = LINE.find(text) ?: return text to null; val (s, d, b, n) = m.destructured; val r = Roll(s, d.toInt(), b.toInt(), n.toInt())
+        // By the book, going all out adds to the throw and what sticks to you makes it harder.
+        return if (r.die !in 1..20 || r.bonus > (if (book?.push == true) 10 + PenPaper.PUSH else 10) || Hard.entries.none { r.need - it.need in (if (book != null) setOf(0, PenPaper.HINDER, 2 * PenPaper.HINDER) else setOf(0)) }) text to null else text.substring(0, m.range.first).trim() to r }
     /** The same for the narrator of such an adventure, who works in English. */
-    fun shared(text: String): String { val (said, r) = lineOf(text); return if (r == null) text else "$said (DICE, ${r.skill}: " + when (end(r)) { End.TRIUMPH -> "TRIUMPH, works brilliantly with an unexpected bonus"; End.SUCCESS -> "SUCCESS"; End.PRICE -> "SUCCESS AT A PRICE, a cost or complication"; End.FAIL -> "FAILURE, but the story moves on"; End.FUMBLE -> "FUMBLE, goes memorably and comically wrong" } + ")" }
+    fun shared(text: String): String { val (said, r) = lineOf(text); return if (r == null) said else "$said (DICE, ${r.skill}: " + when (end(r)) { End.TRIUMPH -> "TRIUMPH, works brilliantly with an unexpected bonus"; End.SUCCESS -> "SUCCESS"; End.PRICE -> "SUCCESS AT A PRICE, a cost or complication"; End.FAIL -> "FAILURE, but the story moves on"; End.FUMBLE -> "FUMBLE, goes memorably and comically wrong" } + ")" }
     /** What can be rolled for: what you are good at first. */
     fun known(skills: List<SkillProgress>) = (skills.sortedByDescending { it.level * 100 + it.xp }.take(6).map { it.skill } + BASE + Skills.trees.getValue("velthar").map { it.name }).distinctBy { it.lowercase() }
     private val BASE get() = listOf(tr("Geschick", "Agility"), tr("Kraft", "Strength"), tr("Heimlichkeit", "Stealth"), tr("Wahrnehmung", "Perception"), tr("Mut", "Courage"))

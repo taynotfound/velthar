@@ -561,7 +561,7 @@ private fun ChatsTab(vm: AppViewModel, rooms: List<Multiplayer.Room>, modifier: 
                 Modifier.padding(vertical = 24.dp), style = MaterialTheme.typography.bodyMedium)
         }
         items(rooms, key = { it.id }) { r ->
-            val last = r.last?.let { m -> when { m.role == "narrator" -> "📜 "; m.role == "system" -> ""; m.from == st.mpHandle -> tr("Du: ", "You: "); r.adventure -> r.nameOf(m.from) + ": "; else -> "" } + m.text }
+            val last = r.last?.let { m -> when { m.role == "narrator" -> "📜 "; m.role == "system" -> ""; m.from == st.mpHandle -> tr("Du: ", "You: "); r.adventure -> r.nameOf(m.from) + ": "; else -> "" } + (if (m.role == "player") Checks.lineOf(m.text).first else m.text) }
             RoomRow(r, unread = r.seq > (st.mpSeen[r.id] ?: 0) && r.last?.from != st.mpHandle, subtitle = last) { open(r.id) }
         }
     }
@@ -650,6 +650,7 @@ fun RoomScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 Text(tr("Der Erzähler kennt dann deine Figur.", "The narrator will know your character."), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(hero, { hero = it.take(300) }, minLines = 2, label = { Text(tr("Name, Art, Besonderheit", "Name, kind, what stands out")) })
                 if (friends.isNotEmpty()) TakeAlong(friends, along) { along = it }
+                PlayModeChoice(vm)
                 HeroFeelings(r, me, feels, show, { show = it }) { h, v -> feels = feels + (h to v) }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             } },
@@ -733,12 +734,19 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     val r = room; val adventure = r?.adventure == true
     fun mine() = msgs.filter { it.role == "player" && it.from == me }.map { app.velthar.data.ChatMessage("user", it.text) }
     var casting by remember { mutableStateOf(false) }
+    // By the rulebook, if you want: your sheet is worked out from the lines everybody sees.
+    val byBook = adventure && app.velthar.game.PlayMode.of(vm.data.settings) == app.velthar.game.PlayMode.YES; var put by remember(id) { mutableStateOf(app.velthar.game.Party.Put()) }; var sheetOpen by remember { mutableStateOf(false) }
+    val table = remember(id, byBook, msgs.size) { if (byBook) app.velthar.game.Party.table(id, msgs.toList()) else null }
+    val bow = table?.let { app.velthar.game.Party.with(it.of(me), put, id, me, it.at(me)) }
+    fun setBow(f: (app.velthar.data.Sheet) -> app.velthar.data.Sheet) { bow?.let(f)?.let { put = app.velthar.game.Party.Put(it.spark, it.push, it.card.isNotBlank()) } }
     fun send(plain: String) {
-        val magic = if (r?.adventure == true && check == null) app.velthar.game.Spells.castIn(plain, vm.profile)?.let { app.velthar.game.Spells.check(it, mine()) } else null; val roll = thrown ?: (check ?: magic)?.takeIf { r?.adventure == true }?.let { Checks.roll(it, vm.profile.skills, on = vm.worn) }; val text = roll?.let { Checks.line(plain, it) } ?: plain
+        val magic = if (r?.adventure == true && check == null) app.velthar.game.Spells.castIn(plain, vm.profile)?.let { app.velthar.game.Spells.check(it, mine()) } else null; // Whether somebody wants to be close is never thrown for.
+        val roll = thrown ?: (check ?: magic)?.takeIf { r?.adventure == true && !app.velthar.game.Embers.near(plain) }?.let { app.velthar.game.PenPaper.on(it, bow) }?.let { c -> Checks.roll(c, vm.profile.skills, on = vm.worn).let { if (c.twice) it.copy(die = maxOf(it.die, kotlin.random.Random.nextInt(1, 21))) else it } }
+        val text = (roll?.let { Checks.line(plain, it) } ?: plain).let { if (byBook) app.velthar.game.Party.mark(it, put) else it }
         input = ""; thrown = roll
         scope.launch {
             try {
-                Multiplayer.say(id, text); if (roll != null) vm.sfx(app.velthar.ai.Sfx.DICE); thrown = null; check = null; poll()
+                Multiplayer.say(id, text); if (roll != null) vm.sfx(app.velthar.ai.Sfx.DICE); thrown = null; check = null; put = app.velthar.game.Party.Put(); poll()
                 room?.takeIf { it.adventure }?.let { vm.mpPlayed(it, msgs.lastOrNull { m -> m.role == "narrator" }?.text.orEmpty()) }
                 // The narrator answers once everyone has made a move; otherwise the bar above offers "narrate now".
                 room?.takeIf { it.adventure && Multiplayer.waitingFor(it, msgs).isEmpty() }?.let { vm.narrateTogether(it) }
@@ -803,12 +811,13 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
             if (!member) Button({ scope.launch { runCatching { Multiplayer.join(id) }.onSuccess { poll() }.onFailure { failed = it.message } } },
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) { Text(tr("Mitspielen", "Join this adventure")) }
             else Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp)) {
-              check?.let { c -> Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { Odds(c, vm.profile.skills); IconButton({ check = null }, enabled = thrown == null) { Icon(Icons.Default.Close, tr("Doch nicht würfeln", "Don't roll"), Modifier.size(18.dp)) } } }
+              if (bow != null) SheetBar(bow, thrown == null, { sheetOpen = true }, ::setBow)
+              check?.let { c -> Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { CompositionLocalProvider(LocalSheet provides bow) { Odds(c, vm.profile.skills) }; IconButton({ check = null }, enabled = thrown == null) { Icon(Icons.Default.Close, tr("Doch nicht würfeln", "Don't roll"), Modifier.size(18.dp)) } } }
               if (r?.adventure == true && input.isBlank() && waiting.any { it.handle == me }) MoveIdeas(ideas, musing, { input = it }) {
                   muse()
               }
               Row(verticalAlignment = Alignment.CenterVertically) {
-                if (r?.adventure == true) IconButton({ choosing = true }, enabled = thrown == null) { Icon(Icons.Default.Casino, tr("Würfeln", "Roll the dice")) }
+                if (r?.adventure == true && vm.data.settings.dice) IconButton({ choosing = true }, enabled = thrown == null) { Icon(Icons.Default.Casino, tr("Würfeln", "Roll the dice")) }
                 if (r?.adventure == true && vm.profile.spells.isNotEmpty()) IconButton({ casting = true }, enabled = thrown == null) { Icon(Icons.Default.AutoFixHigh, tr("Zaubern", "Cast a spell")) }
                 OutlinedTextField(input, { input = it }, Modifier.weight(1f), maxLines = 4, shape = MaterialTheme.shapes.extraLarge, leadingIcon = if (r?.adventure == true && vm.profile.bag.isNotEmpty()) ({ BagButton { bag = true } }) else null,
                     placeholder = { Text(when { r?.adventure == true -> tr("Was tust du?", "What do you do?"); r?.id == Multiplayer.LOBBY -> tr("Auf dem Marktplatz etwas sagen", "Say something on the square"); r?.kind == "lobby" -> tr("Hier etwas sagen", "Say something here"); else -> tr("Nachricht", "Message") }) })
@@ -819,6 +828,7 @@ private fun RoomChat(vm: AppViewModel, id: String, modifier: Modifier, onRoom: (
     }
     if (casting) CastSheet(vm, app.velthar.data.Story(messages = mine()), thrown == null, { casting = false }) { words, c -> casting = false; check = c; send(words) }
     if (bag) InventorySheet(listOf(BagPage(tr("Du", "You"), tr("Deine Tasche", "Your bag"), vm.profile.bag, notes = vm.profile.itemNotes, use = ItemUse(tr("Benutzen", "Use")) { x -> bag = false; input = (input.trimEnd() + " " + tr("Ich nehme aus meiner Tasche: $x. ", "I take from my bag: $x. ")).trimStart() }))) { bag = false }
+    if (sheetOpen && bow != null && table != null) ModalBottomSheet({ sheetOpen = false }) { SheetPage(app.velthar.data.Story(id = app.velthar.game.Party.seed(id, me), sheet = bow, messages = List(table.at(me)) { app.velthar.data.ChatMessage("user", "") }), thrown == null, ::setBow, party = true) { sheetOpen = false; input = tr("Ich suche einen sicheren Platz und raste.", "I look for a safe place and rest.") } }
     if (choosing) RollDialog(vm.profile.skills, { choosing = false }) { check = it; choosing = false }
 
     var sheet by remember { mutableStateOf<app.velthar.data.Written?>(null) }; sheet?.let { PaperView(it, { b -> vm.sharing = b }) { sheet = null } }

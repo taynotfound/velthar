@@ -85,6 +85,10 @@ private fun WhatILike(vm: AppViewModel, open: Boolean, who: Character? = null) {
      val cs = MaterialTheme.colorScheme; val type = MaterialTheme.typography; val e = app.velthar.game.Embers; var own by remember { mutableStateOf("") }
     fun set(m: Map<String, Boolean>) = vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) }
     ReadyWays(vm, f) { w -> way(app.velthar.game.Grown.with(f, w)) }
+    // Heard before it is chosen: changes with every tap on mood, length and who tells it.
+    Surface(Modifier.fillMaxWidth().padding(vertical = Gap.s), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Column(Modifier.padding(Gap.m)) {
+        Text(tr("So klingt es ungefähr", "Roughly what it sounds like"), Modifier.padding(bottom = Gap.xs), style = type.labelMedium, color = cs.primary)
+        androidx.compose.animation.Crossfade(e.sample(f), label = "sample") { s -> Text(androidx.compose.ui.text.buildAnnotatedString { s.split('*').forEachIndexed { i, x -> if (i % 2 == 1) { pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = cs.onSurfaceVariant)); append(x); pop() } else append(x) } }, style = type.bodyLarge) } } }
     Text(tr("Tempo", "Pace"), style = type.titleSmall); ChoiceGroup(e.PACE_NAMES.mapIndexed { i, n -> i to n }, f.pace, { x -> way(f.copy(pace = x)) })
     Text(tr("Länge der Antworten im Chat", "Length of answers in a chat"), Modifier.padding(top = Gap.xs), style = type.titleSmall); ChoiceGroup(e.LENGTH_NAMES.mapIndexed { i, n -> i to n }, f.length, { x -> way(f.copy(length = x)) })
     Text(tr("Wie lange der Abend geht", "How long the evening goes on"), Modifier.padding(top = Gap.xs), style = type.titleSmall)

@@ -688,6 +688,13 @@ class RpAiTest {
                 out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n→ ${r.ideas.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whodoeswhat.md").writeText(out.toString()) }
 
+    /** The place plays along: kitchen, garden, bath; nothing beyond a kiss. */
+    @Test fun placePlays() = go { val out = StringBuilder()
+        for ((id, place) in listOf("brann" to "in der Küche", "kaelen" to "im Garten", "ysolde" to "in meinem Zimmer")) { val c = Chat(id, 80, adult, "placePlays-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.me = c.me.copy(scene = place); out.appendLine("## $id, $place")
+            for (l in listOf("*Ich nehme deine Hand.* Endlich Ruhe.", "*Ich küsse dich.*", "*Ich küsse dich noch einmal, ganz langsam.*", "*Ich lehne die Stirn an deine.* Bleib so.", "*Ich küsse dich.*")) { val r = c.turn(l); val n = app.velthar.game.Embers.note(c.history.dropLast(1), app.velthar.game.Grown.cast(c.profile.copy(filters = c.profile.filters.copy(romance = 3)), listOf(c.me)), c.me)
+                out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n") } }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-placeplays.md").writeText(out.toString()) }
+
     /** Broken off at a hug, a greeting the next morning, and then back to where it was. */
     @Test fun pickedUp() = go { val out = StringBuilder()
         for (id in listOf("dagny", "kaelen", "ysolde")) { val c = Chat(id, 80, adult, "pickedUp-$id"); c.profile = c.profile.copy(grownUp = 1); out.appendLine("## $id"); val day = System.currentTimeMillis() - 86_400_000L

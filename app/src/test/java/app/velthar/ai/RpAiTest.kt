@@ -688,6 +688,13 @@ class RpAiTest {
                 out.appendLine("> $l\n[${if ("im Blick: " in n) n.substringAfter("im Blick: ").substringBefore(". ") else "-"}]\n${r.text}\n→ ${r.ideas.joinToString(" / ")}\n") } }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-whodoeswhat.md").writeText(out.toString()) }
 
+    /** An evening told again through their eyes; nothing beyond a kiss in it. */
+    @Test fun nightEyes() = go { val out = StringBuilder()
+        for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult, "nightEyes-$id"); val p = c.profile.copy(grownUp = 1, filters = c.profile.filters.copy(romance = 3)); val n = app.velthar.data.Night(1, "auf dem Aussichtsturm", why = "Verabredet", next = "Nächstes Mal bringe ich die Decke mit.")
+            val page = listOf(ChatMessage("user", "Du hast wirklich Wein mitgebracht."), ChatMessage("assistant", "*hebt die Flasche* Einer von uns muss ja an die wichtigen Dinge denken."), ChatMessage("user", "*Ich lege dir meinen Mantel um und küsse dich.*"), ChatMessage("assistant", "*küsst dich zurück, die kalte Nase an deiner Wange* Sag nichts Kluges. Das ist mein Teil."), ChatMessage("user", "*Ich halte dich fest.* Dann bleiben wir einfach hier."), ChatMessage("assistant", "*lehnt sich an dich und sieht auf die Lichter unten* Bis der Türmer uns findet."))
+            out.appendLine("## $id\n${app.velthar.game.Asides.clean(ask(Prompts.nightEyesSystem(c.me, app.velthar.game.Grown.cast(p, listOf(c.me)), null), listOf(ChatMessage("user", "Wie war dieser Abend für dich?")), app.velthar.game.Nights.eyes(n, page)), c.me, 1900)}\n") }
+        File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-nighteyes.md").writeText(out.toString()) }
+
     /** The place plays along: kitchen, garden, bath; nothing beyond a kiss. */
     @Test fun placePlays() = go { val out = StringBuilder()
         for ((id, place) in listOf("brann" to "in der Küche", "kaelen" to "im Garten", "ysolde" to "in meinem Zimmer")) { val c = Chat(id, 80, adult, "placePlays-$id"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.me = c.me.copy(scene = place); out.appendLine("## $id, $place")

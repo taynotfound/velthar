@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -98,8 +99,8 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
     val sections = remember(c, vm.profile.stories, vm.profile.itemNotes) { chronicleOf(vm, c) }
     val cs = MaterialTheme.colorScheme
     var reading by remember { mutableStateOf<app.velthar.data.Night?>(null) }
-    reading?.let { n -> val page = remember(n) { app.velthar.game.Nights.passage(n, vm.chatFor(c.id).messages, vm.profile.stories.filter { c.id in it.companionIds }.map { it.title to it.messages }) }
-        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName()) } }
+    reading?.let { was -> val n = c.nights.firstOrNull { it.at == was.at } ?: was; val page = remember(was) { vm.nightPage(c, was) }; val e = app.velthar.game.Nights
+        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName(), vm.isWaiting(e.eyesKey(c.id)), if (e.mayTell(n, page, c, vm.profile)) ({ vm.seeNight(c.id, n.at) }) else null) } }
     Scaffolded(tr("Chronik", "Chronicle"), back, titleIcon = { CharacterAvatar(c, 38.dp) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
@@ -152,13 +153,18 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
 
 /** One evening, told on a page of its own instead of far up in the chat. */
 @Composable
-internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.ChatMessage>, name: String) { val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
+internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.ChatMessage>, name: String, busy: Boolean = false, onEyes: (() -> Unit)? = null) { val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Gap.l, end = Gap.l, bottom = 40.dp)) {
         item { Text(n.place.ifBlank { tr("Ein Abend für euch", "An evening of your own") }.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.headlineSmall)
             Text(listOf(fmt.format(Date(n.at)), n.why).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(bottom = Gap.s), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
         items(page.size) { i -> val m = page[i]; val mine = m.role == "user"
             if (i == 0 || page[i - 1].role != m.role) Text(if (mine) tr("Du", "You") else if (n.why.startsWith("»")) tr("Erzähler", "Narrator") else name, Modifier.padding(top = Gap.m), style = MaterialTheme.typography.labelLarge, color = if (mine) cs.onSurfaceVariant else cs.primary)
-            Text(renderEmphasis(m.text, cs.onSurfaceVariant), Modifier.padding(top = 4.dp), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) } } }
+            Text(renderEmphasis(m.text, cs.onSurfaceVariant), Modifier.padding(top = 4.dp), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) }
+        if (n.eyes.isNotBlank()) item { Surface(Modifier.fillMaxWidth().padding(top = Gap.l), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Column(Modifier.padding(Gap.m)) {
+            Text(app.velthar.game.Eyes.title(name), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = cs.primary)
+            Text(n.eyes, Modifier.padding(top = Gap.s), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) } } }
+        else if (onEyes != null || busy) item { FilledTonalButton({ onEyes?.invoke() }, Modifier.fillMaxWidth().padding(top = Gap.l).heightIn(min = 52.dp), enabled = !busy) {
+            Text(if (busy) tr("$name denkt zurück …", "$name thinks back …") else tr("Wie war es für $name? · 1 Nachricht", "What was it like for $name? · 1 message")) } } } }
 
 /** What you found out about them on your evenings, and how much there still is. What you both like carries a second heart. */
 @Composable

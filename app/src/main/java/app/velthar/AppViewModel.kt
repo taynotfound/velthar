@@ -2564,6 +2564,18 @@ ${Prompts.contentRules(profile.filters)}
     /** How love scenes go with this one; null: as with everybody. */
     fun loveWay(charId: String, w: app.velthar.data.LoveWay?) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(love = w) else it }) }
     fun forgetNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = app.velthar.game.Nights.without(c.nights, at)) else c }) }
+    /** That evening once more, seen by them. One message; it comes back if nothing came of it. */
+    fun seeNight(charId: String, at: Long) { val e = app.velthar.game.Nights; val c = character(charId) ?: return; val n = c.nights.firstOrNull { it.at == at } ?: return; val key = e.eyesKey(charId)
+        val page = nightPage(c, n); val p = Grown.cast(profile, listOf(c), page); if (!e.mayTell(n, page, c, p) || isWaiting(key) || !spendMessage()) return
+        aiLaunch(tr("${shortName(c)} denkt zurück …", "${shortName(c)} thinks back …"), key = key, paid = 1) { var there = false; try { var told = ""
+            for (again in 0..1) { told = app.velthar.game.Asides.clean(stripReasoning(router(Role.MAIN).complete(Prompts.nightEyesSystem(c, p, playerCharacter), listOf(ChatMessage("user", tr("Wie war dieser Abend für dich?", "What was that evening like for you?"))), "low", 1100, e.eyes(n, page))), c, app.velthar.game.Eyes.LONGEST + 300); if (outOfCharacter(told)) told = "" else if (app.velthar.game.Eyes.ofYou(told)) break }
+            noteProvider(); told = Grown.eyeLevel(profile, Grown.noChild(page, profile, told)).trim()
+            if (told.isBlank()) { error = tr("Der Blick verschwamm. Versuch es noch einmal.", "The view blurred. Try again."); return@aiLaunch }
+            if (character(charId)?.nights?.none { it.at == at } != false) return@aiLaunch   // forgotten meanwhile
+            there = true; updateProfile { q -> q.copy(characters = q.characters.map { x -> if (x.id == charId) x.copy(nights = x.nights.map { if (it.at == at) it.copy(eyes = told) else it }) else x }) }; sfx(Sfx.RECEIVE)
+        } finally { if (!there) giveBack(1) } } }
+    /** The evening as it stands in the chat or the adventure. */
+    fun nightPage(c: Character, n: Night) = app.velthar.game.Nights.passage(n, chatFor(c.id).messages, profile.stories.filter { c.id in it.companionIds }.map { it.title to it.messages })
     fun dearNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = c.nights.map { if (it.at == at) it.copy(dear = !it.dear) else it }) else c }) }
     fun toggleMoment(charId: String, m: ChatMessage) {
         val c = character(charId) ?: return

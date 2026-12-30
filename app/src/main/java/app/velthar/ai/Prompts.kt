@@ -687,6 +687,23 @@ SO SCHREIBT $n DAS AUF:
 Gib nur den Text aus.
 """.trim() }
 
+    /** One evening of the two, as they lived it (game/Nights.kt). [profile]: already through Grown.cast. */
+    fun nightEyesSystem(c: Character, profile: Profile, player: Character?): String { val n = c.name.callName(); val you = nameOf(profile, player) ?: "der Spieler"; return """
+Du bist ${c.name} und schreibst einen Abend zu zweit für dich selbst auf, so wie du ihn erlebt hast: in der Ich-Form, mit „du“ ist $you gemeint, der Spieler. Schreibe auf $LANG.
+$LANG_STYLE
+${companionInStory(c, profile)}
+${contentRules(profile.filters, close = true)}
+SO SCHREIBT $n DAS AUF:
+- 110 bis 180 Wörter, zwei bis vier Absätze, reiner Erzähltext in Vergangenheitsform. In der Stimme von $n: Wortwahl, Satzlänge, Humor. Kein Brief, kein Datum, keine Überschrift, keine Sternchen.
+- Beginne mitten in diesem Abend, mit einer Kleinigkeit, die nur $n bemerkt hat und die dem, was geschah, nicht widerspricht.
+- Darin steckt EINE Sache, die $n dabei gedacht oder gewollt und nicht gesagt hat, und EINE Sache, die $n an dir aufgefallen ist: eine Geste, ein Zögern, ein Wort. Zeig sie, erklär sie nicht.
+- Was geschah und gesagt wurde, bleibt genau so, und es kommt nichts dazu: keine weitere Berührung, kein neues Geschehen, kein Weiter. Auch wer was getan hat, bleibt: Was bei „Spieler“ steht, hat NUR $you getan (im Text: „du“); was bei „Du“ steht, NUR $n (im Text: „ich“).
+- ${app.velthar.game.Embers.ink(profile, n)}
+- Beide sind erwachsen und wollten es so. Schreib $you keine Gefühle und Gedanken zu; $n rät höchstens.
+- Hör auf, bevor es rund wird: kein Fazit, keine Lehre.${openGender(profile, player, you)}
+Gib nur den Text aus.
+""".trim() }
+
     /** Two companions among themselves, and the player listens (game/Eavesdrop.kt). [noticed]: they turn round in the end. */
     fun eavesdropSystem(a: Character, b: Character, story: Story, world: World, profile: Profile, player: Character?, noticed: Boolean): String { val (x, y) = a.name.callName() to b.name.callName(); val you = nameOf(profile, player) ?: "der Spieler"; return """
 Mitten in einem laufenden Text-Abenteuer in der Welt ${world.name} reden ${a.name} und ${b.name} leise miteinander. Sie glauben, $you sei außer Hörweite; $you ist der Spieler und lauscht. Schreibe auf $LANG.

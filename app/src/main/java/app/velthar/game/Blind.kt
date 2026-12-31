@@ -66,7 +66,7 @@ object Blind {
     /** [wrong]: the player's guesses so far; [said]: the newest wrong one, or theirs. [fresh]: the newest line of the player is part of it. */
     class State(val at: At, val i: Int, val wrong: List<Int>, val said: Int, val fresh: Boolean, val key: Int, val since: Long) { val thing get() = THINGS[i] }
     fun state(all: List<ChatMessage>, c: Character, safeword: String = ""): State? { val turns = Embers.sitting(all).filter { it.role == "user" }; val since = turns.firstOrNull()?.time ?: return null; var s: State? = null; var idle = 0; var rounds = 0; var missed: Boolean? = null; val order = THINGS.indices.sortedBy { pick(1000, c.id, since, it) }
-        for (m in turns) { val t = m.text; if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Candor.part(t) || Tumble.part(t) || Trace.part(t)) { s = null; continue }; val o = s
+        for (m in turns) { val t = m.text; if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Candor.part(t) || Tumble.part(t) || Waltz.part(t) || Trace.part(t)) { s = null; continue }; val o = s
             val g = if (o?.at != At.FEEL) -1 else if (felt(t)) named(t.substringAfter(if (FEEL_DE in t) FEEL_DE else FEEL_EN)) else typed(t)
             when { begins(t) -> { idle = 0; s = State(At.FEEL, order[rounds++ % order.size], emptyList(), -1, true, rounds, since) }
                 touched(t) -> { idle = 0; val x = named(t.substringAfter(if (TOUCH_DE in t) TOUCH_DE else TOUCH_EN)); if (x >= 0) missed = missed?.not() ?: (pick(2, c.id, x, since) == 0); s = if (x < 0) null else if (missed == false) State(At.READ, x, emptyList(), x, true, rounds, since) else State(At.MISREAD, x, emptyList(), THINGS[x].like, true, rounds, since) }

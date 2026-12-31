@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -187,7 +188,8 @@ internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit)
     val ask = if (c.nights.isEmpty() || (e.secrets(c) - e.found(c)).isEmpty()) emptyList() else listOf(PairWay("💬", tr("Was magst du?", "What do you like?"), tr("$n verrät dir etwas, das du noch nicht weißt.", "$n tells you something you do not know yet.")) { onWrite(app.velthar.game.Knows.ask()) })
     val blind = PairWay("🙈", tr("Augen zu", "Eyes shut"), tr("$n berührt dich mit etwas, du errätst womit. Danach ist $n dran.", "$n touches you with something, you guess what it is. Then it is $n's turn.")) { onWrite(app.velthar.game.Blind.start()) }
     val dice = PairWay("🎲", tr("Zwei Würfel", "Two dice"), tr("Einer sagt, was, der andere, wo. Ihr seid abwechselnd dran.", "One says what, the other one where. You take turns.")) { onWrite(app.velthar.game.Tumble.start()) }
-    return listOf(truth, dice, blind, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
+    val waltz = PairWay("🎶", tr("Ein Tanz", "A dance"), tr("Du führst Schritt für Schritt, oder du lässt dich führen und musst spüren, wohin.", "You lead step by step, or you let yourself be led and have to feel where to.")) { onWrite(app.velthar.game.Waltz.start()) }
+    return listOf(truth, waltz, dice, blind, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
 
 /** Something for the two of them, with the rules in one line: nobody has to try a button to find out what it does. */
 internal class PairWay(val icon: String, val title: String, val what: String, val go: () -> Unit)
@@ -223,6 +225,41 @@ internal fun TumbleBar(vm: app.velthar.AppViewModel, c: Character, s: app.veltha
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalArrangement = Arrangement.spacedBy(6.dp)) { val chip = androidx.compose.foundation.shape.RoundedCornerShape(24.dp); @Composable fun way(label: String, does: () -> Unit) = AssistChip(does, { Text(label) }, Modifier.heightIn(min = 48.dp), enabled = !rolling, shape = chip)
             val take = got; if (take != null) { Button({ write(t.line(take, mine)) }, Modifier.heightIn(min = 48.dp), enabled = !rolling) { Text(tr("Gilt", "It counts")) }; way(tr("Neu würfeln", "Throw again")) { run++ } }
             else { val me = tr("Ich", "Me"); val them = n; if (s.at == app.velthar.game.Tumble.At.THEIRS) { way(me) { go(true) }; way(them) { go(false) } } else { way(them) { go(false) }; way(me) { go(true) } }; if (s.last != null) way(tr("Noch mal, langsamer", "Again, but slower")) { write(t.slower()) } } } } }
+
+/** The dance from above: two pairs of feet, and how much floor is left between them. Below it the steps, or what a hand has just said. */
+@Composable
+internal fun WaltzBar(vm: app.velthar.AppViewModel, c: Character, s: app.velthar.game.Waltz.State, book: Boolean = false, onWrite: (String) -> Unit) { val w = app.velthar.game.Waltz; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
+    var taking by remember(s.count, s.at) { mutableStateOf(false) }; val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val end = app.velthar.game.Waltz.At.END; val led = s.at == app.velthar.game.Waltz.At.FOLLOW && !taking
+    LaunchedEffect(s.count) { if (s.next != null && s.fresh && vm.data.settings.haptics) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        DanceFloor(s, tr("Zwischen euch: ${w.room(s.close)}", "Between you: ${w.room(s.close)}"))
+        Text("🎶 " + (if (s.at == end) tr("Wange an Wange. Ihr tanzt eigentlich gar nicht mehr.", "Cheek to cheek. You aren't really dancing any more.") else if (led) (if (s.wrong) tr("Autsch, falsche Richtung. ", "Ouch, wrong way. ") else "") + w.STEPS[s.next!!].hint(n) + tr(" Wohin?", " Where to?")
+            else tr("Du führst. Zwischen euch: ${w.room(s.close)}.", "You lead. Between you: ${w.room(s.close)}.")), Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        @Composable fun way(icon: String, label: String, does: () -> Unit) = AssistChip(does, { Text(label.replaceFirstChar { it.uppercase() }) }, Modifier.heightIn(min = 48.dp), leadingIcon = if (icon.isEmpty()) null else ({ Text(icon) }), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+        val ways: @Composable () -> Unit = { if (s.at == end) w.ends().forEach { (l, x) -> way("", l) { write(x) } }
+            else if (led) { w.choices(s).forEach { i -> way("", w.STEPS[i].follow) { write(w.follow(i)) } }; way("🤚", tr("Ich will führen", "Let me lead")) { taking = true } }
+            else { way("🤝", tr("Du führst", "You lead")) { write(w.yields()) }; w.STEPS.forEachIndexed { i, x -> if (i != s.last) way(x.icon, x.lead) { write(w.lead(i)) } } } }
+        // Where there is something to find out, every answer is in sight; only a low screen has to scroll.
+        if (led && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp / it.fontScale >= 700 }) FlowRow(Modifier.fillMaxWidth().padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalArrangement = Arrangement.spacedBy(6.dp)) { ways() }
+        else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { ways() } } }
+
+@Composable
+private fun DanceFloor(s: app.velthar.game.Waltz.State, told: String) { val move = remember(s.count, s.since) { androidx.compose.animation.core.Animatable(0f) }; LaunchedEffect(s.count, s.since) { move.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    val you = MaterialTheme.colorScheme.primary; val them = MaterialTheme.colorScheme.onSurface; val floor = MaterialTheme.colorScheme.surfaceContainerHigh; val line = MaterialTheme.colorScheme.outlineVariant
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(horizontal = Gap.m).height(92.dp).clip(MaterialTheme.shapes.large).semantics { contentDescription = told }) { val t = move.value; val h = size.height; val mid = androidx.compose.ui.geometry.Offset(size.width / 2, h / 2)
+        drawRect(floor); val plank = 14.dp.toPx(); var y = plank; while (y < h) { drawLine(line.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f); y += plank }
+        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(you.copy(alpha = 0.22f), androidx.compose.ui.graphics.Color.Transparent), mid, h * 1.5f), h * 1.5f, mid)
+        // The two face each other from left and right; every step leaves less floor between them.
+        val was = if (s.count == 0 || s.wrong) s.close else maxOf(1, s.close - 1); val near = was + (s.close - was) * t; val gap = h * (1.55f - 0.29f * near); val arc = kotlin.math.sin(t * Math.PI).toFloat(); val i = s.last
+        val dx = when (i) { 0 -> 1f; 1 -> -1f; else -> 0f } * arc * h * 0.35f; val dy = (if (i == 2) arc else 0f) * h * 0.16f; val spin = if (i == 3) 360f * t else 0f; val lean = if (i == 4) arc * 18f else 0f; val sway = if (i == 5 || s.close >= app.velthar.game.Waltz.CLOSE) kotlin.math.sin(t * Math.PI * 4).toFloat() * h * 0.05f else 0f
+        fun feet(x: Float, turn: Float, tint: androidx.compose.ui.graphics.Color) { val at = androidx.compose.ui.geometry.Offset(mid.x + x + dx, mid.y + dy + sway); val long = h * 0.46f; val wide = h * 0.17f
+            // A sole and a heel each, the toes a little outwards.
+            withTransform({ rotate(turn, at) }) { for (side in listOf(-1, 1)) { val foot = androidx.compose.ui.geometry.Offset(at.x, at.y + side * h * 0.16f); withTransform({ rotate(side * 9f, foot) }) {
+                drawOval(tint, androidx.compose.ui.geometry.Offset(foot.x - long * 0.12f, foot.y - wide / 2), androidx.compose.ui.geometry.Size(long * 0.66f, wide)); drawRoundRect(tint, androidx.compose.ui.geometry.Offset(foot.x - long * 0.17f, foot.y - wide * 0.34f), androidx.compose.ui.geometry.Size(long * 0.3f, wide * 0.68f))
+                drawRoundRect(tint, androidx.compose.ui.geometry.Offset(foot.x - long * 0.48f, foot.y - wide * 0.42f), androidx.compose.ui.geometry.Size(long * 0.27f, wide * 0.84f), androidx.compose.ui.geometry.CornerRadius(wide * 0.36f)) } } } }
+        // Whoever is led is the one who turns and leans.
+        val theyMove = s.meant == null; feet(-gap / 2 - h * 0.25f, if (theyMove) 0f else spin - lean, you); feet(gap / 2 + h * 0.25f, 180f + if (theyMove) spin + lean else 0f, them) } }
 
 /** Eyes shut: what it feels like, drawn and in words, and below what it could be; then everything one could touch them with. */
 @Composable

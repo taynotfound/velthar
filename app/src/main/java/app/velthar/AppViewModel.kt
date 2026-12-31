@@ -1814,7 +1814,11 @@ ${Prompts.contentRules(profile.filters)}
     var lifeBookSays by mutableStateOf<String?>(null); private set
     /** What the player doesn't want from [charId] (game/Limits.kt). */
     private fun noteLimit(charId: String, said: String) { val c = character(charId)?.takeIf { it.kindOf != Kind.PET } ?: return; val now = app.velthar.game.Limits.heard(c.limits, said); if (now == c.limits) return
-        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(limits = now) else it }) }; celebrate("✋", tr("${c.name.callName()} merkt sich das", "${c.name.callName()} will remember that")) }
+        updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(limits = now) else it }) }
+        if (now.any { it !in c.limits }) celebrate("✋", tr("${c.name.callName()} merkt sich das", "${c.name.callName()} will remember that")) else celebrate("👌", tr("Das gilt bei ${c.name.callName()} nicht mehr", "That no longer holds with ${c.name.callName()}")) }
+    /** Among several: to whom it is said, by name, or else whoever spoke or acted last. */
+    private fun limitTo(said: String, them: List<Character>, turns: List<ChatMessage>) { val l = them.filter { !it.isPlayer && !it.dead && it.kindOf != Kind.PET }; if (l.isEmpty() || said.startsWith("(") || isSafety(said)) return; val last = turns.lastOrNull { it.role == "assistant" }
+        val who = l.firstOrNull { said.contains(it.name.callName(), true) } ?: last?.speaker?.let { s -> l.firstOrNull { it.name == s } } ?: l.maxByOrNull { last?.text?.lastIndexOf(it.name.callName()) ?: -1 } ?: return; noteLimit(who.id, said) }
     fun dropLimit(charId: String, l: String) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(limits = it.limits - l) else it }) }
     /** The player gives [charId] their word, or says that they kept it (game/Promises.kt). */
     private fun noteWord(charId: String, said: String) { noteLimit(charId, said); val c = character(charId) ?: return; val was = c.promises; val now = app.velthar.game.Promises.heard(was, said); if (now == was) return
@@ -2366,7 +2370,7 @@ ${Prompts.contentRules(profile.filters)}
         val members = g.memberIds.mapNotNull { character(it) }.filter { !it.dead }
         if (members.isEmpty() || isWaiting("group:$groupId") || !(!charge || isSafety(text) || spendMessage())) return
         val history = g.messages + ChatMessage("user", text, quote = quote)
-        if (!listening) { saveGroup(g.copy(messages = history, rounds = emptyList(), round = 0)); sfx(Sfx.SEND); if (!isSafety(text)) app.velthar.game.Promises.whom(text, members, g.messages)?.let { noteWord(it.id, text) } ?: members.filter { it.kindOf != Kind.PET }.let { l -> l.firstOrNull { text.contains(it.name.callName(), true) } ?: g.messages.lastOrNull { it.role == "assistant" }?.speaker?.let { s -> l.firstOrNull { it.name == s } } }?.let { if (!isSafety(text)) noteLimit(it.id, text) } }
+        if (!listening) { saveGroup(g.copy(messages = history, rounds = emptyList(), round = 0)); sfx(Sfx.SEND); if (!isSafety(text)) app.velthar.game.Promises.whom(text, members, g.messages)?.let { noteWord(it.id, text) } ?: limitTo(text, members, g.messages) }
         aiLaunch(tr("Am Feuer wird geredet …", "Talk around the fire …"), key = "group:$groupId") {
             try {
                 val again = instead?.let { app.velthar.game.Takes.roundNote(app.velthar.game.Takes.rounds(it), members) }.orEmpty(); val sys = Prompts.groupSystem(members, Grown.cast(profile, members, history), playerCharacter)
@@ -2724,6 +2728,7 @@ ${Prompts.contentRules(profile.filters)}
             ?.let { r -> if (bound && s.sheet.spark && s.sheet.sparks > 0) r.copy(die = maxOf(r.die, kotlin.random.Random((s.id + s.messages.size + action).hashCode()).nextInt(1, 21))) else r }
         val ruled = if (bound) PenPaper.play(s.sheet, action, roll, s.id, s.messages.size) else if (byBook) PenPaper.close(s.sheet) else null
         val history = s.messages + ChatMessage("user", action, roll = roll)
+        if (s.learn.isBlank()) limitTo(action, s.companionIds.mapNotNull(::character), s.messages)
         val heard = listOf(ChatMessage("system", s.hook)) + history   // what the adventure is about counts, too
         val storyEgg = EasterEggs.forStory(action, profile.unlocks)
         // One bag for the player: chats and stories share it. Older stories kept their own pack – merged once.

@@ -1298,6 +1298,13 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
             val q = OutputParser.parse(ask(Prompts.narratorSystem(s, Prompts.BUILTIN_WORLDS.first(), p, who, null, null), b, ContextWindow.dynamic("", Prompts.STORY_REMINDER + l.note(who) + am.theirs(b, who)))); out.appendLine("### Unterwegs\n${q.text}\n") }
         finally { save("rp-hold.md", out) } }
 
+    /** Somebody who likes to use their teeth and pet names was asked not to: at a kiss, alone and on the road. */
+    @Test fun limitsUpClose() = go { val out = StringBuilder(); val l = app.velthar.game.Limits; val now = System.currentTimeMillis() - 600_000
+        try { for ((id, limit) in listOf("dagny" to "Ich mag es nicht, wenn du mich beißt.", "mirelle" to "Bitte nicht kitzeln.")) { val c = Chat(id, 85, adult, "near-$id"); val m = c.me.copy(limits = l.heard(emptyList(), limit)); check(m.limits.isNotEmpty()); val p = c.profile.copy(grownUp = 1, characters = c.profile.characters.map { if (it.id == m.id) m else it })
+                val h = listOf(ChatMessage("user", "*Ich setze mich dicht neben dich.*", time = now), ChatMessage("assistant", "*rückt näher, bis sich eure Schultern berühren*", time = now + 1), ChatMessage("user", "*Ich küsse dich.*", time = now + 2), ChatMessage("assistant", "*küsst dich zurück, langsam*", time = now + 3), ChatMessage("user", "*Ich küsse dich noch einmal.*", time = now + 4))
+                val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", l.note(m) + app.velthar.game.Embers.note(h, p, m) + Prompts.selfReminder(m)))); out.appendLine("### ${m.name} ($limit)\n${r.text}\n"); save("rp-near.md", out) } }
+        finally { save("rp-near.md", out) } }
+
     /** The first kiss after an apology, told as a page. */
     @Test fun madeUpOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
         try { for (id in listOf("dagny", "ysolde", "brann")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000

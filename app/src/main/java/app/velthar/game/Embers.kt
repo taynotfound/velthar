@@ -103,13 +103,13 @@ object Embers {
         if (v("aggression") <= -5) no("Grobheit", "Bisse und Kratzer"); if (v("extro") <= -10) no("fast ertappt werden"); if (v("humor") <= -6) no("Rollenspiel")
         // Nobody is without a taste: two more, always the same ones for the same person.
         val soft = listOf("Flüstern", "langsames Necken", "umworben werden", "verbundene Augen", "Kuscheln danach", "Lob"); val seed = c.id.hashCode(); yes(soft[Math.floorMod(seed, soft.size)], soft[Math.floorMod(seed / 7 + 2, soft.size)])
-        val own = c.categories[CLOSE_KEY].orEmpty().ifBlank { Templates.close(c.fromTemplate) }.lowercase(); return m.filterKeys { k -> k.split(' ').filter { it.length > 4 && it !in listOf("werden", "selbst", "danach", "müssen", "langsames") }.none { own.contains(it.lowercase().take(4)) } } }
+        val own = c.categories[CLOSE_KEY].orEmpty().ifBlank { Templates.close(c.fromTemplate) }.lowercase(); val off = Limits.tastes(c); return m.filterKeys { k -> k !in off && k.split(' ').filter { it.length > 4 && it !in listOf("werden", "selbst", "danach", "müssen", "langsames") }.none { own.contains(it.lowercase().take(4)) } } }
     /** What both would say yes to. */
     fun shared(f: Filters, c: Character): List<String> = hers(c).let { h -> f.likes.filter { (k, v) -> v && h[k] == true }.keys.toList() }
     /** The same as shown to the player. */
     fun sharedNames(f: Filters, c: Character): List<String> = WISHES.toMap().let { n -> shared(f, c).map { n[it] ?: it } }
     /** Everything that is off the table for one of the two. */
-    fun never(f: Filters, c: Character): Set<String> = (f.likes.filterValues { !it }.keys + hers(c).filterValues { !it }.keys)
+    fun never(f: Filters, c: Character): Set<String> = (f.likes.filterValues { !it }.keys + hers(c).filterValues { !it }.keys + Limits.tastes(c))
     /** What somebody does when they want something themselves. */
     private val WANTS = mapOf("langsames Necken" to "{N} hält die Hand des Spielers fest und verlangt, dass er sich Zeit lässt", "umworben werden" to "{N} will umworben werden und verlangt etwas dafür: ein ehrliches Wort, eine Geschichte, eine kleine Mühe", "selbst führen" to "{N} nimmt dem Spieler die Führung ab und sagt, wie es jetzt weitergeht",
         "geführt werden" to "{N} will gerade nichts entscheiden und sagt dem Spieler geradeheraus, dass er führen soll", "Kosenamen" to "{N} probiert einen Kosenamen an ihm aus und will wissen, wie er {N} nennt, wenn niemand zuhört", "Flüstern" to "{N} zieht ihn dicht ans Ohr und flüstert einen eigenen Wunsch", "Lob" to "{N} will hören, was genau dem Spieler an {N} gefällt, und lässt keine Ausrede gelten",

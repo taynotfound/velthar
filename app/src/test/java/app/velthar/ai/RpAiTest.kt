@@ -1266,6 +1266,13 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
             val (title, line) = app.velthar.game.Amends.ways(app.velthar.game.Amends.hurt(bad, c.me)!!)[k]; val h = bad + ChatMessage("user", line, time = now + 4); val r = OutputParser.parse(ask(Prompts.companionSystem(c.me, c.profile, null), h, ContextWindow.dynamic("", Prompts.chatReminder(c.me.name, "Aren", c.profile.prefs) + Prompts.selfReminder(c.me) + app.velthar.game.Amends.note(h, c.me)))); out.appendLine("### ${c.me.name}: $title\n${r.text}\n"); save("rp-amends.md", out) } }
         finally { save("rp-amends.md", out) } }
 
+    /** The first kiss after an apology that was taken. */
+    @Test fun madeUp() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
+        try { for (id in listOf("dagny", "ysolde", "brann", "mirelle")) { val c = Chat(id, 80, adult.tender(), "madeup-$id"); val now = System.currentTimeMillis() - 60_000; val p = c.profile.copy(grownUp = 1); val q = g.cast(p, listOf(c.me))
+            val h = listOf("Ehrlich? Das hätte jeder Anfänger besser gemacht." to 0, "*legt es weg, sehr langsam* Dann frag das nächste Mal einen." to -4, "Das war verletzend von mir, und es tut mir leid." to 0, "*nickt nach einer Weile* Gut. Es hat gesessen. Setz dich." to 2, "*Ich setze mich dicht neben dich und küsse dich.*" to 0).mapIndexed { i, (x, w) -> ChatMessage(if (i % 2 == 0) "user" else "assistant", x, time = now + i, affection = w) }
+            val note = e.habit(" | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen.", null, null, q, c.me, h); val r = OutputParser.parse(ask(Prompts.companionSystem(c.me, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(c.me.name, "Aren", c.profile.prefs) + Prompts.selfReminder(c.me) + note))); out.appendLine("### ${c.me.name}: ${"VERSÖHNUNG" in note}\n${r.text}\n"); save("rp-madeup.md", out) } }
+        finally { save("rp-madeup.md", out) } }
+
     /** The same on a page of an adventure, with a second companion standing by. */
     @Test fun amendsOnTheRoad() = go { val out = StringBuilder(); val a = app.velthar.game.Amends
         try { for ((k, id) in listOf(0 to "dagny", 1 to "ysolde", 2 to "mirelle")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 60); val b = Templates.companion("brann")!!.toCharacter().copy(affection = 60); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(c, b)); val n = c.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000

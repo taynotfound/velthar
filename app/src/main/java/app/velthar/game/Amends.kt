@@ -16,6 +16,12 @@ object Amends {
         if (t.drop(at).any { it.role == "user" && tried(it.text) && (!book || n in it.text) } || w(t.last()) > 0) return null
         val said = t.take(at).lastOrNull { it.role == "user" }?.text.orEmpty(); val spoken = if (book) Regex("[„“\"]([^„“”\"]+)[“”\"]").findAll(said).joinToString(" ") { it.groupValues[1] } else said.replace(Regex("\\*[^*]*\\*"), " "); val words = spoken.ifBlank { said.replace("*", "") }.replace(Regex("\\s+"), " ").trim()
         return Hurt(n, if (words.length <= SHOWN) words else words.take(SHOWN).substringBeforeLast(' ') + " …", spoken.isNotBlank()) }
+    private val SORRIES = Regex("(?<!\\p{L})(?:tut mir (?:so |sehr |wirklich |ehrlich )*leid|entschuldig\\p{L}*|verzeih\\p{L}*|vergib mir|sorry|apologi[sz]e|forgive me)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private fun w(m: ChatMessage, name: String) = m.affection + (m.bond[name] ?: 0)
+    /** Where they last took an apology: an answer to it that warmed up. Before that nothing counts against the player any more. -1 when there was none. */
+    fun settled(turns: List<ChatMessage>, name: String): Int = turns.indices.lastOrNull { i -> i > 0 && turns[i].role == "assistant" && w(turns[i], name) > 0 && turns.subList(0, i).lastOrNull { it.role == "user" || it.role == "assistant" }?.let { it.role == "user" && SORRIES.containsMatchIn(it.text) } == true } ?: -1
+    /** The same, but only when they really had been hurt before it. */
+    fun mended(turns: List<ChatMessage>, name: String): Int = settled(turns, name).takeIf { it > 0 && Embers.sore(turns.take(it), name) } ?: -1
     /** Whoever of them it hit hardest. */
     fun hurt(turns: List<ChatMessage>, all: List<Character>): Hurt? = all.filter { hurt(turns, it, true) != null }.minByOrNull { c -> turns.filter { it.role == "assistant" }.takeLast(5).sumOf { it.bond[c.name] ?: 0 } }?.let { hurt(turns, it, true) }
     private const val SHOWN = 70

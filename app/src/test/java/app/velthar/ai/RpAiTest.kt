@@ -1260,6 +1260,12 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
                 val got = ChatMessage("assistant", r.text); old = old?.let { tk.joined(it, got) } ?: got; out.appendLine("${i + 1}) ${r.text.replace("\n", " ")}\n"); save("rp-anotherkiss.md", out) } } }
         finally { save("rp-anotherkiss.md", out) } }
 
+    /** Going up to somebody who is hurt, in the three ways the chat offers. */
+    @Test fun amends() = go { val out = StringBuilder()
+        try { for ((k, id) in listOf(0 to "dagny", 1 to "ysolde", 1 to "brann", 2 to "mirelle")) { val c = Chat(id, 60, adult, "amends-$id"); val now = System.currentTimeMillis() - 60_000; val bad = listOf(ChatMessage("user", "Ich habe gesehen, was du für mich gebaut hast.", time = now), ChatMessage("assistant", "*sieht auf* Und? Drei Nächte habe ich daran gesessen.", time = now + 1), ChatMessage("user", "Ehrlich? Das hätte jeder Anfänger besser gemacht.", time = now + 2), ChatMessage("assistant", "*legt es weg, sehr langsam* Dann frag das nächste Mal einen.", time = now + 3, affection = -4))
+            val (title, line) = app.velthar.game.Amends.ways(app.velthar.game.Amends.hurt(bad, c.me)!!)[k]; val h = bad + ChatMessage("user", line, time = now + 4); val r = OutputParser.parse(ask(Prompts.companionSystem(c.me, c.profile, null), h, ContextWindow.dynamic("", Prompts.chatReminder(c.me.name, "Aren", c.profile.prefs) + Prompts.selfReminder(c.me) + app.velthar.game.Amends.note(h, c.me)))); out.appendLine("### ${c.me.name}: $title\n${r.text}\n"); save("rp-amends.md", out) } }
+        finally { save("rp-amends.md", out) } }
+
     /** The same habit told as a page of an adventure. */
     @Test fun byThemselvesOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
         try { for ((id, key) in listOf("ysolde" to "whisper", "dagny" to "lap", "mirelle" to "feather")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 85, wished = mapOf(key to 4)); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' ')

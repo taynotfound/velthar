@@ -959,6 +959,14 @@ class RpAiTest {
             else { say(if (id == "mirelle") r.start() else o.keep(3)); for (k in 0..3) { val s = r.state(c.history)!!; say(if (s.mine) r.order(r.choices(s).first()) else if (k == 0) r.strike() else if (k == 1) (if (en) "No, I won't do that." else "Nein, das mache ich nicht.") else r.aye(s.next!!)) } } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-hour.md").writeText(out.toString()) } }
 
+    /** What the player keeps asking for comes by itself. */
+    @Test fun byThemselves() = go { val out = StringBuilder(); val e = app.velthar.game.Embers
+        try { for ((id, key) in listOf("ysolde" to "whisper", "dagny" to "lap", "mirelle" to "feather")) { val c = Chat(id, 85, adult.tender(), "habit-$id"); val p = c.profile.copy(grownUp = 1); val m = c.me.copy(affection = 85, wished = mapOf(key to 4)); val now = System.currentTimeMillis() - 60_000
+            val h = listOf("*Ich küsse dich.*", "*küsst dich zurück* Na endlich.", "*Ich küsse dich noch einmal, ganz langsam.*", "*zieht dich am Kragen näher und küsst dich* Bleib so.", "*Ich lege die Arme um dich und küsse dich.* Der Tag war lang.").mapIndexed { i, x -> ChatMessage(if (i % 2 == 0) "user" else "assistant", x, time = now + i * 1000L) }
+            val note = e.habit(" | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen.", null, null, app.velthar.game.Grown.cast(p, listOf(m), h), m, h); out.appendLine("### ${m.name}: $key · ${"GEWOHNHEIT" in note}")
+            val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + note))); out.appendLine("${r.text}\n"); save("rp-habit.md", out) } }
+        finally { save("rp-habit.md", out) } }
+
     /** Orders the player wrote: one they would like to hear, and one they give. */
     @Test fun ordersOfMine() = go { val out = StringBuilder(); val o = app.velthar.game.Owe; val r = app.velthar.game.Reign
         try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "orders-$id", lang = en); val own = OwnOrders(listOf(if (en) "Tell me what you dreamt last night" else "Erzähl mir, was du heute Nacht geträumt hast"), listOf(if (en) "Read to me until I interrupt you" else "Lies mir vor, bis ich dich unterbreche"))

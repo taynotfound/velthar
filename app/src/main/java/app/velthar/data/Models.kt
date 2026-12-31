@@ -132,6 +132,7 @@ data class Character(
     val dice: List<String> = emptyList(),              // two dice (game/Tumble.kt): "when TAB >what,where", > the player did it, < they did
     val blind: List<String> = emptyList(),             // eyes shut (game/Blind.kt): "when TAB >which", > the player guessed it, < they did
     val traced: List<String> = emptyList(),            // words on a back (game/Trace.kt): > they wrote it, < the player did
+    val wished: Map<String, Int> = emptyMap(),         // what the player keeps asking for up close: which direction, how often (game/Embers.kt)
     val mineKnown: String = "",                        // the same place of the player's, once they found it: its key
     val nights: List<Night> = emptyList(),             // when the two of you were close (game/Nights.kt)
     val love: LoveWay? = null,                         // how love scenes go with this one; null = as everywhere ([Filters])

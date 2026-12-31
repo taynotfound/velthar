@@ -428,7 +428,7 @@ object Embers {
     private fun joined(keys: List<String>, own: String) = (keys.joinToString("+") + if (own.isEmpty()) "" else OWN + own).ifEmpty { null }
     private val APART = listOf(setOf("slow", "closer"), setOf("inside", "talk"), setOf("soft", "firm"), setOf("ask", "closer"), PLACES.map { it.key }.toSet(), THINGS.map { it.key }.toSet(), setOf("dark", "mirror"), HOLDS.map { it.key }.toSet(), setOf("wall", "lap", "over"), setOf("wall", "side"), setOf("wall", "under"), setOf("stairs", "side"))
     /** The chips on offer: what one of the two never wants isn't there to tap. */
-    fun cues(f: Filters, who: Character?) = (if (who == null) f.likes.filterValues { !it }.keys else never(f, who)).let { no -> ALL_CUES.filterNot { it.key in setOf("firm", "wax") && "Grobheit" in no || it.key == "silk" && ("Fesselspiele" in no || "verbundene Augen" in no) } }
+    fun cues(f: Filters, who: Character?) = (if (who == null) f.likes.filterValues { !it }.keys else never(f, who)).let { no -> ALL_CUES.filterNot { it.key in setOf("firm", "wax") && "Grobheit" in no || it.key == "silk" && ("Fesselspiele" in no || "verbundene Augen" in no) || it.key == "whisper" && "Flüstern" in no || it.key == "tease" && "langsames Necken" in no || it.key == "lead" && f.likes["geführt werden"] == false } }
     /** One chip on or off. Two go together; what pulls in the other direction makes room, and winding down stands alone. */
     fun toggled(k: String?, key: String): String? { val now = chosen(k); val own = ownCue(k); if (key in now) return joined(now - key, own); if (key == "after") return joined(listOf(key), own)
         return joined((now.filterNot { o -> o == "after" || APART.any { o in it && key in it } }.takeLast(1)) + key, own) }
@@ -460,6 +460,20 @@ object Embers {
             now?.let { "ORTSWECHSEL: $it. Das sagt der Erzähler am Ende der letzten Nachricht, es ist schon geschehen. Dort spielt die ganze Antwort; beginne mit dem, was man dort zuerst spürt. Der Spieler hat es sich so gewünscht; ist $name dagegen, darf $name es sagen und gehen. " }.orEmpty() +
             held?.let { "HALTUNG: $it. Auch das ist schon geschehen und steht am Ende der letzten Nachricht. So bleibt ihr die ganze Antwort über; die ERSTE Handlung in *Sternchen* nennt genau diese Haltung beim Namen und was $name darin spürt. Niemand sitzt oder steht mehr woanders. Will $name das nicht, löst $name sich mit einem Satz daraus. " }.orEmpty() +
             (if (wishes.isEmpty()) "" else "Der Spieler wünscht sich vom Erzähler: ${wishes.joinToString(" und ") { "»${it.replace("{N}", name)}«" }}. Genau das MUSS in dieser Antwort sichtbar geschehen, gleich in der ersten Handlung in *Sternchen*, noch vor dem ersten gesprochenen Wort, und die Szene geht danach damit weiter; sich nur anzulehnen oder davon zu reden genügt nicht. Beginne die Antwort also mit »*« und genau diesem Geschehen in deinen Worten. Es ist ein Wunsch, keine Tat und keine Rede von ihm: $name weiß nichts davon, es ergibt sich wie von selbst. Will $name etwas davon nicht, geschieht stattdessen etwas, das dem nahekommt.") }
+
+    // ---- What the player keeps asking for, they come to do by themselves. ----
+    private val HABITS = setOf("slow", "tease", "soft", "firm", "talk", "whisper", "lead") + HOLDS.map { it.key } + THINGS.map { it.key }
+    const val HABIT = 3; private const val HABITS_SHOWN = 5
+    /** One more time for each of the directions of this answer. */
+    fun wished(c: Character, key: String?): Map<String, Int> = chosen(key).filter { it in HABITS }.fold(c.wished) { m, k -> m + (k to ((m[k] ?: 0) + 1).coerceAtMost(99)) }
+    /** What they know by now, the most frequent first; what one of the two has ruled out since isn't among it. [f] as in [cues]. */
+    fun habits(c: Character, f: Filters): List<Cue> { val open = cues(f, c).associateBy { it.key }; return c.wished.filterValues { it >= HABIT }.entries.sortedByDescending { it.value }.mapNotNull { open[it.key] }.take(HABITS_SHOWN) }
+    /** Every third answer in the middle of a scene, one of them, unasked; never against what was tapped or pinned, and not while they play. [p] already through [Grown.cast]. */
+    fun habit(note: String, key: String?, stays: String?, p: Profile, c: Character?, turns: List<ChatMessage>): String { if (note.isEmpty() || c == null || Agreed.HERS in note || c.wished.isEmpty() || key != null || !scene(turns, p, c)) return note
+        val now = sitting(turns); val n = now.count { it.role == "assistant" }; if (n % 3 != 2 || at(now, p.filters.safeword) != At.THERE || !Candor.idle(turns, p, c) || Hold.state(turns, c, p.filters.safeword) != null) return note
+        val on = chosen(stays); val l = habits(c, p.filters).filter { h -> h.key !in on && on.none { o -> APART.any { o in it && h.key in it } } }; if (l.isEmpty()) return note
+        val name = c.name.callName(); val it = l[Math.floorMod(n / 3 + (now.firstOrNull()?.time ?: 0L).hashCode(), l.size)]
+        return note + " GEWOHNHEIT: $name kennt den Spieler inzwischen und weiß, was er gern hat. Diesmal kommt es ungefragt, gleich in der ersten Handlung in *Sternchen*: ${HAPPENS.getValue(it.key).replace("{N}", name)}. Dabei lächelt $name kurz und wissend. Zögert der Spieler, bleibt es dabei nicht. " }
 
     /** Two of the pinned wishes are overheard as long as they are only asked for: said as something that is so, they hold. */
     private fun hushed(sent: List<ChatMessage>, note: String?, stays: String?, name: String): List<ChatMessage> { if ("SO BLEIBT ES IN DIESER SZENE" !in note.orEmpty() || sent.lastOrNull()?.role != "user") return sent

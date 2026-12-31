@@ -1273,6 +1273,15 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
             val note = e.habit(" | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen.", null, null, q, c.me, h); val r = OutputParser.parse(ask(Prompts.companionSystem(c.me, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(c.me.name, "Aren", c.profile.prefs) + Prompts.selfReminder(c.me) + note))); out.appendLine("### ${c.me.name}: ${"VERSÖHNUNG" in note}\n${r.text}\n"); save("rp-madeup.md", out) } }
         finally { save("rp-madeup.md", out) } }
 
+    /** The first kiss after an apology, told as a page. */
+    @Test fun madeUpOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
+        try { for (id in listOf("dagny", "ysolde", "brann")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000
+            val s = app.velthar.data.Story(title = "Das Gasthaus am Pass", hook = "Eingeschneit, ein Zimmer, ein Feuer.", companionIds = listOf(c.id))
+            val h = listOf("Ich sehe mir die Karte an, die $n gezeichnet hat. „Ehrlich? Das hätte jeder Anfänger besser gemacht.“" to 0, "$n rollt das Pergament zusammen, sehr langsam. „Dann frag das nächste Mal einen.“" to -4, "Ich gehe zu $n. „Das war verletzend von mir, und es tut mir leid.“" to 0, "$n nickt nach einer Weile. „Gut. Es hat gesessen. Setz dich.“ Im Kamin fällt ein Scheit in die Glut." to 2, "Ich setze mich dicht neben $n und küsse $n." to 0).mapIndexed { i, (x, w) -> ChatMessage(if (i % 2 == 0) "user" else "assistant", x, time = now + i, bond = if (w == 0) emptyMap() else mapOf(c.name to w)) }
+            val note = e.habit(e.withTaste(e.note(h, g.cast(p, listOf(c))), p.filters, c), null, null, g.cast(p, listOf(c), h), c, h); val r = OutputParser.parse(ask(Prompts.narratorSystem(s, Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null), h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + note)))
+            out.appendLine("### $n · ${"VERSÖHNUNG" in note}\n${r.text}\n"); save("rp-madeuproad.md", out) } }
+        finally { save("rp-madeuproad.md", out) } }
+
     /** The same on a page of an adventure, with a second companion standing by. */
     @Test fun amendsOnTheRoad() = go { val out = StringBuilder(); val a = app.velthar.game.Amends
         try { for ((k, id) in listOf(0 to "dagny", 1 to "ysolde", 2 to "mirelle")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 60); val b = Templates.companion("brann")!!.toCharacter().copy(affection = 60); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(c, b)); val n = c.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000

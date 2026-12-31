@@ -952,11 +952,11 @@ class RpAiTest {
     /** What the player wrote: slipped to them, asked for on another evening, kept or put off. */
     /** An hour of orders: two give them, two get them. */
     @Test fun anHour() = go { val out = StringBuilder(); val o = app.velthar.game.Owe; val r = app.velthar.game.Reign
-        try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true, "dagny" to false)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "hour-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
+        try { for ((id, en) in listOf("mirelle" to true, "ysolde" to false, "dagny" to false)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "hour-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
             suspend fun say(l: String) { val x = c.turn(l); out.appendLine("🧑 $l\n${x.text}\n"); save("rp-hour.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*")
             if (id == "dagny") { say(o.call(3)); say(r.order(1)); say(r.free() + "Sing mir etwas vor, ganz leise."); say(r.order(6)); say(r.order(3)) }
-            else { say(if (id == "mirelle") r.start() else o.keep(3)); for (k in 0..3) { val s = r.state(c.history)!!; say(if (s.mine) r.order(r.choices(s).first()) else if (k < 2) r.strike() else r.aye(s.next!!)) } } } }
+            else { say(if (id == "mirelle") r.start() else o.keep(3)); for (k in 0..3) { val s = r.state(c.history)!!; say(if (s.mine) r.order(r.choices(s).first()) else if (k == 0) r.strike() else if (k == 1) (if (en) "No, I won't do that." else "Nein, das mache ich nicht.") else r.aye(s.next!!)) } } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-hour.md").writeText(out.toString()) } }
 
     @Test fun notesOfMine() = go { val out = StringBuilder(); val o = app.velthar.game.Owe

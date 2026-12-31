@@ -82,7 +82,7 @@ object Reign {
                 Owe.keeps(t) == HOUR || coin || gave(t) -> { idle = 0; asked = listOf(pick(m.time, emptyList())); s = State(At.THEIRS, false, 0, null, asked.last(), false, true, m.time, asked, coin) }
                 o == null -> {}
                 o.at == At.MINE && ordered(t) != null -> { idle = 0; val i = ordered(t)!!; s = State(if (n == ORDERS) At.END else At.MINE, true, n, i, null, false, true, o.since, o.done + i) }
-                o.at == At.THEIRS && (obeyed(t) || struck(t)) -> { idle = 0; val was = o.next; val end = n == ORDERS; if (!end) asked = asked + pick(o.since, asked); s = State(if (end) At.END else At.THEIRS, false, n, was, if (end) null else asked.last(), struck(t), true, o.since, asked) }
+                o.at == At.THEIRS && (obeyed(t) || struck(t) || Agreed.no(t)) -> { idle = 0; val was = o.next; val end = n == ORDERS; if (!end) asked = asked + pick(o.since, asked); s = State(if (end) At.END else At.THEIRS, false, n, was, if (end) null else asked.last(), !obeyed(t), true, o.since, asked) }
                 else -> { idle++; s = if (idle > 2 || o.at == At.END) null else State(o.at, o.mine, o.given, o.last, o.next, false, false, o.since, o.done) } } }
         return s }
     /** The orders not given yet, in an order of their own for every evening. */

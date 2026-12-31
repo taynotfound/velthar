@@ -59,6 +59,7 @@ object Candor {
     private const val KISS_DE = "Dann eben ein Kuss."; private const val KISS_EN = "A kiss it is, then."
     fun start() = tr("*Ich setze mich so dicht vor dich, dass sich unsere Knie berühren.* $START_DE", "*I sit down so close in front of you that our knees touch.* $START_EN")
     fun next() = tr("*Ich halte deinen Blick fest.* $NEXT_DE", "*I hold your gaze.* $NEXT_EN")
+    fun mum() = tr("*Ich lege dir lächelnd einen Finger auf die Lippen.* Das sage ich dir nicht.", "*I lay a finger on your lips, smiling.* I'm not telling.")
     fun kiss() = tr("*Ich schüttle den Kopf, ziehe dich an mich und küsse dich.* $KISS_DE", "*I shake my head, pull you close and kiss you.* $KISS_EN")
     fun ask(a: Ask) = tr("*Ich tippe dir mit dem Finger ans Knie.* ${a.de}", "*I tap your knee with one finger.* ${a.en}")
     /** The beginning of an answer; the rest is the player's own. [n]: in an adventure, whom it is told about. */
@@ -73,7 +74,7 @@ object Candor {
     private fun pick(l: Int, vararg k: Any) = Math.floorMod((k.joinToString("·") + "·candor").hashCode(), l)
 
     /** ASKED: they ask, the player is to answer; HEARD: answered; PAID: kissed instead. TOLD: they answer the player's question; DODGED: they would rather kiss. */
-    enum class At { ASKED, HEARD, PAID, TOLD, DODGED }
+    enum class At { ASKED, HEARD, PAID, TOLD, DODGED, /** the player would rather not say, and owes nothing for it */ KEPT }
     /** [q]: what is asked right now; [said]: what the player answered. [used]: the player's questions so far. [since]: when this evening began. */
     class State(val at: At, val q: Ask, val said: String, val fresh: Boolean, val used: List<Ask>, val since: Long, val first: Boolean)
     /** Kept as "when TAB which TAB what": the evening it was said on counts as not yet known, or the questions would change under their feet. */
@@ -87,6 +88,7 @@ object Candor {
                 o == null -> {}
                 mine != null -> { used += mine; shy = !shy && pick(100, c.id, since, mine.de) < 20 + Shame.of(c) / 3; to(if (shy) At.DODGED else At.TOLD, mine) }
                 o.at == At.ASKED && (KISS_DE in t || KISS_EN in t || words(t).isEmpty() && KISSES.containsMatchIn(t)) -> to(At.PAID, o.q)
+                o.at == At.ASKED && Agreed.keeps(t) -> to(At.KEPT, o.q)
                 o.at == At.ASKED && words(t).let { it.isNotEmpty() && '?' !in it } -> to(At.HEARD, o.q, words(t).take(300))
                 else -> { idle++; s = if (idle > 2) null else State(o.at, o.q, o.said, false, o.used, since, false) } } }
         return s }
@@ -109,6 +111,7 @@ object Candor {
             At.ASKED -> "$n STELLT jetzt eine Frage, und der SPIELER muss sie gleich beantworten oder $n küssen. ${back}${way(LEAN)}. Gefragt wird in der ganzen Antwort nur ein einziges Mal, und zwar im LETZTEN Satz, wörtlich: »${s.q.text}« Dann wartet $n. "
             At.HEARD -> "$n hatte gefragt: »${s.q.text}« Der SPIELER hat ehrlich geantwortet: »${s.said}«. Die Antwort BEGINNT damit, was genau diese Worte mit $n machen: im Gesicht, in den Händen, im Atem. Dann sagt $n etwas dazu, das nur auf diese Antwort passt, und gibt dafür selbst ein kleines Stück Wahrheit zurück. Am Schluss sagt $n, dass jetzt der Spieler fragen darf. "
             At.PAID -> "$n hatte gefragt: »${s.q.text}« Statt zu antworten, küsst der SPIELER $n. Die Antwort BEGINNT mit diesem Kuss: $n nimmt ihn als Bezahlung an und lässt sich nicht billig abspeisen. Dann zieht $n vergnügt einen eigenen Schluss daraus, dass der Spieler ausgerechnet dieser Frage ausweicht. Am Schluss sagt $n, dass jetzt der Spieler fragen darf. "
+            At.KEPT -> "$n hatte gefragt: »${s.q.text}« Der Spieler möchte das für sich behalten, und das ist in Ordnung: $n fragt nicht nach, rät nicht und verlangt auch keinen Kuss dafür. Die Antwort BEGINNT damit, dass $n nickt und sagt: „${tr("Dann gehört das dir. Frag du mich etwas.", "Then that stays yours. You ask me something.")}“ "
             At.TOLD -> "Der Spieler fragt $n: »${s.q.text}« $n wählt die WAHRHEIT. Die Antwort BEGINNT mit einem kurzen Zögern, das man sieht. Dann antwortet $n in zwei bis vier gesprochenen Sätzen genau auf diese Frage: ein bestimmter Augenblick oder ein bestimmter Wunsch, mit einer Einzelheit, die ein bisschen peinlich ist. $n nimmt nichts davon zurück und wartet, was der Spieler damit macht. "
             At.DODGED -> "Der Spieler fragt $n: »${s.q.text}« $n wählt den KUSS. Die Antwort BEGINNT so: ${way(PAYS)}. Danach sagt $n, noch außer Atem, einen einzigen Satz: dass diese Frage gefährlich gut war. " } +
             (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; was $n sagt, steht in Anführungszeichen. Niemand platzt herein. " else "") }

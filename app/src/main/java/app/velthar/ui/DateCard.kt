@@ -315,9 +315,10 @@ private fun Stroked(t: app.velthar.game.Blind.Thing, run: Int, haptics: Boolean,
 @Composable
 internal fun CandorBar(c: Character, s: app.velthar.game.Candor.State, book: Boolean = false, onWrite: (String) -> Unit) { val t = app.velthar.game.Candor; val n = c.name.callName(); val at = app.velthar.game.Candor.At.ASKED; val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
     if (s.at == at) Column(Modifier.fillMaxWidth()) { Text("🗝️ „${s.q.text}“".let { if (app.velthar.data.Lang.en) "🗝️ “${s.q.text}”" else it }, Modifier.padding(horizontal = Gap.m, vertical = Gap.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) {
+        FlowRow(Modifier.fillMaxWidth().padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FilledTonalButton({ onWrite(t.honest(if (book) n else "")) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Ehrlich antworten", "Answer honestly")) }
-            FilledTonalButton({ write(t.kiss()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("💋 Lieber küssen", "💋 Rather kiss")) } } }
+            FilledTonalButton({ write(t.kiss()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("💋 Lieber küssen", "💋 Rather kiss")) }
+            FilledTonalButton({ write(t.mum()) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("🤐 Für mich behalten", "🤐 Keep it to myself")) } } }
     else { val mine = s.at == app.velthar.game.Candor.At.TOLD || s.at == app.velthar.game.Candor.At.DODGED
         Ways(if (mine) tr("🗝️ Jetzt ist $n wieder dran.", "🗝️ Now it is $n's turn again.") else tr("🗝️ Du darfst $n etwas fragen.", "🗝️ You may ask $n something."), (if (mine) listOf(tr("Frag mich was", "Ask me something") to t.next()) else emptyList()) + t.questions(s, c).map { q -> q.text to t.ask(q) }, write) } }
 

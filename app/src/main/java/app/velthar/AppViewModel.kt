@@ -449,6 +449,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             "local" -> LocalProvider(getApplication(), data.settings.localModel, data.settings.localGpu)
             // Main replies use the server's main model, stories its best one; summaries, tags and helpers its cheaper one.
             "velthar" -> OpenAiCompatProvider(ProviderDefs.VELTHAR, cfg.copy(model = if (story) "velthar-story" else if (cheapClaude) "velthar-helper" else "velthar"), mark = if (Grown.explicit(profile)) "explicit" else if (Grown.sensual(profile)) "no_claude" else null)
+            "openrouter" -> if (Grown.sensual(profile) && Grown.isClaude(cfg.model)) null else OpenAiCompatProvider(ProviderDefs.byId(id), cfg)
             else -> OpenAiCompatProvider(ProviderDefs.byId(id), cfg)
         }
     }

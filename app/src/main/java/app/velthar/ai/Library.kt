@@ -36,6 +36,8 @@ object Library {
 
     /** [strict] = for an AI about to answer: the server looks only when [said], the player's own words, asks for knowledge, and hands out only what really answers it. */
     suspend fun search(q: String, limit: Int = 4, book: String = "", strict: Boolean = true, said: String = ""): List<Hit> = withContext(Dispatchers.IO) {
+        // What fits is picked by Claude on the server: nothing out of a love scene goes there.
+        if (strict && app.velthar.game.Grown.let { it.fond && (app.velthar.game.Embers.near(q) || app.velthar.game.Embers.near(said)) }) return@withContext emptyList()
         json.decodeFromString(Hits.serializer(), VeltharApi.request("GET",
             "${VeltharApi.V1}/library/search?q=${enc(q.take(400))}&limit=$limit&strict=${if (strict) 1 else 0}" + (if (book.isNotBlank()) "&book=${enc(book)}" else "") + (if (said.isNotBlank()) "&said=${enc(said.take(400))}" else ""), timeout = 6_000).decodeToString()).results
     }

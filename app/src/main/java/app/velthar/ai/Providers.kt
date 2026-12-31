@@ -148,7 +148,9 @@ class OpenAiCompatProvider(
             if (def.needsKey && cfg.apiKey.isBlank()) throw LlmException("${def.label}: " + tr("kein API-Schlüssel", "no API key"), retryable = true)
             // The keyless cloud refuses requests over 16000 characters: fit the prompt by sections, keep the newest turns.
             val dyn = if (def.id == "free") dynamicContext?.take(3000) else dynamicContext
-            val (sys, hist) = if (def.id == "free") PromptFit.fitAll(system, history, FREE_LIMIT - (dyn?.length ?: 0)) else system to history
+            val talk = if (def.id == "openrouter" && app.velthar.game.Grown.isClaude(model)) app.velthar.game.Grown.apart(history) else history
+            val sort = mark ?: if (def.id == "velthar" && app.velthar.game.Grown.warm(history)) "no_claude" else null
+            val (sys, hist) = if (def.id == "free") PromptFit.fitAll(system, history, FREE_LIMIT - (dyn?.length ?: 0)) else system to talk
             val msgs = buildJsonArray {
                 add(buildJsonObject { put("role", "system"); put("content", sys) })
                 normalizeTurns(hist, dyn).forEach { (role, text) ->
@@ -160,7 +162,7 @@ class OpenAiCompatProvider(
                 put("messages", msgs)
                 put("max_tokens", maxTokens)
                 put("temperature", 0.85)
-                mark?.let { put(it, true) }
+                sort?.let { put(it, true) }
                 // Free "auto" picks are often reasoning models that would spend the whole token budget thinking.
                 if (def.id == "openrouter" || def.id == "velthar") putJsonObject("reasoning") { put("enabled", false); put("exclude", true) }
             }

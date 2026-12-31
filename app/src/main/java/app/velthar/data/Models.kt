@@ -247,6 +247,7 @@ data class ChatMessage(
     val time: Long = System.currentTimeMillis(),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class) @kotlinx.serialization.EncodeDefault   // always written: a backup made while they are on must not lose it
     val adult: Boolean = app.velthar.game.Grown.on,   // written while explicit scenes were on: no other provider ever gets to read it
+    val fond: Boolean = app.velthar.game.Grown.fond,   // written while love scenes were on: Claude never gets to read those among them
     val image: String? = null,             // generated scene image (role = "image")
     val gained: List<String> = emptyList(), // items the character got in this reply
     val lost: List<String> = emptyList(),   // items the character gave away / used up

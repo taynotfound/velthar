@@ -41,7 +41,7 @@ class ClaudeClient(private val apiKey: String, private val model: String) : LlmP
             // Server-side refusal fallback (not offered for Haiku).
             if (withFallback) put("fallbacks", "default")
             putJsonArray("messages") {
-                normalizeTurns(history, dynamicContext).forEach { (role, text) ->
+                normalizeTurns(app.velthar.game.Grown.apart(history), dynamicContext).forEach { (role, text) ->
                     addJsonObject { put("role", role); put("content", text) }
                 }
             }

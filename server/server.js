@@ -933,9 +933,9 @@ const releaseInfo = r => {
   } : null;
 };
 
-/** Newest full release (cached 10 minutes, so a crowd of phones costs GitHub one request). */
+/** Newest full release (cached for a minute, so a crowd of phones costs GitHub one request and a new release still shows at once). */
 async function latestRelease() {
-  if (latestCache.data && Date.now() - latestCache.at < 600_000) return latestCache.data;
+  if (latestCache.data && Date.now() - latestCache.at < 60_000) return latestCache.data;
   const r = await gh(`/repos/${CFG.githubRepo}/releases/latest`);
   if (!r.ok) throw Object.assign(new Error('Release lookup failed: ' + r.status), { status: 502 });
   const info = releaseInfo(await r.json());

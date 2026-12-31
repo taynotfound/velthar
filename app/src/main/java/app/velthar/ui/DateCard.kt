@@ -359,9 +359,12 @@ internal fun WearBar(name: String, ways: List<Pair<String, String>>, onWrite: (S
 @Composable
 internal fun Ways(asks: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
     if (asks.isNotEmpty()) Text(asks, Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    @Composable fun way(label: String, line: String) = AssistChip({ onWrite(line) }, { Text(label, Modifier.widthIn(max = 232.dp).padding(vertical = if (label.length > 28) 6.dp else 0.dp)) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+    // The last of two or three answers is the no: it must not lie beyond the edge of a small phone.
+    if (ways.size <= 3 && ways.none { it.first.length > 28 }) FlowRow(Modifier.fillMaxWidth().padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { ways.forEach { (label, line) -> way(label, line) } }
+    else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         // A whole question goes on two lines: otherwise a single one fills a small phone, and nobody sees that there are more.
-        ways.forEach { (label, line) -> AssistChip({ onWrite(line) }, { Text(label, Modifier.widthIn(max = 232.dp).padding(vertical = if (label.length > 28) 6.dp else 0.dp)) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
+        ways.forEach { (label, line) -> way(label, line) } } }
 
 /** What has happened to coats and candles so far; a tap writes the line that changes it. */
 @Composable

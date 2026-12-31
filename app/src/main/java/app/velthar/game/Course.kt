@@ -258,7 +258,7 @@ object Course {
                     else "DIESE ANTWORT: Sag darin genau einmal wörtlich »$phrase« ($means), als Teil des Gesprächs, so dass die Lage den Sinn verrät. "
                 else -> "DIESE ANTWORT: Schaff eine Lage, in der er selbst »$phrase« ($means) sagen will. Den Satz schreibst du NICHT hin, auch nicht als Beispiel, und verrätst nicht, dass du darauf wartest. "
             } + (if (story) "Alles andere bleibt $mine: KEIN anderer Satz und kein anderes Wort auf ${lang.de}, auch wenn es passen würde. "
-                else "Alles andere bleibt $mine: KEINE weiteren neuen Wörter oder Sätze auf ${lang.de}, auch keine Grüße. ")
+                else "Alles andere bleibt $mine: KEINE weiteren neuen Wörter oder Sätze auf ${lang.de}, auch keine Grüße. ") + spelled(lang, said)
     }
 
     /** What people in a story may say: greetings, the theme they are in, food and directions – and what the player met last. */
@@ -276,7 +276,12 @@ object Course {
         "heute morgen gestern jetzt sehr mehr alles etwas nichts doch denn mach machen sag sagen frage zeig komm gib ok okay").split(' ').toSet()
     private val NATIVE_EN = ("i you he she it we they me him her us them my your his our their the a an and or but not no yes is are am was were be been have has had do does did what who how where why when to of in on at for with from by about can could will would should must " +
         "go going want like please thanks thank hello hi ok okay good well here there then if because that this these those just also now today yesterday tomorrow very more some any all let's don't i'm it's").split(' ').toSet()
-    private fun script(code: String) = when (code) { "ru" -> Regex("\\p{IsCyrillic}"); "ja" -> Regex("[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}]"); else -> null }
+    /** Whoever has no such keyboard writes "privet": that counts, and they see once how it is really written. */
+    private fun spelled(lang: Language, said: String) = if (script(lang.code)?.containsMatchIn(said) != false || !Regex("\\p{L}{2}").containsMatchIn(said.replace(Regex("\\*[^*]*\\*"), ""))) "" else
+        "Hat er ${lang.de} mit lateinischen Buchstaben geschrieben (so wie ${if (lang.code == "ru") "»privet« für »Привет«" else "»arigatou« für »ありがとう«"}), fehlt ihm nur die Tastatur: Das gilt genauso, freu dich darüber und schreib sein Wort einmal in richtiger Schrift hin. "
+    /** Written as ranges: \p{IsCyrillic} and the like are only known to Java on a computer, on a phone they throw. */
+    private const val CYRILLIC = "\\u0400-\\u052F"; private const val JAPANESE = "\\u3005-\\u3007\\u3041-\\u309F\\u30A0-\\u30FF\\u3400-\\u4DBF\\u4E00-\\u9FFF"
+    private fun script(code: String) = when (code) { "ru" -> Regex("[$CYRILLIC]"); "ja" -> Regex("[$JAPANESE]"); else -> null }
 
     /** Is there anything in [lang] in this message that is worth a look? Actions in *stars* don't count. */
     fun foreign(text: String, lang: String): Boolean {
@@ -369,7 +374,7 @@ object Course {
     /** Text to read aloud, cut where the language changes: checked sentences and foreign scripts are read in [lang], the rest in [own]. */
     fun voices(text: String, lang: String, own: String, book: Book?): List<Pair<String, String>> {
         val gap = "[^\\p{L}\\p{N}]+"
-        val pats = listOfNotNull(when (lang) { "ru" -> "\\p{IsCyrillic}[\\p{IsCyrillic}\\s,.!?–-]*"; "ja" -> "[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}ー][\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}ー、。！？!?]*"; else -> null }) +
+        val pats = listOfNotNull(when (lang) { "ru" -> "[$CYRILLIC][$CYRILLIC\\s,.!?–-]*"; "ja" -> "[$JAPANESE][$JAPANESE、。！？!?]*"; else -> null }) +
             (if (script(lang) != null) emptyList() else book?.items.orEmpty().map { i -> Regex("[\\p{L}\\p{N}]+").findAll(i.t.replace('’', '\'')).map { it.value }.joinToString(gap) }.filter { it.isNotEmpty() }
                 .sortedByDescending { it.length }.map { "(?<![\\p{L}\\p{N}])$it(?![\\p{L}\\p{N}])[.!?]?" })
         if (pats.isEmpty()) return listOf(text to own)

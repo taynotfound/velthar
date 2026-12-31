@@ -19,6 +19,10 @@ class CourseTest {
     private val it = Course.language("it")!!
     @After fun german() { Lang.en = false }
 
+    /** A phone knows other patterns than the computer the tests run on: \p{IsCyrillic} threw there and nowhere else (David, 31.12.). */
+    @Test fun patternsAPhoneUnderstands() { val bad = Regex("\\\\[pP]\\{(?:Is|In|java)[A-Za-z]"); val src = java.io.File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList(); assertTrue(src.size > 100)
+        assertEquals(emptyList<String>(), src.flatMap { f -> f.readLines().filter { !it.trim().startsWith("/**") && bad.containsMatchIn(it) }.map { f.name + ": " + it.trim().take(120) } }) }
+    @Test fun privetCounts() { val ru = Course.forTopic("Russisch")!!; val b = book("ru"); assertTrue("privet" in Course.chatNote(Profile(), ru, b, null, "privet")); assertFalse("Tastatur" in Course.chatNote(Profile(), ru, b, null, "Привет")); assertFalse("Tastatur" in Course.chatNote(Profile(), ru, b, null, "*Ich winke.*")); assertFalse("Tastatur" in Course.chatNote(Profile(), Course.forTopic("Italienisch")!!, book("it"), null, "ciao")) }
     @Test fun everyCourseIsCompleteAndDecodedWordForWord() {
         for (l in Course.LANGUAGES) {
             val b = book(l.code)

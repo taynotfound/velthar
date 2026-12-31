@@ -1592,7 +1592,7 @@ ${Prompts.contentRules(profile.filters)}
         // What changed hands in these replies goes back to where it was, the last one first.
         val back = removed.asReversed(); val mine = back.any { it.meGained.isNotEmpty() || it.meLost.isNotEmpty() }; val theirs = back.any { it.gained.isNotEmpty() || it.lost.isNotEmpty() }
         updateProfile { p -> p.copy(inventory = if (mine) back.fold(p.bag) { b, m -> Items.undone(b, m.meGained, m.meLost) } else p.inventory, characters = p.characters.map { if (it.id == charId) it.copy(affection = (it.affection - undo).coerceIn(-100, 100), inventory = if (theirs) back.fold(it.items) { b, m -> Items.undone(b, m.gained, m.lost) } else it.inventory,
-            milestones = it.milestones - removed.mapNotNull { m -> m.milestone }.toSet(), promises = gone(it.promises, "user"), vows = gone(it.vows, "assistant"), intents = removed.filter { m -> m.role == "assistant" }.fold(it.intents) { h, m -> app.velthar.game.Intents.unsaid(h, m.text) }, shared = app.velthar.game.Both.without(it.shared, removed)) else it }) }
+            milestones = it.milestones - removed.mapNotNull { m -> m.milestone }.toSet(), promises = gone(it.promises, "user"), limits = chat.messages.withIndex().filter { (i, m) -> i >= index && m.role == "user" }.fold(it.limits) { h, (i, m) -> app.velthar.game.Limits.unasked(h, m.text, chat.messages.getOrNull(i - 1)?.text.orEmpty()) }, dislikes = chat.messages.withIndex().filter { (i, m) -> i >= index && m.role == "assistant" }.fold(it.dislikes) { h, (i, m) -> app.velthar.game.Limits.unasked(h, m.text, chat.messages.getOrNull(i - 1)?.text.orEmpty()) }, vows = gone(it.vows, "assistant"), intents = removed.filter { m -> m.role == "assistant" }.fold(it.intents) { h, m -> app.velthar.game.Intents.unsaid(h, m.text) }, shared = app.velthar.game.Both.without(it.shared, removed)) else it }) }
     }
 
     /**
@@ -1813,15 +1813,15 @@ ${Prompts.contentRules(profile.filters)}
     /** One line on what came of the last note. */
     var lifeBookSays by mutableStateOf<String?>(null); private set
     /** What the player doesn't want from [charId] (game/Limits.kt). */
-    private fun noteLimit(charId: String, said: String) { val c = character(charId)?.takeIf { it.kindOf != Kind.PET } ?: return; val now = app.velthar.game.Limits.heard(c.limits, said); if (now == c.limits) return
+    private fun noteLimit(charId: String, said: String, before: String = "") { val c = character(charId)?.takeIf { it.kindOf != Kind.PET } ?: return; val now = app.velthar.game.Limits.heard(c.limits, said, before); if (now == c.limits) return
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(limits = now) else it }) }
         if (now.any { it !in c.limits }) celebrate("✋", tr("${c.name.callName()} merkt sich das", "${c.name.callName()} will remember that")) else celebrate("👌", tr("Das gilt bei ${c.name.callName()} nicht mehr", "That no longer holds with ${c.name.callName()}")) }
     /** Among several: to whom it is said, by name, or else whoever spoke or acted last. */
     private fun limitTo(said: String, them: List<Character>, turns: List<ChatMessage>) { val l = them.filter { !it.isPlayer && !it.dead && it.kindOf != Kind.PET }; if (l.isEmpty() || said.startsWith("(") || isSafety(said)) return; val last = turns.lastOrNull { it.role == "assistant" }
-        val who = l.firstOrNull { said.contains(it.name.callName(), true) } ?: last?.speaker?.let { s -> l.firstOrNull { it.name == s } } ?: l.maxByOrNull { last?.text?.lastIndexOf(it.name.callName()) ?: -1 } ?: return; noteLimit(who.id, said) }
-    fun dropLimit(charId: String, l: String) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(limits = it.limits - l) else it }) }
+        val who = l.firstOrNull { said.contains(it.name.callName(), true) } ?: last?.speaker?.let { s -> l.firstOrNull { it.name == s } } ?: l.maxByOrNull { last?.text?.lastIndexOf(it.name.callName()) ?: -1 } ?: return; noteLimit(who.id, said, last?.text.orEmpty()) }
+    fun dropLimit(charId: String, l: String) = updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(limits = it.limits - l, dislikes = it.dislikes - l) else it }) }
     /** The player gives [charId] their word, or says that they kept it (game/Promises.kt). */
-    private fun noteWord(charId: String, said: String) { noteLimit(charId, said); val c = character(charId) ?: return; val was = c.promises; val now = app.velthar.game.Promises.heard(was, said); if (now == was) return
+    private fun noteWord(charId: String, said: String) { noteLimit(charId, said, chatFor(charId).messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()); val c = character(charId) ?: return; val was = c.promises; val now = app.velthar.game.Promises.heard(was, said); if (now == was) return
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(promises = now) else it }) }
         if (now.count { it.kept > 0 } > was.count { it.kept > 0 }) wordKept(charId, now.last { it.kept > 0 }) else celebrate("🤝", tr("${c.name.callName()} merkt sich dein Wort", "${c.name.callName()} remembers your word")) }
     fun keepWord(charId: String, w: app.velthar.data.Promise) { val now = System.currentTimeMillis(); updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) it.copy(promises = it.promises.map { x -> if (x == w) x.copy(kept = now) else x }) else it }) }; wordKept(charId, w) }
@@ -1960,7 +1960,7 @@ ${Prompts.contentRules(profile.filters)}
         val last = chat.messages.last()
         val history = chat.messages.dropLast(1)
         saveChat(chat.copy(messages = history, ideas = emptyList()))
-        val undone = c.copy(affection = (c.affection - last.affection).coerceIn(-100, 100), vows = app.velthar.game.Promises.unsaid(c.vows, last.text), intents = app.velthar.game.Intents.unsaid(c.intents, last.text), tryst = trystWas[charId] ?: c.tryst)   // what was never said was never promised
+        val undone = c.copy(affection = (c.affection - last.affection).coerceIn(-100, 100), vows = app.velthar.game.Promises.unsaid(c.vows, last.text), dislikes = app.velthar.game.Limits.unasked(c.dislikes, last.text, chat.messages.getOrNull(chat.messages.size - 2)?.text.orEmpty()), intents = app.velthar.game.Intents.unsaid(c.intents, last.text), tryst = trystWas[charId] ?: c.tryst)   // what was never said was never promised
         updateProfile { p -> p.copy(characters = p.characters.map { if (it.id == charId) undone else it }) }
         if (charId !in steering) steered[charId]?.let { steering[charId] = it }
         held[charId] = app.velthar.game.Takes.Held(history.lastOrNull(), last, c); stopSpeaking()
@@ -2177,6 +2177,7 @@ ${Prompts.contentRules(profile.filters)}
                                 plans = if (nudge != null || !ahead) it.plans else (if (due.isEmpty()) it.plans else app.velthar.game.Plans.told(it.plans, today(), parsed.text)).let { l -> if (app.velthar.game.Tryst.may(profile, it) && app.velthar.game.Tryst.read(userText, today(), hourNow()) != null) l else app.velthar.game.Plans.heard(l, userText, today()) },   // an evening with them is no appointment of the player's
                                 promises = if (nudge != null || !ahead || taught != null || word.isEmpty()) it.promises else app.velthar.game.Promises.told(it.promises),
                                 vows = if (!ahead || taught != null) it.vows else app.velthar.game.Promises.vowed(if (vow.isEmpty()) it.vows else app.velthar.game.Promises.vowTold(it.vows), parsed.text),
+                                dislikes = if (!ahead || taught != null || nudge != null || egg != null) it.dislikes else app.velthar.game.Limits.told(it.dislikes, parsed.text, userText),
                                 intents = if (!ahead || taught != null || nudge != null) it.intents else app.velthar.game.Intents.after(it.intents, parsed.text, told = intent.isNotEmpty() && app.velthar.game.Intents.due(intents)),
                                 shared = if (nudge != null || !ahead || taught != null) it.shared else app.velthar.game.Both.kept(it.shared, history.lastOrNull { m -> m.role != "image" }, parsed.text),
                                 nights = if (isSafety(userText)) (if (Prompts.signal(userText, profile.filters.safeword) == 3) app.velthar.game.Nights.halted(it.nights, before, Grown.cast(p, listOf(it), before)) else it.nights) else app.velthar.game.Nights.kept(it.copy(scene = scene), all, Grown.cast(p, listOf(it), all), why = app.velthar.game.Nights.why(history, it.tryst, today(), hourNow(), profile.filters.safeword)).let { l -> app.velthar.game.Nights.quit(app.velthar.game.Nights.wished(l, all, Grown.cast(p, listOf(it), all)), all, Grown.cast(p, listOf(it), all)) },
@@ -2257,7 +2258,7 @@ ${Prompts.contentRules(profile.filters)}
             itemNotes = p.itemNotes - gifts,
             characters = p.characters.map { ch ->
                 if (ch.id == charId) ch.copy(
-                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), limits = emptyList(), promises = emptyList(), vows = emptyList(), intents = emptyList(), shared = emptyList(), nights = emptyList(), spotKnown = false, mineKnown = "", wished = emptyMap(), holds = emptyList(), traced = emptyList(), dice = emptyList(), danced = emptyList(), ruled = emptyList(), owed = emptyList(), blind = emptyList(), candid = emptyList(), love = null, tryst = null, lifeLog = emptyList(), nextNudge = "", scene = "",
+                    affection = start, memories = emptyList(), moments = emptyList(), playerFacts = emptyList(), plans = emptyList(), limits = emptyList(), dislikes = emptyList(), promises = emptyList(), vows = emptyList(), intents = emptyList(), shared = emptyList(), nights = emptyList(), spotKnown = false, mineKnown = "", wished = emptyMap(), holds = emptyList(), traced = emptyList(), dice = emptyList(), danced = emptyList(), ruled = emptyList(), owed = emptyList(), blind = emptyList(), candid = emptyList(), love = null, tryst = null, lifeLog = emptyList(), nextNudge = "", scene = "",
                     milestones = ch.milestones.filter { c.metIn != null && it.startsWith(tr("Kennengelernt", "Met in")) },
                     inventory = if (resetBag) null else ch.inventory, itemNotes = if (resetBag) emptyMap() else ch.itemNotes,
                 ) else ch.copy(lifeLog = ch.lifeLog.filterNot { it.by.equals(first, true) })
@@ -2692,7 +2693,7 @@ ${Prompts.contentRules(profile.filters)}
     /** The character sheet of a story in the player's hands: ready a spark, swear a vow, turn a card. Not while a page is being written. */
     fun setSheet(storyId: String, f: (Sheet) -> Sheet) { if (!isWaiting("story:$storyId")) story(storyId)?.let { saveStory(it.copy(sheet = f(it.sheet))) } }
     /** Back to before the last move; its choices are there again. Free. */
-    fun takeBack(storyId: String) { if (isWaiting("story:$storyId") || story(storyId)?.let(app.velthar.game.Retell::mayTakeBack) != true) return; stopSpeaking(); app.velthar.game.Retell.undone(profile, storyId)?.let { p -> updateProfile { p } }; sfx(Sfx.PAGE) }
+    fun takeBack(storyId: String) { if (isWaiting("story:$storyId") || story(storyId)?.let(app.velthar.game.Retell::mayTakeBack) != true) return; stopSpeaking(); app.velthar.game.Retell.takenBack(profile, storyId)?.let { p -> updateProfile { p } }; sfx(Sfx.PAGE) }
     /** The same move with the same throw, told anew: one message. */
     fun retellStory(storyId: String) { val re = app.velthar.game.Retell; val s = story(storyId)?.takeIf(re::mayRetell) ?: return; if (isWaiting("story:$storyId")) return
         if (storyId !in steering) steered[storyId]?.let { steering[storyId] = it }

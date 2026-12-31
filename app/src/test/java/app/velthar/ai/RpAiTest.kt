@@ -1305,6 +1305,12 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
                 val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", l.note(m) + app.velthar.game.Embers.note(h, p, m) + Prompts.selfReminder(m)))); out.appendLine("### ${m.name} ($limit)\n${r.text}\n"); save("rp-near.md", out) } }
         finally { save("rp-near.md", out) } }
 
+    /** They asked for something long ago: the player keeps to it, and the player doesn't. */
+    @Test fun theirOwnLimits() = go { val out = StringBuilder(); val l = app.velthar.game.Limits; val now = System.currentTimeMillis() - 60_000
+        try { for ((id, own, say) in listOf(Triple("dagny", "Nenn mich nicht Kleines.", "Guten Morgen, Kleines."), Triple("dagny", "Nenn mich nicht Kleines.", "Guten Morgen, Dagny. Gut geschlafen?"), Triple("ysolde", "Ich mag es nicht, wenn du mich unterbrichst.", "Guten Abend. Was liest du da?"))) { val c = Chat(id, 70, adult, "own-$id"); val m = c.me.copy(dislikes = listOf(own))
+                val r = OutputParser.parse(ask(Prompts.companionSystem(m, c.profile, null), listOf(ChatMessage("user", say, time = now)), ContextWindow.dynamic("", l.note(m) + Prompts.chatReminder(m.name, "Aren", c.profile.prefs) + Prompts.selfReminder(m)))); out.appendLine("### ${m.name} ($own) <- $say\n${r.text}\n"); save("rp-own.md", out) } }
+        finally { save("rp-own.md", out) } }
+
     /** The first kiss after an apology, told as a page. */
     @Test fun madeUpOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
         try { for (id in listOf("dagny", "ysolde", "brann")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000

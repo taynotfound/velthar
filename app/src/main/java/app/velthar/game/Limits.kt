@@ -29,8 +29,22 @@ object Limits {
     /** What in a love scene falls under it (the keys of [Embers.WISHES]): then nobody offers, hints at or does it. */
     private val TASTES = mapOf("Bisse und Kratzer" to "beiß|biss|kratz|\\bbit(?:e|ing)|scratch", "Fesselspiele" to "fessel|festbind|\\btie\\b|\\btying", "verbundene Augen" to "augen(?: \\p{L}+)? ?(?:zu)?bind|augen verb|verbind\\p{L}*[^.]*augen|augenbinde|blindfold", "Grobheit" to "\\bgrob|schlag|schläg|würg|\\brough|\\bhit\\b|chok", "Flüstern" to "flüster|whisper", "Kosenamen" to "kosename|pet name", "warten müssen" to "warten l", "gespielte Eifersucht" to "eifersüchtig|jealous").mapValues { Regex(it.value, RegexOption.IGNORE_CASE) }
     fun tastes(c: Character): Set<String> = if (c.limits.isEmpty()) emptySet() else TASTES.filterValues { r -> c.limits.any { r.containsMatchIn(it) } }.keys
-    fun heard(was: List<String>, said: String): List<String> { val have = was - freed(was, said).toSet(); val new = asks(said) ?: return have; return if (have.any { core(it) == core(new) }) have else (have + new).takeLast(MOST) }
-    fun note(c: Character): String { if (c.limits.isEmpty() || c.kindOf == Kind.PET) return ""; val n = c.name.callName()
+    private val SO = Regex("($I(?:nenn|ruf)e? mich (?:\\p{L}+ )*?(?:nicht|nie|niemals) (?:\\p{L}+ )*?|call me )(?:so|that|this)$E", RegexOption.IGNORE_CASE)
+    private val PETS = Regex("$I(?:schätzchen|schatz|liebling|liebste[rs]?|süße[rs]?|kleine[rs]?|kleines|hübsche[rs]?|püppchen|mäuschen|maus|häschen|hase|bärchen|täubchen|engel|baby|babe|honey|darling|sweetheart|sweetie|dear|love|little one|kid|dummkopf|nichtsnutz|feigling|angsthase|prinzessin|princess|prinz)$E", RegexOption.IGNORE_CASE)
+    /** "Nenn mich nicht so" means nothing tomorrow: what [before] they were called takes the place of the "so"; null if nobody can tell. */
+    private fun whole(ask: String, before: String): String? = SO.find(ask)?.let { m -> PETS.findAll(before).lastOrNull()?.let { p -> ask.replaceRange(m.range, m.groupValues[1] + p.value.replaceFirstChar { it.uppercase() }) } } ?: ask.takeIf { SO.find(it) == null }
+
+    /** What a companion says about themselves and stands by. Narrower: "Fass mich nicht an!" in a quarrel is no rule for life. */
+    private val THEIRS = Regex("$I(?:(?:nenn|ruf)e? mich (?:\\p{L}+[ ,]+){0,4}?(?:nicht|nie|niemals)$E|ich (?:mag|hasse) (?:es |das |einfach |wirklich |gar |überhaupt )*(?:nicht|nie)?,? ?wenn du |(?:don['’]?t|never) (?:ever )?call me$E|i (?:don['’]?t like|hate) it when you )", RegexOption.IGNORE_CASE)
+    private const val TOLD = 4
+    fun says(reply: String, before: String): String? = asks(reply)?.takeIf { THEIRS.containsMatchIn(it) }?.let { whole(it, before) }
+    fun told(have: List<String>, reply: String, before: String): List<String> { val new = says(reply, before) ?: return have; return if (have.any { gist(it) == gist(new) }) have else (have + new).takeLast(TOLD) }
+    /** The message is gone, and with it what was asked in it. */
+    fun unasked(have: List<String>, said: String, before: String = ""): List<String> { val a = asks(said) ?: return have; return have - listOfNotNull(a, whole(a, before)).toSet() }
+    fun heard(was: List<String>, said: String, before: String = ""): List<String> { val have = was - freed(was, said).toSet(); val new = asks(said)?.let { whole(it, before) } ?: return have; return if (have.any { core(it) == core(new) }) have else (have + new).takeLast(MOST) }
+    private fun own(c: Character): String { val n = c.name.callName(); return if (c.dislikes.isEmpty()) "" else " | DAS HAT $n DEM SPIELER SCHON GESAGT und steht dazu: ${c.dislikes.joinToString(" ") { "»$it«" }} Hält der Spieler sich daran, fällt darüber kein Wort. Tut er es gerade doch, merkt man es $n an, und $n sagt es ihm in einem kurzen Satz. " }
+    fun note(c: Character): String = if (c.kindOf == Kind.PET) "" else asked(c) + own(c)
+    private fun asked(c: Character): String { if (c.limits.isEmpty()) return ""; val n = c.name.callName()
         return " | DARUM HAT DER SPIELER $n GEBETEN, und es gilt immer, auch im Spaß und auch, wenn ihr euch nah seid: ${c.limits.joinToString(" ") { "»$it«" }} $n hält sich daran und macht etwas anderes, das genauso zu $n passt. Darüber geredet wird nur, wenn der Spieler davon anfängt; nimmt er es selbst zurück, gilt es nicht mehr. " }
     fun note(all: List<Character>) = all.filter { !it.isPlayer && !it.dead }.joinToString("") { note(it) }
 }

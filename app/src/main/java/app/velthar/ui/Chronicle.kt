@@ -68,6 +68,7 @@ private fun chronicleOf(vm: AppViewModel, c: Character): List<Pair<String, List<
     if (c.moments.isNotEmpty()) sections += tr("Lieblingsmomente", "Favourite moments") to c.moments.reversed().map { Entry("⭐", it, accent = true) }
     if (c.memories.isNotEmpty()) sections += tr("Erinnerungen", "Memories") to c.memories.map { Entry("📝", it) }
     if (c.limits.isNotEmpty()) sections += tr("Darum hast du gebeten", "What you asked for") to c.limits.reversed().mapIndexed { i, l -> Entry("✋", l, if (i > 0) null else tr("$first hält sich daran, auch unterwegs und am Feuer.", "$first keeps to it, on the road and around the fire as well."), forget = { vm.dropLimit(c.id, l) }) }
+    if (c.dislikes.isNotEmpty()) sections += tr("Darum hat $first dich gebeten", "What $first asked of you") to c.dislikes.reversed().map { l -> Entry("🙅", l, forget = { vm.dropLimit(c.id, l) }) }
     if (c.playerFacts.isNotEmpty()) sections += tr("Was $first über dich weiß", "What $first knows about you") to c.playerFacts.map { Entry("💭", it) }
     return sections
 }

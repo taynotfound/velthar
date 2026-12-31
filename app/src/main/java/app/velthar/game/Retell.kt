@@ -44,6 +44,9 @@ object Retell {
     /** Version [i] stands there, with everything it changed; what the one before had changed is undone. */
     fun switched(p: Profile, storyId: String, i: Int): Profile? { val s = p.stories.firstOrNull { it.id == storyId } ?: return null; if (!mayRetell(s)) return null; val l = all(s); if (i !in l.indices || i == s.telling) return null
         return redone(undone(p, storyId) ?: return null, storyId, l, i) }
+    /** The player takes back what they said, not only how it went on: whatever they asked for in it is gone, too (another version of the page keeps it). */
+    fun takenBack(p: Profile, storyId: String): Profile? { val s = p.stories.firstOrNull { it.id == storyId } ?: return null; val t = s.turn ?: return null; val before = s.messages.getOrNull(t.at - 1)?.text.orEmpty()
+        return undone(p, storyId)?.let { u -> u.copy(characters = u.characters.map { if (it.id in s.companionIds) it.copy(limits = Limits.unasked(it.limits, t.action, before)) else it }) } }
     /** From before the turn to after it: version [i] of [l]. The opposite of [undone], and just as careful about what has changed since. */
     fun redone(p: Profile, storyId: String, l: List<PageTake>, i: Int): Profile { val x = l[i]; val t = x.turn
         val bag = if (p.bag == t.bag) t.bagNow else { val got = Items.added(t.bag, t.bagNow); val gone = Items.removed(t.bag, t.bagNow); val left = p.bag.filterNot { b -> gone.any { Items.same(it, b) } }; left + got.filter { g -> left.none { Items.same(it, g) } } }

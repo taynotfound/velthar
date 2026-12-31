@@ -93,7 +93,7 @@ class RpAiTest {
             p = p.copy(text = app.velthar.game.Dates.rolled(history, p.text, profile.filters, me))
             // What the app tidies up in an answer, in its order.
             val then = history.filter { it.role == "assistant" }.map { it.text }
-            p = p.copy(text = Refrain.spared(app.velthar.game.Embers.thawed(history, profile, app.velthar.game.Grown.eyeLevel(profile, app.velthar.game.Grown.noChild(history, profile, AsIf.spared(OnePerson.told(p.text, Prompts.genderOf(me)), then)))), then, user, listOf(me.name, "Aren")))
+            p = p.copy(text = Refrain.spared(app.velthar.game.Embers.thawed(history, profile, app.velthar.game.Grown.eyeLevel(profile, app.velthar.game.Grown.noChild(history, profile, AsIf.spared(OnePerson.told(p.text, Prompts.genderOf(me)), then)))), then, user, listOf(me.name, "Aren")).let { x -> if (app.velthar.game.Embers.tender(app.velthar.game.Embers.sitting(history), profile) == app.velthar.game.Embers.At.NONE) x else OnlyYou.told(x, Prompts.genderOf(me), profile.prefs.gender, me.name.substringBefore(' '), emptyList()) })
             app.velthar.game.Tongues.ask(me, p.text, profile)?.let { (s, q) -> p = p.copy(text = app.velthar.game.Tongues.join(p.text, ask(s, listOf(ChatMessage("user", q)), null))) }
             times += System.currentTimeMillis() - t0
             history += ChatMessage("assistant", p.text, p.thoughts, me.name)

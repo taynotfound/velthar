@@ -35,6 +35,29 @@ object OnlyYou {
         return (if (woman) TOUCH_HER else TOUCH_HIM).replace(a) { m -> if (free(a.take(m.range.first))) "dir" else m.value } }
     private val A_HIM = Regex("(?<!\\p{L})(?:den|einen|ihren|meinen|diesen|der|dem|einem) \\p{Lu}")
 
+    /**
+     * "Ich lege ihm den Würfel in die Hand", "ich lehne mich an ihn": told as "I", the other one can't be the one who speaks. That holds whoever
+     * the two of them are, so here his cheek is yours between two men as well.
+     */
+    private val I_TELL = Regex("(?<!\\p{L})(?:[Ii]ch|[Mm]ich|[Mm]ir)(?!\\p{L})")
+    private const val MINE = "(?<!\\p{L})((?!eine |meine |seine |deine |ihre |keine |ohne |alle |diese |beide )\\p{Ll}{2,}e (?:(?:ich|mich|mir|dabei|dann|langsam|leise|sanft|kurz|vorsichtig) )?)"
+    private fun gives(who: String) = Regex("$MINE$who(?= (?:den|die|das|ein|eine|einen|meine|meinen|mein|etwas|noch|wortlos|kurz|sanft|langsam|leise|mit|über|durch|in|auf|ins|zu|tief|fest|direkt)(?!\\p{L}))")
+    private fun leans(who: String) = Regex("(?<!\\p{L})((?:an|gegen|auf|über|neben|zu) )$who(?=[ .,;!?…]|$)(?! \\p{Ll}*(?:er|en|em|es) \\p{Lu})")
+    private val GIVES_HIM = gives("ihm"); private val GIVES_HER = gives("ihr"); private val AT_HIM = leans("ih[nm]"); private val AT_HER = Regex("(?<!\\p{L})((?:an|gegen|neben|zu) )(?:sie|ihr)(?=[.,;!?…]| und(?!\\p{L})|$)")
+    private val MALE = Regex("(?<!\\p{L})(?:[Dd]er|[Dd]as|[Ee]in|[Mm]ein|den|einen|ihren|meinen|diesen|der|dem|einem|meinem|das|ein|mein) (?:\\p{Ll}+ )*(\\p{Lu}\\p{Ll}+)"); private val FEMALE = Regex("(?<!\\p{L})(?:[Dd]ie|[Ee]ine|[Mm]eine|eine|meine|diese|der|einer|meiner) (?:\\p{Ll}+ )*(\\p{Lu}\\p{Ll}+)")
+    private val PLAIN = Regex("$BODY|Fingerspitzen?|Hände|Arme|Stille|Luft|Wärme|Moment|Geräusch|Lachen|Lächeln|Kuss|Blick|Würfel|Atemzug|Augenblick|Herzschlag|Stück|Hauch|Weile|Sekunde|Kopf|Daumen|Nähe|Tür|Decke|Feuer|Licht|Tisch|Rand|Innehalten")
+    private val HIS_ALL = Regex("(?<!\\p{L})([Ss])ein(e[mnrs]?)? (?=(?:\\p{Ll}+ )?\\p{Lu})"); private val HIM_ALL = Regex("(?<!\\p{L})(\\p{Ll}+e )ihn(?!\\p{L})")
+    private fun mine(s: String, woman: Boolean, name: String): String { if (!I_TELL.containsMatchIn(s)) return s
+        fun free(b: String) = !(if (woman) SHE else A_HE).containsMatchIn(b) && (if (woman) FEMALE else MALE).findAll(b).all { PLAIN.matches(it.groupValues[1]) } && SOMEBODY.findAll(b).none { m -> m.groupValues[1].let { it !in OWN && it != name && it != "Ich" && !THING.matches(it) && !PLAIN.matches(it) } }
+        var t = (if (woman) GIVES_HER else GIVES_HIM).replace(s) { m -> if (free(s.take(m.range.first))) m.groupValues[1] + "dir" else m.value }
+        t.let { x -> t = (if (woman) AT_HER else AT_HIM).replace(x) { m -> if (free(x.take(m.range.first))) m.groupValues[1] + (if (m.value.last() in "mr") "dir" else "dich") else m.value } }
+        if (woman) return t
+        fun ours(b: String) = !A_HE.containsMatchIn(b) && MALE.findAll(b).all { val n = it.groupValues[1]; PLAIN.matches(n) || THING.matches(n) } && SOMEBODY.findAll(b).none { m -> m.groupValues[1].let { it !in OWN && it != name && it != "Ich" && !THING.matches(it) && !PLAIN.matches(it) } }
+        fun his(x: String, r: Regex) = r.replace(x) { m -> if (ours(x.take(m.range.first))) (if (m.groupValues[1] == "S") "D" else "d") + "ein" + m.groupValues[2] + " " else m.value }
+        t = his(t, HIS); if (t == s) return t
+        // Once it is clear who is meant, the rest of the gesture means the same one: "deine Brust, halte ihn" would be two people.
+        t = his(t, HIS_ALL); return t.let { x -> HIM_ALL.replace(x) { m -> if (ours(x.take(m.range.first)) && !MALE.containsMatchIn(x.take(m.range.first))) m.groupValues[1] + "dich" else m.value } } }
+
     /** "Also, Spieler.": the word is ours, from the notes, and nobody talks to anybody like that (measured 2026-12-30). */
     fun called(text: String, player: String?): String = CALLED.replace(text) { val n = player?.callName().orEmpty(); if (n.isEmpty()) "" else ", $n" }
     private val CALLED = Regex(", Spieler(?=[.!?…,])")
@@ -44,11 +67,11 @@ object OnlyYou {
         // Two women, two men: whose cheek it is stays open, and what stays open stays as it is.
         val same = she && player == "w" || !she && player != "w"
         return text.replace(GESTURE) { g -> var t = g.groupValues[1]; if (t.any { it in "„“”»«\"" } || others.any { it.length > 2 && t.contains(it, true) }) return@replace g.value
-            fun alone(before: String) = HE.findAll(before).none { m -> m.groupValues[1].let { n -> if (n.isEmpty()) HE_IS.matches(m.value) else !THING.matches(n) } } && SOMEBODY.findAll(before).none { m -> m.groupValues[1].let { it !in OWN && it != name && !THING.matches(it) } }
-            t = facing(t, player == "w", name); if (same) return@replace "*$t*"
-            if (she) { t.let { s -> t = HIS.replace(s) { m -> if (alone(s.take(m.range.first))) (if (m.groupValues[1] == "S") "D" else "d") + "ein" + m.groupValues[2] + " " else m.value } }
+            fun alone(before: String) = HE.findAll(before).none { m -> m.groupValues[1].let { n -> if (n.isEmpty()) HE_IS.matches(m.value) else !THING.matches(n) } } && SOMEBODY.findAll(before).none { m -> m.groupValues[1].let { it !in OWN && it != name && it != "Ich" && !THING.matches(it) } }
+            t = mine(facing(t, player == "w", name), player == "w", name); val told = I_TELL.containsMatchIn(t); if (same && !told) return@replace "*$t*"
+            if (if (told) player != "w" else she) { t.let { s -> t = HIS.replace(s) { m -> if (alone(s.take(m.range.first))) (if (m.groupValues[1] == "S") "D" else "d") + "ein" + m.groupValues[2] + " " else m.value } }
                 t.let { s -> t = HIM.replace(s) { m -> s.take(m.range.first).let { b -> if (alone(b) && !A_HIM.containsMatchIn(b)) m.groupValues[1] + "dich" else m.value } } }
                 t.let { s -> t = TO_HIM.replace(s) { m -> s.take(m.range.first).let { b -> if (alone(b) && !A_HIM.containsMatchIn(b)) "dir" else m.value } } }
-            } else t.let { s -> t = HERS.replace(s) { m -> if (s.take(m.range.first).let { b -> Regex("(?<!\\p{L})(?:[Ss]ie|[Dd]ie|[Ee]ine)(?!\\p{L})(?! (?:(?:\\p{Ll}+) )?$BODY)").containsMatchIn(b) || SOMEBODY.findAll(b).any { it.groupValues[1] !in setOf("Er", "Sein", "Seine", "Es", name) } }) m.value else (if (m.groupValues[1] == "I") "D" else "d") + "ein" + m.groupValues[2] + " " } }
+            } else t.let { s -> t = HERS.replace(s) { m -> if (s.take(m.range.first).let { b -> Regex("(?<!\\p{L})(?:[Ss]ie|[Dd]ie|[Ee]ine)(?!\\p{L})(?! (?:(?:\\p{Ll}+) )?$BODY)").containsMatchIn(b) || SOMEBODY.findAll(b).any { it.groupValues[1] !in setOf("Er", "Sein", "Seine", "Es", "Ich", name) } }) m.value else (if (m.groupValues[1] == "I") "D" else "d") + "ein" + m.groupValues[2] + " " } }
             "*$t*" } }
 }

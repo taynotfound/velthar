@@ -353,7 +353,7 @@ fun ChatScreen(vm: AppViewModel, id: String, back: () -> Unit, go: (Screen) -> U
                 if (input.isBlank() && !looking && app.velthar.game.Tryst.may(f, c)) app.velthar.game.Tryst.hand(c.tryst, java.time.LocalDate.now().toEpochDay(), vm.hourNow()).takeIf { it.isNotEmpty() }?.let { h -> HandBar(h, app.velthar.game.Tryst.preps(vm.profile, c).toMap()) { input = it } }
                 if (input.isBlank() && remember(chat.messages) { app.velthar.game.Dates.justOver(chat.messages) } == null) AfterBar(vm, remember(chat.messages) { app.velthar.game.Embers.sitting(chat.messages) }, f)
                 if (input.isBlank() && !(looking && low) && remember(chat.messages, f.filters, c.affection) { c.affection >= 40 && app.velthar.game.Embers.tender(app.velthar.game.Embers.sitting(chat.messages), f) != app.velthar.game.Embers.At.NONE }) SofarBar(remember(chat.messages) { app.velthar.game.Sofar.read(app.velthar.game.Embers.sitting(chat.messages)) }, shortName(c)) { input = it }
-                if (reign != null) { if (input.isBlank()) ReignBar(c, reign) { input = it } }
+                if (reign != null) { if (input.isBlank() && chat.messages.last().role != "user") ReignBar(c, reign) { input = it } }
                 else if (waltz != null) { if (input.isBlank()) WaltzBar(vm, c, waltz) { input = it } }
                 else if (dice != null) { if (input.isBlank()) TumbleBar(vm, c, dice) { input = it } }
                 else if (blind != null) { if (input.isBlank()) BlindBar(c, blind, vm.data.settings.haptics) { input = it } }

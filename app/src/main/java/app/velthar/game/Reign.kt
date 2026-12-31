@@ -3,7 +3,7 @@ package app.velthar.game
 import app.velthar.data.*
 
 /**
- * "For an hour, I decide": what a note of hand (game/Owe.kt) with those words is worth. Whoever holds it gives four orders, one after the other, and a candle burns down.
+ * "For an hour, I decide": what a note of hand (game/Owe.kt) with those words is worth, or a coin in the air. Whoever holds the note or wins the toss gives four orders, one after the other, and a candle burns down.
  * An order is a wish with a crown on: whoever gets it may strike it, that costs nothing, and then comes the next one.
  */
 object Reign {
@@ -30,6 +30,11 @@ object Reign {
         Command("Einen Knopf. Deinen. Ich sehe zu.", "One button. Yours. I'm watching.", "Ich öffne den obersten Knopf an meinem Kragen und sehe dich dabei an", "I undo the top button of my collar, looking at you", "{N} sagt eine ganze Weile gar nichts und legt dann zwei Finger auf die Stelle, die der Kragen freigegeben hat"),
         Command("Mach die Augen zu und zähl bis fünf.", "Shut your eyes and count to five.", "Ich mache die Augen zu und zähle leise bis fünf", "I shut my eyes and quietly count to five", "{N} wartet bis vier und küsst den Spieler genau dann, sodass die Fünf nicht mehr zu hören ist"),
         Command("Gib mir deine Hände. Beide. Die gehören heute mir.", "Give me your hands. Both. They're mine tonight.", "Ich lege dir beide Hände hin, die Handflächen nach oben", "I lay both my hands in front of you, palms up", "{N} streicht mit den Daumen jede einzelne Linie nach und legt sich die Hände des Spielers dann um die eigene Taille"))
+    private const val COIN_DE = "Wer gewinnt, bestimmt eine Stunde lang"; private const val COIN_EN = "Whoever wins decides for an hour"
+    fun start() = tr("*Ich werfe eine Münze in die Luft.* $COIN_DE. Kopf für mich, Zahl für dich.", "*I toss a coin into the air.* $COIN_EN. Heads for me, tails for you.")
+    private fun tossed(t: String) = COIN_DE in t || COIN_EN in t
+    /** How the coin fell; the same however often the answer is fetched anew. */
+    fun heads(at: Long) = Math.floorMod((at xor (at ushr 7) xor (at ushr 13)) * 2_654_435_761L ushr 9, 2L) == 0L
     private const val ORDER_DE = "Mein Befehl"; private const val ORDER_EN = "My order"
     private const val AYE_DE = "Zu Befehl"; private const val AYE_EN = "At your command"
     private const val NO_DE = "Den streichen wir. Der nächste, bitte"; private const val NO_EN = "We'll strike that one. Next, please"
@@ -46,17 +51,17 @@ object Reign {
     private fun ordered(t: String): Int? = listOf("$ORDER_DE: ", "$ORDER_EN: ").firstOrNull { it in t }?.let { k -> t.substringAfter(k).let { r -> MINE.indexOfFirst { o -> o.both.any(r::startsWith) } } }
     private fun obeyed(t: String) = "$AYE_DE." in t || "$AYE_EN." in t
     private fun struck(t: String) = NO_DE in t || NO_EN in t
-    fun part(t: String) = ordered(t) != null || obeyed(t) || struck(t)
+    fun part(t: String) = ordered(t) != null || obeyed(t) || struck(t) || tossed(t)
 
     enum class At { MINE, THEIRS, END }
-    /** [given]: orders so far; [last]: the one just carried out, -1 for the player's own words; [next]: what they are ordering now; [struck]: the player would not. */
-    class State(val at: At, val mine: Boolean, val given: Int, val last: Int?, val next: Int?, val struck: Boolean, val fresh: Boolean, val since: Long, val done: List<Int>) { val left get() = ORDERS - given }
+    /** [given]: orders so far; [last]: the one just carried out, -1 for the player's own words; [next]: what they are ordering now; [struck]: the player would not; [coin]: it began with a toss. */
+    class State(val at: At, val mine: Boolean, val given: Int, val last: Int?, val next: Int?, val struck: Boolean, val fresh: Boolean, val since: Long, val done: List<Int>, val coin: Boolean = false) { val left get() = ORDERS - given }
     private fun pick(since: Long, not: List<Int>): Int { val l = THEIRS.indices.filter { it !in not }; return l[Math.floorMod((since * 31 + not.size * 7_919L).let { it xor (it ushr 11) xor (it shl 7) }, l.size.toLong()).toInt()] }
     fun state(all: List<ChatMessage>, safeword: String = ""): State? { var s: State? = null; var idle = 0; var asked = emptyList<Int>()
         for (m in Embers.sitting(all).filter { it.role == "user" }) { val t = m.text; val o = s; val n = (o?.given ?: 0) + 1
             if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Candor.part(t) || Blind.part(t) || Tumble.part(t) || Waltz.part(t)) { s = null; continue }
-            when { Owe.calls(t) == RULE -> { idle = 0; s = State(At.MINE, true, 0, null, null, false, true, m.time, emptyList()) }
-                Owe.keeps(t) == HOUR -> { idle = 0; asked = listOf(pick(m.time, emptyList())); s = State(At.THEIRS, false, 0, null, asked.last(), false, true, m.time, asked) }
+            val coin = tossed(t); when { Owe.calls(t) == RULE || coin && heads(m.time) -> { idle = 0; s = State(At.MINE, true, 0, null, null, false, true, m.time, emptyList(), coin) }
+                Owe.keeps(t) == HOUR || coin -> { idle = 0; asked = listOf(pick(m.time, emptyList())); s = State(At.THEIRS, false, 0, null, asked.last(), false, true, m.time, asked, coin) }
                 o == null -> {}
                 o.at == At.MINE && ordered(t) != null -> { idle = 0; val i = ordered(t)!!; s = State(if (n == ORDERS) At.END else At.MINE, true, n, i, null, false, true, o.since, o.done + i) }
                 o.at == At.THEIRS && (obeyed(t) || struck(t)) -> { idle = 0; val was = o.next; val end = n == ORDERS; if (!end) asked = asked + pick(o.since, asked); s = State(if (end) At.END else At.THEIRS, false, n, was, if (end) null else asked.last(), struck(t), true, o.since, asked) }
@@ -70,11 +75,13 @@ object Reign {
         fun bare(x: String) = x.lowercase().filter { it.isLetter() }
         return if (bare(must).take(24) in bare(text)) text else text.trimEnd() + "\n\n" + (if (n.isEmpty()) must else tr("„${must.trimEnd('.')}“, sagt $n.", "“${must.trimEnd('.')},” says $n.")) }
     private val STRUCK_DE = listOf("Gestrichen. Ich habe noch bessere.", "Gut so. Dann eben etwas anderes.", "Abgelehnt? Ich notiere mir das. Weiter."); private val STRUCK_EN = listOf("Struck. I've got better ones.", "Fair enough. Something else, then.", "Refused? I'm making a note of that. Next.")
-    fun note(turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { if (!Spot.may(p, c) || turns.lastOrNull()?.role != "user") return ""; val n = c.name.callName(); val s = state(turns, p.filters.safeword)?.takeIf { it.fresh } ?: return ""; if (s.mine && s.given == 0) return ""   // Owe tells how it begins
+    fun note(turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { if (!Spot.may(p, c) || turns.lastOrNull()?.role != "user") return ""; val n = c.name.callName(); val s = state(turns, p.filters.safeword)?.takeIf { it.fresh } ?: return ""; if (s.mine && s.given == 0 && !s.coin) return ""   // Owe tells how it begins
         fun says(de: String, en: String) = "„${tr(de, en)}“"
         val order = s.next?.let { "Dann gibt $n den ${if (s.given == 0) "ersten" else "nächsten"} Befehl, wörtlich: „${THEIRS[it].says}“ Damit ENDET die Antwort; ob der Spieler gehorcht, entscheidet er selbst. " } ?: ""
         val over = "Damit war das der letzte Befehl. $n bläst die Kerze aus und sagt: ${says("$OVER_DE. Schade eigentlich.", "$OVER_EN. What a pity.")} Keiner von beiden rückt weg. "
         return " | EINE STUNDE BEFEHLE: " + when {
+            s.mine && s.given == 0 -> "Der Spieler hat eine Münze geworfen, Kopf für den SPIELER, Zahl für $n. Die Antwort BEGINNT damit, dass $n die Münze aus der Luft fängt, sie sich auf den Handrücken klatscht, vorsichtig darunterschaut und das Gesicht verzieht: ${says("Kopf. Natürlich.", "Heads. Of course.")} Dann zündet $n eine Kerze an, stellt sie zwischen euch und sagt: ${says("Eine Stunde, dein Wort gilt. Was soll ich als Erstes tun?", "One hour, your word is law. What do I do first?")} "
+            s.given == 0 && s.coin -> "Der Spieler hat eine Münze geworfen, Kopf für den SPIELER, Zahl für $n. Die Antwort BEGINNT damit, dass $n die Münze aus der Luft fängt, sie sich auf den Handrücken klatscht, darunterschaut und sehr langsam zu lächeln beginnt: ${says("Zahl. Oh, das wird schön.", "Tails. Oh, this will be lovely.")} Dann zündet $n eine Kerze an und stellt sie zwischen euch. $order"
             s.mine -> (if (s.last == -1) "Der SPIELER bestimmt und gibt $n einen eigenen Befehl; er steht in seiner Nachricht hinter »${tr(ORDER_DE, ORDER_EN)}«. Die Antwort BEGINNT damit, dass $n genau das tut, auf die eigene Art und mit einem frechen Kommentar. Geht $n der Befehl zu weit, sagt $n das offen und bietet lachend etwas anderes an, das $n gern tut. "
                 else MINE[s.last!!].let { o -> "Der SPIELER bestimmt und befiehlt $n: »${o.name}«. Die Antwort BEGINNT damit, dass $n gehorcht: ${o.does}. Dazu sagt $n: ${says(o.saysDe, o.saysEn)} " }) + if (s.at == At.END) over else "Danach wartet $n auf den nächsten Befehl. "
             s.given == 0 -> "Der Spieler hat verloren, und $n darf eine Stunde lang bestimmen. Die Antwort BEGINNT damit, dass $n den Zettel des Spielers zerreißt, eine Kerze anzündet und zwischen euch stellt. $order"

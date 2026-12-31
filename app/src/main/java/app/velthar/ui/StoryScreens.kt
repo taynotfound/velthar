@@ -191,7 +191,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val waltz = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Waltz.state(s.messages, f.filters.safeword) }
             val reign = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Reign.state(s.messages, f.filters.safeword) }
             val looking = dear != null && (reign != null || waltz != null || dice != null || blind != null || candid != null || traced != null || held != null || hunt != null || !dear.spotKnown && (scene && seeking || remember(s.messages, dear.id) { spot.tried(s.messages, dear.name.callName()).isNotEmpty() }))
-            if (reign != null && dear != null) ReignBar(dear, reign, book = true) { follow = it }
+            if (reign != null && dear != null) { if (s.messages.last().role != "user") ReignBar(dear, reign, book = true) { follow = it } }
             else if (waltz != null && dear != null) WaltzBar(vm, dear, waltz, book = true) { follow = it }
             else if (dice != null && dear != null) TumbleBar(vm, dear, dice, book = true) { follow = it }
             else if (blind != null && dear != null) BlindBar(dear, blind, vm.data.settings.haptics, book = true) { follow = it }

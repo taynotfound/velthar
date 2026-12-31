@@ -121,6 +121,7 @@ data class Character(
     val lifeLog: List<LifeEntry> = emptyList(),        // what they lived through while you were away (newest last)
     val scene: String = "",                            // where they are with you right now ("auf dem Schiff", "in »Jahrmarkt« · am Riesenrad")
     val sceneAt: Long = 0,                             // when that scene was last played; their day plan waits while it's fresh
+    val limits: List<String> = emptyList(),            // what the player asked them not to do, in the player's words (game/Limits.kt)
     val promises: List<Promise> = emptyList(),         // what the player gave them their word on (game/Promises.kt)
     val tryst: Plan? = null,                           // the evening the two of you agreed on (game/Tryst.kt)
     val spotKnown: Boolean = false,                    // the player found where a touch does most (game/Spot.kt)

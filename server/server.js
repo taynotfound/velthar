@@ -58,6 +58,7 @@ const CFG = {
   // Free OpenRouter models often wait in a queue: after this long Gemini is asked too, the first good reply wins.
   hedgeMs: +env('HEDGE_MS', '4000'),
   quickRetries: +env('QUICK_RETRIES', '3'),
+  lastPauseMs: +env('LAST_PAUSE_MS', '700'),              // before each of the last tries at a free model, a little longer every time
   // A free model that hangs must not keep a player waiting for minutes: give up and let the app fall back.
   upstreamTimeoutMs: +env('UPSTREAM_TIMEOUT_MS', '60000'),
   // Paid backup after Gemini (pollen per reply): answers when OpenRouter's and Gemini's free quotas are used up.
@@ -490,12 +491,18 @@ async function complete(body, main = false, story = false) {
     if (r.status === 200 || ![429, 502, 503].includes(r.status) || Date.now() - t0 > 8000) break;
     await new Promise(res => setTimeout(res, 600 * (i + 1)));
   }
-  // Our own models are all down: whichever free one is awake right now is better than no answer. One try.
+  // Our own models are all down: whichever free one is awake right now is better than no answer. A full pool says so at once and
+  // often has room again a second later, so a quick "no" is asked again, in turn with our own; a slow one ends it.
   if (!goodReply(r) && CFG.openrouterKey && body.model !== 'openrouter/free') {
-    const { models, ...rest } = body, t = Date.now();
-    const any = await openrouter({ ...rest, model: 'openrouter/free', [NO_CLAUDE]: never }).catch(upstreamError);
-    const trace = [...(r.trace || []), `any=${any.status}/${modelOf(any)}/${Date.now() - t}ms`];
-    if (goodReply(any)) return { ...any, trace };
+    const { models, ...rest } = body, trace = [...(r.trace || [])];
+    for (let i = 0; i < 4 && Date.now() - t0 < 20_000; i++) {
+      if (i) await new Promise(res => setTimeout(res, CFG.lastPauseMs * i));
+      const t = Date.now(), own = i % 2 === 1;
+      const any = await openrouter(own ? { ...body } : { ...rest, model: 'openrouter/free', [NO_CLAUDE]: never }).catch(upstreamError);
+      trace.push(`${own ? 'own' : 'any'}=${any.status}/${modelOf(any)}/${Date.now() - t}ms`);
+      if (goodReply(any)) return { ...any, trace };
+      if (Date.now() - t > 5000 || ![200, 429, 502, 503].includes(any.status)) break;
+    }
     r.trace = trace;
   }
   return r;

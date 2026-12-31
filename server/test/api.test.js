@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+let full = 0;
 const seen = [];
 let flaky = 0;
 let moderation = '{"ok":true}';
@@ -61,6 +62,7 @@ const mock = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content: 'Gemini, viel zu spät.' } }] }));
     }, 1500);
+    if (last === 'full for a moment' && (body.model !== 'openrouter/free' || full++ < 1)) { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"Provider returned error"}}'); }
     if (last === 'all down' && body.model !== 'openrouter/free') { res.writeHead(503, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"Provider returned error"}}'); }
     if (last === 'all down') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ model: 'some/other:free', choices: [{ message: { role: 'assistant', content: body.models ? 'Kette' : 'Ich bin noch wach.' } }] })); }
     if (req.url === '/poll') {
@@ -130,7 +132,7 @@ test.before(async () => {
     OPENROUTER_API_KEY: 'sk-test', OPENROUTER_URL: `http://127.0.0.1:${mock.address().port}`, SERVER_PORT: '0',
     DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'velthar-')), ADMIN_TOKEN: 'admintoken', TECH_PASSWORD: 'techpass', DEFAULT_MODEL: 'free/model:free', ALLOWED_MODELS: 'paid/model,think/model:free,slow/model:free,flaky/model:free,limited/model:free',
     GEMINI_API_KEY: 'gm-test', GEMINI_URL: `http://127.0.0.1:${mock.address().port}/gemini`, GEMINI_EMBED_URL: `http://127.0.0.1:${mock.address().port}/embed`,
-    POLLINATIONS_API_KEY: 'pk-test', PAINT_URL: `http://127.0.0.1:${mock.address().port}/paint/`, PAINT_MODELS: 'first,second', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, HEDGE_MS: '300',
+    POLLINATIONS_API_KEY: 'pk-test', PAINT_URL: `http://127.0.0.1:${mock.address().port}/paint/`, PAINT_MODELS: 'first,second', POLLINATIONS_URL: `http://127.0.0.1:${mock.address().port}/poll`, LAST_PAUSE_MS: '20', HEDGE_MS: '300',
     ANTHROPIC_API_KEY: 'ak-test', ANTHROPIC_URL: `http://127.0.0.1:${mock.address().port}/claude`, CLAUDE_BUDGET_USD: '6', BACKUP_HEDGE_MS: '250', GEMINI_TIMEOUT_MS: '900', GEMINI_FALLBACK_MODEL: 'gemini-lite-test', CLAUDE_MAIN: '1', HELPER_MODEL: 'limited/model:free',
     DAILY_PUBLISH_LIMIT: '3', HIDE_AFTER_REPORTS: '2', DAILY_ACCOUNT_LIMIT: '40', IMAGE_MODEL: 'img/model:free',
     FEEDBACK_WEBHOOK: `http://127.0.0.1:${mock.address().port}/discord`, DAILY_FEEDBACK_LIMIT: '2',
@@ -323,6 +325,11 @@ test('extras: Sonnet for stories, Claude for the memory, photos described and ne
 test('when all our own models are down, any free one that is awake answers', async () => {
   const r = await call('POST', '/v1/chat/completions', { model: 'velthar', no_claude: true, messages: [{ role: 'user', content: 'all down' }] });
   assert.equal(r.status, 200); assert.equal(r.json.choices[0].message.content, 'Ich bin noch wach.');
+});
+
+test('a pool that is full for a moment is asked again, and nobody notices', async () => {
+  full = 0; const r = await call('POST', '/v1/chat/completions', { model: 'velthar', no_claude: true, messages: [{ role: 'user', content: 'full for a moment' }] });
+  assert.equal(r.status, 200); assert.equal(full, 2);
 });
 
 test('love scenes never reach Claude: not as a page, not as a summary, not as the backup', async () => {

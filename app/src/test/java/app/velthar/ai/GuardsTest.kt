@@ -70,6 +70,8 @@ class GuardsTest {
         assertEquals("Am Tisch sitzen:\n• Erishti – Runenmeisterin\n• Brandt – Jäger\n*Pim kichert.*", p.text)
     }
 
+    @Test fun sentencesKeepTheirSpace() { val t = OutputParser::tidy; assertEquals("*Das Knistern des Harzes. Ich zögere.* Und du?", t("*Das Knistern des Harzes.Ich zögere.* Und du?"))
+        for (x in listOf("Dr. Holt sagt z.B. nichts.", "velthar.app", "„Nein.“ Sie geht.", "Um 10.30 Uhr.")) assertEquals(x, t(x)) }
     @Test fun outOfCharacterIsDetected() {
         assertTrue(outOfCharacter("Entschuldige, aber das ist nicht möglich. Die Regeln von Velthar erlauben keine Raketenwerfer."))
         assertTrue(outOfCharacter("Das tut mir leid, aber wir können nicht sofort ein Pferd kaufen. Bitte wähle eine andere Aktion."))

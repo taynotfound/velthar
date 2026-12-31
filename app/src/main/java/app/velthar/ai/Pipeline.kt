@@ -115,6 +115,7 @@ object OutputParser {
             .replace(Regex("(?m)^\\s*[*-]\\s+(?=\\S)"), "• ")                      // "* item" / "- item" bullets
             .replace(Regex("(?<!\\p{L})(starr(?:t|te|en|ten)) starr(?!\\p{L})"), "$1")          // "starrt starr in die Glut": every model's stutter
             .replace(Regex("(?m)^#{1,4}\\s*"), "")                               // headings
+            .replace(Regex("(?<=\\p{Ll}{3}[.!?…])(?=\\p{Lu}\\p{Ll}*[ ,])"), " ")               // "…des Harzes.Ich zögere": the space after a sentence
             .lines().map { it.trimEnd() }.filterNot { it.trim() in setOf("*", "**", "_") }.joinToString("\n")
             .replace(Regex("\n{3,}"), "\n\n").trim().replace(Regex("\\s*\\|+$"), "")   // a stray "||" from the notes
         t = trimDangling(t)

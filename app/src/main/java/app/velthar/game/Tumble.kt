@@ -54,7 +54,7 @@ object Tumble {
     /** Null while nobody plays. [all] may end with either side. */
     fun state(all: List<ChatMessage>, safeword: String = ""): State? { var s: State? = null; var idle = 0
         for (m in Embers.sitting(all).filter { it.role == "user" }) { val t = m.text; val o = s
-            if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Candor.part(t) || Blind.part(t) || Waltz.part(t)) { s = null; continue }
+            if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Candor.part(t) || Blind.part(t) || Waltz.part(t) || Reign.part(t)) { s = null; continue }
             val r = read(t); when { r != null -> { idle = 0; s = State(if (r.second) At.MINE else At.THEIRS, r.first, true, (o?.count ?: 0) + 1) }
                 begun(t) -> { idle = 0; s = State(At.OPEN, null, true, 0) }
                 slow(t) && o?.last != null -> { idle = 0; s = State(o.at, o.last, true, o.count + 1, true) }

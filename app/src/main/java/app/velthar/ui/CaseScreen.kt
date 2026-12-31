@@ -97,7 +97,7 @@ private fun House(vm: AppViewModel, g: CaseGame, f: CaseFiles.Case) { val cs = M
 
 /** Burns down while you search. */
 @Composable
-private fun Candle(left: Float) = Canvas(Modifier.size(34.dp, 58.dp)) { val w = size.width; val h = size.height; val top = h * (0.34f + 0.46f * (1 - left)); drawOval(Color(0xFF8A6A34), Offset(0f, h * 0.84f), Size(w, h * 0.16f))
+internal fun Candle(left: Float) = Canvas(Modifier.size(34.dp, 58.dp)) { val w = size.width; val h = size.height; val top = h * (0.34f + 0.46f * (1 - left)); drawOval(Color(0xFF8A6A34), Offset(0f, h * 0.84f), Size(w, h * 0.16f))
     drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFF7ECD0), Color(0xFFD8C49A))), Offset(w * 0.28f, top), Size(w * 0.44f, h * 0.92f - top), CornerRadius(4f, 4f)); drawLine(Color(0xFF3B2B1A), Offset(w / 2, top), Offset(w / 2, top - h * 0.06f), 2.dp.toPx())
     if (left > 0f) { val c = Offset(w / 2, top - h * 0.14f); drawCircle(Brush.radialGradient(listOf(Color(0x99FFC25A), Color.Transparent), c, w * 0.8f), w * 0.8f, c); drawPath(Path().apply { moveTo(c.x, c.y - h * 0.13f); cubicTo(c.x + w * 0.2f, c.y, c.x + w * 0.12f, c.y + h * 0.09f, c.x, c.y + h * 0.09f); cubicTo(c.x - w * 0.12f, c.y + h * 0.09f, c.x - w * 0.2f, c.y, c.x, c.y - h * 0.13f) }, Color(0xFFFFB63F)); drawCircle(Color(0xFFFFF3C9), w * 0.07f, c + Offset(0f, h * 0.04f)) }
     else drawCircle(Color(0x55AAAAAA), w * 0.08f, Offset(w / 2, top - h * 0.12f)) }

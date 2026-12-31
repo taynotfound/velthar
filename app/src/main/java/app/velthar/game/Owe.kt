@@ -27,7 +27,7 @@ object Owe {
         Favour("Ein Kuss, wann ich will", "A kiss whenever I like", "{N} lässt alles liegen, kommt her und küsst den Spieler so lange, bis der Zettel vergessen zu Boden fällt", "Damit sind wir quitt. Leider.", "That makes us even. Sadly."),
         Favour("Zehn Minuten Rücken kraulen", "Ten minutes of scratching my back", "{N} setzt sich hinter den Spieler, schiebt beide Hände unter den Stoff und fährt mit den Fingernägeln ganz langsam den Rücken hinauf und wieder hinunter", "Sag, wenn es zu viel wird. Ich höre nur ungern auf.", "Say if it gets too much. I don't like stopping."),
         Favour("Eine ehrliche Antwort", "One honest answer", "{N} setzt sich dem Spieler gegenüber, so nah, dass sich die Knie berühren, und hebt die rechte Hand wie zum Schwur", "Frag. Ich lüge nicht.", "Ask. I won't lie."),
-        Favour("Eine Stunde bestimme ich", "For an hour, I decide", "{N} verbeugt sich übertrieben tief, kommt dabei dem Gesicht des Spielers sehr nah und bleibt genau dort", "Eine Stunde. Was soll ich als Erstes tun?", "One hour. What do I do first?"),
+        Favour("Eine Stunde bestimme ich", "For an hour, I decide", "{N} verbeugt sich übertrieben tief, kommt dabei dem Gesicht des Spielers sehr nah und bleibt genau dort", "Eine Stunde, dein Wort gilt. Was soll ich als Erstes tun?", "One hour, your word is law. What do I do first?"),
         Favour("Drei Komplimente, laut", "Three compliments, out loud", "{N} nennt drei Dinge, die {N} am Spieler schön findet, jedes in einem eigenen Satz, und beim dritten wird die Stimme leise", "Das dritte hätte ich dir auch so gesagt.", "I'd have told you the third one anyway."),
         Favour("Eine Geschichte, mein Kopf auf deinem Schoß", "A story, my head in your lap", "{N} zieht den Kopf des Spielers auf den eigenen Schoß, krault ihm das Haar und fängt an zu erzählen", "Es war einmal jemand, der einfach nicht verlieren konnte.", "Once upon a time there was somebody who simply could not lose."),
         Favour("Ein heißes Bad, von dir gemacht", "A hot bath, made by you", "{N} macht Wasser heiß, prüft es mit dem Ellenbogen, zieht dem Spieler die Schuhe aus und krempelt sich die Ärmel hoch", "Rein mit dir. Den Rücken übernehme ich.", "In you go. I'll do your back."),
@@ -51,6 +51,9 @@ object Owe {
     private fun which(t: String) = FAVOURS.indexOfFirst { it.named(t.trim()) }
     private fun asked(t: String) = if (GIVE_DE in t || GIVE_EN in t) which(t) else -1
     private fun called(t: String) = if (CALL_DE in t || CALL_EN in t) which(t) else -1
+    /** Which favour is called in, or which debt is paid; -1 for neither. */
+    internal fun calls(t: String) = called(t)
+    internal fun keeps(t: String) = kept(t)
     fun part(t: String) = asked(t) >= 0 || called(t) >= 0 || written(t) >= 0 || kept(t) >= 0 || put(t)
 
     /** [at]: when it was written; [done]: when it was called in, 0 while it is still good; [mine]: the player owes it; [rest]: not to be asked for before then. */

@@ -57,6 +57,9 @@ object Nights {
                 else does.takeIf(spoken)?.let { g -> if (mine) app.velthar.ai.RadioPlay.Line(g.trim().replaceFirstChar { it.uppercase() }, me, m.text) else app.velthar.ai.RadioPlay.Line(gesture(g, name), if (SELF.containsMatchIn(g)) her else null, m.text) } }.toList() } +
             listOfNotNull(eyes.takeIf(spoken)?.let { app.velthar.ai.RadioPlay.Line(it, her, it) }) }
 
+    private const val ARTICLE = "(?:der|die|das|den|dem|ein(?:e[nmrs]?)?|kein(?:e[nmrs]?)?|(?:m|d|s)ein(?:e[nmrs]?)?|jede[nmrs]?|the|an?|my|your|his|her|one|every)"
+    /** Is somebody of that name being talked about? "Undo one button" is not about Button. */
+    fun speaksOf(text: String, name: String) = name.isNotBlank() && Regex("(?<!\\p{L})(?:($ARTICLE)\\s+)?" + Regex.escape(name) + "(?!\\p{L})", RegexOption.IGNORE_CASE).findAll(text).any { it.groupValues[1].isEmpty() }
     /** The one companion a page is about; nobody if there are two or more in it. */
     fun withWhom(comps: List<Character>, page: String): Character? = comps.filter { it.kindOf == Kind.HUMAN && !it.dead && page.contains(it.name.callName(), true) }.singleOrNull()
     /** The one the last pages are about, whom the player is close with. [turns] may end with either side. */

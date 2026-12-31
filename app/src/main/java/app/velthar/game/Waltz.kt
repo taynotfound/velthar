@@ -50,7 +50,7 @@ object Waltz {
     /** Null while nobody dances. */
     fun state(all: List<ChatMessage>, safeword: String = ""): State? { var s: State? = null; var idle = 0
         for (m in Embers.sitting(all).filter { it.role == "user" }) { val t = m.text; val o = s
-            if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Candor.part(t) || Blind.part(t) || Tumble.part(t)) { s = null; continue }
+            if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Candor.part(t) || Blind.part(t) || Tumble.part(t) || Reign.part(t)) { s = null; continue }
             val r = read(t); val n = (o?.count ?: 0) + 1
             when { begun(t) -> { idle = 0; s = if (took(t) && led(t)) State(At.FOLLOW, 1, 0, null, null, pick(m.time, 0, null), true, 0, m.time) else State(At.LEAD, 1, 0, null, null, null, true, 0, m.time) }
                 o == null -> {}

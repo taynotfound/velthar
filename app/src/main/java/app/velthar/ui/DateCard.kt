@@ -241,6 +241,15 @@ internal fun TumbleBar(vm: app.velthar.AppViewModel, c: Character, s: app.veltha
             val take = got; if (take != null) { Button({ write(t.line(take, mine)) }, Modifier.heightIn(min = 48.dp), enabled = !rolling) { Text(tr("Gilt", "It counts")) }; way(tr("Neu würfeln", "Throw again")) { run++ } }
             else { val me = tr("Ich", "Me"); val them = n; if (s.at == app.velthar.game.Tumble.At.THEIRS) { way(me) { go(true) }; way(them) { go(false) } } else { way(them) { go(false) }; way(me) { go(true) } }; if (s.last != null) way(tr("Noch mal, langsamer", "Again, but slower")) { write(t.slower()) } } } } }
 
+/** An hour of orders: the candle, and beside it whose word counts. Every order can be struck, and that is as easy as obeying. */
+@Composable
+internal fun ReignBar(c: Character, s: app.velthar.game.Reign.State, book: Boolean = false, onWrite: (String) -> Unit) { val r = app.velthar.game.Reign; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }; val end = s.at == app.velthar.game.Reign.At.END
+    Row(Modifier.fillMaxWidth().padding(horizontal = Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Candle(s.left / r.ORDERS.toFloat())
+        Column(Modifier.weight(1f).padding(start = Gap.m), verticalArrangement = Arrangement.spacedBy(6.dp)) { val left = if (s.left == 1) tr("letzter Befehl", "last order") else tr("noch ${s.left} Befehle", "${s.left} orders left")
+            Text(if (end) tr("Die Kerze ist aus. Jetzt befiehlt niemand mehr.", "The candle is out. Nobody gives orders any more.") else if (s.mine) tr("Du bestimmst · $left", "You decide · $left") else tr("$n bestimmt · $left", "$n decides · $left"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            s.next?.let { Text(tr("„${r.THEIRS[it].says}“", "“${r.THEIRS[it].says}”"), style = MaterialTheme.typography.titleMedium) } } }
+    if (end) Ways("", r.ends(), write) else if (s.mine) Ways("", listOf(tr("✍️ Eigener Befehl", "✍️ An order of my own") to r.free()) + r.choices(s).map { r.MINE[it].name to r.order(it) }) { l -> write(l) } else Ways("", listOf(tr("Gehorchen", "Obey") to r.aye(s.next!!), tr("Den streichen", "Strike that one") to r.strike()), write) }
+
 /** The dance from above: two pairs of feet, and how much floor is left between them. Below it the steps, or what a hand has just said. */
 @Composable
 internal fun WaltzBar(vm: app.velthar.AppViewModel, c: Character, s: app.velthar.game.Waltz.State, book: Boolean = false, onWrite: (String) -> Unit) { val w = app.velthar.game.Waltz; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
@@ -347,7 +356,7 @@ internal fun WearBar(name: String, ways: List<Pair<String, String>>, onWrite: (S
 
 @Composable
 internal fun Ways(asks: String, ways: List<Pair<String, String>>, onWrite: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = Gap.xs)) {
-    Text(asks, Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (asks.isNotEmpty()) Text(asks, Modifier.padding(horizontal = Gap.m), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         // A whole question goes on two lines: otherwise a single one fills a small phone, and nobody sees that there are more.
         ways.forEach { (label, line) -> AssistChip({ onWrite(line) }, { Text(label, Modifier.widthIn(max = 232.dp).padding(vertical = if (label.length > 28) 6.dp else 0.dp)) }, Modifier.heightIn(min = 48.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }

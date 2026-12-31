@@ -80,7 +80,7 @@ object Candor {
     private fun kept(c: Character, before: Long) = c.candid.mapNotNull { l -> l.split('\t', limit = 3).takeIf { it.size == 3 && (it[0].toLongOrNull() ?: 0) < before } }
     fun state(all: List<ChatMessage>, c: Character, safeword: String = ""): State? { val turns = Embers.sitting(all).filter { it.role == "user" }; val since = turns.firstOrNull()?.time ?: return null
         val old = kept(c, since).map { it[1] }; val asked = mutableListOf<Ask>(); val used = mutableListOf<Ask>(); var s: State? = null; var idle = 0; var shy = false
-        for (m in turns) { val t = m.text; val o = s; if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Blind.part(t) || Tumble.part(t) || Waltz.part(t)) { s = null; continue }
+        for (m in turns) { val t = m.text; val o = s; if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Blind.part(t) || Tumble.part(t) || Waltz.part(t) || Reign.part(t)) { s = null; continue }
             val mine = OURS.firstOrNull { it.isIn(t) }
             fun to(at: At, q: Ask, said: String = "", first: Boolean = false) { idle = 0; s = State(at, q, said, true, used.toList(), since, first) }
             when { begins(t) -> { val i = pick(THEIRS.size, c.id, since); val l = THEIRS.drop(i) + THEIRS.take(i); val left = (l - asked.toSet()).ifEmpty { asked.clear(); l }; val q = left.firstOrNull { "<" + THEIRS.indexOf(it) !in old } ?: left.first(); asked += q; to(At.ASKED, q, first = first(t)) }
@@ -115,7 +115,7 @@ object Candor {
 
     // ---- Without being asked: on some evenings they propose it, on others they come back to what the player once told them. ----
     internal fun free(turns: List<ChatMessage>, p: Profile, c: Character, n: String): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false
-        return may(p, c) && '?' !in l.text && app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) == 0 && state(turns, c, p.filters.safeword) == null && Trace.state(turns, c, p.filters.safeword) == null && Blind.state(turns, c, p.filters.safeword) == null && Tumble.state(turns, p.filters.safeword) == null && Waltz.state(turns, p.filters.safeword) == null && turns.lastOrNull { it.role == "assistant" }?.let { Embers.near(it.text) } == true && Hold.early(turns, p, c, n) }
+        return may(p, c) && '?' !in l.text && app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) == 0 && state(turns, c, p.filters.safeword) == null && Trace.state(turns, c, p.filters.safeword) == null && Blind.state(turns, c, p.filters.safeword) == null && Tumble.state(turns, p.filters.safeword) == null && Waltz.state(turns, p.filters.safeword) == null && Reign.state(turns, p.filters.safeword) == null && turns.lastOrNull { it.role == "assistant" }?.let { Embers.near(it.text) } == true && Hold.early(turns, p, c, n) }
     private fun before(c: Character, turns: List<ChatMessage>) = told(c, Embers.sitting(turns).firstOrNull()?.time ?: 0)
     fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today).let { it == 2 || it == 1 && before(c, turns).isEmpty() } && free(turns, p, c, n)
     fun offered(t: String) = t.contains(OFFER_DE, true) || t.contains(OFFER_EN, true)

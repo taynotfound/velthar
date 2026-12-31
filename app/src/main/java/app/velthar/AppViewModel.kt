@@ -2629,6 +2629,9 @@ ${Prompts.contentRules(profile.filters)}
     /** Which sentence that evening is remembered by. */
     fun nameNight(charId: String, at: Long, said: String) { val c = character(charId) ?: return; val page = nightPage(c, c.nights.firstOrNull { it.at == at } ?: return)
         updateProfile { p -> p.copy(characters = p.characters.map { x -> if (x.id == charId) x.copy(nights = app.velthar.game.Nights.named(x.nights, at, said, page, x)) else x }) }; sfx(Sfx.PAGE) }
+    /** The moment of that evening the player liked best; a second tap takes the heart off again. */
+    fun loveNight(charId: String, at: Long, text: String) { val c = character(charId) ?: return; val page = nightPage(c, c.nights.firstOrNull { it.at == at } ?: return)
+        updateProfile { p -> p.copy(characters = p.characters.map { x -> if (x.id == charId) x.copy(nights = app.velthar.game.Nights.loved(x.nights, at, text, page)) else x }) } }
     fun titleNight(charId: String, at: Long, text: String) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = app.velthar.game.Nights.titled(c.nights, at, text)) else c }) }
     fun dearNight(charId: String, at: Long) = updateProfile { p -> p.copy(characters = p.characters.map { c -> if (c.id == charId) c.copy(nights = c.nights.map { if (it.at == at) it.copy(dear = !it.dear) else it }) else c }) }
     fun toggleMoment(charId: String, m: ChatMessage) {

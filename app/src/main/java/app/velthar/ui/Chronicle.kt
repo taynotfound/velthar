@@ -105,7 +105,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
     val cs = MaterialTheme.colorScheme
     var reading by remember { mutableStateOf<app.velthar.data.Night?>(null) }
     reading?.let { was -> val n = c.nights.firstOrNull { it.at == was.at } ?: was; val page = remember(was) { vm.nightPage(c, was) }; val e = app.velthar.game.Nights
-        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName(), vm.isWaiting(e.eyesKey(c.id)), if (e.mayTell(n, page, c, vm.profile)) ({ vm.seeNight(c.id, n.at) }) else null, { vm.hearNight(c, n) }, app.velthar.ai.Speech.current.takeIf { app.velthar.ai.Speech.speaking }, { t -> e.lines(t, c, n.why.startsWith("»")) }, { vm.titleNight(c.id, n.at, it) }) { vm.nameNight(c.id, n.at, it) } }
+        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName(), vm.isWaiting(e.eyesKey(c.id)), if (e.mayTell(n, page, c, vm.profile)) ({ vm.seeNight(c.id, n.at) }) else null, { vm.hearNight(c, n) }, app.velthar.ai.Speech.current.takeIf { app.velthar.ai.Speech.speaking }, { t -> e.lines(t, c, n.why.startsWith("»")) }, { vm.titleNight(c.id, n.at, it) }, if (n.stopped || n.quit) null else ({ t -> vm.loveNight(c.id, n.at, t) })) { vm.nameNight(c.id, n.at, it) } }
         DisposableEffect(was) { onDispose { vm.stopSpeaking() } } }
     Scaffolded(tr("Chronik", "Chronicle"), back, titleIcon = { CharacterAvatar(c, 38.dp) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
@@ -160,7 +160,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
 
 /** One evening, told on a page of its own instead of far up in the chat. */
 @Composable
-internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.ChatMessage>, name: String, busy: Boolean = false, onEyes: (() -> Unit)? = null, onHear: (() -> Unit)? = null, now: String? = null, lines: ((String) -> List<String>)? = null, onTitle: ((String) -> Unit)? = null, onName: (String) -> Unit = {}) { val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
+internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.ChatMessage>, name: String, busy: Boolean = false, onEyes: (() -> Unit)? = null, onHear: (() -> Unit)? = null, now: String? = null, lines: ((String) -> List<String>)? = null, onTitle: ((String) -> Unit)? = null, onBest: ((String) -> Unit)? = null, onName: (String) -> Unit = {}) { val cs = MaterialTheme.colorScheme; val fmt = remember { SimpleDateFormat(tr("d. MMMM yyyy", "MMMM d, yyyy"), if (app.velthar.data.Lang.en) Locale.ENGLISH else Locale.GERMAN) }
     // Read aloud, the page turns itself: what is being said is lit, the rest steps back.
     val list = androidx.compose.foundation.lazy.rememberLazyListState(); val at = page.indexOfFirst { it.text == now }; LaunchedEffect(now) { if (at >= 0) list.animateScrollToItem(at + 1, -120) else if (now != null && now == n.eyes) list.animateScrollToItem(page.size + 1, -120) }
     fun lit(t: String) = if (now == null || t == now) 1f else 0.45f
@@ -182,7 +182,12 @@ internal fun NightPage(n: app.velthar.data.Night, page: List<app.velthar.data.Ch
                         all.forEach { s -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(s == n.said, role = androidx.compose.ui.semantics.Role.RadioButton) { onName(s); pick = false }, verticalAlignment = Alignment.CenterVertically) { RadioButton(s == n.said, null); Text(s, Modifier.padding(start = Gap.s).padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium) } } } } } } } }
         items(page.size) { i -> val m = page[i]; val mine = m.role == "user"
             if (i == 0 || page[i - 1].role != m.role) Text(if (mine) tr("Du", "You") else if (n.why.startsWith("»")) tr("Erzähler", "Narrator") else name, Modifier.padding(top = Gap.m), style = MaterialTheme.typography.labelLarge, color = if (mine) cs.onSurfaceVariant else cs.primary)
-            Text(renderEmphasis(m.text, cs.onSurfaceVariant), Modifier.padding(top = 4.dp).graphicsLayer { alpha = lit(m.text) }, style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) }
+            val best = !mine && n.best.isNotEmpty() && app.velthar.game.Nights.moment(m.text) == n.best
+            @Composable fun told(mod: Modifier) = Text(renderEmphasis(m.text, cs.onSurfaceVariant), mod.graphicsLayer { alpha = lit(m.text) }, style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface)
+            if (mine || onBest == null) told(Modifier.padding(top = 4.dp))
+            else Surface(Modifier.fillMaxWidth().padding(top = 4.dp), shape = if (best) MaterialTheme.shapes.large else androidx.compose.ui.graphics.RectangleShape, color = if (best) cs.secondaryContainer.copy(alpha = 0.55f) else androidx.compose.ui.graphics.Color.Transparent) { Row(Modifier.padding(start = if (best) Gap.m else 0.dp)) { Column(Modifier.weight(1f).padding(vertical = if (best) Gap.s else 0.dp)) { told(Modifier)
+                if (best) Text(tr("Dein liebster Augenblick. $name kommt darauf zurück.", "Your favourite moment. $name will come back to it."), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                IconToggleButton(best, { onBest(m.text) }) { Text(if (best) "♥" else "♡", Modifier.semantics { contentDescription = tr("Liebster Augenblick", "Favourite moment") }, fontSize = 20.sp, color = if (best) cs.primary else cs.onSurfaceVariant) } } } }
         if (n.eyes.isNotBlank()) item { Surface(Modifier.fillMaxWidth().padding(top = Gap.l), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) { Column(Modifier.padding(Gap.m)) {
             Text(app.velthar.game.Eyes.title(name), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = cs.primary)
             Text(n.eyes, Modifier.padding(top = Gap.s), style = StoryText.copy(fontSize = 16.sp, lineHeight = 24.sp), color = cs.onSurface) } } }

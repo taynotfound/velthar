@@ -45,6 +45,12 @@ object Nights {
     /** The player says which sentence an evening hangs on; it stands above it in the chronicle, and it is what they are reminded of. Only what was really said. */
     fun named(nights: List<Night>, at: Long, said: String, page: List<ChatMessage>, c: Character) = nights.map { n -> if (n.at == at && page.any { it.role == "assistant" && said in lines(it.text, c, n.why.startsWith("»")) }) n.copy(said = said) else n }
 
+    /** One answer, short enough to keep: whole sentences, gestures and all. */
+    fun moment(t: String): String { val s = t.replace(Regex("\\s+"), " ").trim(); if (s.length <= MOMENT) return s; val cut = s.take(MOMENT); val end = cut.indexOfLast { it in ".!?…" }; return (if (end > MOMENT / 3) cut.take(end + 1) else cut.substringBeforeLast(' ') + " …").let { if (it.count { c -> c == '*' } % 2 == 1) "$it*" else it } }
+    private const val MOMENT = 420
+    /** A heart on one moment of an evening, or taken off again. Only what stands on that page, and only what they did or said. */
+    fun loved(nights: List<Night>, at: Long, text: String, page: List<ChatMessage>) = nights.map { n -> val m = page.firstOrNull { it.role == "assistant" && it.text == text }; if (n.at != at || m == null) n else moment(text).let { if (n.best == it) n.copy(best = "", bestHot = false) else n.copy(best = it, bestHot = m.adult) } }
+
     private val SELF = Regex("(?<!\\p{L})(?:ich|mich|mir|mein\\p{L}*|i|me|my)(?!\\p{L})", RegexOption.IGNORE_CASE)
     private val NO_VERB = setOf("erst", "jetzt", "fast", "nicht", "dort", "zuletzt", "sanft", "leicht", "dicht", "fest", "selbst", "zuerst", "mit", "seit", "gut", "laut", "is", "as", "his", "its", "always", "perhaps")
     /** "*lifts the bottle*" is somebody's gesture: read aloud it needs to say whose. */
@@ -85,7 +91,7 @@ object Nights {
         return if (last != null && lasts(last, turns, book, now)) c.nights.dropLast(1) + last.copy(said = last.said.ifBlank { said }, why = last.why.ifBlank { why }, found = last.found + new) else room(c.nights + Night(now, place.take(60), said, why.take(80), found = new)) }
     const val MOST = 30
     /** The oldest make room, but never a favourite; what came to light on them, and that they were there at all, stays. */
-    fun room(nights: List<Night>): List<Night> { var l = nights; while (l.size > MOST) { val i = l.dropLast(1).indexOfFirst { !it.dear }; if (i < 0) return l; val gone = l[i]; val rest = l.filterIndexed { k, _ -> k != i }; l = listOf(rest[0].copy(found = (gone.found + rest[0].found).distinct(), older = rest[0].older + gone.older + 1)) + rest.drop(1) }; return l }
+    fun room(nights: List<Night>): List<Night> { var l = nights; while (l.size > MOST) { val i = l.dropLast(1).indexOfFirst { !it.dear && it.best.isEmpty() }; if (i < 0) return l; val gone = l[i]; val rest = l.filterIndexed { k, _ -> k != i }; l = listOf(rest[0].copy(found = (gone.found + rest[0].found).distinct(), older = rest[0].older + gone.older + 1)) + rest.drop(1) }; return l }
     /** How many evenings there have been, those no longer listed included. */
     fun many(nights: List<Night>) = nights.sumOf { 1 + it.older }
     /** "Vergessen" takes the evening, not the older ones it stands for. */

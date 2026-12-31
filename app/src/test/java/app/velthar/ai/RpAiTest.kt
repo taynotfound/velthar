@@ -967,6 +967,14 @@ class RpAiTest {
             val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + note))); out.appendLine("${r.text}\n"); save("rp-habit.md", out) } }
         finally { save("rp-habit.md", out) } }
 
+    /** The moment with a heart on it, done again on another evening. */
+    @Test fun bestMoment() = go { val out = StringBuilder(); val e = app.velthar.game.Embers
+        try { for ((id, best) in listOf("ysolde" to "*küsst dich zurück, die kalte Nase an deiner Wange* Sag nichts Kluges. Das ist mein Teil.", "brann" to "*legt dir den Mantel um, zieht ihn vorn zusammen und küsst dich auf die Stirn* So. Jetzt frierst du nicht mehr.", "dagny" to "*hebt dich ohne Vorwarnung hoch und dreht sich mit dir einmal im Kreis* Du bist leichter als mein Amboss.")) { val c = Chat(id, 85, adult.tender(), "best-$id"); val p = c.profile.copy(grownUp = 1); val now = System.currentTimeMillis() - 60_000; val m = c.me.copy(affection = 85, nights = listOf(Night(now - 6 * 86_400_000L, "auf dem Aussichtsturm", best = best)))
+            val h = (0..3).flatMap { i -> listOf("*Ich küsse dich.*", "*küsst dich zurück* " + listOf("Na endlich.", "Bleib so.", "Hm. Noch einen.", "Der Tag war lang.")[i]) }.plus("*Ich lege die Arme um dich und küsse dich.* Schön, dass du da bist.").mapIndexed { i, x -> ChatMessage(if (i % 2 == 0) "user" else "assistant", x, time = now + i * 1000L) }
+            val note = e.habit(" | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen.", null, null, app.velthar.game.Grown.cast(p, listOf(m), h), m, h); out.appendLine("### ${m.name} · ${"LIEBLING" in note}")
+            val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + note))); out.appendLine("${r.text}\n"); save("rp-best.md", out) } }
+        finally { save("rp-best.md", out) } }
+
     /** Orders the player wrote: one they would like to hear, and one they give. */
     @Test fun ordersOfMine() = go { val out = StringBuilder(); val o = app.velthar.game.Owe; val r = app.velthar.game.Reign
         try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "orders-$id", lang = en); val own = OwnOrders(listOf(if (en) "Tell me what you dreamt last night" else "Erzähl mir, was du heute Nacht geträumt hast"), listOf(if (en) "Read to me until I interrupt you" else "Lies mir vor, bis ich dich unterbreche"))

@@ -38,7 +38,7 @@ object Hush {
     private fun isCalm(t: String) = "Ich rücke ein Stück ab, strecke mich" in t || "I move away a little, stretch" in t
 
     /** [seen] 0 to [CAUGHT]; [who] is in on it, [eyes] is the one who notices; [last] belongs to the newest line of the player. */
-    data class State(val who: Character, val eyes: Character, val seen: Int = 0, val done: Set<Move> = emptySet(), val caught: Boolean = false, val answered: Boolean = false, val last: Any? = null) {
+    data class State(val who: Character, val eyes: Character, val seen: Int = 0, val done: Set<Move> = emptySet(), val caught: Boolean = false, val answered: Boolean = false, val last: Any? = null, val without: Set<Move> = emptySet()) {
         /** The boldest of it went unseen: now the two of them may leave. */
         val won get() = Move.KISS in done && !caught
         /** Somebody suspects something: not once the boldest of it went well, whatever the bar says. */
@@ -47,7 +47,8 @@ object Hush {
     }
     private fun call(c: Character) = c.name.callName()
     private fun folk(who: List<Character>) = who.filter { it.kindOf != Kind.PET && !it.dead && !it.isPlayer }
-    private fun near(p: Profile, all: List<Character>) = folk(all).filter { Grown.cast(p, all).filters.romance >= 2 && Tryst.may(p, it) }
+    private fun near(p: Profile, all: List<Character>) = folk(all).filter { Grown.cast(p, all).filters.romance >= 2 && Tryst.may(p, it) && "fast ertappt werden" !in Embers.never(p.filters, it) }   // whoever never wants to be nearly caught isn't asked to risk it
+    private fun begun(c: Character, eyes: Character, p: Profile) = State(c, eyes, without = if ("Flüstern" in Embers.never(p.filters, c)) setOf(Move.EAR) else emptySet())
     private fun eyes(c: Character, all: List<Character>, turns: List<ChatMessage>) = folk(all).filter { it.id != c.id }.let { l -> if (l.isEmpty()) null else l[Math.floorMod((turns.firstOrNull()?.time ?: 0L).hashCode(), l.size)] }
     /** Only what was said this evening counts. */
     private fun evening(turns: List<ChatMessage>): List<ChatMessage> { var i = turns.lastIndex; while (i > 0 && turns[i].time - turns[i - 1].time < EVENING) i--; return turns.drop(maxOf(i, 0)) }
@@ -57,15 +58,15 @@ object Hush {
         val near = near(p, all); if (near.isEmpty() || folk(all).size < 2) return null; val now = evening(turns); var s: State? = null
         for (m in now) { if (m.role != "user") continue; val t = m.text; if (app.velthar.ai.Prompts.signal(t, p.filters.safeword) > 0) { s = null; continue }; val k = Move.entries.firstOrNull { it.isIn(t) }; val c = if (k == null) null else near.firstOrNull { call(it) in t }; val o = s
             if (o?.caught == true) { if (!o.answered) s = o.copy(answered = true, last = Reply.entries.firstOrNull { it.isIn(t, call(o.who)) }) else s = o.copy(last = null); continue }
-            if (k != null && c != null) { val b = if (o == null || o.who.id != c.id) State(c, eyes(c, all, now) ?: return null) else o; val n = minOf(CAUGHT, b.seen + k.risk); s = b.copy(seen = n, done = b.done + k, caught = n >= CAUGHT, last = k) }
+            if (k != null && c != null) { val b = if (o == null || o.who.id != c.id) begun(c, eyes(c, all, now) ?: return null, p) else o; val n = minOf(CAUGHT, b.seen + k.risk); s = b.copy(seen = n, done = b.done + k, caught = n >= CAUGHT, last = k) }
             else if (o != null) s = o.copy(seen = maxOf(0, o.seen - if (isCalm(t)) 2 else 1), last = if (isCalm(t)) CALM_DE else null) }
         s?.let { return it }; if (now.any { it.role == "user" && app.velthar.ai.Prompts.signal(it.text, p.filters.safeword) > 0 }) return null
         if (now.count { it.role == "user" } < 2) return null
         val c = now.lastOrNull { m -> m.role == "assistant" && near.any { it.name == m.speaker } }?.let { m -> near.first { it.name == m.speaker } } ?: near.maxByOrNull { it.affection }!!
-        return State(c, eyes(c, all, now) ?: return null)
+        return begun(c, eyes(c, all, now) ?: return null, p)
     }
     /** What can still be tried; the kiss comes last, when there has been something before it. */
-    fun moves(s: State): List<Move> = if (s.caught || s.won) emptyList() else Move.entries.filter { it !in s.done && (it != Move.KISS || s.done.size >= 2) }
+    fun moves(s: State): List<Move> = if (s.caught || s.won) emptyList() else Move.entries.filter { it !in s.done && it !in s.without && (it != Move.KISS || s.done.size >= 2) }
     fun says(s: State): String { val n = call(s.who); val w = call(s.eyes); return when { s.caught -> tr("😳 $w hat euch erwischt!", "😳 $w caught you two!"); s.won -> tr("🤫 Niemand hat etwas gemerkt. $n sieht zum Waldrand.", "🤫 Nobody noticed a thing. $n glances at the edge of the wood.")
         s.seen == 0 -> tr("🤫 Heimlich mit $n. Niemand merkt etwas.", "🤫 In secret with $n. Nobody notices."); s.seen <= 2 -> tr("🤫 Heimlich mit $n. $w sieht kurz her.", "🤫 In secret with $n. $w glances over."); else -> tr("👀 $w ahnt etwas. Tu lieber harmlos.", "👀 $w suspects something. Better look innocent.") } }
 

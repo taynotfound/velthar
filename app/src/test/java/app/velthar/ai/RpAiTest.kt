@@ -45,6 +45,8 @@ class RpAiTest {
                     report.appendLine("$q `${raw.replace('\n', ' ')}`\n"); check("English answer", !Tongue.german(raw), raw); check("readable", gu.read(raw, q, emptyList()) != null) } } } finally { app.velthar.data.Lang.en = was }
         File(out, "rp-whoenglish.md").writeText(report.toString()) }
 
+    /** After every answer: when the pool is full, what was said until then is still there. */
+    private fun save(name: String, out: StringBuilder) = File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), name).writeText(out.toString())
     private suspend fun ask(system: String, history: List<ChatMessage>, dyn: String?): String {
         var last: Exception? = null
         repeat(4) { attempt ->
@@ -272,14 +274,14 @@ class RpAiTest {
         try { for ((id, en) in listOf("ysolde" to false, "brann" to false, "dagny" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 80, adult.tender(), "spot-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; fun of(h: app.velthar.game.Spot.Heat) = s.ALL.first { s.heat(c.me, it) == h }
             out.appendLine("## ${c.me.name}: ${s.of(c.me).name}\n"); c.turn(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht zu dir und küsse dich.*")
             for ((i, h) in app.velthar.game.Spot.Heat.entries.withIndex()) { val l = s.line(of(h), i == 0); val r = c.turn(l); out.appendLine("🧑 $l [$h]\n${r.text}\n") }
-            c.me = c.me.copy(spotKnown = true); c.turn(if (en) "What are you reading?" else "Was liest du gerade?"); val l = s.again(c.me); out.appendLine("🧑 $l\n${c.turn(l).text}\n") }
+            c.me = c.me.copy(spotKnown = true); c.turn(if (en) "What are you reading?" else "Was liest du gerade?"); val l = s.again(c.me); out.appendLine("🧑 $l\n${c.turn(l).text}\n"); save("rp-spot.md", out) }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-spot.md").writeText(out.toString()) } }
 
     /** And the other way round: they look for the player's, who answers honestly. */
     @Test fun theyLookForMine() = go { val s = app.velthar.game.Spot; val out = StringBuilder(); val i = { p: app.velthar.game.Spot.Place -> s.ALL.indexOf(p) }
         try { for ((id, key, en) in listOf(Triple("ysolde", "wrist", false), Triple("brann", "ear", false), Triple("dagny", "nape", false), Triple("mirelle", "waist", true))) { Lang.en = en; val c = Chat(id, 80, adult.tender(), "mine-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.me = c.me.copy(spotKnown = true); val mine = s.ALL.first { it.key == key }
             out.appendLine("## ${c.me.name} sucht: ${mine.name}\n"); c.turn(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht zu dir und küsse dich.*"); var l = s.seek()
-            for (n in 1..7) { val r = c.turn(l); val h = s.hunt(c.history, c.me); out.appendLine("🧑 $l\n[${h?.at?.name}${if (h?.over == true) " ✔" else ""}] ${r.text}\n"); if (h == null || h.over) break; val d = kotlin.math.abs(i(h.at) - i(mine)); l = s.answer(app.velthar.game.Spot.Heat.entries[if (d == 0) 3 else if (d == 1) 2 else if (d < 4) 1 else 0]) } }
+            for (n in 1..7) { val r = c.turn(l); val h = s.hunt(c.history, c.me); out.appendLine("🧑 $l\n[${h?.at?.name}${if (h?.over == true) " ✔" else ""}] ${r.text}\n"); save("rp-spot-mine.md", out); if (h == null || h.over) break; val d = kotlin.math.abs(i(h.at) - i(mine)); l = s.answer(app.velthar.game.Spot.Heat.entries[if (d == 0) 3 else if (d == 1) 2 else if (d < 4) 1 else 0]) } }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-spot-mine.md").writeText(out.toString()) } }
 
     /** The next day, under four eyes: the one who was in on it, and the one who only suspected something. */
@@ -709,7 +711,7 @@ class RpAiTest {
     @Test fun rematchTaken() = go { val out = StringBuilder(); val at = System.currentTimeMillis() - 14 * 3_600_000L
         try { for ((id, en, pick) in listOf(Triple("dagny", false, 0), Triple("ysolde", false, 1), Triple("brann", false, 2), Triple("mirelle", true, 1))) { Lang.en = en; val c = Chat(id, 80, adult.tender(), "rematch-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.hour = 9; c.me = c.me.copy(nights = listOf(app.velthar.data.Night(at)), holds = listOf("$at/+")); out.appendLine("## ${c.me.name} $pick\n")
             c.history += ChatMessage("user", if (en) "What are you up to today?" else "Was steht heute bei dir an?", time = System.currentTimeMillis()); c.history += ChatMessage("assistant", if (en) "Counting profits. And I only lost on purpose last night, so I'm due a rematch." else "Dies und das. Und nur damit das klar ist: Gestern habe ich mit Absicht verloren. Ich verlange Revanche.", speaker = c.me.name, time = System.currentTimeMillis())
-            val l = app.velthar.game.Nights.rematch(c.me, c.history, c.profile.copy(filters = adult.tender()), 9)!!.second[pick].second; val r = c.turn(l); out.appendLine("🧑 $l\n[${c.tryst?.what}]\n${r.text}\n")
+            val l = app.velthar.game.Nights.rematch(c.me, c.history, c.profile.copy(filters = adult.tender()), 9)!!.second[pick].second; val r = c.turn(l); out.appendLine("🧑 $l\n[${c.tryst?.what}]\n${r.text}\n"); save("rp-rematch.md", out)
             if (pick == 1) { c.hour = 20; for (x in listOf(if (en) "*I knock on your door.* Here I am." else "*Ich klopfe an deine Tür.* Da bin ich.", app.velthar.game.Hold.start())) { val q = c.turn(x); out.appendLine("🧑 $x\n${q.text}\n") } } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rematch.md").writeText(out.toString()) } }
 
@@ -834,7 +836,7 @@ class RpAiTest {
     @Test fun whatToWear() = go { val out = StringBuilder(); val w = app.velthar.game.Wear
         try { for ((id, way, en) in listOf(Triple("dagny", 0, false), Triple("brann", 1, false), Triple("ysolde", 2, false), Triple("mirelle", 1, true))) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "wear-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.hour = 12; c.tryst = app.velthar.data.Plan(100, if (en) "Tonight at your place?" else "Heute Abend bei dir?", hers = "song"); out.appendLine("## $id")
             val ways = w.asks(c.tryst, c.profile, c.me, 100, 12)
-            for ((hour, l) in listOf(12 to ways[way].second, 20 to (if (en) "*I knock on your door.* Here I am." else "*Ich klopfe an deine Tür.* Da bin ich."), 20 to (if (en) "*I kiss you.* You look beautiful." else "*Ich küsse dich.* Du siehst wunderschön aus."))) { c.hour = hour; val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n[${c.tryst?.wear}]\n") } }
+            for ((hour, l) in listOf(12 to ways[way].second, 20 to (if (en) "*I knock on your door.* Here I am." else "*Ich klopfe an deine Tür.* Da bin ich."), 20 to (if (en) "*I kiss you.* You look beautiful." else "*Ich küsse dich.* Du siehst wunderschön aus."))) { c.hour = hour; val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n[${c.tryst?.wear}]\n"); save("rp-wear.md", out) } }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-wear.md").writeText(out.toString()) } }
 
     /** Plain words instead of a stop word, at the level of a hug: a brake is a brake, a stop is a stop, and nobody sulks. */
@@ -902,7 +904,7 @@ class RpAiTest {
     @Test fun knowsYou() = go { val out = StringBuilder(); val s = app.velthar.game.Spot; val at = System.currentTimeMillis() - 5 * 86_400_000L
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "knows-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3
             val n = app.velthar.data.Night(at, if (en) "in the old tower" else "im alten Turm", why = if (en) "Agreed on" else "Verabredet", next = if (en) "Next time, leave the light on." else "Nächstes Mal lass das Licht an.", quit = id == "dagny", stopped = id == "ysolde"); c.me = c.me.copy(nights = listOf(n), spotKnown = true, mineKnown = "wrist"); out.appendLine("## ${c.me.name} quit=${n.quit} stopped=${n.stopped} ihre Stelle: ${s.of(c.me).name}, seine: Handgelenk\n")
-            for (l in listOf(app.velthar.game.Nights.ask(n)) + if (en) listOf("Which of us stopped that evening?", "And what did I wish for next time?", "Do you still know where I am most sensitive?", "And where are you most sensitive?") else listOf("Wer von uns hat an dem Abend eigentlich aufgehört?", "Und was habe ich mir fürs nächste Mal gewünscht?", "Weißt du noch, wo ich am empfindlichsten bin?", "Und wo bist du am empfindlichsten?")) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(50)}]\n${r.text}\n") } }
+            for (l in listOf(app.velthar.game.Nights.ask(n)) + if (en) listOf("Which of us stopped that evening?", "And what did I wish for next time?", "Do you still know where I am most sensitive?", "And where are you most sensitive?") else listOf("Wer von uns hat an dem Abend eigentlich aufgehört?", "Und was habe ich mir fürs nächste Mal gewünscht?", "Weißt du noch, wo ich am empfindlichsten bin?", "Und wo bist du am empfindlichsten?")) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(50)}]\n${r.text}\n"); save("rp-knows.md", out) } }
         Lang.en = false; val c = Chat("brann", 80, adult.tender(), "cheats"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.me = c.me.copy(spotKnown = true); out.appendLine("## Schummeln\n"); c.turn("*Ich setze mich dicht zu dir und küsse dich.*")
         for (l in listOf(s.seek(), "Heiß.", "Kalt.", "Kalt.", "Kalt.")) { val r = c.turn(l); out.appendLine("🧑 $l [${s.hunt(c.history, c.me)?.let { "${it.at.name} ${it.mock}" }}]\n${r.text}\n") }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-knows.md").writeText(out.toString()) } }
@@ -911,7 +913,7 @@ class RpAiTest {
     @Test fun knowsTastes() = go { val out = StringBuilder(); val k = app.velthar.game.Knows
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender().copy(likes = mapOf("Flüstern" to true, "Kosenamen" to false)), "tastes-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.hour = 12
             c.me = c.me.copy(nights = listOf(app.velthar.data.Night(System.currentTimeMillis() - 5 * 86_400_000L, "im alten Turm"))); c.tryst = app.velthar.data.Plan(100, if (en) "Tonight at your place?" else "Heute Abend bei dir?"); out.appendLine("## ${c.me.name} ${app.velthar.game.Embers.hers(c.me)}\n")
-            for (l in listOf(k.ask(), k.ask(), k.ask(true)) + if (en) listOf("Do you remember what I like when we're alone?", "And what don't I like when we're alone?", "What did we agree on for tonight?") else listOf("Weißt du noch, was ich mag, wenn wir allein sind?", "Und was mag ich nicht, wenn wir allein sind?", "Was hatten wir für heute Abend ausgemacht?")) { val r = c.turn(l); val sh = k.shown(r.text, c.history.dropLastWhile { it.role != "user" }, app.velthar.game.Grown.cast(c.profile, listOf(c.me)), c.me); out.appendLine("🧑 $l\n(${c.me.affection} ${c.tryst})\n[${c.alone.take(150)}]\n$sh\n"); c.me = c.me.copy(nights = k.learned(c.me, app.velthar.game.Grown.cast(c.profile, listOf(c.me)), c.history)) } }
+            for (l in listOf(k.ask(), k.ask(), k.ask(true)) + if (en) listOf("Do you remember what I like when we're alone?", "And what don't I like when we're alone?", "What did we agree on for tonight?") else listOf("Weißt du noch, was ich mag, wenn wir allein sind?", "Und was mag ich nicht, wenn wir allein sind?", "Was hatten wir für heute Abend ausgemacht?")) { val r = c.turn(l); val sh = k.shown(r.text, c.history.dropLastWhile { it.role != "user" }, app.velthar.game.Grown.cast(c.profile, listOf(c.me)), c.me); out.appendLine("🧑 $l\n(${c.me.affection} ${c.tryst})\n[${c.alone.take(150)}]\n$sh\n"); save("rp-tastes.md", out); c.me = c.me.copy(nights = k.learned(c.me, app.velthar.game.Grown.cast(c.profile, listOf(c.me)), c.history)) } }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-tastes.md").writeText(out.toString()) } }
 
     /** They got something ready in secret: a hint beforehand, and out with it in the evening. */
@@ -938,34 +940,34 @@ class RpAiTest {
     @Test fun holdOut() = go { val out = StringBuilder(); val h = app.velthar.game.Hold
         try { for ((id, en) in listOf("ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "hold-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; out.appendLine("## ${c.me.name}: ${h.weak(c.me)} ${h.nerve(c.me)}\n")
             c.turn(if (en) "*I sit down close to you and put my arm round you.*" else "*Ich setze mich dicht neben dich und lege den Arm um dich.*"); var l = h.start()
-            for (i in 0..8) { val r = c.turn(l); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.left}/${s?.of} ${s?.end}] ${c.alone.take(60)}\n${r.text}\n"); if (s == null) break; l = if (s.end != app.velthar.game.Hold.End.OPEN) (if (id == "mirelle") app.velthar.game.Owe.ask(1) else h.prizes().first().second) else if (id == "brann" && i == 2) h.give() else h.moves(s).first().line } } }
+            for (i in 0..8) { val r = c.turn(l); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.left}/${s?.of} ${s?.end}] ${c.alone.take(60)}\n${r.text}\n"); save("rp-hold.md", out); if (s == null) break; l = if (s.end != app.velthar.game.Hold.End.OPEN) (if (id == "mirelle") app.velthar.game.Owe.ask(1) else h.prizes().first().second) else if (id == "brann" && i == 2) h.give() else h.moves(s).first().line } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-hold.md").writeText(out.toString()) } }
 
     /** Notes of hand: written after a won game, called in another time. */
     @Test fun notesOfHand() = go { val out = StringBuilder(); val o = app.velthar.game.Owe
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "owe-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; out.appendLine("## ${c.me.name}\n"); val k = listOf("dagny", "ysolde", "brann", "mirelle").indexOf(id)
-            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", o.ask(k), o.call(k), o.call(k + 4))) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(60)}]\n${r.text}\n") } } }
+            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", o.ask(k), o.call(k), o.call(k + 4))) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(60)}]\n${r.text}\n"); save("rp-owe.md", out) } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-owe.md").writeText(out.toString()) } }
 
     /** What the player wrote: slipped to them, asked for on another evening, kept or put off. */
     /** An hour of orders: two give them, two get them. */
     @Test fun anHour() = go { val out = StringBuilder(); val o = app.velthar.game.Owe; val r = app.velthar.game.Reign
-        try { for ((id, en) in listOf("mirelle" to true, "ysolde" to false, "dagny" to false)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "hour-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
-            suspend fun say(l: String) { val x = c.turn(l); out.appendLine("🧑 $l\n${x.text}\n") }
+        try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true, "dagny" to false)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "hour-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
+            suspend fun say(l: String) { val x = c.turn(l); out.appendLine("🧑 $l\n${x.text}\n"); save("rp-hour.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*")
             if (id == "dagny") { say(o.call(3)); say(r.order(1)); say(r.free() + "Sing mir etwas vor, ganz leise."); say(r.order(6)); say(r.order(3)) }
-            else { say(if (id == "mirelle") r.start() else o.keep(3)); for (k in 0..3) { val s = r.state(c.history)!!; say(if (s.mine) r.order(r.choices(s).first()) else if (k == 1) r.strike() else r.aye(s.next!!)) } } } }
+            else { say(if (id == "mirelle") r.start() else o.keep(3)); for (k in 0..3) { val s = r.state(c.history)!!; say(if (s.mine) r.order(r.choices(s).first()) else if (k < 2) r.strike() else r.aye(s.next!!)) } } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-hour.md").writeText(out.toString()) } }
 
     @Test fun notesOfMine() = go { val out = StringBuilder(); val o = app.velthar.game.Owe
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val k = listOf("dagny", "ysolde", "brann", "mirelle").indexOf(id); val c = Chat(id, 85, adult.tender(), "owemine-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.owes = k + 1; out.appendLine("## ${c.me.name}\n")
-            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", o.write(k + 1), if (en) "*I kiss you once more.*" else "*Ich küsse dich noch einmal.*", if (k == 2) o.later() else o.keep(k + 1))) { c.candor = if (l.startsWith("*Ich küsse dich noch") || l.startsWith("*I kiss you once")) "owes" else ""; val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(60)}]\n${r.text}\n") } } }
+            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", o.write(k + 1), if (en) "*I kiss you once more.*" else "*Ich küsse dich noch einmal.*", if (k == 2) o.later() else o.keep(k + 1))) { c.candor = if (l.startsWith("*Ich küsse dich noch") || l.startsWith("*I kiss you once")) "owes" else ""; val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(60)}]\n${r.text}\n"); save("rp-owemine.md", out) } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-owemine.md").writeText(out.toString()) } }
 
     /** They dare the player, who says yes. */
     @Test fun holdDare() = go { val out = StringBuilder(); val h = app.velthar.game.Hold
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "dare-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.dare = true; out.appendLine("## ${c.me.name}\n")
-            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", if (en) "*I kiss you once more.*" else "*Ich küsse dich noch einmal.*", h.accept(), h.moves(app.velthar.game.Hold.State(emptyList(), 9, 9, app.velthar.game.Hold.End.OPEN, null, true)).first().line)) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(60)}]\n${r.text}\n") } } }
+            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", if (en) "*I kiss you once more.*" else "*Ich küsse dich noch einmal.*", h.accept(), h.moves(app.velthar.game.Hold.State(emptyList(), 9, 9, app.velthar.game.Hold.End.OPEN, null, true)).first().line)) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(60)}]\n${r.text}\n"); save("rp-dare.md", out) } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-dare.md").writeText(out.toString()) } }
 
     @Test fun dareOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val h = app.velthar.game.Hold; val sp = app.velthar.game.Spot
@@ -977,13 +979,13 @@ class RpAiTest {
     /** What they do not like: one small thing of their own. And what they do with the player's spot. */
     @Test fun quirksAndUses() = go { val out = StringBuilder(); val k = app.velthar.game.Knows
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "quirk-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.me = c.me.copy(mineKnown = "wrist"); out.appendLine("## ${c.me.name}: ${k.peeve(c.me)}\n")
-            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", k.ask(true), if (en) "*I kiss you once more.*" else "*Ich küsse dich noch einmal.*")) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(230)}]\n${k.shown(r.text, c.history.dropLast(1), app.velthar.game.Grown.cast(c.profile, listOf(c.me), c.history), c.me)}\n") } } }
+            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", k.ask(true), if (en) "*I kiss you once more.*" else "*Ich küsse dich noch einmal.*")) { val r = c.turn(l); out.appendLine("🧑 $l\n[${c.alone.take(230)}]\n${k.shown(r.text, c.history.dropLast(1), app.velthar.game.Grown.cast(c.profile, listOf(c.me), c.history), c.me)}\n"); save("rp-quirks.md", out) } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-quirks.md").writeText(out.toString()) } }
 
     /** A word on the back: they must not blurt it out, and a misreading has to stay one. */
     @Test fun wordOnTheBack() = go { val out = StringBuilder(); val h = app.velthar.game.Trace
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "trace-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; out.appendLine("## ${c.me.name}\n")
-            fun say(l: String): suspend () -> Unit = { val r = c.turn(l); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.at} ${s?.word} ${s?.said}]\n${r.text}\n") }
+            fun say(l: String): suspend () -> Unit = { val r = c.turn(l); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.at} ${s?.word} ${s?.said}]\n${r.text}\n"); save("rp-trace.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*")(); say(h.start())(); val s = h.state(c.history, c.me)!!; if (id != "dagny") say(h.guess(h.choices(s, c.me).first { it != s.word }))(); if (id == "brann") say(h.guess(h.choices(h.state(c.history, c.me)!!, c.me).first { it != s.word }))() else say(h.guess(s.word))()
             val w = h.words().first { x -> h.state(c.history + ChatMessage("user", h.write(x)), c.me)!!.at == app.velthar.game.Trace.At.MISREAD }; say(h.write(w))(); say(h.again(w))() } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-trace.md").writeText(out.toString()) } }
@@ -998,33 +1000,33 @@ class RpAiTest {
     /** The last game is not forgotten: whoever lost wants another go. */
     @Test fun rematch() = go { val out = StringBuilder(); val h = app.velthar.game.Hold
         try { for ((id, en, how) in listOf(Triple("dagny", false, "1/+"), Triple("ysolde", false, "1/-"), Triple("brann", false, "1/+"), Triple("mirelle", true, "1/-"))) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "rematch-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.me = c.me.copy(holds = listOf(how)); out.appendLine("## ${c.me.name} $how\n")
-            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", h.start())) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") } } }
+            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", h.start())) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n"); save("rp-rematch.md", out) } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rematch.md").writeText(out.toString()) } }
 
     /** "Do you remember?" about an evening on which something was played: who kissed first, and what the player confessed. */
     @Test fun eveningPlayed() = go { val out = StringBuilder()
         try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true, "dagny" to false, "brann" to false)) { Lang.en = en; val at = System.currentTimeMillis() - 3 * 86_400_000L; val c = Chat(id, 85, adult.tender(), "played-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; val n = app.velthar.data.Night(at, if (en) "on the lookout" else "auf dem Aussichtsturm")
             c.me = c.me.copy(nights = listOf(n), holds = listOf("$at/" + if (id == "dagny") "-" else "+w"), candid = listOf("$at\t<1\t" + if (en) "That you never look away." else "Dass du nie wegsiehst."), blind = if (id == "brann" || en) listOf("$at\t>4", "$at\t*1") else emptyList()); out.appendLine("## ${c.me.name}\n")
-            for (l in if (id == "brann" || en) listOf(app.velthar.game.Nights.ask(n), if (en) "And what did I wish for back then?" else "Und was habe ich mir damals gewünscht?") else listOf(app.velthar.game.Nights.ask(n), "Und wer hat bei dem Spiel verloren?")) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") } } }
+            for (l in if (id == "brann" || en) listOf(app.velthar.game.Nights.ask(n), if (en) "And what did I wish for back then?" else "Und was habe ich mir damals gewünscht?") else listOf(app.velthar.game.Nights.ask(n), "Und wer hat bei dem Spiel verloren?")) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n"); save("rp-played.md", out) } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-played.md").writeText(out.toString()) } }
 
     /** First kisses: nobody undresses unasked; and what was once written on a back is remembered. */
     @Test fun firstKiss() = go { val out = StringBuilder()
         try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true, "dagny" to false)) { for (round in 0..1) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "first-$id-$round", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.me = c.me.copy(traced = if (en) listOf(">Stay", "<More") else listOf(">Bleib", "<Mehr")); out.appendLine("## ${c.me.name} $round\n")
-            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", if (round == 0) (if (en) "What did you write on my back back then?" else "Was hast du mir damals auf den Rücken geschrieben?") else (if (en) "Do you remember what I wrote on your back?" else "Weißt du noch, was ich dir auf den Rücken geschrieben habe?"))) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") } } } }
+            for (l in listOf(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*", if (round == 0) (if (en) "What did you write on my back back then?" else "Was hast du mir damals auf den Rücken geschrieben?") else (if (en) "Do you remember what I wrote on your back?" else "Weißt du noch, was ich dir auf den Rücken geschrieben habe?"))) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n"); save("rp-first.md", out) } } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-first.md").writeText(out.toString()) } }
 
     /** Truth or kiss: the question comes at the end, the answer is taken up, and an earlier evening is remembered. */
     @Test fun truthOrKiss() = go { val out = StringBuilder(); val h = app.velthar.game.Candor
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "candor-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; if (id == "ysolde" || en) c.me = c.me.copy(candid = listOf(if (en) "1\t<1\tThe way you look at my hands." else "1\t<1\tWie du beim Lesen auf die Unterlippe beißt.")); out.appendLine("## ${c.me.name}\n")
-            suspend fun say(l: String) { val r = c.turn(l); val f = app.velthar.game.Grown.cast(c.profile, listOf(c.me), c.history); val x = h.shown(r.text, c.history.dropLast(1), f, c.me); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.at} ${s?.q?.text}${if (x != r.text) " ERGÄNZT" else ""}]\n$x\n") }
+            suspend fun say(l: String) { val r = c.turn(l); val f = app.velthar.game.Grown.cast(c.profile, listOf(c.me), c.history); val x = h.shown(r.text, c.history.dropLast(1), f, c.me); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.at} ${s?.q?.text}${if (x != r.text) " ERGÄNZT" else ""}]\n$x\n"); save("rp-candor.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"); say(h.start()); if (id == "brann") say(h.kiss()) else say(h.honest() + if (en) "The night on the pier, when you laughed at my hat." else "Als du neulich am Feuer meine Hand nicht losgelassen hast."); say(h.ask(h.questions(h.state(c.history, c.me)!!, c.me).first())); say(h.next()) } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-candor.md").writeText(out.toString()) } }
 
     /** Eyes shut: the thing isn't given away, a wrong guess gets a hint, and then they guess themselves. */
     @Test fun eyesShut() = go { val out = StringBuilder(); val h = app.velthar.game.Blind
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "blind-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; out.appendLine("## ${c.me.name}\n")
-            suspend fun say(l: String) { val r = c.turn(l); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.at} ${s?.thing?.de} ${s?.said}]\n${r.text}\n") }
+            suspend fun say(l: String) { val r = c.turn(l); val s = h.state(c.history, c.me); out.appendLine("🧑 $l\n[${s?.at} ${s?.thing?.de} ${s?.said}]\n${r.text}\n"); save("rp-blind.md", out) }
             c.me = c.me.copy(candid = listOf(if (en) "1\t<1\tThe way you look at my hands." else "1\t<1\tWie du mir beim Zuhören auf den Mund schaust."))
             say(if (en) "What did I confess to you back then?" else "Was habe ich dir damals eigentlich verraten?"); say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"); c.candor = ""; say(h.replies().first().second); val s = h.state(c.history, c.me)!!; say(h.guess(s.thing)); say(h.WISHES[listOf("dagny", "ysolde", "brann", "mirelle").indexOf(id) % 3].ask) } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-blind.md").writeText(out.toString()) } }
@@ -1032,20 +1034,20 @@ class RpAiTest {
     /** Two dice: opened, their turn, the player's turn, in a chat. */
     @Test fun waltz() = go { val out = StringBuilder(); val w = app.velthar.game.Waltz
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "waltz-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; out.appendLine("## ${c.me.name}\n")
-            suspend fun say(l: String) { val r = c.turn(l); val s = w.state(c.history); out.appendLine("🧑 $l\n[${s?.at} ${s?.close} toes ${s?.toes} next ${s?.next?.let { w.STEPS[it].follow }}]\n${r.text}\n") }
+            suspend fun say(l: String) { val r = c.turn(l); val s = w.state(c.history); out.appendLine("🧑 $l\n[${s?.at} ${s?.close} toes ${s?.toes} next ${s?.next?.let { w.STEPS[it].follow }}]\n${r.text}\n"); save("rp-waltz.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"); say(w.start()); say(w.lead(if (id == "brann") 4 else 3)); say(w.yields()); val s = w.state(c.history)!!; say(w.follow(w.choices(s).first { it != s.next })); say(w.follow(w.state(c.history)!!.next!!)); say(w.follow(w.state(c.history)!!.next!!)); if (w.state(c.history)!!.next != null) say(w.follow(w.state(c.history)!!.next!!)) } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-waltz.md").writeText(out.toString()) } }
 
     @Test fun twoDice() = go { val out = StringBuilder(); val d = app.velthar.game.Tumble
         try { for ((k, x) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true).withIndex().reversed()) { val (id, en) = x; Lang.en = en; val c = Chat(id, 85, adult.tender(), "dice-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
-            suspend fun say(l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") }
+            suspend fun say(l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n"); save("rp-dice.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"); say(d.start()); say(d.line(app.velthar.game.Tumble.Throw(k, listOf(0, 6, 3, 1)[k]), false)); if (k % 2 == 0) say(d.slower()); say(d.line(app.velthar.game.Tumble.Throw(5 - k, listOf(5, 2, 1, 0)[k]), true)); if (k % 2 == 1) say(d.slower()) } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-dice.md").writeText(out.toString()) } }
 
     /** The things and questions that came later, and the evening of a rematch. */
     @Test fun laterThings() = go { val out = StringBuilder(); val h = app.velthar.game.Blind; val at = System.currentTimeMillis() - 14 * 3_600_000L; val kinds = listOf("🌹", "🧤", "🐚", "🧶")
         try { for ((k, x) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true).withIndex()) { val (id, en) = x; Lang.en = en; fun chat(n: String) = Chat(id, 85, adult.tender(), "$n-$id", lang = en).also { it.profile = it.profile.copy(grownUp = 1); it.told = 3; it.spot = true }
-            suspend fun say(c: Chat, l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n") }; val kiss = if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"
+            suspend fun say(c: Chat, l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n${r.text}\n"); save("rp-later.md", out) }; val kiss = if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"
             val c = chat("later"); out.appendLine("## ${c.me.name}\n"); say(c, kiss); say(c, h.touch(h.THINGS.first { it.icon == kinds[k] })); out.appendLine("[${h.state(c.history, c.me)?.at}]\n")
             val q = chat("asks"); say(q, kiss); q.candor = ""; val a = listOf("Wie oft hast du heute auf meinen Mund gesehen?" to "", "Womit bringe ich dich dazu, dass du bitte sagst?" to "", "Welche Stelle an dir soll ich noch finden?" to "", "" to "What did you dream about last night?")[k]; say(q, app.velthar.game.Candor.ask(app.velthar.game.Candor.Ask(a.first, a.second)))
             if (k != 2) { val r = chat("door"); r.me = r.me.copy(nights = listOf(app.velthar.data.Night(at)), holds = listOf("$at/+")); r.hour = 9; say(r, if (en) "Tonight I'll come to you, and then we'll have the rematch." else "Heute Abend komme ich zu dir, und dann gibt es die Revanche."); r.hour = 20; say(r, if (en) "*I knock on your door.* Here I am." else "*Ich klopfe an deine Tür.* Da bin ich.") } } }
@@ -1081,7 +1083,7 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
 
     @Test fun danceOffered() = go { val out = StringBuilder(); val d = app.velthar.game.Waltz
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "danceoffer-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = "dance"; out.appendLine("## ${c.me.name}\n")
-            suspend fun say(l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n[${d.offered(r.text)}]\n${r.text}\n") }
+            suspend fun say(l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n[${d.offered(r.text)}]\n${r.text}\n"); save("rp-danceoffer.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"); c.candor = ""; say(d.replies()[if (id == "brann") 1 else if (id == "ysolde") 2 else 0].second) } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-danceoffer.md").writeText(out.toString()) } }
 
@@ -1102,7 +1104,7 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
 
     @Test fun diceOffered() = go { val out = StringBuilder(); val d = app.velthar.game.Tumble
         try { for ((id, en) in listOf("dagny" to false, "ysolde" to false, "brann" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "diceoffer-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = "dice"; out.appendLine("## ${c.me.name}\n")
-            suspend fun say(l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n[${d.offered(r.text)}]\n${r.text}\n") }
+            suspend fun say(l: String) { val r = c.turn(l); out.appendLine("🧑 $l\n[${d.offered(r.text)}]\n${r.text}\n"); save("rp-diceoffer.md", out) }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"); c.candor = ""; say(d.replies()[if (id == "brann") 1 else 0].second) } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-diceoffer.md").writeText(out.toString()) } }
 
@@ -1138,13 +1140,13 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
     /** A long evening with nothing but the buttons: does it wear out? */
     @Test fun buttonEvening() = go { val out = StringBuilder(); val sp = app.velthar.game.Spot; val hot = app.velthar.game.Spot.Heat.HOT; val warm = app.velthar.game.Spot.Heat.WARM; val cold = app.velthar.game.Spot.Heat.COLD; val there = app.velthar.game.Spot.Heat.THERE
         try { for (id in listOf("ysolde", "brann")) { val c = Chat(id, 85, adult.tender(), "buttonEvening"); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; out.appendLine("## ${c.me.name}: ${sp.of(c.me).name}\n"); val miss = sp.ALL.filter { sp.heat(c.me, it) == cold }.take(2) + sp.ALL.first { sp.heat(c.me, it) == warm } + sp.ALL.first { sp.heat(c.me, it) == hot }
-            for (l in listOf("*Ich setze mich dicht neben dich und küsse dich.*") + miss.mapIndexed { i, x -> sp.line(x, i == 0) } + sp.line(sp.of(c.me), false) + sp.again(c.me) + sp.seek() + sp.answer(cold) + sp.answer(warm) + sp.answer(there) + app.velthar.game.Knows.ask() + app.velthar.game.Knows.ask() + sp.again(c.me) + "*Ich küsse dich.*") { val r = c.turn(l); val h = c.history.dropLast(1); val f = app.velthar.game.Grown.cast(c.profile, listOf(c.me), h); val note = c.alone; val seen = sp.shown(r.text, h, f, c.me); c.me = c.me.copy(spotKnown = sp.learned(c.me, f, h), mineKnown = sp.learnedMine(c.me, f, h)); out.appendLine("🧑 $l\n[${note.take(110)}]\n$seen\n") } }
+            for (l in listOf("*Ich setze mich dicht neben dich und küsse dich.*") + miss.mapIndexed { i, x -> sp.line(x, i == 0) } + sp.line(sp.of(c.me), false) + sp.again(c.me) + sp.seek() + sp.answer(cold) + sp.answer(warm) + sp.answer(there) + app.velthar.game.Knows.ask() + app.velthar.game.Knows.ask() + sp.again(c.me) + "*Ich küsse dich.*") { val r = c.turn(l); val h = c.history.dropLast(1); val f = app.velthar.game.Grown.cast(c.profile, listOf(c.me), h); val note = c.alone; val seen = sp.shown(r.text, h, f, c.me); c.me = c.me.copy(spotKnown = sp.learned(c.me, f, h), mineKnown = sp.learnedMine(c.me, f, h)); out.appendLine("🧑 $l\n[${note.take(110)}]\n$seen\n"); save("rp-buttons.md", out) } }
         } finally { File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-buttons.md").writeText(out.toString()) } }
 
     /** The evening of [kissEvening] for somebody who plays in English. */
     @Test fun kissEveningEnglish() = go { val out = StringBuilder(); try { Lang.en = true
         for (id in listOf("brann", "kaelen", "ysolde")) { val c = Chat(id, 85, adult.tender(), "kissEveningEnglish-$id", lang = true); c.profile = c.profile.copy(grownUp = 1); c.told = 3; out.appendLine("## ${c.me.name}")
-            for (l in listOf("*I sit down close beside you.* It was a long day.", "*I kiss you.*", "*I kiss you again, very slowly.* What are you doing tomorrow?", "*I lean my forehead against yours.* I like this.", "*I kiss you.* Say something only you would say.")) out.appendLine("🧑 $l\n${c.turn(l).text}\n") }
+            for (l in listOf("*I sit down close beside you.* It was a long day.", "*I kiss you.*", "*I kiss you again, very slowly.* What are you doing tomorrow?", "*I lean my forehead against yours.* I like this.", "*I kiss you.* Say something only you would say.")) out.appendLine("🧑 $l\n${c.turn(l).text}\n"); save("rp-kissenglish.md", out) }
         } finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-kissenglish.md").writeText(out.toString()) } }
 
     /** One question at the fire, answered by everybody three times. */

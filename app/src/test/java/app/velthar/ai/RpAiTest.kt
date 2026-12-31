@@ -1273,6 +1273,13 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
             val note = e.habit(" | ZÄRTLICHER MOMENT: Andeuten, nicht ausmalen.", null, null, q, c.me, h); val r = OutputParser.parse(ask(Prompts.companionSystem(c.me, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(c.me.name, "Aren", c.profile.prefs) + Prompts.selfReminder(c.me) + note))); out.appendLine("### ${c.me.name}: ${"VERSÖHNUNG" in note}\n${r.text}\n"); save("rp-madeup.md", out) } }
         finally { save("rp-madeup.md", out) } }
 
+    /** The other way round: the companion has hurt the player, who says so. */
+    @Test fun theirFault() = go { val out = StringBuilder()
+        try { for ((id, hard) in listOf("dagny" to "Du redest viel und tust wenig. Kein Wunder, dass dich keiner ernst nimmt.", "ysolde" to "Du bist ein Zeitvertreib, Aren. Bilde dir nichts ein.", "brann" to "Geh nach Hause. Hier stehst du nur im Weg.", "mirelle" to "Schätzchen, auf dich wartet doch sowieso keiner.", "kaelen" to "AUA")) { val c = Chat(id, 70, adult, "fault-$id"); val now = System.currentTimeMillis() - 60_000
+            val h = (if (hard == "AUA") listOf("*Ich küsse dich.*", "*küsst dich zurück und hält dich am Handgelenk fest*", "Aua, das ist zu fest.") else listOf("Ich wollte dir helfen.", "*sieht nicht auf* $hard", "Das hat wehgetan. Sei nicht so gemein zu mir.")).mapIndexed { i, x -> ChatMessage(if (i % 2 == 0) "user" else "assistant", x, time = now + i) }
+            val note = app.velthar.game.Backbone.note(c.me, h) + app.velthar.game.Amends.theirs(h, c.me); val r = OutputParser.parse(ask(Prompts.companionSystem(c.me, c.profile, null), h, ContextWindow.dynamic("", Prompts.chatReminder(c.me.name, "Aren", c.profile.prefs) + Prompts.selfReminder(c.me) + note))); out.appendLine("### ${c.me.name}: $hard\n${r.text}\n"); save("rp-fault.md", out) } }
+        finally { save("rp-fault.md", out) } }
+
     /** The first kiss after an apology, told as a page. */
     @Test fun madeUpOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
         try { for (id in listOf("dagny", "ysolde", "brann")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000

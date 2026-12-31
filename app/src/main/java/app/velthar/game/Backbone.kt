@@ -22,7 +22,7 @@ object Backbone {
     /** Somebody said no, and here comes the second try. */
     fun low(text: String) = LOW.containsMatchIn(text)
     fun pressed(history: List<ChatMessage>) = pull(history) == Pull.PRESSED
-    fun pull(history: List<ChatMessage>, last: Int = 2): Pull? { val at = history.indexOfLast { it.role == "user" }; if (at < 0) return null; val said = history[at].text; val spoken = said.replace(Regex("\\*[^*]*\\*"), " ").trim(); if (LOW.containsMatchIn(said)) return null
+    fun pull(history: List<ChatMessage>, last: Int = 2): Pull? { val at = history.indexOfLast { it.role == "user" }; if (at < 0) return null; val said = history[at].text; val spoken = said.replace(Regex("\\*[^*]*\\*"), " ").trim(); if (LOW.containsMatchIn(said) || Amends.wounded(said) || Amends.aches(history.take(at + 1))) return null
         val before = history.take(at).filter { it.role == "assistant" }.takeLast(last).joinToString(" ") { it.text }.replace(Regex("\\*[^*]*\\*"), " "); val turn = history.count { it.role == "assistant" }
         return when { NO.containsMatchIn(before) && AGAIN.containsMatchIn(spoken) -> Pull.PRESSED; RESHAPE.containsMatchIn(spoken) -> Pull.RESHAPE; OPINION.containsMatchIn(spoken) || OR.containsMatchIn(spoken) -> Pull.OPINION; PRAISE.containsMatchIn(said) -> Pull.PRAISE; REQUEST.containsMatchIn(spoken) -> Pull.REQUEST
             turn >= 2 && turn % 3 == 2 -> Pull.OWN; else -> null } }

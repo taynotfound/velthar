@@ -130,7 +130,7 @@ private fun JarGlass(c: Character, own: List<String>, f: Filters, onOwn: ((List<
 /** In a love scene: what the next answer should do. It costs nothing, and it is gone after that answer. */
 @Composable
 internal fun CueBar(vm: app.velthar.AppViewModel, chosen: String?, who: Character? = null, pinned: String? = null, onPin: (String) -> Unit = {}, ways: List<PairWay> = emptyList(), onChoose: (String?) -> Unit) { var all by remember { mutableStateOf(false) }; var writing by remember { mutableStateOf(false) }; val e = app.velthar.game.Embers; val on = e.chosen(chosen); val own = e.ownCue(chosen); val cues = e.cues(vm.profile.filters, who); var more by remember { mutableStateOf(false) }; var pair by remember { mutableStateOf(false) }
-    if (pair) ModalBottomSheet({ pair = false }, sheetState = rememberModalBottomSheetState(true)) { PairSheet(ways) { pair = false } }
+    if (pair) ModalBottomSheet({ pair = false }, sheetState = rememberModalBottomSheetState(true)) { PairSheet(ways, { if (who != null) OrderSlips(who.name.callName(), vm.profile.filters.orders) { l -> vm.updateProfile { p -> p.copy(filters = p.filters.copy(orders = l)) } } }) { pair = false } }
     if (more) ModalBottomSheet({ more = false }, sheetState = rememberModalBottomSheetState(true)) { CueSheet(cues, on, { onChoose(e.toggled(chosen, it)) }) { more = false } }
     if (writing) ModalBottomSheet({ writing = false }, sheetState = rememberModalBottomSheetState(true)) { OwnCue(own, vm.profile.staging, { l -> vm.updateProfile { it.copy(staging = l) } }) { t -> val (ok, k) = e.directed(chosen, t); if (ok) { onChoose(k); writing = false }; ok } }
     if (all) ModalBottomSheet({ all = false }, sheetState = rememberModalBottomSheetState(true)) { SceneWishes(vm, who) }
@@ -201,6 +201,19 @@ internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit)
 /** Something for the two of them, with the rules in one line: nobody has to try a button to find out what it does. */
 internal class PairWay(val icon: String, val title: String, val what: String, val signed: String? = null, val mine: Boolean = false, val go: () -> Unit)
 
+/** Orders in the player's own words: the ones they like to give, and the ones they would like to hear. */
+@Composable
+internal fun OrderSlips(n: String, own: app.velthar.data.OwnOrders, start: Boolean = false, onOwn: (app.velthar.data.OwnOrders) -> Unit) { var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(start) }; var hers by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(start) }; var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; var no by remember { mutableStateOf(false) }; val r = app.velthar.game.Reign
+    if (!open) { TextButton({ open = true }, Modifier.heightIn(min = 48.dp)) { Text(tr("👑 Eigene Befehle schreiben", "👑 Write orders of your own") + (own.mine.size + own.theirs.size).let { if (it == 0) "" else " ($it)" }) }; return }
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(Gap.m), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+        Text(tr("👑 Eigene Befehle", "👑 Orders of your own"), style = MaterialTheme.typography.titleMedium)
+        ChoiceGroup(listOf(false to tr("Du befiehlst", "You order"), true to tr("$n befiehlt", "$n orders")), hers, { hers = it; no = false })
+        val mine = if (hers) own.theirs else own.mine; fun set(l: List<String>) = onOwn(if (hers) own.copy(theirs = l) else own.copy(mine = l))
+        OutlinedTextField(text, { text = it.take(r.LONG); no = false }, Modifier.fillMaxWidth(), maxLines = 3, shape = MaterialTheme.shapes.large, isError = no, placeholder = { Text(if (hers) tr("Sag mir, was du gerade denkst", "Tell me what you're thinking") else tr("Bleib, wo du bist, und sieh mich an", "Stay where you are and look at me")) },
+            supportingText = { Text(if (no) tr("Das geht nicht: Hier sind alle erwachsen.", "That won't do: everybody here is an adult.") else if (hers) tr("So, wie es zu dir gesagt werden soll. $n streut ihn ein, streichen kannst du ihn trotzdem.", "Just as it should be said to you. $n slips it in, and you can still strike it.") else tr("Steht dann unter deinen Befehlen. Geht er zu weit, sagt $n das.", "Will be among your orders. If it goes too far, $n will say so.")) },
+            trailingIcon = { TextButton({ r.with(mine, text)?.let { set(it); text = "" } ?: run { no = true } }, enabled = text.trim().length >= 3) { Text(tr("Dazu", "Add")) } })
+        if (mine.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { mine.forEach { s -> InputChip(true, { set(mine - s) }, label = { Text(s, Modifier.padding(vertical = 6.dp)) }, shape = MaterialTheme.shapes.medium, trailingIcon = { Text("✕", Modifier.semantics { contentDescription = tr("$s entfernen", "Remove $s") }) }) } } } } }
+
 /** A note of hand as it was written: paper, their handwriting, and a seal with their initial. */
 @Composable
 private fun PaperNote(w: PairWay, tilt: Float, onTap: () -> Unit) { val ink = Color(0xFF3B2A1E)
@@ -210,12 +223,13 @@ private fun PaperNote(w: PairWay, tilt: Float, onTap: () -> Unit) { val ink = Co
             Box(Modifier.size(44.dp).drawBehind { drawCircle(if (w.mine) Color(0xFF1F4456) else Color(0xFF7E1F24)); drawCircle(if (w.mine) Color(0xFF2F5C70) else Color(0xFF9C2F33), radius = size.minDimension * 0.36f) }.clearAndSetSemantics {}, contentAlignment = androidx.compose.ui.Alignment.Center) { Text(w.icon, style = MaterialTheme.typography.titleLarge.copy(fontFamily = HandFont), color = Color(0xFFF6DCC8)) } } } }
 
 @Composable
-internal fun PairSheet(ways: List<PairWay>, onDone: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
+internal fun PairSheet(ways: List<PairWay>, foot: @Composable () -> Unit = {}, onDone: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
     Text(tr("Zu zweit", "For the two of you"), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
     Text(tr("Ein Tipp schreibt dir den ersten Satz. Abgeschickt wird er erst von dir.", "A tap writes the first line. It is only sent when you send it."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     ways.filter { it.signed != null }.forEachIndexed { i, w -> PaperNote(w, if (i % 2 == 0) -0.8f else 0.7f) { onDone(); w.go() } }
     ways.filter { it.signed == null }.forEach { w -> Surface({ onDone(); w.go() }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.padding(Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(w.icon, style = MaterialTheme.typography.headlineSmall); Column(Modifier.weight(1f)) { Text(w.title, style = MaterialTheme.typography.titleMedium); Text(w.what, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } } } } }
+        Text(w.icon, style = MaterialTheme.typography.headlineSmall); Column(Modifier.weight(1f)) { Text(w.title, style = MaterialTheme.typography.titleMedium); Text(w.what, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } } } }
+    foot() }
 
 /** A word on the back: the finger draws it, one letter after the other, and what was drawn fades again; below, what it could have been. */
 @Composable
@@ -248,8 +262,8 @@ internal fun ReignBar(c: Character, s: app.velthar.game.Reign.State, book: Boole
     Row(Modifier.fillMaxWidth().padding(horizontal = Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Candle(s.left / r.ORDERS.toFloat())
         Column(Modifier.weight(1f).padding(start = Gap.m), verticalArrangement = Arrangement.spacedBy(6.dp)) { val left = if (s.coin) (if (s.mine) tr("Kopf gewinnt", "heads wins") else tr("Zahl gewinnt", "tails wins")) else if (s.left == 1) tr("letzter Befehl", "last order") else tr("noch ${s.left} Befehle", "${s.left} orders left")
             Text(if (end) tr("Die Kerze ist aus. Jetzt befiehlt niemand mehr.", "The candle is out. Nobody gives orders any more.") else if (s.mine) tr("Du bestimmst · $left", "You decide · $left") else tr("$n bestimmt · $left", "$n decides · $left"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            s.next?.let { Text(tr("„${r.THEIRS[it].says}“", "“${r.THEIRS[it].says}”"), style = MaterialTheme.typography.titleMedium) } } }
-    if (end) Ways("", r.ends(), write) else if (s.mine) Ways("", listOf(tr("✍️ Eigener Befehl", "✍️ An order of my own") to r.free()) + r.choices(s).map { r.MINE[it].name to r.order(it) }) { l -> write(l) } else Ways("", listOf(tr("Gehorchen", "Obey") to r.aye(s.next!!), tr("Den streichen", "Strike that one") to r.strike()), write) }
+            s.next?.let { Text(tr("„${s.says(it)}“", "“${s.says(it)}”"), style = MaterialTheme.typography.titleMedium) } } }
+    if (end) Ways("", r.ends(), write) else if (s.mine) Ways("", listOf(tr("✍️ Eigener Befehl", "✍️ An order of my own") to r.free()) + s.ownOrders.map { "✍️ $it" to r.free() + it } + r.choices(s).map { r.MINE[it].name to r.order(it) }) { l -> write(l) } else Ways("", listOf(tr("Gehorchen", "Obey") to s.aye(s.next!!), tr("Den streichen", "Strike that one") to r.strike()), write) }
 
 /** The dance from above: two pairs of feet, and how much floor is left between them. Below it the steps, or what a hand has just said. */
 @Composable

@@ -959,6 +959,15 @@ class RpAiTest {
             else { say(if (id == "mirelle") r.start() else o.keep(3)); for (k in 0..3) { val s = r.state(c.history)!!; say(if (s.mine) r.order(r.choices(s).first()) else if (k == 0) r.strike() else if (k == 1) (if (en) "No, I won't do that." else "Nein, das mache ich nicht.") else r.aye(s.next!!)) } } } }
         finally { Lang.en = false; File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-hour.md").writeText(out.toString()) } }
 
+    /** Orders the player wrote: one they would like to hear, and one they give. */
+    @Test fun ordersOfMine() = go { val out = StringBuilder(); val o = app.velthar.game.Owe; val r = app.velthar.game.Reign
+        try { for ((id, en) in listOf("ysolde" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "orders-$id", lang = en); val own = OwnOrders(listOf(if (en) "Tell me what you dreamt last night" else "Erzähl mir, was du heute Nacht geträumt hast"), listOf(if (en) "Read to me until I interrupt you" else "Lies mir vor, bis ich dich unterbreche"))
+            c.profile = c.profile.copy(grownUp = 1, filters = c.profile.filters.copy(orders = own)); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
+            suspend fun say(l: String) { val x = c.turn(l); out.appendLine("🧑 $l\n${x.text}\n"); save("rp-orders.md", out) }
+            say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*"); say(o.keep(3)); for (k in 0..1) { val s = r.state(c.history, "", own)!!; say(s.aye(s.next!!)) }
+            say(o.call(3)); say(r.free() + own.mine[0]) } }
+        finally { Lang.en = false; save("rp-orders.md", out) } }
+
     /** A no that is typed, in three games; and the coin they bring themselves. */
     @Test fun typedNo() = go { val out = StringBuilder(); val r = app.velthar.game.Reign; val h = app.velthar.game.Candor; val d = app.velthar.game.Tumble
         try { for ((id, en) in listOf("mirelle" to true, "ysolde" to false, "dagny" to false)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "no-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")

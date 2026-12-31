@@ -217,6 +217,8 @@ data class Song(
 
 /** Sides of the two dice in the player's own words: what, and where. */
 @Serializable
+data class OwnOrders(val mine: List<String> = emptyList(), val theirs: List<String> = emptyList())
+@Serializable
 data class OwnDice(val what: List<String> = emptyList(), val where: List<String> = emptyList())
 
 /** Eigenleben: one thing a companion did while the player was away – told by [by], maybe together with others. */
@@ -638,6 +640,7 @@ data class Filters(
     val triggers: List<String> = emptyList(),   // themes that must never appear (the player's personal triggers)
     val safeword: String = "",                  // own stop word; "rot"/🔴 and "gelb"/🟡 always work
     val dice: OwnDice = OwnDice(),    // sides the player wrote for the two dice (game/Dice.kt)
+    val orders: OwnOrders = OwnOrders(),   // an hour of orders: what the player likes to order, and would like to be told (game/Reign.kt)
     val likes: Map<String, Boolean> = emptyMap(),  // up close, for adults: what the player enjoys (true) and what never happens (false); see game/Embers
     val ways: Map<String, LoveWay> = emptyMap(),   // evenings the player put together, by the name they gave them
     val evening: Int = 0,            // how long a love scene goes on: 0 = as it comes, 1 short, 2 long, 3 until the player ends it

@@ -189,7 +189,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             val blind = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Blind.state(s.messages, dear, f.filters.safeword) }
             val dice = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Tumble.state(s.messages, f.filters.safeword) }
             val waltz = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Waltz.state(s.messages, f.filters.safeword) }
-            val reign = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Reign.state(s.messages, f.filters.safeword) }
+            val reign = if (dear == null) null else remember(s.messages, dear.id) { app.velthar.game.Reign.state(s.messages, f.filters.safeword, app.velthar.game.Reign.own(f, dear)) }
             val looking = dear != null && (reign != null || waltz != null || dice != null || blind != null || candid != null || traced != null || held != null || hunt != null || !dear.spotKnown && (scene && seeking || remember(s.messages, dear.id) { spot.tried(s.messages, dear.name.callName()).isNotEmpty() }))
             if (reign != null && dear != null) { if (s.messages.last().role != "user") ReignBar(dear, reign, book = true) { follow = it } }
             else if (waltz != null && dear != null) WaltzBar(vm, dear, waltz, book = true) { follow = it }

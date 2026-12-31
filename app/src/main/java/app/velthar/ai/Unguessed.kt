@@ -28,10 +28,13 @@ object Unguessed {
     private val LIKE_YOU = Regex("(?<!\\p{L})([Ee])in(en|em)? (?:\\p{Ll}+ )?(?:Mann|Kerl|Bursche|Frau) wie (?=(?:du|dich|dir|Sie|Ihnen)(?!\\p{L}))"); private val LIKE_YOU_EN = Regex("(?<!\\p{L})([Aa]) (?:man|guy|woman|lady) like you(?!\\p{L})")
     private val YOU_ARE = Regex("((?<!\\p{L})(?:[Dd]u|[Ss]ie) [^.!?…„“”\"*]{0,50}?(?<!\\p{L}))(?:ein|der) (?:Mann|Kerl|Bursche), der(?!\\p{L})"); private val YOU_ARE_EN = Regex("((?<!\\p{L})[Yy]ou(?:'re)? [^.!?…„“”\"*]{0,50}?(?<!\\p{L}))(?:a|the) (?:man|guy) who(?!\\p{L})")
     private val ONLY = Regex("((?<!\\p{L})(?:[Dd]u|[Ss]ie) (?:bist|sind) (?:\\p{Ll}+ )?)der Einzige, der(?!\\p{L})")
+    private val CROWD = Regex("(?<!\\p{L})(most|other|few|many) (?:men|guys|women)(?= (?:would|are|do|don|never|can|could|will|get|try|have)(?!\\p{L}))|(?<!\\p{L})(than|with|like) a (?:man|woman)['’]s(?!\\p{L})|(?<!\\p{L})(die meisten|andere|viele|wenige) (?:Männer|Frauen)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    /** "Most men would be tripping over themselves, but you …": set beside others, the player is taken for one of them. */
+    fun crowd(t: String, gender: String): String = if (gender == "m" || gender == "w") t else t.replace(CROWD) { m -> val (a, b, c) = m.destructured; if (a.isNotEmpty()) "$a people" else if (b.isNotEmpty()) "$b somebody’s" else "$c Leute" }
     /** What is said to a player who never told: "mein Lieber" goes, "ein Mann wie du" is "jemand wie du". What the player called themselves ([own] words) stays. Only where just the two of them talk. */
     fun spoken(t: String, gender: String, own: List<String> = emptyList()): String { if (gender == "m" || gender == "w") return t
         fun mine(m: MatchResult) = m.value.trim(' ', ',', '„', '“', '"', '*', '.', '!', '?').substringBefore(',').let { w -> own.any { it.contains(w, true) } }
-        return t.replace(CALLED) { m -> if (mine(m)) m.value else "" }.replace(FIRST) { m -> if (mine(m)) m.value else m.groupValues[1] + m.groupValues[2].uppercase() }
+        return crowd(t, gender).replace(CALLED) { m -> if (mine(m)) m.value else "" }.replace(FIRST) { m -> if (mine(m)) m.value else m.groupValues[1] + m.groupValues[2].uppercase() }
             .replace(LIKE_YOU) { m -> (if (m.groupValues[1] == "E") "J" else "j") + "emand" + m.groupValues[2] + " wie " }.replace(LIKE_YOU_EN) { m -> (if (m.groupValues[1] == "A") "S" else "s") + "omeone like you" }
             .replace(YOU_ARE) { m -> m.groupValues[1] + "jemand, der" }.replace(ONLY) { m -> m.groupValues[1] + "der einzige Mensch, der" }.replace(YOU_ARE_EN) { m -> m.groupValues[1] + "someone who" } }
 

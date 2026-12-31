@@ -177,7 +177,7 @@ internal fun SpotBar(c: Character, turns: List<ChatMessage>, hunt: app.velthar.g
 @Composable
 internal fun HoldBar(c: Character, s: app.velthar.game.Hold.State, book: Boolean = false, onWrite: (String) -> Unit) { val h = app.velthar.game.Hold; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
     Column(Modifier.fillMaxWidth()) {
-        Ways(h.says(s, n), when (s.end) { app.velthar.game.Hold.End.THEY -> h.prizes().take(1) + app.velthar.game.Owe.chips(c) + h.prizes().drop(1); app.velthar.game.Hold.End.PLAYER -> h.prizes().takeLast(1); else -> h.moves(s).map { it.title to it.line } + (tr("😘 Aufgeben und küssen", "😘 Give in and kiss") to h.give()) }, write)
+        Ways(h.says(s, n), when (s.end) { app.velthar.game.Hold.End.THEY -> h.prizes().take(1) + app.velthar.game.Owe.chips(c) + h.prizes().drop(1); app.velthar.game.Hold.End.PLAYER -> app.velthar.game.Owe.promises(c) + h.prizes().takeLast(1); else -> h.moves(s).map { it.title to it.line } + (tr("😘 Aufgeben und küssen", "😘 Give in and kiss") to h.give()) }, write)
         if (s.end == app.velthar.game.Hold.End.OPEN) { val part = s.left / s.of.toFloat(); val told = tr("Fassung von $n: ${s.left} von ${s.of}", "$n's composure: ${s.left} of ${s.of}")
             androidx.compose.material3.LinearProgressIndicator({ part }, Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs).semantics { contentDescription = told }, color = if (part <= 0.34f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) } } }
 
@@ -192,19 +192,21 @@ internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit)
     val blind = PairWay("🙈", tr("Augen zu", "Eyes shut"), tr("$n berührt dich mit etwas, du errätst womit. Danach ist $n dran.", "$n touches you with something, you guess what it is. Then it is $n's turn.")) { onWrite(app.velthar.game.Blind.start()) }
     val dice = PairWay("🎲", tr("Zwei Würfel", "Two dice"), tr("Einer sagt, was, der andere, wo. Ihr seid abwechselnd dran.", "One says what, the other one where. You take turns.")) { onWrite(app.velthar.game.Tumble.start()) }
     val waltz = PairWay("🎶", tr("Ein Tanz", "A dance"), tr("Du führst Schritt für Schritt, oder du lässt dich führen und musst spüren, wohin.", "You lead step by step, or you let yourself be led and have to feel where to.")) { onWrite(app.velthar.game.Waltz.start()) }
-    val notes = app.velthar.game.Owe.open(c).sortedByDescending { it.at }.map { o -> PairWay(n.take(1), o.what.name, tr("$n schuldet dir", "$n owes you"), java.time.Instant.ofEpochMilli(o.at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(tr("d. MMMM", "d MMMM"), if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN))) { onWrite(app.velthar.game.Owe.call(o.i)) } }
+    fun day(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(tr("d. MMMM", "d MMMM"), if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN))
+    val notes = app.velthar.game.Owe.open(c).sortedByDescending { it.at }.map { o -> PairWay(n.take(1), o.what, tr("$n schuldet dir", "$n owes you"), tr("${day(o.at)} · Antippen zum Einlösen", "${day(o.at)} · tap to call it in")) { onWrite(app.velthar.game.Owe.call(o.i)) } } +
+        app.velthar.game.Owe.debts(c).sortedBy { it.at }.map { o -> PairWay(tr("Ich", "Me"), o.what, tr("Du schuldest $n", "You owe $n"), tr("${day(o.at)} · Antippen, um Wort zu halten", "${day(o.at)} · tap to keep your word"), true) { onWrite(app.velthar.game.Owe.keep(o.i)) } }
     return notes + listOf(truth, waltz, dice, blind, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
 
 /** Something for the two of them, with the rules in one line: nobody has to try a button to find out what it does. */
-internal class PairWay(val icon: String, val title: String, val what: String, val signed: String? = null, val go: () -> Unit)
+internal class PairWay(val icon: String, val title: String, val what: String, val signed: String? = null, val mine: Boolean = false, val go: () -> Unit)
 
 /** A note of hand as it was written: paper, their handwriting, and a seal with their initial. */
 @Composable
 private fun PaperNote(w: PairWay, tilt: Float, onTap: () -> Unit) { val ink = Color(0xFF3B2A1E)
-    Surface(onTap, Modifier.fillMaxWidth().padding(horizontal = Gap.xs).graphicsLayer { rotationZ = tilt }, shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp), color = Color(0xFFF2E6CB), contentColor = ink, shadowElevation = 4.dp) {
+    Surface(onTap, Modifier.fillMaxWidth().padding(horizontal = Gap.xs).graphicsLayer { rotationZ = tilt }, shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp), color = if (w.mine) Color(0xFFDDE3E6) else Color(0xFFF2E6CB), contentColor = ink, shadowElevation = 4.dp) {
         Row(Modifier.drawBehind { val x = size.width * 0.5f; val l = 1.5.dp.toPx(); drawLine(Color(0x22000000), Offset(x, 0f), Offset(x, size.height), l); drawLine(Color(0x55FFFFFF), Offset(x + l, 0f), Offset(x + l, size.height), l) }.padding(horizontal = Gap.m, vertical = Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(w.what, style = MaterialTheme.typography.labelLarge, color = ink); Text(w.title, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = HandFont), color = ink); Text(tr("${w.signed} · Antippen zum Einlösen", "${w.signed} · tap to call it in"), style = MaterialTheme.typography.bodySmall, color = ink) }
-            Box(Modifier.size(44.dp).drawBehind { drawCircle(Color(0xFF7E1F24)); drawCircle(Color(0xFF9C2F33), radius = size.minDimension * 0.36f) }.clearAndSetSemantics {}, contentAlignment = androidx.compose.ui.Alignment.Center) { Text(w.icon, style = MaterialTheme.typography.titleLarge.copy(fontFamily = HandFont), color = Color(0xFFF6DCC8)) } } } }
+            Column(Modifier.weight(1f)) { Text(w.what, style = MaterialTheme.typography.labelLarge, color = ink); Text(w.title, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = HandFont), color = ink); Text(w.signed.orEmpty(), style = MaterialTheme.typography.bodySmall, color = ink) }
+            Box(Modifier.size(44.dp).drawBehind { drawCircle(if (w.mine) Color(0xFF1F4456) else Color(0xFF7E1F24)); drawCircle(if (w.mine) Color(0xFF2F5C70) else Color(0xFF9C2F33), radius = size.minDimension * 0.36f) }.clearAndSetSemantics {}, contentAlignment = androidx.compose.ui.Alignment.Center) { Text(w.icon, style = MaterialTheme.typography.titleLarge.copy(fontFamily = HandFont), color = Color(0xFFF6DCC8)) } } } }
 
 @Composable
 internal fun PairSheet(ways: List<PairWay>, onDone: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {

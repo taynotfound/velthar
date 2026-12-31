@@ -1266,6 +1266,13 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
             val (title, line) = app.velthar.game.Amends.ways(app.velthar.game.Amends.hurt(bad, c.me)!!)[k]; val h = bad + ChatMessage("user", line, time = now + 4); val r = OutputParser.parse(ask(Prompts.companionSystem(c.me, c.profile, null), h, ContextWindow.dynamic("", Prompts.chatReminder(c.me.name, "Aren", c.profile.prefs) + Prompts.selfReminder(c.me) + app.velthar.game.Amends.note(h, c.me)))); out.appendLine("### ${c.me.name}: $title\n${r.text}\n"); save("rp-amends.md", out) } }
         finally { save("rp-amends.md", out) } }
 
+    /** The same on a page of an adventure, with a second companion standing by. */
+    @Test fun amendsOnTheRoad() = go { val out = StringBuilder(); val a = app.velthar.game.Amends
+        try { for ((k, id) in listOf(0 to "dagny", 1 to "ysolde", 2 to "mirelle")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 60); val b = Templates.companion("brann")!!.toCharacter().copy(affection = 60); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(c, b)); val n = c.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000
+            val s = app.velthar.data.Story(title = "Das Gasthaus am Pass", hook = "Eingeschneit, ein Zimmer, ein Feuer.", companionIds = listOf(c.id, b.id)); val bad = listOf(ChatMessage("user", "Ich sehe mir die Karte an, die $n gezeichnet hat. „Ehrlich? Das hätte jeder Anfänger besser gemacht.“", time = now), ChatMessage("assistant", "$n rollt das Pergament zusammen, sehr langsam. „Dann frag das nächste Mal einen.“ Brandt schaut ins Feuer und sagt nichts.", time = now + 1, bond = mapOf(c.name to -4)))
+            val (title, line) = a.ways(a.hurt(bad, listOf(b, c))!!, true)[k]; val h = bad + ChatMessage("user", line, time = now + 2); val r = OutputParser.parse(ask(Prompts.narratorSystem(s, Prompts.BUILTIN_WORLDS.first(), p, listOf(c, b), null, null), h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + a.note(h, listOf(b, c))))); out.appendLine("### $n: $title\n> $line\n${r.text}\n"); save("rp-amendsroad.md", out) } }
+        finally { save("rp-amendsroad.md", out) } }
+
     /** The same habit told as a page of an adventure. */
     @Test fun byThemselvesOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
         try { for ((id, key) in listOf("ysolde" to "whisper", "dagny" to "lap", "mirelle" to "feather")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 85, wished = mapOf(key to 4)); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' ')

@@ -179,6 +179,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             if (s.ending != null) EndChoices(s.ending.next, app.velthar.game.Dreams.isDream(s), { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
             else { val f = remember(vm.profile, s.messages) { app.velthar.game.Grown.cast(vm.profile, s.companionIds.mapNotNull { vm.character(it) }, listOf(app.velthar.data.ChatMessage("system", s.hook)) + s.messages) }
             if (!waiting && !queued) AfterBar(vm, s.messages, f, s.companionIds.mapNotNull { vm.character(it) }, app.velthar.game.Nights.book(s.title))
+            if (!waiting && !queued) remember(s.messages, s.companionIds) { app.velthar.game.Amends.hurt(s.messages, s.companionIds.mapNotNull(vm::character)) }?.let { Ways(app.velthar.game.Amends.says(it), app.velthar.game.Amends.ways(it, true)) { l -> follow = l } }
             // Hot and cold on the road as well: in the words of a tale, and only while the two of them are close.
             val scene = !waiting && !queued && remember(s.messages, f.filters) { app.velthar.game.Embers.underway(s.messages, f) }; val spot = app.velthar.game.Spot; var seeking by remember(id) { mutableStateOf(false) }
             val dear = (if (waiting || queued) null else remember(s.messages, vm.profile) { app.velthar.game.Nights.near(s.companionIds.mapNotNull(vm::character), s.messages) })?.takeIf { spot.may(f, it) }
@@ -404,14 +405,16 @@ fun StoryChoices(options: List<String>, freeText: Boolean, enabled: Boolean, ski
             }
                 if (more.canScrollForward) SmallFloatingActionButton({ scope.launch { more.animateScrollTo(more.maxValue) } }, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp), containerColor = cs.primary, contentColor = cs.onPrimary) { Icon(Icons.Default.ExpandMore, tr("Weitere Möglichkeiten", "More choices")) } }
             Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (options.isEmpty()) FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes()) {
-                    Text(tr("Weiter", "Continue"))
+                // Three words side by side on a narrow phone: then without the little pictures, so that each can be read.
+                val tight = options.isEmpty() && freeText && onAside != null; val pad = PaddingValues(horizontal = if (tight) 6.dp else 12.dp)
+                if (options.isEmpty()) FilledTonalButton({ act(tr("(Fahre fort.)", "(Continue.)"), null) }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = pad) {
+                    Text(tr("Weiter", "Continue"), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                if (freeText) OutlinedButton({ drafted = null; writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (onAside != null) tr("Schreiben", "Write") else tr("Selbst schreiben", "Write it yourself"), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (freeText) OutlinedButton({ drafted = null; writing = true }, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = pad) {
+                    if (!tight) { Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }; Text(if (onAside != null) tr("Schreiben", "Write") else tr("Selbst schreiben", "Write it yourself"), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                if (onAside != null) OutlinedButton(onAside, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Beiseite", "Aside"), Modifier.semantics { contentDescription = tr("Beiseite nehmen", "Take aside") }, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (onAside != null) OutlinedButton(onAside, modifier = Modifier.weight(1f), enabled = enabled, shapes = ButtonDefaults.shapes(), contentPadding = pad) {
+                    if (!tight) { Icon(Icons.Default.Hearing, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }; Text(tr("Beiseite", "Aside"), Modifier.semantics { contentDescription = tr("Beiseite nehmen", "Take aside") }, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 if (onCast != null) FilledTonalIconButton(onCast, enabled = enabled) { Icon(Icons.Default.AutoFixHigh, tr("Zauber und Tiere", "Spells and animals"), Modifier.size(20.dp)) }
             }

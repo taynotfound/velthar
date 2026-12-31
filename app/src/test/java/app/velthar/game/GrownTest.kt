@@ -526,6 +526,20 @@ class GrownTest {
             val w = g + ChatMessage("assistant", "*lacht*", time = time) + u(Blind.WISHES[0].ask); val wish = Blind.note(w, p, c); assertTrue(wish, "streicht ${s.thing.withDe} noch einmal" in wish)
             if (Blind.held(s.thing)) others++ else { noses++; assertTrue("einen Gegenstand gab es nie" in note && "von einem Gegenstand ist nirgends die Rede" in Blind.note(a, p, c)) } }
         assertTrue("$noses $others", noses > 0 && others > 0); assertTrue("Dagny handelt" in Tumble.note(listOf(ChatMessage("user", Tumble.start(), time = 1), ChatMessage("user", Tumble.line(Tumble.Throw(0, 1), false), time = 2)), p, c)) }
+    /** What somebody owes is written once, kept, and called in once. */
+    @Test fun notesOfHand() { val o = Owe; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val c = Character(id = "d", name = "Dagny Holt", affection = 80)
+        try { for (en in listOf(false, true)) for (book in listOf(false, true)) for (i in o.FAVOURS.indices) { Lang.en = en
+            fun u(x: String, at: Long) = listOf(ChatMessage("user", if (book) Spot.tale(x, "Dagny") else x, time = at))
+            val ask = u(o.ask(i), 5_000); assertTrue(ask[0].text, o.part(ask[0].text)); val has = c.copy(owed = o.kept(c, p, ask)); assertEquals(listOf("5000\t$i"), has.owed); assertEquals(has.owed, o.kept(has, p, ask)); assertFalse(i in o.offers(has, 9)); assertEquals(3, o.offers(has).size)
+            val a = o.note(ask, p, c, book); assertTrue(a, o.FAVOURS[i].name in a && "{" !in a && "unterschreibt" in a); val call = u(o.call(i), 90_000_000); val b = o.note(call, p, has, book); assertTrue(b, "hält Dagny Wort" in b && "{" !in b)
+            val paid = has.copy(owed = o.kept(has, p, call)); assertEquals(listOf("5000\t$i\t90000000"), paid.owed); assertEquals(paid.owed, o.kept(paid, p, call)); assertTrue(o.open(paid).isEmpty()); assertTrue(i in o.offers(paid, 9)); assertEquals("", o.note(ask, p, c.copy(affection = 5))); assertEquals("", o.note(u("Du schuldest mir was.", 6), p, c))
+            assertEquals(2, Nights.games(paid.copy(nights = listOf(Night(5_000), Night(90_000_000))), Night(5_000)).size + Nights.games(paid.copy(nights = listOf(Night(5_000), Night(90_000_000))), Night(90_000_000)).size) } } finally { Lang.en = false }
+        assertEquals(emptyList<Owe.Note>(), o.all(c.copy(owed = listOf("x\t1", "5\t99", "")))) }
+    /** The loser pays at once, instead of talking around it. */
+    @Test fun theLoserPays() { val h = Hold; val p = Profile(grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val c = Character(id = "d", name = "Dagny Holt", affection = 80)
+        for (n in listOf("", "Dagny")) { fun u(x: String) = ChatMessage("user", if (n.isEmpty()) x else Spot.tale(x, n), time = 5)
+            var t = listOf(u(h.start())); while (h.state(t, c, n = n)!!.end == Hold.End.OPEN) t = t + ChatMessage("assistant", "*lacht*", time = 5) + u(h.moves(h.state(t, c, n = n)!!).first().line)
+            val won = t + ChatMessage("assistant", "*gibt auf*", time = 5); val notes = h.prizes().take(3).map { h.note(won + u(it.second), p, c, n.isNotEmpty()) }; assertEquals(3, notes.toSet().size); assertTrue(notes.toString(), notes.all { "BEZAHLT" in it && "{" !in it }); assertEquals("", h.note(won + u("Schön."), p, c, n.isNotEmpty())); assertEquals("", h.note(listOf(u(h.prizes()[0].second)), p, c, n.isNotEmpty())) } }
     /** Love scenes never reach Claude: not by its name at another provider, not in old turns after they were switched off, not over the server. */
     @Test fun loveScenesStayAwayFromClaude() { val kiss = "*Ich küsse dich langsam.*"; val p = Profile(id = "g", grownUp = 1, filters = Filters(fsk = 18, romance = Filters.SENSUAL)); val off = p.copy(filters = p.filters.copy(romance = 2))
         try { Grown.follow(listOf(p), p); val love = ChatMessage("user", kiss); val plain = ChatMessage("user", "Wo liegt die Mühle?"); assertTrue(love.fond); Grown.follow(listOf(off), off); val later = ChatMessage("user", kiss); assertFalse("a kiss without love scenes is nothing to hide", later.fond)

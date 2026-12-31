@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -174,7 +177,7 @@ internal fun SpotBar(c: Character, turns: List<ChatMessage>, hunt: app.velthar.g
 @Composable
 internal fun HoldBar(c: Character, s: app.velthar.game.Hold.State, book: Boolean = false, onWrite: (String) -> Unit) { val h = app.velthar.game.Hold; val n = c.name.callName(); val write = { l: String -> onWrite(if (book) app.velthar.game.Spot.tale(l, n) else l) }
     Column(Modifier.fillMaxWidth()) {
-        Ways(h.says(s, n), when (s.end) { app.velthar.game.Hold.End.THEY -> h.prizes(); app.velthar.game.Hold.End.PLAYER -> h.prizes().takeLast(1); else -> h.moves(s).map { it.title to it.line } + (tr("😘 Aufgeben und küssen", "😘 Give in and kiss") to h.give()) }, write)
+        Ways(h.says(s, n), when (s.end) { app.velthar.game.Hold.End.THEY -> h.prizes().take(1) + app.velthar.game.Owe.chips(c) + h.prizes().drop(1); app.velthar.game.Hold.End.PLAYER -> h.prizes().takeLast(1); else -> h.moves(s).map { it.title to it.line } + (tr("😘 Aufgeben und küssen", "😘 Give in and kiss") to h.give()) }, write)
         if (s.end == app.velthar.game.Hold.End.OPEN) { val part = s.left / s.of.toFloat(); val told = tr("Fassung von $n: ${s.left} von ${s.of}", "$n's composure: ${s.left} of ${s.of}")
             androidx.compose.material3.LinearProgressIndicator({ part }, Modifier.fillMaxWidth().padding(horizontal = Gap.m, vertical = Gap.xs).semantics { contentDescription = told }, color = if (part <= 0.34f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) } } }
 
@@ -183,22 +186,32 @@ internal fun spotWays(c: Character, open: () -> Unit, onWrite: (String) -> Unit)
     val word = PairWay("✍️", tr("Ein Wort auf den Rücken", "A word on the back"), tr("$n schreibt mit dem Finger, du rätst. Danach schreibst du.", "$n writes with a finger, you guess. Then it is your turn.")) { onWrite(app.velthar.game.Trace.start()) }
     val hold = PairWay("😏", tr("Wer zuerst küsst, verliert", "Whoever kisses first loses"), if (c.holds.isEmpty()) tr("Komm $n immer näher, aber küss nicht.", "Come closer and closer to $n, but do not kiss.") else tr("Bisher: du ${h.won(c)}, $n ${h.lost(c)}.", "So far: you ${h.won(c)}, $n ${h.lost(c)}.")) { onWrite(h.start()) }
     val truth = PairWay("🗝️", tr("Wahrheit oder Kuss", "Truth or kiss"), tr("Reihum eine Frage. Wer nicht antworten will, küsst. $n merkt sich, was du sagst.", "One question each. Whoever will not answer kisses. $n remembers what you say.")) { onWrite(app.velthar.game.Candor.start()) }
-    val find = if (!c.spotKnown) PairWay("🔎", tr("Empfindlichste Stelle", "Most sensitive spot"), tr("Such sie mit Küssen. $n sagt kalt, warm oder heiß.", "Look for it with kisses. $n says cold, warm or hot."), open) else PairWay("✨", tr("Genau da: ${s.of(c).name}", "Right there: ${s.of(c).name}"), tr("Du kennst die Stelle. $n weiß, dass du sie kennst.", "You know the spot. $n knows that you know.")) { onWrite(s.again(c)) }
+    val find = if (!c.spotKnown) PairWay("🔎", tr("Empfindlichste Stelle", "Most sensitive spot"), tr("Such sie mit Küssen. $n sagt kalt, warm oder heiß.", "Look for it with kisses. $n says cold, warm or hot."), go = open) else PairWay("✨", tr("Genau da: ${s.of(c).name}", "Right there: ${s.of(c).name}"), tr("Du kennst die Stelle. $n weiß, dass du sie kennst.", "You know the spot. $n knows that you know.")) { onWrite(s.again(c)) }
     val mine = PairWay("🔎", if (c.mineKnown.isEmpty()) tr("Jetzt sucht $n deine", "Now $n looks for yours") else tr("$n noch einmal suchen lassen", "Let $n look again"), tr("Du sagst kalt, warm oder heiß.", "You say cold, warm or hot.")) { onWrite(s.seek()) }
     val ask = if (c.nights.isEmpty() || (e.secrets(c) - e.found(c)).isEmpty()) emptyList() else listOf(PairWay("💬", tr("Was magst du?", "What do you like?"), tr("$n verrät dir etwas, das du noch nicht weißt.", "$n tells you something you do not know yet.")) { onWrite(app.velthar.game.Knows.ask()) })
     val blind = PairWay("🙈", tr("Augen zu", "Eyes shut"), tr("$n berührt dich mit etwas, du errätst womit. Danach ist $n dran.", "$n touches you with something, you guess what it is. Then it is $n's turn.")) { onWrite(app.velthar.game.Blind.start()) }
     val dice = PairWay("🎲", tr("Zwei Würfel", "Two dice"), tr("Einer sagt, was, der andere, wo. Ihr seid abwechselnd dran.", "One says what, the other one where. You take turns.")) { onWrite(app.velthar.game.Tumble.start()) }
     val waltz = PairWay("🎶", tr("Ein Tanz", "A dance"), tr("Du führst Schritt für Schritt, oder du lässt dich führen und musst spüren, wohin.", "You lead step by step, or you let yourself be led and have to feel where to.")) { onWrite(app.velthar.game.Waltz.start()) }
-    return listOf(truth, waltz, dice, blind, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
+    val notes = app.velthar.game.Owe.open(c).sortedByDescending { it.at }.map { o -> PairWay(n.take(1), o.what.name, tr("$n schuldet dir", "$n owes you"), java.time.Instant.ofEpochMilli(o.at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(tr("d. MMMM", "d MMMM"), if (app.velthar.data.Lang.en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN))) { onWrite(app.velthar.game.Owe.call(o.i)) } }
+    return notes + listOf(truth, waltz, dice, blind, word, hold, find) + (if (c.spotKnown) listOf(mine) else emptyList()) + ask }
 
 /** Something for the two of them, with the rules in one line: nobody has to try a button to find out what it does. */
-internal class PairWay(val icon: String, val title: String, val what: String, val go: () -> Unit)
+internal class PairWay(val icon: String, val title: String, val what: String, val signed: String? = null, val go: () -> Unit)
+
+/** A note of hand as it was written: paper, their handwriting, and a seal with their initial. */
+@Composable
+private fun PaperNote(w: PairWay, tilt: Float, onTap: () -> Unit) { val ink = Color(0xFF3B2A1E)
+    Surface(onTap, Modifier.fillMaxWidth().padding(horizontal = Gap.xs).graphicsLayer { rotationZ = tilt }, shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp), color = Color(0xFFF2E6CB), contentColor = ink, shadowElevation = 4.dp) {
+        Row(Modifier.drawBehind { val x = size.width * 0.5f; val l = 1.5.dp.toPx(); drawLine(Color(0x22000000), Offset(x, 0f), Offset(x, size.height), l); drawLine(Color(0x55FFFFFF), Offset(x + l, 0f), Offset(x + l, size.height), l) }.padding(horizontal = Gap.m, vertical = Gap.s), horizontalArrangement = Arrangement.spacedBy(Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text(w.what, style = MaterialTheme.typography.labelLarge, color = ink); Text(w.title, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = HandFont), color = ink); Text(tr("${w.signed} · Antippen zum Einlösen", "${w.signed} · tap to call it in"), style = MaterialTheme.typography.bodySmall, color = ink) }
+            Box(Modifier.size(44.dp).drawBehind { drawCircle(Color(0xFF7E1F24)); drawCircle(Color(0xFF9C2F33), radius = size.minDimension * 0.36f) }.clearAndSetSemantics {}, contentAlignment = androidx.compose.ui.Alignment.Center) { Text(w.icon, style = MaterialTheme.typography.titleLarge.copy(fontFamily = HandFont), color = Color(0xFFF6DCC8)) } } } }
 
 @Composable
 internal fun PairSheet(ways: List<PairWay>, onDone: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Gap.page).padding(bottom = Gap.xl), verticalArrangement = Arrangement.spacedBy(Gap.s)) {
     Text(tr("Zu zweit", "For the two of you"), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
     Text(tr("Ein Tipp schreibt dir den ersten Satz. Abgeschickt wird er erst von dir.", "A tap writes the first line. It is only sent when you send it."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    ways.forEach { w -> Surface({ onDone(); w.go() }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.padding(Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    ways.filter { it.signed != null }.forEachIndexed { i, w -> PaperNote(w, if (i % 2 == 0) -0.8f else 0.7f) { onDone(); w.go() } }
+    ways.filter { it.signed == null }.forEach { w -> Surface({ onDone(); w.go() }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.padding(Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.m), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text(w.icon, style = MaterialTheme.typography.headlineSmall); Column(Modifier.weight(1f)) { Text(w.title, style = MaterialTheme.typography.titleMedium); Text(w.what, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } } } } }
 
 /** A word on the back: the finger draws it, one letter after the other, and what was drawn fades again; below, what it could have been. */
@@ -270,7 +283,7 @@ internal fun BlindBar(c: Character, s: app.velthar.game.Blind.State, haptics: Bo
         val chips: @Composable () -> Unit = { b.choices(s, c).forEach { t -> AssistChip({ write(b.guess(t)) }, { Text(t.name.replaceFirstChar { it.uppercase() }) }, Modifier.heightIn(min = 48.dp), leadingIcon = { Text(t.icon) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } }
         if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp / it.fontScale < 700 }) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s)) { chips() }
         else FlowRow(Modifier.fillMaxWidth().padding(horizontal = Gap.m), horizontalArrangement = Arrangement.spacedBy(Gap.s), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() } }
-    else if (b.wishes(s).isNotEmpty()) Ways(tr("🎁 Auf Anhieb: ${s.thing.name}! Du hast einen Wunsch frei.", "🎁 Right away: ${s.thing.name}! You get a wish."), b.wishes(s).map { it.name to it.ask } + b.THINGS.filter { it !== s.thing }.take(3).map { t -> "${t.icon} ${t.name.replaceFirstChar { it.uppercase() }}" to b.touch(t) }, write)
+    else if (b.wishes(s).isNotEmpty()) Ways(tr("🎁 Auf Anhieb: ${s.thing.name}! Du hast einen Wunsch frei.", "🎁 Right away: ${s.thing.name}! You get a wish."), b.wishes(s).map { it.name to it.ask } + app.velthar.game.Owe.chips(c, 1) + b.THINGS.filter { it !== s.thing }.take(3).map { t -> "${t.icon} ${t.name.replaceFirstChar { it.uppercase() }}" to b.touch(t) }, write)
     else { val theirs = s.at == app.velthar.game.Blind.At.READ || s.at == app.velthar.game.Blind.At.MISREAD; val again = tr("🙈 Ich mache die Augen zu", "🙈 I shut my eyes") to b.start(); val mine = b.THINGS.filter { it !== s.thing }.map { t -> "${t.icon} ${t.name.replaceFirstChar { it.uppercase() }}" to b.touch(t) }
         Ways(if (theirs) (if (s.at == app.velthar.game.Blind.At.READ) tr("🙈 $n hat es erraten.", "🙈 $n guessed it.") else tr("🙈 $n tippt auf: ${b.THINGS[s.said].name}. Es war: ${s.thing.name}.", "🙈 $n says ${b.THINGS[s.said].name}. It was: ${s.thing.name}.")) else tr("🙈 Es war: ${s.thing.name}. Womit berührst du jetzt $n?", "🙈 It was: ${s.thing.name}. What do you touch $n with?"), if (theirs) listOf(again) + mine else mine + again, write) } }
 

@@ -107,7 +107,7 @@ object Spot {
         return if (text.isBlank() || h.at.words.containsMatchIn(text) && KISS.containsMatchIn(text)) text else tr("*Ein Kuss, ${h.at.where}.*", "*A kiss, ${h.at.where}.*") + "\n\n" + text }
 
     /** Everything that counts in this one moment of an adventure, for the narrator; [turns] end with the player's line, [p] already through [Grown.cast]. */
-    fun page(turns: List<ChatMessage>, p: Profile, c: Character): String = Waltz.note(turns, p, c, true).ifEmpty { Tumble.note(turns, p, c, true) }.ifEmpty { Blind.note(turns, p, c, true) }.ifEmpty { Trace.note(turns, p, c, true) }.ifEmpty { Candor.note(turns, p, c, true) }.ifEmpty { Hold.note(turns, p, c, true) }.ifEmpty { pageOf(turns, p, c) }
+    fun page(turns: List<ChatMessage>, p: Profile, c: Character): String = Owe.note(turns, p, c, true).ifEmpty { Waltz.note(turns, p, c, true) }.ifEmpty { Tumble.note(turns, p, c, true) }.ifEmpty { Blind.note(turns, p, c, true) }.ifEmpty { Trace.note(turns, p, c, true) }.ifEmpty { Candor.note(turns, p, c, true) }.ifEmpty { Hold.note(turns, p, c, true) }.ifEmpty { pageOf(turns, p, c) }
     private fun pageOf(turns: List<ChatMessage>, p: Profile, c: Character): String = note(turns, p, c, true).ifEmpty { huntNote(turns, p, c) }.ifEmpty { Knows.note(turns, p, c.copy(tryst = null)) }.let { if (it.isEmpty()) "" else "$it Erzählt wird das wie jede andere Seite des Abenteuers, mit dem Ort und dem Wetter; was ${c.name.callName()} sagt, steht in Anführungszeichen. Niemand platzt herein. " }
     fun says(c: Character, turns: List<ChatMessage>, n: String = ""): String = tried(turns, n).takeLast(4).joinToString(" · ") { p -> heat(c, p).let { "${it.emoji} ${p.name}: ${it.word}" } }
 }

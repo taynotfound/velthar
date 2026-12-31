@@ -10,6 +10,12 @@ object Changelog {
 
     val ENTRIES: List<Entry> get() = listOf(
         Entry(
+            "0.33.0", tr("Kleine Spiele", "Little games"),
+            tr("Velthars Leute bringen selbst etwas zum Spielen mit.", "Velthar's people bring something to play themselves."),
+            listOf(Section(tr("🎲 Neu", "🎲 New"), listOf(
+                tr("Ab 18: An manchen Abenden holt jemand von sich aus zwei Würfel aus der Tasche. Ob ihr werft, entscheidest du.", "18+: on some evenings somebody takes two dice out of a pocket of their own accord. Whether you throw is up to you.")))),
+            listOf(tr("Chats, Münzen und Spielstände bleiben.", "Chats, coins and saved games stay."))),
+        Entry(
             "0.32.0", tr("Hört gut zu", "All ears"),
             tr("Velthar versteht dich jetzt selbst, und seine Leute haben richtige Namen.", "Velthar now understands you itself, and its people have real names."),
             listOf(Section(tr("🎙️ Neu", "🎙️ New"), listOf(

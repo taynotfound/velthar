@@ -26,6 +26,7 @@ object Tumble {
         Where("⭐", "Freie Wahl", "Free choice", "an einer Stelle meiner Wahl", "eine Stelle meiner Wahl", "a spot of my choice"),
         Where("🔥", "Bauch", "Belly", "am Bauch", "den Bauch", "your belly", true), Where("🌊", "Hüfte", "Hip", "an der Hüfte", "die Hüfte", "your hip", true), Where("🍑", "Oberschenkel", "Thigh", "an der Innenseite des Oberschenkels", "die Innenseite des Oberschenkels", "the inside of your thigh", true))
     private const val START_DE = "Ich lege zwei Würfel zwischen uns"; private const val START_EN = "I put two dice down between us"
+    private const val TOOK_DE = "Ich nehme die beiden Würfel"; private const val TOOK_EN = "I take the two dice"
     private const val DROP_DE = "Ich lasse die Würfel zwischen uns fallen:"; private const val DROP_EN = "I let the dice drop between us:"
     private const val YOU_DE = "Du bist dran."; private const val YOU_EN = "It's your turn."; private const val ME_DE = "Ich bin dran."; private const val ME_EN = "It's my turn."
     private val THROWN = Regex("(?:" + Regex.escape(DROP_DE) + "|" + Regex.escape(DROP_EN) + ") ([^,.]+), ([^,.]+)\\.")
@@ -40,7 +41,8 @@ object Tumble {
     private const val SLOW_DE = "Das noch einmal. Nur langsamer."; private const val SLOW_EN = "That again. Only slower."
     fun slower() = tr("*Ich tippe mit dem Finger auf die Würfel.* $SLOW_DE", "*I tap the dice with one finger.* $SLOW_EN")
     private fun slow(t: String) = SLOW_DE in t || SLOW_EN in t
-    private fun begun(t: String) = START_DE in t || START_EN in t
+    private fun begun(t: String) = START_DE in t || START_EN in t || took(t)
+    private fun took(t: String) = TOOK_DE in t || TOOK_EN in t
     fun part(t: String) = begun(t) || slow(t) || THROWN.containsMatchIn(t)
 
     /** OPEN: the dice lie there; THEIRS: the companion has to do it; MINE: the player did. */
@@ -63,6 +65,15 @@ object Tumble {
         return if (c.dice.any { it.startsWith("$at\t") }) c.dice else (c.dice + ("$at\t" + (if (s.at == At.MINE) ">" else "<") + t.does + "," + t.where)).takeLast(60) }
     fun thrown(l: List<String>): List<Throw> = l.mapNotNull { x -> x.substringAfter('\t').drop(1).split(',').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 && it[0] in DOES.indices && it[1] in WHERE.indices }?.let { Throw(it[0], it[1]) } }
 
+    // ---- They bring the dice themselves. ----
+    private const val OFFER_DE = "Zwei Würfel. Traust du dich"; private const val OFFER_EN = "Two dice. Do you dare"
+    fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today) == 4 && Candor.free(turns, p, c, n)
+    fun offered(t: String) = t.contains(OFFER_DE, true) || t.contains(OFFER_EN, true)
+    fun offerNote(c: Character, book: Boolean = false) = c.name.callName().let { n -> " | $n SCHLÄGT EIN SPIEL VOR: Die Antwort BEGINNT damit, dass $n den Kuss unterbricht, in eine Tasche greift und dem Spieler eine geschlossene Faust vor die Nase hält, in der etwas klappert. $n öffnet die Finger ganz langsam: zwei kleine Würfel. Dann kommt, leise und mit hochgezogener Augenbraue: „${tr(OFFER_DE, OFFER_EN)}?“ Mit diesen Worten von $n endet die Antwort. " + (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; der Satz steht in Anführungszeichen. Eine der drei Möglichkeiten für den Spieler nimmt den Vorschlag an. " else "") }
+    /** The one sentence the game hangs on is never missing. */
+    fun offer(text: String, n: String = "") = if (text.isBlank() || offered(text)) text else text.trimEnd() + "\n\n" + (if (n.isEmpty()) tr("$OFFER_DE?", "$OFFER_EN?") else tr("„$OFFER_DE?“, fragt $n.", "“$OFFER_EN?” asks $n."))
+    fun replies() = listOf(tr("Her damit", "Give them here") to tr("*$TOOK_DE und lasse sie in der hohlen Hand klappern.* Lass hören. Was steht denn drauf?", "*$TOOK_EN and let them rattle in my palm.* Let's hear it. What do they say?"), tr("Lieber ohne Würfel", "I'd rather do without") to tr("*Ich schließe deine Finger wieder um die Würfel und küsse dich.* Dafür brauche ich keinen Zufall.", "*I close your fingers round the dice again and kiss you.* I don't need luck for that."))
+
     private val HOW = listOf("Einen Fingerbreit davor hält {N} noch einmal inne und sieht den Spieler an.", "{N} zählt dabei leise bis fünf und schummelt bei der Vier.", "{N} summt dabei ganz leise, sodass der Spieler es auf der Haut spürt.", "Vorher schiebt {N} mit einem Finger den Stoff beiseite.", "{N} bleibt viel länger dort, als die Würfel verlangt haben, und sieht danach völlig unschuldig aus.")
     private val STIRS = listOf("ein angehaltener Atem und Finger, die sich in den Ärmel des Spielers krallen", "ein Lachen, das mittendrin abbricht", "eine Gänsehaut, die {N} nicht verstecken kann", "ein einziges leises Wort, das {N} sofort abstreitet")
     private val NEXT_DE = listOf("Jetzt du.", "Wirf. Ich habe Zeit.", "Noch einmal. Und wehe, du schummelst."); private val NEXT_EN = listOf("Now you.", "Throw. I've got time.", "Again. And don't you dare cheat.")
@@ -70,7 +81,7 @@ object Tumble {
     fun note(turns: List<ChatMessage>, p: Profile, c: Character, book: Boolean = false): String { if (!Spot.may(p, c) || turns.lastOrNull()?.role != "user") return ""; val n = c.name.callName(); val s = state(turns, p.filters.safeword)?.takeIf { it.fresh } ?: return ""
         val next = tr(NEXT_DE.at(c.id, s.count), NEXT_EN.at(c.id, s.count)); val t = s.last; val free = t?.spot?.icon == "⭐"; val a = DOES.at(c.id, turns.size); val b = DOES[(DOES.indexOf(a) + 2) % DOES.size]
         return " | ZWEI WÜRFEL: " + when (s.at) {
-            At.OPEN -> "Zwischen euch liegen zwei Würfel: Auf dem einen steht, was man tut, auf dem anderen, wo. Die Antwort BEGINNT damit, dass $n einen davon aufhebt, zwischen den Fingern dreht, zwei Seiten laut vorliest, nämlich »${a.name}« und »${b.name}«, und über eine davon etwas Freches sagt. Dann legt $n ihn dem Spieler in die Hand, hält die Hand einen Moment fest und sagt: „${tr("Du wirfst.", "You throw.")}“ "
+            At.OPEN -> (if (took(turns.last().text)) "Der Spieler hat die zwei Würfel angenommen, die $n mitgebracht hat: Auf" else "Zwischen euch liegen zwei Würfel: Auf") + " dem einen steht, was man tut, auf dem anderen, wo. Die Antwort BEGINNT damit, dass $n einen davon aufhebt, zwischen den Fingern dreht, zwei Seiten laut vorliest, nämlich »${a.name}« und »${b.name}«, und über eine davon etwas Freches sagt. Dann legt $n ihn dem Spieler in die Hand, hält die Hand einen Moment fest und sagt: „${tr("Du wirfst.", "You throw.")}“ "
             At.THEIRS -> (if (s.slow) "Der Spieler will genau dasselbe NOCH EINMAL, nur langsamer. " else "") + "Die Würfel zeigen »${t!!.what.name}« und »${t.spot.name}«, und $n ist an der Reihe. Die Antwort BEGINNT damit, dass $n genau das tut: $n ${t.what.they.replace("{at}", if (free) "an einer Stelle, die $n sich selbst aussucht und vorher beim Namen nennt" else t.spot.atDe).replace("{on}", if (free) "eine Stelle, die $n sich selbst aussucht und vorher beim Namen nennt" else t.spot.onDe)}. ${if (s.slow) "Dieses Mal dauert es doppelt so lang, und $n sagt dabei kein Wort; zu hören ist nur der Atem." else HOW.at(c.id, s.count, t.does)} Danach schiebt $n dem Spieler die Würfel hin und sagt: „$next“ "
             At.MINE -> "Die Würfel zeigen »${t!!.what.name}« und »${t.spot.name}«, und der SPIELER ${if (s.slow) "tut das jetzt NOCH EINMAL mit $n, halb so schnell wie eben" else "hat das gerade mit $n getan"}. Die Antwort BEGINNT damit, was es mit $n macht: ${STIRS.at(c.id, s.count, t.does)}. Dann verrät $n in einem Satz, wie es sich angefühlt hat, nimmt die Würfel, schüttelt sie in der hohlen Hand und legt sie ungeworfen wieder vor den Spieler. " }.replace("{N}", n) +
             (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; was $n sagt, steht in Anführungszeichen. Niemand platzt herein. " else "") }

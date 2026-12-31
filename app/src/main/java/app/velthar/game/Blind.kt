@@ -93,7 +93,7 @@ object Blind {
 
     // ---- On some evenings they propose it themselves. ----
     private const val OFFER_DE = "Augen zu. Vertraust du mir"; private const val OFFER_EN = "Eyes shut. Do you trust me"
-    fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today) == 5 && Candor.free(turns, p, c, n)
+    fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today) == 5 && "verbundene Augen" !in Embers.never(p.filters, c) && Candor.free(turns, p, c, n)
     fun offered(t: String) = t.contains(OFFER_DE, true) || t.contains(OFFER_EN, true)
     fun offerNote(c: Character, book: Boolean = false) = c.name.callName().let { n -> " | $n SCHLÄGT EIN SPIEL VOR: Die Antwort BEGINNT damit, dass $n den Kuss unterbricht, die freie Hand hinter dem Rücken versteckt, ohne zu sagen, was darin ist, und dem Spieler sanft mit zwei Fingern über die Augenlider streicht. Dann kommt, leise und mit einem Lächeln, das man hört: „${tr(OFFER_DE, OFFER_EN)}?“ Mit diesen Worten von $n endet die Antwort. " + (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; der Satz steht in Anführungszeichen. Eine der drei Möglichkeiten für den Spieler nimmt den Vorschlag an. " else "") }
     fun offer(text: String, n: String = "") = if (text.isBlank() || offered(text)) text else text.trimEnd() + "\n\n" + (if (n.isEmpty()) tr("$OFFER_DE?", "$OFFER_EN?") else tr("„$OFFER_DE?“, fragt $n.", "“$OFFER_EN?” asks $n."))

@@ -216,9 +216,10 @@ data class Song(
     val created: Long = System.currentTimeMillis(),
 )
 
-/** Sides of the two dice in the player's own words: what, and where. */
+/** An hour of orders in the player's own words: the ones they give, and the ones they would like to hear. [no]: which of the usual ones don't go with these two (game/Reign.kt); worked out each time. */
 @Serializable
-data class OwnOrders(val mine: List<String> = emptyList(), val theirs: List<String> = emptyList())
+data class OwnOrders(val mine: List<String> = emptyList(), val theirs: List<String> = emptyList(), @kotlinx.serialization.Transient val no: Set<String> = emptySet())
+/** Sides of the two dice in the player's own words: what, and where. */
 @Serializable
 data class OwnDice(val what: List<String> = emptyList(), val where: List<String> = emptyList())
 

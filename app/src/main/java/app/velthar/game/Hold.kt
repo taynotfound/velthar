@@ -61,7 +61,7 @@ object Hold {
     fun won(c: Character) = c.holds.count { '+' in it }; fun lost(c: Character) = c.holds.count { '-' in it }
     fun weakKnown(c: Character) = c.holds.any { it.endsWith("w") }
     /** Early in an evening, on some days: they dare the player. Not in the middle of a question, and once at most. */
-    fun dares(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = ""): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false; if (!may(p, c) || '?' in l.text || app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) > 0 || day(c, today) !in listOf(0, 3) && !(Nights.rematchDue(c) && today - c.tryst!!.day in 0L..1L)) return false; return early(turns, p, c, n) }
+    fun dares(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = ""): Boolean { val l = turns.lastOrNull()?.takeIf { it.role == "user" } ?: return false; if (!may(p, c) || Embers.never(p.filters, c).any { it == "langsames Necken" || it == "warten müssen" } || '?' in l.text || app.velthar.ai.Prompts.signal(l.text, p.filters.safeword) > 0 || day(c, today) !in listOf(0, 3) && !(Nights.rematchDue(c) && today - c.tryst!!.day in 0L..1L)) return false; return early(turns, p, c, n) }
     internal fun day(c: Character, today: Long) = Math.floorMod((c.id + today).hashCode(), 8)
     /** The first kiss has been returned, and nobody has begun a game yet. */
     internal fun early(turns: List<ChatMessage>, p: Profile, c: Character, n: String = ""): Boolean {

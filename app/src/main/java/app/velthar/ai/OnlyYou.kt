@@ -8,6 +8,13 @@ import app.velthar.data.callName
  * Only German, only while the two are close, only parts of a body, and only as long as nobody else has turned up in the gesture before.
  */
 object OnlyYou {
+    private val OF_THE_PLAYER = Regex("(?<!\\p{L})([Dd])(er|ie|as|en|em) ((?:\\p{Ll}+ )?\\p{Lu}\\p{L}+) des Spielers(?!\\p{L})"); private val THE_PLAYER = Regex("(?<!\\p{L})([Dd])(en|em) Spieler(?!\\p{L})")
+    private val MERGED = Regex("(?<!\\p{L})([Aa]m|[Ii]m|[Vv]om|[Zz]um|[Bb]eim|[Aa]ns|[Ii]ns|[Aa]ufs|[Zz]ur) (\\p{Lu}\\p{L}+) des Spielers(?!\\p{L})"); private val LOOSE = mapOf("am" to "an deinem", "im" to "in deinem", "vom" to "von deinem", "zum" to "zu deinem", "beim" to "bei deinem", "ans" to "an dein", "ins" to "in dein", "aufs" to "auf dein", "zur" to "zu deiner")
+    /** "auf dem Schoß des Spielers": what stood in a hint got copied, and the player is spoken to, never about. Only up close: at a card table a "Spieler" is somebody else. */
+    fun named(t: String): String = if ("Spieler" !in t) t else t.replace(MERGED) { m -> LOOSE.getValue(m.groupValues[1].lowercase()).let { if (m.groupValues[1][0].isUpperCase()) it.replaceFirstChar(Char::uppercase) else it } + " " + m.groupValues[2] }
+        .replace(OF_THE_PLAYER) { m -> val (d, end, noun) = m.destructured; (if (d == "D") "Dein" else "dein") + when (end) { "ie" -> "e"; "en" -> "en"; "em" -> "em"; else -> "" } + " " + noun }
+        .replace(THE_PLAYER) { m -> (if (m.groupValues[1] == "D") "D" else "d") + if (m.groupValues[2] == "en") "ich" else "ir" }
+
     private val GESTURE = Regex("\\*([^*\\n]+)\\*")
     private const val BODY = "(?:Wangen?|Hals|Kinn|Lippen?|Unterlippe|Mund|Mundwinkel|Brust|Schultern?|Schulterblatt|Haar|Haare|Haaransatz|Nacken|Hand|Handgelenk|Handrücken|Handfläche|Finger|Fingern|Ohr|Ohrläppchen|Stirn|Schläfe|Rücken|Hüfte|Knie|Arm|Oberarm|Unterarm|Taille|Gesicht|Kiefer|Nase|Nasenspitze|Augen|Haut|Bauch|Kehle|Schlüsselbein|Puls|Herz|Herzschlag|Atem|Kragen|Hemd|Ärmel|Mantelkragen)"
     /** A thing that is a "he" in German has no cheek; a raven has a neck. */

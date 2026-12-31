@@ -36,7 +36,7 @@ object Reign {
     private fun gave(t: String) = YIELD_DE in t || YIELD_EN in t
     // Theirs, on an evening when they are the one to ask.
     private const val OFFER_DE = "Wer gewinnt, gibt eine Stunde lang die Befehle"; private const val OFFER_EN = "Whoever wins gives the orders for an hour"
-    fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today) == 7 && Candor.free(turns, p, c, n)
+    fun offers(turns: List<ChatMessage>, p: Profile, c: Character, today: Long, n: String = "") = Hold.day(c, today) == 7 && "geführt werden" !in Embers.never(p.filters, c) && Candor.free(turns, p, c, n)
     fun offered(t: String) = t.contains(OFFER_DE, true) || t.contains(OFFER_EN, true)
     private fun asks() = tr("Kopf oder Zahl? $OFFER_DE", "Heads or tails? $OFFER_EN")
     fun offerNote(c: Character, book: Boolean = false) = c.name.callName().let { n -> " | $n SCHLÄGT EIN SPIEL VOR: Die Antwort BEGINNT damit, dass $n den Kuss unterbricht, eine Münze hervorholt und sie dem Spieler dicht vor die Augen hält. Dann sagt $n mit schmalen Augen und einem Lächeln, das nichts Gutes verspricht: „${asks()}.“ Mit diesen Worten von $n endet die Antwort; die Münze ist noch nicht geworfen. " + (if (book) "Erzählt wird das wie jede andere Seite des Abenteuers; der Satz steht in Anführungszeichen. Eine der drei Möglichkeiten für den Spieler wirft die Münze. " else "") }
@@ -76,7 +76,9 @@ object Reign {
     /** With one more; null if it may not be there. */
     fun with(own: List<String>, text: String): List<String>? { val t = text.replace(Regex("[*\"„“”»«\\s]+"), " ").trim().take(LONG).trim(); return if (t.length < 3 || !Embers.directed(null, t).first) null else (own.filterNot { it.equals(t, true) } + t).takeLast(MOST) }
     /** What of it holds with [c]: whatever one of the two rules out isn't ordered. [p] already through [Grown.cast]. */
-    fun own(p: Profile, c: Character): OwnOrders { val never = Embers.never(p.filters, c); val ok = { l: List<String> -> l.filter { s -> !Grown.youngWords(s) && never.none { s.contains(it, true) } } }; return p.filters.orders.let { OwnOrders(ok(it.mine), ok(it.theirs)) } }
+    fun own(p: Profile, c: Character): OwnOrders { val never = Embers.never(p.filters, c); val ok = { l: List<String> -> l.filter { s -> !Grown.youngWords(s) && never.none { s.contains(it, true) } } }; return p.filters.orders.let { OwnOrders(ok(it.mine), ok(it.theirs), NOT.filterValues { w -> w in never }.keys) } }
+    /** Which orders are nothing for somebody who never wants that: < theirs, > the player's, by number. */
+    private val NOT = mapOf("<1" to "Fesselspiele", "<5" to "langsames Ausziehen", ">1" to "langsames Ausziehen", ">3" to "Flüstern")
     enum class At { MINE, THEIRS, END }
     /** [given]: orders so far; [last]: the one just carried out, -1 for the player's own words; [next]: what they are ordering now; [struck]: the player would not; [coin]: it began with a toss. */
     class State(val at: At, val mine: Boolean, val given: Int, val last: Int?, val next: Int?, val struck: Boolean, val fresh: Boolean, val since: Long, val done: List<Int>, val coin: Boolean = false, private val own: OwnOrders = OwnOrders()) { val left get() = ORDERS - given
@@ -86,8 +88,9 @@ object Reign {
         fun aye(i: Int) = if (mine(i) == null) Reign.aye(i % THEIRS.size) else tr("*Ich tue genau, was du verlangst.* $AYE_DE.", "*I do exactly what you ask.* $AYE_EN.")
         internal fun then(i: Int) = mine(i)?.let { "{N} sieht genau zu, wie der Spieler tut, was {N} verlangt hat (»$it«), verliert dabei für einen Augenblick die strenge Miene und belohnt es mit einem langen Kuss" } ?: THEIRS[i % THEIRS.size].then
         /** The player's own orders that haven't been given yet, as they were written. */
-        val ownOrders get() = own.mine }
-    private fun pick(since: Long, not: List<Int>, own: OwnOrders): Int { val l = own.theirs.indices.map { it + OWN }.filter { it !in not }.takeIf { not.size % 2 == 1 && it.isNotEmpty() } ?: THEIRS.indices.filter { it !in not }; return l[Math.floorMod((since * 31 + not.size * 7_919L).let { it xor (it ushr 11) xor (it shl 7) }, l.size.toLong()).toInt()] }
+        val ownOrders get() = own.mine
+        internal fun fits(i: Int) = ">$i" !in own.no }
+    private fun pick(since: Long, not: List<Int>, own: OwnOrders): Int { val l = own.theirs.indices.map { it + OWN }.filter { it !in not }.takeIf { not.size % 2 == 1 && it.isNotEmpty() } ?: THEIRS.indices.filter { it !in not && "<$it" !in own.no }; return l[Math.floorMod((since * 31 + not.size * 7_919L).let { it xor (it ushr 11) xor (it shl 7) }, l.size.toLong()).toInt()] }
     fun state(all: List<ChatMessage>, safeword: String = "", own: OwnOrders = OwnOrders()): State? { var s: State? = null; var idle = 0; var asked = emptyList<Int>()
         for (m in Embers.sitting(all).filter { it.role == "user" }) { val t = m.text; val o = s; val n = (o?.given ?: 0) + 1
             if (app.velthar.ai.Prompts.signal(t, safeword) > 1 || Hold.part(t) || Trace.part(t) || Candor.part(t) || Blind.part(t) || Tumble.part(t) || Waltz.part(t)) { s = null; continue }
@@ -99,7 +102,7 @@ object Reign {
                 else -> { idle++; s = if (idle > 2 || o.at == At.END) null else State(o.at, o.mine, o.given, o.last, o.next, false, false, o.since, o.done, own = own) } } }
         return s }
     /** The orders not given yet, in an order of their own for every evening. */
-    fun choices(s: State) = MINE.indices.filter { it !in s.done }.shuffled(kotlin.random.Random(s.since))
+    fun choices(s: State) = MINE.indices.filter { it !in s.done && s.fits(it) }.shuffled(kotlin.random.Random(s.since))
     /** The sentence it hangs on must be there: the next order, or that the hour is over. [n]: whose words, where a tale is told. */
     fun shown(text: String, turns: List<ChatMessage>, p: Profile, c: Character, n: String = ""): String { val s = (if (Spot.may(p, c)) state(turns, p.filters.safeword, own(p, c)) else null)?.takeIf { it.fresh } ?: return text; if (text.isBlank()) return text
         val must = s.next?.let { s.says(it) } ?: if (s.at == At.END) tr("$OVER_DE.", "$OVER_EN.") else return text

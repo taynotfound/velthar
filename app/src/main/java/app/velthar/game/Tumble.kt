@@ -19,6 +19,7 @@ object Tumble {
         Do("🦷", "Sacht beißen", "Gentle bite", "beiße dich ganz sacht {at}", "bite you very gently on {on}", "beißt den Spieler ganz sacht {at}"),
         Do("👃", "Nasenspitze", "Tip of the nose", "streiche dir mit der Nasenspitze über {on}", "brush the tip of my nose over {on}", "streicht dem Spieler mit der Nasenspitze über {on}"),
         Do("🤫", "Stillhalten", "Hold still", "lege dir die Lippen auf {on} und halte ganz still", "rest my lips on {on} and hold quite still", "legt dem Spieler die Lippen auf {on} und hält ganz still"))
+    private val BITE = DOES.indexOfFirst { it.icon == "🦷" }
     val WHERE = listOf(
         Where("🌙", "Nacken", "Nape", "am Nacken", "den Nacken", "the nape of your neck"), Where("👂", "Ohr", "Ear", "am Ohr", "das Ohr", "your ear"),
         Where("✋", "Handgelenk", "Wrist", "an der Innenseite des Handgelenks", "die Innenseite des Handgelenks", "the inside of your wrist"), Where("🔑", "Schlüsselbein", "Collarbone", "am Schlüsselbein", "das Schlüsselbein", "your collarbone"),
@@ -33,8 +34,8 @@ object Tumble {
     fun start() = tr("*$START_DE. Auf dem einen steht, was, auf dem anderen, wo.* Wer traut sich zuerst?", "*$START_EN. One says what, the other one says where.* Who dares to go first?")
     class Throw(val does: Int, val where: Int) { val what get() = DOES[does]; val spot get() = WHERE[where] }
     /** Never the same face twice in a row. */
-    fun roll(p: Profile, last: Throw?, r: kotlin.random.Random = kotlin.random.Random): Throw { val spots = WHERE.indices.filter { !WHERE[it].open || p.filters.romance >= Filters.EXPLICIT }
-        return Throw(DOES.indices.filter { it != last?.does }.random(r), spots.filter { it != last?.where }.random(r)) }
+    fun roll(p: Profile, last: Throw?, r: kotlin.random.Random = kotlin.random.Random, never: Collection<String> = emptyList()): Throw { val no = if (never.any { it == "Grobheit" || it == "Bisse und Kratzer" }) BITE else -1; val spots = WHERE.indices.filter { !WHERE[it].open || p.filters.romance >= Filters.EXPLICIT }
+        return Throw(DOES.indices.filter { it != last?.does && it != no }.random(r), spots.filter { it != last?.where }.random(r)) }
     /** [mine]: the player does it; otherwise it is the companion's turn. */
     fun line(t: Throw, mine: Boolean): String { val fallen = tr("$DROP_DE ${t.what.name}, ${t.spot.name}.", "$DROP_EN ${t.what.name}, ${t.spot.name}.")
         return if (!mine) "*$fallen* " + tr(YOU_DE, YOU_EN) else "*$fallen* " + tr(ME_DE, ME_EN) + " *" + tr("Ich " + t.what.meDe.replace("{at}", t.spot.atDe).replace("{on}", t.spot.onDe), "I " + t.what.meEn.replace("{on}", t.spot.onEn)) + ".*" }

@@ -463,17 +463,21 @@ object Embers {
 
     // ---- What the player keeps asking for, they come to do by themselves. ----
     private val HABITS = setOf("slow", "tease", "soft", "firm", "talk", "whisper", "lead") + HOLDS.map { it.key } + THINGS.map { it.key }
+    /** The same as in [HAPPENS], spoken to the player: this one gets taken over word for word. */
+    private val UNASKED = mapOf("soft" to "{N} berührt dich nur noch mit den Fingerspitzen", "firm" to "{N} packt zu und zieht dich entschlossen an sich", "talk" to "{N} redet leise und viel, die Lippen dicht an deiner Wange", "lead" to "{N} gibt dir eine einzige ruhige, klare Anweisung und wartet, ob du ihr folgst", "music" to "{N} summt eine Melodie und wiegt dich im Takt",
+        "shirt" to "{N} zieht sich dein Hemd über und gibt es nicht wieder her", "lap" to "{N} rutscht herüber auf deinen Schoß und legt dir die Arme um den Hals", "back" to "{N} geht um dich herum und umarmt dich von hinten, Brust an Rücken", "over" to "{N} drückt dich sacht auf den Rücken, stützt sich neben deinem Kopf auf und sieht auf dich hinunter", "brow" to "{N} lehnt die Stirn an deine, so nah, dass ihr denselben Atem teilt",
+        "side" to "{N} legt sich neben dich, das Gesicht dicht vor deinem", "under" to "{N} lässt sich auf den Rücken sinken und zieht dich an den Schultern mit", "arms" to "{N} lehnt sich mit dem Rücken an deine Brust und zieht deine Arme um sich", "ice" to "{N} holt ein Stück Eis aus dem Kübel und zeigt es dir", "mirror" to "{N} führt dich vor einen Spiegel", "sweet" to "{N} schiebt dir etwas Süßes zwischen die Lippen", "gloves" to "{N} zieht sich feine Handschuhe an und berührt dich damit")
     const val HABIT = 3; private const val HABITS_SHOWN = 5
     /** One more time for each of the directions of this answer. */
     fun wished(c: Character, key: String?): Map<String, Int> = chosen(key).filter { it in HABITS }.fold(c.wished) { m, k -> m + (k to ((m[k] ?: 0) + 1).coerceAtMost(99)) }
     /** What they know by now, the most frequent first; what one of the two has ruled out since isn't among it. [f] as in [cues]. */
-    fun habits(c: Character, f: Filters): List<Cue> { val open = cues(f, c).associateBy { it.key }; return c.wished.filterValues { it >= HABIT }.entries.sortedByDescending { it.value }.mapNotNull { open[it.key] }.take(HABITS_SHOWN) }
+    fun habits(c: Character, f: Filters): List<Cue> { val open = cues(f, c).associateBy { it.key }; return c.wished.filter { (k, n) -> k in HABITS && n >= HABIT }.entries.sortedByDescending { it.value }.mapNotNull { open[it.key] }.take(HABITS_SHOWN) }
     /** Every third answer in the middle of a scene, one of them, unasked; never against what was tapped or pinned, and not while they play. [p] already through [Grown.cast]. */
     fun habit(note: String, key: String?, stays: String?, p: Profile, c: Character?, turns: List<ChatMessage>): String { if (note.isEmpty() || c == null || Agreed.HERS in note || c.wished.isEmpty() || key != null || !scene(turns, p, c)) return note
         val now = sitting(turns); val n = now.count { it.role == "assistant" }; if (n % 3 != 2 || at(now, p.filters.safeword) != At.THERE || !Candor.idle(turns, p, c) || Hold.state(turns, c, p.filters.safeword) != null) return note
         val on = chosen(stays); val l = habits(c, p.filters).filter { h -> h.key !in on && on.none { o -> APART.any { o in it && h.key in it } } }; if (l.isEmpty()) return note
         val name = c.name.callName(); val it = l[Math.floorMod(n / 3 + (now.firstOrNull()?.time ?: 0L).hashCode(), l.size)]
-        return note + " GEWOHNHEIT: $name kennt den Spieler inzwischen und weiß, was er gern hat. Diesmal kommt es ungefragt, gleich in der ersten Handlung in *Sternchen*: ${HAPPENS.getValue(it.key).replace("{N}", name)}. Dabei lächelt $name kurz und wissend. Zögert der Spieler, bleibt es dabei nicht. " }
+        return note + " GEWOHNHEIT: $name kennt den Spieler inzwischen und weiß, was er gern hat. Diesmal kommt es ungefragt, gleich am Anfang der Antwort: ${(UNASKED[it.key] ?: HAPPENS.getValue(it.key)).replace("{N}", name)}. Dabei lächelt $name kurz und wissend. Zögert der Spieler, bleibt es dabei nicht. " }
 
     /** Two of the pinned wishes are overheard as long as they are only asked for: said as something that is so, they hold. */
     private fun hushed(sent: List<ChatMessage>, note: String?, stays: String?, name: String): List<ChatMessage> { if ("SO BLEIBT ES IN DIESER SZENE" !in note.orEmpty() || sent.lastOrNull()?.role != "user") return sent
@@ -602,7 +606,7 @@ object Embers {
     private val ASKED_STILL = Regex("bleib|halt(?:e)? still|nicht beweg|rühr dich nicht|stay|hold still|don['’]?t move", RegexOption.IGNORE_CASE)
     /** Up close three answers in four opened with somebody freezing (measured 2026-12-30), whatever they were told. What they do next is the better beginning. */
     fun thawed(turns: List<ChatMessage>, p: Profile, t: String): String { val warm = thaw(turns, p, t); val said = turns.lastOrNull { it.role == "user" }?.text.orEmpty()
-        return if (!Grown.sensual(p) || app.velthar.ai.Prompts.signal(said, p.filters.safeword) > 0 || at(turns, p.filters.safeword) == At.NONE) warm else app.velthar.ai.Refrain.ball(app.velthar.ai.Refrain.askedFirst(app.velthar.ai.Refrain.done(warm)), turns.filter { it.role == "assistant" }.map { it.text }) }
+        return if (!Grown.sensual(p) || app.velthar.ai.Prompts.signal(said, p.filters.safeword) > 0 || at(turns, p.filters.safeword) == At.NONE) warm else app.velthar.ai.Refrain.ball(app.velthar.ai.Refrain.askedFirst(app.velthar.ai.Refrain.done(app.velthar.ai.OnlyYou.named(warm))), turns.filter { it.role == "assistant" }.map { it.text }) }
     private fun thaw(turns: List<ChatMessage>, p: Profile, t: String): String { if (!Grown.sensual(p) || at(turns, p.filters.safeword) == At.NONE || turns.lastOrNull { it.role == "user" }?.text?.let(ASKED_STILL::containsMatchIn) == true) return t
         NAMED.find(t)?.let { m -> return m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + " " + t.substring(m.range.last + 1) }
         STILL_EN.find(t)?.let { m -> val rest = t.substring(m.range.last + 1); val who = m.groupValues[2].takeIf { it.isNotEmpty() && !OWN_START.containsMatchIn(rest) }.orEmpty()

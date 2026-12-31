@@ -950,7 +950,7 @@ class RpAiTest {
     /** What the player wrote: slipped to them, asked for on another evening, kept or put off. */
     /** An hour of orders: two give them, two get them. */
     @Test fun anHour() = go { val out = StringBuilder(); val o = app.velthar.game.Owe; val r = app.velthar.game.Reign
-        try { for ((id, en) in listOf("ysolde" to false, "dagny" to false, "mirelle" to true)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "hour-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
+        try { for ((id, en) in listOf("mirelle" to true, "ysolde" to false, "dagny" to false)) { Lang.en = en; val c = Chat(id, 85, adult.tender(), "hour-$id", lang = en); c.profile = c.profile.copy(grownUp = 1); c.told = 3; c.spot = true; c.candor = ""; out.appendLine("## ${c.me.name}\n")
             suspend fun say(l: String) { val x = c.turn(l); out.appendLine("🧑 $l\n${x.text}\n") }
             say(if (en) "*I sit down close to you and kiss you.*" else "*Ich setze mich dicht neben dich und küsse dich.*")
             if (id == "dagny") { say(o.call(3)); say(r.order(1)); say(r.free() + "Sing mir etwas vor, ganz leise."); say(r.order(6)); say(r.order(3)) }

@@ -126,6 +126,7 @@ data class Character(
     val spotKnown: Boolean = false,                    // the player found where a touch does most (game/Spot.kt)
     val holds: List<String> = emptyList(),             // whoever kisses first loses (game/Hold.kt): when it began, + the player won, - they won, w their weakness came out
     val candid: List<String> = emptyList(),            // truth or kiss (game/Candor.kt): when, which question, what the player said
+    val ruled: List<String> = emptyList(),             // hours of orders (game/Reign.kt): "when TAB + or - TAB orders"
     val danced: List<String> = emptyList(),            // dances (game/Waltz.kt): "when TAB how close,trodden feet"
     val owed: List<String> = emptyList(),              // notes of hand (game/Owe.kt): "when TAB what", and TAB when it was called in
     val dice: List<String> = emptyList(),              // two dice (game/Tumble.kt): "when TAB >what,where", > the player did it, < they did

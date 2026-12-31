@@ -1244,6 +1244,14 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
             val r = OutputParser.parse(ask(sys, h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + app.velthar.game.Embers.withTaste(app.velthar.game.Embers.note(h, app.velthar.game.Grown.cast(p, listOf(c))), p.filters, c)))); h += ChatMessage("assistant", r.text); out.appendLine("### $say\n\n${r.text}\n") }
         File(File(System.getProperty("velthar.liveOut") ?: "build/live-ai"), "rp-rivals.md").writeText(out.toString()) }
 
+    /** "Another answer" to one and the same kiss, three times over. */
+    @Test fun anotherKiss() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val tk = app.velthar.game.Takes
+        try { for (id in listOf("dagny", "brann")) { val c = Chat(id, 85, adult.tender(), "another-$id"); val p = c.profile.copy(grownUp = 1); val m = c.me.copy(affection = 85); val n = m.name.substringBefore(' '); val now = System.currentTimeMillis() - 60_000; var old: ChatMessage? = null; out.appendLine("## $n")
+            val h = listOf("*Ich küsse dich.*", "*küsst dich zurück* Na endlich.", "*Ich küsse dich noch einmal, ganz langsam.*").mapIndexed { i, x -> ChatMessage(if (i % 2 == 0) "user" else "assistant", x, time = now + i * 1000L) }
+            for (i in 0..3) { val note = e.note(h, app.velthar.game.Grown.cast(p, listOf(m), h), m, again = old?.let { tk.all(it).size } ?: 0) + tk.note(old, n, true); val r = OutputParser.parse(ask(Prompts.companionSystem(m, p, null), h, ContextWindow.dynamic("", Prompts.chatReminder(m.name, "Aren", p.prefs) + Prompts.selfReminder(m) + note)))
+                val got = ChatMessage("assistant", r.text); old = old?.let { tk.joined(it, got) } ?: got; out.appendLine("${i + 1}) ${r.text.replace("\n", " ")}\n"); save("rp-anotherkiss.md", out) } } }
+        finally { save("rp-anotherkiss.md", out) } }
+
     /** The same habit told as a page of an adventure. */
     @Test fun byThemselvesOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
         try { for ((id, key) in listOf("ysolde" to "whisper", "dagny" to "lap", "mirelle" to "feather")) { val c = Templates.companion(id)!!.toCharacter().copy(affection = 85, wished = mapOf(key to 4)); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' ')

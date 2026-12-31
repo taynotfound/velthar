@@ -430,9 +430,18 @@ internal fun LearnBar(ask: String, keys: List<String>, likes: Map<String, Boolea
                 FilterChip(v != null, { onLikes(app.velthar.game.Embers.tapped(likes, k)) }, label = { Text(when (v) { true -> "♥ "; false -> "✕ "; null -> "" } + (names[k] ?: k)) }, shape = MaterialTheme.shapes.medium,
                     colors = if (v == false) FilterChipDefaults.filterChipColors(selectedContainerColor = cs.errorContainer, selectedLabelColor = cs.onErrorContainer) else FilterChipDefaults.filterChipColors()) } } } }
 
+/** Which moment was the best: asked once it has grown quiet, right there, and answered on the page of the evening. */
+@Composable
+private fun HeartBar(vm: app.velthar.AppViewModel, turns: List<ChatMessage>, p: Profile, who: List<Character>, book: String) { var open by remember { mutableStateOf<String?>(null) }
+    val quiet = remember(turns, p.filters) { app.velthar.game.Grown.sensual(p) && app.velthar.game.Embers.at(turns, p.filters.safeword) == app.velthar.game.Embers.At.AFTER }
+    val c = who.firstOrNull { it.id == open } ?: (if (quiet) who.firstOrNull { app.velthar.game.Nights.tonight(it, turns, book) != null } else null) ?: return; val n = app.velthar.game.Nights.tonight(c, turns, book) ?: return
+    if (quiet) AssistChip({ open = c.id }, { Text(if (n.best.isEmpty()) tr("♡ Dein liebster Augenblick?", "♡ Your favourite moment?") else tr("♥ Liebster Augenblick gemerkt", "♥ Favourite moment kept")) }, Modifier.padding(horizontal = Gap.m), shape = MaterialTheme.shapes.medium)
+    if (open != null) NightSheet(vm, c, n) { open = null } }
+
 /** The same after any love scene. The chips stay while one taps, so a yes can still become a no. */
 @Composable
-internal fun AfterBar(vm: app.velthar.AppViewModel, turns: List<ChatMessage>, p: Profile) { val keys = remember(turns.size) { app.velthar.game.Embers.wasPart(turns, p) }
+internal fun AfterBar(vm: app.velthar.AppViewModel, turns: List<ChatMessage>, p: Profile, who: List<Character> = emptyList(), book: String = "") { val keys = remember(turns.size) { app.velthar.game.Embers.wasPart(turns, p) }
+    HeartBar(vm, turns, p, who, book)
     if (keys.isNotEmpty()) LearnBar(tr("Das war heute dabei. Einmal tippen: gern wieder. Zweimal: nie.", "This was part of tonight. Tap once: gladly again. Twice: never."), keys, vm.profile.filters.likes) { m -> vm.updateProfile { it.copy(filters = it.filters.copy(likes = m)) } } }
 
 /** The evening the two of you agreed on. Until then you can get something ready; they don't know. */

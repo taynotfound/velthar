@@ -45,9 +45,13 @@ object Nights {
     /** The player says which sentence an evening hangs on; it stands above it in the chronicle, and it is what they are reminded of. Only what was really said. */
     fun named(nights: List<Night>, at: Long, said: String, page: List<ChatMessage>, c: Character) = nights.map { n -> if (n.at == at && page.any { it.role == "assistant" && said in lines(it.text, c, n.why.startsWith("»")) }) n.copy(said = said) else n }
 
-    /** One answer, short enough to keep: whole sentences, gestures and all. */
-    fun moment(t: String): String { val s = t.replace(Regex("\\s+"), " ").trim(); if (s.length <= MOMENT) return s; val cut = s.take(MOMENT); val end = cut.indexOfLast { it in ".!?…" }; return (if (end > MOMENT / 3) cut.take(end + 1) else cut.substringBeforeLast(' ') + " …").let { if (it.count { c -> c == '*' } % 2 == 1) "$it*" else it } }
+    /** One answer, short enough to keep: whole sentences, gestures and all. A long page is kept from where the two get close, not from the weather it opens with. */
+    fun moment(t: String): String { val all = t.replace(Regex("\\s+"), " ").trim(); if (all.length <= MOMENT) return all
+        val from = Regex("(?<=[.!?…*])\\s+").split(all).let { l -> l.indexOfFirst(Embers::near).let { i -> if (i <= 0) 0 else l.take(i).sumOf { it.length + 1 } } }; val s = all.drop(from).let { if (all.take(from).count { c -> c == '*' } % 2 == 1) "*$it" else it }; if (s.length <= MOMENT) return s
+        val cut = s.take(MOMENT); val end = cut.indexOfLast { it in ".!?…" }; return (if (end > MOMENT / 3) cut.take(end + 1) else cut.substringBeforeLast(' ') + " …").let { if (it.count { c -> c == '*' } % 2 == 1) "$it*" else it } }
     private const val MOMENT = 420
+    /** The evening these lines belong to, while it is still tonight: for the heart right where one has just read it. */
+    fun tonight(c: Character, turns: List<ChatMessage>, book: String = "", now: Long = System.currentTimeMillis()): Night? = c.nights.lastOrNull()?.takeIf { !it.stopped && !it.quit && now - it.at < HOURS && lasts(it, turns, book, now) && (if (book.isEmpty()) !it.why.startsWith("»") else it.why == book) }
     /** A heart on one moment of an evening, or taken off again. Only what stands on that page, and only what they did or said. */
     fun loved(nights: List<Night>, at: Long, text: String, page: List<ChatMessage>) = nights.map { n -> val m = page.firstOrNull { it.role == "assistant" && it.text == text }; if (n.at != at || m == null) n else moment(text).let { if (n.best == it) n.copy(best = "", bestHot = false) else n.copy(best = it, bestHot = m.adult) } }
 

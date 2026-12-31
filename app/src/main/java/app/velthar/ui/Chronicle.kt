@@ -104,9 +104,7 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
     val sections = remember(c, vm.profile.stories, vm.profile.itemNotes) { chronicleOf(vm, c) }
     val cs = MaterialTheme.colorScheme
     var reading by remember { mutableStateOf<app.velthar.data.Night?>(null) }
-    reading?.let { was -> val n = c.nights.firstOrNull { it.at == was.at } ?: was; val page = remember(was) { vm.nightPage(c, was) }; val e = app.velthar.game.Nights
-        ModalBottomSheet({ reading = null }, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName(), vm.isWaiting(e.eyesKey(c.id)), if (e.mayTell(n, page, c, vm.profile)) ({ vm.seeNight(c.id, n.at) }) else null, { vm.hearNight(c, n) }, app.velthar.ai.Speech.current.takeIf { app.velthar.ai.Speech.speaking }, { t -> e.lines(t, c, n.why.startsWith("»")) }, { vm.titleNight(c.id, n.at, it) }, if (n.stopped || n.quit) null else ({ t -> vm.loveNight(c.id, n.at, t) })) { vm.nameNight(c.id, n.at, it) } }
-        DisposableEffect(was) { onDispose { vm.stopSpeaking() } } }
+    reading?.let { was -> NightSheet(vm, c, was) { reading = null } }
     Scaffolded(tr("Chronik", "Chronicle"), back, titleIcon = { CharacterAvatar(c, 38.dp) }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
@@ -157,6 +155,12 @@ fun ChronicleScreen(vm: AppViewModel, charId: String?, back: () -> Unit, go: (Sc
         }
     }
 }
+
+/** The page of an evening, from the chronicle or from the chat it has just happened in. */
+@Composable
+internal fun NightSheet(vm: AppViewModel, c: Character, was: app.velthar.data.Night, done: () -> Unit) { val n = c.nights.firstOrNull { it.at == was.at } ?: was; val page = remember(was.at) { vm.nightPage(c, was) }; val e = app.velthar.game.Nights
+        ModalBottomSheet(done, sheetState = rememberModalBottomSheetState(true)) { NightPage(n, page, c.name.callName(), vm.isWaiting(e.eyesKey(c.id)), if (e.mayTell(n, page, c, vm.profile)) ({ vm.seeNight(c.id, n.at) }) else null, { vm.hearNight(c, n) }, app.velthar.ai.Speech.current.takeIf { app.velthar.ai.Speech.speaking }, { t -> e.lines(t, c, n.why.startsWith("»")) }, { vm.titleNight(c.id, n.at, it) }, if (n.stopped || n.quit) null else ({ t -> vm.loveNight(c.id, n.at, t) })) { vm.nameNight(c.id, n.at, it) } }
+        DisposableEffect(was.at) { onDispose { vm.stopSpeaking() } } }
 
 /** One evening, told on a page of its own instead of far up in the chat. */
 @Composable

@@ -1269,6 +1269,15 @@ if (id != "dagny") { say(sp.tale(h.lead(3), n)); say(sp.tale(h.yields(), n)) }; 
             out.appendLine("### $n: $key · ${"GEWOHNHEIT" in note}\n${r.text}\n"); save("rp-habitroad.md", out) } }
         finally { save("rp-habitroad.md", out) } }
 
+    /** The moment with a heart on it, on a page of an adventure. */
+    @Test fun bestMomentOnTheRoad() = go { val out = StringBuilder(); val e = app.velthar.game.Embers; val g = app.velthar.game.Grown
+        try { for ((id, best) in listOf("ysolde" to "Erishti küsst dich zurück, die kalte Nase an deiner Wange, und zieht dir dabei die Kapuze über beide Köpfe. „Sag nichts Kluges.“", "brann" to "Brandt legt dir den Mantel um, zieht ihn vorn zusammen und küsst dich auf die Stirn. „So. Jetzt frierst du nicht mehr.“")) { val now = System.currentTimeMillis() - 60_000; val c = Templates.companion(id)!!.toCharacter().copy(affection = 85, nights = listOf(Night(now - 6 * 86_400_000L, "auf der Brücke", best = best))); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult.tender(), characters = listOf(c)); val n = c.name.substringBefore(' ')
+            val s = app.velthar.data.Story(title = "Das Gasthaus am Pass", hook = "Eingeschneit, ein Zimmer, ein Feuer.", companionIds = listOf(c.id))
+            val h = (0..3).flatMap { i -> listOf("Ich küsse $n.", "$n küsst dich zurück. " + listOf("„Na endlich.“ Schnee drückt gegen die Läden.", "„Bleib so.“", "Im Kamin fällt ein Scheit in die Glut.", "„Der Tag war lang.“")[i]) }.plus("Ich lege die Arme um $n und küsse $n noch einmal.").mapIndexed { i, x -> ChatMessage(if (i % 2 == 0) "user" else "assistant", x, time = now + i * 1000L) }
+            val note = e.habit(e.withTaste(e.note(h, g.cast(p, listOf(c))), p.filters, c), null, null, g.cast(p, listOf(c), h), c, h); val r = OutputParser.parse(ask(Prompts.narratorSystem(s, Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null), h, ContextWindow.dynamic("", Prompts.STORY_REMINDER + note)))
+            out.appendLine("### $n · ${"LIEBLINGS" in note}\n${r.text}\n"); save("rp-bestroad.md", out) } }
+        finally { save("rp-bestroad.md", out) } }
+
     /** A dream of longing and the morning after, at the harmless level. */
     @Test fun longing() = go { val out = StringBuilder(); val c = Templates.companion("ysolde")!!.toCharacter().copy(affection = 80); val p = Profile(name = "Aren", grownUp = 1, onboarded = true, filters = adult, characters = listOf(c)); var s = app.velthar.game.Dreams.story(c, "velthar", emptyList(), 1_790_000_000_000L, warm = true); val h = mutableListOf<ChatMessage>(); out.appendLine("# ${s.title}\n${s.hook}\n")
         for (say in listOf("(Starte die erste Szene.)", "Ich trete näher und frage: Was steht da wirklich?", "Dann lies es mir leise vor. Es ist ja nur ein Traum.")) { h += ChatMessage("user", say); s = s.copy(messages = h.toList()); val sys = Prompts.narratorSystem(s, Prompts.BUILTIN_WORLDS.first(), p, listOf(c), null, null)

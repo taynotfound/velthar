@@ -178,7 +178,7 @@ fun PlayScreen(vm: AppViewModel, id: String, open: (String) -> Unit = {}, talk: 
             else { if (app.velthar.game.Endings.ripe(s) && !waiting) CloseBook(!queued, app.velthar.game.Dreams.isDream(s)) { vm.endStory(id) }
             if (s.ending != null) EndChoices(s.ending.next, app.velthar.game.Dreams.isDream(s), { vm.startSequel(id)?.let(open) }) { vm.reopenStory(id) }
             else { val f = remember(vm.profile, s.messages) { app.velthar.game.Grown.cast(vm.profile, s.companionIds.mapNotNull { vm.character(it) }, listOf(app.velthar.data.ChatMessage("system", s.hook)) + s.messages) }
-            if (!waiting && !queued) AfterBar(vm, s.messages, f)
+            if (!waiting && !queued) AfterBar(vm, s.messages, f, s.companionIds.mapNotNull { vm.character(it) }, app.velthar.game.Nights.book(s.title))
             // Hot and cold on the road as well: in the words of a tale, and only while the two of them are close.
             val scene = !waiting && !queued && remember(s.messages, f.filters) { app.velthar.game.Embers.underway(s.messages, f) }; val spot = app.velthar.game.Spot; var seeking by remember(id) { mutableStateOf(false) }
             val dear = (if (waiting || queued) null else remember(s.messages, vm.profile) { app.velthar.game.Nights.near(s.companionIds.mapNotNull(vm::character), s.messages) })?.takeIf { spot.may(f, it) }
